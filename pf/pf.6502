@@ -11,7 +11,7 @@
 \             off; returns at the first window's exit.  The host then enables the display-end interrupt.
 \   pf_frame  from the host's display-end interrupt, the bank paged and the interrupt cleared: A = the move
 \             wanted (bit 0 left, 1 right, 2 up, 3 down).  Returns at the window's exit with A = the move made
-\             in this field (0 none, 1 right, 2 left, 3 down, 4 up).
+\             since the last call, as the same bits.
 \
 \ A field: the slot (pf_slot: fixed length, from the interrupt to the lock) does the move the last field's tail
 \ chose -- a column step decodes the entering column's twenty rows into the engine's strip buffer, a vertical
@@ -32,7 +32,7 @@ PF_TH    = 8
 PF_PAD_SEG   = 248              \ (calibration: pf/cal.py)
 PF_BURN_IDLE = 3304             \ what each move leaves of the slot, burnt (microseconds)
 PF_BURN_COL  = 125
-PF_BURN_V    = 149
+PF_BURN_V    = 142
 
 MACRO KERNEL base               \ a cell row: eight lines, each a column byte through the tile's table
 FOR l, 0, 7
@@ -64,7 +64,8 @@ GUARD PF_G1E
 .pf_req     EQUB 0              \ the host's wanted move
 .pf_job     EQUB 0              \ the next slot's move (the tail's choice): 0 none, 1 right, 2 left, 3 down, 4 up
 .pf_last    EQUB 0              \ the move the last slot made
-.pf_tog     EQUB 0              \ (both ways wanted: which went last)
+.pf_done    EQUB 0              \ the moves made since the last call, as the request's bits (pf_frame's result)
+.pf_tv      EQUB 0              \ the vertical move the last tail made itself (3 down, 4 up; 0 none): the next field shows it
 .pf_post    EQUB 0              \ a column step's off-window rows are still to do (the tail)
 .pf_vx      EQUB 0              \ the grid's whole squares: a rectangle
 .pf_vw      EQUB 0
@@ -275,7 +276,7 @@ NEXT
     JSR ENG_FRAME_IRQ
     JSR pf_tail
 .pf_fr_end
-    LDA pf_last
+    LDA pf_done
     RTS
 
 ALIGN 256
@@ -294,6 +295,7 @@ ALIGN 256
 .eng_bs2    SKIP 104
 .eng_bs3    SKIP 104
 \ pf_try: the window after move X (1 right, 2 left, 3 down, 4 up): C = 0 if the grid has its squares
+.pt_bits    EQUB 0, 2, 1, 8, 4      \ a move as the request's bit
 .pt_bx      EQUB &FF, 0, 7, &FF, &FF
 .pt_by      EQUB &FF, &FF, &FF, 16, 14
 .pt_dxl     EQUB 0, 1, &FF, 0, 0
@@ -774,6 +776,15 @@ NEXT
     LDX #1
     BNE pf_jv
 .pf_jv
+    JSR vj_do
+.pf_bv
+    LDX #LO(PF_BURN_V)
+    LDY #HI(PF_BURN_V)
+    JMP pf_burn
+\ vj_do: the step itself (X = 0 down, 1 up).  The slot's when only a vertical move is wanted; the tail's own when
+\ a column move is wanted too (it writes nothing the window shows, and need not be timed: so a diagonal is
+\ a column step in the slot and this after the window, every field)
+.vj_do
     STX vj_d
     SEC                         \ e: the top line the job's phase is of (down: now; up: after the step)
     LDA pf_y
@@ -1094,10 +1105,7 @@ NEXT
     LDA ENG_WRAPHI,X
     STA ENG_CIN0+1
     STA ENG_COUT0+1
-.pf_bv
-    LDX #LO(PF_BURN_V)
-    LDY #HI(PF_BURN_V)
-    JMP pf_burn
+    RTS
 
 \ ---- the tail: what need not be timed ----------------------------------------------------------------
 .pf_tail
@@ -1107,50 +1115,22 @@ NEXT
     STA pf_post
     JSR cj_copy3
 .pt_0
-    LDX pf_last                 \ the rectangle wanted moves only when the window's first square column or row does:
-    BEQ pt_00                   \ a column step onto a square's edge, a vertical step onto line 16 or 14 of 32
-    LDA pf_x
-    AND #7
-    CMP pt_bx,X
-    BEQ pt_01
-    LDA pf_y
-    AND #31
-    CMP pt_by,X
-    BNE pt_00
-.pt_01
-    JSR pf_want
-    JSR pf_trim
-.pt_00
-    JSR pf_fill
-    JSR pf_fill
-    \ the next field's move: each way wanted that the grid has the squares for; both: by turns
+    LDX pf_last
+    LDA pt_bits,X
+    STA pf_done
     LDA #0
-    STA pf_t+2                  \ (the column move, the vertical one)
+    STA pf_tv
+    JSR pt_bnd
+    JSR pf_fill
+    JSR pf_fill
+    \ the vertical move wanted, if the grid has the squares for it
+    LDA #0
     STA pf_t+3
     LDA pf_req
-    AND #3
-    BEQ pt_v
-    CMP #3
-    BEQ pt_v
-    EOR #3                      \ (bit 1 right, bit 0 left -> 1 right, 2 left)
-    STA pf_t+2
-    TAX
-    LDA pf_x                    \ (a column step changes the window's squares only from a square's first column
-    AND #7                      \ going left, and its first or last going right... either way: only at 0 or 7)
-    BEQ pt_h1
-    CMP #7
-    BNE pt_v
-.pt_h1
-    JSR pf_try
-    BCC pt_v
-    LDA #0
-    STA pf_t+2
-.pt_v
-    LDA pf_req
     AND #12
-    BEQ pt_c
+    BEQ pt_h
     CMP #12
-    BEQ pt_c
+    BEQ pt_h
     LDX #3                      \ (bit 3 down: move 3; bit 2 up: move 4)
     CMP #8
     BEQ pt_v1
@@ -1162,28 +1142,69 @@ NEXT
     CMP #&0C
     BEQ pt_v2
     CMP #&10
-    BNE pt_c
+    BNE pt_h
 .pt_v2
     JSR pf_try
-    BCC pt_c
+    BCC pt_h
     LDA #0
     STA pf_t+3
-.pt_c
+.pt_h
+    LDA pf_req                  \ a column move wanted too?
+    AND #3
+    BEQ pt_vo
+    CMP #3
+    BEQ pt_vo
+    LDX pf_t+3                  \ then the vertical step now, here: it shows with the next field's column step
+    BEQ pt_h0
+    DEX
+    DEX
+    DEX
+    JSR vj_do
+    LDX pf_t+3
+    STX pf_tv
+    LDA pf_done
+    ORA pt_bits,X
+    STA pf_done
+    JSR pt_bnd
+.pt_h0
+    LDA pf_req                  \ the column move, if the grid has the squares for it where the window now is
+    AND #3
+    EOR #3                      \ (bit 1 right, bit 0 left -> 1 right, 2 left)
+    STA pf_t+2
+    TAX
+    LDA pf_x                    \ (a column step changes the window's squares only at a square's first or last column)
+    AND #7
+    BEQ pt_h1
+    CMP #7
+    BNE pt_h2
+.pt_h1
+    JSR pf_try
+    BCC pt_h2
+    LDA #0
+    STA pf_t+2
+.pt_h2
     LDA pf_t+2
-    BEQ pt_c1
-    LDA pf_t+3
-    BEQ pt_c2
-    LDA pf_tog                  \ both: by turns
-    EOR #1
-    STA pf_tog
-    BEQ pt_c2
-.pt_c1
-    LDA pf_t+3
     STA pf_job
     RTS
-.pt_c2
-    LDA pf_t+2
+.pt_vo
+    LDA pf_t+3                  \ only a vertical move: the slot's
     STA pf_job
+    RTS
+\ pt_bnd: after move X: the rectangle of squares wanted moves only when the window's first square column or row
+\ does: a column step onto a square's edge, a vertical step onto line 16 or 14 of 32
+.pt_bnd
+    LDA pf_x
+    AND #7
+    CMP pt_bx,X
+    BEQ pt_b1
+    LDA pf_y
+    AND #31
+    CMP pt_by,X
+    BNE pt_b2
+.pt_b1
+    JSR pf_want
+    JMP pf_trim
+.pt_b2
     RTS
 
 \ pf_sqs: the squares of the window at (pf_px, pf_py): X = its first square column, A = its last, Y = the first

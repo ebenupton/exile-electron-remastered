@@ -76,7 +76,7 @@ def check(f, why=''):
 X0 = int(os.environ.get('X0', '150')); Y0 = int(os.environ.get('Y0', '78'))
 c = call(Y['pf_init'], 6, X0, Y0, limit=40000000); print(f'init: {c} cycles; window at {state()[:2]}; grid {[mem[Y[n]] for n in ("pf_vx", "pf_vw", "pf_vy", "pf_vh")]}')
 ok = check(-1, ' (after init)')
-snaps = []; det = []; grp = {}; cyc = {}; tails = []; moves = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0}; wrong = 0; req = 0; hold = 0
+snaps = []; det = []; tailv = 0; grp = {}; cyc = {}; tails = []; moves = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0}; wrong = 0; req = 0; hold = 0
 for f in range(N):
     if hold == 0:
         req = rng.choice([0, 1, 2, 4, 8, 5, 6, 9, 10, 1, 2, 4, 8]) & KMASK; hold = rng.choice([1, 3, 8, 20, 40, 90])
@@ -89,11 +89,12 @@ for f in range(N):
         key = (job, 'aligned' if ((w16(Y['cj_v']) >> 4) & 1) == 0 else 'unaligned', mem[Y['cj_t']]); snaps.append((n, snap)); snaps.sort(key=lambda t: t[0]); snaps[1:-1] = []; grp.setdefault(key, []).append(n); det.append((n, key, mem[Y['cj_cl']], mem[Y['cj_sx']], w16(Y['cj_v']), w16(Y['cj_ae']), w16(Y['cj_al'])))
     strip()
     tails.append(call(Y['pf_tail']))
+    if mem[Y['pf_tv']]: tailv += 1
     if DET and f >= int(os.environ.get('DETFROM', '0')): print(f, 'req', req, 'job', job, 'tail', tails[-1], state()[:2], 'y&31', state()[1] & 31, 'V', [mem[Y[n]] for n in ('pf_vx', 'pf_vw', 'pf_vy', 'pf_vh')], 'T', mem[Y['pf_tx']], mem[Y['pf_ty']], 'fill', [mem[Y[n]] for n in ('pf_fm', 'pf_fx', 'pf_fy', 'pf_fn', 'pf_fi')], 'next', mem[Y['pf_job']])
     if not check(f, f' (move {job})'):
         wrong += 1
         if wrong >= int(os.environ.get('MAXBAD', '3')): break
-print(f'{f + 1} fields, {wrong} wrong; moves {moves}')
+print(f'{f + 1} fields, {wrong} wrong; moves {moves}; vertical steps made in the tail {tailv}')
 for j in sorted(cyc): print(f'  slot, move {j}: cycles ' + ', '.join(f'{k} x{v}' for k, v in sorted(cyc[j].items())))
 if os.environ.get('GRP'):
     for k in sorted(grp): print('   ', k, min(grp[k]), max(grp[k]), len(grp[k]))

@@ -20,7 +20,7 @@ read of &3000 a field for the raster lock.  Its variables are in the bank.
 - A display-end interrupt handler that clears the interrupt and pages the bank in a fixed number of cycles
   (the demo's is `LDA #&0C : STA &FE05 : LDA bank OR &30 : STA &FE05`), then `JSR &8003` (pf_frame) with
   A = the move wanted next: bit 0 left, bit 1 right, bit 2 up, bit 3 down.  pf_frame returns at the window's
-  exit with A = the move made in the field just shown (0 none, 1 right, 2 left, 3 down, 4 up).  The slot's
+  exit with A = the moves made since the last call, as the same bits (pf_x and pf_y are the position).  The slot's
   length is calibrated for the demo's handler (`pf/demo.6502`, d_irq): a handler that takes longer before the
   JSR needs PF_BURN_IDLE, PF_BURN_COL and PF_BURN_V (pf/pf.6502) reduced by half its extra cycles.
 - The game has the time from the window's exit to display end (lines 158-255), less the tail (below).
@@ -29,7 +29,9 @@ The window's position can be read from the bank: pf_x (2 bytes: byte column, 0-2
 line, 0-8191, even); their addresses are in `build/pf/symbols.txt`.  The world wraps both ways.
 
 A move wanted in one field's call is chosen in that field's tail and made in the next field's slot: two fields
-from the call to the picture.  Both axes wanted at once take turns (half speed each).
+from the call to the picture.  With both axes wanted the column step is the slot's and the vertical step is
+made in the tail itself (it writes nothing the window shows): a diagonal moves a column and two lines every
+field, the vertical step a field sooner than the column step, at the cost of the game's time (below).
 
 ## A field
 
@@ -41,7 +43,7 @@ from the call to the picture.  Both axes wanted at once take turns (half speed e
      decoded into the strip buffer (5 or 6 tiles' set-up at 258 cycles; 20 rows at 165: eight patched operands
      and an 8-line kernel of `LDX column / LDA table,X / STA buffer,Y`); the two of its off-window rows the
      window shows a part of copied to the ring; the leaving column's seven off-window cells zeroed;
-   - *a vertical step* (5,917 cycles; 298 burnt): the half tile of the phase's class (16 cells, clipped to the
+   - *a vertical step* (5,917 cycles; 284 burnt): the half tile of the phase's class (16 cells, clipped to the
      window: the rest go to a row of the ring far from the window) and four gap cells, straight into the ring;
    - *nothing* (all burnt).
 2. **The engine**: the next field's display parameters, the lock, the three free slots above the window
@@ -51,7 +53,11 @@ from the call to the picture.  Both axes wanted at once take turns (half speed e
    wholly hidden rows copied from the buffer to the ring (about 470 cycles: what of a column step does not fit
    the slot); up to two map squares into the grid (189-1,326 cycles each, mean 412: about one a field at full
    speed); the next field's move.  Measured by the demo's idle loop against a still window, the foreground
-   keeps 90% of its time while scrolling across flat out, 96-97% scrolling up or down, 91-93% diagonally.
+   keeps 90% of its time while scrolling across flat out and 96-97% scrolling up or down.
+   With both axes wanted the tail also makes the vertical step (about 6,400 cycles with its stretching: half
+   the time between the window's exit and display end): the foreground then keeps 31-35%.  The tail's worst
+   case (that, the copy, two of the slowest squares) is about 10,600 of the 12,400 cycles there are; no field
+   of the soaks started late.
 
 ## How the picture is kept
 
@@ -90,7 +96,7 @@ window would then need.  Each square is a tile (51 of them, as 256 distinct 8-li
 | &B019-&B371 | the tail: grid upkeep, the move's choice, a square's tile and table |
 | &B372-&BDB9 | Exile's map code and its tables (the mapped data alone is 1,024 bytes) |
 | &BDBA-&BEEC | pf_init |
-| &BEED-&BFFF | free (275 bytes) |
+| &BEED-&BFFF | free (247 bytes) |
 
 ## Building and checking
 
@@ -110,7 +116,9 @@ window would then need.  Each square is a tile (51 of them, as 256 distinct 8-li
   directions (1 column a field; 2 lines a field) and 599 + 599 on each diagonal; random walks of 30,000
   fields x 2 seeds and 8,000 x 4 starts (the map's wrap-round corners among them): 0 ring errors, 0 wrong
   pictures of 18,000 compared, every field `pal 29/712 exit 158/8`, the lock read at h 320-512 of line 0.
-  A last walk of 100,000 fields: the same (19,999 pictures).  (The build before the last tail changes:
+  A last walk of 100,000 fields: the same (19,999 pictures).  With the diagonal's vertical step in the tail
+  (the image as it now stands): held diagonals move both axes in 1,198 of 1,200 fields; walks of 30,000 x 2
+  and 8,000 x 2 fields: 0 ring errors, 0 wrong pictures of 15,196, every field's timing standard.  (The build before the last tail changes:
   200,000 fields, 66,666 pictures, the same.)
 
 ## Calibration
@@ -118,7 +126,7 @@ window would then need.  Each square is a tile (51 of them, as 256 distinct 8-li
 - `CAL_PFB` (elkgame cal.inc): the top-of-frame delay that replaces what the shorter strip build no longer
   takes: the line 19 write must be at 19/920 and the palette line at 29/712 (the harness's `io`).
 - PF_PAD_SEG: a column step over five whole tiles padded to one over six (pf/sim.py GRP=1).
-- PF_BURN_IDLE, PF_BURN_COL, PF_BURN_V (3304, 125, 149 microseconds): each move's burn, set so the lock read lands near
+- PF_BURN_IDLE, PF_BURN_COL, PF_BURN_V (3304, 125, 142 microseconds): each move's burn, set so the lock read lands near
   h 464 of line 0 (the harness's `timing`; sweep with scratch cal1/cal2-style scripts: patch the immediates).
 
 ## What does not fit the slot, and why
@@ -128,8 +136,8 @@ window would then need.  Each square is a tile (51 of them, as 256 distinct 8-li
 - **Three rows of a column step** (the entering column's wholly hidden ones): the slot has 250 cycles left in
   a column step's field and they take about 530 with their stretching.  What would bring them in: a kernel
   for each of the four (half, up-down) variants instead of patching eight page bytes a tile (about 350 cycles
-  a column, about 500 bytes: the image has 275 free).
+  a column, about 500 bytes: the image has 247 free).
 - **Both axes in one field**: a column step and a vertical step are 6,207 and 5,917 cycles of a 6,719 slot.
-  They take turns.
+  So on a diagonal the vertical step is the tail's, every field.
 - The three slots above the window are untouched (they are the engine's delays, CAL_TA, CAL_TB + CAL_PFB,
   CAL_TC: 3,151 cycles a field).
