@@ -1,0 +1,9 @@
+# generated
+build/
+__pycache__/
+.DS_Store
+# third-party: beebjit is a clone of github.com/scarybeasts/beebjit; beebasm and elkx are local binaries
+beebjit/
+tools/beebasm
+elkemu/elkx
+elkemu/elkx.bak

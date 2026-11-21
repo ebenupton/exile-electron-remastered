@@ -1,0 +1,118 @@
+\ glue-common.6502 -- the bank switches, in the common area: the same bytes at the same
+\ address in both banks, so the instruction after the write to ROMSEL is fetched from the
+\ other bank's copy.  Here they run at 2 MHz on the Electron (main RAM is 1 MHz), and A
+\ is kept in a zero-page byte rather than on the stack (two 1 MHz stack cycles fewer).
+\ No interrupt uses them, so one byte does.
+\
+\ HBANK, the hot bank, is paged whenever game code runs; CBANK, the cold bank, only
+\ inside a stub into it (or an object handler, through dispatch_cold).  Both helpers
+\ keep A, X, Y and every flag; &F4 is written before ROMSEL, so an interrupt between
+\ the two finds &F4 already naming the bank that is being paged.
+
+glue_a = &E7
+
+.toH
+    PHP
+    STA glue_a
+    LDA #HBANK
+    STA &F4
+    STA ROMSEL_REG
+    LDA glue_a
+    PLP
+    RTS
+
+.toC
+    PHP
+    STA glue_a
+    LDA #CBANK
+    STA &F4
+    STA ROMSEL_REG
+    LDA glue_a
+    PLP
+    RTS
+
+IF ELK
+.toK                            \ (the kernel bank's rarely run hot-side routines: tools/streams.py's kern area)
+    PHP
+    STA glue_a
+    LDA #KBANK
+    STA &F4
+    STA ROMSEL_REG
+    LDA glue_a
+    PLP
+    RTS
+ENDIF
+
+\ dispatch_cold: handle_current_object's tail.  The original pushes the handler's
+\ address - 1 and RTSes to it with X = A = this_object_data and the flags of CPY #0.
+\ The handlers are in the cold bank: handle_current_object leaves the handler's address in
+\ dc_lo, dc_hi (main RAM); this pages the cold bank, patches its copy of the JSR below (the
+\ common area is a copy a bank), calls the handler the same way and pages the hot bank back.
+.dispatch_cold
+    LDA #CBANK
+    STA &F4
+    STA ROMSEL_REG
+    LDA dc_lo
+    STA dc_jsr+1
+    LDA dc_hi
+    STA dc_jsr+2
+    LDX this_object_data
+    TXA
+    CPY #0
+.dc_jsr
+    JSR &FFFF
+.back_to_H
+    PHP
+    STA glue_a
+    LDA #HBANK
+    STA &F4
+    STA ROMSEL_REG
+    LDA glue_a
+    PLP
+    RTS
+
+IF ELK
+IF KQ
+\ The kernel queue is all in the kernel bank (src/kqk.6502).  The plotter and the scroll (cold
+\ bank) reach its builders through these: the common area is the same bytes in that bank too.
+\ kq_try_x: keeps X, Y and returns C (LDA and STA leave it).  kq_clear_x: A, X, Y are its
+\ parameters; returns C.  kq_flush: from either game bank; keeps everything.
+.kq_try_x
+    LDA #KBANK
+    STA &F4
+    STA ROMSEL_REG
+    JSR kq_try
+    LDA #CBANK
+    STA &F4
+    STA ROMSEL_REG
+    RTS
+.kq_clear_x
+    STA glue_a
+    LDA #KBANK
+    STA &F4
+    STA ROMSEL_REG
+    LDA glue_a
+    JSR kq_clear
+    LDA #CBANK
+    STA &F4
+    STA ROMSEL_REG
+    RTS
+.kq_flush
+    PHP
+    STA glue_a
+    LDA &F4
+    PHA
+    LDA #KBANK
+    STA &F4
+    STA ROMSEL_REG
+    LDA glue_a
+    JSR kq_flush_k
+    STA glue_a
+    PLA
+    STA &F4
+    STA ROMSEL_REG
+    LDA glue_a
+    PLP
+    RTS
+ENDIF
+ENDIF

@@ -1,0 +1,1138 @@
+diff --git a/Makefile b/Makefile
+index c492839..932b0ab 100644
+--- a/Makefile
++++ b/Makefile
+@@ -27,7 +27,7 @@ SCRMODE ?= 1
+ CA65    ?= ca65
+ LD65    ?= ld65
+ 
+-DEFINES := $(foreach v,START_WX START_WY TRAJ SEED MOTION SCHED,$(if $($(v)),-D $(v)=$($(v))))
++DEFINES := $(foreach v,START_WX START_WY TRAJ SEED MOTION SCHED HOSTED RTCSTART HSLOT HOSTBUF PF,$(if $($(v)),-D $(v)=$($(v))))
+ 
+ SRC     := $(wildcard src/*.s src/*.inc)
+ EMUBUILD ?= build-emu
+@@ -42,15 +42,16 @@ one: $(BUILD)/$(IMG).ssd
+ 
+ # config.inc, gen_tables.s, gen_variants.s and model.bin, all at once.
+ $(GEN)/stamp: tools/gen.py tools/swatch35.py $(BUILD)/defines
+-	SCRMODE=$(SCRMODE) $(PYTHON) tools/gen.py $(GEN)
++	SCRMODE=$(SCRMODE) WINH=$(WINH) Y0=$(Y0) $(PYTHON) tools/gen.py $(GEN)
+ 	@touch $@
+ 
+ # The sideways RAM image (elk.bin) and, from the same link, the keyboard routine
+ # (kbd.bin) and the labels (elk.lbl, which the tests read).  ld65 runs in $(BUILD)
+ # because the configuration names two output files.
+-$(BUILD)/elk.bin: $(SRC) $(GEN)/stamp cfg/elk.cfg $(BUILD)/defines Makefile
++CFG     ?= cfg/elk.cfg
++$(BUILD)/elk.bin: $(SRC) $(GEN)/stamp $(CFG) $(BUILD)/defines Makefile
+ 	$(CA65) -g -I src -I $(GEN) $(DEFINES) -l $(BUILD)/elk.lst -o $(BUILD)/elk.o src/elkscroll.s
+-	cd $(BUILD) && $(LD65) -C $(abspath cfg/elk.cfg) -m elk.map -Ln elk.lbl --dbgfile elk.dbg -o /dev/null elk.o
++	cd $(BUILD) && $(LD65) -C $(abspath $(CFG)) -m elk.map -Ln elk.lbl --dbgfile elk.dbg -o /dev/null elk.o
+ 
+ # The loader carries both into one file, loaded and run at &2000.
+ $(BUILD)/elkscroll: src/loader.s cfg/loader.cfg $(BUILD)/elk.bin
+@@ -63,7 +64,7 @@ $(BUILD)/$(IMG).ssd: $(BUILD)/elkscroll tools/mkimages.py
+ # Rebuild when the options change.
+ $(BUILD)/defines: FORCE
+ 	@mkdir -p $(BUILD)
+-	@echo '$(DEFINES) SCRMODE=$(SCRMODE)' | cmp -s - $@ || echo '$(DEFINES) SCRMODE=$(SCRMODE)' > $@
++	@echo '$(DEFINES) SCRMODE=$(SCRMODE) WINH=$(WINH) Y0=$(Y0)' | cmp -s - $@ || echo '$(DEFINES) SCRMODE=$(SCRMODE) WINH=$(WINH) Y0=$(Y0)' > $@
+ FORCE:
+ 
+ # ---- the emulator (emu/README.md) ----------------------------------------------------
+diff --git a/cfg/elk.cfg b/cfg/elk.cfg
+index 69e6e87..fd51c7a 100644
+--- a/cfg/elk.cfg
++++ b/cfg/elk.cfg
+@@ -31,5 +31,6 @@ SEGMENTS {
+ 	NSTORE:   load = SW, type = ro, align = $100;
+ 	VCODE:    load = SW, type = ro;
+ 	VARS:     load = SW, type = rw, align = $100;
++	HBUF:     load = SW, type = rw, align = $100, optional = yes;
+ 	KBDCODE:  load = KBDM, type = ro;
+ }
+diff --git a/src/cal.inc b/src/cal.inc
+index 293f8c2..4a1cc41 100644
+--- a/src/cal.inc
++++ b/src/cal.inc
+@@ -21,6 +21,13 @@ CAL_NOC1  = 1200    ; an idle field, in place of the edge rows (four LDELAYs)
+ CAL_NOC2  = 1200
+ CAL_NOC3  = 1200
+ CAL_NOC   = 246
++CAL_HOST  = 220     ; hosted: the display end interrupt's entry (the MOS, the host's handler in main
++                    ; RAM) against the demo's poll, taken out of CAL_SPARE
++CAL_HOST2 = 448     ; hosted: more of the same (the host's queue pops), taken out of the idle pad CAL_NOC
++CAL_RT1   = 412     ; RTCSTART: the interrupt's entry -> the top mode's write, between lines 103 and 104
++CAL_RT2   = 64      ; and on to frame_top (its first read late in the line)
++CAL_RPAR  = 1       ; which field's interrupt is the half line later
++CAL_HSLOT = 5006 + (Y0 >= 16) * 960    ; HSLOT: the host's slot, its JSR and RTS included (the notch's stores and the idle pads)
+ CAL_SPARE = 700     ; frame.s: the fixed work's spare time, as delay (at most 1,296)
+ 
+ ; ---- the delay to the next lock (frame_tail): CAL_N64 (+2 in the 313-line field)
+@@ -45,3 +52,8 @@ CAL_ENT   = 41      ; the palette line's handover -> the first window line's tai
+ CAL_V20   = 23      ; the window's variant 0 (no lead-in): as long as the others, given
+                     ; this loop's 1 MHz alignment of their MODE 1 write
+ BLD_IDLE  = 28      ; strip.s: pads the real path's column setup to the idle one's
++CAL_HB    = 44      ; frame.s (HOSTBUF): the time of the engine's own commit test and pipeline, cut
++CAL_BLD   = 226     ; strip.s (HOSTBUF): the time of the pattern's set-up, cut
++
++; ---- the playfield bank (PF=1, port/pf) ----
++CAL_PFB   = 556       ; raster.s: what the playfield's strip build no longer takes (added to CAL_TB)
+diff --git a/src/colop.s b/src/colop.s
+index 2030e88..ec9489e 100644
+--- a/src/colop.s
++++ b/src/colop.s
+@@ -17,6 +17,7 @@
+ ;   leave (zero at sxout):   top, bot; right: bot+1, top-1 if due, bot+2 if the cell's
+ ;                            class (as the row below's gap: sxout + 72) is due; left:
+ ;                            top-1, bot+1 if due, top-2 if (sxout - 72)'s is due above
++	.if	.not HOSTBUF		; (hosted buffer: the host's commits; no edge rows of the engine's)
+ 	.segment "CODE"
+ colop:	lda	cen
+ 	sta	ctbe
+@@ -415,3 +416,5 @@ co_first:
+ 	sty	pout+1
+ 	rts
+ 
++
++	.endif
+diff --git a/src/display.s b/src/display.s
+index 2ba0883..03a29f0 100644
+--- a/src/display.s
++++ b/src/display.s
+@@ -8,7 +8,49 @@
+ ; always three rows above the window's first (f band rows and 3 - f MODE 4 rows: 10f +
+ ; 8 (3 - f) + (wy & 7) = Y0), each 320 bytes (40 columns), so the screen start is the
+ ; window's first row less 960.
++	.if	Y0 < 16
++ABOVE = 320			; one row above the window (Y0 = 8, wy a multiple of 8)
++	.elseif	Y0 < 24
++ABOVE = 640			; two rows above the window (Y0 = 16, wy a multiple of 8)
++	.else
++ABOVE = 960
++	.endif
+ 	.segment "CODE"
++	.if	PF
++; (The playfield bank: the host keeps pa0, the ring address of the window's first cell; the first fetched
++; cell is 8 (WIN_C - t) bytes before it, round the ring.)
++setup_frame:
++	lda	wx
++	and	#7
++	tax
++	lda	T_BY_X,x
++	sta	tv
++	lda	pa0
++	sec
++	sbc	CB8_BY_X,x
++	sta	tmp
++	lda	pa0+1
++	sbc	#0
++	tay
++	lda	WRAPHI,y
++	sta	tmp+1
++	lda	#Y0
++	sec
++	sbc	wy
++	and	#7
++	lsr	a
++	tax
++	lda	TOPMODE,x
++	sta	topmode
++	lda	TOP2,x
++	sta	ftop+1
++	lda	W9TAB,x
++	sta	fw9+1
++	lda	W19TAB,x
++	sta	fw19+1
++	lda	tmp
++	ldy	tmp+1
++	.else
+ setup_frame:
+ 	; t = (WIN_C - wx) & 7: the lead-in
+ 	lda	wx
+@@ -67,12 +109,13 @@ setup_frame:
+ 	ror	a
+ 	sta	tmp			; low; tmp+1 = high (0 or 1)
+ 	jsr	rowaddr			; A:Y = &3000 + (576 row + cb8) mod &5000 (Y high)
++	.endif
+ 	; the screen start = that - 960 (>= &2C40: no wrap, and above &0800)
+ 	sec
+-	sbc	#<960
++	sbc	#<(ABOVE + RTCSTART * 4160)	; (RTCSTART: and the thirteen MODE 4 rows of lines 0-103)
+ 	sta	tmp
+ 	tya
+-	sbc	#>960
++	sbc	#>(ABOVE + RTCSTART * 4160)
+ 	sta	tmp+1
+ 	; &FE02 = (S >> 1) & &E0, &FE03 = (S >> 9) & &3F
+ 	lsr	a
+@@ -103,6 +146,7 @@ setup_frame:
+ 	sta	vcB+1
+ 	rts
+ 
++	.if	.not PF
+ ; ---- rowaddr: A:Y <- &3000 + (576 * row + cb8) mod &5000 (Y high, ra low), row in
+ ; tmp (low), tmp+1 (0 or 1).  Keeps X.  Both paths take the same time.
+ rowaddr:
+@@ -128,16 +172,22 @@ rowaddr:
+ 	lda	ra
+ 	rts
+ 
++	.endif
+ ; ---- ula_apply: the screen start and line 0's mode, for the next field ---------------
+ ula_apply:
+ 	lda	fe02v
+ 	sta	ULA_SA_L
+ 	lda	fe03v
+ 	sta	ULA_SA_H
++	.if	RTCSTART
++	lda	#M4			; (lines 0-103; frame_irq writes the top mode)
++	.else
+ 	lda	topmode
++	.endif
+ 	sta	ULA_MODE
+ 	rts
+ 
++	.if	.not PF
+ ; ---- addrow: A:Y <- &3000 + (576 yt + ra) mod &5000 (Y high), yt 0..319 (yt, yt_hi),
+ ; ra < &5000.  Both paths take the same time, with no main-RAM (stack) access: a 1 MHz
+ ; access's length depends on its cycle's phase, which would differ between the paths.
+@@ -163,4 +213,4 @@ addrow:
+ 	tay
+ 	lda	art
+ 	rts
+-
++	.endif
+diff --git a/src/elkscroll.s b/src/elkscroll.s
+index c753ea2..bc3d118 100644
+--- a/src/elkscroll.s
++++ b/src/elkscroll.s
+@@ -40,6 +40,15 @@
+ 	.include "hw.inc"		; ULA registers, fixed main-RAM addresses
+ 	.include "macros.inc"		; cycle-exact delays and the cell writers
+ 
++	.if	PF
++	.include "raster.s"		; the frame top, the scanline loop (with the generated window code)
++	.include "init.s"		; (the bootstrap raster sync)
++	.include "strip.s"
++	.include "frame.s"
++	.include "display.s"
++	.include "tables.s"
++	.include "vars.s"
++	.else
+ 	.include "raster.s"		; the frame top, the scanline loop (with the generated window code)
+ 	.include "init.s"		; start-up, the first picture, the bootstrap raster sync
+ 	.include "logic.s"		; the trajectory: script, random walk, keys
+@@ -51,3 +60,4 @@
+ 	.include "tables.s"		; generated and hand-written tables
+ 	.include "vars.s"		; variables (in the sideways RAM bank)
+ 	.include "kbd.s"		; the keyboard scan (main RAM)
++	.endif
+diff --git a/src/frame.s b/src/frame.s
+index e82ce20..f80e1a4 100644
+--- a/src/frame.s
++++ b/src/frame.s
+@@ -16,7 +16,68 @@
+ ; The "bit ULA_STAT" reads are markers: harmless status reads whose raster positions
+ ; the emulator's I/O log records (the soak finds the variable work's end by them).
+ 	.segment "CODE"
++	.if	PF
++; The playfield bank (PF=1, port/pf): the host's display-end interrupt pages the bank and calls its pf_frame,
++; which calls frame_irq: the bank's fixed-length slot (CAL_PFSLOT cycles, its JSR and RTS included: all the
++; time there is between the interrupt and the lock), the next field's display parameters, the delay to the
++; lock, the window; the window's exit returns to pf_frame (work).
++work:	rts
++frame_irq:
++	lda	fpar			; the field parity alternates
++	eor	#1
++	sta	fpar
++pfslot_j:	jsr	$FFFF		; (port/pf/mkpf.py: the bank's slot)
++	jsr	setup_frame
++	jsr	ula_apply
++	jmp	frame_tail
++	.else
++	.if	HOSTED
++; Hosted (HOSTED=1): a game runs from the window's exit (line 200) to display end (line 255),
++; whose interrupt brings it here: the host's handler clears the interrupt, pages this bank
++; and calls frame_irq, which does the bottom of the frame's fixed work and the next field's
++; window, and returns at the window's exit (VX's jmp work).  The variable work (keys,
++; trajectory, the vertical step's plan) is not done: the host sets wx, wy and mx (= wx)
++; between fields, and the plan stays the dummy page's.  The interrupt's entry takes CAL_HOST
++; cycles more than the demo's poll: they come out of the spare delay.
++	.if	RTCSTART
++; RTCSTART: the engine is entered not at display end but at the RTC interrupt (line 99, at the
++; line's start in one field and its middle in the other).  Lines 0-103 are MODE 4, black:
++; thirteen rows of 320 bytes, so line 104 starts a row, as line 0 does, with the address 4,160
++; bytes on (display.s starts the screen that much earlier).  frame_irq writes the top mode
++; between lines 103 and 104 and goes to frame_top: the lock, the band, the window, all 104
++; lines later than the display-end build's.  The window's exit returns to the host (work), which
++; then calls frame_fixed for the fixed work: with no lock after it, it needs no padding.
++work:	rts
++frame_irq:
++	lda	fpar			; the field parity alternates
++	eor	#1
++	sta	fpar
++	.if	CAL_RPAR
++	bne	:+
++	.else
++	beq	:+
++	.endif
++	DELAY	65			; (half a line: 64 cycles and the branch)
++:	LDELAY	CAL_RT1
++	lda	topmode
++	sta	ULA_MODE
++	DELAY	CAL_RT2
++	lda	ULA_STAT		; marker: where the lock read is issued
++	jmp	frame_top
++frame_fixed:				; (without the notch's stores: the host has no plan for them)
++	jmp	wk_fixed2
++	.else
++work:	rts
++frame_irq:
++	lda	fpar			; the field parity alternates
++	eor	#1
++	sta	fpar
++	jmp	wk_fixed
++	.endif
++	.else
+ work:					; ---- variable length: must end before line 255 ----
++	.endif
++work_demo:
+ 	bit	ULA_STAT		; marker: the bottom of the frame begins
+ 	lda	fpar			; the field parity alternates
+ 	eor	#1
+@@ -37,15 +98,26 @@ work:					; ---- variable length: must end before line 255 ----
+ 	ora	SCHSET,x
+ 	sta	sched
+ 	jsr	KBD			; the keys, for the next field's logic and schedule
++	.if	.not HOSTBUF
+ 	jsr	logic			; this field's dy, and hnew: the commit two fields on
+ 	jsr	vstep
++	.endif
+ 	bit	ULA_STAT		; marker: the variable work's end
+ wk_de:	lda	ULA_STAT
+ 	and	#DE_BIT
+ 	beq	wk_de
+ 	; ---- fixed length from here to the lock: every path padded to the same time ----
++wk_fixed:
+ 	bit	ULA_STAT
++	.if	HSLOT			; (the host's fixed-length work: CAL_HSLOT cycles exactly; the host
++hslot_j:	jsr	hslot_idle	; patches the JSR's operand to its own routine, in main RAM)
++	.else
+ 	jsr	nstore			; the vertical step's stores (or the dummy page's)
++	.endif
++wk_fixed2:
++	.if	HOSTBUF			; (hosted buffer: the strip and the window's steps are the host's: none of
++	DELAY	CAL_HB			; the engine's own commits, their edge rows or their behind fields)
++	.else
+ 	lda	cnext
+ 	bne	:+			; (a jmp: a long branch here would cross a page in some layouts)
+ 	jmp	wk_noc
+@@ -88,11 +160,17 @@ wk_noc:	ldx	cnext2			; a 2-column commit the field after next?
+ 	lda	BEH,x
+ 	bne	wk_beh
+ 	lda	#0			; idle: no edge rows, no strip; the same time
++	.if	HOSTBUF			; (hosted buffer: the strip is the host's -- its slot, just run,
++	bit	smode			; has set smode for this field: so only the same bytes and time)
++	.else
+ 	sta	smode
+-	LDELAY	CAL_NOC1
+-	LDELAY	CAL_NOC2
++	.endif
++	.if	.not (RTCSTART .or HSLOT)
++	LDELAY	CAL_NOC1 - HOSTED * CAL_HOST2	; (hosted: the host's handler does more before frame_irq)
++	LDELAY	CAL_NOC2 - (Y0 < 16) * 960	; (less the strip build, when it is done here)
+ 	LDELAY	CAL_NOC3
+ 	LDELAY	CAL_NOC
++	.endif
+ 	jmp	wk_pl
+ wk_beh:	sta	cdir			; the behind field of a 2-column step: its first column's
+ 					; edge rows (hidden lines only), and a strip behind the beam
+@@ -111,18 +189,65 @@ wk_beh:	sta	cdir			; the behind field of a 2-column step: its first column's
+ 	and	#7
+ 	sta	k0
+ 	LDELAY	CAL_BEH
++	.endif
+ wk_pl:	bit	ULA_STAT		; marker
++	.if	.not HOSTBUF
+ 	lda	cnext2
+ 	sta	cnext
+ 	lda	hnew
+ 	sta	cnext2
+-	LDELAY	CAL_SPARE		; spare time, kept as a delay so that the lock read
++	.endif
++	.if	.not RTCSTART
++	LDELAY	CAL_SPARE - HOSTED * CAL_HOST	; spare time, kept as a delay so that the lock read
+ 					; stays where it is (free for a game's fixed-length work)
++	.endif
+ 	bit	ULA_STAT		; marker
++	.if	Y0 < 16			; (the strip for the next field's window: no room above it)
++	jsr	build
++	.endif
+ 	jsr	setup_frame
+ 	jsr	ula_apply
++	.if	RTCSTART
++	rts
++	.else
+ 	jmp	frame_tail
++	.endif
+ 
++	.if	HSLOT .and (Y0 < 16)
++; ---- htop_idle: the host's slot above the window, when the host has not taken it ----------
++CAL_HTOP = CAL_TA + CAL_TB + CAL_TC + 954 - (30 - Y0) * 128
++htop_idle:
++	LDELAY	CAL_HTOP - 12
++	rts
++	.endif
++	.if	HSLOT .and (Y0 >= 24)
++; ---- the host's three slots above the window, when the host has not taken them -----------
++hta_idle:
++	LDELAY	CAL_TA - 12
++	rts
++htb_idle:
++	LDELAY	CAL_TB - 12
++	rts
++htc_idle:
++	LDELAY	CAL_TC - (30 - Y0) * 128 - 12
++	rts
++	.endif
++	.if	HSLOT
++; ---- hslot_idle: the host's slot when the host has not taken it: CAL_HSLOT cycles ------
++hslot_idle:
++	LDELAY	1296
++	LDELAY	1296
++	LDELAY	1296
++	.if	CAL_HSLOT - 12 - 3 * 1296 > 1296
++	LDELAY	1296
++	LDELAY	CAL_HSLOT - 12 - 4 * 1296
++	.else
++	LDELAY	CAL_HSLOT - 12 - 3 * 1296
++	.endif
++	rts
++	.endif
++
++	.if	.not HOSTBUF
+ ; ---- mx_step: mx += cdir (mod 2560) --------------------------------------------------
+ mx_step:
+ 	lda	cdir
+@@ -139,6 +264,9 @@ mx_step:
+ 	sta	mx+1
+ 	rts
+ 
++	.endif
++
++	.endif
+ ; ---- the delay to the lock -----------------------------------------------------------
+ ; Count to the next field's line 0: (312 + F) lines from frame_top, F = 1 in the
+ ; 313-line field, less what the fixed-length work has spent.
+diff --git a/src/hw.inc b/src/hw.inc
+index 56ff096..c779877 100644
+--- a/src/hw.inc
++++ b/src/hw.inc
+@@ -17,11 +17,36 @@ RTC_BIT		= $08		; ULA_STAT: the "real-time clock" event (line 99, once a field)
+ ; ---- main RAM -------------------------------------------------------------------------
+ ; The program and its data live in a sideways RAM bank (&8000-&BFFF), whose fetches
+ ; run at 2 MHz; main RAM is touched only where noted.  The screen ring is &3000-&7FFF.
++	.ifndef	PF
++PF = 0				; 1: the playfield bank (port/pf): the engine's display code alone, its slot and its
++	.endif			; entry the bank's own; the host keeps the ring addresses (pa0, cin0, cout0)
++	.if	PF
++SYNCB		= $3000		; (the playfield bank: a screen byte -- no other main RAM is touched)
++	.else
+ SYNCB		= $0200		; any main-RAM byte: a read of it stalls to the raster (frame_top)
++	.endif
+ KBD		= $0900		; the keyboard routine (kbd.s: reading the keyboard pages ROM 8
+ 				; over the sideways bank, so it must run from main RAM)
+ KEYS		= $0A00		; its result: bit 0 left, 1 right, 2 up, 3 down, 4 comma, 5 full stop
+ KTMP		= $0A01		; (its scratch)
+ KSPC		= $0A02		; SPACE: non-zero while held
++	.ifndef	HOSTED
++HOSTED = 0			; 1: the engine hosted by a game (frame.s), not the demo
++	.endif
++	.ifndef	RTCSTART
++RTCSTART = 0			; 1 (hosted): the engine starts on the RTC interrupt, line 99 (frame.s)
++	.endif
++	.ifndef	HOSTBUF
++HOSTBUF = 0			; 1 (hosted): the strip's entering bytes from the host's column buffer HBUF (tools/gen.py)
++	.endif
++	.ifndef	HSLOT
++HSLOT = 0			; 1 (hosted): the notch's stores and the idle pads are one slot of the host's (frame.s)
++	.endif
++	.if	PF
++DUMMY		= $C000		; (the playfield bank: the gadgets' operands before the first build: never stored to)
++	.elseif	HOSTED
++DUMMY		= $2F00		; (hosted: the game has main RAM below the screen up to here)
++	.else
+ DUMMY		= $2400		; the page an unwanted store goes to: main RAM like the screen,
++	.endif
+ 				; so it takes the same time as a wanted one
+diff --git a/src/init.s b/src/init.s
+index 86a6db4..dc76493 100644
+--- a/src/init.s
++++ b/src/init.s
+@@ -25,6 +25,7 @@ DYMAX = 2			; lines a field, at most (one notch class a field)
+ 	.endif
+ 	.assert	(START_WY & 1) = 0, error, "START_WY must be even"
+ 
++	.if	.not PF			; (the playfield bank starts itself: port/pf)
+ ; ---- start-up ---------------------------------------------------------------------------
+ ; Entered from the loader with A = this bank.  Interrupts stay off from here on.
+ ; Variable length (VCODE), like the first picture.
+@@ -32,10 +33,12 @@ DYMAX = 2			; lines a field, at most (one notch class a field)
+ 
+ init:	sei
+ 	sta	bank
+-	sta	kbd_bank
+ 	cld
++	.if	.not HOSTED		; (hosted: the host's stack; no keyboard routine, and &0900-&0A02
++	sta	kbd_bank		; are the game's)
+ 	ldx	#$FF
+ 	txs
++	.endif
+ 	lda	#0
+ 	sta	ULA_IRQEN
+ 	lda	bank
+@@ -49,7 +52,11 @@ init:	sei
+ 	; clear &2400-&7FFF (the dummy area and the screen)
+ 	lda	#0
+ 	tay
++	.if	HOSTED
++	ldx	#$2F			; (the dummy page and the screen)
++	.else
+ 	ldx	#$24
++	.endif
+ @clr:	stx	@cst+2
+ @cst:	sta	$2400,y
+ 	iny
+@@ -86,8 +93,10 @@ init:	sei
+ 	.else
+ 	sta	autob
+ 	.endif
++	.if	.not HOSTED
+ 	sta	KSPC
+ 	sta	KEYS
++	.endif
+ 	sta	cnext
+ 	sta	cnext2
+ 	sta	smode
+@@ -102,7 +111,11 @@ init:	sei
+ 	sta	segl
+ 	sta	vdiv
+ 	sta	svd
++	.if	HOSTED
++	jsr	nnull			; (no picture: the game draws its own; the vertical step's plan idle)
++	.else
+ 	jsr	first_picture
++	.endif
+ 	jsr	build
+ 	jsr	setup_frame
+ 	jsr	ula_apply
+@@ -110,6 +123,7 @@ init:	sei
+ 
+ ; ---- first_picture: the window and its look-ahead rows, drawn at start-up ----------
+ 	.segment "VCODE"
++	.if	.not HOSTBUF		; (the demo's first picture)
+ first_picture:
+ 	; the first picture: all four notch classes of the 25 rows from top-1, drawn as
+ 	; rows above the window (pass gkind 0), then, top down, as rows below (gkind 1),
+@@ -156,7 +170,9 @@ ffc:	jsr	ndraw
+ 	lda	#0
+ 	sta	gch
+ 	rts
++	.endif
+ 
++	.endif
+ ; ---- bootstrap: find the field and the bottom of the frame ----------------------------
+ ; The PAL fields alternate 312 and 313 lines.  Wait for the RTC flag (line 99, at its
+ ; start or half way along, by field), then count polls to display end (line 255 in a
+@@ -206,6 +222,9 @@ boot_sync:
+ 	rol	a
+ 	eor	#1			; 1 if short count: the 313-line field
+ 	sta	fpar
++	.if	RTCSTART
++	jmp	ula_apply		; (the host turns the RTC interrupt on: frame_irq)
++	.endif
+ 	; to the next field's line 0: (312 + F - 255) lines from display end
+ 	DELAY	208			; past line 256 before a MODE 1 top mode
+ 	lda	topmode
+diff --git a/src/logic.s b/src/logic.s
+index 3ca748a..868d73d 100644
+--- a/src/logic.s
++++ b/src/logic.s
+@@ -17,6 +17,7 @@
+ ; 2 fields apart (no commit while one is in the pipeline); dy is at most DYMAX = 2
+ ; lines a field (one notch class of a look-ahead row).
+ 	.segment "VCODE"
++	.if	.not HOSTBUF		; (the demo's trajectory: not hosted with HOSTBUF)
+ logic:	dec	segl
+ 	bne	@keep
+ 	.if	TRAJ = 0
+@@ -197,3 +198,5 @@ rnd:	ldx	#8
+ 	lda	lfsr
+ 	rts
+ 
++
++	.endif
+diff --git a/src/notch.s b/src/notch.s
+index 5bc20ea..1788bea 100644
+--- a/src/notch.s
++++ b/src/notch.s
+@@ -26,6 +26,7 @@
+ 
+ ; ---- vstep: move wy by dy (0 or +-2 lines) and prepare the step's plan --------------
+ 	.segment "VCODE"
++	.if	.not HOSTBUF		; (the demo's vertical step: not hosted with HOSTBUF)
+ vstep:	lda	#0
+ 	sta	gch
+ 	lda	dy
+@@ -87,6 +88,7 @@ vstep:	lda	#0
+ 	jmp	nprep
+ 
+ ; grow <- (tmp, a map scanline) >> 3
++	.endif
+ row_of_tmp:
+ 	lda	tmp+1
+ 	sta	grow+1
+@@ -116,6 +118,7 @@ nnull:	ldx	#4
+ ; the window's WIN_W then GAP gap cells, from mx.  A cell's bytes are its block's
+ ; pattern ANDed with NSPAN (by gkind and the cell's column relative to the span): $FF in
+ ; the span's window part, else 0.  Variable length (about 1,300 cycles).
++	.if	.not HOSTBUF
+ nprep:	lda	#20
+ 	sta	gch
+ 	lda	gkind			; the span's first column S0
+@@ -311,8 +314,12 @@ nstore:	ldy	#0			; Y: the cell (0..19)
+ 	bne	@blk
+ 	.assert	>@blk = >*, error, "nstore's loops must not cross a page"
+ 	rts
++	.endif
+ 
+ ; ---- ndraw: one class of a row, drawn at once (init's first picture) ----------------
+ 	.segment "VCODE"
++	.if	.not HOSTBUF
+ ndraw:	jsr	nprep
+ 	jmp	nstore
++
++	.endif
+\ No newline at end of file
+diff --git a/src/raster.s b/src/raster.s
+index 357d433..3f95eab 100644
+--- a/src/raster.s
++++ b/src/raster.s
+@@ -14,7 +14,13 @@ dret:	jmp	$0000			; patched by LDELAY: back to the caller
+ 
+ ; ---------------------------------------------------------------------------------------
+ 	.segment "ENTRY"
++	.if	PF
++entry:					; the playfield bank's entries (port/pf/mkpf.py puts the bank's routines in the jumps)
++pfv_init:	jmp	$FFFF
++pfv_frame:	jmp	$FFFF
++	.else
+ entry:	jmp	init			; &8000, from the loader, with A = this bank's number
++	.endif
+ 
+ ; ---- the frame top ---------------------------------------------------------------------
+ ; The lock is two stalled reads.  A main-RAM read on a line the ULA is fetching for in a
+@@ -52,31 +58,64 @@ frame_top:
+ 	lda	SYNCB			; the lock: stalls until S of line 1 either way
+ ftop:	lda	#M4			; patched (setup_frame): M4, or M6 in a band
+ 	sta	ULA_MODE		; line 1, S + 3 us: uncontended from here to the window
++	.if	Y0 < 16			; (one row above the window, no band: the strip build is done
++fw9:	lda	#M4			; below the window, frame.s; the two writes change nothing)
++	sta	ULA_MODE
++fw19:	lda	#M4
++	sta	ULA_MODE
++	.if	HSLOT			; (the host's second slot: CAL_HTOP cycles, its JSR and RTS included)
++htop_j:	jsr	htop_idle
++	.else
++	LDELAY	CAL_TA + CAL_TB + CAL_TC + 954 - (30 - Y0) * 128
++	.endif
++	.elseif	Y0 < 24			; (two rows above the window, no band: the two writes change
++fw9:	lda	#M4			; nothing, and the free time is one delay)
++	sta	ULA_MODE
++	jsr	build
++fw19:	lda	#M4
++	sta	ULA_MODE
++	LDELAY	CAL_TA + CAL_TB + CAL_TC - (30 - Y0) * 128
++	.else
++	.if	HSLOT			; (the free time above the window is three slots of the host's,
++hta_j:	jsr	hta_idle		; each exactly its delay's length, JSR and RTS included)
++	.else
+ 	LDELAY	CAL_TA			; (free)
++	.endif
+ fw9:	lda	#M4			; patched: M4, or M6 if the band runs on past line 9
+ 	sta	ULA_MODE		; line 9, S + 17 us
+ 	jsr	build			; the strip for this field's window (strip.s)
++	.if	HSLOT
++htb_j:	jsr	htb_idle
++	.elseif	PF
++	LDELAY	CAL_TB + CAL_PFB	; (free; and what the playfield's build no longer takes)
++	.else
+ 	LDELAY	CAL_TB			; (free)
++	.endif
+ fw19:	lda	#M4			; patched: M4, or M6 if the band runs on past line 19
+ 	sta	ULA_MODE		; line 19, S + 17 us
+-	LDELAY	CAL_TC			; (free)
++	.if	HSLOT
++htc_j:	jsr	htc_idle
++	.else
++	LDELAY	CAL_TC - (30 - Y0) * 128	; (free; less when the window starts above line 30)
++	.endif
++	.endif
+ 	ldy	vcv			; Y = the lead-in mode value, for the palette line
+ 
+ ; the palette line: its two stores the palette's
+ palb:	PADN	7
+-	lda	#PAL8
++pal8v:	lda	#PAL8			; (a host may patch the two palette values: pal8v+1, pal9v+1)
+ 	sta	ULA_PAL8		; S+4
+ 	lda	#M3
+ 	nop
+ 	sta	ULA_MODE		; S+9
+-	lda	#PAL9
++pal9v:	lda	#PAL9
+ 	sta	ULA_PAL9		; S+13
+ 	nop
+ 	sty	ULA_MODE		; S+17: the lead-in mode (on line 29 of a 3-row band, its end)
+ 	lda	#MW			; the window's mode (MODE 1, or MODE 2)
+ 	jmp	(VVECP)			; the lead-in variant
+ backP:	ldx	vav			; X = the blip's mode value, through the window
+-	DELAY	CAL_ENT
++	DELAY	CAL_ENT - HOSTBUF * 4	; (HOSTBUF: the tails' load is 4 cycles longer)
+ wtP:	jmp	tA0			; patched (build): the tail that loads the first window line
+ 
+ ; ---- loop 2: the window ---------------------------------------------------------------
+diff --git a/src/strip.s b/src/strip.s
+index 3d3689f..4928223 100644
+--- a/src/strip.s
++++ b/src/strip.s
+@@ -23,6 +23,18 @@
+ ; after each window line is stored; behind it (smode 2), the line itself (k0, frame.s).
+ 
+ 	.segment "CODE"
++	.if	PF
++; (The playfield bank: the host sets cin0 and cout0, the two cells of the row of the window's first line --
++; in an idle field both one gap cell -- and wy; the row's parity is wy's bit 3.)
++build:	lda	wy
++	clc
++	adc	#1
++	and	#7
++	sta	k0
++	lda	wy
++	and	#8
++	tax				; X = 8 * parity
++	.else
+ build:	lda	smode			; the columns and the mask (equal paths)
+ 	bne	bld_real
+ 	lda	mx			; idle: a gap column, both cells
+@@ -45,7 +57,11 @@ bld_real:	lda	sxin			; the mask: the block's left pixel black
+ 	lda	PMASK,x
+ 	sta	pmask
+ 	DELAY	BLD_IDLE
+-bld_cols:	lda	sxin+1			; the hash's block term
++bld_cols:
++	.if	HOSTBUF			; (hosted buffer: the tails load the host's column buffer: no pattern.
++	LDELAY	CAL_BLD			; Its time kept, as a delay)
++	.else
++	lda	sxin+1			; the hash's block term
+ 	sta	tmp2
+ 	lda	sxin
+ 	lsr	tmp2
+@@ -55,6 +71,7 @@ bld_cols:	lda	sxin+1			; the hash's block term
+ 	tax
+ 	lda	PERM,x
+ 	sta	permbx
++	.endif
+ 	; the first window row: grow = wy >> 3; its parity picks the gadget
+ 	lda	wy
+ 	sta	tmp
+@@ -99,6 +116,7 @@ bld_cols:	lda	sxin+1			; the hash's block term
+ 	asl	a
+ 	asl	a
+ 	tax				; X = 8 * parity
++	.endif
+ 	lda	cin0
+ 	ora	k0
+ 	ldy	GOFS,x			; P0's entering low byte
+@@ -118,6 +136,9 @@ bld_cols:	lda	sxin+1			; the hash's block term
+ 	lda	cin0+1
+ 	adc	#>576
+ 	stx	tmp2
++	.if	PF
++	sta	tmp
++	.endif
+ 	tax
+ 	lda	WRAPHI,x
+ 	sta	gA+2,y
+@@ -127,10 +148,27 @@ bld_cols:	lda	sxin+1			; the hash's block term
+ 	sta	gA+6,y
+ 	lda	cout0+1
+ 	adc	#>576
++	.if	PF
++	sta	tmp+1
++	.endif
+ 	tax
+ 	lda	WRAPHI,x
+ 	sta	gA+7,y
+ 	ldx	tmp2
++	.if	PF
++	; (The line blocks work each of these high bytes out in two halves, lines apart, by way of hbA1..hbB2:
++	; a first row entered between a pair's halves would take the second from a stale variable -- so the
++	; first row's variables are set here, as its own blocks would have.)
++	txa
++	lsr	a
++	lsr	a
++	tay				; 2 x parity: hbA1, hbA2 or hbB1, hbB2
++	lda	tmp
++	sta	hbA1,y
++	lda	tmp+1
++	sta	hbA2,y
++	.endif
++	.if	.not HOSTBUF
+ 	; the colour pairs: this one (block row grow >> 1) and the next
+ 	lda	grow+1
+ 	lsr	a
+@@ -187,6 +225,7 @@ bld_cols:	lda	sxin+1			; the hash's block term
+ 	tay
+ 	lda	MOD160,y
+ 	sta	bq
++	.endif
+ 	; the entry and the first block: index 8 * parity + k0 into the block tables
+ 	lda	tmp2
+ 	ora	k0
+@@ -227,6 +266,14 @@ bld_cols:	lda	sxin+1			; the hash's block term
+ 	lsr	a
+ 	lsr	a
+ 	sta	rows			; line-7 blocks before the arming one: the row number
++	.if	PF
++	asl	a			; the parity of that row (8 x: wy's bit 3 is the first row's) ...
++	asl	a
++	asl	a
++	eor	wy
++	and	#8
++	sta	tmp
++	.else
+ 	clc
+ 	adc	grow			; the parity of that row ...
+ 	and	#1
+@@ -234,6 +281,7 @@ bld_cols:	lda	sxin+1			; the hash's block term
+ 	asl	a
+ 	asl	a
+ 	sta	tmp
++	.endif
+ 	pla
+ 	and	#7			; ... and the line
+ 	ora	tmp
+@@ -258,9 +306,13 @@ bld_cols:	lda	sxin+1			; the hash's block term
+ GOFS:	.byte	0, gB-gA, 0, 0, 0, 0, 0, 0
+ 	.byte	gB-gA, 0
+ ; by k0 | 8 * parity: keep the computed next pair (FF) or take this pair (00)
++	.if	HOSTBUF
++	NOCROSS	GOFS, 10
++	.else
+ KEEPE:	.byte	0, 0, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+ TAKEE:	.byte	$FF, $FF, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+ KEEPO:	.byte	0, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+ TAKEO:	.byte	$FF, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+ BQADD:	.byte	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1
+ 	NOCROSS	GOFS, BQADD+16-GOFS
++	.endif
+diff --git a/src/tables.s b/src/tables.s
+index 1f40017..f9892f2 100644
+--- a/src/tables.s
++++ b/src/tables.s
+@@ -9,7 +9,10 @@
+ 	.include "gen_tables.s"
+ 
+ 	.segment "TABLES2"
++	.if	.not PF
+ 	.align	256
++	.endif
++	.if	.not HOSTBUF
+ ; cnext2 (a signed column count) -> the direction of a 2-column step's behind field
+ ; (1 right, $FF left), or 0: a whole page, so that a negative index cannot cross one
+ BEH:	.repeat	256, k
+@@ -31,6 +34,7 @@ MLINE:	.repeat	4, m
+ 	.byte	1, 1, 1, 1, 1, 1, 1, 1
+ 	NOCROSS	MLINE, 72
+ 
++	.endif
+ ; ---- the next field's band (setup_frame), by f = ((Y0 - wy) & 7) / 2: the number of
+ ; text rows at the top of the frame (raster.s) ----
+ TOPMODE: .byte	M1, M3, M3, M3		; lines 0 and 1 (20K modes: the lock reads stall)
+@@ -39,6 +43,7 @@ W9TAB:	.byte	M4, M4, M6, M6		; line 9: the band's end when f = 1
+ W19TAB:	.byte	M4, M4, M4, M6		; line 19: the band's end when f = 2
+ 	NOCROSS	TOPMODE, 4*4
+ 
++	.if	.not HOSTBUF
+ ; ---- a column step's edge rows (colop), by direction (0 right, 1 left) ----
+ XINL:	.byte	<WIN_W, <(2560-1)	; the entering column, from mx
+ XINH:	.byte	>WIN_W, >(2560-1)
+@@ -53,9 +58,16 @@ COFFD:	.byte	2, 8			; the lower run's first offset ...
+ CRUN2:	.byte	2, 3			; ... and its first row's number
+ CSKIP:	.byte	4, 0			; the row with no entering cell
+ CTOP:	.byte	1, 2			; the window's top row
++	.endif
++	.if	.not PF
+ PMASK:	.byte	LMASK, $FF, $FF, $FF	; column & 3 -> the block's left pixel black
++	.if	HOSTBUF
++	NOCROSS	PMASK, 4
++	.else
+ 	NOCROSS	XINL, PMASK+4-XINL
++	.endif
+ 
++	.if	.not HOSTBUF
+ ; ---- the variable-length work (no alignment needed) ----
+ ; keys (bits 0..3: left, right, up, down) -> one column, one 2-line step a press
+ KDX:	.repeat	16, k
+@@ -64,6 +76,7 @@ KDX:	.repeat	16, k
+ KDY:	.repeat	16, k
+ 	.byte	<(((k >> 3) & 1) - ((k >> 2) & 1))
+ 	.endrep
++	.endif
+ ; newly pressed keys (bit 4 comma, bit 5 full stop) -> the lead-in schedule: kept
+ ; (neither pressed), or set to 0 (comma: the FPGA ULA's) or 8 (full stop: the real ULA's)
+ SCHKEEP: .repeat 64, k
+@@ -72,6 +85,8 @@ SCHKEEP: .repeat 64, k
+ SCHSET:	.repeat	64, k
+ 	.byte	((k >> 5) & 1) * 8
+ 	.endrep
++	.endif
++	.if	.not HOSTBUF
+ ; the random walk's choices (logic, TRAJ = 1)
+ RDX:	.byte	0, 1, $FF, 2, $FE, 2, $FE, 1	; columns a commit
+ RDY:	.byte	0, 2, $FE, 2, $FE, 0, 2, $FE	; lines a vertical step
+@@ -79,3 +94,4 @@ RGAP:	.byte	2, 2, 2, 3, 3, 4, 5, 7		; fields between commits
+ RVD:	.byte	1, 1, 2, 3			; fields between vertical steps
+ DGX:	.byte	2, 2, $FE, $FE			; a fast diagonal's direction
+ DGY:	.byte	2, $FE, $FE, 2
++	.endif
+diff --git a/src/vars.s b/src/vars.s
+index a9c4cee..2a08319 100644
+--- a/src/vars.s
++++ b/src/vars.s
+@@ -2,6 +2,9 @@
+ ; no zero-page use: the bank's absolute addressing is as fast as main RAM's zero page,
+ ; and the OS's workspace is left alone.
+ 
++	.if	PF
++	.include "pfvars.s"
++	.else
+ 	.segment "VARS"
+ 	.align	256
+ ; ---- the scanline loop's parameters for the next field (setup_frame, build) ----
+@@ -130,3 +133,4 @@ clvt:	.res	5			; per row: store the leaving cell
+ 	NOCROSS	msel, 2
+ 	NOCROSS	cin, 5
+ 	NOCROSS	clvt, 5
++	.endif
+diff --git a/tools/gen.py b/tools/gen.py
+index eccf53e..6f41aba 100644
+--- a/tools/gen.py
++++ b/tools/gen.py
+@@ -37,12 +37,23 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+ import swatch35  # noqa: E402
+ 
+ # ---- geometry (DESIGN.md section 2) ------------------------------------------------
+-Y0 = 30            # first window scanline (the text-mode band above it is at most 30 lines)
+-Y1 = 200           # first scanline below the window (MODE 4 from here to the field's end)
++Y0 = int(os.environ.get('Y0', '30') or '30')   # (Y0 in the environment: 24 with no band, wy a multiple of 8)
++#                    first window scanline (the text-mode band above it is at most 30 lines)
++Y1 = Y0 + int(os.environ.get('WINH', '170') or '170')   # first scanline below the window (MODE 4 from here to
++                   # the field's end); WINH in the environment sets the window's height (170)
+ H = Y1 - Y0        # window height in scanlines
++HOSTBUF = os.environ.get('HOSTBUF', '0') == '1'   # (hosted) the strip's entering bytes from the host's column
++                   # buffer HBUF (sideways RAM, this bank: the tails read it in the visible part of the line,
++                   # where main RAM stalls), not the test pattern; the pattern's slices are dropped
++HBUF_COLS = int(os.environ.get('HBUF_COLS', '1'))   # (HOSTBUF) byte columns side by side in the buffer: the host's index is 20 c + row
++HBUF_LIN = int(os.environ.get('HBUF_LIN', '0'))     # (HOSTBUF) 1: the buffer is linear -- a page a column, a byte a line: the tails read
++                   # HBUF0[hrow] (the host patches the page into their loads) and hrow steps every line
++PF = os.environ.get('PF', '0') == '1'   # (the playfield bank, port/pf: the host keeps the ring addresses -- no row or map tables;
++                   # one linear column buffer; no demo tables)
++HBUF_ROWS = 20     # (HOSTBUF) rows of the column buffer: the window's 16 or 17 from the row of its second line, and margin
+ WIN_C = 15         # screen character (MODE 1, 0..79) of the window's left edge: the
+                    # longest lead-in (8 us on the real ULA) must end before it
+-WIN_W = 57         # window width in characters.  WIN_C + WIN_W <= 72, so the cells a
++WIN_W = int(os.environ.get('WIN_W', '57'))   # window width in characters.  WIN_C + WIN_W <= 72, so the cells a
+                    # coarse step exposes are the 72-character ring row's gap cells
+ assert WIN_C >= 14 and WIN_C + WIN_W <= 72 and WIN_W <= 61
+ MAPW = 2560        # map period, in characters across and in scanlines down
+@@ -394,6 +405,20 @@ def gen_loop2():
+         ('B', 6): (['\tldy\tbq', '\tlda\tMOD160+1,y', '\tsta\tbq'],
+                    C['ldy'] + C['ldaY'] + C['sta']),    # the next pair's block row
+     }
++    if HOSTBUF:                         # (the address slices only: no pattern to prepare.  The tails are 4 cycles
++        # longer, so a high-byte slice (22 cycles) no longer fits with a block's own work: it is split, the part
++        # that reads the live gadget (and finds the carry) where it was, the WRAPHI lookup in a block the pattern
++        # freed, by way of a variable)
++        def hi_p1(P, k, ofs, v):
++            return ([f'\tlda\tg{P}+{ofs}', f'\tcmp\t#$C0+{k}', f'\tlda\tg{P}+{ofs + 1}', '\tadc\t#2', f'\tsta\t{v}'],
++                    C['lda'] + C['cmp#'] + C['lda'] + C['adc#'] + C['sta'])
++        def hi_p2(P, ofs, v):
++            Q = other[P]
++            return ([f'\tldy\t{v}', '\tlda\tWRAPHI,y', f'\tsta\tg{Q}+{ofs + 1}'], C['ldy'] + C['ldaY'] + C['sta'])
++        SLICE = {('A', 1): lo_slice('A', 1, 1), ('A', 2): hi_p1('A', 2, 1, 'hbA1'), ('A', 5): hi_p2('A', 1, 'hbA1'),
++                 ('A', 3): lo_slice('A', 3, 6), ('A', 4): hi_p1('A', 4, 6, 'hbA2'), ('A', 6): hi_p2('A', 6, 'hbA2'),
++                 ('B', 0): lo_slice('B', 0, 1), ('B', 1): hi_p1('B', 1, 1, 'hbB1'), ('B', 3): hi_p2('B', 1, 'hbB1'),
++                 ('B', 2): lo_slice('B', 2, 6), ('B', 4): hi_p1('B', 4, 6, 'hbB2'), ('B', 5): hi_p2('B', 6, 'hbB2')}
+     # the byte each tail loads: the next line's (line k+1, or the next row's line 0)
+     def src(P, k):
+         if k == 7:
+@@ -425,11 +450,28 @@ def gen_loop2():
+                 L += ['\tdec\trows', f'\tbne\t:+', '\tlda\t#<VX', f'arm{P}1:\tsta\ta:hkA0+1',
+                       '\tlda\t#<VJ', f'arm{P}2:\tsta\ta:hkA0+3', '\tjmp\t:++', ':\tDELAY\t14', ':']
+                 cyc += 6 + 17
++                if HOSTBUF and not HBUF_LIN:
++                    L.append('\tinc\throw\t\t; (HOSTBUF) the next row of the column buffer')
++                    cyc += C['inc']
++            if HOSTBUF and HBUF_LIN and (P, k) in (('A', 0), ('B', 6)):
++                # (HBUF_LIN) the column buffer is linear: a byte a line, from HBUF0 + 8.  The tails index it by hrow,
++                # which steps 8 a row -- 12 cycles, which only A's block 0 and B's block 6 have to spare: so in an A
++                # row hrow is 8 x the row + 8 throughout, in a B row 8 x the row until block 6; the tails' operands
++                # make up the difference (below).  The host sets hrow for the first row: 8 x its row + 8 (an A row)
++                L += ['\tlda\throw', '\tclc', '\tadc\t#8', '\tsta\throw']
++                cyc += 12
++            if HOSTBUF:                 # (the tail's load is 4 cycles longer: it starts 4 earlier, the blip stays)
++                cyc += 4
+             L.append(f'\tDELAY\tBLK_LEN-{cyc}')
+-            s_ = src(P, k)
+-            L += [f't{P}{k}:\tlda\t{s_}\t\t; the next line\'s entering byte']
+-            if s_.startswith('#'):
+-                L.append('\tPADN\t2')
++            if HOSTBUF:
++                L += [f't{P}{k}:\tldy\throw\t\t; (HOSTBUF) the next line\'s entering byte: the host\'s column buffer',
++                      f'\tlda\tHBUF0+{(9 + k) if (P == "B" and k < 6) else (1 + k)},y' if HBUF_LIN else f'\tlda\tHBUF{(k + 1) % 8},y']
++                if HBUF_LIN: L.append(f'\t.export\tt{P}{k}')
++            else:
++                s_ = src(P, k)
++                L += [f't{P}{k}:\tlda\t{s_}\t\t; the next line\'s entering byte']
++                if s_.startswith('#'):
++                    L.append('\tPADN\t2')
+             L.append('\tstx\tULA_MODE\t\t; the blip (X: its mode value)')
+             L.append(f'\tjmp\tg{P if k < 7 else other[P]}')
+             L.append(f'\t.assert\t* - b{P}{k} <= 64, error, "a line block must fit its 64-byte slot"')
+@@ -453,6 +495,19 @@ def gen_loop2():
+                     ('HKNXT', lambda P, k: f'<{nxt(P, k)}')):
+         L.append(f'{name}:\t.byte ' + ','.join(f(P, k) for P, k in idx))
+     L.append('\tNOCROSS\tBLKL, 16*9')
++    if HOSTBUF:                         # the column buffer: eight tables by line, a row each; one page
++        L += ['\t.segment "HBUF"', '\t.assert\t<* = 0, error, "HBUF must start a page"']
++        if PF:                          # (one column, a byte a line: 8 bytes, then its 160 lines)
++            L += ['HBUF0:\t.res\t168']
++        elif HBUF_COLS > 1:               # (several columns: a page each, so that the tails' indexed loads never cross one;
++            for k in range(8):          # the host has the rest of each page)
++                n_ = 168 if HBUF_LIN else HBUF_ROWS * HBUF_COLS      # (HBUF_LIN: a page a column: 8 bytes, then its 160 lines)
++                L += [f'HBUF{k}:\t.res\t{n_}'] + ([f'\t.res\t{256 - n_}'] if k < 7 else [])
++        else:
++            L += [f'HBUF{k}:\t.res\t{HBUF_ROWS * HBUF_COLS}' for k in range(8)]
++        L += ['hbA1:\t.res\t1', 'hbA2:\t.res\t1', 'hbB1:\t.res\t1', 'hbB2:\t.res\t1',
++              'hrow:\t.res\t1\t\t; (the row the tails read: the host sets it 0 each field)',
++              '\t.export\tHBUF0, hrow']
+     return '\n'.join(L) + '\n'
+ 
+ 
+@@ -480,11 +535,27 @@ def gen_tables():
+     L = [HEADER, '\t.segment "TABLES"']
+     # the pattern: hash value -> the block's even- and odd-line bytes, and the same with
+     # the block's left (black) pixel column
+-    L += table('PERM', PERM)
+-    L += table('PE', pe)
+-    L += table('PO', po)
+-    L += table('PEM', [b & LMASK for b in pe])
+-    L += table('POM', [b & LMASK for b in po])
++    if not HOSTBUF:                     # (hosted buffer: the host's pictures, not the pattern's)
++        L += table('PERM', PERM)
++        L += table('PE', pe)
++        L += table('PO', po)
++        L += table('PEM', [b & LMASK for b in pe])
++        L += table('POM', [b & LMASK for b in po])
++    if PF:                              # (the playfield bank: the host hands over ring addresses, so only the wrap)
++        L += table('WRAPHI', [(h - 0x50) & 0xFF if h >= 0x80 else (h + 0x50) & 0xFF if h < 0x30 else h
++                              for h in range(256)])
++        tx, ux = lead_in_index()
++        L.append('VSP_BY_X:\t.byte ' + ','.join(f'<VSP{u}' for u in ux))
++        L.append('VSPH_BY_X:\t.byte ' + ','.join(f'>VSP{u}' for u in ux))
++        L.append('VS2_BY_X:\t.byte ' + ','.join(f'<VS2{u}' for u in ux))
++        L.append('VA_BY_X:\t.byte ' + ','.join(f'${M5 if u < 2 else MW:02X}' for u in ux))
++        L.append('VC_BY_X:\t.byte ' + ','.join(f'${M7 if u else MW:02X}' for u in ux))
++        L.append('CB8_BY_X:\t.byte ' + ','.join(str(8 * (WIN_C - t)) for t in tx))   # the window's first cell less the first fetched one
++        L.append('\tNOCROSS\tVSP_BY_X, CB8_BY_X + 8 - VSP_BY_X')
++        L.append('\t.segment "TABLES3"')
++        L.append('T_BY_X:\t.byte ' + ','.join(str(t) for t in tx))
++        L.append('\tNOCROSS\tT_BY_X, 8')
++        return '\n'.join(L) + '\n', pe, po
+     # ring arithmetic: hi byte of an address that may have left &3000-&7FFF -> back in
+     L += table('WRAPHI', [(h - 0x50) & 0xFF if h >= 0x80 else (h + 0x50) & 0xFF if h < 0x30 else h
+                           for h in range(256)])
+@@ -493,7 +564,8 @@ def gen_tables():
+     # map coordinates: hi byte mod &0A (2560 = &0A00); block row + 1 mod 160; the hi
+     # byte after a step of at most +-255 back into 0..2559
+     L += table('MOD2560H', [h % 0x0A for h in range(256)])
+-    L += table('MOD160', [h % 160 for h in range(256)])
++    if not HOSTBUF:
++        L += table('MOD160', [h % 160 for h in range(256)])
+     L += table('MAPHI', [0 if h == 0x0A else (0x09 if h == 0xFF else h) for h in range(256)])
+     # (576 * row) mod &5000 for rows 0..319, lo and hi tables of 320
+     r576 = [(ROWB * y) % RING for y in range(320)]
+diff --git a/cfg/pf.cfg b/cfg/pf.cfg
+new file mode 100644
+index 0000000..8600c0c
+--- /dev/null
++++ b/cfg/pf.cfg
+@@ -0,0 +1,22 @@
++# The playfield bank's build of the engine (PF=1; port/pf): the display code alone, packed low in the bank.
++# LOOP and TAILS each sit in one page; LOOP2 starts a page (64-byte line blocks); VARIANTS starts a page
++# (VX and the window's variants share it); WRAPHI and HBUF start pages.  The rest is placed by size:
++# the source's NOCROSS asserts say if a table straddles a page.
++MEMORY {
++	SW:   start = $8000, size = $4000, file = "elk.bin";
++}
++SEGMENTS {
++	ENTRY:    load = SW, type = ro;
++	LOOP:     load = SW, type = ro;
++	TABLES4:  load = SW, type = ro;
++	TABLES2:  load = SW, type = ro;
++	DLOOP:    load = SW, type = ro;
++	LOOP2:    load = SW, type = ro, align = $100;
++	TAILS:    load = SW, type = ro;
++	VARIANTS: load = SW, type = ro, align = $100;
++	CODE:     load = SW, type = ro;
++	TABLES:   load = SW, type = ro, align = $100;
++	TABLES3:  load = SW, type = ro;
++	VARS:     load = SW, type = rw;
++	HBUF:     load = SW, type = rw, align = $100, optional = yes;
++}
+diff --git a/src/pfvars.s b/src/pfvars.s
+new file mode 100644
+index 0000000..777ada2
+--- /dev/null
++++ b/src/pfvars.s
+@@ -0,0 +1,28 @@
++; pfvars.s -- the engine's variables in the playfield bank's build (PF=1): only what the display code uses,
++; and what the host hands it each field (wx, wy, pa0, cin0, cout0, hrow).
++	.segment "VARS"
++VVECP:	.res	2			; the palette line's lead-in variant
++	NOWRAP	VVECP
++k0:	.res	1			; the line after the first window line, within its row
++VRET:	.res	2			; loop 2: the next line's block (set by each block)
++VJ:	.res	2			; loop 2: the gadgets' jump: this field's variant, or VX
++	NOWRAP	VRET
++	NOWRAP	VJ
++vav:	.res	1			; the blip's mode value (X through loop 2)
++rows:	.res	1			; line-7 blocks until the exit is armed
++hkprev:	.res	1			; the block (8 parity + line) whose hook the exit patched last field
++cin0:	.res	2			; (host) the entering and leaving cells of the row of the window's first line
++cout0:	.res	2
++vcv:	.res	1			; the lead-in mode value (the palette line)
++tv:	.res	1			; t, the lead-in in characters
++topmode: .res	1			; the mode of lines 0 and 1
++fe02v:	.res	1			; the screen start registers' values
++fe03v:	.res	1
++bank:	.res	1			; this bank's number
++wx:	.res	1			; (host) the window's map column: its low three bits are the lead-in
++wy:	.res	1			; (host) its scanline: bits 0-2 the line in the row, bit 3 the row's parity
++pa0:	.res	2			; (host) the ring address of the window's first cell
++fpar:	.res	1			; the field: 1 = the 313-line one
++sched:	.res	1			; the lead-in schedule: 0 the FPGA ULA's, 8 the real ULA's
++tmp:	.res	2
++tmp2:	.res	1

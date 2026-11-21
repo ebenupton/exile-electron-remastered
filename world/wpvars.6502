@@ -1,0 +1,68 @@
+\ wpvars.6502 -- the vertical planner's variables (world/wplan.6502), in the first resident area for the room
+.w_ab       EQUB 0              \ the plan the units have
+.w_ah       EQUB 0              \ a row to plan ahead (w_ahe)
+.w_ahe      EQUB 0
+.wp_bf      EQUB 0
+.wp_vb      EQUB 0
+.wp_pb      EQUB 0
+.wp_zb      EQUB 0
+.wp_cb      EQUB 0
+.wp_c3      EQUB 0
+.wp_dir     EQUB 0
+.wp_p0      EQUB 0
+.wp_sq0     EQUB 0
+.wp_cls     EQUB 0
+.wp_row     EQUB 0
+.wp_tsq     EQUB 0
+.wp_px      EQUB 0
+.wp_emit    EQUB 0
+.wp_id      EQUB 0
+.wp_soy     EQUB 0
+.wp_np      EQUB 0
+.wp_acc     EQUB 0
+.wp_fl      EQUB 0
+.wv_t       EQUB 0              \ (the interrupt's own: the plan's scratch is the foreground's)
+.w_vmode    EQUB 0
+.w_vval     EQUB 0
+.w_ve       EQUB 0
+.wp_e       EQUB 0
+.wp_step    EQUB 0
+.wp_t       EQUB 0
+.wp_w       EQUW 0
+.wp_odd     EQUB 0
+.wp_p       EQUB 0
+.wp_sq      EQUB 0
+.wp_g       EQUW 0
+.wp_tc      EQUW 0
+.wp_d       EQUB 0
+.wp_a       EQUW 0
+.wp_j       EQUB 0
+.wp_v       EQUB 0
+.wp_n       EQUB 0
+.wp_sa      EQUB 0
+.wp_sb      EQUB 0
+.wp_gt      EQUB 0
+.wp_tile    EQUB 0
+.wp_cr      EQUB 0
+.wp_i       EQUB 0
+.wp_m7      EQUB 0
+.wp_st      EQUB 0
+.wp_b       EQUB 0
+.wp_gr      EQUB 0
+.w_blk      EQUB 0
+.w_rq       EQUB 0              \ a row asked for (w_rqe); asked for and not yet planned; the plan under way
+.w_rqe      EQUB 0
+.w_pend     EQUB 0
+.w_busy     EQUB 0
+.wp_pe      EQUB 0
+.wp_sdw     EQUW 0
+.wp_smx     EQUW 0
+.wp_smy     EQUB 0
+.wp_sox     EQUB 0
+.wp_c       EQUB 0
+.w_vbt      EQUB 0, 5, 10, 15   \ four plans, two pairs: each a step's job: its visits from, its pairs' columns from,
+.w_pbt      EQUB 0, 8, 16, 24   \ its border cells' place in the lists and their unit's number
+.w_zbt      EQUB 12, 28, 44, 60
+.w_c3t      EQUB 3, 7, 11, 15
+.w_vcl      FOR n, 0, 4 : EQUB LO(VT_COST0 + n * VT_COSTP) : NEXT
+.w_vch      FOR n, 0, 4 : EQUB HI(VT_COST0 + n * VT_COSTP) : NEXT

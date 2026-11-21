@@ -1,0 +1,952 @@
+\ wplan.6502 -- the row mode's planning (world/world.6502): main RAM, in the interrupt after the window.
+\ The units that carry the plan out are the bank's (world/wvert.6502).
+
+.w_vtail
+    LDA w_vmode
+    BNE wv_on
+    LDA elk_oy
+    BNE wv_ent
+    RTS
+.wv_ent                         \ into the row mode: its units in the scheduler's tables
+    LDX #27
+.wv_e1
+    LDA w_vtab,X
+    STA es_jl,X
+    DEX
+    BPL wv_e1
+    LDA #1
+    STA w_vmode
+    LDA #0
+    STA w_vval
+    LDA #ES_UN
+    STA ej_job
+    LDA #0
+    STA w_blk
+    STA w_rq
+    STA w_ah
+    STA w_pend
+    STA wb_ok
+    STA wb_ok+1
+    STA wb_ok+2
+    STA wb_ok+3
+    STA elk_vstep
+    RTS                         \ (the plan next field: this one's time is the tables')
+.wv_on
+    LDA elk_oy
+    BEQ wv_lev
+    JMP wv_go
+.wv_lev
+    LDA w_busy                  \ (a plan under way in the foreground: it is let finish, for the lists are shared)
+    BEQ wv_b0
+    RTS
+.wv_b0
+    LDA #0
+    STA w_rq
+    STA w_ah
+    STA w_pend
+    STA wb_ok
+    STA wb_ok+1
+    STA wb_ok+2
+    STA wb_ok+3
+.wv_lv
+    LDX #27                     \ then the columns' units back, their job from its pick, their edge afresh
+.wv_l1
+    LDA w_ctab,X
+    STA es_jl,X
+    DEX
+    BPL wv_l1
+    LDA #ES_US
+    STA ej_job
+    LDA #&55
+    STA es_last
+    STA es_last+2
+    LDA #&AA
+    STA es_last+1
+    LDY #0                      \ the kernel's stores back to the strip: line l at 8 + l of a column's page (the
+    LDX #8                      \ pages are each unit's own to set)
+.wv_l2
+    TXA
+    STA es_v0 + 7,Y
+    STA es_v0 + 16,Y
+    TYA
+    CLC
+    ADC #18
+    TAY
+    INX
+    CPX #16
+    BNE wv_l2
+    LDA #0
+    STA w_vmode
+    STA elk_vstep
+    RTS
+.wv_go                          \ the step wanted: its job's number = the window's top line / 2 (7 bits) and, going
+    LDA #0                      \ down, bit 7 (docs/notch-design.md: a step down decodes the half tile of the phase's
+    STA w_blk                   \ class in the half row nine below the top one; a step up, of the new phase's class
+    LDA elk_oy                  \ in the half row above the new top one)
+    CMP #&80
+    ROR A
+    STA wv_t
+    LDA elk_my
+    ASL A
+    ASL A
+    CLC
+    ADC wv_t
+    AND #&7F
+    STA wp_e
+    LDA elk_oy
+    BMI wv_dn
+    LDA #&FE
+    STA wp_step
+    LDA #&FF
+    STA wp_dir
+    JMP wv_e
+.wv_dn
+    LDA wp_e
+    ORA #&80
+    STA wp_e
+    LDA #2
+    STA wp_step
+    LDA #1
+    STA wp_dir
+.wv_e
+    LDA w_vval                  \ the row is the units'
+    BEQ wv_e2
+    LDA wp_e
+    CMP w_ve
+    BEQ wv_sp
+.wv_e2
+    LDX #3                      \ or planned ahead: to the units now
+.wv_e3
+    LDA wb_ok,X
+    BEQ wv_e4
+    LDA wb_e,X
+    CMP wp_e
+    BNE wv_e4
+    JSR w_actv
+    LDA #0
+    STA w_pend
+    STA w_rq
+    BEQ wv_sp
+.wv_e4
+    DEX
+    BPL wv_e3
+.wv_pl                          \ else it is asked of the foreground (w_serve: every field until it is there), and the
+                                \ units stop
+    LDA wp_e
+    STA w_rqe
+    LDA #1
+    STA w_rq
+    STA w_pend
+    LDA #0
+    STA w_vval
+    LDA #ES_UN
+    STA ej_job
+    BNE wv_st
+.wv_sp                          \ planning ahead: with the units on a pair's first plan (its second is the next
+    LDA w_ab                    \ step's), the two steps after the pair's are asked for, into the other pair: the
+    LSR A                       \ foreground has two fields for them (asked again from the pair's second plan if
+    LDA wp_dir                  \ the foreground was still busy)
+    BCS wv_sp0
+    ASL A
+.wv_sp0
+    CLC
+    ADC wp_e
+    AND #&7F
+    STA wv_t
+    LDA wp_e
+    AND #&80
+    ORA wv_t
+    STA wv_t
+    LDA w_ab
+    AND #2
+    EOR #2
+    TAX
+    LDA wb_ok,X
+    BEQ wv_sp1
+    LDA wb_e,X
+    CMP wv_t
+    BEQ wv_st
+.wv_sp1
+    LDA w_busy
+    BNE wv_st
+    LDA wv_t
+    STA w_ahe
+    LDA #1
+    STA w_ah
+.wv_st
+    LDA wp_step                 \ (the step the gap's last unit gives the window, when it makes the row whole)
+    STA vz_au+3
+    STA vz_au+7
+    STA vz_au+11
+    STA vz_au+15
+    LDA w_vval                  \ the window steps once its step's half tile is whole (the job's last unit gives it
+    BEQ wv_n
+    LDA ej_job
+    CMP #ES_UN
+    BNE wv_n
+.wv_y
+    LDA wp_step
+    STA elk_vstep
+    RTS
+.wv_n
+    LDA #0
+    STA elk_vstep
+    RTS
+
+.w_serve                        \ (the foreground's: a row asked for by the interrupt is planned here, where it may
+    PHA                         \ take as long as it does.  Interrupts stay on throughout -- a field must not start
+    TXA                         \ late -- so everything shared with the interrupt is one-byte flags, read again
+    PHA                         \ where it matters)
+    TYA
+    PHA
+    INC w_insv
+    JSR tb_fflush               \ (the grid's squares still to come first: the plan reads them)
+    LDA #1
+    STA w_busy
+    LDA w_rq                    \ the row asked for; else the row to plan ahead; else nothing
+    BEQ wsv_1
+    LDA #0
+    STA w_rq
+    LDA w_rqe
+    JMP wsv_2
+.wsv_1
+    LDA w_ah
+    BNE wsv_1a
+    JMP wsv_9
+.wsv_1a
+    LDA w_ahe
+.wsv_2
+    STA wp_pe
+    STA wp_id
+    LDA #0
+    STA w_ah
+    LDX #3                      \ (already planned, and waiting for the interrupt to take it: nothing to do --
+.wsv_2a                         \ the interrupt asks afresh every field until it has it)
+    LDA wb_ok,X
+    BEQ wsv_2b
+    LDA wb_e,X
+    CMP wp_pe
+    BNE wsv_2b
+    JMP wsv_9
+.wsv_2b
+    DEX
+    BPL wsv_2a
+.wsv_3
+    LDA w_ab                    \ into the pair of plans the units are not in (looked at again once they are marked
+    AND #2                      \ not whole: the interrupt may just have given one of them to the units)
+    EOR #2
+    TAX
+    LDA #0
+    STA wb_ok,X
+    STA wb_ok+1,X
+    LDA w_ab
+    AND #2
+    EOR #2
+    STA wp_bf
+    CPX wp_bf
+    BNE wsv_3
+.wsv_4
+    LDA w_field                 \ the view as it is now, whole: taken again if a field went by meanwhile
+    STA wp_fl
+    LDA elk_dwx
+    STA wp_sdw
+    LDA elk_dwx+1
+    STA wp_sdw+1
+    LDA elk_mx
+    STA wp_smx
+    LDA elk_mx+1
+    STA wp_smx+1
+    LDA elk_my
+    STA wp_smy
+    LDA elk_ox
+    STA wp_sox
+    LDA elk_oy
+    STA wp_soy
+    LDA w_field
+    CMP wp_fl
+    BNE wsv_4
+    JSR wsv_5                   \ the job, then the next step's the same way, into the pair's second plan
+    LDA wp_id
+    AND #&80
+    STA wp_t
+    LDA #1
+    BIT wp_id
+    BMI wsv_4a
+    LDA #&FF
+.wsv_4a
+    CLC
+    ADC wp_id
+    AND #&7F
+    ORA wp_t
+    STA wp_id
+    INC wp_bf
+    JSR wsv_5
+    JMP wsv_9
+.wsv_5
+    LDX wp_bf
+    LDA wp_id
+    STA wp_pe
+    LDA w_vbt,X
+    STA wp_vb
+    LDA w_pbt,X
+    STA wp_pb
+    LDA w_zbt,X
+    STA wp_zb
+    LDA w_c3t,X
+    STA wp_c3
+    JMP w_plan
+.wsv_9
+    LDA #0
+    STA w_busy
+    DEC w_insv
+    PLA
+    TAY
+    PLA
+    TAX
+    PLA
+    RTS
+.w_plan                         \ row wp_pe's visits and its gap's cells
+    LDA wp_sox                  \ the window's map column
+    ASL A
+    LDA #0
+    SBC #0
+    EOR #&FF
+    STA wp_t
+    CLC
+    LDA wp_smx
+    ADC wp_sox
+    STA wp_w
+    LDA wp_smx+1
+    ADC wp_t
+    STA wp_w+1
+    LDA wp_w
+    AND #1
+    STA wp_odd
+    LDA wp_w
+    LSR A
+    AND #3
+    STA wp_p
+    LDA wp_w+1
+    STA wp_t
+    LDA wp_w
+    LSR wp_t
+    ROR A
+    LSR wp_t
+    ROR A
+    LSR wp_t
+    ROR A
+    STA wp_sq
+    LDA wp_p                    \ (kept: each of the half tile's two rows starts from them)
+    STA wp_p0
+    LDA wp_sq
+    STA wp_sq0
+    CLC                         \ the row's pairs: 28, or 29 from an odd column (a cell of the first and of the
+    LDA #28                     \ last outside the window)
+    ADC wp_odd
+    STA wp_np
+    LDA wp_pe                   \ the job: its position (line / 2), a step up's the new one
+    AND #&7F
+    BIT wp_pe
+    BMI wp_j1
+    SEC
+    SBC #1
+    AND #&7F
+.wp_j1
+    STA wp_t
+    AND #3                      \ its class: the phase (the top line's place in its half row)
+    STA wp_cls
+    LDA wp_t
+    LSR A
+    LSR A
+    STA wp_t                    \ (the top row, 5 bits)
+    AND #1
+    ASL A
+    ASL A
+    ORA wp_cls
+    STA wp_cls
+    LDA wp_soy                  \ the top row whole: the one nearest the window's own now
+    CMP #&80
+    ROR A
+    CMP #&80
+    ROR A
+    CMP #&80
+    ROR A
+    CLC
+    ADC wp_smy
+    STA wp_row
+    SEC
+    LDA wp_t
+    SBC wp_row
+    AND #31
+    CMP #16
+    BCC wp_j2
+    ORA #&E0
+.wp_j2
+    CLC
+    ADC wp_row
+    AND #&FE                    \ (its half row's first row)
+    BIT wp_pe
+    BMI wp_j3
+    SEC                         \ up: the half row above
+    SBC #2
+    JMP wp_j4
+.wp_j3
+    CLC                         \ down: the half row nine on
+    ADC #18
+.wp_j4
+    STA wp_row
+    SEC                         \ the class's square column in the window (world-keyed: square column mod 8)
+    LDA wp_cls
+    SBC wp_sq0
+    AND #7
+    CLC
+    ADC wp_sq0
+    STA wp_tsq
+    LDA wp_vb
+    STA wp_v
+    LDA wp_pb
+    STA wp_px
+    LDA wp_row                  \ its two rows' visits
+    STA wp_pe
+    JSR wp_row1
+    INC wp_pe
+    JSR wp_row1
+    LDA wp_cls                  \ four of the half row's 32 border cells, by the class: zeroed with it
+    LSR A
+    LSR A
+    CLC
+    ADC wp_row
+    STA wp_pe
+    JSR wp_tcr
+    LDA wp_cls
+    AND #3
+    ASL A
+    ASL A
+    CLC
+    ADC #W_WIN
+    ADC wp_tc
+    STA wp_g
+    LDA wp_tc+1
+    ADC #0
+    STA wp_g+1
+    JSR wp_wrap
+    JSR wp_addr
+    LDX wp_zb
+    LDY #4
+    JSR wp_zl
+    JMP wp_ch
+.wp_tcr                         \ row wp_pe's tape column at the window's left -> wp_tc
+    LDA wp_sdw                 \ its tape column in the row: 72 a row from the view's
+    STA wp_g
+    LDA wp_sdw+1
+    STA wp_g+1
+    SEC
+    LDA wp_pe
+    SBC wp_smy
+    STA wp_d
+    BEQ wp_r0
+    BMI wp_rn
+    CMP #14
+    BCC wp_rp
+    SBC #14                     \ (14 rows at once: 1,008 cells)
+    STA wp_d
+    CLC
+    LDA wp_g
+    ADC #LO(1008)
+    STA wp_g
+    LDA wp_g+1
+    ADC #HI(1008)
+    STA wp_g+1
+    JSR wp_wrap
+    LDA wp_d
+    BEQ wp_r0
+.wp_rp
+    CLC
+    LDA wp_g
+    ADC #72
+    STA wp_g
+    LDA wp_g+1
+    ADC #0
+    CMP #&0A
+    BCC wp_rp1
+    SBC #&0A
+.wp_rp1
+    STA wp_g+1
+    DEC wp_d
+    BNE wp_rp
+    BEQ wp_r0
+.wp_rn
+    SEC
+    LDA wp_g
+    SBC #72
+    STA wp_g
+    LDA wp_g+1
+    SBC #0
+    BPL wp_rn1
+    CLC
+    ADC #&0A
+.wp_rn1
+    STA wp_g+1
+    INC wp_d
+    BNE wp_rn
+.wp_r0
+    LDA wp_g                    \ (kept: the first pair's cell is this or the one before)
+    STA wp_tc
+    LDA wp_g+1
+    STA wp_tc+1
+    RTS
+.wp_row1                        \ row wp_pe: the visits of its pairs in the class's square
+    JSR wp_tcr
+    SEC                         \ the first pair's first cell
+    LDA wp_tc
+    SBC wp_odd
+    STA wp_g
+    LDA wp_tc+1
+    SBC #0
+    BPL wp_f1
+    CLC
+    ADC #&0A
+.wp_f1
+    STA wp_g+1
+    JSR wp_addr
+    LDA #0
+    STA wp_j
+    LDA wp_p0
+    STA wp_p
+    LDA wp_sq0
+    STA wp_sq
+    LDA wp_pe                    \ (the grid's row)
+    LSR A
+    LSR A
+    AND #7
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    STA wp_gr
+    SEC                         \ straight to the class's square: its first pair in the window (4 x the squares on
+    LDA wp_tsq                  \ from the window's first, less that one's pairs before the window)
+    SBC wp_sq0
+    BEQ wp_vl
+    ASL A
+    ASL A
+    SEC
+    SBC wp_p0
+    STA wp_j
+    CMP wp_np
+    BCC wp_rs
+    RTS                         \ (not in the window)
+.wp_rs
+    LSR A                       \ (its cells: 16 bytes a pair on, round the ring)
+    LSR A
+    LSR A
+    LSR A
+    STA wp_t
+    LDA wp_j
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC wp_a
+    STA wp_a
+    LDA wp_t
+    ADC wp_a+1
+    BPL wp_rs1
+    SEC
+    SBC #&50
+.wp_rs1
+    STA wp_a+1
+    LDA #0
+    STA wp_p
+    LDA wp_tsq
+    STA wp_sq
+.wp_vl                          \ a visit: the pairs left of the tile, of the row, before the ring's end
+    SEC
+    LDA #4
+    SBC wp_p
+    STA wp_n
+    SEC
+    LDA wp_np
+    SBC wp_j
+    CMP wp_n
+    BCS wp_v1
+    STA wp_n
+.wp_v1
+    LDA wp_a+1
+    CMP #&7F
+    BNE wp_v2
+    LDA wp_a
+    CMP #&D0
+    BCC wp_v2
+    EOR #&FF
+    CLC
+    ADC #1
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    CMP wp_n
+    BCS wp_v2
+    STA wp_n
+.wp_v2
+    LDA #0                      \ from an odd column the first pair and the last are alone: their outside halves
+    STA wp_sa                   \ go to the dummy page
+    STA wp_sb
+    LDA wp_odd
+    BEQ wp_v5
+    LDA wp_j
+    BNE wp_v3
+    LDA #1
+    STA wp_n
+    STA wp_sa
+    BNE wp_v5
+.wp_v3
+    CMP #28
+    BNE wp_v4
+    LDA #1
+    STA wp_sb
+    BNE wp_v5
+.wp_v4
+    CLC
+    ADC wp_n
+    CMP #29
+    BCC wp_v5
+    SEC
+    LDA #28
+    SBC wp_j
+    STA wp_n
+.wp_v5
+    LDA #0                      \ (only the class's square: the others' pairs are passed over)
+    STA wp_emit
+    LDA wp_sq
+    CMP wp_tsq
+    BEQ wp_v5a
+    JMP wp_v10
+.wp_v5a
+    INC wp_emit
+    LDX wp_v
+    LDA wp_sq                   \ the square: the grid's
+    AND #15
+    ORA wp_gr
+    TAY
+    LDA gr_p,Y                  \ its table (16 bytes each from es_pt)
+    STA wp_t
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    STA vd_tl,X
+    LDA wp_t
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    CLC
+    ADC #HI(es_pt)
+    STA vd_th,X
+    LDA gr_t,Y
+    STA wp_gt
+    AND #&3F
+    STA wp_tile
+    LDA wp_pe                   \ its cell row; mirrored up and down: from the other end, its lines from the last
+    AND #3
+    STA wp_cr
+    LDA #0
+    STA wp_m7
+    BIT wp_gt
+    BVC wp_v7
+    LDA wp_cr
+    EOR #3
+    STA wp_cr
+    LDA #7
+    STA wp_m7
+.wp_v7
+    LDY #HI(es_ca)              \ the loads' pages for the pair's first and second column: the other way round
+    LDA #HI(es_cb)              \ mirrored across
+    BIT wp_gt
+    BPL wp_v6
+    LDY #HI(es_cb)
+    LDA #HI(es_ca)
+.wp_v6
+    EOR wp_m7
+    STA vd_qb,X
+    TYA
+    EOR wp_m7
+    STA vd_qa,X
+    LDA wp_p                    \ the pair's sheet column (mirrored across: from the other end, backwards)
+    STA wp_i
+    LDA #1
+    STA wp_st
+    BIT wp_gt
+    BPL wp_v8
+    LDA wp_p
+    EOR #3
+    STA wp_i
+    LDA #&FF
+    STA wp_st
+.wp_v8
+    LDA wp_tile                 \ the block; each pair's column of it into the row's list
+    ASL A
+    ASL A
+    ORA wp_cr
+    TAY
+    LDA eng_tb,Y
+    STA wp_b
+    LDA wp_n
+    STA wp_t
+    LDX wp_px
+.wp_v8a
+    LDY wp_i
+    LDA es_sl,Y
+    STA w_p
+    LDA es_sh,Y
+    STA w_p+1
+    LDY wp_b
+    LDA (w_p),Y
+    STA vp_s,X
+    CLC
+    LDA wp_i
+    ADC wp_st
+    STA wp_i
+    INX
+    DEC wp_t
+    BNE wp_v8a
+    STX wp_px
+    LDX wp_v
+    LDA wp_n
+    STA vd_n,X
+    LDA wp_a                    \ the ring: the pair's two cells (the half outside the window: the dummy page)
+    STA vd_al,X
+    CLC
+    ADC #8
+    STA vd_bl,X
+    LDA wp_a+1
+    STA vd_ah,X
+    ADC #0
+    STA vd_bh,X
+    LDA wp_sa
+    BEQ wp_v9
+    LDA #0
+    STA vd_al,X
+    LDA #HI(W_DUMMY)
+    STA vd_ah,X
+.wp_v9
+    LDA wp_sb
+    BEQ wp_v10
+    LDA #8
+    STA vd_bl,X
+    LDA #HI(W_DUMMY)
+    STA vd_bh,X
+.wp_v10
+    CLC                         \ on: the pairs, the tile, the ring
+    LDA wp_j
+    ADC wp_n
+    STA wp_j
+    CLC
+    LDA wp_p
+    ADC wp_n
+    AND #3
+    STA wp_p
+    BNE wp_v11
+    INC wp_sq
+.wp_v11
+    LDA wp_n
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC wp_a
+    STA wp_a
+    BCC wp_v12
+    INC wp_a+1
+.wp_v12
+    LDA wp_a+1
+    CMP #&80
+    BNE wp_v13
+    LDA #&30
+    STA wp_a+1
+.wp_v13
+    LDA wp_emit
+    BEQ wp_v14
+    INC wp_v
+.wp_v14
+    LDA wp_j
+    CMP wp_np
+    BEQ wp_rx
+    LDA wp_sq                   \ (past the class's square: the row's visits are done)
+    CMP wp_tsq
+    BNE wp_rx
+    JMP wp_vl
+.wp_rx
+    RTS
+.wp_ch                          \ the units' order: the visits, then the border's four cells (they give the window
+    LDX wp_c3                   \ its step).  Each unit's next, and its cost
+    STX wp_c
+    LDX wp_vb
+    CPX wp_v
+    BNE wp_c1
+    JMP wp_c7                   \ (the class has no square in the window: the border's cells alone)
+.wp_c1
+    INX
+    CPX wp_v
+    BEQ wp_c5                   \ (the last visit)
+    DEX
+.wp_c2
+    LDY vd_n+1,X                \ visit X, then visit X + 1
+    LDA w_vcl,Y
+    STA vd_cl,X
+    LDA w_vch,Y
+    STA vd_ch,X
+    LDA #ES_UM
+    STA vd_ns,X
+    INX
+    BNE wp_c1
+.wp_c5
+    DEX                         \ the last visit, then the rest of the gap, then nothing
+    LDA #ES_UK
+    STA vd_ns,X
+    LDA #LO(VZ_COST)
+    STA vd_cl,X
+    LDA #HI(VZ_COST)
+    STA vd_ch,X
+    LDY wp_c
+.wp_c6
+    CPY wp_c3
+    BCS wp_c7
+    LDA #ES_UK
+    STA vz_ns,Y
+    LDA #LO(VZ_COST)
+    STA vz_cl,Y
+    LDA #HI(VZ_COST)
+    STA vz_ch,Y
+    INY
+    BNE wp_c6
+.wp_c7
+    LDY wp_c3
+    LDA #ES_UN
+    STA vz_ns,Y
+    LDA #&FF
+    STA vz_cl,Y
+    STA vz_ch,Y
+    LDX wp_bf                   \ the plan whole (one store: the interrupt gives it to the units, wv_e)
+    SEC
+    LDA wp_v
+    SBC wp_vb
+    STA wb_nv,X
+    LDA wp_id
+    STA wb_e,X
+    LDA #1
+    STA wb_ok,X
+    RTS
+.w_actv                         \ plan X to the units (interrupts off, or in the interrupt)
+    STX w_ab
+    LDA w_pbt,X
+    STA vt_pi
+    LDA w_zbt,X
+    STA vz_c
+    LDA wb_e,X
+    STA w_ve
+    LDA w_vbt,X
+    STA vt_d
+    TAY
+    LDA vd_n,Y
+    TAY
+    LDA w_vcl,Y
+    STA es_cl + ES_UM
+    LDA w_vch,Y
+    STA es_ch + ES_UM
+    LDA #LO(VZ_COST)
+    STA es_cl + ES_UK
+    LDA #HI(VZ_COST)
+    STA es_ch + ES_UK
+    LDY #ES_UM                  \ (no visits: the border's unit at once)
+    LDA wb_nv,X
+    BNE wa_1
+    LDY #ES_UK
+.wa_1
+    STY ej_job
+    LDA #1
+    STA w_vval
+    RTS
+.wb_e       EQUB 0, 0, 0, 0     \ each plan's job, and whether it is whole
+.wb_ok      EQUB 0, 0, 0, 0
+.wb_nv      EQUB 0, 0, 0, 0
+.wp_zl                          \ Y cells' addresses from wp_a, into the list from X
+    STY wp_t
+.wp_z
+    LDA wp_a
+    STA vz_l,X
+    LDA wp_a+1
+    STA vz_h,X
+    CLC                         \ (the next cell: 8 bytes on, round the ring)
+    LDA wp_a
+    ADC #8
+    STA wp_a
+    BCC wp_z1
+    INC wp_a+1
+    LDA wp_a+1
+    CMP #&80
+    BNE wp_z1
+    LDA #&30
+    STA wp_a+1
+.wp_z1
+    INX
+    DEC wp_t
+    BNE wp_z
+    RTS
+.wp_wrap                        \ wp_g round the ring's 2,560
+    LDA wp_g+1
+    CMP #&0A
+    BCC wp_w1
+    SBC #&0A
+    STA wp_g+1
+.wp_w1
+    RTS
+.wp_addr                        \ wp_a = the cell wp_g's address
+    LDA wp_g
+    STA wp_a
+    LDA wp_g+1
+    ASL wp_a
+    ROL A
+    ASL wp_a
+    ROL A
+    ASL wp_a
+    ROL A
+    CLC
+    ADC #&30
+    STA wp_a+1
+    RTS
+
+W_DUMMY = &2F00                 \ (elkgame's page for unwanted stores)
+.w_vtab                         \ the row mode's units: es_jl, es_jh, es_cl, es_ch
+    EQUB LO(es_u_vstart), 0, LO(es_u_vstart), LO(es_u_vstart), LO(es_u_vt), 0, LO(es_u_vz)
+    EQUB HI(es_u_vstart), 0, HI(es_u_vstart), HI(es_u_vstart), HI(es_u_vt), 0, HI(es_u_vz)
+    EQUB LO(VS_COST), &FF, &FF, &FF, 0, &FF, LO(VZ_COST)
+    EQUB HI(VS_COST), &FF, &FF, &FF, 0, &FF, HI(VZ_COST)
+w_ctab = ENG_HBUF + 2 * 256 + 168 + 60   \ the columns' (taken from the bank's image at the start): spare bytes of a strip page
+vp_s = &0180                    \ the row's pairs' columns (29, twice)
+vz_l = &0100                    \ the gap's cells (or the blank's): the stack's page's low half (the stack is reset
+vz_h = &0140                    \ at the start, and is never 64 deep)
+\ the plan: a visit's sheet byte (address, step), variant, palette, mirror, empty; its pairs; the ring's
+\ cells; the unit after it and its cost
+\ (in the OS's vectors' page, of which only IRQ1V is used: all in one page, so the bank's indexed loads of them
+\ take the same time for every visit)
+\ (two plans: visits 0-9 and 10-19; the row's pairs 0-28 and 29-57; the gap's cells 0-15 and 16-31)
+vd_tl = &0210
+vd_th = &0224
+vd_qa = &0238
+vd_qb = &024C
+vd_n = &0260
+vd_al = &0274
+vd_ah = &0288
+vd_bl = &029C
+vd_bh = &02B0
+vd_ns = &02C4
+vd_cl = &02D8
+vd_ch = &02EC
+vz_ns = ENG_HBUF + 3 * 256 + 168 + 66   \ the gap's units: the unit after each, its cost, the step it gives the window:
+vz_au = ENG_HBUF + 4 * 256 + 168 + 66   \ in the bank (spare bytes of the strip's pages: world/wvert.6502)
+vz_cl = ENG_HBUF + 256 + 168 + 54
+vz_ch = ENG_HBUF + 256 + 168 + 70

@@ -1,0 +1,85 @@
+\ wbank.6502 -- the world scroller's own code in the bank (world/world.6502).
+
+\ w_burn: X, Y = microseconds (low, high): exactly 2 * (256 Y + X) cycles and a constant, touching nothing
+\ but this bank (its code runs at full speed, and its one store is to itself).
+NOCROSS 80
+.w_burn
+.wb_hi
+    CPY #0
+    BEQ wb_lo
+    DEY                         \ 256 microseconds: 512 cycles a turn
+    TYA
+    ESPAD 497
+    TAY
+    JMP wb_hi
+.wb_lo
+    CPX #8
+    BCC wb_r
+    TXA                         \ 8 microseconds: 16 cycles a turn (C = 1)
+    SBC #8
+    TAX
+    JMP P% + 3
+    JMP wb_lo
+.wb_r
+    TXA                         \ 0-7 microseconds: the branch skips the rest of seven NOPs
+    EOR #7
+    STA wb_b + 1
+    CLC
+.wb_b
+    BCC wb_s
+.wb_s
+    NOP : NOP : NOP : NOP : NOP : NOP : NOP
+    RTS
+ASSERT HI(w_burn) = HI(P%)
+\ The engine's fixed-length slot below the window (its hslot_j): the units, what they left burnt to the cycle,
+\ then the cell below the window's corner zeroed (the interrupt puts its address in the stores: it is the next
+\ to become the bottom row's border when the window steps right, and may hold an old picture) and the
+\ engine's window picked from the three the interrupt has ready: all in the bank, at full speed
+es_cxl = ES_V1 + 6
+es_cxh = ES_V1 + 9
+es_cyl = ES_V1 + 12
+es_cyh = ES_V1 + 15
+.w_slot
+    LDX #LO(W_BUD)
+    LDY #HI(W_BUD)
+    JSR ex_sched
+    JSR w_burn
+    LDA #0
+.es_zs
+FOR l, 0, 7
+    STA W_DUMMY + l
+NEXT
+    LDA elk_cstep
+    CLC
+    ADC #1
+    TAX
+    LDA es_cxl,X
+    STA ENG_WX
+    STA ENG_MX
+    LDA es_cxh,X
+    STA ENG_WX+1
+    STA ENG_MX+1
+    LDA elk_vstep
+    CLC
+    ADC #2
+    LSR A
+    TAX
+    LDA es_cyl,X
+    STA ENG_WY
+    LDA es_cyh,X
+    STA ENG_WY+1
+.w_slot_end
+    RTS
+\ ---- the columns' plans: the foreground's (w_wait calls es_cpoll, here in the bank for the speed and the room).
+\ A pair's plan is its 17 rows' columns (cp_s) and, for each tile it runs through, the table and mirrors (cp_k,
+\ cp_f); it is the pair's own when cp_sx, cp_rb are its square column and first row (and cp_bad is 0): the
+\ pick takes only such pairs.  One pair a call
+cp_sx  = ES_V1 + 44
+cp_rb  = ES_V1 + 48
+cp_bad = ENG_HBUF + 3 * 256 + 168 + 82\            \ (&FF while a pair's plan is being written)
+cp_k   = ENG_HBUF + 4 * 256 + 168 + 26 \   \ (4 x 5: spare bytes of a strip page: world/wvert.6502 F7)
+NOCROSS 16
+.w_hta                          \ the engine's first slot above the window (hta_j): its idle length less W_TOPFIX cycles
+    ESPAD 1042 - 12 - W_TOPFIX
+    RTS
+INCLUDE "world/wvert.6502"

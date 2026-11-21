@@ -1,0 +1,1677 @@
+\ pf.6502 -- the playfield bank: Exile's world as a scrolling playfield, in one 16K sideways RAM image.
+\
+\ The image is elkgame's display code (its PF=1 build: the raster lock, the window's scanline loop with its
+\ horizontal-blanking column strip, the next field's display parameters) and, from PF_ORG up, everything
+\ here: the tiles, the map (Exile's own generator, cut from the game by tools/scroll/mkwmap.py and
+\ pf/mkpfmap.py), the blitters and the bookkeeping.  It uses no main memory but the screen (&3000-&7FFF),
+\ the stack its JSRs need, and whatever the host's interrupt handler is.  docs/playfield.md is the account.
+\
+\ Entries (&8000, &8003):
+\   pf_init   A = this bank's number; X, Y = the window's first square (map square column and row).  Interrupts
+\             off; returns at the first window's exit.  The host then enables the display-end interrupt.
+\   pf_frame  from the host's display-end interrupt, the bank paged and the interrupt cleared: A = the move
+\             wanted (bit 0 left, 1 right, 2 up, 3 down).  Returns at the window's exit with A = the move made
+\             in this field (0 none, 1 right, 2 left, 3 down, 4 up).
+\
+\ A field: the slot (pf_slot: fixed length, from the interrupt to the lock) does the move the last field's tail
+\ chose -- a column step decodes the entering column's twenty rows into the engine's strip buffer, a vertical
+\ step decodes a half tile and zeroes four gap cells straight into the ring; then the engine shows the window;
+\ then the tail (pf_tail: any length, the host's time) does what need not be timed: map squares into the
+\ grid, and the next field's move.
+
+INCLUDE "build/pf/engine.6502"
+INCLUDE "src/espad.6502"
+
+PF_W     = 56                   \ the window: cells across
+PF_NP    = 34                   \ the map's palettes
+PF_NK    = 2 * PF_NP            \ palette tables: each palette's, and its mirrored across
+PF_EMPTY = 51                   \ the all-zero tile
+HB       = ENG_HBUF0            \ the strip buffer: line L of the column at HB + 8 + L
+PF_TW    = 10                   \ the grid's rectangle of squares: the window's and one more all round
+PF_TH    = 8
+PF_PAD_SEG   = 248              \ (calibration: pf/cal.py)
+PF_BURN_IDLE = 3304             \ what each move leaves of the slot, burnt (microseconds)
+PF_BURN_COL  = 125
+PF_BURN_V    = 149
+
+MACRO KERNEL base               \ a cell row: eight lines, each a column byte through the tile's table
+FOR l, 0, 7
+    LDX es_ca + 256 * l         \ (+1: the column; +2: its table's page, by the line and the mirrors)
+    LDA es_pt,X                 \ (+4, +5: the tile's palette table)
+    STA base + l,Y              \ (+8: the target's page)
+NEXT
+ENDMACRO
+MACRO KP base, ofs              \ A into the kernel's eight lines' operand bytes
+FOR l, 0, 7
+    STA base + 9 * l + ofs
+NEXT
+ENDMACRO
+MACRO KHI base                  \ the kernel's column pages: X = 8 x (the half + 2 x mirrored up-down)
+FOR l, 0, 7
+    LDA pf_tabv + l,X
+    STA base + 9 * l + 2
+NEXT
+ENDMACRO
+MACRO PADY n                    \ n cycles, Y spoilt
+    ESPAD n
+ENDMACRO
+
+ORG PF_G1
+GUARD PF_G1E
+\ ---- the variables
+.pf_x       EQUW 0              \ the window: map byte column of its left edge (0-2047) ...
+.pf_y       EQUW 0              \ ... and map line of its top (0-8191, even)
+.pf_req     EQUB 0              \ the host's wanted move
+.pf_job     EQUB 0              \ the next slot's move (the tail's choice): 0 none, 1 right, 2 left, 3 down, 4 up
+.pf_last    EQUB 0              \ the move the last slot made
+.pf_tog     EQUB 0              \ (both ways wanted: which went last)
+.pf_post    EQUB 0              \ a column step's off-window rows are still to do (the tail)
+.pf_vx      EQUB 0              \ the grid's whole squares: a rectangle
+.pf_vw      EQUB 0
+.pf_vy      EQUB 0
+.pf_vh      EQUB 0
+.pf_fm      EQUB 0              \ a strip of squares being made: 0 none, 1 a column, 2 a row
+.pf_fx      EQUB 0              \ its first square, its length, how many are done
+.pf_fy      EQUB 0
+.pf_fn      EQUB 0
+.pf_fi      EQUB 0
+.pf_tx      EQUB 0              \ (the rectangle wanted)
+.pf_ty      EQUB 0
+.pf_t       SKIP 4              \ (scratch)
+.pf_px      EQUW 0              \ (a trial position)
+.pf_py      EQUW 0
+.cj_d       EQUB 0              \ the column job: 0 right, 1 left
+.cj_c       EQUW 0              \ the entering column
+.cj_cl      EQUB 0              \ its place in its square
+.cj_sx      EQUB 0
+.cj_v       EQUW 0              \ the line its twenty rows start at
+.cj_t       EQUB 0              \ the window's top row in the twenty
+.cj_r1      EQUB 0
+.cj_gi      EQUB 0
+.cj_j       EQUB 0
+.cj_n       EQUB 0
+.cj_y       EQUB 0
+.cj_ae      EQUW 0              \ the entering and leaving cells of the window's top row
+.cj_al      EQUW 0
+.cp_l       EQUB 0
+.cp_h       EQUB 0
+.cp_n       EQUB 0
+.cp_s       EQUB 0
+.cj_b       EQUW 0
+.vj_d       EQUB 0              \ the vertical job: 0 down, 1 up
+.vj_e       EQUW 0
+.vj_k       EQUB 0
+.vj_v       EQUW 0
+.vj_sq      EQUB 0
+.vj_dc      EQUB 0
+.vj_f       EQUB 0
+.vj_tr      EQUB 0
+.vj_id      SKIP 4
+.vj_lr      EQUB 0
+.vj_cb0     EQUB 0
+.vj_cb      EQUB 0
+.vj_pp      EQUW 0
+.vj_a       EQUW 0              \ the half tile's first cell in the row being drawn
+.vj_dh      EQUB 0              \ the page stores outside the window go to: a row of the ring far from the window's
+.vj_r       EQUB 0
+.vj_h       EQUB 0
+.vj_q       EQUB 0
+.vj_g       EQUW 0
+.vl         SKIP 8
+.vh         SKIP 8
+.pfm_v      SKIP 28             \ the map code's variables (pf/mkpfmap.py)
+.pf_jl      EQUB LO(pf_jidle), LO(pf_jcol_r), LO(pf_jcol_l), LO(pf_jdn), LO(pf_jup)
+.pf_jh      EQUB HI(pf_jidle), HI(pf_jcol_r), HI(pf_jcol_l), HI(pf_jdn), HI(pf_jup)
+.pf_palfix  EQUB &07, &DF, &07, &D0, &F7, &D0   \ &FE0A-&FE0F: colours 8-15 as 0-7
+.pf_try
+    CLC
+    LDA pf_x
+    ADC pt_dxl,X
+    STA pf_px
+    LDA pf_x+1
+    ADC pt_dxh,X
+    AND #7
+    STA pf_px+1
+    CLC
+    LDA pf_y
+    ADC pt_dyl,X
+    STA pf_py
+    LDA pf_y+1
+    ADC pt_dyh,X
+    AND #&1F
+    STA pf_py+1
+    JSR pf_sqs                  \ X, Y = the window's first square column and its rows' first square row; A = its last column
+    SEC
+    SBC pf_vx
+    CMP pf_vw
+    BCS pt_no
+    TXA
+    SEC
+    SBC pf_vx
+    CMP pf_vw
+    BCS pt_no
+    TYA
+    SEC
+    SBC pf_vy
+    CMP #PF_TH
+    BCS pt_no
+    ADC #5
+    CMP pf_vh
+.pt_no
+    RTS
+
+ORG PF_G2
+GUARD PF_G2E
+.pf_c8l     EQUB LO(eng_bs0), LO(eng_bs0), LO(eng_bs1), LO(eng_bs1), LO(eng_bs2), LO(eng_bs2), LO(eng_bs3), LO(eng_bs3)   \ by a column's place in its square
+.pf_c8h     EQUB HI(eng_bs0), HI(eng_bs0), HI(eng_bs1), HI(eng_bs1), HI(eng_bs2), HI(eng_bs2), HI(eng_bs3), HI(eng_bs3)
+.pf_c8v     FOR c, 0, 7 : EQUB 8 * (c AND 1) : NEXT
+.pf_lrm     EQUB 0, 7, 0, 7     \ by a square's mirrors (bit 0 across, bit 1 up-down)
+.pf_ud16    EQUB 0, 0, 16, 16
+.pf_udx     EQUB 0, 0, 3, 3
+.pf_stepop  EQUB &EE, &EE, &CE, &CE     \ INC abs, DEC abs
+ORG PF_G4
+GUARD PF_G4E
+\ the half row's first row from the window's top one, x 576: by 8 x the way + the phase before the step
+.vj_rl      EQUB LO(18*576), LO(18*576), LO(18*576), LO(18*576), LO(17*576), LO(17*576), LO(17*576), LO(17*576)
+            EQUB LO(-4*576), LO(-2*576), LO(-2*576), LO(-2*576), LO(-3*576), LO(-3*576), LO(-3*576), LO(-3*576)
+.vj_rh      EQUB HI(18*576), HI(18*576), HI(18*576), HI(18*576), HI(17*576), HI(17*576), HI(17*576), HI(17*576)
+            EQUB HI(-4*576), HI(-2*576), HI(-2*576), HI(-2*576), HI(-3*576), HI(-3*576), HI(-3*576), HI(-3*576)
+ORG PF_G3
+GUARD PF_G3E
+.cj_dcl     EQUB PF_W, &FF
+.cj_dch     EQUB 0, &FF
+.cj_v16     EQUB 0, 16
+.cj_eol     EQUB LO(8 * PF_W), LO(-8)           \ the entering and leaving cells, from the window's first
+.cj_eoh     EQUB HI(8 * PF_W), HI(-8)
+.cj_lol     EQUB 0, LO(8 * (PF_W - 1))
+.cj_loh     EQUB 0, HI(8 * (PF_W - 1))
+.cj_n576l   EQUB 0, LO(-576), LO(-1152), LO(-1728)
+.cj_n576h   EQUB 0, HI(-576), HI(-1152), HI(-1728)
+.cj_hra     EQUB 8, 8, 8, 8, 0, 0, 0, 8         \ by the phase: the engine's strip index starts a row on in an even
+                                                \ row, and in an odd one from its line 7
+.cj_xl      EQUB 1, &FF
+.cj_xh      EQUB 0, &FF
+.cj_pl      EQUB 8, LO(-8)
+.cj_ph      EQUB 0, HI(-8)
+ORG PF_ORG
+GUARD &C000
+.pf_start
+.vj_el      EQUB 0, 2
+.vj_vl      EQUB 144, LO(-16)
+.vj_vh      EQUB 0, HI(-16)
+.vj_n64l    FOR n, 0, 7 : EQUB LO(64 * n) : NEXT
+.vj_n64h    FOR n, 0, 7 : EQUB HI(64 * n) : NEXT
+.vj_yl      EQUB 2, LO(-2)
+.vj_yh      EQUB 0, HI(-2)
+\ the window's first cell's row changes: by 4 x the way + the line of the top row before the step / 2
+.vj_pl      EQUB 0, 0, 0, LO(576), LO(-576), 0, 0, 0
+.vj_ph      EQUB 0, 0, 0, HI(576), HI(-576), 0, 0, 0
+\ ---- the tiles: every distinct 8-line column of four pixels, a number each (256).  Line l of column s is at
+\ es_ca + 256 l + s (its first two pixels) and es_cb + 256 l + s (its last two): an index into a 16-byte table
+ALIGN 256
+.es_ca      SKIP 8 * 256
+.es_cb      SKIP 8 * 256
+.es_pt      SKIP PF_NK * 16     \ the palette tables
+.vj_ct                          \ by a half tile's first column in the window + 7: bit d set: its cell d is outside
+FOR dc, -7, 56
+    EQUB ((dc + 0 < 0) OR (dc + 0 >= PF_W)) AND 1 OR ((dc + 1 < 0) OR (dc + 1 >= PF_W)) AND 2 OR ((dc + 2 < 0) OR (dc + 2 >= PF_W)) AND 4 OR ((dc + 3 < 0) OR (dc + 3 >= PF_W)) AND 8 OR ((dc + 4 < 0) OR (dc + 4 >= PF_W)) AND 16 OR ((dc + 5 < 0) OR (dc + 5 >= PF_W)) AND 32 OR ((dc + 6 < 0) OR (dc + 6 >= PF_W)) AND 64 OR ((dc + 7 < 0) OR (dc + 7 >= PF_W)) AND 128
+NEXT
+\ (in the room before the next page-aligned table: routines that are not timed)
+\ pf_cprows (start-up only): cp_n rows of the strip buffer, from its byte X, to the cells from (cp_l, cp_h) down the ring
+.pf_cprows
+    STX pc_ld+1
+    LDA cp_l
+    STA pc_st+1
+    LDA cp_h
+    STA pc_st+2
+    LDY #7
+.pc_ld
+    LDA HB,Y
+.pc_st
+    STA &FFFF,Y
+    DEY
+    BPL pc_ld
+    TXA
+    CLC
+    ADC #8
+    TAX
+    CLC
+    LDA cp_l
+    ADC #&40
+    STA cp_l
+    LDA cp_h
+    ADC #2
+    TAY
+    LDA ENG_WRAPHI,Y
+    STA cp_h
+    DEC cp_n
+    BNE pf_cprows
+    RTS
+
+\ pf_want: the rectangle of squares wanted about the window where it is: (pf_tx, pf_ty), PF_TW by PF_TH
+.pf_want
+    LDA pf_x
+    STA pf_px
+    LDA pf_x+1
+    STA pf_px+1
+    LDA pf_y
+    STA pf_py
+    LDA pf_y+1
+    STA pf_py+1
+    JSR pf_sqs
+    DEX
+    STX pf_tx
+    DEY
+    STY pf_ty
+    RTS
+\ ---- a map square into the grid: the game's own code (square_x, square_y), then its tile, mirrors and table
+.pf_sq
+    JSR determine_background
+    STA square_sprite
+    JMP setup_background_sprite_values_from_08_09   \ (ends in pf_plot)
+\ pf_frame: A = the move wanted
+.pf_frame
+    STA pf_req
+    JSR ENG_FRAME_IRQ
+    JSR pf_tail
+.pf_fr_end
+    LDA pf_last
+    RTS
+
+ALIGN 256
+.eng_tb     SKIP 4 * 52         \ each tile's four blocks
+.pf_kp      SKIP PF_NP          \ the palettes (pf/mkpf.py)
+ALIGN 256
+.eng_bs0    SKIP 104            \ each block's four columns: a list of 104 for each sheet column (each within a page)
+.eng_bs1    SKIP 104
+.pf_tabv                        \ the kernel's column pages by variant: half, +2 mirrored up-down (lines reversed)
+FOR l, 0, 7 : EQUB HI(es_ca) + l : NEXT
+FOR l, 0, 7 : EQUB HI(es_cb) + l : NEXT
+FOR l, 0, 7 : EQUB HI(es_ca) + 7 - l : NEXT
+FOR l, 0, 7 : EQUB HI(es_cb) + 7 - l : NEXT
+
+ALIGN 256
+.eng_bs2    SKIP 104
+.eng_bs3    SKIP 104
+\ pf_try: the window after move X (1 right, 2 left, 3 down, 4 up): C = 0 if the grid has its squares
+.pt_bx      EQUB &FF, 0, 7, &FF, &FF
+.pt_by      EQUB &FF, &FF, &FF, 16, 14
+.pt_dxl     EQUB 0, 1, &FF, 0, 0
+.pt_dxh     EQUB 0, 0, &FF, 0, 0
+.pt_dyl     EQUB 0, 0, 0, 2, LO(-2)
+.pt_dyh     EQUB 0, 0, 0, 0, HI(-2)
+ALIGN 256
+\ the grid: the squares about the window, map square (x mod 16, y mod 8): 4 x the tile; its table's address (a
+\ multiple of 16), with the mirrors in the low byte's bits 0 (across) and 1 (up-down)
+.gr_t       SKIP 128
+.gr_pl      SKIP 128
+.gr_ph      SKIP 128
+.pf_sty     SKIP 64             \ background sprite -> 4 x its tile; the sprite's own mirrors (pf/mkpf.py)
+.pf_sfy     SKIP 64
+
+\ ---- the slot: the move the tail chose, in fixed time -------------------------------------------------
+.pf_slot
+    LDA #8                      \ (the strip's buffer index when it is idle)
+    STA ENG_HROW
+    LDX pf_job
+    STX pf_last
+    LDA #0
+    STA pf_job
+    LDA pf_jl,X
+    STA pf_sj+1
+    LDA pf_jh,X
+    STA pf_sj+2
+.pf_sj
+    JMP &FFFF
+.pf_jidle
+    CLC                         \ the strip idle: both its cells one gap cell (column W + 7 of the top row)
+    LDA ENG_PA0
+    ADC #LO(8 * (PF_W + 7))
+    STA ENG_CIN0
+    STA ENG_COUT0
+    LDA ENG_PA0+1
+    ADC #HI(8 * (PF_W + 7))
+    TAX
+    LDA ENG_WRAPHI,X
+    STA ENG_CIN0+1
+    STA ENG_COUT0+1
+    LDX #LO(PF_BURN_IDLE)
+    LDY #HI(PF_BURN_IDLE)
+    JMP pf_burn
+
+\ pf_burn: X, Y = microseconds (low, high): exactly 2 * (256 Y + X) cycles and a constant
+NOCROSS 80
+.pf_burn
+.pb_hi
+    CPY #0
+    BEQ pb_lo
+    DEY                         \ 256 microseconds: 512 cycles a turn
+    TYA
+    ESPAD 497
+    TAY
+    JMP pb_hi
+.pb_lo
+    CPX #8
+    BCC pb_r
+    TXA                         \ 8 microseconds: 16 cycles a turn (C = 1)
+    SBC #8
+    TAX
+    JMP P% + 3
+    JMP pb_lo
+.pb_r
+    TXA                         \ 0-7 microseconds: the branch skips the rest of seven NOPs
+    EOR #7
+    STA pb_b + 1
+    CLC
+.pb_b
+    BCC pb_s
+.pb_s
+    NOP : NOP : NOP : NOP : NOP : NOP : NOP
+    RTS
+ASSERT HI(pf_burn) = HI(P%)
+
+\ ---- a column step.  The entering column c is x + 56 going right, x - 1 going left; with k the phase
+\ ((y & 15) / 2) and its square column's class (the column & 7), its twenty rows start at the half row H of
+\ the window's top line (class < k: whole below) or the one above (docs/notch-design.md).  All twenty go into
+\ the strip buffer; the engine's strip writes the window's lines 1 on from it, and zeroes the leaving column's.
+\ The rows the strip does not write whole -- the top one and four more -- are copied to the ring, and the
+\ leaving column zeroed in the seven such rows of the twenty-two either class reaches (cj_post).
+.pf_jcol_r
+    LDX #0
+    BEQ pf_jcol
+.pf_jcol_l
+    LDX #1
+    BNE pf_jcol
+.pf_jcol
+    STX cj_d
+    CLC
+    LDA pf_x
+    ADC cj_dcl,X
+    STA cj_c
+    LDA pf_x+1
+    ADC cj_dch,X
+    STA cj_c+1
+    STA pf_t
+    LDA cj_c
+    AND #7
+    STA cj_cl
+    LDA cj_c
+    LSR pf_t
+    ROR A
+    LSR pf_t
+    ROR A
+    LSR pf_t
+    ROR A
+    STA cj_sx
+    AND #7
+    STA pf_t                    \ its class
+    LDA pf_y
+    LSR A
+    AND #7
+    STA pf_t+1                  \ the phase
+    LDA pf_t
+    CMP pf_t+1
+    LDA #0
+    ROL A
+    TAX                         \ X = 1: class >= k: whole above, from the half row above
+    SEC
+    LDA pf_y
+    SBC cj_v16,X
+    STA cj_v
+    LDA pf_y+1
+    SBC #0
+    STA cj_v+1
+    LDA pf_y
+    LSR A
+    LSR A
+    LSR A
+    AND #1
+    STA cj_r1
+    TXA
+    ASL A
+    ORA cj_r1
+    STA cj_t
+    LDA cj_v                    \ the grid's square: (sx & 15) | (sy & 7) << 4
+    LSR A
+    AND #&70
+    STA pf_t
+    LDA cj_sx
+    AND #15
+    ORA pf_t
+    STA cj_gi
+    LDA cj_v                    \ the first row's place in its tile: 0 or 2
+    LSR A
+    LSR A
+    LSR A
+    AND #2
+    STA cj_j
+    LDA #8
+    STA cj_y
+    LDA cj_j
+    BNE cj_un
+    LDA #4                      \ five whole tiles
+    JSR cj_seg
+    LDA #4
+    JSR cj_seg
+    LDA #4
+    JSR cj_seg
+    LDA #4
+    JSR cj_seg
+    LDA #4
+    JSR cj_seg
+    PADY PF_PAD_SEG             \ (as long as the other way's sixth tile)
+    JMP cj_dn
+.cj_un
+    LDA #2                      \ half a tile, four tiles, half a tile
+    JSR cj_seg
+    LDA #0
+    STA cj_j
+    LDA #4
+    JSR cj_seg
+    LDA #4
+    JSR cj_seg
+    LDA #4
+    JSR cj_seg
+    LDA #4
+    JSR cj_seg
+    LDA #2
+    JSR cj_seg
+.cj_dn
+    LDX cj_d                    \ the two cells of the window's top row
+    CLC
+    LDA ENG_PA0
+    ADC cj_eol,X
+    STA cj_ae
+    LDA ENG_PA0+1
+    ADC cj_eoh,X
+    TAY
+    LDA ENG_WRAPHI,Y
+    STA cj_ae+1
+    CLC
+    LDA ENG_PA0
+    ADC cj_lol,X
+    STA cj_al
+    LDA ENG_PA0+1
+    ADC cj_loh,X
+    TAY
+    LDA ENG_WRAPHI,Y
+    STA cj_al+1
+    LDA cj_ae                   \ the engine's strip: its cells, its index into the buffer
+    STA ENG_CIN0
+    LDA cj_ae+1
+    STA ENG_CIN0+1
+    LDA cj_al
+    STA ENG_COUT0
+    LDA cj_al+1
+    STA ENG_COUT0+1
+    LDA pf_y
+    LSR A
+    AND #7
+    TAY
+    LDA cj_t
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC cj_hra,Y
+    STA ENG_HROW
+    CLC                         \ the window a column on
+    LDA pf_x
+    ADC cj_xl,X
+    STA pf_x
+    LDA pf_x+1
+    ADC cj_xh,X
+    AND #7
+    STA pf_x+1
+    CLC
+    LDA ENG_WX
+    ADC cj_xl,X
+    STA ENG_WX
+    CLC
+    LDA ENG_PA0
+    ADC cj_pl,X
+    STA ENG_PA0
+    LDA ENG_PA0+1
+    ADC cj_ph,X
+    TAY
+    LDA ENG_WRAPHI,Y
+    STA ENG_PA0+1
+    JSR cj_copy2
+    JSR cj_zero
+    LDA #1                      \ (the tail's: the three rows more)
+    STA pf_post
+.pf_bcol
+    LDX #LO(PF_BURN_COL)
+    LDY #HI(PF_BURN_COL)
+    JMP pf_burn
+
+\ a tile of the column: A = its rows wanted (from row cj_j of it), cj_gi its square of the grid
+.cj_seg
+    STA cj_n
+    LDX cj_gi
+    LDA gr_pl,X
+    AND #3
+    TAY                         \ (its mirrors)
+    EOR gr_pl,X
+    KP cj_k, 4
+    LDA gr_ph,X
+    KP cj_k, 5
+    LDA gr_t,X                  \ its first row wanted (from the other end, mirrored up-down)
+    ORA cj_j
+    EOR pf_udx,Y
+    STA cj_tb+1
+    LDA pf_stepop,Y
+    STA cj_step
+    LDA pf_lrm,Y                \ the column's place in the tile's picture: its sheet column, its half
+    EOR cj_cl
+    TAX
+    LDA pf_c8l,X
+    STA cj_bs+1
+    LDA pf_c8h,X
+    STA cj_bs+2
+    LDA pf_c8v,X
+    ORA pf_ud16,Y
+    TAX
+    KHI cj_k
+    CLC                         \ (the next tile down)
+    LDA cj_gi
+    ADC #16
+    AND #&7F
+    STA cj_gi
+    LDY cj_y
+.cj_row
+.cj_tb
+    LDX eng_tb                  \ (operand: the tile's row) its block ...
+.cj_bs
+    LDA eng_bs0,X               \ ... whose column of this sheet column
+    KP cj_k, 1
+.cj_step
+    INC cj_tb+1
+.cj_k
+    KERNEL HB
+    TYA                         \ (C = 0: from the tile's set-up, then from this)
+    ADC #8
+    TAY
+    DEC cj_n
+    BNE cj_row
+    STY cj_y
+    RTS
+ASSERT LO(eng_tb) = 0 AND LO(HB) = 0 AND LO(es_pt) = 0
+
+MACRO ROWGEN op                 \ a cell's address (X low, Y high) into a store's operand; then the cell a row down
+    STX op + 1
+    STY op + 2
+    TXA
+    CLC
+    ADC #&40
+    TAX
+    TYA
+    ADC #2
+    TAY
+    LDA ENG_WRAPHI,Y
+    TAY
+ENDMACRO
+MACRO ZSW v                     \ (after v cells of the second run: the first run's cells)
+    LDA pf_t
+    CMP #v
+    BNE P% + 8
+    LDX cj_b
+    LDY cj_b+1
+ENDMACRO
+MACRO CSW v
+    LDA pf_t
+    CMP #v
+    BNE P% + 13
+    LDX cj_b
+    LDY cj_b+1
+    LDA #8
+    STA cp_s
+ENDMACRO
+MACRO CPGEN n                   \ a row of the strip buffer (its byte cp_s) to the cell at (X, Y); then the next of each
+    LDA cp_s
+    STA cs_st + 6 * n + 1
+    CLC
+    ADC #8
+    STA cp_s
+    ROWGEN cs_st + 6 * n + 3
+ENDMACRO
+\ The entering column's five rows the strip does not write whole.  cj_copy2 (the slot): the top row t and row
+\ t + 16, the two the window shows a part of.  cj_copy3 (the tail): the three it does not: rows t + 17 to 19,
+\ then 0 to t - 1.  Each row's addresses go into one load and one store; then all rows a line at a time
+.cj_copy2
+    LDA cj_t
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC #8
+    STA c2_st + 1
+    ADC #8 * 16
+    STA c2_st + 7
+    LDA cj_ae
+    STA c2_st + 4
+    STA c2_st + 10
+    LDA cj_ae+1
+    STA c2_st + 5
+    CLC
+    ADC #HI(16 * 576)
+    TAY
+    LDA ENG_WRAPHI,Y
+    STA c2_st + 11
+    LDY #7
+.c2_st
+FOR n, 0, 1
+    LDA HB,Y
+    STA &FFFF,Y
+NEXT
+    DEY
+    BPL c2_st
+    RTS
+.cj_copy3
+    LDX cj_t
+    CLC
+    LDA cj_ae
+    ADC cj_n576l,X
+    STA cj_b
+    LDA cj_ae+1
+    ADC cj_n576h,X
+    TAY
+    LDA ENG_WRAPHI,Y
+    STA cj_b+1
+    SEC
+    LDA #3
+    SBC cj_t
+    STA pf_t                    \ (the first run's rows: 3 to 0)
+    LDA cj_t
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC #8 * 17 + 8
+    STA cp_s
+    CLC
+    LDA cj_ae
+    ADC #LO(17 * 576)
+    TAX
+    LDA cj_ae+1
+    ADC #HI(17 * 576)
+    TAY
+    LDA ENG_WRAPHI,Y
+    TAY
+    CSW 0
+    CPGEN 0
+    CSW 1
+    CPGEN 1
+    CSW 2
+    CPGEN 2
+    LDY #7
+.cs_st
+FOR n, 0, 2
+    LDA HB,Y
+    STA &FFFF,Y
+NEXT
+    DEY
+    BPL cs_st
+    RTS
+\ cj_zero: the leaving column.  Its cell in a row is a gap cell of that row (going left) or of the row before
+\ (going right): so the twenty-two rows either class reaches, a row down going right; of those, the rows from
+\ n above the top row to it, and from 16 below it: seven (n = 1 or 2 going right, 2 or 3 left)
+.cj_zero
+    LDA cj_r1
+    SEC
+    ADC cj_d
+    TAX
+    STX pf_t
+    CLC
+    LDA cj_al
+    ADC cj_n576l,X
+    STA cj_b
+    LDA cj_al+1
+    ADC cj_n576h,X
+    TAY
+    LDA ENG_WRAPHI,Y
+    STA cj_b+1
+    SEC
+    LDA #6
+    SBC pf_t
+    STA pf_t                    \ (the second run's cells: 5, 4 or 3)
+    CLC
+    LDA cj_al+1
+    ADC #HI(16 * 576)
+    TAY
+    LDA ENG_WRAPHI,Y
+    TAY
+    LDX cj_al
+    ROWGEN zs_st + 0
+    ROWGEN zs_st + 3
+    ROWGEN zs_st + 6
+    ZSW 3
+    ROWGEN zs_st + 9
+    ZSW 4
+    ROWGEN zs_st + 12
+    ZSW 5
+    ROWGEN zs_st + 15
+    ROWGEN zs_st + 18
+    LDA #0
+    LDY #7
+.zs_st
+FOR n, 0, 6
+    STA &FFFF,Y
+NEXT
+    DEY
+    BPL zs_st
+    RTS
+\ ---- a vertical step: two lines down or up.  With (H, k) the half row and phase of the window's top line:
+\ down, the half tile of class k in half row H + 9 is drawn, then k goes on; up, k goes back, and the half
+\ tile of the new class in the half row above the new H is drawn.  The half tile is its two cell rows of
+\ eight cells, those within the window's columns; the rest go to a row of the ring far from the window's
+\ (as long, and nothing there is wanted).  And four gap cells are zeroed: of the half row's first row for
+\ k < 4, its second for the rest; the columns (c >> 2) & 3 = k & 3 of the sixteen right of the window.
+.pf_jdn
+    LDX #0
+    BEQ pf_jv
+.pf_jup
+    LDX #1
+    BNE pf_jv
+.pf_jv
+    STX vj_d
+    SEC                         \ e: the top line the job's phase is of (down: now; up: after the step)
+    LDA pf_y
+    SBC vj_el,X
+    STA vj_e
+    LDA pf_y+1
+    SBC #0
+    STA vj_e+1
+    LDA vj_e
+    LSR A
+    AND #7
+    STA vj_k
+    CLC                         \ v: a line of the half row drawn (H + 9, or the one above H)
+    LDA vj_e
+    ADC vj_vl,X
+    STA vj_v
+    LDA vj_e+1
+    ADC vj_vh,X
+    STA vj_v+1
+    LDA pf_x+1                  \ the window's first square column
+    STA pf_t
+    LDA pf_x
+    LSR pf_t
+    ROR A
+    LSR pf_t
+    ROR A
+    LSR pf_t
+    ROR A
+    STA pf_t+1
+    SEC                         \ the class's square column: n squares on
+    LDA vj_k
+    SBC pf_t+1
+    AND #7
+    TAY
+    CLC
+    ADC pf_t+1
+    STA vj_sq
+    LDA pf_y                    \ (the rows' table: 8 x the way + the phase before the step)
+    LSR A
+    AND #7
+    STA pf_t
+    TXA
+    ASL A
+    ASL A
+    ASL A
+    ORA pf_t
+    TAX
+    CLC                         \ the half tile's first cell: the window's first, the rows down, 64 n - 8 (x & 7) on
+    LDA ENG_PA0
+    ADC vj_rl,X
+    STA vj_a
+    LDA ENG_PA0+1
+    ADC vj_rh,X
+    STA vj_a+1
+    CLC
+    LDA vj_a
+    ADC vj_n64l,Y
+    STA vj_a
+    LDA vj_a+1
+    ADC vj_n64h,Y
+    STA vj_a+1
+    TYA
+    ASL A
+    ASL A
+    ASL A
+    STA vj_dc
+    LDA pf_x
+    AND #7
+    STA pf_t
+    SEC
+    LDA vj_dc
+    SBC pf_t
+    STA vj_dc                   \ (its first column in the window: -7 to 56)
+    LDA pf_t
+    ASL A
+    ASL A
+    ASL A
+    STA pf_t
+    SEC
+    LDA vj_a
+    SBC pf_t
+    STA vj_a
+    LDA vj_a+1
+    SBC #0
+    STA vj_a+1
+    CLC                         \ the gap's first cell in the same row: the window's first, the rows down, W on
+    LDA ENG_PA0
+    ADC vj_rl,X
+    STA vj_g
+    LDA ENG_PA0+1
+    ADC vj_rh,X
+    STA vj_g+1
+    CLC
+    LDA vj_g
+    ADC #LO(8 * PF_W)
+    STA vj_g
+    LDA vj_g+1
+    ADC #HI(8 * PF_W)
+    STA vj_g+1
+    CLC                         \ the unwanted stores' page: 26 rows below the window's top
+    LDA ENG_PA0+1
+    ADC #HI(26 * 576)
+    TAX
+    LDA ENG_WRAPHI,X
+    STA vj_dh
+    LDA vj_v                    \ the grid's square
+    LSR A
+    AND #&70
+    STA pf_t
+    LDA vj_sq
+    AND #15
+    ORA pf_t
+    TAX
+    LDA gr_pl,X
+    AND #3
+    STA vj_f
+    TAY
+    EOR gr_pl,X
+    KP vj_kn, 4
+    LDA gr_ph,X
+    KP vj_kn, 5
+    LDA vj_v                    \ the tile's rows: 0 and 1 or 2 and 3 (from the other end, mirrored up-down)
+    LSR A
+    LSR A
+    LSR A
+    AND #2
+    ORA gr_t,X
+    EOR pf_udx,Y
+    STA vj_tr
+    LDA pf_stepop,Y
+    STA vj_step
+    LDA pf_lrm,Y
+    STA vj_lr
+    LDA vj_dc                   \ which of the eight cells are outside the window
+    CLC
+    ADC #7
+    TAX
+    LDA vj_ct,X
+    STA vj_cb0
+    LDA #1
+    STA vj_r
+.vj_row
+    LDX vj_tr                   \ the row's block, and its four columns
+    LDY eng_tb,X
+.vj_step
+    INC vj_tr
+    LDA eng_bs0,Y
+    STA vj_id
+    LDA eng_bs1,Y
+    STA vj_id+1
+    LDA eng_bs2,Y
+    STA vj_id+2
+    LDA eng_bs3,Y
+    STA vj_id+3
+    LDX vj_a+1                  \ the row's eight cells: their low bytes, and their pages (the row's first page or
+    LDA ENG_WRAPHI,X            \ the next, round the ring; outside the window, the far row's)
+    STA vj_pp
+    LDA ENG_WRAPHI + 1,X
+    STA vj_pp+1
+    LDA vj_cb0
+    STA vj_cb
+    LDY #0
+    LDX #0
+    LDA vj_a
+.vj_cl
+    STA vl,X
+    LSR vj_cb
+    BCS vj_c1
+    LDA vj_pp,Y
+    BCC vj_c2
+.vj_c1
+    LDA vj_dh
+    NOP
+.vj_c2
+    STA vh,X
+    LDA vl,X
+    CLC
+    ADC #8
+    BCC vj_c3
+    INY
+.vj_c3
+    INX
+    CPX #8
+    BNE vj_cl
+    LDA #1
+    STA vj_h
+.vj_half
+    LDY vj_f                    \ the kernel's pages: this half of the sheet's bytes
+    LDA vj_h
+    ASL A
+    ASL A
+    ASL A
+    ORA pf_ud16,Y
+    TAX
+    KHI vj_kn
+    LDA #3
+    STA vj_q
+.vj_cell
+    LDY vj_q
+    LDA vj_id,Y
+    KP vj_kn, 1
+    TYA                         \ the cell: 2 q + the half, from the other side mirrored across
+    ASL A
+    ORA vj_h
+    EOR vj_lr
+    TAX
+    LDA vh,X
+    KP vj_kn, 8
+    LDY vl,X
+.vj_kn
+    KERNEL &FF00
+    DEC vj_q
+    BMI P% + 5
+    JMP vj_cell
+    DEC vj_h
+    BMI P% + 5
+    JMP vj_half
+    CLC                         \ the next row
+    LDA vj_a
+    ADC #LO(576)
+    STA vj_a
+    LDA vj_a+1
+    ADC #HI(576)
+    STA vj_a+1
+    DEC vj_r
+    BMI P% + 5
+    JMP vj_row
+    \ the gap cells: of the first row (vj_g) for a phase below 4, else the second
+    LDA vj_k
+    AND #4
+    BEQ vj_g1
+    NOP                         \ (as long either way)
+    CLC
+    LDA vj_g
+    ADC #LO(576)
+    STA vj_g
+    LDA vj_g+1
+    ADC #HI(576)
+    STA vj_g+1
+    JMP vj_g2
+.vj_g1
+    PADY 26
+.vj_g2
+    LDA vj_k                    \ the first: g = (4 (k & 3) - x - 8) & 15 cells into the gap
+    AND #3
+    ASL A
+    ASL A
+    SEC
+    SBC pf_x
+    SEC
+    SBC #8
+    STA pf_t
+    LDA #4
+    STA vj_r
+.vj_gc
+    LDA pf_t
+    AND #15
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC vj_g
+    TAY
+    LDA vj_g+1
+    ADC #0
+    TAX
+    LDA ENG_WRAPHI,X
+FOR l, 0, 7
+    STA vj_zs + 3 * l + 2
+NEXT
+    LDA #0
+.vj_zs
+FOR l, 0, 7
+    STA &FF00 + l,Y
+NEXT
+    INC pf_t
+    DEC vj_r
+    BNE vj_gc
+    LDX vj_d                    \ the window two lines on
+    CLC
+    LDA pf_y
+    ADC vj_yl,X
+    STA pf_y
+    LDA pf_y+1
+    ADC vj_yh,X
+    AND #&1F
+    STA pf_y+1
+    LDA ENG_WY                  \ the window's first cell: a row on, leaving a row (the line in its row before the step)
+    LSR A
+    AND #3
+    STA pf_t
+    TXA
+    ASL A
+    ASL A
+    ORA pf_t
+    TAY
+    CLC
+    LDA ENG_WY
+    ADC vj_yl,X
+    STA ENG_WY
+    CLC
+    LDA ENG_PA0
+    ADC vj_pl,Y
+    STA ENG_PA0
+    LDA ENG_PA0+1
+    ADC vj_ph,Y
+    TAX
+    LDA ENG_WRAPHI,X
+    STA ENG_PA0+1
+    CLC                         \ (the strip's idle cell: of the new top row)
+    LDA ENG_PA0
+    ADC #LO(8 * (PF_W + 7))
+    STA ENG_CIN0
+    STA ENG_COUT0
+    LDA ENG_PA0+1
+    ADC #HI(8 * (PF_W + 7))
+    TAX
+    LDA ENG_WRAPHI,X
+    STA ENG_CIN0+1
+    STA ENG_COUT0+1
+.pf_bv
+    LDX #LO(PF_BURN_V)
+    LDY #HI(PF_BURN_V)
+    JMP pf_burn
+
+\ ---- the tail: what need not be timed ----------------------------------------------------------------
+.pf_tail
+    LDA pf_post
+    BEQ pt_0
+    LDA #0
+    STA pf_post
+    JSR cj_copy3
+.pt_0
+    LDX pf_last                 \ the rectangle wanted moves only when the window's first square column or row does:
+    BEQ pt_00                   \ a column step onto a square's edge, a vertical step onto line 16 or 14 of 32
+    LDA pf_x
+    AND #7
+    CMP pt_bx,X
+    BEQ pt_01
+    LDA pf_y
+    AND #31
+    CMP pt_by,X
+    BNE pt_00
+.pt_01
+    JSR pf_want
+    JSR pf_trim
+.pt_00
+    JSR pf_fill
+    JSR pf_fill
+    \ the next field's move: each way wanted that the grid has the squares for; both: by turns
+    LDA #0
+    STA pf_t+2                  \ (the column move, the vertical one)
+    STA pf_t+3
+    LDA pf_req
+    AND #3
+    BEQ pt_v
+    CMP #3
+    BEQ pt_v
+    EOR #3                      \ (bit 1 right, bit 0 left -> 1 right, 2 left)
+    STA pf_t+2
+    TAX
+    LDA pf_x                    \ (a column step changes the window's squares only from a square's first column
+    AND #7                      \ going left, and its first or last going right... either way: only at 0 or 7)
+    BEQ pt_h1
+    CMP #7
+    BNE pt_v
+.pt_h1
+    JSR pf_try
+    BCC pt_v
+    LDA #0
+    STA pf_t+2
+.pt_v
+    LDA pf_req
+    AND #12
+    BEQ pt_c
+    CMP #12
+    BEQ pt_c
+    LDX #3                      \ (bit 3 down: move 3; bit 2 up: move 4)
+    CMP #8
+    BEQ pt_v1
+    INX
+.pt_v1
+    STX pf_t+3
+    LDA pf_y                    \ (a vertical step changes the window's square rows only at lines 14 and 16 of 32)
+    AND #&1C
+    CMP #&0C
+    BEQ pt_v2
+    CMP #&10
+    BNE pt_c
+.pt_v2
+    JSR pf_try
+    BCC pt_c
+    LDA #0
+    STA pf_t+3
+.pt_c
+    LDA pf_t+2
+    BEQ pt_c1
+    LDA pf_t+3
+    BEQ pt_c2
+    LDA pf_tog                  \ both: by turns
+    EOR #1
+    STA pf_tog
+    BEQ pt_c2
+.pt_c1
+    LDA pf_t+3
+    STA pf_job
+    RTS
+.pt_c2
+    LDA pf_t+2
+    STA pf_job
+    RTS
+
+\ pf_sqs: the squares of the window at (pf_px, pf_py): X = its first square column, A = its last, Y = the first
+\ square row of its twenty-two rows (the half row above the top line's)
+.pf_sqs
+    SEC
+    LDA pf_py
+    SBC #16
+    STA pf_t
+    LDA pf_py+1
+    SBC #0
+    STA pf_t+1
+    LDA pf_t
+    ASL A
+    ROL pf_t+1
+    ASL A
+    ROL pf_t+1
+    ASL A
+    ROL pf_t+1
+    LDY pf_t+1
+    LDA pf_px+1
+    STA pf_t
+    LDA pf_px
+    LSR pf_t
+    ROR A
+    LSR pf_t
+    ROR A
+    LSR pf_t
+    ROR A
+    TAX
+    CLC
+    LDA pf_px
+    ADC #PF_W - 1
+    STA pf_t
+    LDA pf_px+1
+    ADC #0
+    STA pf_t+1
+    LDA pf_t
+    LSR pf_t+1
+    ROR A
+    LSR pf_t+1
+    ROR A
+    LSR pf_t+1
+    ROR A
+    RTS
+\ pf_trim: the grid's rectangle cut to the wanted one (a rectangle with nothing left starts again there)
+.pf_trim
+    LDA pf_vw
+    BNE P% + 5
+.ptr_nj
+    JMP ptr_new
+    SEC                         \ columns left of the wanted
+    LDA pf_tx
+    SBC pf_vx
+    BEQ ptr_1
+    BMI ptr_1
+    CMP pf_vw
+    BCS ptr_nj
+    STA pf_t
+    CLC
+    ADC pf_vx
+    STA pf_vx
+    SEC
+    LDA pf_vw
+    SBC pf_t
+    STA pf_vw
+.ptr_1
+    SEC                         \ columns right of it
+    LDA pf_vx
+    SBC pf_tx
+    CMP #PF_TW
+    BCS ptr_nj
+    CLC
+    ADC pf_vw
+    SEC
+    SBC #PF_TW
+    BCC ptr_2
+    BEQ ptr_2
+    STA pf_t
+    SEC
+    LDA pf_vw
+    SBC pf_t
+    STA pf_vw
+.ptr_2
+    LDA pf_vh
+    BEQ ptr_nj
+    SEC                         \ rows above
+    LDA pf_ty
+    SBC pf_vy
+    BEQ ptr_3
+    BMI ptr_3
+    CMP pf_vh
+    BCS ptr_nj
+    STA pf_t
+    CLC
+    ADC pf_vy
+    STA pf_vy
+    SEC
+    LDA pf_vh
+    SBC pf_t
+    STA pf_vh
+.ptr_3
+    SEC                         \ rows below
+    LDA pf_vy
+    SBC pf_ty
+    CMP #PF_TH
+    BCS ptr_nj
+    CLC
+    ADC pf_vh
+    SEC
+    SBC #PF_TH
+    BCC ptr_4
+    BEQ ptr_4
+    STA pf_t
+    SEC
+    LDA pf_vh
+    SBC pf_t
+    STA pf_vh
+.ptr_4
+    RTS
+.ptr_new
+    LDA pf_tx
+    STA pf_vx
+    LDA pf_ty
+    STA pf_vy
+    LDA #0
+    STA pf_vw
+    STA pf_fm
+    LDA #PF_TH
+    STA pf_vh
+    RTS
+\ pf_fill: one square of the strip being made; a strip done joins the rectangle if it still fits it; with
+\ none under way, the next begun: a column before or after the rectangle's, else a row
+.pf_fill
+    LDA pf_fm
+    BNE pfl_go
+    LDA pf_vx                   \ a new strip
+    CMP pf_tx
+    BEQ pfl_1
+    SEC                         \ a column before
+    SBC #1
+    JMP pfl_c
+.pfl_1
+    LDA pf_vw
+    CMP #PF_TW
+    BCS pfl_2
+    ADC pf_vx                   \ a column after
+.pfl_c
+    STA pf_fx
+    LDA pf_vy
+    STA pf_fy
+    LDA pf_vh
+    STA pf_fn
+    LDA #1
+    BNE pfl_s
+.pfl_2
+    LDA pf_vy
+    CMP pf_ty
+    BEQ pfl_3
+    SEC                         \ a row above
+    SBC #1
+    JMP pfl_r
+.pfl_3
+    LDA pf_vh
+    CMP #PF_TH
+    BCC P% + 3
+    RTS
+    ADC pf_vy                   \ a row below
+.pfl_r
+    STA pf_fy
+    LDA pf_vx
+    STA pf_fx
+    LDA pf_vw
+    STA pf_fn
+    LDA #2
+.pfl_s
+    STA pf_fm
+    LDA #0
+    STA pf_fi
+.pfl_go
+    LDA pf_fi
+    CMP pf_fn
+    BCS pfl_dn
+    LDX pf_fm
+    CPX #2
+    BEQ pfl_g2
+    CLC                         \ a column's square
+    ADC pf_fy
+    STA square_y
+    LDA pf_fx
+    STA square_x
+    JMP pfl_g3
+.pfl_g2
+    CLC
+    ADC pf_fx
+    STA square_x
+    LDA pf_fy
+    STA square_y
+.pfl_g3
+    INC pf_fi
+    JSR pf_sq
+    LDA pf_fi
+    CMP pf_fn
+    BCS P% + 3
+    RTS
+.pfl_dn
+    LDX pf_fm                   \ done: does it still fit?
+    LDA #0
+    STA pf_fm
+    CPX #2
+    BEQ pfl_d2
+    SEC                         \ a column: still one of the wanted rectangle's,
+    LDA pf_fx
+    SBC pf_tx
+    CMP #PF_TW
+    BCS pfl_x
+    SEC                         \ and its rows must cover the rectangle's
+    LDA pf_vy
+    SBC pf_fy
+    CLC
+    ADC pf_vh
+    CMP pf_fn
+    BEQ pfl_d0
+    BCS pfl_x
+.pfl_d0
+    CLC
+    LDA pf_vx
+    ADC pf_vw
+    CMP pf_fx
+    BNE pfl_d1
+    INC pf_vw
+    RTS
+.pfl_d1
+    LDX pf_vx
+    DEX
+    CPX pf_fx
+    BNE pfl_x
+    STX pf_vx
+    INC pf_vw
+.pfl_x
+    RTS
+.pfl_d2
+    SEC                         \ a row: still one of the wanted rectangle's,
+    LDA pf_fy
+    SBC pf_ty
+    CMP #PF_TH
+    BCS pfl_x2
+    SEC                         \ and its columns must cover the rectangle's
+    LDA pf_vx
+    SBC pf_fx
+    CLC
+    ADC pf_vw
+    CMP pf_fn
+    BEQ pfl_d3
+    BCS pfl_x2
+.pfl_d3
+    CLC
+    LDA pf_vy
+    ADC pf_vh
+    CMP pf_fy
+    BNE pfl_d4
+    INC pf_vh
+    RTS
+.pfl_d4
+    LDX pf_vy
+    DEX
+    CPX pf_fy
+    BNE pfl_x2
+    STX pf_vy
+    INC pf_vh
+.pfl_x2
+    RTS
+
+\ pf_plot: the game's code ends here: A = the square's palette, Y = its background sprite (&19: none),
+\ square_orientation its mirrors
+.pf_plot
+    STA pf_t+2
+    LDA square_y
+    AND #7
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    STA pf_t
+    LDA square_x
+    AND #15
+    ORA pf_t
+    TAX
+    CPY #&19
+    BNE ppl_1
+    LDA #4 * PF_EMPTY
+    STA gr_t,X
+    LDA #0                      \ (any table)
+    STA gr_pl,X
+    LDA #HI(es_pt)
+    STA gr_ph,X
+    RTS
+.ppl_1
+    LDA pf_sty,Y
+    STA gr_t,X
+    LDA pf_sfy,Y                \ its mirrors: the sprite's own and the square's: bit 7 across, bit 6 up-down
+    EOR square_orientation
+    STA pf_t
+    LDA pf_t+2                  \ its palette's pair of tables: the first as it is, the second mirrored across
+    LDY #PF_NP - 1
+.ppl_2
+    CMP pf_kp,Y
+    BEQ ppl_3
+    DEY
+    BPL ppl_2
+    INY
+.ppl_3
+    TYA
+    ASL pf_t                    \ (C = across; bit 7 now up-down)
+    ROL A
+    STA pf_t+1                  \ the table's number
+    AND #1                      \ the mirrors as the blitters want them: bit 0 across, bit 1 up-down
+    BIT pf_t
+    BPL ppl_4
+    ORA #2
+.ppl_4
+    STA pf_t+2
+    LDA pf_t+1
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    ORA pf_t+2
+    STA gr_pl,X
+    LDA pf_t+1
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    CLC
+    ADC #HI(es_pt)
+    STA gr_ph,X
+    RTS
+
+ELK = 1 : STRIP = 1 : TESTBED = 1 : KQ = 0 : NARROW = 1 : PISO = 0 : SQVERIFY = 0   \ (the game's build switches, as tools/scroll/mkwmap.py sets them)
+INCLUDE "build/pf/pfmap.6502"
+
+\ ---- the entries -----------------------------------------------------------------------------------
+\ pf_init: A = this bank, X, Y = the window's first square
+.pf_init
+    SEI
+    CLD
+    STA ENG_BANK
+    TXA
+    PHA
+    TYA
+    PHA
+    LDA #0
+    STA &FE00                   \ no interrupts
+    LDA ENG_BANK
+    ORA #&70
+    STA &FE05
+    LDA #&FF
+    STA &FE08
+    STA &FE09
+    LDA #&08                    \ MODE 1's value: a 20K mode
+    STA &FE07
+    LDA #0                      \ the ring cleared
+    TAY
+    LDX #&30
+.pi_c
+    STX pi_s+2
+.pi_s
+    STA &3000,Y
+    INY
+    BNE pi_s
+    INX
+    BPL pi_c
+    LDX #pf_x_end - pf_x - 1    \ (the variables)
+.pi_v
+    STA pf_x,X
+    DEX
+    BPL pi_v
+    STA ENG_FPAR
+    LDA #8                      \ the real ULA's lead-in schedule
+    STA ENG_SCHED
+    LDA #&F7                    \ colour 0 black
+    STA ENG_PAL8V+1
+    LDA #&DF
+    STA ENG_PAL9V+1
+    \ the window: square (X, Y); fifty-six columns before it for now, to draw them as entering ones
+    PLA
+    STA pf_y+1
+    PLA
+    ASL A
+    ROL pf_x+1
+    ASL A
+    ROL pf_x+1
+    ASL A
+    ROL pf_x+1
+    STA pf_x
+    LDA #0
+    LSR pf_y+1
+    ROR A
+    LSR pf_y+1
+    ROR A
+    LSR pf_y+1
+    ROR A
+    STA pf_y                    \ 32 x the square row
+    LDA pf_x
+    STA ENG_WX                  \ (the engine's column and line: the same in their low bits)
+    LDA pf_y
+    STA ENG_WY
+    LDA #0
+    STA ENG_PA0
+    LDA #&58
+    STA ENG_PA0+1
+    JSR pf_want                 \ every square of the rectangle about it
+    JSR pf_trim
+.pi_f
+    JSR pf_fill
+    LDA pf_vw
+    CMP #PF_TW
+    BNE pi_f
+    LDA pf_vh
+    CMP #PF_TH
+    BNE pi_f
+    LDA pf_fm
+    BNE pi_f
+    SEC                         \ back 56 columns (the ring's cells with it)
+    LDA pf_x
+    SBC #PF_W
+    STA pf_x
+    LDA pf_x+1
+    SBC #0
+    AND #7
+    STA pf_x+1
+    SEC
+    LDA ENG_WX
+    SBC #PF_W
+    STA ENG_WX
+    SEC
+    LDA ENG_PA0
+    SBC #LO(8 * PF_W)
+    STA ENG_PA0
+    LDA ENG_PA0+1
+    SBC #HI(8 * PF_W)
+    STA ENG_PA0+1
+    LDA #PF_W
+    STA pf_t+3
+.pi_d
+    LDA #1                      \ a column step right ...
+    STA pf_job
+    JSR pf_slot
+    JSR cj_copy3
+    LDA #0
+    STA pf_post
+    CLC                         \ ... and what the engine's strip would write: rows t + 1 to t + 15
+    LDA cj_ae
+    ADC #LO(576)
+    STA cp_l
+    LDA cj_ae+1
+    ADC #HI(576)
+    TAY
+    LDA ENG_WRAPHI,Y
+    STA cp_h
+    LDA #15
+    STA cp_n
+    LDA cj_t
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC #16
+    TAX
+    JSR pf_cprows
+    DEC pf_t+3
+    BNE pi_d
+    LDA #0
+    STA pf_last
+    JSR pf_slot                 \ (an idle slot: the strip's cells)
+    JSR ENG_BUILD
+    JSR ENG_SETUP_FRAME
+    JSR ENG_ULA_APPLY
+    JSR ENG_BOOT_SYNC           \ (to the first window's exit)
+    LDX #5
+.pi_p
+    LDA pf_palfix,X
+    STA &FE0A,X
+    DEX
+    BPL pi_p
+    RTS
+.pf_end
+pf_x_end = pfm_v
+SAVE "build/pf/pfx.bin", &8000, &C000
+PRINT "playfield bank", ~pf_start, "-", ~pf_end, " free", &C000 - pf_end

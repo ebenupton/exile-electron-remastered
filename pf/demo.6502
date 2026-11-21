@@ -1,0 +1,194 @@
+\ demo.6502 -- a host for the playfield bank (pf/pf.6502): everything a game must supply, and a keyboard camera.
+\ It finds a sideways RAM bank, copies the 16K image there (the file carries it from D_IMAGE), calls pf_init,
+\ and from then on its display-end interrupt handler pages the bank and calls pf_frame with the keys' move.
+\ Keys: Z X : / or the cursor keys.  The foreground is idle (it counts: d_idle, a measure of the time left).
+ROMSEL  = &FE05
+PF_INIT  = &8000
+PF_FRAME = &8003
+D_LOAD  = &1D00
+D_IMAGE = &1F00
+D_X0 = 150                      \ the first square: by the ship
+D_Y0 = 76
+ORG D_LOAD
+GUARD D_IMAGE
+.d_start
+    SEI
+    LDA &F4
+    STA d_old
+    LDX #0
+.d_next
+    LDA d_banks,X
+    BMI d_none
+    STA d_bank
+    JSR d_page
+    LDY &8007                   \ a ROM image (a copyright string at (&8007)) is left alone
+    LDA &8000,Y
+    BNE d_try
+    LDA &8001,Y
+    CMP #'('
+    BNE d_try
+    LDA &8002,Y
+    CMP #'C'
+    BEQ d_skip
+.d_try
+    LDA &BFFF
+    EOR #&FF
+    STA &BFFF
+    CMP &BFFF
+    PHP
+    EOR #&FF
+    STA &BFFF
+    PLP
+    BEQ d_found
+.d_skip
+    INX
+    BNE d_next
+.d_none
+    LDA d_old
+    JSR d_page
+    CLI
+    LDX #0
+.d_msg
+    LDA d_text,X
+    BEQ d_ret
+    JSR &FFEE
+    INX
+    BNE d_msg
+.d_ret
+    RTS
+.d_found
+    LDA #HI(D_IMAGE)            \ the image into the bank
+    STA d_c1+2
+    LDA #&80
+    STA d_c2+2
+    LDY #0
+.d_c1
+    LDA D_IMAGE,Y
+.d_c2
+    STA &8000,Y
+    INY
+    BNE d_c1
+    INC d_c1+2
+    INC d_c2+2
+    LDA d_c2+2
+    CMP #&C0
+    BNE d_c1
+    LDX #&FF
+    TXS
+    LDA d_bank
+    ORA #&30
+    STA d_b30
+    LDA #LO(d_irq)
+    STA &0204
+    LDA #HI(d_irq)
+    STA &0205
+    LDA d_bank
+.d_x0
+    LDX #D_X0
+.d_y0
+    LDY #D_Y0
+    JSR PF_INIT                 \ (returns at the first window's exit)
+    LDA d_b30                   \ (clearing display end and RTC)
+    STA ROMSEL
+    LDA #&04
+    STA &FE00                   \ the display-end interrupt only
+    CLI
+.d_loop
+    INC d_idle                  \ the foreground: a count of the time it gets
+    BNE d_loop
+    INC d_idle+1
+    BNE d_loop
+    INC d_idle+2
+    JMP d_loop
+.d_page                         \ bank A paged (by way of 12, in case the current slot is one of 8-11)
+    PHA
+    LDA #&0C
+    STA ROMSEL
+    PLA
+    STA &F4
+    STA ROMSEL
+    RTS
+\ ---- the interrupt (IRQ1V: A is in &FC) ----------------------------------------------------------------
+.d_irq
+    TYA
+    PHA
+    TXA
+    PHA
+    LDA &FE00
+    AND #&04
+    BNE d_de
+    LDA d_bank                  \ (another interrupt: cleared)
+    ORA #&70
+    STA ROMSEL
+    JMP d_out
+.d_de
+    LDA #&0C
+    STA ROMSEL
+    LDA d_b30                   \ display end (and RTC) cleared; the bank paged
+    STA ROMSEL
+    LDA d_keys
+    JSR PF_FRAME                \ the slot, the window; back at its exit
+    STA d_moved
+    INC d_field
+    LDA #8                      \ the keyboard (slot 8: the matrix over &8000-&BFFF; out by way of 12)
+    STA ROMSEL
+    LDA &AFFF                   \ Z, LEFT
+    LSR A
+    LSR A
+    LSR A
+    ORA &BFFD
+    AND #1
+    STA d_kt
+    LDA &B7FF                   \ X, RIGHT
+    LSR A
+    LSR A
+    LSR A
+    ORA &BFFE
+    AND #1
+    ASL A
+    ORA d_kt
+    STA d_kt
+    LDA &BFFB                   \ UP, COLON
+    LSR A
+    ORA &BFFB
+    LSR A
+    AND #1
+    ASL A
+    ASL A
+    ORA d_kt
+    STA d_kt
+    LDA &BFF7                   \ SLASH, DOWN
+    LSR A
+    LSR A
+    ORA &BFFD
+    AND #2
+    ASL A
+    ASL A
+    ORA d_kt
+    ORA d_kforce                \ (a test harness's keys)
+    STA d_keys
+    LDA #&0C
+    STA ROMSEL
+    LDA d_bank
+    STA ROMSEL
+.d_out
+    PLA
+    TAX
+    PLA
+    TAY
+    LDA &FC
+    RTI
+.d_banks    EQUB 0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15, &FF
+.d_old      EQUB 0
+.d_bank     EQUB 0
+.d_b30      EQUB 0
+.d_keys     EQUB 0
+.d_kforce   EQUB 0
+.d_kt       EQUB 0
+.d_moved    EQUB 0
+.d_field    EQUB 0
+.d_idle     EQUB 0, 0, 0
+.d_text     EQUB 13, 10 : EQUS "No free sideways RAM bank found." : EQUB 13, 10, 0
+.d_end
+SAVE "build/pf/demo.bin", D_LOAD, D_IMAGE
+PRINT "demo host", ~D_LOAD, "-", ~d_end
