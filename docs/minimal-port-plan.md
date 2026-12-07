@@ -7718,3 +7718,60 @@ again on this build: README's recipe), takeover, save).
 | `build/sp/SPLOW.bin` | bca70a768c10cc8408ae547a95352d4b |
 | `build/sp/SPLOW2.bin` | 2042a54a7d0dbfb54c90fba021aeee7d |
 
+## 68. The loader's beeps removed at their source (2026-12-07)
+
+The user's report: the disc's boot makes horrible beeps.  The user's instruction: remove them at their source in the port's own code, and
+leave the player alone (nothing muted).  Work area `build/min/stage/beep/` (`tree-c0` the section 67 install rebuilt byte for byte,
+`tree-b1` the candidate, `audio/` the evidence, `elkx/` a private elkx: sfx's `sndlog` and `wav` on today's filing-system elkx, plus a
+store trace: every `STA`/`STX`/`STY` to `&FE06`/`&FE07` logged with its PC, slot and registers, and every OSWRCH or OSASCI of 7 with
+its caller; `tools/cap.py` boots the disc (SHIFT+BREAK, loader, title, options, F0, to `process_keys`) with the log on).
+
+### 68.1 What sounded (a real boot, ElkSD layout; fields from power-on; the log rendered by `sfx/tools/render_ula.py`)
+
+| fields | sound | the writer | whose |
+|---|---|---|---|
+| 103, 114-139 | 527 Hz (`&FE06` = 58), 0.6 s | the MOS's boot beep (`&E946`/`&E94D`).  ACP's 1770 DFS (slot 7) cuts it 3 lines in at `&8C1C` and turns it on again at the end of its next command | the machine's: left |
+| 270-420 | **527 Hz, 3.0 s** | the DFS at `&8C1C`.  Each disc command keeps the OS's copy of `&FE07` (`&0282`, by OSBYTE &F2) at its start, and writes it back to `&FE07` at its end.  `EXILE`'s first `*LOAD` (PF) began at field 127, while the boot beep still sounded, so the copy it kept had sound on.  The MOS ended the note at 139, but its tick only writes `&FE07` when `&0282` changes, so the stale write at 270 was never undone until SP's load ended at 420 | ours: `min/boot.6502` |
+| 2044-2063 | **527 Hz, 0.4 s** at the game's start | the playfield bank's first `&FE07` write (`&22`, the sound bit: `SNDBIT=1`, section 47), with `&FE06` still 58 from the MOS's beep, until the driver's first divider write | ours: `min/loader.6502` |
+| 2063 | 15.6 kHz for about 140 lines | the driver's `snd_w2` writing 1: `snd_s2` (&E7) and `snd_last` (&F7) were never set, so they held the OS's bytes | ours: `min/loader.6502` |
+| 2139- | the game's first effect | the driver | the game's: unchanged |
+
+No BEL is sent by any of our stages.  The one OSWRCH of 7 (field 868, from `&22A4`, `sv_vdu`) is a parameter of the title's VDU 19,3,7.
+The title and the Supervisor make no sound, and neither do the BBC original's.  The original's boot on beebjit (`sfx/bj/beebjit-wav`,
+`../disc/Exile.ssd`, 15 s from SHIFT+BREAK) sounds only its BREAK beep (0.3 s, about 500 Hz): `audio/bbc-original-boot.wav`.
+
+### 68.2 The fix
+
+- **`min/boot.6502`**, before the first `*LOAD`: wait while the MOS's sound bits (`&0820` AND 6) say a note plays (OSBYTE 19 a poll,
+  at most 150 fields).  Then clear the sound bits in `&0282` and `&FE07`, as the MOS leaves them when its note ends.  The boot beep is
+  left whole.  The DFS's kept copy now has sound off, so no load turns it on.  On this boot the wait is 12 fields (127 to 139).
+- **`min/loader.6502` `ld_go`**: `snd_s2`, `snd_last` and `&FE06` set to 0 (31.25 kHz, inaudible) before anything turns the sound bit
+  on, so the driver's view of the divider matches the hardware's from the start.  7 bytes (LOADER.bin 681 to 688 bytes).
+  This code runs before the game, and its time is not counted in any slot.
+
+GAME.rom, LOWIMG, PF, SP, AUX, SUPER and AUXUI are unchanged.  Only LOADER.bin, BOOT.bin and the disc changed.
+
+### 68.3 After (`audio/boot-before.wav`, `boot-after.wav`, `sndlog-*.txt`, `segments.txt`)
+
+The MOS's boot beep is as before (2.06 s, then 2.24-2.84 s).  The 3.1 s tone and the 0.46 s tone at the game's start are gone, and so
+is the 15.6 kHz blip.  What is left at the game's start is the ULA's step from off to a 31.25 kHz wave: a click (rms 851, like the one at
+power-on).  The game's first effect is byte for byte the same in the log (fields 2139-2143: 221, 189, 157, 189, 0).
+
+### 68.4 Checks (`tree-b1`)
+
+| check | result |
+|---|---|
+| timing-neutral whole recording (`beep/tn.sh b1`) against section 67's reference (`win/ref/tn.trace`, `gt.bin`) | **IDENTICAL at all 115,570 loops**, `game_time` included; the trace and clock have the reference's md5s (e8e67879..., 3a5d396c...) |
+| `min/grind/gate.sh` (`ROOT=tree-b1`) | **GATE PASS** (3,000 loops; 3.27 fields a loop; bank free 62 bytes) |
+| uiflow (`sv/tests/uiflow.py`, ElkSD; Plus 3 + Plus 1: `ELKFS=4 ELKRAM=0123`) | **PASS** both, 20 checks each |
+| firstloop | EQUAL |
+| the title's wait (`pan/tools/titletime.py`) | 400 fields (8.00 s) |
+
+### 68.5 Installed
+
+`beep/install.sh b1` (took `build/min/stage/INSTALL.lock`; refused unless the installed images were section 67's; before-copies in
+`beep/install-before/`; the installed sources rebuilt afresh give the images byte for byte).  Sources: `min/boot.6502`,
+`min/loader.6502`.  `LOADER.bin` `178d33d6e4b01f58e657b2333338eac6`, `BOOT.bin` `a750b9375424c1c6d871c3e513a0ec2c`,
+`exile-min.ssd` `f1ea697fb884366710f36cf5fec0fd63`; every other image as section 67's (`beep/installed.md5`).  The web page's data has
+been rebuilt from these images (`web/build.sh SKIP_WASM=1 SKIP_LOGS=1`).
+

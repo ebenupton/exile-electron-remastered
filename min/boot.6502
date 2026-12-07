@@ -94,6 +94,23 @@ GUARD &6000
 .bt_load
     LDX #bt_q3 - bt_txt
     JSR bt_pr
+    LDA #150                    \ (beeps, section 68) the MOS's boot beep let finish first (at most 3 s): ACP's 1770 DFS keeps the
+    STA bt_i                    \ OS's copy of &FE07 (&0282) at a disc command's start and writes it back at its end, so a *LOAD
+.bt_bw                          \ begun while the beep sounds turned the sound on again when it ended (a 3 s tone after PF's load)
+    LDA &0820                   \ (the MOS's sound bits: 2 while a note plays)
+    AND #6
+    BEQ bt_bd
+    LDA #19
+    JSR OSBYTE
+    DEC bt_i
+    BNE bt_bw
+.bt_bd
+    SEI                         \ and the sound bits clear in &0282 and &FE07, as the MOS leaves them when its note is over
+    LDA &0282
+    AND #&F9
+    STA &0282
+    STA &FE07
+    CLI
     LDX #3                      \ AUX, GAME, SP, PF: each loaded at LOAD_BUF, then copied into its bank
 .bt_file
     JSR bt_one
