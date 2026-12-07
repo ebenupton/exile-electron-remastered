@@ -254,7 +254,8 @@ tail's copy of the hidden rows, rewritten by table, gave back 77 and is quicker.
   the ULA at start-up.  (On the emulated Electron: no store below &3000 from the bank's code but to the stack.)
 - `PF=1 node harness/pftb.mjs FIELDS` (env SEED, KFIX, KMASK, PFX0, PFY0, PICEVERY): the same on the emulated
   Electron, plus the displayed picture against the map and every field's raster timing.
-  `FPGA=1` runs the engine's other lead-in schedule (ENG_SCHED = 0) against the emulator's FPGA ULA model.
+  (Until 2026-12-07, `FPGA=1` ran the engine's FPGA ULA lead-in schedule against the emulator's FPGA model; both are gone: the real
+  ULA only, `docs/minimal-port-plan.md` section 69.)
   Results for the image with two vertical steps a field (2026-11-22; `pf/PF.bin` md5 b06ea9c6e0828313b9f4c47e94d68413; the image
   before is `pf/PF-2lines.bin`), the same twelve runs of 20,000 fields: 0 fields with ring errors, 0 wrong
   pictures of 3,999 compared in every run, every field `pal 29/712 exit 158/8`; the marker read at h 200-344 over
@@ -268,7 +269,7 @@ tail's copy of the hidden rows, rewritten by table, gave back 77 and is quicker.
   run; the game's run checks the sprite bank's window against the playfield's at every picture.)
   Results for the image before (`pf/PF-2lines.bin`, md5 fe881d5bc8d4c128d322e1e97d25cc80 when recorded), twelve
   runs of 20,000 fields: a random walk; each of the eight held moves and none (KFIX 0, 2, 1, 8, 4, 10, 9, 6,
-  5); a walk from the map's wrap-round corner (SEED=777 PFX0=255 PFY0=255); a walk with FPGA=1.  Every one: 0
+  5); a walk from the map's wrap-round corner (SEED=777 PFX0=255 PFY0=255); a walk with FPGA=1 (since removed).  Every one: 0
   fields with ring errors, 0 wrong pictures of 3,999 compared, every field `pal 29/712 exit 158/8`.  The marker
   read before the lock read: h 200-344 over all (none 248-328; right or left 248-328; down or up 216-344;
   diagonals 200-328); with the sprite bank linked (`sptb`, 13 runs) 200-376.  The lock read is 48 on: h

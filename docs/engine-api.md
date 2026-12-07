@@ -20,11 +20,15 @@ player's slot (0) first, then the other dirty slots oldest first; slot 0 is dirt
 (2.0.1, 2.4, 2.6, 2.7).  The earlier text: `build/min/stage/ret/install-before-p1/docs/engine-api.md`.  Images after it:
 `sp/SP.bin` `763216fafe20649baa4751d833fed401`, `LOWIMG` `892c33de04ef1a88b1cd8b4ef296e309`, `exile-min.ssd` `75d54a52106d5da4035040e4797723c2`, `SPLOW.bin` `7e6fc046b0733437996f8bd4f5cb6c28`, `SPLOW2.bin`
 `71f254f0a513efab3ea37aa17b466d8f`; `GAME.rom`, the playfield bank, AUX, `LOADER.bin` and `SUPER.bin` byte for byte as before.
+**The real ULA only (plan section 69, installed 2026-12-07)**: the engine, the playfield bank, the harnesses and the emulators model
+the real (Ferranti) ULA alone; the FPGA ULA's lead-in schedule (u = t, `ENG_SCHED` = 0, elkx `realula 0`) is gone.  The lead-in is
+u = t + 1 us, 0 when t = 0, so u is never 1; the blip is MODE 5 at u = 0 only.  Every timed path is as long as before; the lock is
+158/8, the slots' lengths are as installed (2.9, 2.11, plan section 69).  Images after it: `pf/PF.bin` `481b8f8c20be7386e404085fc64370d9`,
+`build/min/e/PF.bin` `4eab6fa2c0c6674a6e86b024d1b88fbb`, `LOWIMG` `c481d4b222d0b206d6530ffa737cade7`, `exile-min.ssd` `68ee45e59c60920863400f0ca9c259e4`; the rest as before.
 **The surface's cyan at every lead-in (plan section 62, "cy", installed 2026-12-07 by `build/min/stage/cy/install.sh m3`)**: the blip is
-needed only at the end of a row's last line, so u = 1 makes none (elkgame `WCYAN`: its tails are u >= 2's) and at u = 0 only a line-7
-tail keeps it, its tag choosing one of three palette writes in the u = 0 variant (cyan, blue, or &FE09's red off for the flash) by a
-branch offset the playfield bank writes each field: the surface is cyan at every u on both ULAs' schedules, on window line 0 too, and
-the flash shows at u < 2 with the surface in the window (2.9, 2.11, 2.12).  No cycle of the window moved; the slots' lengths are as
+needed only at the end of a row's last line, so at u = 0 only a line-7 tail keeps it, its tag choosing one of three palette writes in
+the u = 0 variant (cyan, blue, or &FE09's red off for the flash) by a branch offset the playfield bank writes each field: the surface
+is cyan at every u, on window line 0 too, and the flash shows at u = 0 with the surface in the window (2.9, 2.11, 2.12).  No cycle of the window moved; the slots' lengths are as
 before.  The earlier text: `build/min/stage/cy/install-before/docs/engine-api.md`.  Images after it: `pf/PF.bin` `42b32513a48eb7aa9483c486d3c04f8e`,
 `build/min/e/PF.bin` `0a86b11d52bf732613086f19d8f93ad8`, `exile-min.ssd` `d162d79402e961f2ed613f046f7c528d`; the sprite bank, `GAME.rom`, `LOWIMG`, AUX, `LOADER.bin` and `SUPER.bin` byte for byte
 as before.
@@ -786,21 +790,25 @@ Note `min/low.6502:16` names `SP_INIT = &8000`.  The bank's `&8000` is `JMP sp_i
   `build/min/stage/wa/install-before/elkgame/`): the option `WATER=1` with `WPAGE` (the step page's address), section 2.11.  Y holds
   `hrow` through the window (`backP: ldy hrow`); the tails load X; the window's variants do the water's palette work (`wvariant`,
   pads corrected by `CAL_W*`, `CAL_WN*`, `CAL_L*` in `src/cal.inc`); the palette line's variants sit in holes of the line blocks
-  (`VSP_SLOT`); `config.inc` exports `T9X`, `T9X5`, `vw0b8`, `vw0c9`, `vw0n9`, `vw1b8`.  `pf/build.sh` passes `WATER=1 WPAGE=0xBD00`.
+  (`VSP_SLOT`); `config.inc` exports `T9X`, `T9X5`, `vw0b8`, `vw0c9`, `vw0n9` (and `vw1b8`, until plan section 69).  `pf/build.sh` passes `WATER=1 WPAGE=0xBD00`.
   Every path is as long as before.  Default 0: other builds (the world scroller, the mode 1/2 demos) are byte for byte as before.
 - **Uncommitted since BG8** (`tools/gen.py`, `Makefile`, `src/raster.s`; the files before it in `build/min/stage/sw/install-before/elkgame/`):
   with `WATER=1`, the option `WBG8=1` and `WTAILB` (the tails' page): the window's variants read &FE09 instead of writing it (`bit`,
-  as long); the u < 2 variants' tag writes colour 8 blue (`vw0b8`, `vw1b8` = &B7); each line block ends `DELAY BLK_LEN-c-3 : jmp
+  as long); the u = 0 variant's tag writes colour 8 blue (`vw0b8` = &B7); each line block ends `DELAY BLK_LEN-c-3 : jmp
   TAILB+12 i` and the tails are the host's (`pf_tails`); `TAILL`/`TAILH` and `wtP` point there; `config.inc` gives `TAILB`; `gA`, `gB`,
   `vav` exported.  Every access where it was.  `pf/build.sh` passes `WBG8=$BG8 WTAILB=0xBC00`.
 - **Uncommitted since cy** (plan section 62; `tools/gen.py`, `src/cal.inc`, `Makefile`; the files before it in
-  `build/min/stage/cy/install-before/elkgame/`): with `WBG8=1`, the option `WCYAN=1`: `VA_BY_X` gives MW for u = 1 (no blip: t = 1
-  fetches 79 characters, which the latch truncates to 576 by itself), and the u = 0 variant's tag (X = M5+1) takes `beq` with an
+  `build/min/stage/cy/install-before/elkgame/`): with `WBG8=1`, the option `WCYAN=1`: the u = 0 variant's tag (X = M5+1) takes `beq` with an
   offset the host writes (`vw0br`) to one of three paths, each `lda # : sta : PADN CAL_WT0 : jmp (VRET)`: `vw0pc` &FE08 = &B3 (colour
   8 cyan), `vw0pb` &FE08 = &B7 (blue), `vw0pf` &FE09 = &DF (red off); the untagged path's every access where it was, the tagged write in
   the same 1 MHz slot as the single tagged path's before (`CAL_WT0` = 11, measured).  `config.inc` gives `WCYAN`; `vw0br`, `vw0pc`,
   `vw0pb`, `vw0pf` exported.  `pf/build.sh` passes `WCYAN=$BG8`.  Default 0: every other build byte for byte as before (the world
   scroller's binaries: checked).
+- **The real ULA only** (plan section 69, commit on elkgame `pf-lock1`): the lead-in tables (`VSP_BY_X`, `VSPH_BY_X`, `VS2_BY_X`,
+  `VA_BY_X`, `VC_BY_X`) have 8 entries, by `wx & 7` (they had 16, by `(wx & 7) | sched`); `sched`, the comma/full-stop keys and
+  `SCHED` are gone, and with them `ENG_SCHED`; there is no variant 1 (`VS21`, `VSP1`, `vw1b8`, `CAL_W1`, `CAL_WN1`); `setup_frame`'s
+  `ora sched` is a `bit tv` of the same length and time; `cfg/pf.cfg` places `HBUF` at &8C00, as before, so that `PF_ORG` is where it
+  was (the gap below it, `PF_G1`, is 41 bytes longer and starts at &8AE4).
 - **The contract a `HOSTBUF`/`PF` host must keep** (from `src/pfvars.s`, `src/raster.s:110-115`, `src/frame.s:24-30`,
   `src/strip.s:43-60`, `src/hw.inc`, `docs/playfield.md`):
   1. Enter `frame_irq` from the display-end interrupt within a fixed number of cycles; the slot burns are calibrated to the
@@ -905,8 +913,8 @@ matches the ULA model (`sfx/tools/render_ula.py`) in pitch.  Sound has no effect
 
 ### 2.11 The water: the palette split, and the AUX bank (wa, installed 2026-12-05; BG8 since plan section 50)
 
-**Since cy** (plan section 62): the blip matters only where a row's last line ends.  u = 1 makes none (`WCYAN`), so its tails are
-u >= 2's.  At u = 0 tails A and B store &FE08 (or &FE09) as for u >= 2 unless one is a line-7 tail (7 or 15; at most one of the two
+**Since cy** (plan section 62): the blip matters only where a row's last line ends.  (u is never 1: the lead-in is u = t + 1, 0 when
+t = 0.)  At u = 0 tails A and B store &FE08 (or &FE09) as for u >= 2 unless one is a line-7 tail (7 or 15; at most one of the two
 is): that one keeps &FE07 with the tag M5+1 on its line, and the variant writes cyan (tail A), &FE09 = &DF (tail A in a flash) or blue
 (tail B), by `vw0br`.  `pf_water` keeps two class codes, `pw_c` (u >= 2: 2 x the class) and `pw_c + 1` (u = 0: 2 x cp, `pw_tcx` by
 16 x the class + tail B's block: cp 4-6 the line-7 cases); `pf_haw` takes one by `pw_bbx` (1 for u = 0); the kind's tables are by cp
@@ -914,7 +922,7 @@ and the flash (32 bytes each; `pw_cb` indexed by `pw_b4` + the range); `pf_hcw` 
 room).  Tail B's tag table (M5, M5+1, M5) replaces the flat M5 one.  The surface is cyan at every u, on window line 0 too.
 
 **Since BG8** (plan 50.4): colour 8 is the water's, all in &FE08; **two tails a field** are patched (A: line n, normal / cyan /
-blue below; B: line n + 1, normal / blue), both `stx &FE08` for u >= 2; for u < 2 A's tag M5+1 on line n (the variant writes colour 8
+blue below; B: line n + 1, normal / blue), both `stx &FE08` for u >= 2; for u = 0 A's tag M5+1 on line n (the variant writes colour 8
 blue, no cyan) and B's table is M5 throughout.  The variants write no palette register.  `pf_water` (324 cycles) also works out tail
 B's block, both tails' Y and their places in the tails' page (`pw_la`, `pw_lb`; the dummy &C0); `pf_haw` (96) the palette line's
 &FE08 and both step tables' operands (`pw_oa`, `pw_ob`); `pf_hcw` (156) puts back the last two and patches two, all in the one page.
@@ -933,7 +941,7 @@ writes into main memory: `WL_L,X` every loop the original writes the low byte; w
 | piece | where | cycles | does |
 |---|---|---|---|
 | `pf_water` | the slot below the window, after `pf_slot` (`pf_slw` is the engine's `pfslot_j`) | 300 | the window's x range from `pf_x` (`pw_rt`); the level (the range's, or range 1's if higher, as `get_water_level_for_x`), fresh unless `WL_SEQ` is odd; the particles' copy (`PQ_WL`); D = level - (8 × `pf_y` + 1), unsigned; the waterline's window line n = D >> 3 and its class (0 the window under water, 1 the surface on line 0, 2 on lines 1-127, 3 below); the tail to patch and the hrow it will see |
-| `pf_haw` | the start of slot 6 (`pfha_j`), then `pf_ha` or the sprite bank's gate | 48 | the tails' kind (u < 2: the blip is MODE 5) and the palette line's two values (`ENG_PAL8V`, `ENG_PAL9V`: line 0 blue, cyan for class 1 when u ≥ 2) |
+| `pf_haw` | the start of slot 6 (`pfha_j`), then `pf_ha` or the sprite bank's gate | 48 | the tails' kind (u = 0: the blip is MODE 5; by `wx & 7`, `pw_bbx` 8 entries) and the palette line's two values (`ENG_PAL8V`, `ENG_PAL9V`: line 0 blue, cyan for class 1 when u ≥ 2) |
 | `pf_hcw` | the start of slot 8 (`pfhc_j`), then `pf_hc` or the gate | 156 | puts back last field's tail (`ldx vav`, `stx &FE07`), patches this field's (`ldx STEP,y`, `stx &FE08` or `&FE07`); unless the class is 2 the patch goes to a 12-byte dummy |
 
 The burns that pay: `PF_W_SLOT` (300) out of the long slot's leftover (`PF_U_COL`, `PF_U_V`, `PF_U_LKC`, `PF_U_LKV`,
@@ -942,7 +950,7 @@ The burns that pay: `PF_W_SLOT` (300) out of the long slot's leftover (`PF_U_COL
 
 **The engine's side** (elkgame `WATER=1`, section 2.9): Y = `hrow` through the window; each tail is `ldx vav : lda HBUF0+off,y :
 stx &FE07`; the window's variants (`VS2_u`) do the palette: u ≥ 2 stores `T9X[X]` to `&FE09` (X was stored to `&FE08` by the
-tail), u < 2 tests X = M5+1 and writes blue (and cyan, u = 0).  The step page `WPAGE` (&BD00-&BEFF) holds two step tables for
+tail), u = 0 tests X = M5+1 and writes blue and cyan.  The step page `WPAGE` (&BD00-&BEFF) holds two step tables for
 each kind (values 143/168 for `&FE08`, 142/169 for the M5 tags), placed by Y's range, and `T9X`/`T9X5`.  A patched tail runs
 eight times a field (once each sixteen lines); its other rows' Y read values that leave the palette as it is there.
 
@@ -954,7 +962,7 @@ samples, plan section 49, would fit).
 
 **Checks** (plan section 48.4): the whole recording (TN identical; real time 0 wrong pictures, every locked field 158/8, slots as
 before; its water is never on screen), the forced-water run (`WATERAT`: 1,394 pictures with water, each line's background and the
-margins checked, 0 wrong), pftb (fake levels: 20,000-field walks of every move and lead-in schedule, every pixel's colour from the
+margins checked, 0 wrong), pftb (fake levels: 20,000-field walks of every move and lead-in, every pixel's colour from the
 previous field's levels, 0 wrong), the edge test, the bed, worldtb.
 
 
@@ -976,11 +984,11 @@ else 0; the shudder stores its R2 value in `QK_R2` instead of the CRTC; `min_sta
 | the shudder | (plan section 63) the earthquake request and the engine's shake: 2.14 | | | |
 | `PF_PWFX` = `pw_fx` | A (symbols) | written by `pf_fl` | 16: the next window flashes | `pf/water.6502` |
 
-**The flash in the window.**  `pf_haw` (slot 6) folds `pw_fx` into the field's kind (`pw_b4` = 2 x (class + 4 x (u < 2) + 8 x flash));
+**The flash in the window.**  `pf_haw` (slot 6) folds `pw_fx` into the field's kind (`pw_b4` = 2 x (class + 4 x (u = 0) + 8 x flash));
 the palette line's &FE08 and &FE09 and both patched tails' step tables and stores are looked up by it (`pw_p8`/`pw_p9`, `pw_cc`,
 `pw_cb`, `pw_sva`/`pw_svb`, filled by `mkpf.py`).  In a flash, above the water: &FE08 = &B3 and &FE09 = &DB (white); with the surface
 on window line n (class 2) and u >= 2, tail A (line n) stores **&FE09** from "&DB above, &DF from n" (cyan at the surface) and tail B
-(line n + 1) &FE08 from "&B3 above, &B7 from n + 1" (blue).  Class 0 and 1 (the window's top under water) are unchanged; class 2 with u < 2 showed no flash before plan section 62; now (cy) u = 1 is u >= 2's, and at u = 0 a line-7 tail A's tag makes the variant write &FE09 = &DF (`vw0pf`), so the flash shows at every u.  `pf_hcw` (slot 8) writes `ENG_PAL9V` each field (8 cycles:
+(line n + 1) &FE08 from "&B3 above, &B7 from n + 1" (blue).  Class 0 and 1 (the window's top under water) are unchanged; class 2 with u = 0 showed no flash before plan section 62; now (cy) at u = 0 a line-7 tail A's tag makes the variant write &FE09 = &DF (`vw0pf`), so the flash shows at every u.  `pf_hcw` (slot 8) writes `ENG_PAL9V` each field (8 cycles:
 `PF_W_S8` 164, `KP_S8` 0).  The flash's step tables are at 136/163 (A) and 137/164 (B) in the water page; the older tables' upper steps
 moved to 160-162 to free their residues (`mkpf.py` checks every Y every tail sees).
 

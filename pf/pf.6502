@@ -1935,8 +1935,8 @@ NEXT
     JSR pf_unl
     JSR pw_reset                \ (wa) the water's patched tail put back: the engine as built (slot 8's unlinked way: its burn)
     STA ENG_FPAR
-    LDA #8                      \ the real ULA's lead-in schedule
-    STA ENG_SCHED
+    LDA #8                      \ (5 bytes, 6 cycles where the lead-in schedule's store was: start-up's length and the bank's
+    BIT ENG_WX                  \ layout as before, so that the first lock after a start or a jump lands where it did)
     LDA #&F7                    \ colour 0 black
     STA ENG_PAL8V+1
     LDA #&DF

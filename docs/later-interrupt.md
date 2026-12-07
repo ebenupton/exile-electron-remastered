@@ -94,8 +94,7 @@ takes 20 us).
 
 The costs: the view is 4 squares high and not 5, and the window is low in the frame (lines
 120-247 of the 256 displayed). The emulator is the only witness so far: the row counter's
-rollover point on line 103 and the RTC's position in each field want checking on a real Electron
-and on the FPGA ULA (ULA-NOTES 3 has the RTC a microsecond apart between them).
+rollover point on line 103 and the RTC's position in each field want checking on a real Electron.
 
 The display-end build is unchanged (`ELK=1 ./build.sh`: its engine is byte-identical; its oracle
 is built without NVH).

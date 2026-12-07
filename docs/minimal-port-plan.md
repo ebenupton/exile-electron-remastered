@@ -7775,3 +7775,69 @@ power-on).  The game's first effect is byte for byte the same in the log (fields
 `exile-min.ssd` `f1ea697fb884366710f36cf5fec0fd63`; every other image as section 67's (`beep/installed.md5`).  The web page's data has
 been rebuilt from these images (`web/build.sh SKIP_WASM=1 SKIP_LOGS=1`).
 
+
+## 69. The real ULA only: the FPGA ULA's lead-in schedule removed (2026-12-07)
+
+The user: "scrub out all the 'fpga schedule' stuff from elkgame, exile, clocksource etc; fpga divergences will get fixed in due course."
+Until now the engine carried two lead-in schedules (`ENG_SCHED` 8, the real ULA's: u = t + 1, 0 when t = 0; 0, the FPGA ULA's: u = t),
+the emulators a switch between the real ULA's 40-column phase and the FPGA's (Clock Signal's `real_m5_phase`, elkx/elkh `realula`), and
+the harnesses runs of the FPGA pair (pftb/sptb `FPGA=1`, elkrun `WSCHED=0`; plan sections 61-62's u = 1 path).  All of it is gone; the
+earlier sections are left as written.  Work area `build/min/stage/nofpga/`.
+
+**What was removed.**
+- **Clock Signal** (fork `elk-headless`, commit 32e9aa9f9, pushed): `real_m5_phase`; the code is the switch's "on" branch (the step at
+  the start of each microsecond, the 40-column byte latched, mode value 7 wrapping to &3000).
+- **elkgame** (`pf-lock1`, commit e95dd78, pushed): the lead-in tables (`VSP_BY_X`, `VSPH_BY_X`, `VS2_BY_X`, `VA_BY_X`, `VC_BY_X`) have 8
+  entries by `wx & 7`, not 16 by `(wx & 7) | sched`; no variant 1 (`VS21`, `VSP1`, `vw1b8`, `CAL_W1`, `CAL_WN1`); `sched`, `SCHED`, the
+  comma/full-stop keys and gen.py's FPGA phase model (`check_schedules`) gone; `setup_frame`'s `ora sched` is `bit tv` (3 bytes, 4
+  cycles); `cfg/pf.cfg` puts `HBUF` at &8C00 (where it was), so `PF_ORG` stays at &8CAD; elkh/elkview lose `realula`/`--realula`; the
+  soak runs the real ULA only.
+- **The port**: `pf/water.6502`'s two `ORA ENG_SCHED` are `BIT ENG_WX` (same bytes and cycles) and `pw_bbx` is 8 entries; `pf_init`'s
+  `LDA #8 : STA ENG_SCHED` is `LDA #8 : BIT ENG_WX` (start-up's length kept: with it 6 cycles shorter the whole recording's state was
+  the same but the lock read's first position after a start or jump moved in 25 fields); `pf/mkpf.py` (no `sched`, `vw1b8`); elkx
+  (`elkemu/elkx.cpp`) no `realula`; `web/src/elkweb.cpp` no longer sets the switch; `harness/water.mjs` (no `sched`, `fpga1`),
+  `pftb.mjs`, `sptb.mjs` (no `FPGA`), `min/h/elkrun.mjs` (no `WSCHED`); docs (`engine-api.md`, `playfield.md`, `later-interrupt.md`).
+- **Layout**: the engine's tables 40 bytes and `sched` 1 shorter, so the gap below `HBUF` (`PF_G1`, the playfield bank's variables
+  and a little code) starts at &8AE4, not &8B0D, and is 41 bytes longer; the water tables after `pw_bbx` 8 bytes lower in their page.
+  No timed code crosses a page it did not (G1's code stays in page &8B; every indexed table in its page).
+
+**The emulators rebuilt** (before-copies `*.pre-nofpga` beside each, and `nofpga/before/bin/`): `~/elkgame/build-emu/libclkcore.a`
+(the `clkcore` target only: the user's checkout's own `elkh.cpp` still names the switch), `elkemu/elkx`, `build/min/elkx`,
+`build/min/grind/elkx-kb`, `build/min/edgetest/elkx-et`; elkgame's `build-emu` (`make emu CLK_ROOT=~/elkgame/emu/clk`).  Not rebuilt:
+the private TN, bed and sfx emulators, `autoplay/pin`, `pin2` (frozen; their `elkx.cpp` names the switch, so they would not compile
+against the new core as they stand), and the web page's wasm (its source compiles against the new core: `em++ -fsyntax-only`).
+
+**Checks** (the base: section 68's installed images; `nofpga/tree-base` rebuilds them byte for byte):
+
+| check | result |
+|---|---|
+| whole recording in real time (`full.sh`: PIC=5, ESPAN, LSPAN, RINGDIG, irqpos), section 68's images on the old elkx against the installed images on the new | **trace, ring digests and log identical** (115,570 loops; 15,822 pictures 0 wrong; 348,667 fields; every locked field 158/8; every slot span and the interrupts-off spans as before).  With `pf_init` 6 cycles shorter (the first candidate): trace and ring identical, the lock read's position different in 25 fields and 7 more mode writes over the recording, all at starts and jumps |
+| the new core alone on the old images (first 93.9 MB of the trace) | identical |
+| timing-neutral (s43's TN emulator), against `win/ref/tn.trace` and `gt.bin` | **IDENTICAL at all 115,570 loops**, `game_time` identical |
+| `VWM=1` build, timing-neutral, against `clip/tn-c12/tn.trace`, `pm/tn-f5/gt.bin`, `eq/otrace-eq.bin` | **IDENTICAL** at every loop, all three |
+| the TN emulator rebuilt on today's core | the same trace with the core before and after this change; both differ from s43's (Dec 4 core) in 17 loops (visibility flags; the first at 13,489): older Clock Signal changes, not this one |
+| pftb, ten 20,000-field runs (walk, KFIX 2 1 8 4 10 9 6 5, the corner), old images on the old elkx against the new | outputs identical (timing histograms included); 0 ring errors, 0 wrong pictures, every field 158/8 |
+| forced flash, water, earthquake (`fxt.sh`, as `fxt2.sh`) | A 1,102 / 3,653 / 806, B 420 / 873 / 108, C 381 / 1,399 / 217: 0 wrong (section 67's figures) |
+| calibration (as `win/gate.sh`) | `pslot_t` 1,040 slots 0 not of their length; `pstep_t`, `pmake_t`, `tcheck`, `kbtest`, `kftest`, `ebtest`, `lwtest` 0 wrong; edge test 305-307 0 border-lit, 0 display-mismatched; `sim` four ways; `sqcheck`, `memcheck` as before; oracle images as `oracle.md5` |
+| strict gate | PASS (3,000 loops identical to the oracle).  Run inside `win/gate.sh`'s tool set it failed to build: that script exports `PFSYM` (the tree's playfield symbols), which `min/strict/build.sh` also reads, against its frozen `pf-r1` image; `pf_x` used to be at &8B0D in both, now not.  Run alone (`PFSYM` unset) it passes |
+| `world/worldtb.mjs` 20,000 fields, the world rebuilt on the new engine | 19,700 standard, 0 wrong; output identical to the old engine's on the old elkx |
+| uiflow (both machines), firstloop, the title | PASS, PASS; EQUAL; 400 fields |
+| `min/grind/gate.sh` (tree, then installed) | **GATE PASS** both: oracle binaries unchanged, the oracle trace's md5 right; step 4 (`VWM=1`) 3,000 loops identical throughout, 56 pictures 0 wrong; step 4b 56 pictures 0 wrong (parting at loop 2,396 as before); `pfid` PASS; 3.27 fields a loop |
+| `pf/simx.py` against `win/tree-z1`'s BG8=0 bank, three ways | 0 wrong |
+| elkgame | fingerprints (five trajectories each window mode): picture writes and fixed work identical in every field; `pagecheck` the same crossings; soak 24 x 20,000 clean |
+
+**Installed** by `nofpga/install.sh` (under `build/min/stage/INSTALL.lock`; it refused unless the installed images were section 68's,
+`beep/installed.md5`; before-copies in `nofpga/install-before/`): the port's sources built with elkgame e95dd78; the playfield bank is
+the one the whole recording above ran on (`tree-nfp`), and every image but the playfield bank, `LOWIMG` (24 operand bytes: the bank's
+variables' new addresses) and the disc as section 68's.  The web page's data made again (`web/build.sh SKIP_WASM=1 SKIP_LOGS=1`).
+
+| file | md5 |
+|---|---|
+| `pf/PF.bin`, `build/pf/PF.bin` | 481b8f8c20be7386e404085fc64370d9 |
+| `build/min/e/PF.bin` | 4eab6fa2c0c6674a6e86b024d1b88fbb |
+| `build/min/e/LOWIMG` | c481d4b222d0b206d6530ffa737cade7 |
+| `build/min/e/exile-min.ssd` | 68ee45e59c60920863400f0ca9c259e4 |
+| `GAME.rom`, `SP.bin`, `LOADER.bin`, `BOOT.bin`, AUX, `SUPER.bin`, `AUXUI.bin`, `SPLOW*.bin` | as section 68's |
+
+Not changed: `min/strict/pf-r1` (the strict gate's frozen image keeps its `ENG_SCHED` label: it is section 31's bank), the stage
+directories' copies of the harnesses, `docs/elkgame-*.diff` (history).

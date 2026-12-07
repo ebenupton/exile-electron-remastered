@@ -107,7 +107,7 @@ const LEAK = 0x7e07 - 0x3000;   // (the leak byte, elkgame: the playfield keeps 
 // cells of each of those rows (they show in the margins); records that do not agree with the game's objects.
 let recbadn = 0, picwait = 0, picn = 0, picbad = 0, wrongbytes = 0, gapbytes = 0, gappics = 0, recbad = 0, dispn = 0, dispbad = 0, sprn = 0, sprbytes = 0, shown = 0, partn = 0, partpix = 0, partmax = 0; const kinds = {};
 const WATERAT = process.env.WATERAT ? process.env.WATERAT.split(/\s+/).map((v, i) => i === 2 ? v : Number(v)) : null; let watern = 0;   // (cy: DY may be a list "a,b,c", taken in turn, or "sweep": -2 + 29 k mod 134, every line of the window and either side)
-const SCHED = process.env.WSCHED !== undefined ? +process.env.WSCHED : 8; const wcov = {};   // (cy, section 61: WSCHED=0, the FPGA ULA's lead-in schedule (elkx realula 0, the engine's ENG_SCHED 0); wcov: the water pictures checked by u, class and which tail is a line-7 one)
+const wcov = {};   // (cy, section 61: wcov: the water pictures checked by u, class and which tail is a line-7 one)
 const wpos = (E, y) => { if (E.cls !== 1 && E.cls !== 2) return "-"; const idx = (y & 8) | ((y & 7) + 1), ti = (idx - 1 + E.n) & 15; return E.cls === 1 ? ((ti & 7) === 7 ? "B7" : "N") : ((ti & 7) === 0 ? "A7" : (ti & 7) === 7 ? "B7" : "N"); }; const DISP = +(process.env.DISP ?? 20), WATEREVERY = +(process.env.WATEREVERY ?? 3); let WLnow = Buffer.alloc(8), WLprev = Buffer.alloc(8), waterseen = 0, waterchk = 0, waterbad = 0, waterprev = 0;
 let IW = null, IH = null; let telen = 0; const TELE = +(process.env.TELE ?? 1);   // (TELE=0: for a sprite bank that does not draw teleporting objects)
 const picture = async (loop, x, y) => {
@@ -163,7 +163,7 @@ const picture = async (loop, x, y) => {
   // below: harness-w/water.mjs) from the water levels in main memory (now, or as the loop before left them: the picture shown may be
   // a field older), line by line by majority (a sprite or particle moved since the picture was shown leaves some pixels otherwise); and
   // outside the window only what the water allows.  On every DISP-th picture, and every WATEREVERY-th one with water on the screen
-  const Ws = [WLnow, WLprev].map((wl) => WA.expect(wl, x, y, SCHED, BGX)); const wet = Ws.some((E) => E.cls !== 3); if (wet) waterseen++;
+  const Ws = [WLnow, WLprev].map((wl) => WA.expect(wl, x, y, BGX)); const wet = Ws.some((E) => E.cls !== 3); if (wet) waterseen++;
   if ((DISP && picn % DISP === 0) || (wet && waterseen % WATEREVERY === 0)) { const pf = `${TMP}/minpic-${tag}.ppm`; await cmd(`screen ${pf}`); const d = fs.readFileSync(pf), px = d.subarray(d.length - 1024 * 313 * 3);
     const col = (X, Y) => { const i = (Y * 1024 + X) * 3; return (px[i] ? 4 : 0) | (px[i + 1] ? 2 : 0) | (px[i + 2] ? 1 : 0); };
     const verdict = (E) => { let badl = 0, outs = 0;
@@ -172,7 +172,7 @@ const picture = async (loop, x, y) => {
           if (L === WA.bgl(E)) { n0++; hist[c] = (hist[c] || 0) + 1; if (c === WA.bg(E, l)) ok++; } else if (BG8 && L === 0) { z0++; if (c === 0) zok++; } }
         if (n0 >= 8 && 2 * ok < n0) { badl++; if (process.env.WDEBUG) console.log(`WDEBUG loop ${loop} line ${l}: background want ${WA.bg(E, l)}, ${ok} of ${n0} (u ${E.u} class ${E.cls} n ${E.n}; seen ${JSON.stringify(hist)})`); }   // (a wrong waterline makes every background pixel of a line wrong)
         if (z0 >= 8 && 2 * zok < z0) badl++; }   // (BG8: colour 0, the tiles' black that the original's water leaves black, is black on every line)
-      for (let Y = 0; Y < 313; Y += 2) for (let X = 0; X < 1024; X += 4) if (!(Y >= 30 && Y < 158 && X >= 127 && X < 127 + 448 + (SCHED === 0 ? 8 : 0))) { const c = col(X, Y); if (c && !WA.outside(E, X, Y, c)) { outs++; if (process.env.WDEBUG && outs <= 6) console.log(`WDEBUG outside X ${X} Y ${Y} c ${c} (u ${E.u} class ${E.cls})`); } }
+      for (let Y = 0; Y < 313; Y += 2) for (let X = 0; X < 1024; X += 4) if (!(Y >= 30 && Y < 158 && X >= 127 && X < 127 + 448)) { const c = col(X, Y); if (c && !WA.outside(E, X, Y, c)) { outs++; if (process.env.WDEBUG && outs <= 6) console.log(`WDEBUG outside X ${X} Y ${Y} c ${c} (u ${E.u} class ${E.cls})`); } }
       return { badl, outs }; };
     const v = Ws.map(verdict), good = v.findIndex((r) => !r.badl && !r.outs);
     if (wet) { const Ek = Ws[good < 0 ? 0 : good], kk = `u${Ek.u} class ${Ek.cls}${Ek.cls === 1 || Ek.cls === 2 ? " " + wpos(Ek, y) : ""}`; wcov[kk] = wcov[kk] || [0, 0]; wcov[kk][0]++; if (good < 0) wcov[kk][1]++;
@@ -233,13 +233,13 @@ const fxcheck = async (why, moving = false, xshown = null, qkshown = null) => { 
   const WLn = await hex("mem 2f08 8"), ring = Buffer.from(await hex("mem 3000 5000")); let res = null;
   const qk = (await hex("mem 2f12 1"))[0], tgb = await hex(`snap ${h(P.lw_tg)} 4`), tgx = tgb[0] | tgb[1] << 8;
   for (const WL of [fxused, WLn, fxwl, fxwl2, WLnow, WLprev].filter(Boolean)) {   // (the levels now, or as they were before the field: the water may have moved a line meanwhile)
-  const uof = (xx) => WA.expect(WL, xx, y, SCHED, BGX).u; const uobs = l40.length ? Math.round((l40[0] + 8) / 16) : 0;
+  const uof = (xx) => WA.expect(WL, xx, y, BGX).u; const uobs = l40.length ? Math.round((l40[0] + 8) / 16) : 0;
   // (pan, section 54: the shudder is a real column step: the lead-in is always the window's own (else q = -1: wrong), the frame never
   // moves, and q = 1 when the window stands one column left of the game's target with QK_R2 = &5A)
   // (eq, plan section 63: the shake: q = 1 when the window stands a unit move off the game's target (a column, or two lines), 0 on it)
   const tgy = tgb[2] | tgb[3] << 8, ddx = ((xs - tgx + 3072) % 2048) - 1024, ddy = ((y - tgy + 12288) % 8192) - 4096;
   const q = uobs !== uof(xs) ? -1 : ((Math.abs(ddx) === 1 && ddy === 0) || (ddx === 0 && Math.abs(ddy) === 2)) ? 1 : 0;
-  const E = WA.expect(WL, x, y, SCHED, BGX);
+  const E = WA.expect(WL, x, y, BGX);
   const bgx = (l) => (flash && (E.cls === 3 || (E.cls === 2 && l < E.n)) ? 7 : WA.bg(E, l));
   const top = y >> 3, at = (dc, dr) => ((pa0 - 0x3000 + 8 * dc + 576 * dr) % 0x5000 + 0x5000) % 0x5000, X0 = 127;
   let badl = 0, outs = 0;
@@ -297,7 +297,6 @@ let eqnext = -1;
 let realbad = 0, rfirst = null; let bad = 0, fields = 0, loop = 0, first = null, same = 0, crashed = false, pfirst = null, pdiff = 0, psq = 0; const t0 = Date.now(); const ignseen = new Map(); const rec = Buffer.alloc(REC); let f0 = null, l0 = 0;
 for (; loop < N; loop++) {
   let pf = 0;
-  if (SCHED !== 8) { const es = parseInt(/ENG_SCHED = &(\w+)/.exec(fs.readFileSync(PFSYMF.replace(/symbols\.txt$/, "engine.6502"), "utf8"))[1], 16); if (loop === 0) { await cmd("realula 0"); console.log(`WSCHED: the FPGA ULA's phase and the engine's schedule ${SCHED} (ENG_SCHED &${h(es)}), every loop`); } await cmd(`romput ${PFB} ${h(es)} ${h2(SCHED)}`); }   // (cy: every loop: pf_init, at a jump too, sets 8)
   if (PIC) {   // the picture, here at process_keys, when the window has been at its target for two loops
     const pv = await hex(`romm ${PFB} ${h(P.PF_X)} 4`), tg = await hex(`snap ${h(P.lw_tg)} 4`), key = pv.toString("hex");
     if (FXQUAKE && PFS.eq_m !== undefined) { const em = (await hex(`romm ${PFB} ${h(PFS.eq_m)} 1`))[0], mx = [0, 1, -1, 0, 0][em] || 0, my = [0, 0, 0, 2, -2][em] || 0; const tx = ((tg[0] | tg[1] << 8) + mx) & 2047, ty = ((tg[2] | tg[3] << 8) + my) & 8191; tg[0] = tx & 255; tg[1] = tx >> 8; tg[2] = ty & 255; tg[3] = ty >> 8; } wmove.push(key); if (wmove.length > 3) wmove.shift(); lagsum(pv, tg);   // (pan, section 54: the shudder: the window's target is the game's less one)

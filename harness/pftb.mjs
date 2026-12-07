@@ -14,7 +14,6 @@ const h = (n) => n.toString(16);
 const C = await ELK.create({}); const P = C.P; await C.cmd("fields 60"); const EB = (await C.mem(P.d_bank, 1))[0];
 let seed = +(process.env.SEED || 12345); const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) >> 8;
 const KMASK = +(process.env.KMASK || 15), KFIX = process.env.KFIX;
-if (process.env.FPGA) { await C.cmd("realula 0"); await C.cmd(`romput ${EB} ${h(P.ENG_SCHED)} 00`); }   // (the FPGA ULA's lead-in phase, and the engine's schedule for it)
 await C.cmd(`bp ${h(P.pf_fr_end)} ${EB}`); await C.cmd("run 5"); await C.cmd("run 5"); await C.cmd("run 5"); await C.cmd("timing"); await C.cmd("lockr"); await C.cmd("leak");   // (from the third frame: the first field's lock is start-up's own, boot_sync's)
 const phys = (b) => [(((b >> 7) & 1) << 3 | ((b >> 5) & 1) << 2 | ((b >> 3) & 1) << 1 | ((b >> 1) & 1)) & 7, (((b >> 6) & 1) << 3 | ((b >> 4) & 1) << 2 | ((b >> 2) & 1) << 1 | (b & 1)) & 7];
 const okpix = (p, e) => p === e || (e === 4 && p === 0);   // (the map's render shows colour 0 as 4 under water)
@@ -28,7 +27,7 @@ for (let f = 0; f < FIELDS; f++) {
   if (!done) moves[0]++; if (done & 2) moves[1]++; if (done & 1) moves[2]++; if (done & 8) moves[3]++; if (done & 4) moves[4]++; if ((done & 3) && tvc) both++; if (done & 16) dbl++;
   const tv = tvc === 3 ? 2 : tvc === 4 ? -2 : 0;   // (a vertical step made in the tail: after the window, so the field just shown had the line before it)
   const ring = await C.snap(0x3000, 0x5000); const at = (dc, dr) => ((pa0 - 0x3000 + 8 * dc + 576 * dr) % 0x5000 + 0x5000) % 0x5000;
-  const WL = await C.mem(0x2f08, 8), sched = (await C.romm(EB, P.ENG_SCHED, 1))[0];   // (wa: the water split's inputs, for the displayed picture)
+  const WL = await C.mem(0x2f08, 8);   // (wa: the water split's inputs, for the displayed picture)
   const top = y >> 3, H = y >> 4, k = (y & 15) >> 1; const errs = [];
   for (let dc = 0; dc < 56; dc++) { const c = x + dc, cls = (c >> 3) & 7, rb = cls < k ? 2 * H : 2 * H - 2;
     for (let r2 = rb; r2 < rb + 20; r2++) { const a = at(dc, r2 - top); for (let l = 0; l < 8; l++) { const p = phys(ring[a + l]), q = exp(c, 8 * r2 + l); if (!okpix(p[0], q[0]) || !okpix(p[1], q[1])) errs.push(`${8 * r2 + l >= y && 8 * r2 + l < y + 128 ? "WINDOW" : "region"} col ${dc} row ${r2 - top} line ${l}: ${h(ring[a + l])} want ${q}`); } } }
@@ -43,7 +42,7 @@ for (let f = 0; f < FIELDS; f++) {
     // (wa) the water: a pixel whose logical colour is 0 (the previous field's ring) shows the line's background colour (black, the
     // surface's cyan, blue below it: water.mjs); every other as before, the map's (okpix).  Outside the window, lines 30-157 may
     // show the background's colour (the margins are gap cells, colour 0), and the line above the surface its blue at the right
-    const E = WA.expect(prev.WL, prev.x, prev.y, prev.sched, WA.bg8of(P));
+    const E = WA.expect(prev.WL, prev.x, prev.y, WA.bg8of(P));
     for (let l = 0; l < 128; l++) for (let q = 0; q < 112; q++) { const ee = W[((prev.y + l) % MH) * MW + (2 * prev.x + q) % MW], c = col(127 + 4 * q + 1, 30 + l);
       const rb = prev.ring[prev.at(q >> 1, ((prev.y + l) >> 3) - (prev.y >> 3)) + ((prev.y + l) & 7)], L = WA.logical(rb)[q & 1];
       if (L === WA.bgl(E) ? c !== WA.bg(E, l) : !okpix(c, ee)) { pb++; if (wshow++ < 3 && process.env.WSHOW) console.log(`   water: field ${f - 1} line ${l} pixel ${q}: shows ${c}, logical ${L}, want ${L === WA.bgl(E) ? WA.bg(E, l) : ee} (class ${E.cls} n ${E.n})`); } }
@@ -55,7 +54,7 @@ for (let f = 0; f < FIELDS; f++) {
       console.log(`   field ${f}: nearest match ${best[1]} columns ${best[2]} lines off (${best[0]} of 1634 sampled differ); lit pixels in the picture ${lit}; now x ${x} y ${y} last ${last} done ${done}; history ${JSON.stringify(hist)}`); }
     picn++; if (pb || outside) { picbad++; if (shown++ < SHOW) console.log(`field ${f}: picture of the field before (x ${prev.x} y ${prev.y}): ${pb} window pixels differ from the map, ${outside} lit samples outside the window`); }
   }
-  { const ys = ((y - tv) % MH + MH) % MH, drow = tv > 0 ? ((y & 7) < 2 ? 1 : 0) : tv < 0 ? ((y & 7) >= 6 ? -1 : 0) : 0; prev = { x, y: ys, pa0: 0x3000 + ((pa0 - 0x3000 - 576 * drow) % 0x5000 + 0x5000) % 0x5000, ring, WL, sched }; prev.at = (dc, dr) => ((prev.pa0 - 0x3000 + 8 * dc + 576 * dr) % 0x5000 + 0x5000) % 0x5000; }   // (as the next picture shows it: before the tail's vertical step) hist.push([x, y, last, done]); if (hist.length > 4) hist.shift();
+  { const ys = ((y - tv) % MH + MH) % MH, drow = tv > 0 ? ((y & 7) < 2 ? 1 : 0) : tv < 0 ? ((y & 7) >= 6 ? -1 : 0) : 0; prev = { x, y: ys, pa0: 0x3000 + ((pa0 - 0x3000 - 576 * drow) % 0x5000 + 0x5000) % 0x5000, ring, WL }; prev.at = (dc, dr) => ((prev.pa0 - 0x3000 + 8 * dc + 576 * dr) % 0x5000 + 0x5000) % 0x5000; }   // (as the next picture shows it: before the tail's vertical step) hist.push([x, y, last, done]); if (hist.length > 4) hist.shift();
   if (f === 100 || f === FIELDS - 1) { const m = await C.mem(P.d_idle, 3); const n = m[0] | m[1] << 8 | m[2] << 16; if (idle0 === null) idle0 = [f, n]; else idleN = ((n - idle0[1]) & 0xffffff) / (f - idle0[0]); }
 }
 const tim = await C.cmd("timing"), lockr = (await C.cmd("lockr")).split(" "), leak = await C.cmd("leak"); const lk = /shown (\d+) stores (\d+) checked (\d+)/.exec(leak);

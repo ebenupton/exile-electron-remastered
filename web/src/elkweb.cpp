@@ -119,7 +119,6 @@ EMSCRIPTEN_KEEPALIVE int elk_create(int kind, int fs_slot, const char *ram_slots
 		}
 		std::memcpy(M->roms_[fs_slot & 15], dfs, 16384); M->rom_inserted_[fs_slot & 15] = true; M->rom_write_masks_[fs_slot & 15] = false;
 	}
-	Electron::VideoOutput::real_m5_phase = true;
 	M->video_.capture = new Electron::VideoOutput::Capture();
 	M->video_.completed = new Electron::VideoOutput::Capture();
 	M->opcode_hook = on_opcode;

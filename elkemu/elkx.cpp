@@ -6,7 +6,6 @@
 //   type TEXT               type through the OS ("\n" = RETURN)
 //   ram HEXADDR FILE        load FILE into main RAM
 //   rom SLOT HEXOFS FILE    load FILE into sideways RAM slot SLOT at offset HEXOFS (0-&3FFF)
-//   realula 0|1             the Ferranti ULA's lead-in phase (1) or the FPGA's (0)
 //   bp HEXPC SLOT           the breakpoint: an opcode fetch at HEXPC (with sideways slot SLOT paged,
 //                           when HEXPC is in &8000-&BFFF; SLOT 99: any)
 //   put HEXADDR HEX         bytes to write into main RAM at the next breakpoint, before its snapshot
@@ -77,7 +76,6 @@ int main(int argc, char **argv) {
 	const char *ed = std::getenv("ELKDISC");
 	try { mp = ed ? make_fs_machine(romdir, ed) : elk::make_machine(romdir, "", "elkx"); } catch(const std::exception &e) { std::printf("@err %s\n", e.what()); return 1; }
 	auto &m = *mp;
-	Electron::VideoOutput::real_m5_phase = true;
 	m.video_.capture = new Electron::VideoOutput::Capture();
 	m.video_.completed = new Electron::VideoOutput::Capture();
 
@@ -204,7 +202,6 @@ int main(int argc, char **argv) {
 		else if(cmd == "type") { std::string t; std::getline(in, t); if(!t.empty() && t[0] == ' ') t.erase(0, 1); m.type_string(elk::typed(t)); std::printf("@ok\n"); }
 		else if(cmd == "ram") { std::string a, f; in >> a >> f; auto d = slurp(f); unsigned ad = std::stoul(a, nullptr, 16); for(size_t k = 0; k < d.size(); k++) m.ram_[(ad + k) & 0x7fff] = d[k]; std::printf("@ok %zu\n", d.size()); }
 		else if(cmd == "rom") { int s; std::string o, f; in >> s >> o >> f; auto d = slurp(f); unsigned of = std::stoul(o, nullptr, 16); for(size_t k = 0; k < d.size() && of + k < 0x4000; k++) m.roms_[s][of + k] = d[k]; std::printf("@ok %zu\n", d.size()); }
-		else if(cmd == "realula") { int v; in >> v; Electron::VideoOutput::real_m5_phase = v != 0; std::printf("@ok\n"); }
 		else if(cmd == "bp") { std::string a; in >> a >> bp_slot; bp_pc = int(std::stoul(a, nullptr, 16)); std::printf("@ok\n"); }
 		else if(cmd == "wild") { std::string a, b2; in >> a >> b2 >> wild_slot; wild_lo = int(std::stoul(a, nullptr, 16)); wild_hi = int(std::stoul(b2, nullptr, 16)); std::printf("@ok\n"); }
 		else if(cmd == "put") { std::string a, h; in >> a >> h; std::vector<uint8_t> d; for(size_t k = 0; k + 1 < h.size(); k += 2) d.push_back(uint8_t(std::stoul(h.substr(k, 2), nullptr, 16))); puts.push_back({uint16_t(std::stoul(a, nullptr, 16)), d}); std::printf("@ok\n"); }

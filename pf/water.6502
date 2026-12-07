@@ -4,10 +4,10 @@
 \    from the game's water levels (main memory WL_L/WL_H: the four ranges' levels, which the game keeps there) and the window's
 \    place; the palette line's two values (the window's top line under water, or the surface itself); and, for a surface on
 \    window line n = 1..127, which tail to patch and how: the tail of iteration 29 + n becomes 'ldx STEP,y : ... : stx &FE08'
-\    (redirect: u >= 2) or 'ldx STEP,y : ... : stx &FE07' (blip: u < 2), STEP being the step table placed so that the row that
+\    (redirect: u >= 2) or 'ldx STEP,y : ... : stx &FE07' (blip: u = 0), STEP being the step table placed so that the row that
 \    tail sees as Y (hrow) reads the surface's value; every other time the tail runs (each sixteen lines) it reads its own row's
 \    value, which leaves the palette as it is there (above: as it was; below: blue);
-\  - at the start of slot 6 (pf_haw): the tails' kind (u < 2 or not) and the palette line's two values;
+\  - at the start of slot 6 (pf_haw): the tails' kind (u = 0 or not) and the palette line's two values;
 \  - at the start of slot 8 (pf_hcw): the step table chosen, the last field's patched tail put back, this field's patched.
 \ Both of fixed length (no branch but the balanced one at the levels' minimum): PF_W_SLOT and PF_W_S8 cycles, which the slots'
 \ burns give up (PF_U_COL, PF_U_V, PF_BURN_IDLE, PF_US_C here; KP_LP and KP_S8 in the sprite bank's sp/costs.6502).
@@ -15,7 +15,7 @@
 \ waterline, cyan (green as well) on its line.  So two tails a field: tail A, of the iteration that touches the surface's line n,
 \ and tail B, of the next (line n + 1); both 'ldx STEP,y : ... : stx &FE08' for u >= 2.  A's step table gives normal above, cyan
 \ at n, blue below; B's normal above, blue from n + 1 on.  The variants write nothing to the palette any more (elkgame WBG8).  For
-\ u < 2 (the blip a MODE 5 write) A is as before, its tag M5+1 on line n only, which the variant turns into colour 8 blue (no
+\ u = 0 (the blip a MODE 5 write) A is as before, its tag M5+1 on line n only, which the variant turns into colour 8 blue (no
 \ cyan: no time), and B's table is M5 all through (a plain tail).  The sixteen tails are in one page of this bank (PF_TAILB:
 \ elkgame's WTAILB), so that putting two back and patching two needs no page set up: pf_hcw is as long as before.)
 \ (cy, section 61: the surface's cyan at every lead-in, elkgame WCYAN.  The blip is needed only where a row's last line ends: the
@@ -24,9 +24,8 @@
 \ one of the two is a line-7 tail, and that one keeps its &FE07 store with the tag M5+1 on its line, which the u = 0 variant turns
 \ into one of three palette writes, chosen each field by its branch's offset (pw_t0o, written by pf_hcw): colour 8 cyan (tail A,
 \ the surface on a row's line 0), &FE09's red off (the same in a flash), or colour 8 blue (tail B, the line after the surface on a
-\ row's line 0).  u = 1 makes no blip any more (WCYAN: its line fetches 79 characters, which the latch truncates by itself): its
-\ tails are u >= 2's.  So the field's kind has, for u = 0, the tails' place as well: pf_water works out both kinds' class codes,
-\ pw_c (u >= 2: 2 x the class) and pw_c + 1 (u = 0: 2 x cp, cp 0-3 the classes, 4 the surface on line 0 with tail B a line-7 tail,
+\ row's line 0).  (The lead-in is never 1 us: u = 0 or 2-8.)  So the field's kind has, for u = 0, the tails' place as well: pf_water
+\ works out both kinds' class codes, pw_c (u >= 2: 2 x the class) and pw_c + 1 (u = 0: 2 x cp, cp 0-3 the classes, 4 the surface on line 0 with tail B a line-7 tail,
 \ 5 the surface below with tail A one, 6 with tail B one), and pf_haw takes one by pw_bbx (u = 0: 1).)
 IF BG8
 
@@ -137,10 +136,10 @@ ENDIF
 \ pf_haw: slot 6 (the engine's pfha_j): the tails' kind, the palette line's &FE08, the two step tables (their operands), then the slot
 \ (pf_ha, or linked the sprite bank's gate: pf_lnk writes the JMP)
 .pf_haw
-    LDA ENG_WX                  \ the tails' kind this field, twice over (pw_b4): their blip's value MODE 5 (u < 2: 8) or MW (0); the
+    LDA ENG_WX                  \ the tails' kind this field, twice over (pw_b4): their blip's value MODE 5 (u = 0: 8) or MW (0); the
     AND #7                      \ class (pw_c: 2 x 0-3); (fx) the flash (pw_fx: 16, the stub's copy of the game's FL_W).  The tables by
-    ORA ENG_SCHED               \ it (mkpf.py) make the palette line, the step tables and the stores
-    TAX
+    TAX                         \ it (mkpf.py) make the palette line, the step tables and the stores
+    BIT ENG_WX                  \ (4 cycles, 3 bytes: the slot's length and layout kept)
     LDY pw_bbx,X                \ (cy) the class code: u = 0's (pw_c + 1: with the tails' place) or u >= 2's (pw_c)
     LDA pw_c,Y
     ORA pw_fx
@@ -266,7 +265,7 @@ ALIGN &100                      \ (mkpf.py fills the tables; each of the first t
 .pw_y8h     SKIP 128                            \ ... its high part from the low byte: (lo >> 5)
 .pw_g       SKIP 144                            \ 8 x the A0 and B6 blocks among blocks 0 .. w (w = idx - 1 + n): any index, its page
 .pw_rt      SKIP 16                             \ by 2 x pf_x's high byte + (low byte >= &A0): the range
-.pw_bbx     SKIP 16                             \ by wx & 7 | sched: (cy) 1 if the blip is MODE 5 (u = 0), else 0
+.pw_bbx     SKIP 8                              \ by wx & 7: (cy) 1 if the blip is MODE 5 (u = 0), else 0
 .pw_idx1    SKIP 16                             \ by wy & 15: idx - 1
 .pw_k       SKIP 16                             \ ... -8 x the A0 and B6 blocks among blocks 0 .. idx - 1
 .pw_d8      SKIP 16                             \ by tail B's block: 8 if it is A0 or B6 (tail A's Y is 8 less)
@@ -365,10 +364,10 @@ ELSE
 \ pf_haw: slot 6 (the engine's pfha_j): the tails' kind and the palette line's values, then the slot (pf_ha, or linked the sprite
 \ bank's gate: pf_lnk writes the JMP)
 .pf_haw
-    LDA ENG_WX                  \ the tails' kind this field: their blip's value MODE 5 (u < 2: pw_b4 4) or MW (0)
+    LDA ENG_WX                  \ the tails' kind this field: their blip's value MODE 5 (u = 0: pw_b4 4) or MW (0)
     AND #7
-    ORA ENG_SCHED
     TAX
+    BIT ENG_WX                  \ (4 cycles, 3 bytes: the slot's length and layout kept)
     LDA pw_bbx,X
     STA pw_b4
     ORA pw_c                    \ the palette line's two values
@@ -445,7 +444,7 @@ ELSE
 .pw_sv      EQUB &08, 0, 0, 0, &07              \ by pw_b4: the blip's store, &FE08 (redirect) or &FE07
 .pw_cc      EQUB 143, 168, 0, 0, 0, 0, 0, 0, 142, 169   \ the step tables' steps, by 2 x pw_b4 + (Y >= 144)
 .pw_p8      EQUB PW_BLUE8, PW_BLUE8, PW_NORM8, PW_NORM8, PW_BLUE8, PW_BLUE8, PW_NORM8, PW_NORM8   \ the palette line, by pw_b4 + class
-.pw_p9      EQUB PW_NORM9, PW_CYAN9, PW_NORM9, PW_NORM9, PW_NORM9, PW_NORM9, PW_NORM9, PW_NORM9   \ (u < 2: no cyan on line 0)
+.pw_p9      EQUB PW_NORM9, PW_CYAN9, PW_NORM9, PW_NORM9, PW_NORM9, PW_NORM9, PW_NORM9, PW_NORM9   \ (u = 0: no cyan on line 0)
 .pw_d16     EQUB 16, 16, 0, 16
 .pw_sxh
 FOR n, 0, 7
@@ -474,7 +473,7 @@ ALIGN &100                      \ (mkpf.py fills the tables)
 .pw_y8h     SKIP 128                            \ ... its high part from the low byte: (lo >> 5)
 .pw_g       SKIP 144                            \ 8 x the A0 and B6 blocks among blocks 0 .. w (w = idx - 2 + n)
 .pw_rt      SKIP 16                             \ by 2 x pf_x's high byte + (low byte >= &A0): the range
-.pw_bbx     SKIP 16                             \ by wx & 7 | sched: 4 if the blip is MODE 5 (u < 2)
+.pw_bbx     SKIP 8                              \ by wx & 7: 4 if the blip is MODE 5 (u = 0)
 .pw_idx2    SKIP 16                             \ by wy & 15: idx - 2
 .pw_k       SKIP 16                             \ ... -8 x the A0 and B6 blocks among blocks 0 .. idx - 1
 ASSERT HI(pw_g) = HI(pw_k + 15)
