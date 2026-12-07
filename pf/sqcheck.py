@@ -11,6 +11,9 @@ T = json.load(open(f'{here}/../world/tiles.json')); st = {int(k): v for k, v in 
 pals = list(bank[Y['pf_kp'] - 0x8000:Y['pf_kp'] - 0x8000 + 34])
 mpu = MPU(); mem = mpu.memory; mpu.cycletime = list(mpu.cycletime); mpu.cycletime[0xCE] = 6   # (py65 has DEC abs at 3 cycles)
 for i, b in enumerate(bank): mem[0x8000 + i] = b
+TH = int(re.search(r'TH_MAP\s*=\s*&(\w+)', open(f'{here}/ipc.6502').read()).group(1), 16)   # (wa) the map lookup is the fourth bank's: its tools' copy at &C000 (AUXT.bin), the thunk's JSR pointed at it
+for i, b in enumerate(open(f'{B}/AUXT.bin', 'rb').read()): mem[0xC000 + i] = b
+mem[TH + 6] = 0x00; mem[TH + 7] = 0xC0
 STOP = 0xFFF0; bad = 0; cmin, cmax, ctot = 1 << 30, 0, 0
 step = int(sys.argv[1]) if len(sys.argv) > 1 else 1
 for sy in range(0, 256, step):
@@ -24,7 +27,7 @@ for sy in range(0, 256, step):
         if spr == 0xFF: want = (204, None, None)
         else:
             s = spr & 0x7F; fl = (sf[s] ^ flp) & 0xC0; t = st[s] + ((1 if s in T['two'] else 0) & ((yl >> 7) ^ ((fl >> 6) & 1)))
-            idx = 2 * pals.index(pal) + (fl >> 7); want = (4 * t, ((idx << 4) & 255) | (fl >> 7) | ((fl >> 6) & 1) << 1, (Y['es_pt'] >> 8) + (idx >> 4))
+            idx = 2 * pals.index(pal) + (fl >> 7); want = (4 * t ^ (3 * ((fl >> 6) & 1)), ((idx << 4) & 255) | (fl >> 7) | ((fl >> 6) & 1) << 1, (Y['es_pt'] >> 8) + (idx >> 4))
         if got[0] != want[0] or (want[1] is not None and got[1:] != want[1:]):
             bad += 1
             if bad <= 8: print(f'square ({sx}, {sy}): got {got}, want {want}; the game: sprite {spr:02X} palette {pal:02X} flips {flp:02X} yl {yl:02X}')

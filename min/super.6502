@@ -1,0 +1,1232 @@
+\ super.6502 -- (ui, section 52) the title and the Supervisor: the disc's SUPER, at &1D00 (the filing system's PAGE), MODE 2's
+\ screen above it.  Run by the loader (ld_start: the title first) and by SHIFT+f9's way out of the game (min/uiaux.6502: the
+\ position "Unsaved").  The original's Supervisor (ExileL: level7.org.uk's "Exile disk protection and supervisor disassembly")
+\ in the Electron's terms:
+\ - the title: the original's loading screen (MODE 5, magenta, blue and white), shown until a key or 8 seconds (its BASIC
+\   loader's REPEAT UNTIL TIME>T%+800 OR INKEY(10)<>-1);
+\ - the options screen: the original's title bar (its bytes, build/min/stage/ui/bbc: the BBC's MODE 2 and the Electron's
+\   store a pixel alike), the eight options, and its position line ("Default", "Unsaved", File: "name");
+\ - all its text as the original's: its own font (sprites &7D-&DB of its sheet, min/ui/font.bin, copied to FONT at the start),
+\   drawn by its rules (sv_put: proportional, a pixel between characters, lower case a pixel lower, the shadow the text a pixel
+\   lower in the palette byte's colour 1, &11 the palette, CR, LF ten lines, DELETE the last character drawn again (EOR), the
+\   cyan cursor), in its 128 x 160 frame placed at (16, 56) of MODE 2, its strings and their positions;
+\ - F0 Run Game (the loader's ld_run: no "May I use your Sideways Ram?": the Electron's version needs it), F3 Catalogue,
+\   F4 Load position, F5 Save position (its prompts, "Drive?", OSFILE), F7 Default position, as the original's;
+\ - F1 Status, F2 See position and F6 Score Breakdown: the original's own code, in an overlay loaded from the disc (SV and SVA,
+\   min/sv.6502, plan section 56): *RUN SV, which runs SUPER again on the way back.
+\ The file is the original's: &400 bytes at &2C00, the position encrypted as SHIFT+f9 encrypts it (same algorithm, same
+\ checksums), which a BBC Micro's Supervisor loads; then &100 bytes more, this port's own (zero page &00-&DF and the bytes
+\ the original does not keep, signed "ELKEXILE"; since version 2, section 55, the game bank's pan and four more at &4F9-&4FE), that
+\ make the restore exact.  A file of &400 bytes (a BBC Micro's) loads
+\ as the original's intro restores it.
+OSRDCH = &FFE0
+OSBYTE = &FFF4
+OSFILE = &FFDD
+sv_x = &80 : sv_y = &81 : sv_c = &82 : sv_s = &83 : sv_p = &84 : sv_q = &86 : sv_ch = &88 : sv_i = &89 : sv_n = &8A
+sv_k = &8B : sv_x1 = &8C : sv_y2 = &8D : sv_lm = &8E : sv_t = &8F : sv_end = &7C : sv_ep = &7D : sv_ey = &7E
+SV_BUF_LEN = &500
+FONT = &0400                    \ the font (min/ui/font.bin, 774 bytes), copied from sv_buf at the start: the language's workspace,
+FT_LO = FONT                    \ which the game takes back (LOW is loaded over it)
+FT_MT = FONT + 96
+FT_RW = FONT + 192
+TX_RING = &0740                 \ the last 32 characters drawn and their palettes (the original's line_characters, line_palettes)
+tx_x = &50 : tx_y = &51 : tx_pal = &52 : tx_prv = &53 : tx_lp = &54 : tx_cur = &55 : sv_m6f = &56
+g_w = &57 : g_top = &58 : g_n = &59 : g_p = &5A : g_ch = &5C : g_c3 = &5D : g_c1 = &5E : g_y = &5F : g_prev = &60
+g_cur = &61 : g_sh = &62 : g_x = &63 : g_r = &64 : g_sv = &65 : g_bl = &66 : g_bh = &67 : g_cb = &68 : g_t = &69 : g_t2 = &6A
+g_px = &6B
+FX0 = 16 : FY0 = 56             \ the original's frame (128 x 160) in MODE 2's 160 x 256: its title bar's place
+BAR_ROW = 7                     \ (lines 56-79, as the original's bar sits)
+ORG &1D00
+GUARD &3000
+.super_start
+    LDX #&FF
+    TXS
+    CLD
+    LDA #LO(sv_brk)
+    STA &0202
+    LDA #HI(sv_brk)
+    STA &0203
+    LDY #0                      \ the font to FONT
+.sv_fc
+    LDA sv_buf,Y
+    STA FONT,Y
+    LDA sv_buf + &100,Y
+    STA FONT + &100,Y
+    LDA sv_buf + &200,Y
+    STA FONT + &200,Y
+    LDA sv_buf + &300,Y
+    STA FONT + &300,Y
+    INY
+    BNE sv_fc
+    LDX #sv_fxe - sv_fx - 3     \ the keys as the original sets them: cursor keys and f-keys as characters (FUNC+n and n
+.sv_f1                          \ alike give "n"), ESCAPE a character
+    STX sv_i
+    LDA sv_fx,X
+    LDY sv_fx+2,X
+    PHA
+    LDA sv_fx+1,X
+    TAX
+    PLA
+    JSR OSBYTE
+    LDX sv_i
+    DEX
+    DEX
+    DEX
+    BPL sv_f1
+    LDA UI_ENTRY
+    BEQ sv_ti
+    JMP sv_menu
+.sv_ti
+    INC UI_ENTRY
+\ ---- the title
+    LDX #LO(sv_t0)
+    LDY #HI(sv_t0)
+    JSR sv_vdu
+    LDX #LO(sv_ldt)
+    LDY #HI(sv_ldt)
+    JSR OSCLI
+    LDX #LO(sv_t1)
+    LDY #HI(sv_t1)
+    JSR sv_vdu
+    LDA #&81                    \ (a key, or 800 centiseconds)
+    LDX #LO(800)
+    LDY #HI(800)
+    JSR OSBYTE
+\ ---- the options screen
+.sv_menu
+    LDX #&FF
+    TXS
+    JSR sv_screen               \ (the original's options_screen: text from line 30, ten apart; "F" and the number after ten
+    LDA #30                     \ spaces, the words at x 38)
+    STA tx_y
+    LDA #0
+    STA sv_n
+.sv_m1
+    LDX #LO(sv_os)
+    LDY #HI(sv_os)
+    JSR sv_puts
+    LDA sv_n
+    ORA #'0'
+    JSR sv_put
+    LDA #38
+    STA tx_x
+    LDA sv_n
+    ASL A
+    TAX
+    LDA sv_ot,X
+    LDY sv_ot+1,X
+    TAX
+    JSR sv_puts
+    JSR sv_crlf
+    INC sv_n
+    LDA sv_n
+    CMP #8
+    BNE sv_m1
+    JSR sv_crlf
+    JSR sv_aux                  \ the position line
+    LDA CT_STATE
+    JSR sv_unaux
+    ASL A
+    TAX
+    LDA sv_st,X
+    LDY sv_st+1,X
+    TAX
+    JSR sv_puts
+    LDA CT_STATE - AUX_CTL + sv_ctl
+    CMP #2
+    BCC sv_m3
+    JSR sv_name                 \ (and its file's name)
+.sv_m3
+.sv_m2
+    JSR sv_key
+    SEC
+    SBC #'0'
+    CMP #8
+    BCS sv_m2
+    ASL A
+    TAX
+    LDA sv_ox+1,X
+    PHA
+    LDA sv_ox,X
+    PHA
+    RTS
+\ ---- F1, F2, F6: the overlay SV (min/sv.6502)
+.sv_ov                          \ (sv, the overlay: plan section 56) F1, F2, F6: *RUN SV, the option's number in &75; SV draws the
+    TXA                         \ original's screen and runs SUPER again (straight to the options)
+    LSR A
+    STA &75
+    LDX #LO(sv_ovc)
+    LDY #HI(sv_ovc)
+    JSR OSCLI
+\ (wait for RETURN or SPACE, as the original's options_screen_after_keypress)
+.sv_wait
+    JSR sv_key
+    CMP #13
+    BEQ sv_w1
+    CMP #' '
+    BNE sv_wait
+.sv_w1
+    JMP sv_menu
+\ ---- F7 Default position
+.sv_def
+    JSR sv_aux
+    LDY #0                      \ AUX_D to AUX_P (5 pages)
+.sv_d1
+    LDA AUX_D,Y
+    STA AUX_P,Y
+    LDA AUX_D + &100,Y
+    STA AUX_P + &100,Y
+    LDA AUX_D + &200,Y
+    STA AUX_P + &200,Y
+    LDA AUX_D + &300,Y
+    STA AUX_P + &300,Y
+    LDA AUX_D + &400,Y
+    STA AUX_P + &400,Y
+    INY
+    BNE sv_d1
+    LDA #1
+    STA CT_KIND
+    LDA #0
+    STA CT_STATE
+    JSR sv_unaux
+    JMP sv_menu
+\ ---- F3 Catalogue
+.sv_cat
+    JSR sv_cls
+    JSR sv_drive
+    LDA #1
+    STA sv_m6f                  \ (an error now in the OS's characters, as the original's in MODE 6)
+    LDX #LO(sv_m6)
+    LDY #HI(sv_m6)
+    JSR sv_vdu
+    LDX #LO(sv_catc)
+    LDY #HI(sv_catc)
+    JSR OSCLI
+    JMP sv_wait
+\ ---- F0 Run Game: the loader again (MODE 6), and its ld_run
+.sv_run
+    LDA #1
+    STA sv_m6f
+    LDX #LO(sv_m6)
+    LDY #HI(sv_m6)
+    JSR sv_vdu
+    LDX #LO(sv_lde)
+    LDY #HI(sv_lde)
+    JSR OSCLI
+    JMP ld_run
+\ ---- F5 Save position
+.sv_save
+    LDX #LO(sv_svm)
+    LDY #HI(sv_svm)
+    JSR sv_fname
+    JSR sv_aux                  \ the plaintext: the original's &37E bytes (zero page &D9-&DF, then the block from game_time),
+    LDY #0                      \ and this port's &100 (AUX paged throughout)
+.sv_s1
+    LDA AUX_P + 2,Y
+    STA sv_buf,Y
+    LDA AUX_P + &102,Y
+    STA sv_buf + &100,Y
+    LDA AUX_P + &202,Y
+    STA sv_buf + &200,Y
+    LDA AUX_P + &302,Y
+    STA sv_buf + &300,Y
+    LDA AUX_P + &400,Y
+    STA sv_buf + &400,Y
+    INY
+    BNE sv_s1
+    LDX #6
+.sv_s2
+    LDA AUX_P + &400 + &D9,X
+    STA sv_buf,X
+    DEX
+    BPL sv_s2
+    LDX #8                      \ (the block's bytes the original does not keep, and the three it changes as it saves)
+.sv_s3
+    LDA AUX_P,X
+    STA sv_buf + &4E0,X
+    DEX
+    BPL sv_s3
+    LDX #2
+.sv_s4
+    LDA AUX_P + &380,X
+    STA sv_buf + &4E9,X
+    DEX
+    BPL sv_s4
+    LDA AUX_P + &37
+    STA sv_buf + &4EC
+    LDA AUX_P + &35C
+    STA sv_buf + &4ED
+    LDA AUX_P + &37F
+    STA sv_buf + &4EE
+    JSR sv_unaux
+    LDX #&81                    \ (the rest of the original's 1K after its &37E: zeros)
+    LDA #0
+.sv_s5
+    STA sv_buf + &37E,X
+    DEX
+    BPL sv_s5
+    LDX #8
+.sv_s6
+    LDA sv_sig,X
+    STA sv_buf + &4F0,X
+    DEX
+    BPL sv_s6
+    JSR sv_sum
+    STA sv_buf + &4FF
+    LDA sv_buf + &400 + timer_2 \ the original's timers_and_eor, as SHIFT+f9 sets it
+    EOR sv_buf + &400 + timer_4
+    AND #&7F
+    EOR #&65
+    STA sv_buf + &35
+    LDA #&6E                    \ SHIFT+f9's encryption: the key a decimal sum carried on the cipher bytes; its two checksums
+    STA sv_k                    \ worked in place as it goes (the first of the plain bytes, the second of the cipher bytes)
+    LDA #0
+    STA sv_x1
+    STA sv_y2
+    LDX #4                      \ (to the end of the 1K)
+    LDA #0
+    JSR sv_ptr
+    LDA #&92
+    SEC
+    SED
+.sv_e1
+    ADC sv_k
+    ADC #&15
+    STA sv_k
+    PHP
+    LDA (sv_p),Y                \ (plain)
+    JSR sv_cks
+    PHA
+    EOR sv_x1
+    STA sv_x1
+    PLA
+    EOR sv_k
+    STA (sv_p),Y                \ (cipher)
+    PHA
+    EOR sv_y2
+    STA sv_y2
+    JSR sv_inc
+    PLA
+    PLP
+    LDX sv_end
+    BEQ sv_e1
+    CLD
+    LDA #&FF                    \ OSFILE 0: &500 bytes, load address &2C00 (the original's)
+    STA sv_fb + 4
+    STA sv_fb + 5
+    LDA #&2C
+    STA sv_fb + 3
+    LDA #0
+    STA sv_fb + 2
+    LDX #3
+.sv_s7
+    LDA sv_sb,X
+    STA sv_fb + 10,X
+    LDA sv_eb,X
+    STA sv_fb + 14,X
+    DEX
+    BPL sv_s7
+    LDA #0
+    LDX #LO(sv_fb)
+    LDY #HI(sv_fb)
+    JSR OSFILE
+    LDA #3                      \ (POSITION_STATE_SAVED)
+    JMP sv_done
+\ ---- F4 Load position
+.sv_load
+    LDX #LO(sv_ldm)
+    LDY #HI(sv_ldm)
+    JSR sv_fname
+    LDA #5                      \ read its information: a file of &400 (the original's) or &500 bytes (this port's)
+    LDX #LO(sv_fb)
+    LDY #HI(sv_fb)
+    JSR OSFILE
+    CMP #1
+    BEQ sv_l1
+    BRK
+    EQUB 0
+    EQUS "Not found", 0
+.sv_l1
+    LDA sv_fb + 10
+    ORA sv_fb + 12
+    ORA sv_fb + 13
+    BNE sv_bad
+    LDA sv_fb + 11
+    STA sv_n                    \ (4 or 5)
+    CMP #4
+    BEQ sv_l2
+    CMP #5
+    BEQ sv_l2
+.sv_bad
+    BRK
+    EQUB 0
+    EQUS "Bad file", 0
+.sv_l2
+    LDA #LO(sv_buf)
+    STA sv_fb + 2
+    LDA #HI(sv_buf)
+    STA sv_fb + 3
+    LDA #&FF
+    STA sv_fb + 4
+    STA sv_fb + 5
+    LDA #0
+    STA sv_fb + 6               \ (at this address, not the file's)
+    LDA #&FF
+    LDX #LO(sv_fb)
+    LDY #HI(sv_fb)
+    JSR OSFILE
+    LDA #0                      \ the Supervisor's decryption of &37E bytes; and, as the original's intro, the cipher bytes' XOR
+    STA sv_x1
+    LDA #&6E
+    STA sv_k
+    LDX #3                      \ (to &37E)
+    LDA #&7E
+    JSR sv_ptr
+    LDA #&92
+    SEC
+    SED
+.sv_d2
+    ADC sv_k
+    ADC #&15
+    STA sv_k
+    PHP
+    LDA (sv_p),Y
+    PHA
+    LDX sv_t                    \ (the last, &37D, is not in the intro's XOR)
+    BNE sv_d3
+    EOR sv_x1
+    STA sv_x1
+.sv_d3
+    PLA
+    PHA
+    EOR sv_k
+    STA (sv_p),Y
+    JSR sv_inc
+    PLA
+    PLP
+    LDX sv_end
+    BEQ sv_d2
+    CLD
+    LDA sv_buf + &2F            \ the original's tests: the fallback teleport at &99, &3C, and the first checksum
+    CMP #&99
+    BNE sv_def2
+    LDA sv_buf + &34
+    CMP #&3C
+    BNE sv_def2
+    LDX #3                      \ (to &35A)
+    LDA #&5A
+    JSR sv_ptr
+    LDA #&DC
+.sv_c1
+    EOR (sv_p),Y
+    PHA
+    JSR sv_inc
+    PLA
+    LDX sv_end
+    BEQ sv_c1
+    CMP sv_buf + &35A
+    BEQ sv_good
+.sv_def2
+    JMP sv_def                  \ (a bad position: the default, as the original's)
+.sv_good
+    JSR sv_sum                  \ this port's &100 bytes: there, signed and summed?
+    CMP sv_buf + &4FF
+    BNE sv_g1
+    LDX sv_n
+    CPX #5
+    BNE sv_g1
+    LDX #7
+.sv_g0
+    LDA sv_buf + &4F0,X
+    CMP sv_sig,X
+    BNE sv_g1
+    DEX
+    BPL sv_g0
+    LDA #1
+    BNE sv_g2
+.sv_g1
+    LDA #2
+.sv_g2
+    STA sv_n                    \ (the kind: 1 whole, 2 the original's only)
+    JSR sv_aux
+    STA CT_KIND
+    LDY #0                      \ the block from +2 to +&37F (the original's &37E)
+.sv_g3
+    LDA sv_buf,Y
+    STA AUX_P + 2,Y
+    LDA sv_buf + &100,Y
+    STA AUX_P + &102,Y
+    LDA sv_buf + &200,Y
+    STA AUX_P + &202,Y
+    INY
+    BNE sv_g3
+.sv_g4
+    LDA sv_buf + &300,Y
+    STA AUX_P + &302,Y
+    INY
+    CPY #&7E
+    BNE sv_g4
+    LDA sv_n
+    CMP #1
+    BEQ sv_g6
+    LDX #6                      \ (kind 2) zero page &D9-&DF from its first seven bytes; the two checksums as the original's
+.sv_g5                          \ intro leaves them; every object but the player marked unplotted (its object_stack_flags)
+    LDA sv_buf,X
+    STA AUX_P + &400 + &D9,X
+    DEX
+    BPL sv_g5
+    LDA sv_x1
+    EOR sv_buf + &37D
+    EOR #&9F
+    STA AUX_P + &35C
+    LDA #&43
+    STA AUX_P + &37F
+    LDX #15
+.sv_g7
+    LDA AUX_P + &D0,X
+    ORA #1
+    STA AUX_P + &D0,X
+    DEX
+    BNE sv_g7
+    BEQ sv_g9
+.sv_g6
+    LDY #0                      \ (kind 1) zero page, and the bytes the original does not keep or changes
+.sv_g8
+    LDA sv_buf + &400,Y
+    STA AUX_P + &400,Y
+    INY                         \ (pan, section 55: the whole page, so that &4F9-&4FE, the game bank's pan and four more, come too)
+    BNE sv_g8
+    LDX #8
+.sv_ga
+    LDA sv_buf + &4E0,X
+    STA AUX_P,X
+    DEX
+    BPL sv_ga
+    LDX #2
+.sv_gb
+    LDA sv_buf + &4E9,X
+    STA AUX_P + &380,X
+    DEX
+    BPL sv_gb
+    LDA sv_buf + &4EC
+    STA AUX_P + &37
+    LDA sv_buf + &4ED
+    STA AUX_P + &35C
+    LDA sv_buf + &4EE
+    STA AUX_P + &37F
+.sv_g9
+    JSR sv_unaux
+    LDA #2                      \ (POSITION_STATE_LOADED)
+.sv_done                        \ the state, the file's name kept (AUX_CTL), and the options again
+    PHA
+    JSR sv_aux
+    PLA
+    STA CT_STATE
+    LDX #0                      \ (as the original's set_current_filename: the name's spaces left out, up to 14 characters)
+    LDY #0
+.sv_dn
+    LDA sv_fn + 3,X
+    INX
+    CMP #' '
+    BEQ sv_dn
+    CMP #13
+    BEQ sv_dn2
+    STA CT_NAME,Y
+    INY
+    CPY #14
+    BNE sv_dn
+.sv_dn2
+    LDA #0
+    STA CT_NAME,Y
+    JSR sv_unaux
+    JMP sv_menu
+\ ---- pieces
+.sv_cks                         \ (encryption) the plain byte at &35A and &37D is the checksum as worked so far
+    LDX sv_q + 1
+    CPX #3
+    BNE sv_kr
+    CPY #&5A
+    BNE sv_k1
+    EOR sv_x1
+.sv_k1
+    CPY #&7D
+    BNE sv_kr
+    EOR sv_y2
+.sv_kr
+    RTS
+.sv_ptr                         \ sv_p = sv_buf, Y = 0, page count 0 (sv_q+1), sv_t = 0; the end at page X, byte A
+    STX sv_ep
+    STA sv_ey
+    LDY #LO(sv_buf)
+    STY sv_p
+    LDY #HI(sv_buf)
+    STY sv_p + 1
+    LDY #0
+    STY sv_q + 1
+    STY sv_t
+    RTS
+.sv_inc                         \ the next byte; sv_t non-zero at &37D, sv_end non-zero at the end (A, X, C lost)
+    INY
+    BNE sv_i1
+    INC sv_p + 1
+    INC sv_q + 1
+.sv_i1
+    LDX #0
+    CPY #&7D
+    BNE sv_i2
+    LDA sv_q + 1
+    CMP #3
+    BNE sv_i2
+    DEX
+.sv_i2
+    STX sv_t
+    LDX #0
+    CPY sv_ey
+    BNE sv_i3
+    LDA sv_q + 1
+    CMP sv_ep
+    BNE sv_i3
+    DEX
+.sv_i3
+    STX sv_end
+    RTS
+.sv_sum                         \ A = the XOR of sv_buf + &400 .. + &4FE
+    LDA #0
+    LDY #&FE
+.sv_u1
+    EOR sv_buf + &400,Y
+    DEY
+    CPY #&FF
+    BNE sv_u1
+    RTS
+.sv_fname                       \ the original's load or save screen: its prompt, a name (its get_filename: OSWORD 0's 14
+    TXA                         \ characters, " " to "~", echoed with the cursor), the drive; sv_fn ":d.NAME"
+    PHA
+    TYA
+    PHA
+    JSR sv_cls
+    PLA
+    TAY
+    PLA
+    TAX
+    JSR sv_puts
+    JSR sv_cursor
+    LDA #&FF
+    STA tx_cur
+    LDA tx_pal
+    PHA
+    LDA #&77                    \ (white text, a green shadow)
+    STA tx_pal
+    LDY #0
+.sv_n3
+    JSR sv_key
+    CMP #13
+    BEQ sv_n5
+    CMP #127
+    BEQ sv_n4
+    CMP #' '
+    BCC sv_n3
+    BCS sv_n6
+.sv_n4
+    CPY #0
+    BEQ sv_n3
+    DEY
+    JSR sv_echo
+    JMP sv_n3
+.sv_n6
+    CMP #127
+    BCS sv_n3
+    CPY #14
+    BCS sv_n3
+    STA sv_fn + 3,Y
+    INY
+    JSR sv_echo
+    JMP sv_n3
+.sv_n5
+    STA sv_fn + 3,Y
+    JSR sv_echo
+    PLA
+    STA tx_pal
+\ (the original's get_drive: "Drive?", 0-3 or RETURN for the last)
+.sv_drive
+    LDX #LO(sv_drm)
+    LDY #HI(sv_drm)
+    JSR sv_puts
+    LDA #&FF
+    STA tx_cur
+    JSR sv_cursor
+.sv_v1
+    JSR sv_key
+    CMP #13
+    BEQ sv_v2
+    SEC
+    SBC #'0'
+    CMP #4
+    BCS sv_v1
+    ADC #'0'
+    STA sv_fn + 1
+    STA sv_catc + 4
+    JSR sv_echo
+    LDA #13
+    JSR sv_echo
+.sv_v2
+    LDA #13
+    JMP sv_echo
+.sv_name                        \ the file's name, and '"'
+    JSR sv_aux
+    LDX #13
+.sv_na1
+    LDA CT_NAME,X
+    STA sv_nb,X
+    DEX
+    BPL sv_na1
+    JSR sv_unaux
+    LDY #0
+.sv_na2
+    LDA sv_nb,Y
+    CMP #13
+    BEQ sv_na3
+    CMP #0
+    BEQ sv_na3
+    JSR sv_put
+    INY
+    CPY #14
+    BNE sv_na2
+.sv_na3
+    LDA #'"'
+    JMP sv_put
+.sv_aux                         \ AUX paged, interrupts off; the control bytes copied to sv_ctl (A, X, Y kept)
+    SEI
+    PHA
+    LDA #&0C
+    STA &FE05
+    LDA UI_ZB + 3
+    STA &FE05
+    PLA
+    RTS
+.sv_unaux                       \ (A kept) the control bytes copied out first, then the OS's bank again, interrupts on
+    PHA
+    TXA
+    PHA
+    LDX #31
+.sv_ua
+    LDA AUX_CTL,X
+    STA sv_ctl,X
+    DEX
+    BPL sv_ua
+    LDA #&0C
+    STA &FE05
+    LDA &F4
+    STA &FE05
+    PLA
+    TAX
+    PLA
+    CLI
+    RTS
+.sv_key                         \ a key (OSRDCH); ESCAPE (a character here) goes back to the options (Y kept)
+    JSR OSRDCH
+    CMP #27
+    BEQ sv_k0
+    RTS
+.sv_k0
+    JMP sv_menu
+.sv_screen                      \ sv_cls, then the original's title bar (its bytes, run-length coded: 0 then n is n zeros)
+    JSR sv_cls
+    LDA #LO(sv_bar)
+    STA sv_p
+    LDA #HI(sv_bar)
+    STA sv_p + 1
+    LDA #LO(&3000 + BAR_ROW * 640 + 64)
+    STA sv_q
+    LDA #HI(&3000 + BAR_ROW * 640 + 64)
+    STA sv_q + 1
+    LDA #3
+    STA sv_t                    \ (rows of 512 bytes)
+    LDA #0
+    STA sv_n                    \ (a row's bytes: 512 = 2 x 256)
+    LDX #2
+    LDY #0
+.sv_b1
+    LDA (sv_p),Y
+    INC sv_p
+    BNE sv_b2
+    INC sv_p + 1
+.sv_b2
+    CMP #0
+    BNE sv_b5
+    LDA (sv_p),Y                \ (a run of zeros)
+    STA sv_i
+    INC sv_p
+    BNE sv_b3
+    INC sv_p + 1
+.sv_b3
+    LDA #0
+    JSR sv_bput
+    DEC sv_i
+    BNE sv_b3
+    BEQ sv_b6
+.sv_b5
+    JSR sv_bput
+.sv_b6
+    LDA sv_t
+    BNE sv_b1
+    RTS
+.sv_bput                        \ a byte of the bar to the screen; at a row's end, the next row's start
+    STA (sv_q),Y
+    INC sv_q
+    BNE sv_bp1
+    INC sv_q + 1
+.sv_bp1
+    INC sv_n
+    BNE sv_bp2
+    DEX
+    BNE sv_bp2
+    LDX #2
+    LDA sv_q                    \ (640 - 512)
+    CLC
+    ADC #128
+    STA sv_q
+    BCC sv_bp3
+    INC sv_q + 1
+.sv_bp3
+    DEC sv_t
+.sv_bp2
+    RTS
+.sv_vdu                         \ the bytes at X, Y to OSWRCH: a count first
+    STX sv_q
+    STY sv_q + 1
+    LDY #0
+    LDA (sv_q),Y
+    STA sv_i
+.sv_v3
+    INY
+    LDA (sv_q),Y
+    JSR OSWRCH
+    DEC sv_i
+    BNE sv_v3
+    RTS
+.sv_cls                         \ the original's reset_screen_and_text: the screen wiped (MODE 2, no cursor), the text at the
+    LDX #LO(sv_m2s)             \ frame's top left, yellow with a red shadow, no cursor
+    LDY #HI(sv_m2s)
+    JSR sv_vdu
+    LDA #0
+    STA tx_x
+    STA tx_y
+    STA tx_prv
+    STA tx_cur
+    STA sv_m6f
+    LDA #&31
+    STA tx_pal
+    RTS
+.sv_crlf
+    LDA #13
+    JSR sv_put
+    LDA #10
+\ ---- the text plotter: the original's plot_character with its sprite font
+.sv_put                         \ draw the character A as the original's plot_character (A, X, Y kept)
+    PHA
+    STA g_t
+    TXA
+    PHA
+    TYA
+    PHA
+    LDA g_t
+    JSR sv_p1
+    PLA
+    TAY
+    PLA
+    TAX
+    PLA
+    RTS
+.sv_p1
+    LDX tx_prv                  \ (after &11: the palette)
+    CPX #&11
+    BNE sv_p2
+    STA tx_pal
+    LDA #0
+    STA tx_prv
+    RTS
+.sv_p2
+    CMP #' '
+    BCS sv_p5
+    CMP #13                     \ CR: the frame's left
+    BNE sv_p3
+    LDA #0
+    STA tx_x
+    RTS
+.sv_p3
+    CMP #10                     \ LF: ten lines down; at the frame's foot the screen wiped, as the original's
+    BNE sv_p4
+    LDA tx_y
+    CLC
+    ADC #10
+    STA tx_y
+    CMP #160
+    BCC sv_pr
+    JMP sv_cls
+.sv_p4
+    CMP #&11
+    BNE sv_pr
+    STA tx_prv
+.sv_pr
+    RTS
+.sv_p5
+    CMP #127
+    BEQ sv_p6
+    BCS sv_pr
+    LDX tx_lp                   \ (kept for DELETE)
+    STA TX_RING,X
+    PHA
+    LDA tx_pal
+    STA TX_RING + 32,X
+    INX
+    TXA
+    AND #31
+    STA tx_lp
+    PLA
+    JSR sv_meta
+    LDX tx_pal
+    JSR sv_draw
+    LDA tx_x                    \ (its width and a pixel)
+    SEC
+    ADC g_w
+    SEC
+    ADC #0
+    STA tx_x
+    RTS
+.sv_p6
+    LDA tx_lp                   \ DELETE: the last character drawn again (in its palette: EOR takes it off), and back
+    SEC
+    SBC #1
+    AND #31
+    STA tx_lp
+    TAX
+    LDA TX_RING,X
+    JSR sv_meta
+    LDA tx_x
+    CLC
+    SBC g_w
+    SEC
+    SBC #1
+    STA tx_x
+    LDX tx_lp
+    LDA TX_RING + 32,X
+    TAX
+.sv_draw                        \ the character in sv_meta's variables at (tx_x, tx_y), palette X: rows of text in colour 3, its
+    TXA                         \ shadow (a pixel lower where there is no text) in colour 1 (the original's tables)
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    AND #7
+    TAY
+    LDA sv_lb,Y
+    STA g_c3
+    TXA
+    AND #15
+    TAY
+    LDA sv_col1,Y
+    TAY
+    LDA sv_lb,Y
+    STA g_c1
+    LDX #0                      \ (lower case a line lower)
+    LDA g_ch
+    SEC
+    SBC #'a'
+    CMP #26
+    BCS sv_dw0
+    INX
+.sv_dw0
+    TXA
+    CLC
+    ADC tx_y
+    ADC g_top
+    STA g_y
+    LDA #0
+    STA g_prev
+    LDA g_n
+    STA g_r
+    LDY #0
+.sv_dw1
+    LDA #0
+    CPY g_n
+    BCS sv_dw2
+    LDA (g_p),Y
+.sv_dw2
+    STA g_cur
+    EOR #&FF
+    AND g_prev
+    STA g_sh
+    ORA g_cur
+    BEQ sv_dw3
+    STY g_sv
+    JSR sv_row
+    LDY g_sv
+.sv_dw3
+    LDA g_cur
+    STA g_prev
+    INC g_y
+    INY
+    DEC g_r
+    BPL sv_dw1
+    RTS
+.sv_row                         \ a row (g_cur text, g_sh shadow) at line g_y of the frame
+    LDA g_y
+    CMP #160
+    BCS sv_rr
+    ADC #FY0
+    TAY
+    AND #7
+    ORA #FX0 * 4                \ (the screen's address: &3000 + row * 640 + line + the frame's left)
+    STA g_bl
+    TYA
+    LSR A
+    LSR A
+    LSR A
+    TAY
+    LSR A
+    BCC sv_r1
+    PHA
+    LDA g_bl
+    ORA #&80
+    STA g_bl
+    PLA
+.sv_r1
+    STA g_bh
+    TYA
+    ASL A
+    CLC
+    ADC g_bh
+    ADC #&30
+    STA g_bh
+    LDA tx_x
+    STA g_x
+    LDX #0
+.sv_r2
+    LDA g_cur
+    AND sv_bit,X
+    BEQ sv_r3
+    LDA g_c3
+    JMP sv_r4
+.sv_r3
+    LDA g_sh
+    AND sv_bit,X
+    BEQ sv_r5
+    LDA g_c1
+.sv_r4
+    JSR sv_px
+.sv_r5
+    INC g_x
+    INX
+    CPX g_w
+    BCC sv_r2
+    BEQ sv_r2
+.sv_rr
+    RTS
+.sv_px                          \ EOR the pixel colour A (as a left pixel's bits) at (g_x, the row)
+    LDY g_x
+    CPY #128
+    BCS sv_xz
+    STA g_cb
+    TYA
+    LSR A
+    BCC sv_xa
+    LSR g_cb                    \ (a right pixel)
+.sv_xa
+    TYA
+    AND #&FE
+    ASL A
+    ASL A
+    STA g_t
+    LDA #0
+    ROL A
+    STA g_t2
+    LDA g_t
+    CLC
+    ADC g_bl
+    STA g_px
+    LDA g_bh
+    ADC g_t2
+    STA g_px + 1
+    LDY #0
+    LDA (g_px),Y
+    EOR g_cb
+    STA (g_px),Y
+.sv_xz
+    RTS
+.sv_meta                        \ the character A (&20-&7E) from the font: g_ch, g_w (width - 1), g_top, g_n (text rows), g_p
+    STA g_ch
+    SEC
+    SBC #' '
+    TAX
+    LDA FT_MT,X
+    AND #7
+    STA g_w
+    LDA FT_MT,X
+    LSR A
+    LSR A
+    LSR A
+    AND #7
+    STA g_top
+    LDA FT_MT,X
+    ROL A
+    ROL A
+    ROL A
+    AND #3
+    STA g_t2
+    LDA FT_LO,X
+    CLC
+    ADC #LO(FT_RW)
+    STA g_p
+    LDA g_t2
+    ADC #HI(FT_RW)
+    STA g_p + 1
+    LDA FT_LO + 1,X
+    SEC
+    SBC FT_LO,X
+    STA g_n
+    RTS
+.sv_cursor                      \ the original's plot_text_cursor: "_", cyan with a blue shadow
+    LDA tx_pal
+    PHA
+    LDA #&6A
+    STA tx_pal
+    LDA #'_'
+    JSR sv_put
+    PLA
+    STA tx_pal
+    RTS
+.sv_echo                        \ A through the original's OSWRCH handler: with the cursor on, the cursor off, A, the cursor again
+    LDX tx_cur                  \ (CR: the cursor stays off, and LF)
+    BNE sv_ec1
+    JMP sv_put
+.sv_ec1
+    PHA
+    LDA #127
+    JSR sv_put
+    PLA
+    JSR sv_put
+    CMP #13
+    BEQ sv_ec2
+    JMP sv_cursor
+.sv_ec2
+    LDA #0
+    STA tx_cur
+    LDA #10
+    JMP sv_put
+.sv_puts                        \ the string at X, Y to sv_put, to a 0
+    STX sv_p
+    STY sv_p + 1
+    LDY #0
+.sv_ps1
+    LDA (sv_p),Y
+    BEQ sv_ps9
+    JSR sv_put
+    INY
+    BNE sv_ps1
+.sv_ps9
+    RTS
+.sv_brk                         \ an error (the filing system's): as the original's brk_handler, its message in white with a red
+    LDX #&FF                    \ shadow on a line of its own (in MODE 6, the catalogue's, the OS's characters); then RETURN or
+    TXS                         \ SPACE, then the options
+    CLI
+    CLD
+    LDA sv_m6f
+    BNE sv_e5
+    LDA #&71
+    STA tx_pal
+    LDA #0
+    STA tx_cur
+    STA tx_prv
+    LDA #10
+    JSR sv_put
+    LDA #13
+    JSR sv_put
+    LDY #1
+.sv_e2
+    LDA (&FD),Y
+    BEQ sv_e3
+    JSR sv_put
+    INY
+    BNE sv_e2
+.sv_e3
+    JSR sv_lfcr
+    JMP sv_e4
+.sv_e5
+    LDA #10
+    JSR OSWRCH
+    LDA #13
+    JSR OSWRCH
+    LDY #1
+.sv_e6
+    LDA (&FD),Y
+    BEQ sv_e7
+    JSR OSWRCH
+    INY
+    BNE sv_e6
+.sv_e7
+    LDA #10
+    JSR OSWRCH
+    LDA #13
+    JSR OSWRCH
+.sv_e4
+    LDA #&7E                    \ (an ESCAPE acknowledged)
+    JSR OSBYTE
+    JMP sv_wait
+.sv_lfcr
+    LDA #10
+    JSR sv_put
+    LDA #13
+    JMP sv_put
+\ ---- data
+.sv_fx      EQUB 4, 1, 0, &E1, &30, 0, &E5, 1, 0, &E2, 0, 0, &E3, 0, 0, &E4, 0, 0, 15, 0, 0
+.sv_fxe
+.sv_t0      EQUB sv_t0e - sv_t0 - 1, 22, 5, 23, 1, 0, 0, 0, 0, 0, 0, 0, 0, 19, 1, 0, 0, 0, 0, 19, 2, 0, 0, 0, 0, 19, 3, 0, 0, 0, 0    \ (MODE 5, dark while it loads)
+.sv_t0e
+.sv_t1      EQUB sv_t1e - sv_t1 - 1, 19, 1, 5, 0, 0, 0, 19, 2, 4, 0, 0, 0, 19, 3, 7, 0, 0, 0                \ (magenta, blue, white)
+.sv_t1e
+.sv_m2s     EQUB sv_m2se - sv_m2s - 1, 22, 2, 23, 1, 0, 0, 0, 0, 0, 0, 0, 0
+.sv_m2se
+.sv_m6      EQUB sv_m6e - sv_m6 - 1, 22, 6
+.sv_m6e
+.sv_ldt     EQUS "LOAD TITLE", 13
+.sv_lde     EQUS "LOAD GO", 13
+.sv_catc    EQUS "CAT 0", 13
+.sv_fn      EQUS ":0."                     \ (and 14 characters, CR)
+            SKIP 15
+.sv_fb      EQUW sv_fn                     \ the OSFILE block
+            EQUD 0, 0, 0, 0
+.sv_sb      EQUW sv_buf, &FFFF
+.sv_eb      EQUW sv_buf + SV_BUF_LEN, &FFFF
+.sv_sig     EQUS "ELKEXILE", 2                    \ (pan, section 55: version 2, the pan and four more at &4F9-&4FE)
+.sv_ox      EQUW sv_run - 1, sv_ov - 1, sv_ov - 1, sv_cat - 1, sv_load - 1, sv_save - 1, sv_ov - 1, sv_def - 1
+.sv_ot      EQUW sv_o0, sv_o1, sv_o2, sv_o3, sv_o4, sv_o5, sv_o6, sv_o7
+.sv_st      EQUW sv_q0, sv_q1, sv_q2, sv_q2              \ (loaded and saved: the same words, as the original's two strings)
+.sv_o0      EQUS "Run Game", 0
+.sv_o1      EQUS "Status", 0
+.sv_o2      EQUS "See position", 0
+.sv_o3      EQUS "Catalogue", 0
+.sv_o4      EQUS "Load position", 0
+.sv_o5      EQUS "Save position", 0
+.sv_o6      EQUS "Score Breakdown", 0
+.sv_o7      EQUS "Default position", 0
+.sv_os      EQUS &11, &31, "          F", 0             \ (the original's strings)
+.sv_q0      EQUS &11, &17, "Default", 0
+.sv_q1      EQUS &11, &6A, "Unsaved", 0
+.sv_q2      EQUS &11, &21, "File: ", 34, 0
+.sv_ldm     EQUS &11, &21, 10, "Load Filename? ", 13, 10, 10, "?", 0
+.sv_svm     EQUS &11, &21, 10, "Save Filename? ", 13, 10, 10, "?", 0
+.sv_drm     EQUS &11, &21, 13, 10, "Drive?", &11, &77, 0
+.sv_ovc     EQUS "RUN SV", 13
+.sv_lb      EQUB 0, &02, &08, &0A, &20, &22, &28, &2A   \ (a colour as a left pixel's bits)
+.sv_bit     EQUB &80, &40, &20, &10, 8, 4, 2, 1
+.sv_col1    INCBIN "min/ui/font-c1.bin"                   \ (the original's colour 1 for each low nibble of the palette byte)
+.sv_bar     INCBIN "min/ui/bar.rle"
+.sv_ctl     SKIP 32
+.sv_nb      SKIP 14
+            FOR k, P%, &29F8 : EQUB 0 : NEXT     \ (sv: SUPER kept at its length, 18 sectors: section 54's title timing)
+.sv_buf     INCBIN "min/ui/font.bin"                      \ (the font, copied to FONT at the start; then the buffer)
+            SKIP SV_BUF_LEN - (P% - sv_buf)
+.super_end
+SAVE "build/min/e/SUPER.bin", super_start, super_end
+PRINT "super", ~super_start, "-", ~super_end, " free", &3000 - super_end

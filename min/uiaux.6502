@@ -1,0 +1,136 @@
+\ uiaux.6502 -- (ui, min/ui.6502) the AUX bank's control bytes, the way out of the game and its copier.  Assembled by
+\ min/layout.6502 at its end; min/mkgame.py lays build/min/e/AUXUI.bin into the disc's AUX at AUX_CTL.
+ORG AUX_CTL
+    EQUB &A5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0     \ (the default position, whole; state "Default"; the game bank fresh)
+    EQUB 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+ASSERT P% <= AUX_F9
+ORG AUX_F9
+.aux_f9                         \ (AUX paged, interrupts off; the game's zero page and stack as main_loop left them)
+    LDA lw_gm                   \ the copier into main memory, with the two banks' numbers, and run: the block to CP_BUF
+    STA cp_run + (cp_gm - cp_run) + 1 - CP_RUN + AUX_CP
+    LDA f9_ax + 1
+    STA cp_run + (cp_ax - cp_run) + 1 - CP_RUN + AUX_CP
+    LDX #cp_end - cp_run - 1
+.af_cp
+    LDA AUX_CP,X
+    STA CP_RUN,X
+    DEX
+    BPL af_cp
+    JMP CP_RUN
+.aux_f9b                        \ (back, AUX paged): zero page, then the block, into the position
+    LDX #&DF
+.af_z
+    LDA &00,X
+    STA AUX_P + &400,X
+    DEX
+    CPX #&FF
+    BNE af_z
+    LDX #0
+.af_b
+    LDA CP_BUF,X
+    STA AUX_P,X
+    LDA CP_BUF + &100,X
+    STA AUX_P + &100,X
+    LDA CP_BUF + &200,X
+    STA AUX_P + &200,X
+    LDA CP_BUF + &300,X
+    STA AUX_P + &300,X
+    INX
+    BNE af_b
+    LDX #PX_N - 1               \ (pan, section 55: the game bank's bytes the copier took, into the position's &4F9-)
+.af_px
+    LDA CP_BUF + PX_OFF,X
+    STA AUX_P + PX_OFF,X
+    DEX
+    BPL af_px
+    LDA #1
+    STA CT_KIND                 \ (whole)
+    STA CT_STATE                \ ("Unsaved", as the original's supervisor finds a position the game left)
+    STA CT_FROM
+    STA CT_DIRTY
+    LDA f9_ax + 1               \ (AUX's number: kept in a register's place the copy below does not overwrite)
+    STA af_aux + 1
+    LDX #0                      \ the OS's main memory back, &0000-&1CFF, as ld_run kept it (no stack used until it is done)
+    LDY #AUX_OS_PAGES
+.af_r
+    LDA AUX_OS,X
+.af_rd
+    EQUB &9D : EQUW &0000          \ (STA &0000,X, absolute: its high byte is stepped)
+    INX
+    BNE af_r
+    INC af_r + 2
+    INC af_rd + 2
+    DEY
+    BNE af_r
+    LDX #&FF
+    TXS
+.af_aux
+    LDA #7
+    STA &F4                     \ (the OS's copy of the paged bank: this one, which its calls page back)
+    ORA #&70                    \ (and any display end, real-time clock or high-tone interrupt pending from the game cleared)
+    STA ROMSEL
+    LDA &0282                   \ the ULA as the OS keeps it: its mode and sound bits, and the interrupts it enables
+    STA &FE07
+    LDA &025B
+    STA &FE00
+    CLI
+    LDA #22                     \ (MODE 6: the screen is the game's ring)
+    JSR OSWRCH
+    LDA #6
+    JSR OSWRCH
+    LDX #af_cmde - af_cmd - 1   \ (the command into main memory: the filing system pages its own ROM over this one)
+.af_c
+    LDA af_cmd,X
+    STA CP_RUN,X
+    DEX
+    BPL af_c
+    LDX #LO(CP_RUN)
+    LDY #HI(CP_RUN)
+    JMP OSCLI
+.af_cmd     EQUS "RUN SUPER", 13
+.af_cmde
+ASSERT P% <= AUX_CP
+ASSERT PX_OFF >= &4F9 AND PX_OFF + PX_N <= &4FF AND CP_BUF + PX_OFF >= CP_BUF + &400
+\ the copier: run at CP_RUN (the game bank paged, then AUX again); kept at AUX_CP
+ORG CP_RUN
+.cp_run
+    LDA #&0C
+    STA ROMSEL
+.cp_gm
+    LDA #4
+    STA ROMSEL
+    LDX #0
+.cp_l
+    LDA background_strip_cache_sprite,X
+    STA CP_BUF,X
+    LDA background_strip_cache_sprite + &100,X
+    STA CP_BUF + &100,X
+    LDA background_strip_cache_sprite + &200,X
+    STA CP_BUF + &200,X
+    LDA background_strip_cache_sprite + &300,X
+    STA CP_BUF + &300,X
+    INX
+    BNE cp_l
+    LDA scroll_offset_x         \ (pan, section 55: the bytes the original's save leaves out, at CP_BUF + PX_OFF for aux_f9b: min/ui.6502)
+    STA CP_BUF + PX_OFF + 0
+    LDA scroll_offset_y
+    STA CP_BUF + PX_OFF + 1
+    LDA autofire_timeout
+    STA CP_BUF + PX_OFF + 2
+    LDA player_east_of_76
+    STA CP_BUF + PX_OFF + 3
+    LDA door_data_pointer_store
+    STA CP_BUF + PX_OFF + 4
+    LDA retrieve_object_marker  \ (EOR &FF: its fresh value &FF is 0 in the file)
+    EOR #&FF
+    STA CP_BUF + PX_OFF + 5
+    LDA #&0C
+    STA ROMSEL
+.cp_ax
+    LDA #7
+    STA ROMSEL
+    JMP aux_f9b
+.cp_end
+COPYBLOCK CP_RUN, cp_end, AUX_CP
+CLEAR CP_RUN, cp_end
+SAVE "build/min/e/AUXUI.bin", AUX_CTL, AUX_P

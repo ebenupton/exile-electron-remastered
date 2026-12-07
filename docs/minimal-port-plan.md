@@ -1,0 +1,7720 @@
+# The minimal Exile port (plan)
+
+Agreed by question and answer, 2026-11-21.  The whole game on the Electron with the two banks as they
+are, the things the banks cannot do yet left out.
+
+## 1. What it is
+
+- **Three sideways RAM banks**: the playfield (`pf/`, as built), the sprites (`sp/`, as built), and **one
+  bank for the whole game**: its code, its tables, its state, and its own copy of the map for collisions.
+- **Main RAM**: the screen (the banks' business), the stack, and the game's existing zero-page locations.
+  `low`, a few dozen bytes: the keyboard read (paging the keyboard hides every bank) and the interrupt's
+  stub (the OS's &FC and IRQ1V at &0204).  **`cold` (agreed 2026-11-22): genuinely cold code and data live
+  permanently in low main RAM**, the one source tagged by area (hot: the bank; cold: main RAM) and chosen by
+  how often each block runs.  The bank then keeps the big, fast implementations of the earlier speed grind.
+- **Game logic: standard Model B Exile** (the source's `SRAM=0`), with the view 7 x 4 squares (`NARROW=1`,
+  `NVH=4`), no particles (`PISO=1`'s reference form), and no sound (`NOSOUND=1`).
+- **The two banks are part of this work**: the blank-tile fast paths in the playfield, and an aggressive
+  performance grind over the sprite and scrolling banks (section 6).
+
+## 2. What it leaves out (for now)
+
+| | in the port |
+|---|---|
+| particles | **back since 2026-11-22 (section 10)**: the sprite bank's, in the interrupt's three small slots; the game only asks (`add_particles` puts a request in a ring and changes nothing of the game's).  In the oracle `add_particles` still returns at once and nothing evolves them (the `PISO` reference): the Electron's state is compared with a game that has none |
+| sound | none: samples and tone engine gone, calls removed |
+| water | acts, not shown (no palette split) |
+| background flash, earthquake shudder | not shown |
+| sprites at the window's edges | today's limits: debris when the window moves between a draw and its erase; edge sprites wait for their next draw |
+
+## 3. How the game drives the banks
+
+- **Drawing**: Exile's own unplot-then-plot pairs, which already keep the previous sprite's details, call
+  `sp_draw` (exclusive-or) instead of the plotter.  Sprite number, palette and mirrors pass straight
+  through; the position goes from Exile's (square, fraction) to pixels and lines.  The plot's side effects
+  on the game's state stay (the "dry plot" lesson, `docs/scroll-elkgame.md` section 12: the pixel-colour
+  slots &01/&02/&10/&11/&20/&22, `lines_in_sprite`, the `scroll_screen` call).
+- **Scrolling**: the game's own screen position is its logic's screen, exactly as the original's, and
+  is the playfield's target.
+- **Sync, at the end of each loop**: waits until the sprite ring is empty **and** the window has reached
+  the target.  At every loop boundary the picture and the logic agree, and a loop depends only on the keys.
+- **Big jumps** (teleports, the start, a restart): beyond a set distance, `pf_init` at the new place (the
+  display stops for a few fields) and the sprite ring flushed.
+- **The interrupt** (section 3a).
+
+## 3a. The interrupt
+
+A stub in main RAM (part of `low`) whose only job is to get into the playfield bank quickly:
+
+1. The OS's entry (the 6502's vector is in the MOS ROM): A saved at &FC, the BRK test, `JMP (&0204)`.
+2. The stub: X and Y saved; `LDA #&0C : STA &FE05` (out of the keyboard by way of 12, should it be paged);
+   the playfield's number `OR &30` to &FE05 (display end and RTC cleared, the bank paged); `JSR pf_frame`.
+3. The playfield does its slot and window, and calls `sp_field` itself through the shared area (today the
+   demo's driver calls it), so the stub knows only one bank.
+4. Back at the window's exit: the bank the foreground had is paged again from `cur_bank`, a byte the stub
+   keeps (every bank switch in the foreground writes `cur_bank` first, then &FE05: a switch interrupted
+   between the two is redone by the restore, to the same bank); Y, X, A restored; `RTI`.
+
+About 30 bytes and `cur_bank`.  The stub's length from the interrupt to `JSR pf_frame` is fixed, and the
+playfield's burns are calibrated for it; the jitter of the interrupt's entry (the instruction it lands in)
+is within the lock's +-20 us.  The stub must stay that short: anything more is done in the banks.
+Nothing else is enabled: display end only.
+## 4. Space
+
+The bank is 16,384 bytes.  Standard Model B is 24.7K.  Rough count, to be measured at step 1:
+
+| | bytes |
+|---|---|
+| standard Model B | 24,700 |
+| less: sprite sheet and tables, the plotter | about -4,000 |
+| less: screen, scroll, palette and CRTC code, tile strips | about -1,400 |
+| less: sound and envelopes | about -650 |
+| less: loader, intro, unused | about -1,100 |
+| less: particle plotting | about -200 |
+| plus: glue to the banks, sync, big-jump test, interrupt handler | about +500 |
+| **estimate** | **about 17,500-18,500: 1-2K over** |
+
+Closing the gap, in order: the collision map and its tables compacted (the drawing copy is the
+playfield's); dead and screen-only code; the size grinds already done on the port's source
+(`docs/grind.md`) reused where they apply; then larger routines rewritten for size.  No feature cuts.
+Whatever does not yet fit goes to `overflow` until it does.
+
+## 5. Checking
+
+- **Oracle**: a BBC Micro build of exactly the same logic under beebjit.
+- **State, every loop**: zero page and the game's state compared between the oracle and the Electron
+  (the Electron's state is in the game bank: the harness maps it), as `loopsoak` and `gate.sh` did.
+- **Picture**: in fields where the window is still, the displayed window against the map plus the
+  sprites the game asked for.
+- **Keys**: to start, the enhanced recorded game's keys, which should at least move the player around and
+  perhaps out of the ship.  A proper Model B stimulus is to be derived later.
+
+## 6. Steps, stopping after each for review
+
+1. **Inventory**: build the oracle (standard B, `NARROW`, `NVH=4`, `PISO`, `NOSOUND`) and measure what is
+   left by category once the screen, sprite and sound parts go.  The true size of the overrun.
+2. **The game bank's build**: a new target in the same source (areas: `game`, `low`, `overflow`); the
+   plotter, the screen and scroll code, sound and the particles taken out; the calls to the banks put in;
+   the interrupt stub and `sp_field` chained from the playfield; a disc that loads the three banks.  It
+   runs on the emulator.
+3. **The harness**: the oracle and the Electron driven by the same keys, state compared every loop, and
+   the picture check.  The enhanced stimulus's keys as far as they keep the two together.
+4. **Blank tiles**: the playfield's fast paths for blank cells and blank tile segments, in the column
+   step and the vertical step, the time saved handed to the sprites by count through `pf_give`
+   (measured on the recorded game's route: 45% of entering cells blank, about 700 us a column step on
+   average).  Slots stay cycle-exact; `pf/sim.py` counts the new paths.
+5. **Grind the two banks** for speed, with bytes as the price: the sprite run's overhead first (594 of the
+   1,134 us of a player drawing), then the column and vertical steps, the tail, `sp_draw`.  Every change
+   gated by the existing checks (slots cycle-exact, raster exact, ring and picture right).  The figures
+   that matter: sprite time a field while scrolling, the game's loops a second on the recorded keys.
+6. **Place the game**: hot blocks in the bank, cold ones in main RAM, by the measured profile; the state
+   check passing at every step.  No size-for-speed reversals.
+
+Within each step I work autonomously, stopping when something is needed that this memo does not call for,
+or a budget here is exceeded.  Nothing is committed unless asked.
+
+## 7. Status (2026-11-22)
+
+Built and checked on the emulated Electron; nothing committed.  Details: `docs/min-game-design.md` ("As built"),
+`docs/min-game-results.md`, `docs/playfield.md`, `docs/sprite-bank-simple-plan.md` section 13.
+
+| | |
+|---|---|
+| engine | elkgame at GitHub's latest (single-read lock), our playfield build on local branch `pf-lock1`; the leak byte (&7E07) is left alone, as decided |
+| state | identical to the oracle's trace on all 115,570 loops of the recorded keys |
+| pictures | 2,312 against the map and 2,145 displayed against the ring, 0 wrong |
+| keyboard | `min/h/kbtest.mjs`: 73 cases, 0 wrong |
+| speed | 3.85 fields a loop over the whole recording (13.0 loops a second) with the deferred sync of section 8 (4.51 before it); first five minutes 4.31 without the three long loops (5.14 before) |
+| game | bank 16,269 of 16,352 bytes; cold (main RAM) &0500-&2E80, 10,624 bytes; `low` 173 bytes |
+| playfield bank | blank-tile fast paths, `sp_field` chained, the gateway and `pf_target`; 33 bytes free |
+| sprite bank | `sp_sync` draws in the foreground; 8 bytes free |
+| oracle | the flattened standard Model B source matches the genuine standard Model B game on all 115,570 loops (with four fixes, three of them in `min/exile.6502`) |
+
+Not done, or open:
+- the disc's first stage (finding banks, loading files) has not run anywhere: the emulator has no filing system;
+- teleporting objects are not drawn; a big jump blanks the picture for 27 fields;
+- the playfield's first move a field sooner (needs a second gateway or a changed `sp_field` protocol);
+- waiting (for the window to arrive, for the sprites) is the largest single item of a loop: it follows from
+  the sync rule and the frame's layout, not from code;
+- the dropped PHP/PLP in `give_minimum_energy_and_flash_if_damaged` is also in the staging source
+  (`src/exile.6502`), not fixed there;
+- a proper Model B stimulus (the enhanced one's keys leave the standard game near its start).
+
+## 8. Why it was slower than the enhanced-derived build, and the deferred sync (2026-11-22)
+
+Measured over the first five minutes (15,002 fields, 2,815 loops; `min/grind/prof.mjs`, `prof-loops.mjs`).
+
+- **The frame is the same as the old build's**: the engine holds the CPU from display end to the window's exit;
+  the game gets 30.1% of the machine (the old build: 98 lines, 31%).  Of the interrupt's 69.9%: the window's
+  line blocks 40.5%, sprite slots burnt with nothing to draw 21.2%, real work 7.6%.
+- **The old build filled its slots** (sprite plots, scroll clears, particles) and never waited: its display
+  sought the game's.  This build did every loop's sprite work and its scroll at the loop's end, in the
+  foreground, while the slots idled:
+
+  | loop | share | logic | sync | total (fields) |
+  |---|---|---|---|---|
+  | no scroll | 76% | 3.02 | 0.84 | 4.11 |
+  | one column across | 13% | 3.57 | 4.06 | 7.81 |
+  | 8 lines up or down | 8% | 3.28 | 6.46 | 9.88 |
+
+  Scrolling loops were 24% of the loops and 39% of the time.
+- **Deferred sync (`GF_DEFER = 1`, `min/gfx.6502`)**: a loop no longer waits for its own records or its own
+  move.  With no move the records are left to the slots; with a move the records are drained (the window
+  must not move under them), the target given, and the loop goes on.  The next loop's start waits for the
+  window (usually there already) and drains what is left.  Images not inside both the old and the new window
+  are drawn a loop later (phase C is gone).  The picture is at most one loop behind the logic.
+  Result: 5.14 -> 4.31 fields a loop (first five minutes), 4.51 -> 3.85 (whole recording); state identical on
+  all 115,570 loops, 2,312 pictures against the map 0 wrong, keyboard 73/73.  The displayed-picture check
+  does not run in this mode (the ring changes in the slots); `GF_DEFER = 0` is the old behaviour, for it.
+- **Now the loop is bound by foreground CPU**: about 54,000 cycles a loop against 12,000 a field.  Logic
+  43,100 (of it the dry plot about 5,000); `sp_draw` 7,300 (5,255 cycles an image, of which about 4,600 is
+  building run records for a blit of about 40 bytes); `pf_init`, the keyboard, sync and waiting 3,600.
+  19.5% of the machine is still burnt in sprite slots.
+- **Next, by size**: `sp_draw`'s set-up out of the foreground, or made cheap: a direct foreground plotter
+  (about 1,500 cycles an image), a replay of an image's records for its erase, or the set-up as slot work;
+  each needs sprite bank bytes (8 free: hot pairs would have to go).  The dry plot (a windows grind).  A
+  vertical step of 4 lines a field in the playfield (a fall of 8 lines a loop cannot go faster than 4 fields
+  a loop).
+- **The camera**: the port tracks as the genuine Model B does (centring: column 3 of 7, row 2 of 4).  The
+  recorded keys press the game's own scroll-viewpoint keys (cursor keys); from loop 2019 the vertical offset
+  is +2 squares, which in a 4-square view puts the player off the top.  The genuine game, 8 x 4 squares
+  with the same +-4 limit, has the player outside the view 28% of the first 3,000 loops; the port 11.9%.
+  Optional patch `docs/min-camera-scroll-limit.diff` (vertical limit +-1: 2.5%), not applied: it changes
+  the game from the genuine one's.
+- **Window round after the change** (16 Sonnet reviewers on the 16 heaviest windows of the new profile, 6,000
+  loops): 15 returned nothing, one a 27-cycle branch inversion (`build/min/grind/proposals/w_0026.json`, not
+  applied).  The logic is at this method's floor; what is left is structural (above).
+
+## 9. Direct sprite plotting and the thunks (2026-11-22)
+
+- **Sprites are drawn at once, in the foreground** (`sp_draw`, `sp/sp.6502`: `sd_cols` and the three column
+  loops `du_go`, `uu_go`, `dc_go`).  No records, no ring, no `sp_sync`.  The slots still reach the sprite bank,
+  find nothing and burn their time exactly as before (the interrupt's code is at the addresses it had, byte for
+  byte): they are free for particles.  The queueing source and image are kept as `sp/sp-queue.6502`,
+  `sp/SP-queue.bin`.
+- **The gateway is gone.**  Every call between banks is its own thunk, the same bytes at the top of all three
+  banks (`pf/ipc.6502`): `TH_SPDRAW` (&BFDB), `TH_PFTARGET` (&BFEA) running on into their common end `TH_RET`
+  (&BFF6); the interrupt's `IPC` (sp_slot) is now at &BFCF.  `min/mkbanks.py` and `min/mkgame.py` refuse a build
+  whose three copies differ.  At the top, not the bottom: the playfield bank's first bytes are elkgame's.
+- **Parameters**: `sp_draw`'s seven bytes are zero page &57-&5D (the game's plotter's scratch, dead outside a
+  plot); `pf_target`'s four are `lw_tg` in `low` (&0407); the banks' numbers are `low`'s first four bytes.
+  `sp_init` is called from `pf_start` in `low`, which pages banks itself.
+- **Result**: 3.75 fields a loop over the whole recording (3.85 with the deferred queue); state identical on all
+  115,570 loops, 2,312 pictures against the map 0 wrong, raster locked as before, keyboard 73/73; with
+  `GF_DEFER = 0` the displayed picture 1,043 checked, 0 wrong (6,000 loops).
+- **The cost of an image did not fall as I had estimated** (1,500 cycles): it is about 5,000, as the queue's
+  set-up alone was, but now with the drawing in it (about 46 screen bytes an image, 30-50 cycles each with the
+  background test and the cell hops; columns about 240 each; the header about 800).  Perhaps 1,000 more can be
+  trimmed.  What the change buys is the slots' time, whole, for particles, and a simpler bank.
+- Sizes: game bank 152 bytes free, sprite bank 81 (and about 1K of dead kernel code and record space to take
+  back when the slots are given to particles), playfield bank 1.
+
+## 10. Particles (2026-11-22)
+
+The request: the particle work of the previous version (`src/kq.6502`, `docs/kq.md`) brought back, with all three
+small slots above the window given to it.  Built, calibrated and gated; nothing committed.
+
+**What runs where.**
+- **The game** (`min/part.6502`, in `cold`; `min/gfx.6502`): `add_particles` is `JMP pq_push`: the original's test
+  of the place against the view, then what the original's code is given (kind, how many, place, angle, the object's
+  motion and size: 15 bytes) into a ring of eight requests.  Registers, flags, zero page and the game's state are
+  as they were; the original's own making of particles is not assembled in this build.  Once a loop, where the
+  original moves its particles, `pq_tick` counts the loop, and every eighth loop gives the waterline at the
+  screen.  The oracle (`MIN=0`) is byte for byte what it was: `add_particles` is `RTS`.
+- **Main memory &2F70-&2FFF** (`pf/ipc.6502`: `PQ_HEAD`, `PQ_TAIL`, `PQ_LOOP`, `PQ_WSEL`, `PQ_WL`, `PQ_DROP`, `PQ_Q`): the
+  ring and the two things the sprite bank needs of the game.  This is the one exception to the sprite bank's "no
+  main memory but the screen and the stack" (relaxed for parameters); every byte has one writer (the head is the
+  game's, the tail the sprite bank's), and the waterline is given by writing the pair not in use and then one
+  store.  No inter-bank call was added; the playfield bank is untouched.
+- **The sprite bank** (`sp/part.6502`, timed; `sp/partf.6502`, not timed): each small slot is one or two **units**
+  (`kp_unit`): slot 6 two, slot 7 one, slot 8 two: five a field.  A unit does the most pressing of:
+
+  | way through a unit | its own length (2 MHz cycles, measured) | pad |
+  |---|---|---|
+  | `sp_draw` is at the screen (the hold): nothing | 20 | 508 |
+  | a particle's step: old pixel off, gravity or buoyancy, colour, life, move, new pixel on (or not, on background) | 528 | 0 |
+  | ... the particle has died: taken out (the last takes its place) | 350 | 178 |
+  | ... it has left the clip across: taken out | 416 | 112 |
+  | ... it has left the clip up or down: taken out | 482 | 46 |
+  | a particle made of the open request | 514 | 14 |
+  | a request's first half: where, the motion, the angle, the speed | 508 | 20 |
+  | its second half: the speeds along the angle, the object's size, the request done with | 510 | 18 |
+  | a new loop: a pass begun (every particle due a step, from the last; the waterline taken) | 110 | 418 |
+  | nothing due | 58 | 470 |
+
+  Every way is **528 cycles from `kp_unit` to its return, 534 with the JSR: 267 microseconds**.  The order is the
+  priority: a pass in hand is finished before anything is made, a request that is open is made before the next is
+  opened, and a new pass is begun only when nothing else is due.  (The previous version's units were 378
+  microseconds for a step, 133 for a taking out, 489 for an opening, 356 for a making.)
+
+  | slot | what | cycles, from the inter-bank area's JSR to its return's RTS |
+  |---|---|---|
+  | 6 | two units, 12 of pad | 1,130, as before |
+  | 7 | one unit, 252 of pad (not room for a second) | 832, as before |
+  | 8 | two units, 76 of pad | 1,194, as before |
+  | below the window, the playfield not having stepped | burnt | 6,656, as before |
+  | below the window after a step, X units left | burnt | 250 + 12 X, as before |
+
+**Exact time.**  No time depends on the data: balanced pairs of branches, masks, no branch across a page
+(`sp/tcheck.py` follows the timed code from its entries and fails the build's check if one does, or an indexed read
+could cross a page, or zero page is touched; `sp/place.py` finds an order of the code's blocks and a first address
+that make it so).  The stack, the screen and the requests are main memory, on the 1 MHz clock, so the pads are
+measured, not counted: `min/h/pcal.mjs` forces every way in turn and writes `sp/costs.6502`.  The proofs:
+- `min/h/pslot_t.mjs`: every way forced in the slot of one unit and every pair of ways in the slots of two, with
+  random particles and requests, ten times each: 720 slots, every one 1,130, 832 or 1,194;
+- the gate with `LSPAN` over the whole recording: slot 6 1,130 x435,040, slot 7 832 x435,040, slot 8 1,194 x435,040, the slot below the window 6,656 x379,573 and, after a step, 62 different lengths, each 250 + 12 X: one time a slot, whatever was done in it;
+- the gate's raster line and `lockr` as before (below).
+(`src/espad.6502`'s `ESPAD n` is two cycles more than n when its page fix needs no NOPs: its `FOR` runs once for
+none.  The particles' own `KD` is exact.)
+
+**The step and the making** are the previous version's, and through it the original's sums (the angle from the
+motion by five steps of division, the speeds along it by five of multiplication, the kind's randomness from the
+particles' own random numbers), tested against models: `min/h/pstep_t.mjs` (random particles in, at the edges of
+and outside the clip; the record, the kept pixel, the rest of the table and every byte of the screen) and
+`min/h/pmake_t.mjs` (both halves of an opening, and a making with the table empty, part full and full): 2,000 steps
+and 600 of each of the three, 0 wrong.
+
+**Where a pixel may be, and that it is only taken off where it still is.**  A particle's pixel is put on only
+inside the sprite bank's clip (`cl_x`, `cl_w`, `cl_r`, `cl_n`: what the window holds whichever way it is stepping),
+at an address found from its world place and the clip's first cell (`cl_pa`, which `sp_field` keeps), and the address
+and bits are kept (`kp_c`).  The kept bits are on the screen exactly while they are not 0: when the window is about
+to step, `sp_field` (`kp_forget`, in the game's time, no screen access) forgets the kept pixels in the cells the
+step takes: the column that leaves; and for a step of two lines the half row that one "class" of columns gives up
+(`docs/playfield.md`, "How the picture is kept": every eighth square column holds twenty rows from a start that
+depends on the line; the cells given up are not seen again until they are written anew).  So the step's "old pixel
+off" needs no test of the view (the previous version tested the place against the view, which a window that had gone
+and come back could deceive).  With `kp_forget` taken out the picture check fails at loop 103 of the test below.
+A screen byte with bit 7 or bit 6 set is background (the playfield's tiles set them a pixel each): a particle that
+meets it is not put on and dies at its next step, unless its kind survives (type bit 5), as before.  A view jump
+(`sp_init`, interrupts off) clears the particles, the request being made and the requests waiting.
+
+**Sprites and particles on the same bytes.**  `sp_draw` raises a count (`p_hold`: one `INC`, at the start of its
+columns) and drops it at its end; a unit that finds it raised does nothing.  No `SEI`.  An interrupt that lands in
+`sp_draw` loses its five units: 5.4% of all units over the recording.  (With the hold taken out, 3,000 loops of the
+test below showed no wrong picture: the collision needs a particle in the one byte `sp_draw` has read and not yet
+stored.  The hold is there because it is exact, not because the fault was seen.)
+
+**Checks** (all on the emulated Electron; the oracle's images' MD5s are what they were):
+- **the gate**, `node min/h/elkrun.mjs`: all 115,570 loops identical to the oracle's trace; 2,312 pictures against the map, 0 wrong, with
+  3,843 particle pixels taken off (4,127 particles alive at the checks, 32 at most); the raster: every field
+  `pal 29/712 exit 158/8` with the lock's marker at h 160 to 352, the same classes as before (435,207 fields; and the
+  same start-up and jump classes); `lockr` 168 360 435207 3627 232 888 (before: 168 360 430299 3620 264 904: the
+  marker's range, 168 to 360, is the same; the last two figures, the range of the last mode write of a field, move
+  with the foreground's code: the bank before the particles with 33 pairs gives 264 920);
+- `STORM=2 PIC=3 node min/h/elkrun.mjs` (the harness adds two requests a loop for up to eight particles each, of
+  any kind, anywhere in the window: the table is full nearly all the time): all 115,570 loops identical, 38,524
+  pictures 0 wrong, 816,585 particle pixels taken off;
+- the picture check takes the particles' pixels off first, from the sprite bank's own record (`kp_n`, `kp_c`), and
+  says how many; it also fails a kept pixel beyond the last particle, outside the screen, or with a top bit;
+- `node min/h/kbtest.mjs`: 73 of 73.
+- The logs: `build/min/elkrun-particles.log`, `build/min/elkrun-particles-storm.log`.  The five-minute video of the
+  whole frame: `build/video/min-frame-5min-particles.mp4`.  `sp/SP.bin` is the gated image; the one before is
+  `sp/SP-noparticles.bin`.
+
+**How well they are served** (the whole recording; elkx `hits`, `min/h/elkrun.mjs`): 71,978 requests taken and 9 dropped because the ring was full; 71,956 opened; 75,331 particles made; 252,964 steps (42,136 ended in a
+death, 7,705 in leaving across, 24,293 up or down; 2,110 met background).  118,226 loops' ticks and 117,153 passes:
+**1,073 loops (0.9%) had no pass of their own**, the pass before not being finished (the previous version: 34% of
+its first 3,000 loops, 21% with a second slot).  **118,145 of 2,193,025 units (5.4%) were lost to the hold.**
+1,467,530 units (67%) found nothing due.  Under the test's load (STORM, above) 86% of loops have no pass of their
+own and 11,411 requests are dropped: the table is full and the ring with it.
+
+**Space.**
+- Sprite bank: 43 bytes free (81 before).  The particles take 1,945 bytes of timed code, 121 of the kinds' table,
+  267 not timed (`kp_clpa`, `kp_forget`, `kp_init`), 36 of small tables, and two pages: the particles (32 x 8), and
+  their kept pixels (32 x 3) with the bank's 90 bytes of single variables in the gaps (`sp/mkvars.py`).  The dead
+  queue kernels gave back about 700; packing the images to lose nothing at page ends (`sp/mksp.py` now places
+  them best fit) 336; and **seven hot pairs went: 33 kept of 40** (the last seven of the hot set's own order:
+  (2,&33), (23,&10), (23,&34), (123,&1F), (91,&35), (34,&03), (34,&11)).  Their cost, measured on the bank before
+  the particles with 33 pairs: 433,872 fields against 433,690: **0.04%**.
+- The previous version's twelve pages of tables are gone (masks and a few instructions instead: about four cycles
+  more each); so is the queue's record space.  The bank's image is laid out anew (`sp/sp.6502`'s header): the timed
+  code ends at the inter-bank area and does not move with the number of hot pairs.
+- Game bank: 51 bytes free (152 before): `pq_tick` and three calls.  `cold`: &0500-&2E54, 10,580 bytes (10,624
+  before: `pq_push` in, the original's making of particles out).  Playfield bank: untouched, 1 free.
+
+**Speed.**  3.75 fields a loop before (433,690 fields over the recording), **3.80 after (438,605): 1.1% slower.**
+It is the game's side, in the foreground, which has under a third of the machine (each microsecond there costs
+three): by elkx's profile of the first 3,000 loops, `pq_push` 193 microseconds a loop (main-memory code, 1 MHz),
+`pq_tick` 94 (before its waterline went to every eighth loop, which took 20 fields off those 3,000 loops),
+`kp_forget` 55 and `kp_clpa` 20 (sp_field's, after the window).  The seven hot pairs are 0.04% of it.  The slots cost
+nothing: their time was burnt before.
+
+**What differs from the previous version's particles.**  All three slots, five units a field, where it had one slot
+of its own and what the queue left of two; a taking out is part of the step's unit, not a unit of its own; an
+opening is two units; no table pages; the pixel kept is forgotten by the window's steps rather than tested against
+the view; a particle that meets background is taken out at its next step (it had a flag and a unit for it); a
+displaced particle's pixel is taken off by its kept bits; a pass in hand comes before making (it was the other
+way); the requests are in main memory (they were in the cold bank); the waterline is given every eighth loop
+(every loop); a view jump is cleared by `sp_init` in the foreground (it was a way through the slot); the hold is new
+(its sprites were queued kernels in the same interrupt, with nothing to collide with).
+**From the original's**: as the previous version's.  They have their own random numbers and take none of the
+game's; they are made and moved a few a field, after the game asked, not all at once in the loop; a loop whose
+pass was not finished gives its particles no step; they live inside the sprite bank's clip (one column narrower
+than the window while it steps); they are not the original's to the pixel.
+
+**Not done, or uncertain.**
+- Real hardware: everything above is the emulator's.  The pads assume its model of the 1 MHz clock.
+- `pq_push` runs in `cold` (main memory, 1 MHz): about 190 microseconds a loop; in the bank it would be half, and
+  there is not the room (it is 180 bytes).
+- Slot 7 burns 252 cycles and slot 8 76 that no unit fits; a sixth unit a field would need a unit of 400 cycles.
+- The old test tools of the queueing bank (`sp/kcal.py`, `sp/dtest.py`, `harness/sptb.mjs`, `harness/spspan.mjs`)
+  were not brought over.
+
+## 11. Against the previous (enhanced-derived) build, first 3,000 loops (2026-11-22)
+
+The staging build still builds and passes its own gate (`harness/gate.sh 3000`: identical, oracle md5 26cb9d69),
+though against today's elkgame its raster is not locked (window exit about line 155, not 158), which gives its
+game about 3 lines a field more than it had: 9,402 fields (3.13 a loop) now, 3.25 when it was locked.
+Both profiled over the same 3,000 loops (`PROF=1 PCPROF=... node harness/elkloop.mjs 3000`;
+`min/grind/prof-cmp.mjs 3000`).  Foreground cycles (2 MHz) a loop:
+
+| | previous | this build |
+|---|---|---|
+| game logic, with `determine_background` | 29,100 | 33,500 |
+| sprites | 6,900 (Exile's plot set-up and the queue's push; the blits in the slots) | 14,200 (the dry plot 5,700, `sp_draw` 6,600, the drawing layer 1,200, waiting for the window 700) |
+| scroll, strips, redraw, clears | 4,500 | 850 |
+| jumps (`pf_init`) | in redraw | 1,700 |
+| keyboard | in a slot | 700 |
+| particle requests | in its logic | 400 |
+| **total** | **40,500** | **51,400** |
+| foreground cycles a field | 12,930 (12,500 when locked: 98 lines) | 12,010 (94 lines) |
+| fields a loop | 3.13 (3.25 locked) | 4.28 |
+
+- The standard game on these keys does more: 9.80 objects processed a loop against 7.81, 7.51 plots against
+  6.03 (+25%).  A processed object's logic costs less here than there (3,420 against 3,720 cycles).
+- A plotted object costs 1,890 foreground cycles here against 1,150: Exile's plot set-up still runs whole, for
+  what it leaves the game, and then `sp_draw` does its own set-up and the drawing.
+- The interrupt holds about 4 lines a field more after the window's exit (the playfield's tail, `sp_field`,
+  the particles' `kp_forget`).
+- Of the 1.03 fields between 3.25 and 4.28: the workload about 0.5, sprite cost a plot about 0.45, the
+  interrupt's tail 0.17, jumps 0.14, keyboard and particle requests 0.08, less 0.29 saved on scrolling.
+- Next by size: the dry plot cut down to what the game reads of it (up to about 0.35 field); the interrupt's
+  tail; `sp_draw`'s set-up.
+
+## 12. Exile's plotter on the real window; the keyboard in a slot; the tail (2026-11-22)
+
+The user's plan, as changed during the work: "update our build to use Exile's sprite plotters, but accelerated to
+use our pre-shifted, pre-coloured sprite data"; "Clip the sprites to the instantaneous clip rectangle at the point
+in the loop where they start.  No holds"; and, of the game's state: "This will clearly diverge from the oracle and
+that's fine."  Built, run over the whole recording, nothing committed.  Emulated Electron only.
+
+**What was built.**
+- **One set-up, Exile's own, against the real window** (`min/exile.6502` under `MIN`, `min/gfx.6502`).  At
+  `plot_object`, `gfx_view` reads the view the sprite bank last gave (`SP_V*`, six bytes of main memory at &2F7A
+  that `sp_field` writes when the window's clip changes: `sf_pub`, `sp/sp.6502`) and `plot_sprite` clips the new
+  image to it; the old image is clipped to the slot's last view (`s_v*`, kept by `gfx_keep`), across to what the
+  new view still has of it (Exile's own old-screen mechanism: a column that leaves is zeroed by the playfield as
+  the original's scroll clears it), down to the whole of it (below).  Exile's on-screen tests, its "has the object
+  changed" test, its unplot-old and plot-new pair and its uncovered-strip plot (across) decide what is drawn.
+  What the game reads back (the on-screen flag in `object_stack_flags`, the clipped width) is that set-up's.
+- **The line loop is the sprite bank's blitter** (`gfx_blit` -> `sp_draw`, by its thunk): the object's image
+  (hot pair if kept, else the sheet with a colour table), the rectangle Exile clipped (first byte column, columns,
+  first line, lines), by exclusive-or, at once.  Nothing is re-checked during the blit.  `sp_draw`'s parameters
+  are eleven bytes of main memory at &2F60 (the plotter's zero page is in use at that point); no thunk was added.
+- **The view** is the window's columns (56, or the 55 that the window and its next step both hold while a column
+  step is in hand) and the eighteen cell rows that the ring holds for every column whatever its class (from the
+  top line's half row; sixteen for the field in which a step changes the half row).  The window's 128 lines are
+  always inside them.  This was established from `pf/pf.6502` and `docs/playfield.md`: a cell is rendered whole
+  (blank cells zeroed) when its class acquires its row, which is before the window reaches it, so sprites may be
+  drawn in every held row; but the ring's sixteen gap cells a row are displayed in the margins and must stay zero,
+  and a row's cells are another row's once their class gives them up.
+- **No holds, no waits.**  `p_hold` is never raised (the test of it in the particles' timed unit is left, never
+  taken: taking it out means re-timing every pad).  `gfx_sync` only gives the target (`TH_PFTARGET`) when it
+  changes; a jump (`gs_jump`: 9 columns or 33 lines from the last target) restarts both banks and marks every
+  slot as having no old view.
+- **Removed**: `gfx_want`, the 32 records and their compare, `gf_take`, `gf_in`, phases A/B/C, the waits
+  (`gd_l`), the dry plot's line-loop set-up (the sheet address, the palette's pixel values, the screen address:
+  `do_the_plotting` is now the test and `JSR gfx_blit`), background squares' dry plots (`plot_background_square`
+  returns at once), the foreground keyboard read.
+- **The playfield's tail left out of idle fields** (`lw_tail`, `min/low.6502`): `min/mkbanks.py` points the one
+  `JSR pf_tail` of `pf_frame`, in the game's copy of the image only, at `low`; when the last tail made no move, made
+  no map square and chose no move, and no target has been given since, the tail, the sprite bank's `sp_field` and
+  the frame's result are skipped.  Nothing before the window's exit is touched; `pf/PF.bin` is unchanged.
+- **The keyboard in the tiny slot.**  The previous build's 318-cycle slot was the middle one of the three above
+  the window (elkgame's `htb`/`CAL_TB`); here that is the playfield's `pf_hb` (393 microseconds, `PF_US_B`), which
+  is handed to the sprite bank: its slot 7, 832 cycles from the inter-bank JSR to its return.  `ss_7`
+  (`sp/part.6502`) tests `KB_REQ` (&2F6B: the game sets it at the top of each loop, `gfx_sync`); set: `JSR LW_KBD`
+  (`lw_kbd`, &042E in `low`: keyboard paged, fourteen columns into `KB_BUF` at &2F50, request cleared, back by way
+  of 12) in place of the slot's one particle unit.  `scan_keys` shifts the bits out of `KB_BUF`.  If no slot 7
+  has come since the loop's top, the scan uses the last read: a key is seen at most one loop late.
+
+**Two departures from the brief's Job 1, both because the plain rule draws wrong pictures every time, not by a race.**
+1. *Down the screen, an unplot uses the whole of its old view's rows, and the sprite bank writes no cell that the
+   ring does not hold for that row* (per column class: twenty rows from the half row, or from two above:
+   `sd_cl`, `d_q` in `sp_draw`).  Rows that leave the view are not cleared as the original's scroll clears them:
+   an image left in them was erased when the view came back (found by the picture check: 9,216 wrong bytes in
+   3,000 loops before this).  And an unchanged object whose old and new views are not the same rows, and is cut
+   off by either, is unplotted and plotted whole (`p_cw_redo`), not given a strip.
+2. *The on-screen carry* (`CLC` before `plot_sprite_skip_calculations`): the original relies on its old view never
+   beginning before the new one.
+
+**Checks** (`node min/h/elkrun.mjs`; logs `build/min/stage/fin/full1.log`, `full2.log`).
+- The game runs all 115,570 loops of the recorded keys: no stop, the processor never in &2F70-&7FFF (elkx `wild`),
+  0 stores into `low`'s code from the banks (elkx `ww`), 186 jumps.
+- Raster: every field `pal 29/712 exit 158/8`, lock marker h 160 to 352, `lockr` 168 360.  Slots over the whole run:
+  slot 6 1,130 x408,672; slot 7 832 x290,167 by its unit and 832 x118,505 by the keyboard; slot 8 1,194 x408,672;
+  the long slot 6,656 x343,497; after a move 62 lengths, each 250 + 12 X.
+- Picture (new check: when the window has been at its target for two loops, the ring's cells in the rows the
+  window touches against the map plus every object the game holds as on the screen, clipped to the window,
+  particles' pixels taken off; gap cells against zero): 16,886 pictures, **12 wrong bytes** in 12 of them (one
+  stray byte at a time, &14 or &28, 11 not under any object: one fixed place in the world seen at several
+  checks), **0 gap bytes**, 0 of 844 displayed frames with light outside the window.  The stray bytes are not
+  traced; they are what a particle and a sprite writing one byte at the same moment would leave (accepted).
+- `kbtest` 73 of 73 (it now lets three loops pass, for the read's latency).  `pslot_t` 720 slots, 0 wrong;
+  `pstep_t` 2,000 steps and `pmake_t` 1,800, 0 wrong (they clear `KB_REQ` before a forced slot).
+- **Determinism**: two runs, same keys: traces identical at every loop (128,629,410 bytes).  But the state now
+  depends on where in a loop the window steps, so any change of timing changes the game: the three builds below
+  played three different games from the same keys.  On real hardware the result will vary with the phase of the
+  keys against the frame, as play does anyway.
+- **Against the oracle**: plot by-products in zero page differ from loop 0 (this build no longer writes the
+  palette's pixel values and the line loop's counts).  The first other difference is at **loop 118**: an object's
+  on-screen flag (`object_stack_flags` bit 0, &8D1), worked out against the window.  The player's place first
+  differs at **loop 4,456** and is different in 104,072 of the loops.
+- The oracle's images are byte for byte what they were.  **Kept for strict work**: `sh min/strict/gate.sh [LOOPS]`
+  builds the build of before this section (its sources are in `min/strict/`, its sprite bank
+  `sp/SP-records-layer.bin`, source `sp/sp-records-layer.6502`) in a private tree and runs the old identity gate:
+  3,000 loops identical, 4.28 fields a loop, as it was.
+
+**Speed.**  Fields a loop are no longer of one game (the builds diverge), so they are indications only.
+
+| build | first 3,000 loops | whole recording | foreground cycles a loop (3,000) |
+|---|---|---|---|
+| before (records layer, section 10) | 4.28 | 3.80 | 51,444 |
+| an intermediate build, state still identical (shadow records beside Exile's set-up; superseded) | 4.34 | 3.81 | 52,548 |
+| Exile's plotter on the real window, with the tail left out | 4.26 | 3.66 | 52,602 |
+| + set-up cut (2a) | 4.03 | 3.71 | 49,796 |
+| + `sp_draw` trimmed (2c) | 4.01 | not run | 49,516 |
+| + keyboard in slot 7 (final) | 3.98 | 3.57 | 49,253 |
+
+The tail alone (2b), measured on the intermediate build where the game was the same: 4.34 -> 4.21.
+Foreground cycles a loop by context, first 3,000 loops (`min/grind/prof-cmp.mjs 3000`, `min/grind/ctxsum.py`):
+
+| | before | final |
+|---|---|---|
+| game logic (with `plot_object`'s own code) | 30,680 | 31,719 |
+| `plot_sprite`'s set-up for objects | 4,250 (7.51 calls) | 3,928 (6.29 calls, with `gfx_blit`'s sums) |
+| background squares' dry plots | 1,489 + 519 | 488 (the strip's loop) |
+| `sp_draw` | 6,576 (1.31 images a loop: 5,020 each) | 7,089 (1.36 rectangles a loop: 5,200 each) |
+| drawing layer and waits (`gfx_sync`) | 1,889 | 269 |
+| keyboard | 682 | 416 (`kb_back`'s shifts) |
+| jumps (`pf_init`) | 1,729 | 1,727 |
+| `determine_background` | 2,457 + 398 | 2,446 + 401 |
+| **total** | **51,444** | **49,253** |
+| foreground cycles a field | 12,022 (93.9 lines) | 12,363 (96.6 lines) |
+
+`sp_draw` did not get cheaper per image: its cost is its front (about 700 cycles a call), its columns (about 300
+each) and the screen's 1 MHz bytes; new column loops were tried and gave nothing (kept: they are no slower); a
+one-entry cache of the last image's column spans saved 290 cycles a loop.
+
+**Particles' service** (whole recording, before -> now): requests dropped 9 -> 96 of 74,295; loops with no pass of
+their own 0.9% -> 2.7%; units lost to the hold 5.4% -> none; slot 7's unit given to the keyboard in 118,505 of
+408,672 fields.
+
+**The window is not waited for**: at `process_keys` it is at its target in 73.1% of loops, behind by 0.24 columns
+and 2.5 lines on average, and by 14 columns and 292 lines at most (a long fall: the playfield moves 2 lines a
+field).
+
+**Sizes.**  Game bank 417 bytes free (51 before); `low` 254 bytes (196); `cold` unchanged.  Sprite bank 546 bytes
+free and 2 in the timed code (43 before), with **28 hot pairs, not 33**: five went to make room during the work
+and were not put back (the next, sprite 57, is 544 bytes and does not quite fit).  Playfield bank untouched.
+
+**Not done, or uncertain.**
+- Teleporting objects are still not drawn: Exile's shrinking rectangle is to the pixel across, and the blitter
+  draws whole byte columns.
+- The 12 stray bytes are explained by likelihood, not traced.
+- A double reversal of the window inside one loop (a row or column that leaves and comes back between an
+  object's plot and its next) can still leave wrong bytes; none was seen.
+- The video (`build/video/min-frame-5min-exileplot.mp4`, 15,000 fields, 3,900 loops) was looked at in a tiled
+  overview and four frames: sprites whole, nothing outside the window; I did not find a frame with a sprite cut
+  by an edge to look at.
+- 2c was small; 2d (anything else over 300 cycles a loop) was not looked for.  The five hot pairs.  Real hardware.
+
+## 13. Exile's plotter in the sprite bank, on plain rectangles (2026-11-22)
+
+The user's instruction: "Throw away all our blit infrastructure.  Repackage all our data as plain rectangles.  Put
+exiles plotter in the sprite bank and teach it to use our preexpanded (hot and shifted cold) data."  (He had asked
+"Why are we calling spdraw": section 12 had two set-ups an image, Exile's in the game bank and `sp_draw`'s own in
+the sprite bank.)  Built, run over the whole recording twice, nothing committed.  Emulated Electron only.
+
+**What was built.**
+- **Exile's plotter is in the sprite bank** (`sp/plot.6502`, included by `sp/sp.6502`): `plot_sprite` and everything
+  under it: the calculations for the old image and the new, each clipped to its view as section 12 has it; the
+  teleport shrink; the changed / uncovered-strip tests; the unplot-then-plot loop; the line loop.  The game's
+  `plot_object` calls it by the existing thunk (`JSR TH_SPDRAW`, whose sprite bank entry &8003 is now
+  `JMP plot_sprite`): no thunk was added and the thunks' bytes are what they were.  It works on the game's own zero
+  page, by the game's own names (`sp/build.sh` takes the equates from `min/exile.6502`: `build/sp/gzp.6502`).  The
+  game bank's copy is gone (`IF MIN=0` round the original, which the oracle still assembles), and so is `gfx_blit`.
+  `gfx_view` and `gfx_keep` (which work out the views before a plot and keep the slot's after it: `plot_object`'s
+  own) stay in the game bank.
+- **There is one set-up, Exile's.**  What the old `sp_draw` worked out again (the image's size and place, its
+  flips, its alignment, each column's stored span, each column's screen address) is read off Exile's clipped
+  rectangle: `this_sprite_a`, `this_sprite_b` (the rectangle's first column and row in the image: the original's
+  place in the sheet, here counted from the image's own corner, 0 unclipped), `this_sprite_width`, `_height`,
+  `this_object_screen_x`, `_y`, `this_sprite_flipping_flags`.
+- **Every image is a plain rectangle** (`sp/mksp.py`): columns x rows, a column after a column, each the sprite's
+  whole height, nothing stored with it: the byte of column c, row r is at (address) + c x rows + r.  Its rows and
+  width are the game's own `sprite_width_lookup` and `sprite_height_lookup` (copied into the sprite bank: they
+  replace the bank's own two tables, byte for byte the same size), its address is in a table.
+  - *Hot*: a sprite in a palette, one way round across, at one pixel alignment: the screen's bytes as they are
+    stored; a column is a byte column.  Kept at both alignments.
+  - *Cold*: the sheet's pixels at each alignment; a stored column is two byte columns: the first one's two pixels
+    (four bits: the index into a sixteen-entry colour table made for the palette) at the byte's even bit places,
+    the second's at its odd ones.  (A byte a byte column would be twice the bytes: 9,850 against 4,924, which the
+    bank has not got.)
+  - *Mirrored across*: hot images are **stored both ways** where the use pays for it (the two ways are chosen
+    separately by measured use: 13 of the 25 pairs are kept both ways); a reversing table would cost 256 bytes and
+    a second indexed read a byte.  Cold images take their **byte columns in reverse** from the alignment that puts
+    the pixels in pairs as the screen has them, through a colour table made with the two pixels changed over (the
+    table is per palette and way round, as before: a cache of sixteen).
+  - *Up-down*: nothing is stored twice: the **rows are taken in reverse** (the line loop's row index counts the
+    other way: one patched instruction, as the original patches its own).
+- **The line loop** (`do_the_plotting`, `q_span`) is new, and column-major where the original is row-major: the
+  ring's cells are 8 lines of one byte column, so a column's bytes are a cell at a time under one index, where a
+  row's are 8 bytes apart; the ring's wrap falls between cells; and the rows the ring holds differ by column (the
+  first departure, below).  A rectangle is drawn a cell row at a time down the ring, and in a cell row a column at
+  a time.  The inner loop (hot): `LDA image,X : BEQ next : EOR screen,Y : BMI next : STA screen,Y : DEX (or INX) :
+  DEY : BPL`: 28.8 cycles a byte drawn, 14.5 a byte of the image that is empty (measured; the screen is 1 MHz
+  memory).  Its three operands are patched once a cell row and stepped a column (the screen's by 8, the image's by
+  the rows).  Cold bytes go through `LDA sheet,X : (LSR A) : AND #&55 : BEQ next : ORA #table : STA (the operand
+  below) : LDA colour` into the same exclusive-or, test and store.  The test for the background's bytes is
+  Exile's own (after the exclusive-or); no object palette in the recording has a top bit in its bytes, so it is the
+  test of before.
+- **Teleporting objects are drawn** (they were not).  Exile's shrunk rectangle falls out of the rectangle clipping:
+  the byte columns that hold it are drawn whole, so the image is up to a pixel wider at each side than the
+  original's (the same bytes come off again at the unplot: the shrink is by the object's own timer).  The picture
+  check models it (`min/h/elkrun.mjs`, `shrink`); `TELEPORT = 0` in `sp/sp.6502` is the build without.
+
+**The state that moved.**  `plot.6502` can only name the game's zero page, main memory fixed in `pf/ipc.6502` and
+the sprite bank's own labels (anything else does not assemble), so the list is complete by construction:
+
+| | was | is |
+|---|---|---|
+| the views: `p_vl p_vh p_al p_ah p_ll p_lh` (4 bytes each), `p_sx`, `p_sy` | the game bank (`min/gfx.6502`) | main memory &2F30-&2F49 (`P_V*`, `pf/ipc.6502`): `gfx_view` writes them, the plotter reads them |
+| `sp_draw`'s eleven parameters (`SP_P`, &2F60) | main memory | gone (`sp_init`'s two bytes are left there) |
+| the count of images (the harness's) | the game bank (`gf_puts`) | the sprite bank (`q_puts`) |
+| `gf_bsy`, the line loop's patch bytes but `L1064`, `L1066` | the game bank | gone |
+| `sprite_offset_a_lookup`, `_b_lookup` (the sheet's places: 250 bytes) | the game bank | not assembled under `MIN` (the oracle has them) |
+
+What the game reads back of a plot (`skip_sprite_calculation_flags`, `this_sprite_width`) is zero page, as it was.
+
+**Thrown away.**  `sp_draw`, `sd_cols`, `sd_prep`, `sd_cl`, `du_go` / `uu_go` / `dc_go` / `dv_go`, `d_hop`,
+`hx_fill`, the column headers and spans and their page rule, the per-column set-up and its four tables (`e_top`,
+`e_len`, `e_pl`, `e_ph`), `gfx_blit` and its conversion, `gf_put`.  Kept: the particles and their slots, the
+keyboard's slot, `sp_field` and the view it publishes, `sp_init`, the thunks, the colour tables (`ct_get`); the
+playfield bank is untouched.  `sp_hx` is now a table `mksp.py` writes (each sprite's first hot pair: something has
+to find a sprite's image).  The image before: `sp/SP-spdraw.bin`.
+
+**Section 12's two departures are both kept.**  (1) An old image is unplotted from the whole of its old view's
+rows, cut to the rows the ring still holds for each column's class (`q_each`, `q_class`: the plotter's own, once an
+image's lines are not all inside the eighteen rows every class holds: 958 of 116,471 images), and an unchanged
+object whose two views are not the same rows and is cut by either is redrawn whole.  Rectangles do not make a
+simpler rule possible: it is the playfield's ring that holds twenty rows from a start that depends on the column,
+not the image data.  (2) The `CLC` before `plot_sprite_skip_calculations`.
+
+**The hot set, by measured use.**  The plotter's own log of a whole run (`PLOG=prefix node min/h/elkrun.mjs`;
+`sp/hotuse.py` -> `sp/hotuse.json`): 137,787 images, 6,866,707 bytes of rectangle (49.8 an image), 106 kinds of
+image (sprite, palette, way round).  `mksp.py` keeps the most plotted bytes a stored byte first: **38 images of
+25 pairs** (13 both ways round), 4,276 bytes, which were **94.3%** of the plotted bytes of that run; in the final
+build's own run hot images are 95.7% of the bytes plotted (cold 4.3%).  The old set (chosen on another game's
+recording) was 77% of the bytes of the measuring run with its first 24 pairs kept; 28 pairs were kept before.  The next image (20 bytes and a new pair's 10 of table) does not fit.
+
+**Cold code back in the bank** (`min/grind/refill.py`, from a whole-recording profile of the build):
+
+| | bytes | main-memory cycles a loop it was costing |
+|---|---|---|
+| `pq_push` (`min/part.6502`, now assembled in the bank) | 216 | 392 before, 254 now (per-context profile) |
+| `process_keys` and 38 blocks with it | 558 | 458 |
+| `bob_up_and_down` and 5 with it | 348 | 333 |
+| `something_motion_related` 56, `has_object_been_hit_by_rcd_beam` 35, `find_target_occasionally` 32, `get_object_centre` 29, `absorb_object` 23, `compare_wall_collision_angle_with_3962` 21, `handle_cannon` 19, `give_minimum_energy` 18, `get_object_gravity_flags` 9 | 242 | 203 |
+
+Cold is 9,216 bytes (10,580): what is left costs 933 cycles a loop in main memory, the warmest `speed_limit`
+(109 bytes, 54 cycles), `npc_fast_absorb` (170, 85).
+
+**Checks** (`build/min/stage/s13/`: `f1`, `f2` the two runs of the final build, `f3` a third; `run.sh`).
+- Soundness, all 115,570 loops of the keys: no stop, the processor never in &2F70-&7FFF, 0 stores into `low`'s or
+  the cold area's code from the banks, 166 jumps, 116,485 images.
+- Slots (elkx `lspan`, the whole run): slot 6 1,130 x412,049; slot 7 832 x293,877 by its unit and 832 x118,172 by
+  the keyboard; slot 8 1,194 x412,049; the long slot 6,656 x341,226; after a move 62 lengths.  Raster: every field
+  `pal 29/712 exit 158/8`, lock marker h 160 to 352, `lockr` 168 360.  The timed code was not touched (it is the
+  same bytes at the same addresses); `tcheck` 0 wrong.
+- `kbtest` 73 of 73; `pslot_t` 720 slots, 0 not of their length; `pstep_t` 2,000 steps and `pmake_t` 1,800, 0 wrong.
+- Picture (section 12's check, with teleporting objects' images now expected): 16,328 pictures, **44 wrong bytes**
+  in 44 of them (12 before), 0 gap bytes, 0 of 816 displayed frames with light outside the window.  They are three
+  stray single bytes (&28 at ring address &642D, counted at 7 checks; &14 at &5EA4, 2; &14 at &7039, 35: one pixel of
+  a particle each), each counted at every check while its place stays in view (`f3/full.log`).  **Traced** (an earlier build of this section, where one such
+  byte was counted 172 times: elkx's store watch on its address): the plotter had read the byte (`EOR screen,Y`),
+  the interrupt came, a particle's unit took its pixel off the same byte, and the plotter's `STA` put it back: the
+  read-modify-write race of sprites and particles that "no holds" accepts (section 12 supposed it; now seen).
+  With every byte of 3,000 loops checked at every loop (`PIC=1`): 2,235 pictures, 0 wrong.
+- Determinism: two runs of the final build: traces identical at every loop (128,629,410 bytes), the plotter's logs
+  identical.
+- The oracle's four images are byte for byte what they were (`min/grind/oracle.md5`).  (Its build was found broken
+  as section 12 left it: `min/streams.py` did not know `SP_GEN` and `KB_BUF`; `pf/ipc.6502` is now among its glue
+  files.)  `sh min/strict/gate.sh`: 3,000 loops identical, 4.28 fields a loop; the strict build now has its own
+  `layout.6502`, `cold.txt`, `part.6502`, `build.sh` in `min/strict/` (this section changed the live ones).
+- Frames (`build/min/stage/s13/frames/`; the moments found from the plotter's log by its clipped rectangles: 645
+  images cut at the left, 41 at the right, 5,496 at the top, 502 at the bottom).  Seen: the player cut cleanly by the
+  window's top edge (`ptop-z.png`, loop 18,317: 14 of 17 rows) and by its bottom edge (`pbottom-z.png`, loop 8,977),
+  nothing outside the window; a 13-pixel sprite (&56) cut by the left edge over sixteen fields (`sleft-tile.png`,
+  loop 1,486: 5 of 7 columns); the player mirrored up-down, whole (`pright-z.png`, `updown-z.png`) and across.
+  Not seen clearly: a cut at the right edge (at the moments looked at the window had moved on by the frame taken;
+  the ring check above is what covers it).  Two of sixteen consecutive fields show the player half drawn: the
+  plot is in the foreground while the window is displayed, as it has been since section 9.  Video: `build/video/min-frame-5min-rect.mp4` (15,000 fields, 4,113 loops; 3,900 before).
+
+**Particles' service** (whole recording, section 12 -> now): requests 74,295 -> 70,221, dropped 96 -> 143; loops with
+no pass of their own 2.7% -> 3.8% (another game; and more loops a second leave each loop fewer units).
+
+**Speed.**  Foreground cycles (2 MHz) a loop by context (`min/grind/prof-cmp.mjs`, `ctxsum.py`):
+
+| | first 3,000 loops: before | after | whole recording: before | after |
+|---|---|---|---|---|
+| game logic (with `plot_object`'s own code) | 31,719 | 31,500 | 29,096 | 30,802 |
+| `plot_sprite`'s set-up (calls a loop) | 3,928 (6.29; with `gfx_blit`'s sums) | 3,918 (6.30; with the thunk) | 3,345 (6.01) | 3,579 (6.30) |
+| the line loop (`sp_draw`; now `do_the_plotting`) | 7,089 | 4,708 | 4,625 | 2,909 |
+| ... images a loop | 1.36 | 1.43 (teleports drawn) | 1.00 | 1.01 |
+| ... **cycles an image** | **5,212** | **3,293** | **4,629** | **2,886** |
+| `determine_background` | 2,446 + 401 | 2,431 + 401 | 2,609 + 467 | 2,715 + 464 |
+| jumps (`pf_init`) | 1,727 | 1,723 | 1,370 | 1,212 |
+| `pq_push` | 377 | 249 | 413 | 254 |
+| strip, redraw, scroll, `gfx_sync`, keyboard, `pq_tick` | 1,568 | 1,564 | 1,623 | 1,646 |
+| **total** | **49,253** | **46,493** | **43,548** | **43,580** |
+| foreground cycles a field | 12,362 | 12,361 | 12,196 | 12,120 |
+| **fields a loop** | **3.98** | **3.76** | **3.57** | **3.60** |
+
+- The first 3,000 loops are nearly the same game in both builds and are the fair comparison: 5.6% fewer foreground
+  cycles a loop, 3.98 -> 3.76 fields a loop.  Over the whole recording the two builds play different games (the
+  state depends on where in a loop the window steps: section 12): this build's game has 5% more objects worked
+  out a loop (`plot_sprite` 6.30 calls against 6.01, `determine_background` 12.72 against 11.70) and its logic costs
+  1,700 cycles a loop more, which is what the plotter saved; fields a loop over the whole recording moved between
+  3.60 and 3.75 across this section's four builds for that reason alone, and say nothing about the plotter.
+- Where an image's 2,886 cycles go (whole recording, per image): the set-up from Exile's rectangle to the first
+  cell 780; cell rows (2.3 an image) 360; column steps 290; the bytes 1,240 (54 bytes of rectangle an image: 30 of
+  them drawn at about 29 cycles, 24 empty at about 14.5); the loop round the two images and the image's finding 220.
+- `plot_sprite`'s own set-up is no cheaper (568 cycles a call, 557 before): it is the original's code on zero page;
+  every call now crosses the thunk (about 50 cycles), and the views are main memory (1 MHz) where they were the
+  bank's.  5.4 of the 6.3 calls a loop draw nothing.
+
+**Sizes.**
+
+| | before | now |
+|---|---|---|
+| sprite bank: images | 8,877 (28 hot pairs 3,839; sheet 5,038) | 9,200 (38 hot images of 25 pairs 4,276; sheet 4,924) |
+| ... sprites' tables | 1,155 (and `sp_hx` made at start-up) | 1,126 |
+| ... the plotter | 1,710 (`sp_draw` and all under it, `ct_get`) | 1,965 (Exile's set-up, tests and loop 458; the line loop's set-up 562; columns, cells and the inner loop 625; finding the image 160; `ct_get` 160) |
+| ... free | 546, and 2 in the timed code | 0 after the code, 41 in the first page, 52 in the variables' gaps, 2 in the timed code |
+| game bank free | 417 | 53 (1,417 after the plotter and the sheet's two tables went; `pq_push` 216 and 1,148 of cold code came in) |
+| `cold` (main memory) | &0500-&2E54, 10,580 | &0500-&2900, 9,216 |
+| `low` | 254 | 254 |
+| playfield bank | untouched | untouched |
+
+**Not done, or uncertain.**
+- The line loop is not the original's row by row: it keeps Exile's rectangle and its counts but goes down columns
+  (above, and why).  If the row-major form is wanted it costs about 6 cycles a byte more and the ring's wrap inside
+  a row.
+- The hot loop uses X for the image and Y for the screen in both directions; upright images could share Y (2
+  cycles a byte less) for a second copy of the loop.  The set-up (780 cycles an image) recomputes the window's
+  constants for each of the two images of a plot; about 100 an image could come out.  Neither was done.
+- Stray bytes: the race is there by design (no holds); 44 counted here, 12 in section 12, 172 in one intermediate
+  build (one byte, long in view): the count is chance and how long a place stays on the screen.
+- A double reversal of the window between an object's plot and its next (section 12) is as it was.
+- The whole-recording fields a loop is not lower (3.60 against 3.57): explained above by the games differing, not
+  measured apart from that.
+- `min/grind/place.py`, `analyse.py`'s model and `mkprofile.py` still describe the gateway build and were not
+  brought up to date; `refill.py` is what placed the cold code.
+- While this was being done a tool left in the scratch directory by an earlier session (a bisection of the cold
+  list) was run by accident; it rewrote `min/cold.txt` and `build/min/prof/cold.groups.json` and rebuilt
+  `build/min/e`.  `min/cold.txt` was put back from the snapshot taken at the start (`build/min/stage/pre13/src.tar`)
+  before anything was measured; `build/min/prof/cold.groups.json` (an artefact of the old cold-picking work) is as
+  that tool left it.
+- Real hardware.
+
+## 14. The fixed-length study's items, built (2026-11-22)
+
+The study (`docs/fixed-length-study.md`) offered its items 1 to 4; the user: "do it all please".  Built: the
+off-screen reject, the square memo (with the wall data), the views once a view, the key decode in the keyboard's
+slot, and the pieces the study thought dead.  Emulated Electron only; nothing committed.  Every figure is measured
+unless it says estimate.
+
+**The result.**  Foreground cycles (2 MHz) a loop and fields a loop:
+
+| | before (section 13) | now |
+|---|---|---|
+| first 3,000 loops | 46,493, 3.76 | **41,991, 3.40** (9.7% fewer cycles) |
+| whole recording (115,570 loops) | 43,580, 3.60 | **36,112, 2.98** (a different game: below) |
+| the same game played by both (the timing-neutral run, below): bus cycles a loop, whole recording | 33,394 | 29,268 (12.4% fewer) |
+
+The whole recording's 17% is not all the code's: in real time the two builds play different games from the same
+keys (section 12), and this build's has 3.7 plots a loop rejected against 2.8 in the first 3,000 loops.  The
+third line is the like-for-like figure (it counts bus cycles, not time: a main-memory cycle is one, as a bank's is).
+
+**Each item**, first 3,000 loops in real time, each stage against the one before
+(`build/min/stage/s14/prof/*/ctx.json`; the stages' trees and builds are `build/min/stage/s14/v/*`):
+
+| stage | cycles a loop | fields a loop | saved | the study's estimate | the same game, whole recording: bus cycles a loop |
+|---|---|---|---|---|---|
+| before (section 13) | 46,493 | 3.761 | | | |
+| the base: `sprite_height_lookup`'s tail kept (below; three cold groups pushed out to make its room) | 46,608 | 3.771 | -115 | | 33,394 |
+| + the dead pieces (item 5) | 45,497 | 3.681 | 1,111 | about 900 | 32,419 (974) |
+| + the off-screen reject (item 1) | 43,820 | 3.546 | 1,677 | 2,200 | 30,854 (1,565) |
+| + the views once a view (item 3) | 43,255 | 3.498 | 565 | 500-700 | 30,559 (295) |
+| + the square memo (item 2) | 42,589 | 3.445 | 666 | 1,000-2,000 with the next | 29,846 (713) |
+| + the wall data kept with it (item 2) | 42,432 | 3.432 | 157 | | 29,705 (141) |
+| + the keys by column (item 4) | 41,991 | 3.397 | 441 | 350 | 29,268 (437) |
+
+By context, first 3,000 loops, before -> now: game logic 31,500 -> 30,412; `plot_sprite` through its thunk 3,918
+(6.30 calls a loop) -> 2,733 (3.51); the line loop 4,708 -> 4,710; `determine_background` 2,431 + 401 -> 1,267 + 314
+(11.39 calls a loop -> 5.40: the wall data's hits do not call it); the strip 488 -> 7; `kb_back` 416 -> none; the
+scroll's sums 67 -> 13; jumps 1,722 -> 1,721.
+
+### How "nothing the game does has changed" was shown
+
+**It cannot be shown in real time.**  The game's state depends on where in a loop the window steps (section 12),
+so any change in how long code takes changes the game: a copy of the section 13 build with twelve `NOP`s in it
+(seven before `gfx_view`, five at `p_found`) leaves that build's own trace at loop 1,233.
+
+**The timing-neutral run** (`min/h/mkelkx-tn.sh` -> `build/min/tn/elkx`; `TN="SEED P" ELKX=build/min/tn/elkx node
+min/h/elkrun.mjs`; `min/h/tracecmp.mjs` compares two traces).  A private emulator (a patched copy of Clock Signal's
+Electron in `build/min/tn/`; `~/elkgame` is only read) in which the foreground takes no time: a bus cycle made with
+the processor's I flag clear does not advance the video.  Time passes only in the interrupt (and the game's own
+`SEI` stretches: the start, a view jump) and in a *stall*: at a fetch of `gfx_sync` (always), `p_found` or `L1DFA`
+(each object's turn and its plot: 30 in 256, by the emulator's own pseudo-random sequence) the processor is held
+at that instruction for exactly one field.  So where the fields fall in a loop is a function of the sequence of
+those fetches alone: two builds whose logic is the same see the same views at the same points and must leave the
+same state at every loop, however long their code takes.  The run is still a real one: every field is locked
+(`pal 29/712 exit 158/8`), the window seeks, views change between an object's turn and its plot and between plots
+(about three fields a loop).  Validation: the twelve-`NOP` build is identical to its base at all 115,570 loops in
+this run; two seeds give two different games (they part at loop 120).
+
+**What the first comparison found: the game depended on where its code was.**  With the neutral run the stages
+still parted, all at loop 11,490, each with a different value.  Traced (instruction traces of two builds, diffed):
+`get_angle_between_objects` is given "object 16" (X = &10), whose sprite is the byte after the sixteen slots'
+(&7E), and reads `sprite_height_lookup + &7E`: past the table's end.  In the original that is
+`sprite_offset_a_lookup + 1`; section 13 took the two sheet tables out of this build (only the plotter reads them
+by name), so the read fell on whatever came next, and the game's state followed the bank's layout.  **Fixed**:
+`sprite_offset_a_lookup` and the first six bytes of `sprite_offset_b_lookup` are assembled again under `MIN` (131
+bytes: an index up to &FF reads what the original reads).  This changes the game from loop 11,490 of the
+recording, and is why the comparisons below are against a *base* (the section 13 source with this alone), not
+against the section 13 build itself.  The earlier port had met the same kind of thing (`port_orig_3962_code`).
+
+**The comparisons** (zero page &00-&DF less the harness's exempt plotter scratch, and the state block, at every
+`process_keys`; seed 1; all 115,570 loops; traces in `build/min/stage/s14/t/`):
+
+| build against the base | bytes left out besides the harness's | result |
+|---|---|---|
+| twelve `NOP`s | none | identical at every loop |
+| + item 5 | &93 &94 &B0-&B3 (the removed code's own outputs), &71 &72 (below) | identical at every loop |
+| + item 1 | the same | identical at every loop |
+| + item 3 | the same | identical at every loop |
+| + item 2 (the memo) | and &0F &10 &A4 &A5 | identical at every loop |
+| + item 2 (the wall data) | the same | identical at every loop |
+| + item 4, the final build | the same; &31 compared in bit 7 only | identical at every loop; and again with seed 2 |
+
+The bytes left out, and why each is dead:
+- &B0 &B1 `screen_offset`, &B2 `screen_start_square_x_low_copy`, &B3 `some_screen_address_offset`, &93 &94
+  `screen_address_two`: written only by the code item 5 removed, read only by it and by `plot_pixel` (which nothing
+  calls in either build: `DEFERRED` = 0);
+- &71 &72 `this_object_flipping_flags` and its old: the strip's loop left a square's there; every reader is after
+  the store of an object's turn, which writes both;
+- &0F &10 `f3_xy`, `f2_xy`, &A4 &A5 `map_address`: written and read only inside `calculate_background`;
+- &31 `player_crawling`: the original ORs the whole history byte of Ctrl into it and only ever tests bit 7; a
+  history by column has two bits of it.
+
+### 1. The off-screen reject (`plot_object`, `min/exile.6502`)
+
+**What was traced first** (the readers of everything a plot leaves, by name in the game's source; the plotter is
+in the sprite bank and can name only its own list):
+- the skip flags: read by `plot_object` alone, as "(flags AND 5) is not 0" (the on-screen flag), and kept for its
+  short cut; the next turn's store writes them afresh;
+- `this_sprite_width`: `find_wall_underneath_y` reads the last plot's;
+- the on-screen flag (`object_stack_flags` bit 0): nothing but a plot ever clears it (creation and the start set it),
+  so the plot after an off-screen plot has its old image skipped (the skip flags' bits 7 and 5) and `gfx_view`
+  does not read the slot's kept view: after an off-screen plot the slot's view is never read;
+- `sprite_and`: read only by the original's line loop: dead here;
+- the plotter's other zero page (heights, places, flips): written before read in every plot, read by nothing else.
+
+**The reject.**  An object whose old image is not to be worked out (skip flags &A0) and that is not teleporting
+leaves exactly: skip flags &0A + 4 (off down the screen) + 1 (off across); `this_sprite_width` the sprite's own
+(the plotter clips it only when an edge of the view cuts the image across); the on-screen flag set.  That is known
+without the plot when, on each axis, the object's square is either clear of the view whatever the low bytes are
+(dx = x - view x in 8..&FE, dy in 6..&FE: the plotter's own eight-bit differences, wrap and all) or inside it clear
+of both edges (dx in 1..4, dy in 1..2), and it is clear on one axis at least.  **Narrowed there**: a square
+nearer an edge (dx in &FF, 0, 5, 6, 7; dy in &FF, 0, 3, 4, 5) has the full plot, because whether an edge cuts the
+image, and so the exact flags and width, is the plot's own sum.  Skip flags &F0 (neither image wanted) need no view:
+the plotter only rotates them to &0F.  The slot is left with no old view (`s_vf` = 1) and its short cut off.
+**No view box is published**: the view the sprite bank already gives is enough; the sprite bank did not change
+for this.
+- 2.8 plots a loop are rejected in the first 3,000 loops (calls of the plotter 6.30 -> 3.51), 3.7 over the whole
+  recording (6.30 -> 2.60).
+- 1,677 cycles a loop against the study's 2,200: 600 a rejected plot, not 750.  What a rejected plot no longer
+  spends: 425 in the plotter and its thunk (an off-screen plot takes the plotter's short ways: less than the 620 of
+  an average call) and 240 in `gfx_view` and `gfx_keep`; what it spends instead: the reject, about 120 cycles
+  (estimate, by count), and the test costs a plot that is not rejected 10 (its old image was on the screen: one
+  compare) to about 70.  120 bytes.
+
+### 3. The views once a view (`gfx_view`, `gfx_keep`, `min/gfx.6502`)
+
+The new view's eight bytes and four zeros are written when `SP_GEN` is not the count they were made at
+(`gv_fresh`: 0.62 times a loop, against 3.5 plots); the old image's twelve, when they are the same view whole, once
+until something else is written there; `P_SX`, `P_SY` are cleared only after they have been written; `gfx_keep`
+stores nothing when the slot already holds the view (63% of the time).  The view is also kept in the bank for
+`gfx_keep` and the reject (2 MHz reads).  565 cycles a loop (estimate 500-700).  74 bytes.
+
+### 2. The square memo (`determine_background`, `get_wall_start_*`; tables `min/memo.6502`)
+
+**Purity, by call site.**  `calculate_background` (to `dbg_post`) reads `square_x`, `square_y`,
+`background_lookup` and `map_data`, and nothing writes either table (every store in the source was looked at: the
+only indirect access through `map_address` is its own read).  Everything else is in `dbg_post`: a result below
+&10 searches the hash table (which it writes while it searches) and may run a handler that creates objects, by
+`background_processing_flag`.  So the memo keeps only `calculate_background`'s result, and **every call site uses
+it** (the walls; `process_events`' random square; `redraw_screen`'s strip, flags &40 and &80; the explosion's
+squares): `dbg_post` runs every time, for every square.  **Nothing has to be invalidated**: doors, switches and
+the rest are background objects, and their state is read in `dbg_post`, not in the part that is kept.
+- A hit must leave what `calculate_background` leaves that is read afterwards: `square_is_mapped_data`
+  (`process_events` reads it for the stars) and `zp_various_9d` (kept, to be exact: no reader was found);
+  `new_object_data_pointer` 0.  X and Y at `dbg_post` are not the same as before: no caller reads them (each was
+  looked at).
+- **The wall data** (`get_wall_start_*`): for a plain square (the result's low six bits &10 or more) the three
+  bytes it derives are a function of the result by tables nothing writes; they are kept with the square, with the
+  carry it leaves, and a hit skips `determine_background` altogether, leaving its by-products.  A background
+  object's square always goes the long way.
+- 128 places, by (y * 16 EOR x) AND 127, the square's own x and y the tag: 77% of `determine_background`'s calls
+  hit, and 75% of the walls' (6.0 a loop).
+- **Where**: the code in the bank (74 + 133 bytes); the tables in main memory after the cold area (&2A00-&2E7F:
+  nine of 128 bytes, in the loaded image: they start with no square in them and need no code to clear them).  The
+  arithmetic: a hit reads 3 to 12 table bytes, each about a cycle and a half dearer at 1 MHz: 5 to 18 cycles of a
+  hit that saves 60 to 90; the bank had 53 bytes.
+- 666 + 157 cycles a loop against 1,000-2,000: a hit is about 75 cycles, not 60, and the wall data's saves about 60
+  a hit, not 100-150 (it has `determine_background`'s by-products to leave and its own probe; a miss pays the
+  probe twice).  The wall data is the weakest thing built here: 133 bytes for 157 cycles.
+
+### 4. The keys by column (`process_keys`; `lw_kbd`, `min/low.6502`; `min/h/keys.mjs`)
+
+- **The slot** (7, when asked): `lw_kbd` copies each column it last read to `KB_PREV` (&2F20) and reads the
+  matrix into `KB_BUF`: 224 cycles more, of the 484 the keyboard's way had spare (`KP_S7K` 484 -> 260); the slot is
+  832 cycles on both ways.  It is main-memory code (the keyboard paged hides every bank): `low` is 84 bytes longer
+  (&0400-&0551; the cold area starts at &0560).  The sprite bank's image differs in the pad alone.
+- **The game**: no scan, no decode, no `keys_pressed`.  `process_keys` tests each key's bit in its column (down)
+  and in `KB_PREV`'s (held), in the original's order, 37 to 0, with the original's `pk_down`.  First it sorts the
+  loop from the columns' ORs: no key (straight out), only keys that share the movement keys' bits (eight tests), or
+  all 37.  It asks for the next read at its end.  If the request is still there at the next `process_keys` (no slot
+  7 since: a loop shorter than a field) it takes it back with `LSR KB_REQ` (one instruction: the slot cannot answer
+  afterwards) and makes the copy itself.  The other readers (Shift for `f9_pressed` and `change_to_weapon`, Ctrl for
+  crawling, the booster) test their column's bit.  **The fire key keeps a history byte of its own** (`kb_fire`),
+  shifted at the end of `process_keys` as the original's scan shifted it: the game's auto-fire shifts it too
+  (`LSR`), and its timing is the original's.
+- **When a key is seen**: a loop sooner.  Before, a key held from one `process_keys` was acted on at the second
+  after it (42 of 54 tests) or the third (12): the read was asked for at the loop's top and usually came after
+  that loop's scan.  Now it is acted on at the next (82 of 85 key tests) or the one after (3: the fire key).
+- **Checks**: `kbtest` (rewritten for this build: what the game takes as down is which keys' functions
+  `process_keys` calls; each key must be newly pressed in the first loop it is down in and held after; the
+  functions themselves are not run) 73 of 73; `pslot_t` has the keyboard's way (60 slots with any columns and any
+  keys held: 832 cycles, `KB_PREV` the columns as they were, `KB_BUF` the matrix, the request cleared: 0 wrong); the
+  whole recording's slots and raster below.  The recorded run gives the keys as the columns the slot would leave
+  (`KB_BUF` from each key's "down", `KB_PREV` from "down at the loop before", the fire key's byte), and clears the
+  columns at `pk_exit`, where the build before scanned a matrix with no key held: with that the recorded run is
+  state-identical before and after (table above).
+- **Found on the way: pause never ended.**  The wait in `pause` scanned the columns again and again but never
+  asked the slot for a new read: COPY paused the game for good.  Now it asks and waits for the read
+  (`p_kb_read`): COPY pauses, COPY again resumes (`build/min/stage/s14/pausetest.mjs`: the build before: 0 loops
+  after the second press; this one: 82 in 200 fields).
+- 441 cycles a loop (estimate 350): `kb_back`'s 416 and what the three-way sort saves, less the dearer tests (a
+  key is down in 52% of the first 3,000 loops).
+
+### 5. What was dead, and went (all under `IF MIN`)
+
+| piece | why dead | cycles a loop |
+|---|---|---|
+| `plot_background_strip_from_cache`'s loop, and with it `setup_background_sprite_values` (208 bytes), `change_display_mode`, `plot_background_square`'s body | the entering squares' handlers are run by `redraw_screen`'s `determine_background`; the loop only set up a plot that draws nothing here | 482 |
+| `refocus_on_player`: the eight-step division for the view's screen address (`screen_offset`, `some_screen_address_offset`), the old image's offsets (`plot_sprite_screen_location_offsets`, `_address_offsets`, `screen_offset_x_old`), the waterline's raster position (`water_level_interrupt`, `_on_screen`) with its `SEI` | read only by the original's plotter, the CRTC code and the BBC's interrupt | 536 with the last row's (game logic 31,624 -> 31,088) |
+| `set_screen_start_address`'s sums; `redraw_screen`'s leaving-edge address and size | their stores to the CRTC and the screen were already out | 53 + 22 |
+| `plot_object`'s two stores to `sprite_and` | read only by the original's line loop | in the 536; about 60 of it (estimate: ten cycles a full plot) |
+
+Kept in `refocus_on_player`: the scroll's velocities, the view's corner for `is_object_offscreen`, the water level
+for the view's column, and Y for `redraw_screen` (its strip's length depends on it when nothing scrolls: the
+original's quirk).  **Not dead after all**: nothing the study listed.  The foreground now has **no `SEI`** but the
+start's and a jump's.  622 bytes came back to the bank.
+
+### 6. The rest of the study's section 7
+
+Not built: `gfx_sync`'s target worked out only when the screen position changes is about 140 cycles a loop
+(estimate), under the 200 asked for; the walls beside a background object repeat because the square's handler runs
+each time, and are not cacheable.
+
+### Checks on the final build
+
+- **The whole recording** (two runs, `build/min/stage/s14/f1`, `f2`): 115,570 loops, no stop, the processor never
+  in &2F70-&7FFF, 0 stores into `low`'s code from the banks, 164 jumps, 105,103 images; **2.98 fields a loop**.
+  The two runs' traces are identical at every loop (128,629,410 bytes).
+- **Picture**: 16,803 pictures, **0 wrong bytes** (44 before), 0 gap bytes, 0 of 840 displayed frames with light
+  outside the window.  The 44 were three stray bytes of the sprite-and-particle race (section 13), each counted
+  while it stayed in view; the race is still there (no holds) and this game did not meet it at a check: chance,
+  not a fix.
+- **Raster**: every field `pal 29/712 exit 158/8`, lock marker h 160 to 352, `lockr` 168 360.  **Slots**: slot 6
+  1,130 x340,908; slot 7 832 x225,482 by its unit and 832 x115,426 by the keyboard; slot 8 1,194 x340,908; the long
+  slot 6,656 x276,862; after a move 62 lengths, each 250 + 12 X.  `sp/tcheck.py` 0 wrong.
+- `kbtest` 73 of 73; `pslot_t` 780 slots (720 and the keyboard's 60), 0 wrong; `pstep_t` 2,000 steps, `pmake_t`
+  1,800, 0 wrong.  Particles' service (whole recording): 75,169 requests, 294 dropped; 4.9% of loops with no pass
+  of their own (3.8%: more loops a second).
+- The oracle's four images are byte for byte what they were; `sh min/strict/gate.sh`: 3,000 loops identical, 4.28
+  fields a loop.
+- `sp/SP.bin` is the new image (the one before: `sp/SP-pre-study.bin`); video `build/video/min-frame-5min-study.mp4`
+  (15,000 fields, 4,568 loops; 4,113 before).
+
+### Files and tools
+
+- Source: `min/exile.6502` (all under `IF MIN`), `min/gfx.6502`, `min/low.6502`, `min/layout.6502`, `min/memo.6502`
+  (new: the memo's tables), `pf/ipc.6502` (`KB_PREV`; the playfield bank is not rebuilt), `sp/costs.6502` (`KP_S7K`).
+- `min/h/mkelkx-tn.sh` (the timing-neutral emulator), `TN=` in `min/h/elkrun.mjs`, `min/h/tracecmp.mjs` (two traces
+  compared; `EXTRA`, `BITS` for the bytes left out); `min/h/keys.mjs` (the recorded keys given to either kind of
+  build; every harness that injects keys uses it); `min/h/mkelkx.sh` has `pokeat` (bytes written at a fetch);
+  `min/h/kbtest.mjs` and `min/h/pslot_t.mjs` as above.
+- `build/min/stage/s14/`: `pre/` (the sources and images as they were: `src.tar`, `e/`), `v/*` (each stage's own
+  tree and build: `b0` the base, `nops`, `i5a`, `i1`, `i3`, `i2a`, `i2b`, `fin`), `t/` (the neutral runs' traces
+  and logs), `prof/` (the profiles), `f1`, `f2` (the final build's whole recording), `f3` (its counts), and the
+  scripts that made them (`mk.sh`, `tn.sh`, `p3k.sh`, `run.sh`, `orc.sh`, `pausetest.mjs`).
+
+### Sizes
+
+| | before | now |
+|---|---|---|
+| game bank free | 53 | 46 (622 back from the dead pieces; the reject 120, the views 74, the memo 207, the table's tail 131, the keys 97 more than `kb_back` and the old `process_keys` were) |
+| `low` | 254 bytes, &0400-&04FD | 338, &0400-&0551 (`lw_kbd`'s copy) |
+| `cold` (main memory) | &0500-&2900, 9,216 bytes | &0560-&2972, 9,234 bytes; the memo's tables &2A00-&2E7F (1,152); `KB_PREV` &2F20-&2F2D |
+| sprite bank | 0 free after the code, 2 in the timed code | 0, and 3 (one pad is shorter) |
+| playfield bank | untouched | untouched |
+
+### Not done, or uncertain
+
+- **The comparisons are of the timing-neutral run**, not of real time, where no two builds play the same game;
+  in it the fields fall only at the three marked places (never inside a plot or a handler), and the play is that
+  run's own (2.95 fields a loop by its sequence).  What it proves is that the logic is the same; that the real-time
+  build is sound is the whole-recording run's and the picture check's to say.
+- The base is not the section 13 build: it has the `sprite_height_lookup` fix, which changes that build's game
+  from loop 11,490.  Other reads past a table's end that depend on the layout may exist where this recording's
+  game does not go; the twelve-`NOP` comparison says there is none on its path.
+- The reject's exactness rests on the range argument above and on the comparison; a self-checking build (both
+  ways worked out at every plot and compared) was not made.
+- The wall data's 157 cycles for 133 bytes is poor value; it is in because it was asked for and is exact.
+- The busy stretch (loops 101,000-104,000 of the study) was not measured again: the build plays another game.
+- `kbtest` does not run the key functions; pause was tried once by hand-written test, the other keys' functions
+  in real time not at all (the recorded run exercises them with injected keys).
+- `min/grind/analyse.py`, `place.py`, `mkprofile.py` were not brought up to date (as section 13 left them).
+- Real hardware: everything is the emulator's; `KP_S7K` assumes its model of the 1 MHz clock.
+
+## 15. Four lines a field when only vertical; the pan window (2026-11-22)
+
+The user: "let's update the game to support double-rate vertical scrolling if there's no horizontal scrolling to do
+(so run both interrupt mode and "diagonal"-style notch workloads); and check that your maximum pan window is correct
+for the screen size - I keep seeing the player off the screen even when things are stationary".  Built, run over the
+whole recording, nothing committed.  Emulated Electron only.  Every figure is measured unless it says estimate.
+Run directories: the session's scratch (`base/`, `new/`, `fin/`, `cam/`, `soak/`), summarised here.
+
+### Job 1: two vertical steps in a field
+
+**What was built** (pf/pf.6502's tail; docs/playfield.md, "Two vertical steps in a field", has the detail).  The
+diagonal's machinery as it is: the tail's own call of `vj_do` after the window, recorded in `pf_tv` and `pf_done`,
+the wanted rectangle moved by `pt_bnd`.  The tail now makes a vertical step itself when one is wanted (and the grid
+has its squares) and either a column step is wanted too (the diagonal, as before) or more than this one vertical
+step is wanted; it then works out the moves again from the window's new place, and the next slot makes the column
+step, or the second vertical step (the slot's own, "interrupt mode"), or nothing.  So with no column to move the
+window goes four lines a field, two in the tail after this window and two in the next slot before the next.  The
+last step of an approach (two lines left) stays the slot's, which costs the game nothing.  pf_frame's result has a
+new bit 4: the vertical move made twice.
+
+**Where the cycles come from: the game's time.**  The tail's vertical step is about 6,400 cycles with stretching (84
+fewer a blank cell), as a diagonal's is; a second vertical step does not fit the fixed slot (a vertical step is
+about 6,015 cycles of the 6,760 there).  Nothing at interrupt time changed: the slot, its paths, its hand-over to
+the sprite bank and the three slots above the window are the same bytes at the same addresses (the image differs
+only from the tail, &B09D, on, and in four untimed operands below it), so their lengths and the raster lock are
+unchanged by construction; measured again all the same.  The column step's share of a field (its slot work, and
+the tail's 400-cycle copy of the hidden rows) is not spent when there is no column step, so the tail's worst case
+in such a field is below a diagonal's (the bare 6502's count: 10,039 cycles at most in `pf/sim.py 20000 7`).
+
+**Where the bytes came from** (the playfield bank had 1 free; the new choice is 21 bytes longer): `pf_fill`'s
+square worked out by one indexed add (`square_x`, `square_y` adjacent; the strip's kind renumbered) 15; the tail's
+dead `CMP #12` test (the request is the tail's own sums: both bits of an axis are never set) 4, and two dead
+`CMP #3` tests that went with the old choice; a reload of `pf_y` in `pf_init` 3.  Free now: 2 at the top, 21 in
+pieces of 1 to 7.  Nothing went to the sprite bank: the playfield bank is still self-contained.
+
+**The sprite bank** learns of a four-line move from sp_field's X (the next slot's move) and Y (the tail's step), as it
+learnt of a diagonal: `m_dy[X] + m_dy[Y]` = 4 or -4.  `sf_step` (its window copy, `w_pa`, the clip) and `sf_pub` (the
+view at &2F7A for the plotter; the half row changes by one at most in eight lines) are arithmetic on any small move
+and needed nothing.  `kp_forget` (the particles' kept pixels in the cells a step takes) said "there is never more
+[than two lines] in a field" and was rewritten (sp/partf.6502): as one byte, a cell's key 8 x half row + class is
+(line >> 1) & 255, and consecutive steps' keys are consecutive, so a four-line step forgets keys K and K + 1.  It is
+14 bytes shorter; checked on py65 against the old routine called twice for each four-line step (3,000 random
+cases of 1 to 32 particles about the window: 0 differences).  The hot set is unchanged (38 images; `mksp` 0 spare as
+before); `tcheck` 0 wrong.  `pf_target`, the thunks, the game's `lw_tail` (it ORs `PF_DONE`, which still has the
+move's bit) needed nothing.
+
+**Checks of the playfield bank** (the new `pf/PF.bin`, md5 b06ea9c6e0828313b9f4c47e94d68413; before:
+`pf/PF-2lines.bin`): `pf/sim.py` (its targets now 1, 2, 3 or 32 steps ahead; NEAR=1 for the old one step), 20,000
+fields each of the walk, NEAR=1, vertical only (KMASK=12) and the map's corner: 0 wrong; slot 6,760 cycles still,
+6,506 a column step, 6,274-6,279 a vertical step, as before; 4,065 (walk) and 4,822 (vertical only) fields with two
+vertical steps.  `pf/memcheck.py 3000` (now driven by targets: it had been writing `pf_req`, which the tail works
+out itself, so its walk never moved): only the stack, and the ULA at start-up.  `harness/pftb.mjs`, twelve runs of
+20,000 fields (walk, the eight held moves and none, the corner, FPGA): 0 ring errors, 0 wrong pictures of 3,999 in
+every run, every field `pal 29/712 exit 158/8`, lock marker h 200-344 (as before); held down or up 19,997 fields of
+20,000 with two steps.  The demo's foreground count held down 219.4 a field (596 before), up 212.1 (599): the cost.
+
+**The game** (`sh min/build.sh` with the new PF.bin and SP.bin; the camera of before, so that the window's lag can be
+compared on the same play):
+
+| whole recording, 115,570 loops | before | Job 1 |
+|---|---|---|
+| window at its target at process_keys | 72.7% | 73.7% |
+| behind, lines: mean / most | 5.79 / 400 | 0.69 / 74 |
+| behind, columns: mean / most | 0.26 / 16 | 0.29 / 17 |
+| loops more than 32 lines behind | 4,548 | 71 |
+| fields a loop | 2.98 | 3.03 |
+| first 3,000 loops (the same game in both): fields a loop; lines behind at most | 3.40; 44 | 3.45; 16 |
+
+Gate results of the Job 1 build: no stop, the processor never in &2F70-&7FFF, 0 stores into `low`'s or the cold
+area's code; every locked field `pal 29/712 exit 158/8` (the unlocked ones are the 164 jumps' restarts, as before),
+`lockr` 168-360 as before; slots 1,130 / 832 (both ways) / 1,194 / 6,656 cycles, each one length; two runs' traces
+identical (128,629,410 bytes).  Picture: 17,026 checked, **15 wrong bytes**: one byte, &14 at &7CFB, counted at 15
+consecutive checks while its place stayed in view (loops 64,160-64,230).  Traced with elkx's store watch (the run
+is deterministic): the only stores to it are the plotter's (`q_st`) and the particles' make and step (`km_w`,
+`st_w1`, `st_w2`), with the window still; no playfield store and no step: the sprite-and-particle race of section 13
+("no holds"), which this game happened to meet; not the four-line steps.
+
+### Job 2: the pan window
+
+**What caused the player to be off the screen: the pan.**  A per-loop record of the player against the window as it
+is and as targeted (`PVIS=file node min/h/elkrun.mjs`; `min/h/pvis.py` sums it), on the build before:
+
+- the player's sprite (5 to 13 pixels by 9 to 22 lines) was wholly on the window in **36.1%** of the recording's
+  loops, partly in 14.7%, not at all in **49.2%**; with the player still (velocity 0, 0) it was wholly on it in 357
+  of 929 loops;
+- of the loops it was not wholly on, the target view itself had it off in 71,703 because of the pan, 54 because of
+  the camera's lead with no pan, 27 with neither (fast motion), and the window lagging its target in 2,046;
+- the recording's cursor keys leave the vertical pan at +4 for most of the game from loop ~24,000 (and +2, -2 before):
+  the standard game's limits ($FC-$04 squares up and down, $FE-$02 across) are half its own 8-square-high view; here
+  the view is 4 squares high, so +4 moves it a whole view: the player is entirely above it, and stays so standing
+  still.  +2 puts the player's middle on the top edge.  **[Correction, section 16: the standard game's view is 8
+  squares across and 4 high, the same height as this one, so +4 takes the player wholly out of view on the Model B
+  too: the original's own behaviour, not a port's artefact.  The half-square pan built below was reverted.]**
+- The centring is not the cause: with no pan and no lead the target view's margins round the player were (5%, median)
+  36, 55 lines above, 24, 56 below, 37, 46 pixels left, 40, 59 right.  (The camera's dead band is one square either
+  side of its rest, by the original's hysteresis, so the rest is anywhere in a 64-line band; and its vertical lead
+  is a square down for any upward speed: in a 4-square view these cut the player only in fast motion.)
+
+**What was built** (min/exile.6502, all under `IF MIN`; the oracle's four images are byte for byte as they were).
+The pan is now counted in **half squares** (8 pixels across, 16 lines down): `ship_not_moving` adds 128 x the pan
+to the player's centre (its low byte, then its square: `gf_pan`, a byte in min/gfx.6502) where the original adds the
+pan to the square.  A whole square is too coarse vertically: one square up or down (32 lines) already cuts the
+player at rest.  **The limits: across -2 to +2 half squares (one square either way; it was two squares), up and
+down -1 to +1 half square (16 lines; it was four squares).**  19 bytes of the game bank (27 free now).
+
+**Checked by forcing each offset** (`FORCEPAN=x,y`: the pan held every loop, the cursor keys withheld; 6,000 loops of
+the recording each, x -2..2 and y -2..2 half squares; "at rest": the player still, no lead, the window at its target):
+
+| pan (half squares) | at rest: the player whole | least margin at rest: top, bottom (lines); left, right (pixels) |
+|---|---|---|
+| y = -1, 0, +1, every x in -2..2 (the limits) | 100% in all 15 | top 8, bottom 8; left 15, right 29 (the least over all 15) |
+| y = +2 (the old one square up) | 96.4% (x = -2), 98.6% (x = 0), 100% for the others | top -8 (x = -2), -2 (x = 0): cut |
+| y = -2 (the old one square down) | 92.2% (x = +2), 98.2% (x = 0), 100% for the others | bottom -8 (x = 0, +2), 0 (x = -2, -1): cut or touching |
+
+(The at-rest samples are 23-70 loops a pan: the player is seldom still with no lead.)  By the camera's
+arithmetic: at rest the player's middle is within the 64-line band 32-96 and the 32-pixel band 32-64, so with a pan
+of 16 lines and 16 pixels at most a 22-line, 13-pixel sprite keeps at least 5 lines and 9 pixels (estimate by
+count; measured at least 8 and 15).
+
+**The game with both jobs** (the final build: `build/min/e`; logs `fin/f1`, `fin/f2`, `fin/f3`):
+
+| whole recording | before | Job 1 only | final |
+|---|---|---|---|
+| player wholly on the window | 36.1% | 36.3% | **98.7%** |
+| ... not at all | 49.2% | 47.7% | 0.46% |
+| player still: wholly on it | 357 of 929 | 354 of 919 | **914 of 914** |
+| window at target; lines behind mean / most | 72.7%; 5.79 / 400 | 73.7%; 0.69 / 74 | 71.6%; 0.65 / 72 |
+| images plotted or unplotted | 105,103 | 107,067 | 215,242 |
+| fields a loop | 2.98 | 3.03 | 3.49 |
+| first 3,000 loops: fields a loop | 3.40 | 3.45 | 3.43 |
+
+The 1.3% of loops with the player not wholly on the window in the final build: 1,097 with the target view cutting it
+(fast motion, the lead and pan together: e.g. falling at speed 63 with the pan at -1 half square down), 357 with the
+window behind its target.
+
+**Fields a loop over the whole recording rose 2.98 -> 3.49, and it is not the scrolling**: the old camera had the
+player off the screen in half the loops, and a view without the player in it has fewer objects to draw (the final
+build plots and unplots 215,242 images against 105,103); every build here plays another game from the same keys
+(section 12).  The fair comparison of Job 1's cost is the first 3,000 loops, where base and Job 1 play the same game:
+3.40 -> 3.45 (1.5% more fields a loop); the final build's 3.43 there is another game from loop 2,083.
+
+**Gates of the final build**: the whole recording twice: no stop, the processor never in &2F70-&7FFF, 0 stores into
+`low`'s or the cold area's code; every locked field `pal 29/712 exit 158/8`, `lockr` 168-360; slots 1,130 / 832 /
+1,194 / 6,656, each one length; the two runs' traces (128,629,410 bytes) and player records identical.  `kbtest` 73 of
+73; `pslot_t` 780 slots, 0 not of their length; `pstep_t` 2,000 and `pmake_t` 1,800, 0 wrong.  `sh min/strict/gate.sh`
+(it takes `pf/PF.bin`): 3,000 loops identical to the oracle, 4.29 fields a loop (4.28).  `ORACLE=1 sh min/build.sh`:
+the four images' md5s are `min/grind/oracle.md5`'s.  Picture: 16,528 checked, **110 wrong bytes** in 110 pictures, 0 gap bytes,
+0 of 826 displayed frames with light outside the window.  They are **5 places**, one byte each (&14, &28 or &2A: a
+particle's pixel), each counted at every check while it stayed in view: &6454 53 times, &685A 29, &5BCA 19, &3C65 5,
+&42A9 4.  The commonest traced (store watch, loops 28,050-28,161): a particle's step drew &2A, the plotter drew the
+player's byte over it (&15), then in one field the plotter read &15, the interrupt's particle step took its pixel
+off (&3F), and the plotter's store wrote &15 EOR &3F = &2A: the pixel back, which the particle no longer keeps.
+Section 13's race exactly (it counted 44; section 14's game met none).  It is likelier now because far more is
+drawn (twice the images, 107,119 particle requests against 75,169).  No store of the playfield's was involved.
+
+### Installed, and files
+
+- `pf/PF.bin` (and `pf/pf.ssd`, the demo disc) the new image; `pf/PF-2lines.bin` the one before.  `sp/SP.bin` the new
+  sprite bank (kp_forget); `sp/SP-2lines.bin` the one before.  elkgame is not changed (`docs/elkgame-pf.diff` as it was).
+- Source: `pf/pf.6502` (the tail, `pf_fill`, `pf_init`, comments), `pf/demo.6502` (bit 4; aims eight lines ahead),
+  `sp/partf.6502` (`kp_forget`), `min/exile.6502` (`ship_not_moving`, the limits), `min/gfx.6502` (`gf_pan`).
+- Tools: `pf/sim.py` (targets further ahead, NEAR, the count of double fields), `pf/memcheck.py` (driven by targets),
+  `harness/pftb.mjs` (counts double fields), `min/h/elkrun.mjs` (`PVIS`, `FORCEPAN`), `min/h/pvis.py` (new).
+
+### For the agents who regenerate the stimulus
+
+- The pan keys (cursor keys) now move the view by **half a square** a press (8 pixels across, 16 lines down), and
+  stop at **-2..+2 across and -1..+1 up and down** (half squares).  `scroll_offset_x`, `scroll_offset_y` hold half
+  squares in this build.  A stimulus that pressed them to look around will see far less movement; the old runs' long
+  stretches at +4 are now +1.
+- The camera puts the player in view, so far more is drawn: loops are slower (3.49 fields a loop on the recording),
+  and every timing-dependent thing (where the window steps in a loop) differs: the old keys play another game.
+- The window seeks its target four lines a field vertically when it has no column to move; it lags much less (at
+  most 72-74 lines on the recording, 400 before).  pf_frame's result bit 4 is new (nothing in the game reads it).
+
+### Not done, or uncertain
+
+- The camera's dead band (a square either side, the original's hysteresis) and its vertical lead (a square down for
+  any upward speed, none for downward) were left as the original's: in a 4-square view they still cut the player in
+  fast motion (1,097 loops of the recording).  Halving them for this view would be the next step; not asked for.
+- The 4-line step costs the game a third of its time in the fields where it runs (the demo's count); that is the
+  user's choice of mechanism.  A distance threshold larger than "more than one step" (doubling only when well behind)
+  would trade lag for speed; not tried.
+- The stray bytes are the known race: traced at Job 1's one place and at the commonest of the final build's five;
+  the other four were grouped by place and value, not each traced.
+- `sptb` (the sprite bank's own testbed) drives the old `sp_draw` interface and was not run; the game's picture check
+  compares the sprite bank's window with the playfield's at every check (none differed).
+- Real hardware.
+
+## 16. The hot-image kernel, the rewind, the scroll threshold and the pan (2026-11-23)
+
+Items 10, 11 and 12 of `docs/optimisation-worklist.md`, and the user's pan request ("don't totally nerf the ability
+to pan the camera; just make sure we can't pan the player any further offscreen than in the Model B version ...
+panning is important to gameplay because it can be used to suppress triggering certain enemies"), in one build.
+An agent began it and stalled; this section is the finished job.  Its kernel and rewind were kept, after checking
+(they build, pass their tests, and were rerun here); its pan was kept; its threshold of 8 was confirmed by
+measurement; one thing it did not see (a stray picture at loop 64,718) was traced.  Emulated Electron only;
+nothing committed.  Every figure is measured unless it says estimate.  Runs: `build/min/stage/s17/` (TV study
+`r*`, `k*`; pan `pan/`; profiles `prof/`; the old plotter on this game `ab/`; the stray picture `ev/`; playfield
+checks `pf/`), and the earlier agent's `build/min/stage/s16/` (`f1`, `f2`: the final build's two traced runs).
+
+### Item 12: the kernel for hot images (`sp/plot.6502`, `qk_*`)
+
+**What it is.**  A cell of a byte column is eight screen bytes in a row, and a stored column of a hot image is its
+rows in a row, so one cell is eight 13-byte blocks, one a line:
+
+    LDA img+k,X : BEQ next : EOR scr+k,Y : BMI next : STA scr+k,Y
+
+Y is the cell's low byte (cells are 8-aligned: no page is crossed inside one) and the cell row's page is patched
+into the sixteen screen operands once a cell row (`qk_pshi`); X is the low byte of the image's address for the
+cell's line 0, its page patched only when it changes (`qk_pihi`).  A cell row is entered at the block of its
+first line (a patched JMP) and falls out of block 7 into the column step (Y + 8, X + the image's rows, one compare
+with the row's last Y: no counter); the last cell row, if it ends before line 7, is left by a BCC patched over the
+first two bytes of the block after its last line and put back after (`qk_mk`).  The ring's end and page carries
+are rare paths outside the loop.  Up-down mirroring re-patches the seven image operands' low bytes (img - k)
+instead of keeping a second copy of the 104-byte blocks (`qk_mode` is 46 bytes; the way changes 0.11 times a loop).  This is "better" than the
+proposal's per-cell screen address in one respect: the column step costs no patching at all.
+
+The **zero-byte skip stays**: 46% of the hot bytes worked are zero (first 3,000 loops: 94.8 a loop, 51.0 not zero),
+and a zero byte costs 7 cycles with the BEQ against 15 without it.  The background test (bit 7, after the EOR)
+stays, as in the original.  Sheet (cold) images keep the general column loop.
+
+**Bytes.**  The line loop is 863 bytes (380 before), plus `qk_ent` (9) and `sp_rw` (8) in the bank's spare bytes and
+nine variables in `kp_c`'s gaps.  The room came from the hot set, now chosen by bytes (`sp/mksp.py`, `HOTBYTES`
+4,080: the best images by plotted bytes a stored byte, with their pair tables, that fit): 4,276 -> 3,825 bytes.
+Dropped: sprite &17 palette &34 (56,779 bytes plotted on the recording), &00/&35 both ways round (28,896 and
+22,014); added because they fit what was left: &21/&6F (3,140), &0B/&2D across (640), &0A/&2D (346).  **Coverage
+of the recording's plotted rectangle bytes: 94.3% -> 92.8%.**  The bank: 12 + 3 bytes free, 0 spare in the data.
+
+**Checks.**  `sp/ktest.py` (new; py65): random spans on one machine, the kernel's patches carried from span to span,
+against a model and against the old build's loop, every screen byte compared after every span: 6,000 spans (SEED
+7; and 2,000 more) of hot and sheet images, upright and up-down, first and last cells cut anywhere, one-line spans,
+one cell row, 1-9 columns, the ring's end among the columns, page crossings in a cell row and in the image,
+background bytes on the screen: 0 differences, byte-identical to the old loop.  (Random, not an enumeration of the
+clip cases; the counts of each kind are printed, all in the hundreds or more.)
+
+**Speed.**  Measured on one game: this tree against the same tree with the old plotter and the old `low` (no rewind),
+same pan and threshold (`ab/`), first 3,000 loops, `prof-cmp.mjs` and `perbyte.py`:
+
+| | old loop | kernel |
+|---|---|---|
+| cycles a byte, hot (in the blocks / the old inner loop) | 22.1 | **14.7** |
+| line loop, cycles a loop (an image) | 3,505 (2,461) | 3,235 (2,271): -7.7% |
+| the plot's set-up, an image | 757 | 758 |
+| contexts `sprite>blit` + `blit>blit`, cycles a loop | 4,711 | 4,435 |
+| fields, first 3,000 loops | 10,212 (3.404 a loop) | 10,162 (3.387): -0.5% |
+
+**Far short of the estimated halving.**  The blocks are as tight as planned, but the hot path outside them is
+about 1,500 cycles a loop: the span's set-up about 195, the cell rows about 845 (the sixteen page stores 286, the row
+start and step 351, image page patches 104, the exit patch 103: about 245 a cell row, 3.44 rows a loop), the column
+steps about 415 (25 a column).  The old loop's overheads were smaller, so the net saving is 270 cycles a loop, about
+0.65% of the foreground's 41,700.  Trimming the row work (constant-time exit, a direct branch back from the column
+step, zero-page variables) might save another 150-250 (estimate); not done.
+
+### Item 11: the rewind (`min/low.6502`, `lw_iq`)
+
+After `JSR PF_FRAME` returns (nothing there is timed), if the foreground's bank (`cur_bank`) is the sprite bank and
+the stacked return address (at &0104,X under the stub's X and Y and the interrupt's P) is a hot block's BMI or STA
+(8 or 10 bytes into a 13-byte block of `qk_0`: one page, found by subtraction and a mod-13 loop) it is put back to
+the block's LDA; if it is the sheet loop's BMI (`q_eor` + 3) or STA (`q_st`) it is put to `q_cd`.  The addresses come
+from the sprite bank's `sp_rw` (&80F8) through `min/mkbanks.py` (`SP_QK`, `SP_QE`, `SP_QS`, `SP_QC`; it asserts the
+opcodes there).  What the restart relies on: X and Y (the stub restores them; nothing in a block or the sheet loop
+changes them between the byte's LDA and its store), the patched operands (only the foreground patches them; the
+interrupt never enters the plotter), C (the kernel needs C clear; the interrupt's P is restored by RTI) and, for the
+sheet loop, `q_hf` and `q_ct` (per column, unchanged) and `q_cv` (rewritten by the restarted byte itself).  Cost:
+83 bytes of `low` (338 -> 421 bytes; the cold area starts at &05B0, 80 bytes later); about 10 cycles an interrupt,
+about 40-60 when the foreground is in the sprite bank (estimate by count).
+
+**Checks.**  `sp/lwtest.py` (new; py65): `lw_iq` run to its RTI for every return address from 16 before the kernel
+to 16 after it and round the sheet loop's window, with the foreground in the sprite bank and not: the 18 window
+addresses sent back, every other left alone, A, X, Y, P and S as they were: 334 cases, 0 wrong.  `RW=1 sp/ktest.py`:
+3,000 spans run a step at a time; at random in-window steps the screen byte being worked is changed (as an interrupt
+might) and the PC put back as `lw_iq` would: 60,540 forced rewinds, every screen byte the model's worked from the
+changed byte.
+
+**Effect** (whole recording, a picture every 5 loops).  Without the rewind (the old plotter and `low`, `ab/`), this
+game showed the race once: 1 wrong byte, &14 at &65C0 (a particle's pixel, under no image) in 1 of 16,242 pictures.
+It is much rarer here than in section 15's game (110 bytes) because the restored pan often has the player out of view
+and about half as much is drawn (114,890 images plotted or unplotted against 215,242).  With the rewind, five
+recordings (thresholds 2, 4, 8, 16, 32: five different games, 15,325 to 17,650 pictures each): 0, 0, 6, 0, 0 wrong
+bytes and **no particle-pixel byte in any**.  So the race is not seen with the rewind, but one byte against none is
+thin evidence on its own; the unit tests above are the proof that the restart is right.
+
+### The one stray picture left (threshold 8, the installed build): traced
+
+Loop 64,718, 6 bytes, one picture (`ev/`: the run is deterministic; elkx store watch on &6110-&611F from loop
+64,690).  Slot 14's image (a sheet image, so not the kernel) was drawn at field 205,342 by the sheet loop's store
+into &6119-&611E (cell column B) and &6110-&6117 (A).  In fields 205,343 and 205,344 the window took two column
+steps one way: the playfield's strip zeroed the leaving cells A and then B, wiping the image's bytes in B (the
+engine's `gA`/leaving-cell store at &84FA, `0c->00`...).  In 205,345 and 205,346 it stepped back: the entering
+cells B and then A were written from the map (zero).  The game's next plot (205,347) drew A again but not B, and the
+next picture found B without the image.  The sprite bank's clip (`cl_x`, `cl_w`: the columns the window holds now
+and after its *next* step) protects one step ahead; two steps away and two back inside one game loop is outside
+what it covers.  Not the kernel and not the rewind (no store of either is involved); not the threshold (the steps are
+columns).  Why the plot at 205,347 drew A but not B was not traced further; a scroll-and-clip question for the sprite
+bank, left open.
+
+### Item 10: the double vertical step only when clearly lagging (`pf/pf.6502`, `PF_TV`)
+
+The tail makes the second vertical step of a field (section 15, Job 1) when a column step is wanted too (the
+diagonal, as before) or when the window is more than `PF_TV` lines from its target: `|d| > PF_TV` worked out on the
+distance's low byte as `(d + PF_TV) mod 256 > 2 PF_TV` (exact for any lag under 248 lines; section 15's test was
+"more than this one step", that is `PF_TV` = 2).  Measured for 2, 4, 8, 16 and 32 (`k*`: first 3,000 loops, where all
+play the same game; `r*`: whole recording, each its own game, indicative only):
+
+| PF_TV | fields, first 3,000 | lines behind: mean / most (first 3,000) | whole recording: fields a loop; lines behind mean / most; loops > 32 behind |
+|---|---|---|---|
+| 2 (section 15) | 10,301 (3.43) | 0.56 / 16 | 2.93; 0.56 / 58; 18 |
+| 4 | 10,227 (3.41) | 0.57 / 18 | 3.06; 0.88 / 50; 35 |
+| **8** | **10,162 (3.39)** | **0.69 / 18** | 3.04; 0.94 / 72; 32 |
+| 16 | 10,153 (3.38) | 0.89 / 26 | 3.05; 1.61 / 84; 102 |
+| 32 | 10,151 (3.38) | 1.00 / 36 | 2.91; 2.27 / 72; 2,379 |
+
+**Chosen: 8** (a quarter of a square; two fields of ordinary scrolling).  It takes 139 of the 150 fields that never
+doubling would save on the common stretch (93%), for 0.13 lines more lag on average and 2 more at worst; 16 saves 9
+fields more for 0.2 lines more mean lag, and on the recording 16 and 32 let the window fall more than 16 lines
+behind far more often (4,326 and 6,387 loops, against 785 at 8 and 191 at 2: `r*.pvis`).  The whole-recording fields a loop do
+not rank the thresholds: each plays another game.
+
+**The playfield bank's checks** (the new `pf/PF.bin`, md5 4b135eb51656f6b1b674f141afbde502; `pf/PF-always-fast.bin` the
+one before): `pf/sim.py 20000 7` walk, `KMASK=12`, `NEAR=1`, the corner (`X0=255 Y0=255`): 0 wrong, the slot 6,760 /
+6,506 / 6,274-6,279 cycles as before, tails up to 9,694 cycles; `pf/memcheck.py 3000`: only the stack and, at
+start-up, the ULA.  `harness/pftb.mjs` twelve runs of 20,000 fields (walk; none; each of the eight held moves; the
+wrap-round corner, `SEED=777 PFX0=255 PFY0=255`; `FPGA=1`): 0 ring errors, 0 of 3,999 pictures wrong, every field
+`pal 29/712 exit 158/8` locked on line 0; held up or down 19,997 fields of 20,000 with two steps.
+
+**The demo** (`pf/demo.6502`) aimed 8 lines ahead, which at `PF_TV` = 8 never doubles, so it now aims 16.  With its old
+aim code (16 single increments of the target, in the interrupt after `PF_FRAME`) the held diagonals made 15 fields
+of 20,000 late (`lock 1/...`) and 3 wrong pictures, at `PF_TV` 2 just as at 8: the demo's own unbudgeted interrupt
+time.  Its aim is now one add (`d_aim`, `d_an`), and all twelve runs are clean.  The game's interrupt never runs the
+demo's code.  `harness/elk.mjs` takes `PFDEMO` (another demo image) for such comparisons.
+
+### The pan (`min/exile.6502`, under `IF MIN`)
+
+**Section 15 was wrong about the original's view**: the standard (Model B) game's view is **8 squares across and 4
+high** (not 8 high), so its own vertical limits of $FC..$04 squares already move the player wholly out of a 4-high
+view; section 15's half-square pan was a port-made restriction, and it went.
+
+- **Up and down: the original exactly**: whole squares a press, $FC..$04 (the `IF MIN` overrides and `gf_pan` removed;
+  `ship_not_moving` adds the pan to the square as the original does).  The view is 4 high in both, the player kept in
+  the same row (VH DIV 2 arithmetic is the original's), so every vertical offset frames the player as Model B's does.
+- **Across: -2..+1 whole squares** (the original's -2..+2).  The geometry: Model B's view is 8 squares with the player
+  kept 4 from its left edge (the same `VW DIV 2` with VW = 8: 64 pixels from each edge of 128, by that arithmetic; the
+  Model B itself was not run); this view
+  is 7 squares with the player kept 3 from its left edge (`VW DIV 2`): 48 pixels from the left edge and 64 from the
+  right of 112.  So the right-hand margin is the same as Model B's at every offset and the left-hand one is one square
+  less.  At pan p the player's centre is 48 - 16p pixels from the left edge here (Model B: 64 - 16p) and 64 + 16p from
+  the right (the same).  Model B's nearest approaches are 32 pixels from the right (p = -2) and 32 from the left
+  (p = +2).  Here p = -2 gives 32 from the right (Model B's -2 exactly) and p = +1 gives 32 from the left (Model B's
+  +2); p = +2 would give 16, nearer the edge than Model B ever allows, so it is cut.  At every offset allowed, the
+  player is no nearer the edge it is pushed toward than at the Model B offset that pushes it as far that way (the
+  same offset for p <= 0; Model B's +2 for +1).  One press less to the left; nothing else lost.
+
+**Checked by forcing each offset** (`FORCEPAN=x,y`, 6,000 loops of the recording each; `panchk.py`: the sprite's
+centre against the target view; "at rest": still, no lead):
+
+| pan (squares) | centre from left / right edge at rest, pixels: least / median | loops with the sprite not wholly in the target view (of 6,000) |
+|---|---|---|
+| x = -2 | 68 / 82 ; **18 / 30** | 147 |
+| x = -1 | 54 / 66 ; 28 / 46 | 8 |
+| x = 0 | 38 / 48 ; 52 / 64 | 83 |
+| x = +1 | **18 / 32** ; 64 / 80 | 104 |
+| x = +2 (not allowed now) | **4 / 16** ; 76 / 96 | 610 |
+| y = +1, -1 | top 9 / 29 ; bottom 3 / 28 lines (centre from the edge it is pushed to) | 126, 231 |
+| y = +4, -4 (the original's limits) | the player wholly out of the 4-high view (its centre a median 67-70 lines beyond the edge) | 5,996, 5,982 |
+
+The median at x = 0 (48 / 64) confirms the geometry; at -2 and +1 the medians are 30 and 32, the predicted 32.
+
+### The game, the installed build (threshold 8, the kernel, the rewind, the pan)
+
+- Whole recording (`r8`; the same as the earlier agent's `f1`, `f2` line for line, and those two runs' traces,
+  128,629,410 bytes, identical): no stop, the processor never in &2F70-&7FFF, 0 stores into `low`'s or the cold area's
+  code; **3.04 fields a loop**; 178 jumps; 114,890 images plotted or unplotted; every locked field
+  `pal 29/712 exit 158/8` (the 3,818 unlocked fields (plus three at start-up) are the jumps' restarts, as before); slots (LSPAN, `f1`) 1,130 /
+  832 / 1,194 / 6,656 cycles, each one length.  Picture: 15,979 checked, **6 wrong bytes in one picture** (above),
+  0 gap bytes, 0 of 798 displayed frames with light outside the window.  Window: at its target 69.2% of loops,
+  behind 0.94 lines (72 at most) and 0.31 columns (17) on average.
+- First 3,000 loops: 3.39 fields a loop (10,162).
+- `min/h/kbtest.mjs` 73 of 73; `pslot_t` 780 slots, 0 not of their length; `pstep_t` 2,000 and `pmake_t` 1,800, 0
+  wrong.  `sh min/strict/gate.sh`: 3,000 loops identical to the oracle, 4.28 fields a loop.  `ORACLE=1 sh min/build.sh`:
+  the four images' md5s are `min/grind/oracle.md5`'s.
+- Sizes: game bank 46 bytes free (27 before: the half-square pan's 19 went); `low` &0400-&05A5; cold &05B0-&2E80;
+  sprite bank 12 + 3 free; playfield bank 49 free at the top (51 before).
+
+### Installed, and files
+
+- `sp/SP.bin` (md5 f7a01c3c9c0900439dc8f28198d5545b) the kernel; `sp/SP-generic-loop.bin` the one before.
+- `pf/PF.bin` (md5 4b135eb51656f6b1b674f141afbde502) `PF_TV` = 8, and `pf/pf.ssd` (the demo, aiming 16 lines);
+  `pf/PF-always-fast.bin` the one before.
+- Source: `sp/plot.6502` (`qk_*`), `sp/sp.6502` (`qk_ent`, `sp_rw`), `sp/mkvars.py`, `sp/mksp.py` (`HOTBYTES`),
+  `min/low.6502` (`lw_iq`), `min/layout.6502` (`COLD_ORG`), `min/mkbanks.py` (`SP_Q*`), `min/exile.6502` (the pan),
+  `min/gfx.6502` (`gf_pan` gone), `pf/pf.6502` (`PF_TV`), `pf/demo.6502` (`d_aim`).
+- Tools: `sp/ktest.py`, `sp/lwtest.py` (new); `harness/elk.mjs` (`PFDEMO`).
+
+### For the agents who regenerate the stimulus
+
+- The pan keys are the original's again up and down (whole squares, $FC..$04); across they stop at -2..+1 (not +2).
+  `scroll_offset_x`, `_y` hold whole squares again.
+- The plotter, the rewind and the threshold all change where the loops' fields fall: regenerate once for all of
+  sections 15 and 16.
+
+### Not done, or uncertain
+
+- The kernel's per-row overhead (about 245 cycles a cell row) is most of what it did not save; trimming it was not
+  tried.  Coverage lost: 1.5 points of the plotted bytes.
+- The stray picture's last step (why the plot after the window came back drew one column of the image and not the
+  other) was not traced; the clip covers one step ahead only.
+- `ktest` is random, not an enumeration of every clip case.  The rewind's cost an interrupt is an estimate.
+- The whole-recording comparisons between thresholds are of five different games.
+- `sptb` was not run (it drives the old interface).  Real hardware.
+
+## 17. The rolled hot loop, the one-page rewind, and plot_object in the sprite bank (2026-11-23)
+
+Emulated Electron only (elkx; the timing-neutral elkx for logic); nothing committed.  Runs and copies in
+`build/min/stage/s18/` (`pretree/`: section 16's tree and builds; `v/NAME/`: each build measured; `ab/`: the real-time
+A/B on the recorded keys; `prof/`, `prof8k/`: profiles; `t/`: timing-neutral traces; `full-*/`: whole-recording runs).
+Every figure is measured unless it says estimate.
+
+### Phase 1: the unrolled kernel replaced by a rolled, patched loop (`sp/loops.6502`)
+
+**What it is.**  The hot images get the sheet loop with the colour work taken out, its own tight loop, nothing shared
+with the sheet's:
+
+    qh_ld:  LDA img,X : BEQ s : EOR scr,Y : BMI s : STA scr,Y
+    s:      DEX (INX up-down, patched) : DEY : BPL qh_ld
+
+with the sheet's walk (a cell row at a time down the ring, a column at a time in it; per column the screen operands
++8 with the ring's wrap on the carry, the image operand + the image's rows).  The zero-byte skip and the background
+test (BMI after the EOR) stay.  `qk_*` (the 863-byte line loop with its per-row patching, entry JMP, exit BCC and
+mirroring re-patch), `qk_ent` and the nine `qk_*` variables are gone.  Both loops, with their column steps, are in
+`sp/loops.6502`, assembled at &8400 (the start of the images' area, so a fixed place whatever the hot set) so that
+both loops' read-modify-writes and restarts are in one page (asserted).
+
+**The rewind** (`min/low.6502`, `lw_iq`): with the foreground in the sprite bank, one compare of the return address's
+high byte with that page rejects almost every interrupt; then low-byte compares send the hot loop's BMI or STA (8, 10
+on from its LDA) back to its LDA and the sheet loop's to `q_cd`.  The modulo-13 path is gone.  `sp_rw` (&80F6 now:
+five words, below) gives the restarts and the sheet loop's BMI and STA; `min/mkbanks.py` asserts each loop's opcodes
+at those places and that all of them share one page.  `low` 421 -> 378 bytes (388 with Phase 2's second hot loop).
+
+**Bytes.**  The line loop code (q_span .. q_locate plus loops.6502) 863 -> 531 bytes; the 332 bytes freed went to the
+hot set (`sp/mksp.py` HOTBYTES 4,080 -> 4,400): **coverage of the recording's plotted bytes 92.8% -> 94.0%**
+(Phase 2 later took some back: below).
+
+**Tests** (all 0 wrong): `sp/ktest.py` 6,000 random spans (SEED 7) byte-identical to the model and to section 16's
+kernel (`build/min/stage/s18/pretree`, the new default OLD) and 2,000 against the generic loop before it (s16
+pretree); `RW=1` 3,000 spans with 58,454 forced interrupted read-modify-writes, every byte the model's;
+`sp/lwtest.py` 822 return addresses (the loops' page, 64 bytes either side, the same low bytes in other pages and in
+low and the cold area, foreground in the sprite bank and not): 4 sent back, every other left alone.
+
+**Logic transparency** (timing-neutral elkx, seed 1, all 115,570 loops): identical to section 16's build at every
+loop.
+
+**Real-time A/B to the first divergence.**  Section 16's build and this one on `build/min/loopkeys.bin`, traces
+compared (`tracecmp.mjs`): the **first difference is at loop 1,237** (one state byte for one loop); over 8,000 loops
+only 23 single loops differ and the games reconverge each time (the player's place is the same throughout), so the
+8,000-loop figures are like for like as well.
+
+| loops 0..1,236 | section 16 (unrolled kernel) | Phase 1 (rolled loop) |
+|---|---|---|
+| fields | 4,070 (3.290 a loop) | 4,093 (3.309): **+0.6%** |
+| foreground cycles a loop | 40,972 | 41,227 (+255) |
+| interrupt cycles a loop | 90,740 | 91,233 |
+| `sprite` (plot_sprite's calculations) | 2,960 | 2,955 |
+| `sprite>blit` + `blit>blit` (an image's set-up and line loop) | 4,800 | 5,066 (+266) |
+| set-up an image | 752 | 756 |
+| line loop, cycles a loop | 3,534 | 3,794 |
+| hot bytes a loop (not zero / stored) | 106.4 (60.7 / 55.2) | 106.4 |
+| cycles a hot byte, the byte's own work | 14.8 | 21.6 |
+| line loop a hot byte | 33.2 | 35.6 |
+
+(The kernel's profile counts 110.3 "hot bytes" a loop: the block entries include the patched-BCC exits; 106.4 is the
+true count.)  **The rolled loop is slower**: DEX/DEY/BPL cost about 7 cycles a byte (728 a loop) and the per-column
+and per-row patching it still has is about what the kernel's row patching was.  Timing-neutral foreground cycles over
+the whole recording (like for like, but counting instruction cycles only, not 1 MHz memory): 29,681 -> 29,801 a
+loop (+120).
+
+**Gate** (Phase 1 build, whole recording, `run.sh` with slot lengths): no stop; 0 stores into low or the cold code;
+pictures 16,100 checked, **0 wrong**, 805 displayed frames 0 light outside; every locked field `pal 29/712 exit
+158/8` (the unlocked ones the 174 jumps' restarts and three at start-up); slots 1,130 / 832 / 1,194 / 6,656 cycles,
+each one length; 3.18 fields a loop (its own game).  `kbtest` 73/73 (with `build/min/elkx`: the stale
+`build/min/grind/elkx-kb` fails every build, old and new, 53 wrong), `pslot_t` 780 slots 0 wrong length, `pstep_t`
+2,000 and `pmake_t` 1,800 0 wrong, `min/strict/gate.sh` PASS.
+
+### Phase 2
+
+Measured on loops 0..7,999 of the recorded keys (`prof8k/`; each build's trace against section 16's: at most 23
+isolated loops differ, so these are like for like) and by the timing-neutral run over all 115,570 loops (logic
+identical to the base each time; its foreground count is instruction cycles only).
+
+| build | fields, 8,000 loops | fg cycles a loop | line loop a loop | set-up an image | TN fg a loop | coverage | kept |
+|---|---|---|---|---|---|---|---|
+| section 16 (kernel) | 26,029 (3.254) | 38,546 | 3,780 | 753 | 29,681 | 92.8% | |
+| Phase 1 (rolled) | 26,184 (3.273) | 38,803 | 4,042 | 757 | 29,801 | 94.0% | |
+| p2a: upright loop on Y alone, up-down loop separate, end of row by the screen's low byte | 26,053 (3.257) | 38,588 | 3,836 | 753 | 29,703 | 93.6% | yes |
+| p2b: + the window's own sums cached (q_u, q_lb, q_ph worked out only when the window's top line moves; the +&180 folded in) | 25,983 (3.248) | 38,485 | 3,836 | 683 | 29,625 | 93.6% | yes |
+| p2c: + the next cell row inlined (no JSR qs_down, direct dispatch) | 25,934 (3.242) | 38,411 | 3,766 | 683 | 29,600 | 93.3% | yes |
+| d2: plot_object's plot all in the sprite bank (below) | 26,292 (3.287) | 38,983 | 3,804 | 679 | 30,198 | 88.2% | yes (directive) |
+
+- **p2a, two hot loops.**  Upright, the image's rows and the screen's lines run together, so one index does both:
+  `LDA img,Y : BEQ : EOR scr,Y : BMI : STA scr,Y : DEY : BPL` (no DEX: 2 cycles a byte off); up-down keeps X
+  (`INX`).  23% of hot bytes are up-down.  The column counter went: a row ends when the screen operand's low byte
+  reaches its first + 8 x columns (an `EOR #` that leaves C alone).  The rewind has six low-byte compares now
+  (`SP_QK` upright, `SP_QD` up-down, the sheet's two); `sp_rw` is five words at &80F6.  Cost 138 bytes (coverage
+  94.0 -> 93.6%).  -215 fg cycles a loop against Phase 1.
+- **p2b, the window's sums cached.**  The vertical set-up worked the window's top line into the ring's first line
+  and the class limits for every image; now only when `w_y` has moved since (`qc_wy`, invalid after `sp_init`).
+  -70 cycles an image.
+- **p2c, the next cell row inlined.**  -74 a loop for 21 bytes (coverage -0.3 points, about 8 cycles' worth).
+- Net after p2c: **-135 fg cycles a loop and -0.4% fields against section 16** (and -255 / -1.0% against Phase 1).
+- Findings that steered the rest: on the Electron, zero page and main memory are 1 MHz (an `LDA zp,X` costs about 6
+  2 MHz cycles, `JSR`/`RTS` about 10 and 9 with the stack in main memory), the sprite bank's own variables 4:
+  **"zero-page variables for the plotter" would make it slower**, not faster.  Hot coverage is cheap in cycles:
+  a point of coverage is about 1.1 bytes a loop moved from the sheet's loop (about 40 cycles a byte) to the hot one
+  (about 20): roughly 20-25 cycles a loop.  The interrupt is 69% of the machine (its slots fixed by design);
+  the game's own logic is about 26,700 of the 38,500 foreground cycles.
+
+### Phase 2: plot_object's plot in the sprite bank ("don't have a 'dry' anything")
+
+**Inventory: what the game bank still worked out of a plot before this** (min/exile.6502 `plot_object`,
+min/gfx.6502):
+1. `gfx_view`, `gv_ax`, `gv_fresh` (the views the plotter clips to, written to P_V* in main memory; and `gv_no`, which
+   ORs &A0 into the skip flags when the old view has nothing of the slot's last one) and `gfx_keep` (the slot's view
+   kept), with their per-slot arrays `s_vx s_vxl s_vy s_vyl s_vf s_g` and twelve variables.
+2. The off-screen reject (`p_rj_*`): a second copy of what plot_sprite leaves for an object off the screen before and
+   after (the skip flags, `this_sprite_width` the sprite's own, the on-screen flag; &F0 rotated to &0F).
+3. The skip of unchanged objects (`p_es_*`, eleven arrays of 16): the skip flags and width of the slot's last plot
+   put back without the plotter.
+4. The jump's and the redraw's resets of 1 and 3 (`gs_jump`'s loop and `JSR gv_fresh`; `narrow_clear_screen`'s loop).
+5. Not plotting (left in the game): plot_object's own setting of the object's on-screen flag
+   (`object_stack_flags` bit 0, from the skip flags: the original's LSR/ROL; the object stack is the game bank's,
+   which the sprite bank cannot see); the background strip's stub (`strip_length` and X as the original's empty
+   strip loop leaves them: the background is the playfield bank's and nothing is plotted); `elk_soff_done` (the
+   view's corner for `is_object_offscreen`, game logic).  The pixel-colour slots and `lines_in_sprite` are no
+   longer written anywhere in the MIN build (the original plotter is `IF MIN=0`).
+
+**What was done.**  1-4 moved, instruction for instruction where the game's state can see them, into `sp/po.6502`
+(the sprite bank's entry &8003, `sp_po`, by the same thunk `TH_SPDRAW`): X = the slot; it runs the reject, the
+unchanged-object skip, or the views + plot_sprite + gfx_keep, and returns Y = 0 (the game sets the on-screen flag
+from the skip flags) or Y = 1 (unchanged: the flag left as it was, as before).  `sp_init` (every jump) does what
+`gs_jump` did (no slot with an old view or as it was; the view to be read afresh: `po_init`); the game's
+`narrow_clear_screen` counts `P_EP` (&2F4A), and the plotter forgets every slot's last plot when the count has moved.
+The views (P_V*, 26 bytes) and the published view (SP_GEN, SP_V*) are the sprite bank's own now (bank RAM, not main
+memory; `pf/ipc.6502` no longer has them).  plot_object in the game is `LDX current_object : JSR TH_SPDRAW : LDX
+current_object : TYA : BNE` + the original's flag update.  The oracle's four images are unchanged (md5s as
+`min/grind/oracle.md5`).
+
+**Proof**: the timing-neutral run (all 115,570 loops, seed 1) is **identical at every loop** to the base (p2c), for
+the build with the views in main memory (d1) and with them in the bank (d2).
+
+**The trade**: 1,209 sprite-bank bytes (929 of code, 272 of slot arrays; the variables went in kp_c's gaps, 26 left)
+came out of the hot set: HOTBYTES 4,230 -> 3,020, **coverage 93.3% -> 88.2%**; the game bank went from 46 to **1,254
+bytes free**.  Speed, 8,000 loops: **+572 fg cycles a loop, +1.4% fields** against p2c (+437 / +1.0% against section
+16).  Where it goes: every plot_object call now crosses the thunk (8.17 a loop against 2.98 before: the rejects and
+the skipped unchanged objects used to stay in the game bank), about 70 cycles a crossing with the stack in 1 MHz
+memory, plus the epoch test; and 2.1 more sheet bytes a loop from the lost coverage (about 50).  The game context fell
+26,660 -> 25,098, the `sprite` context rose 2,425 -> 4,523.
+
+**Refilling the freed game-bank bytes** with the warmest cold code (`min/grind/refill.py`: 1,200 bytes, about 416
+cycles a loop of main-memory time by its estimate) was tried and **dropped**: the timing-neutral trace differed from
+loop 0 (`keys_collected` + 2, object 10's place and flags), the layout hazard `min/pickcold.py` warns of (a block parted
+from a neighbour whose table it reads through a label); a hand-trimmed list did not assemble (a group split).  The
+1,254 bytes are free for a careful refill later.
+
+**Gate (d2, the installed build)**: whole recording see below; `kbtest` 73/73, `pslot_t`/`pstep_t`/`pmake_t` 0 wrong,
+`ktest` 6,000 + RW 3,000 0 wrong, `lwtest` 842 0 wrong, `min/strict/gate.sh` PASS.
+
+**Gate, whole recording (d2)**: no stop; 0 stores into low or the cold code; pictures 16,457 checked, **0 wrong**, 0
+gap bytes; every locked field `pal 29/712 exit 158/8` (the unlocked ones are the 180 jumps' restarts and three at
+start-up); slots 1,130 / 832 / 1,194 / 6,656 cycles, each one length; 3.05 fields a loop (its own game: not
+comparable with another build's whole-recording figure).  The p2b and p2c builds' whole-recording runs were also
+clean (0 wrong pictures, raster and slots as above).
+
+### Installed, and files
+
+- `sp/SP.bin` (md5 def9eb8e02f3943c731732853f332216) = d2.  Durable copies: `sp/SP-unrolled-kernel.bin` (section 16, f7a01c3c...),
+  `sp/SP-rolled-phase1.bin` (Phase 1), `sp/SP-before-po.bin` (p2c, before plot_object moved).  `pf/PF.bin` unchanged.
+- Source: `sp/loops.6502` (new: the line loops), `sp/po.6502` (new: plot_object's plot), `sp/plot.6502`, `sp/sp.6502`
+  (`sp_rw` at &80F6, the views, `po_init`), `sp/mkvars.py`, `sp/mksp.py` (HOTBYTES 3,020), `sp/build.sh` (current_object),
+  `min/low.6502` (`lw_iq`), `min/mkbanks.py` (`SP_QK`, `SP_QD`, asserts), `min/exile.6502` (plot_object,
+  narrow_clear_screen), `min/gfx.6502` (gfx_view etc. gone), `min/layout.6502`, `pf/ipc.6502` (`P_EP`; the views gone).
+- Tests: `sp/ktest.py` (default OLD the s18 pretree; qu/qd windows), `sp/lwtest.py` (the loops' page).
+- Measuring: `build/min/stage/s18/ab.sh`, `p8k.sh`, `perbyte.py`, `tn.sh`, `run.sh`.
+
+### Not done, or uncertain
+
+- The rolled loop the user asked for is slower than the unrolled kernel by itself (+255 fg cycles a loop to loop
+  1,236); Phase 2's loop work more than recovered it (-135 against section 16), and the no-dry move then cost +572.
+- The timing-neutral emulator's foreground count is instruction cycles only (d1, views in main memory, and d2, in the
+  bank, count the same); memory-speed effects are measured only by the real-time profiles.
+- The 1,254 free game-bank bytes are not refilled (the refill tried broke state from loop 0: a layout hazard, not
+  traced to its block).
+- The redraw signal is a count (`P_EP`); a slot's memo after 256 redraws without a plot of it is not a case (the count
+  is compared for change at every plot, not stored per slot).
+- Real hardware.
+
+### Phase 2: the off-screen test and dry plot back in the game bank (user's directive)
+
+"Do the off-screen check in the game bank, then call either a dry plot in the game bank (off the screen) or the real
+plotter in the sprite bank (on it)."  `plot_object` (min/exile.6502, MIN) now does section 14's off-screen test
+itself (the skip flags &A0 or &F0, not teleporting; dx, dy against the view the plotter would clip to, read whole
+from `SP_VX`/`SP_VY` with the `SP_GEN` check: those six bytes are main memory again, &2F7A-&2F7F) and, off the screen,
+the dry plot: the skip flags (&0A + 4 + 1, or &F0 -> &0F), `this_sprite_width` the sprite's own, the on-screen flag
+set, and `P_RJ,X` = 1 (&2F30, a byte a slot).  `P_RJ` is how the reject's effect on the sprite bank's own state (the
+slot has no old view and is not as it was: `s_vf`, `p_es_st`) reaches it: `sp_po` applies and clears it at the slot's
+next real plot, before anything reads those bytes.  On the screen (or maybe) the real plotter as before.  The
+unchanged-object skip stays in the sprite bank: it could sit on the same game-side decision (it is a lookup of
+the plotter's last results, not a recomputation) and would save about 1.9 thunk crossings a loop, but its eleven
+slot arrays and their resets would have to move with it; not built.
+
+**Proof**: timing-neutral, all 115,570 loops, identical to its base (d2) at every loop.  Oracle images unchanged.
+Gate (whole recording, `run.sh`): 15,906 pictures, **0 wrong**; every locked field `pal 29/712 exit 158/8` (the
+unlocked ones the 170 jumps' restarts and three at start-up); slots 1,130 / 832 / 1,194 / 6,656, each one length;
+no stores into low or the cold code.  `kbtest` (build/min/elkx) 73/73, `pslot_t`/`pstep_t`/`pmake_t` 0 wrong,
+`ktest` 3,000 + RW 1,500 0 wrong, `lwtest` 0 wrong, `min/strict/gate.sh` PASS.
+
+**Bytes**: the sprite bank got 95 bytes back (HOTBYTES 3,020 -> 3,110, coverage 88.2% -> 88.7%); game bank 1,139 free.
+
+| 8,000 loops | section 16 | d2 (all in the sprite bank) | e1 (off-screen split, installed) |
+|---|---|---|---|
+| fields | 26,029 (3.254) | 26,292 (3.287) | 26,119 (3.265) |
+| foreground cycles a loop | 38,546 | 38,983 | 38,700 |
+| thunk crossings (TH_SPDRAW) a loop | 2.98 | 8.17 | 4.89 |
+| timing-neutral fg a loop, whole recording | 29,681 | 30,198 | 29,871 |
+
+`sp/SP.bin` = e1 (md5 2046c40bfd0a9bb45fcdaa7b83bbd56e); `sp/SP-po-all.bin` is d2.
+
+### Phase 2: the hot loops unrolled by two (tried, dropped) and the work round the loop (kept)
+
+**Unrolled by two (u1, the user's design)**: body A; DEY; body B; DEY; BPL (up-down: INX with each DEY), both bodies
+on the same operand values; A's skips go to the middle DEY; an even count of lines enters at A, an odd one at B
+(`LDY #m : BPL body B`), the entry chosen once a cell row by patching the column step's two branches (cheaper than a
+test every column).  The column step stores the same screen low byte into all four screen operands and the same
+image low byte into both image operands.  Each body restarts at its own LDA (lw_iq has ten low-byte compares;
+`SP_QKB`, `SP_QDB` from mkbanks; lwtest 882 addresses, 10 sent back, 0 wrong; ktest 6,000 + 2,000 + RW 3,000 with
+both bodies' windows, 0 wrong; timing-neutral identical to its base over all 115,570 loops).  Its sources are kept in
+`build/min/stage/s18/u1-src/`.
+- The byte work fell from 19.5 to 18.4 cycles a hot byte (upright), about 115 a loop; but the column step's two extra
+  operand stores and the cell row's extra stores and entry patch cost more (the cell-row set-up 353 -> 513 a loop),
+  and it took 175 bytes from the hot set (coverage 88.6% -> 87.5%).  8,000 loops: **38,999 fg cycles a loop against
+  38,633 for the same build not unrolled (e2): +366; fields 26,314 against 26,083 (+0.9%)**.  Timing-neutral fg
+  30,023 against 29,846.  **Dropped.**
+
+**The work round the loop (e2, kept)**: the image step's `ADC q_h` became `ADC #rows`, patched once a span (q_span's
+hot entry, next to q_n8); the column step's CLC went (C is clear throughout the hot loops: every way into them leaves
+it clear, the rare page paths with a CLC).  A cell-row set-up that falls into its loop (no JMP) was looked at: it
+would need the set-up inside the rewind's page, about 10 cycles a loop; not done.
+- 8,000 loops against e1: fg **38,633 against 38,700 (-67)**, fields 26,083 against 26,119; against section 16
+  (38,546; 26,029): +87, +0.2%.  Line loop 3,755 a loop; 19.8 cycles a hot byte of byte work, 35.7 of line loop a
+  hot byte.  Thunk crossings 4.89 a loop.  HOTBYTES 3,110 -> 3,095 (coverage 88.7% -> 88.6%).
+- Proof: timing-neutral identical to e1 over all 115,570 loops (fg 29,846 a loop); gate (whole recording) 17,285
+  pictures 0 wrong, every locked field `pal 29/712 exit 158/8`, slots 1,130 / 832 / 1,194 / 6,656 one length each,
+  no stores into low or cold code; kbtest (build/min/elkx) 73/73; pslot/pstep/pmake 0 wrong; ktest 3,000 + 2,000
+  (generic loop) + RW 3,000 and lwtest 842: 0 wrong; strict gate PASS.
+- Installed: `sp/SP.bin` = e2 (md5 edf8b68bdfa289cde53957fa7c086b91); `sp/SP-offscreen-split.bin` = e1.
+
+## 18. Playfield-bank space: the inventory, and why in-bank reclaim stops short of 650 bytes (2026-11-23)
+
+Asked for: an aggressive reclaim of the playfield bank (about 1 byte free; 49 at the top below IPC) to make room for
+worklist items 1-3 (about 1,150 bytes).  Done so far: the inventory and the measurements below; **nothing in the bank
+is changed** (`pf/PF.bin` md5 4b135eb51656f6b1b674f141afbde502, rebuilt byte for byte from the sources;
+`pf/PF-before-reclaim.bin` is the durable copy).  Coverage from the whole recording's per-address profile of the
+installed build (`build/min/stage/s18/v/d2/pcprof.bin`, 115,576 loops); inventory listing in the scratchpad
+(`pfinv.txt`, regenerated by the script in this section's run).
+
+**The bank** (&8000-&BFFF): elkgame's engine &8000-&8CAC (not ours to touch, with the PF_G1-G4 gaps already used),
+then pf.6502 &8CAD-&BFCF (13,090 bytes), the thunks.
+
+| region | bytes | runs | notes |
+|---|---|---|---|
+| tile columns `es_ca`, `es_cb` | 4,096 | every kernel line | all 256 column numbers used; 471 distinct half-columns, so one shared table (which would halve them) does not fit a byte |
+| palette tables `es_pt` | 1,088 | every kernel line | 34 palettes x (as is, mirrored across): all 68 tables distinct; building them at start-up saves no RAM (the bank is the RAM) |
+| the map's code (the game's `determine_background`, `setup_background_sprite_values...`, as cut) | about 930 | 0.6 squares a loop, in the tail | all but 98 bytes run on the recording; the rest are other squares' paths (must stay: pictures) |
+| the map's tables (`map_data` 1,024, `background_objects_x_lookup` 255, `..._handler_lookup` 255, palette 64, `background_lookup` 45, small ones about 60) | about 1,700 | with the map code | byte-identical to the game's own copies (in the game bank or its cold area) |
+| timed code: the slot, the column step, the vertical step (`pf_slot`, `pf_jcol`, `cj_*`, `vj_*`) | about 2,500 | every field | dense; the macros KP (24 bytes each, 6 uses) and KHI (48, 2 uses) are its patching; rolling them costs 50-100 cycles each in the slot |
+| the tail (`pt_*`, `pf_sqs`, `pf_trim`, `ptr_*`, `pf_fill`, `pfl_*`, `pf_plot`) | about 1,000 | every field | untimed, but its time is interrupt time |
+| jumps' picture build (`pf_init`, `pi_*`, `pf_cprows`, `pf_want`, `pi_u`, `pi_w`) | about 330 | 180 jumps a recording | runs with the bank's tables: cannot run from another bank |
+| grid, blocks, tile tables (`gr_*` 384, `eng_bs*` 416, `eng_tb` 208, `pf_sty`/`pf_sfy` 128, `vj_ct` 64, small tables) | about 1,300 | every field / square | page-aligned where indexed in timed code (mkpf asserts) |
+
+**Findings.**
+- Never-executed code in the bank's own part: **98 bytes** in 12 runs, all of them the map code's paths for squares the
+  recording never draws, or one-instruction never-taken tails.  Dead code is not a source.
+- No padding waste to speak of: the gaps before the page-aligned tables are already filled with untimed routines;
+  ESPAD pads are loops.
+- Untimed code (tail, map, jumps) is about 2,300 bytes and already tight; a hand squeeze might find 100-200 bytes at a
+  cost in interrupt time (estimate).
+- **The timed code** could give perhaps 150-300 bytes by rolling patch sequences, but each change moves the slots'
+  internal times, so every pad and unit constant (PF_U_*, PF_P_*, PF_PAD_SEG) must be re-fitted until `pf/sim.py`
+  shows the old slot lengths exactly; items 1-2 themselves replace that patching, so this would be work thrown away.
+- **The one source of 650+ bytes is the map lookup (about 2,600 bytes: its code and tables)**, which duplicates the
+  game's: moved into the game bank (its 1,139 free bytes hold the code; the tables are the game's own, identical bytes)
+  and called from the tail through a small bridge placed at the same address in both banks (the pf bank's free top
+  and the game bank's free space: `LDA lw_gm : STA &FE05 : JSR ... : LDA pf bank : STA &FE05 : RTS`), with its private
+  variables in the game bank and its results handed back in registers.  Price (estimate): about 40 cycles a square
+  (0.6 a loop) plus 1 MHz reads of the game's cold-area tables in the hash search; the sentinel the search writes
+  into `background_objects_x_lookup` is put back before the interrupt returns, so the foreground never sees it.
+  **But** the playfield bank's own test benches (`pf/sim.py`, `harness/pftb.mjs`, the standalone demo disc) would no
+  longer run on the bank alone: they would need the game bank (or a stand-in) loaded.  Not done: it needs a decision.
+
+**Recommendation**: the map lookup move (frees about 2,600 bytes: enough for items 1-3 twice over), with the test
+benches taught to load a game bank; or, if the bank must stay self-contained, accept about 300-500 bytes from a
+squeeze of untimed and timed code with re-fitted pads, which is not enough for items 1 and 2 together.
+
+### 18b. Done: the map lookup moved to the game bank (2026-11-23, the user's go-ahead)
+
+**What moved.**  The playfield bank's copy of Exile's map code (`determine_background` and the palette set-up, as
+`pf/mkpfmap.py` cuts them: the playfield's own version, whose result is the pictures') and all its tables left the
+playfield bank.  `min/mkpmap.py` makes the game bank's copy, `build/min/e/pmap.6502` (included by `min/layout.6502`
+after `min/part.6502`): the same code with every name it defines prefixed `pm_`, its eleven variables bytes of the game
+bank, and its tables **the game's own** (`map_data`, `background_objects_handler_lookup`, `background_palette_lookup`,
+`background_objects_range` and the byte before it, `wall_palette_three_lookup` in the game bank; `background_objects_x_lookup`,
+`background_lookup`, the data and type offsets, `lookup_for_unmatched_hash`, `wall_palette_zero/four_lookup` in its cold
+area).  `min/pmapchk.py` (run by `min/build.sh`) checks all 13 against the playfield copy's bytes: 0 differ.  The game's
+own `determine_background` is not used: it writes the game's zero page and the square memo.
+- **The thunk** `TH_MAP` (`pf/ipc.6502`, &BFBD-&BFCE, just below IPC): `LDA TH_HOME : STA &FE05 : JSR MAP_E : PHA :
+  LDA TH_PFB : STA &FE05 : PLA : RTS`, the same 18 bytes in the playfield and game banks (`min/mkgame.py` asserts
+  them); `MAP_E` (&BFBA, game bank) is `JMP pm_entry`.  X, Y = the square in; A = palette, Y = background sprite,
+  X = mirrors back.  No `TH_CUR` write: it runs in the interrupt, whose exit pages the foreground's bank.  It is not in
+  the sprite bank (no room, and it is never run there: only the two banks it switches between need the bytes).
+- **The playfield side**: `pf_sq` is `LDX square_x : LDY square_y : JSR TH_MAP : STX square_orientation : JMP
+  pf_plot`.  The map variables went (25 bytes `pf_spare1` before `pf_target`, which stays at `PF_TARGET`).
+- **The sentinel**: the hash search writes `square_x` at the end of its range of `background_objects_x_lookup` (now
+  the game's copy) and puts the old byte back before it returns; the interrupt cannot be interrupted, so the
+  foreground never sees it, and if the foreground was itself mid-search the byte put back is its own sentinel.
+- **The playfield's tools** now run with a stand-in for the game bank (`pf/build.sh` makes it with `min/mkpmap.py`):
+  `build/pf/PFMAP.bin` (the code, `map_data` and the tables the game keeps in its bank) in the playfield bank's free
+  space, in the demo's copy of the bank only (`PFDEMOBANK`, `PFDEMO`; `MAP_E` patched to it), and `build/pf/PFMAPR.bin`
+  (the tables the game keeps in its cold area) in main memory at &0E00.  `harness/elk.mjs` (PF) loads PFMAPR at &0E00;
+  the demo sets &0400 and &0402 to its bank; the disc's `!BOOT` loads PFMAP then runs PFDEMO; `pf/sim.py`,
+  `pf/sqcheck.py`, `pf/memcheck.py` load both through `pf/standin.py`.  (A first stand-in wholly in main memory, at
+  1 MHz, made the demo's interrupt overrun in 4 fields of 20,000 and 2 pictures wrong in `pftb`: the demo's
+  timing must be the game's, so the code lives in the bank.)  `min/strict/gate.sh` builds its frozen game against
+  `pf/PF-before-reclaim.bin` (its old game has no `pm_entry`).
+
+**Free bytes now**: playfield bank **2,357** contiguous (&B688-&BFBC) **+ 25** (`pf_spare1`), was about 50;
+game bank **178** (was 1,139: the lookup's code is 961); sprite bank unchanged (6 + 3).
+
+**Cost**: a square (`pf_sq` with the lookup, without `pf_plot`) 187 -> 287 cycles (the thunk, and 1 MHz reads of the
+cold-area tables in the hash search), 0.87 squares a loop: about 90 interrupt cycles a loop.  8,000 loops: fields
+26,083 -> 26,133 (+0.19%), foreground 38,633 -> 38,649 cycles a loop (+16), interrupt 91,887 -> 92,121.
+
+**Checks**: `pf/sim.py 20000 7` walk, `KMASK=12`, `NEAR=1`, the corner: 0 wrong, the slot 6,760 / 6,506 / 6,274-6,279
+cycles as before; `pf/sqcheck.py` all 65,536 squares 0 wrong (`pf_sq` 263-1,402 py65 cycles, mean 488 with `pf_plot`);
+`pf/memcheck.py 3000`: the stack, and the ULA (the thunk's paging writes and start-up); `harness/pftb.mjs` twelve runs
+of 20,000 fields (walk; none; each held move; diagonals; the corner; FPGA): 0 ring errors, 0 wrong pictures, every
+field locked.  Game: timing-neutral identical to e2 at all 115,570 loops (foreground count 29,846 a loop, as e2's);
+whole recording 16,885 pictures 0 wrong, every locked field `pal 29/712 exit 158/8` (the unlocked ones the 178 jumps'
+restarts and three at start-up), slots 1,130 / 832 / 1,194 / 6,656 each one length, no stores into low or cold code;
+kbtest (build/min/elkx) 73/73; pslot/pstep/pmake 0 wrong; strict gate PASS.
+
+**Installed**: `pf/PF.bin` md5 f2ecae31db609acb93132d3798c1a23b (`pf/PF-before-reclaim.bin` the one before; the game
+image before: `build/min/stage/s19/GAME-before-reclaim.rom`, `e-before/`).  Sources: `min/mkpmap.py`, `min/pmapchk.py`
+(new), `min/layout.6502`, `min/build.sh`, `min/mkgame.py`, `pf/pf.6502`, `pf/ipc.6502`, `pf/build.sh`, `pf/mkpf.py`,
+`pf/demo.6502`, `pf/standin.py` (new), `pf/sim.py`, `pf/sqcheck.py`, `pf/memcheck.py`, `harness/elk.mjs`,
+`min/strict/gate.sh`.  Not done: items 1-3.
+
+## 19. Items 1-3 (playfield column step): analysis before building (2026-11-23)
+
+Not built yet; `pf/PF-before-items123.bin` is the durable copy of the installed bank (md5 f2ecae31...).  Measured on
+the installed build (whole-recording profile): 42,135 column steps (0.36 a loop), 236,744 tile set-ups (5.6 a column
+step), the tail's `cj_copy3` (three hidden rows) about 180 cycles a loop, about 165 cycles a row a column step.
+
+**Where a saving in the column step can go.**  The slot is fixed length (6,506 cycles for a column move); what the
+step does not use is handed to the sprite bank's slot below the window (`pf_givu`: `PF_U_COL` = 6 units of 12 cycles
+fixed, plus what blank cells and blank tiles saved), and that slot is mostly idle (section 14's slot study: the
+fixed slots are 51-92% idle).  So items 1 and 2 alone change nothing the game sees: they turn into idle sprite-slot
+time.  The game gains only what leaves the time after the window: item 3 (a hidden row copied in the slot instead of
+the tail) takes about 165 cycles a column step out of the tail, about 60 foreground cycles a loop.  Item 3 needs about
+130-165 cycles of slot time that the worst-case column step (six whole tiles, no blank cells) does not have today
+(6 units = 72 cycles spare), so item 3 needs item 1 or 2 first.
+
+**Designs and bytes (estimates).**
+- Item 2 alone: four copies (half x up-down) of the tile set-up, row loop and kernel, chosen per tile by one patched
+  low byte; removes the eight page patches (KHI, 64 cycles) and their index work per tile, adds about 25 cycles of
+  dispatch: about 40-50 cycles a tile, 240-300 a column step; about 840 bytes.
+- Item 1 with item 2: a kernel per tile row and half (12 copies; up-down patched only when the square changes) keeps
+  the palette patch (64 cycles) and the page patch across the eight columns of a square: about 600-750 cycles a
+  column step, but about 2,200 bytes: no room left for item 3.
+- Recommended: item 2 + item 3 (about 900 bytes): about 100-150 cycles a column step more for the sprite bank and
+  about 60 foreground cycles a loop from the tail.  Every pad and unit constant (`PF_U_COL`, `PF_U_SEG`, `PF_P_SB`,
+  `PF_U_AL`, `PF_PAD_SEG`, `PF_P_COL`) must be re-fitted until `pf/sim.py` shows the old slot lengths.
+
+## 20. The map lookup reverted; the game bank's bytes used; branch sense; a grind (2026-11-23)
+
+Emulated Electron only (our elkx builds); nothing committed.  Every figure is measured unless it says estimate.
+Runs, copies and scripts in `build/min/stage/s20/` (`v/NAME/`: each stage's build, its 8,000-loop profile `prof/`,
+its timing-neutral trace `tn.trace`; `src-18b/`, `e-18b/`, `PF-18b.bin`: the tree and images this work started
+from; `tree-start.tar`).  Measures: loops 0..7,999 of `build/min/loopkeys.bin` in real time (`p8k.sh`, which is
+`min/grind/prof-cmp.mjs`), fields and foreground cycles a loop; logic proved by the timing-neutral run over all
+115,570 loops (`tn.sh`, `cmp.sh`).
+
+### 1. The map-lookup move of section 18b, reverted
+
+Section 19 found that the column step's savings (items 1 and 2) only become idle sprite-slot time (the slot is fixed
+length) and item 3 alone is about 60 foreground cycles a loop: the 2,357 bytes the move freed in the playfield bank
+buy nothing worth having, while it cost the game bank 961 bytes and +0.19% fields.  So it was undone.
+
+- **Sources** put back from section 18b's own snapshot (`build/min/stage/s19/src-before/`: `pf/pf.6502`, `ipc.6502`,
+  `demo.6502`, `mkpf.py`, `build.sh`, `sim.py`, `sqcheck.py`, `memcheck.py`, `min/layout.6502`, `harness/elk.mjs`) and
+  by hand (`min/build.sh`: no `mkpmap.py`, no `pmapchk.py`; `min/mkgame.py`: no `MAPTH.bin` block; `min/strict/gate.sh`:
+  no `PFBIN=pf/PF-before-reclaim.bin`, the default `pf/PF.bin` again); `min/mkpmap.py`, `min/pmapchk.py`,
+  `pf/standin.py` removed (copies in `src-18b/`), and their outputs (`build/pf/PFMAP*.bin`, `PFDEMOBANK`,
+  `pfmap-standin.*`, `build/min/e/pmap.6502`, `MAPTH.bin`).  `min/mkbanks.py` had no change of 18b's to undo.
+- **Confirmed**: `sh pf/build.sh` makes `build/pf/PF.bin` byte for byte `pf/PF-before-reclaim.bin` (md5
+  4b135eb51656f6b1b674f141afbde502, 49 bytes free at the top); installed as `pf/PF.bin` (the 18b image stays as
+  `pf/PF-before-items123.bin`, f2ecae31...).  `min/build.sh` then makes `GAME.rom` and `LOWIMG` byte for byte section
+  18b's "before" images (`build/min/stage/s19/GAME-before-reclaim.rom`, `e-before/`, md5 4a9675e3...): **game bank
+  1,139 bytes free**.  Being identical images to section 17's e2 build, they carry its gate.
+- 8,000 loops: the 18b build 26,133 fields (3.267 a loop), 38,649 foreground cycles a loop; reverted 26,083 (3.260),
+  38,633: -50 fields, -16 cycles, as section 18b measured the other way.
+- Worklist items 1-3 marked not worth doing, item 14 reverted.
+
+### 2. The game bank's bytes
+
+**Worth, before spending them** (whole-recording per-address profile of the reverted build, real time,
+`v/s1/pcprof-full.bin`; 8,000-loop profiles agree in kind):
+- *All* cold code and data together cost 875 cycles a loop of main-memory time over the whole game (595 on the first
+  8,000 loops).  Moving code to the bank saves about half of its time (its fetches go 2 MHz; its zero-page accesses
+  stay 1 MHz): the 1,139 bytes could buy at most about 150-200 cycles a loop.
+- Main-memory *data* the game's code reads or writes by absolute address (`dataprice.py`): 165 accesses a loop, about
+  220 cycles, and most of it must stay where it is (the keyboard's columns, `SP_GEN` and the view, `P_RJ`, `low`'s
+  bytes: shared with the interrupt or the other banks).  The movable ones are small: `gravity_flags_18` about 11
+  cycles (101 bytes), `ogf_hot` about 7 (101), **the square memo's tables at &2A00 about 17 cycles for 1,152 bytes**
+  (not worth it), the rest under 4 each.
+- Item 13 (the unchanged-object skip into the game bank): about 1.9 thunk crossings a loop saved at about 90-100
+  cycles each, the P_EP test of every crossing, and its sprite-bank bytes back to the hot set: estimate about 250
+  cycles a loop for about 360 game-bank bytes, five times the refill's worth a byte.  So item 13 first, then the
+  refill with what is left.
+
+**The layout hazard of section 17, traced and fixed.**  Section 17's refill list (`build/min/stage/s18/v/d2/cold-refill.txt`)
+no longer fits; trimmed to fit it reproduced the divergence from loop 0 exactly (`keys_collected` + 2 decremented,
+object 10 removed).  Bisecting by group (`mvgroups.py`, `tryc.sh`: build, 300 timing-neutral loops, compare) found it
+in one group alone: `handle_collectable` / `keep_object_floating_until_disturbed` / `hc_collect`.  The cause:
+`keep_object_floating_until_disturbed`'s block ends `BMI p_lb4 : JMP L4C14 : .p_lb4`, and `p_lb4` *falls into*
+`handle_bush`.  `min/streams.py` judged a block's fall-through by its last instruction alone (the JMP), so the label
+after it was not tied to the next block: neither streams' cross-area check nor the groupers (`refill.py`,
+`pickcold.py`, `place.py`, which read `falls` from `xrefs.json`) knew.  With the group in the bank and `handle_bush`
+still cold, `p_lb4` in the bank was followed by `hc_collect`: a floating key that was disturbed was collected.
+(My first trial list, made with the old grouping, happened to take `handle_bush` with it: that is why it passed.)  Not a table read: a fall-through.
+- **Fixed in `min/streams.py`**: a block falls through if its last instruction does, *or* if a label is defined
+  after its last statement (instruction or data; conditionals aside).  The present build is unchanged by it (same
+  image), the bad layout is now reported (`block falls through from hot into lowhot`), and `min/build.sh` now stops
+  on any streams error (before, streams' output went through `grep | head`, which hid its exit status: that is how
+  the bad layout was built and run silently).
+- `min/grind/hazards.py` (the other kind: an indexed read reaching past a block) on the current list shows only the
+  splits the accepted build already has (all exercised by the recording and so covered by the comparisons).
+
+**Item 13: the unchanged-object skip in the game bank** (`min/exile.6502` plot_object, MIN; `min/gfx.6502`
+`p_es_forget`; `sp/po.6502`).  The skip test and its twelve arrays of 16 (`p_es_st`, `_g`, `_x`, `_y`, `_xl`, `_yl`,
+`_s`, `_p`, `_f`, `_e`, `_w`, `_k`) are the game's now, beside the off-screen test; the sprite bank's `sp_po` is
+only the P_RJ fix-up, the views, the plotter and `gfx_keep`.
+- The one thing the game could not see was `s_g,X` (the view count the slot was last worked out against): the game
+  keeps `p_es_g,X` = `SP_GEN` read just before each real plot.  `gfx_view` reads `SP_GEN` a moment later, so in real
+  time the game's copy can only be older than the plot's (a missed hit, never a wrong one); in the timing-neutral run
+  no field falls between, so it is exact.
+- The forgetting: the slot's dry plot clears its `p_es_st` at once (it used to be applied at the slot's next
+  `sp_po`, before any skip test: the same); a jump (`gs_jump`) and a redraw (`narrow_clear_screen`, which counted
+  `P_EP`) call `p_es_forget`.  `P_EP` and `sp_ep` are unused now.
+- Common path first: tests, the hit (`LDA #$FF : RTS` as before), a 3-byte trampoline to `p_po_first` (out of a
+  branch's reach; it lives after plot_object's RTS), then `p_po_no` falling into the on-screen flag update.
+- Sprite bank: 401 bytes freed; `HOTBYTES` 3,095 -> 3,490 (`sp/mksp.py`): **coverage 88.6% -> 90.7%**; 10 bytes
+  free (+3).  Game bank 1,139 -> 731 free (408 bytes).
+- **Measured** (8,000 loops): fields 26,083 -> 25,888 (-0.75%), foreground 38,633 -> 38,344 cycles a loop (-289;
+  estimate 250); thunk crossings 4.89 -> 2.98 a loop.  Timing-neutral, all 115,570 loops: **identical** to the
+  reverted build at every loop, no byte left out; its instruction-cycle count 29,846 -> 29,674 a loop.
+
+**The refill** (`min/cold.txt`; chosen by `min/grind/refill.py` on the whole-recording profile, with the fixed
+grouping): 16 groups, 716 bytes, 326 cycles a loop of main-memory time (`compare_this_object_x_y_tx_ty`,
+`process_collision_velocities`, `get_angle_between_objects`, `move_towards_target`, `handle_switch`,
+`do_wind_motion_hot`, `pull_objects_in_from_tertiary_stack`, `compare_extra_with_a_and_f` (+3),
+`get_object_centre_and_determine_velocities_from_angle_quarter`, `alter_velocity_in_collision`, `handle_bird_red`
+(+5), `do_momentum_exchange`, `speed_limit` (+8), `set_object_x_y_tx_ty_to_square_x_y`, ...), and then
+`handle_background_stone_door` / `handle_background_door` (78 bytes, 25 cycles of main-memory time) into what was left.
+No data moved (the two small tables are no better a byte than the weakest code; the memo tables much worse).  Two
+of the weakest groups (`handle_background_object_from_type`, `handle_background_switch`: 13 bytes, about 1 cycle) went
+back to cold later to pay for the branch flips (part 3).
+- **Measured** (8,000 loops): fields 25,888 -> 25,869, foreground 38,344 -> 38,316 (-28).  The first 8,000 loops
+  hardly run these blocks; the whole-recording profile's estimate is about 150 cycles a loop over the whole game.
+  Timing-neutral: **identical** to item 13's build at every loop.
+
+### 3. Branch sense
+
+**The counts.**  A scratch emulator (`build/min/stage/s20/elkx-br/`, made by its `mk.sh` from `min/h/mkelkx.sh`'s
+source; `build/min/elkx` untouched) has `brprof FILE`: beside `pcprof`'s executions, per (slot, PC), how often the
+next instruction was at PC + 2.  For a branch, not taken = that, taken = the rest (an interrupt between a branch and
+its next instruction is counted as taken: a few in millions).  `min/h/elkrun.mjs` gives it with `BRPROF=file`
+(and `PCPROF`).  `build/min/stage/s20/br/br.py` lists every branch run, by bank, with executions, taken and not
+taken a loop, page crossing and its source line (game bank, cold, low: from the analyser's `insns.json`; the
+playfield and sprite banks: nearest label).  The profile: the whole recording in real time on item 13's build
+(`v/i13/pc-full.bin`, `br-full.bin`; branch counts are by source line and do not move with the refill).
+- Taken branches cost, a loop: game bank 668 cycles, cold 45 (counted at 1 MHz), playfield bank 380, sprite bank
+  4,689 (almost all the timed slots' and the hot loops').
+- Every forward branch flipped so its common way falls through, with the rare way paying a taken branch and a JMP
+  back (worth = taken - 4 x not taken): 81 branches worth 1 cycle a loop or more, 268 cycles a loop in all; in the
+  game bank and cold about 150.  Of the rest: the two biggest (&82CD, &84CD, 17 cycles each) are elkgame's engine
+  in the playfield bank (not ours); `sp_slot`, `vj_*` are timed slot code (not to be touched); the sprite bank's
+  foreground ones are 1-2 cycles each and would cost hot-set bytes.  Backward branches (loops) are not flippable.
+- Page crossings: 30 taken branches cross a page more than half a time a loop, 47 cycles a loop in all; they move
+  with every layout change, so none was chased.
+
+**Applied** (game bank, each under `IF MIN`; the oracle's images unchanged), the ones with an unconditional exit
+within a branch's reach for the rare way, each stub returning by a branch on a known carry rather than a JMP:
+
+| where | was | now | worth (whole game, cycles a loop) | bytes |
+|---|---|---|---|---|
+| `determine_what_supporting` | `LDY #$F0 : BNE p_ws_body` (always taken) | `LDY #$EF`, into `consider_next_support`'s `INY` (Y = &F0, N = 1, Z = 0 as before) | 6.1 | -2 |
+| `is_player` | `BMI L1D61 : SEC` | `BPL p_inv_sec` (stub `SEC : BCS L1D61` after `JMP p_acx_endi`) | 8.4 | +3 |
+| `csl1_99` | `BCC csl1_99 : LDA #$FF` | `BCS p_csl1_ff` (stub `LDA #$FF : BCS csl1_99`) | 4.1 | +2 |
+| `csr_99` | the same | `BCS p_csr_ff` | 5.2 | +2 |
+| `L2F01`, `L2F19`, `L2F3F` (`do_object_wall_collisions`) | `BCC L2F01 : DEX`; `BCC L2F19 : DEX`; `BCS L2F3F : LDX water` | `BCS`/`BCS`/`BCC` to stubs after the RTS before `convert_object_to_range` | 6.1 each | +2 each |
+
+Eleven bytes more in all, paid by sending the two weakest refill groups back to cold (13 bytes, about 1 cycle a
+loop).  The stub block's `ENDIF` carries `port: ok`: streams cannot tell that its last branch is always taken.
+**Not done**, and why: `move_object`'s four sign/carry branches (22 cycles a loop) have no unconditional exit within
+reach and a branchless form costs more than it saves; the acceleration code's `BPL p_acy_posi`/`p_acx_posi` (13
+cycles) were placed taken on purpose by an earlier grind and turning them round means moving about 150 bytes of rare
+tails with several branch-range knock-ons; `not_held_object`, `not_held_object2`, `not_underwater` (8, 8, 6) need
+blocks of 20-60 bytes moved out of line.  Together about 60-80 cycles a loop for well over 100 bytes the bank does not
+have.
+- **Measured** (8,000 loops): foreground 38,316 -> 38,254 cycles a loop (-62; estimate 42 over the whole game: these
+  paths are busier early), fields 25,869 -> 25,831.  Timing-neutral: **identical** to the refill's build at every
+  loop (instruction cycles 29,688 -> 29,656).
+
+### 4. Static analysis and a grind round
+
+- `min/grind/analyse.py` runs on the current tree as it is.  `min/grind/mkprofile.py` did not (labels of the
+  gateway era: `gf_put`, `gd_l` and the drawing layer's old entries): made tolerant of names that are gone, so
+  `windows.py` ranks on today's profile again (`node min/grind/prof.mjs 20000`: 3.151 fields a loop, 37,409
+  foreground cycles a loop on this build).  `min/grind/BRIEF.md`'s figures and gate are out of date: an addendum
+  `build/min/stage/s20/BRIEF-s20.md` gives today's (11,900 cycles a loop = one field; the gate is the timing-neutral
+  identity; the bank is full).
+- **Eight Sonnet reviewers** on the hottest non-overlapping windows (`w_0150` the support search, `w_0094` the
+  object stack write-back, `w_0064` process_object's entry, `w_0174` the side collisions, `w_0124` the wall memo,
+  `w_0044` determine_background's memo, `w_0020` and `w_0022` this section's new plot_object code): six returned
+  nothing; two proposed one change each, both also among the analyser's findings.
+- **The analyser's findings priced by the profile** (102 findings; executions a loop x cycles): five worth more
+  than 1 cycle a loop, all applied:
+
+| line | change | cycles a loop (20,000-loop profile) | bytes |
+|---|---|---|---|
+| 6690 `static_object` | dead `CLC` (C dead on both ways after it) | 16.3 | -1 |
+| 8632 `get_wall_start_7c_7f` (memo hit) | dead `ASL A` (A and all flags dead to the exit) | 11.6 | -1 |
+| 2698 `plot_object` (off-screen test) | `SEC` after `CPY SP_GEN` fell through equal (C = 1 already) | 9.7 | -1 |
+| 9708 `sup_b2` | `CLC` with C already 0 | 4.8 | -1 |
+| 5296 scroll | dead `TAX` | 2.1 | -1 |
+
+- **Measured** (8,000 loops): foreground 38,254 -> 38,214 (-40), fields 25,831 -> 25,804.  Timing-neutral:
+  **identical** to the flips' build at every loop (29,656 -> 29,608).  The oracle's four images unchanged.
+
+### 5. Results
+
+8,000 loops of `build/min/loopkeys.bin`, real time (each build's own game; the games part only for single loops in
+this stretch, as section 17 found):
+
+| stage | fields | a loop | foreground cycles a loop | thunk crossings a loop | timing-neutral instruction cycles a loop (whole recording) |
+|---|---|---|---|---|---|
+| start (section 18b: the map lookup in the game bank) | 26,133 | 3.267 | 38,649 | 4.89 | |
+| 1. reverted (= section 17's e2) | 26,083 | 3.260 | 38,633 | 4.89 | 29,846 |
+| 2a. item 13: the unchanged-object skip in the game bank | 25,888 | 3.236 | 38,344 | 2.98 | 29,674 |
+| 2b. the refill | 25,869 | 3.234 | 38,316 | 2.98 | 29,688 |
+| 3. branch flips | 25,831 | 3.229 | 38,254 | 2.98 | 29,656 |
+| 4. grind | **25,804** | **3.225** | **38,214** | 2.98 | 29,608 |
+
+Against the build this started from: **-329 fields (-1.26%), -435 foreground cycles a loop (-1.13%)**; against the
+reverted build -279 fields, -419 cycles.  Whole recording in real time (the final build's own game): 333,806 fields,
+2.89 a loop.  Every logic-touching stage is identical to the one before over all 115,570 loops in the timing-neutral
+run (seed 1), with no byte left out.
+
+**Free bytes now**: game bank **19** (16,333 of 16,352); sprite bank **10** (+3 in the timed code), hot set 3,490
+bytes, coverage 90.7%; playfield bank 49 at the top (section 18's image: `pf/PF.bin` = `pf/PF-before-reclaim.bin`);
+`low` &0400-&0584 (388 bytes); cold &05B0-&2B80 with the memo's tables (9,680 bytes; it was &05B0-&2E80, 10,448).
+
+**Checks on the final build** (`v/s4`; `full-s4/`): the whole recording, no stop; 0 stores into `low`'s or the cold
+area's code from the banks; pictures **16,440 checked, 0 wrong**, 0 gap bytes; every locked field `pal 29/712 exit
+158/8` (the 3,381 unlocked: the 158 jumps' restarts and start-up); slots 1,130 x330,482 / 832 x215,060 and the
+keyboard's 832 x115,422 / 1,194 x330,482 / the long slot 6,656 x264,963, each one length; `kbtest` (build/min/elkx)
+73 of 73; `sp/ktest.py` 4,000 spans and RW 4,000 spans (82,844 forced rewinds) 0 wrong; `sp/lwtest.py` 842 addresses
+0 wrong; `pslot_t` 780 slots, `pstep_t` 2,000, `pmake_t` 1,800: 0 wrong; `sp/tcheck.py` 0 wrong; `min/strict/gate.sh`
+PASS (3,000 loops identical to the oracle); the oracle's four images as `min/grind/oracle.md5`.
+
+**Installed**: `sp/SP.bin` (the one before: `sp/SP-before-skipmove.bin`, edf8b68b...); `pf/PF.bin` =
+`pf/PF-before-reclaim.bin` (the 18b image: `pf/PF-before-items123.bin`); the game: `build/min/e` (the 18b one in
+`build/min/stage/s20/e-18b/`, the reverted one is `s19/GAME-before-reclaim.rom`); every stage's build in
+`build/min/stage/s20/v/`.
+
+**Sources and tools changed**: `min/exile.6502` (plot_object's skip; the flips; the grind), `min/gfx.6502`
+(`p_es_forget`), `sp/po.6502`, `sp/mkvars.py` (`sp_ep` gone), `sp/mksp.py` (`HOTBYTES` 3,490), `pf/ipc.6502` (P_EP
+comment), `min/cold.txt`, `min/streams.py` (fall-through rule), `min/build.sh` (stops on streams errors; no map
+lookup), `min/mkgame.py`, `min/layout.6502`, `min/strict/gate.sh`, the playfield's sources and tools (section 18b
+undone), `harness/elk.mjs`, `min/h/elkrun.mjs` (`BRPROF`), `min/grind/mkprofile.py`.  New in `build/min/stage/s20/`:
+`p8k.sh`, `tn.sh`, `cmp.sh`, `tryc.sh`, `groups.py`, `mvgroups.py`, `dataprice.py`, `br/br.py`, `elkx-br/mk.sh`,
+`BRIEF-s20.md`.
+
+### Not done, or uncertain
+
+- The refill's whole-game saving (about 150 cycles a loop) is an estimate from the profile; on the first 8,000 loops
+  it measured 28.  The timing-neutral count cannot show it (it counts instructions, not memory speed).
+- Branch flips worth about 60-80 cycles a loop more are listed above, waiting for bytes; the game bank has 19.
+- The page-crossing taken branches (47 cycles a loop) were not chased.
+- The real-time copy of `SP_GEN` in the skip can only miss hits, but that was argued, not measured.
+- Real hardware: everything is the emulator's.
+
+## 21. The column step ground down; the hidden rows' copy moved into the slot (2026-11-24)
+
+Emulated Electron only (our elkx builds); nothing committed; elkgame's engine (&8000-&8CAC) untouched; the thunks
+unchanged (min/mkbanks.py, min/mkgame.py pass).  Durable copy of the bank before: `pf/PF-before-colgrind.bin` (md5
+4b135eb5...).  **Installed**: `pf/PF.bin` md5 3ce58d2115de8ecb9e1056271c307ab0 (and `pf/pf.ssd`); the game rebuilt
+(`build/min/e`: GAME.rom byte for byte as before, LOWIMG differs only in `PF_TAIL`'s address); the game build before is
+`build/min/stage/s21/e-before/`.  Runs and scratch tools: `build/min/stage/s21/`.  Cycle figures are pf/sim.py's bare
+6502 (no 1 MHz stretching) unless they say Electron.
+
+### Where the worst case went (one column step, unaligned, no blank cell or tile; per-label profile of pf/sim.py)
+
+| part | before | after (copy still in the tail) | saving |
+|---|---|---|---|
+| head (`pf_jcol`, the tiles' calls) | 284 | 254 | 30 (and it now also does the strip index, the copies' rows and the per-mirror column pages) |
+| six tile set-ups with their call and return | 6 x 256 = 1,536 | 6 x 210 = 1,260 | 276 (46 a tile) |
+| twenty rows | 3,254 | 3,254 | 0 (163 a row: the kernel and its column patch are the floor here) |
+| `cj_dn`, `cj_copy2`, `cj_zero` | 1,110 | 839 | 271 |
+| **the slot, measured** (PF_U_COL held at 6) | **6,506** | **5,935** | **571** (the parts sum to 577; the rest is the re-fitted pads) |
+
+The mean saving is the same less the blank tiles' share of the set-up saving (a blank tile skips its set-up, and its
+saving was handed on before as now): every column step gets the fixed 571 but 46 a blank tile, and a walk has about
+1.3 blank tiles a column step.  Changes, each with its worst-case saving:
+
+1. **KHE: the kernel's eight column pages by EOR** (20 a tile set-up, 120 a column step; 22 a half in the vertical step,
+   88 a vertical step).  es_ca and es_cb now start on 8-page boundaries (&9000, &9800: a permutation of whole pages, the
+   tables at &A200-&A4FF moved to &8D00-&8FFF), so line l's page is the first line's EOR l (up-down: the first line's is
+   OR 7, and 7 - l = 7 EOR l): `STA, EOR #1, STA, EOR #3, STA, EOR #1, STA, EOR #7, ...`, the same code both ways, in place
+   of eight `LDA pf_tabv+l,X : STA`.  pf_tabv (32 bytes) and pf_ud16 went.
+2. **The set-up keeps Y** (the buffer index) and works with X: the mirrors (`gr_pl AND 3`) index `pf_stepop`, `pf_lrm`
+   and a 4-byte per-column table `cj_kv` (the first column page by mirrors, made once in the head: 32 cycles); so no
+   `STY cj_y`/`LDY cj_y`, and each call passes the end of its rows (`LDA #8 + 32 : JSR cj_seg`, all ends are constants)
+   instead of a length added to cj_y.  The grid index steps by `TXA : ADC #15` on a known carry (the row loop's last
+   CPY leaves C = 1).  14 + 4 a tile.
+3. **gr_t holds 4 x tile EOR 3 when mirrored up-down** (pf_plot, in the tail: about 16 cycles more for such squares; pf/sqcheck.py
+   checks the new form), so the first row wanted is `gr_t EOR j` with j an immediate (patched for the first half tile):
+   the `EOR pf_udx,Y` and the cj_j load go, in the column step and in the vertical step.  8 a tile.
+4. **The head**: the square column needs only bits 3-6 of the entering column, which are in its low byte (the 16-bit
+   shift went); the class test as 2 x class against 2k (`pf_y AND 14`); X1 (class >= k) by `ROL` into X and a table
+   that subtracts with C = 0; the line's high byte, cj_c, cj_sx, cj_v, cj_r1, cj_t, cj_j, cj_y, cj_ae, cj_al are gone; the
+   strip index is 16 X1 + 8 + 8 (k = 7) (`cj_hra`'s table gone); 8t computed once (`cj_t8`).
+5. **cj_dn**: the entering and leaving cells go straight into the engine's `ENG_CIN0`/`ENG_COUT0` and the copy's and
+   zeroing's store operands (the engine reads cin0/cout0 and never writes them in this build, so the tail and pf_init
+   read them back): 32 cycles of copying went.
+6. **One loop for the copies and the zeroing**: `cj_copy2` and `cj_zero` inlined (no JSR/RTS) and their two 8-line loops
+   merged (one DEY/BPL a line, `LDA #0` before the zeroes).
+7. **The leaving column's seven cells by their rows, not by a switch**: rows 16, 17, 18 by +576 steps (no CLC: the carry
+   is known, and the page is wrapped only when stored, so the step is 24 cycles not 28), row 0 is the leaving cell
+   itself, row -1 one subtraction, and the two that depend on p = 1 + r1 + d (19 or -3, 20 or -2) one table add each
+   (`cz_3l/h`, `cz_4l/h` by 2 r1 + d).  The three ZSW compares, the cj_b sum and the dead row step after the last cell
+   went.  (Rows -p..0 and 16..21-p, as before.)
+
+### The copy moved into the slot
+
+The entering column's three wholly hidden rows (t + 17 .. 19, then 0 .. t - 1) are now copied in the slot, in the same
+loop as the two visible part-rows and the zeroing: their buffer rows and cell offsets from the top row's cell by t
+(`c3_s`, `c3_l`, `c3_h`: 3 x 4 each), 132 cycles of set-up and 27 a line.  **Cost in the slot: 348 bare cycles, plus 66
+of 1 MHz stretching on the Electron** (24 screen stores; measured with pfspan: the column step came out 6,840 against
+6,774 with the bare-6502 fit).  The tail's `cj_copy3`, `pf_post` and `cj_b` went; `pf_init` works out row 0's cell
+itself.  The bank on a bare 6502 (pf/sim.py) therefore now shows the column step **6,440** cycles where it was 6,506: the
+difference is exactly the stretching it does not model; on the Electron every path is 6,774 as before.
+
+**What the sprite bank's slot below the window gets** (pf_givu, a column step): worst case 72 -> **228 cycles** (6 -> 19
+units) with the copy now inside; mean (walk, pf/sim.py 20,000 fields) 385 -> 441 microseconds (770 -> 882 cycles).
+Without the move it would have been 72 -> 642 in the worst case.  A vertical step: 6 -> 12 units (72 more cycles each).
+
+**Re-fit** (pf/sim.py GRP and a by-path fit, then pfspan on the demo): PF_U_COL 6 -> 19, PF_P_COL 0 -> 9, PF_U_V 6 -> 12,
+PF_P_V 0 -> 6, PF_U_SEG 14 -> 12 (a blank tile's set-up now saves 144 cycles), PF_P_SB 6 -> 2, PF_U_AL 20 -> 17,
+PF_PAD_SEG 13 -> 7.  pf/sim.py: no move 6,760, column step 6,440 (one number with any blank cells and tiles, aligned or
+not), vertical step 6,274-6,279; pfspan (demo, 3,000 fields each of right, left, none, down, the host's own): 6,774,
+6,774, 6,774, 6,770-6,776, 6,774, the lock held.  The worst case's units are now at most 19 + 17 + 4 x 12 + 140 = 224 (all
+blank, aligned), below the 256 a byte holds (an intermediate fit with the copy not yet moved overflowed: 274).
+
+**Bytes**: free at the top 49 -> **246**, plus 10 in the engine's gap G1 (`pf_g1free`, before pf_target's fixed address).
+New tables went into the gaps G3 and G4 (cz_3, cz_4, cj_v16m) and the page &8E where pf_tabv was (c3_*; `pi_w` moved to
+the top to make room).
+
+### The tail and N1
+
+- pf/sim.py walk, 20,000 fields (same walk): the tail 304-9,694 cycles, mean 2,827 -> **298-9,472, mean 2,592**.
+- The edge test's t-h5 scenario (seed 305, particles 0.5, osc/walk/vfast; 60,000 fields each, the edge test's emulator,
+  without the oracle: `build/min/stage/s21/n1run.py`, elkx lspan), before -> after:
+
+| | before | after |
+|---|---|---|
+| fields displayed late (N1) | 74 | **14** |
+| the longest tail (`PF_TAIL` to `pf_fr_end`) | 10,247 | **9,675** |
+| the tail's mean | 2,519 | 2,391 |
+| the tail with a vertical step and a square: mean, longest | 7,981, 10,247 | 7,766, 9,675 |
+| after the window to the interrupt's RTI: longest | 13,878 | 13,208 |
+| ... 99.9th percentile | 12,622 | 12,050 |
+| ... spans over 12,000 cycles | 181 | 66 |
+
+(The scenario runs in real time, so the two runs drift apart: the counts of each path differ by a few per cent.)  N1 is
+not gone: the worst after-window span is still above the ~12,400 cycles there are, from a tail with a vertical step and
+a square plus `sp_field` with particles; what is left is the tail's vertical step (about 6,500) and `sp_field`'s `kp_forget`.
+
+### Checks (the installed image)
+
+- `pf/sim.py 20000 7`: walk, `KMASK=12`, `NEAR=1`, the corner (`X0=255 Y0=255`): 0 wrong; slot 6,760 / 6,440 /
+  6,274-6,279.  `pf/sqcheck.py`: 65,536 squares 0 wrong.  `pf/memcheck.py 3000`: only the stack and the ULA at start-up.
+- `harness/pftb.mjs` twelve runs of 20,000 fields (walk; KFIX 0, 2, 1, 8, 4, 10, 9, 6, 5; the corner; FPGA=1): 0 fields
+  with ring errors, 0 wrong pictures of 3,999 each, every field `pal 29/712 exit 158/8`; the marker read at h 200-344 as
+  before.
+- The game: `min/strict/gate.sh` PASS (3,000 loops identical to the oracle); `kbtest` with build/min/elkx 73/73 (the
+  grind gate's default `build/min/grind/elkx-kb` fails 53 of 73 on the build before as well: a stale emulator, not this
+  change); the grind gate's elkrun step fails at loop 0 on zero page &93/&94/&A4/&A5/&B0-&B3 **identically on the build
+  before** (it did in section 20's full run's log too): the trace or that step is out of date, not this change.
+- The whole recording in real time (`min/h/elkrun.mjs`, PIC=50, elkx lspan pf_slot -> the engine's setup_frame by path;
+  `build/min/stage/s21/full-new/`, and the build before for comparison in `full-old/`): no stop; pictures 1,963 checked, 0
+  wrong (before: 2,000, 0); every locked field `pal 29/712 exit 158/8` (the unlocked ones the 174 jumps' restarts and
+  start-up, about 21 a jump as before); the slot pf_slot -> setup_frame: no move 6,774, column steps 6,768/6,774,
+  vertical steps 6,770-6,776, the rare 7,174/17,110/17,238 of jumps: the same set of lengths as the build before.
+- Timing-neutral (build/min/tn/elkx, seed 1): **identical** to section 20's final build (`v/s4/tn.trace`) at all 115,570
+  loops.
+
+Not done / unverified: the vertical step's own per-cell patching (item 24); real hardware.
+
+## 22. kp_forget on precomputed keys (2026-11-24)
+
+Emulated Electron only (our elkx builds); nothing committed; elkgame untouched; the thunks unchanged (min/mkbanks.py,
+min/mkgame.py pass).  Durable copy of the bank before: `sp/SP-before-kpkeys.bin` (md5 596d9b2e...).  **Installed**:
+`sp/SP.bin` md5 0789c518c1e509516e028f46182f7483; the game rebuilt (`build/min/e`: GAME.rom and LOWIMG byte for byte as
+before).  The build before: `build/min/stage/s22/e-before/`, `sp-before/`.  Runs and scratch: `build/min/stage/s22/`.
+
+### What was built
+
+- **Two key arrays** in the sprite bank, `kx` and `ky` (32 bytes each, by particle number, after `sp_hh`): kx is the value
+  the old column test compared with the column's key (x's low five bits, x low's top three), ky the value the old
+  vertical test formed before `SBC kf_c` (8 x half row + class).  kp_c and kp_s are as they were.
+- **kp_forget** (sp/partf.6502) is two stride-1 loops with the step's key patched in as an immediate: column
+  `LDA kx,X : CMP #key : BEQ hit : DEX : BPL` (**13 cycles a particle**, was ~38); vertical
+  `LDA ky,X : SBC #K : CMP #n : BCC hit : DEX : BPL` (**15**, was ~62; the SEC goes because the CMP that did not branch
+  leaves C = 1, and the hit path ends with SEC).  A hit clears kp_c+2 of that particle (X x 8 by three ASLs).  The step's
+  keys (the column's key turned five, K and n from w_y and the steps, up and down) are worked out exactly as before.
+- **No sentinel**: every byte is a possible key (kx is any byte; ky - K < n with K = &FF or &FE takes &FF), so there is
+  no "none" value.  The fallback: a particle's keys are only promised right while its kept bits are not 0, and a hit on
+  a particle with none clears 0 to 0, which changes nothing.  The particles forgotten are therefore exactly the old
+  ones in every case (a particle cleared by the column scan may be "hit" again by the vertical one, at no effect).
+
+### Where the keys are set: untimed, not in the units
+
+The units' slack was measured first (min/h/pcal.mjs, both builds): every way through a unit is 1,035 cycles; the step's
+ways (`kt_step`, with and without background) have **pad 0** (KP_STEP = 0): the step is the longest way.  The slots
+around them: slot 6's two units have 12 cycles of pad (KP_S6), slot 8's 76, slot 7's 246.  So even 6 cycles more in a
+step would break slot 6; the cheapest store (an index and two `STA ,Y`) is over 14, and working out ky in the step is
+about 30 more.  The keys therefore do **not** go in the timed code.
+
+Instead `kp_keys` (sp/partf.6502), called by `sp_field` every time before its step, works out the keys of exactly the
+particles stepped since it last ran, from kp_s.  A particle's place and whether it has a kept pixel change only in its
+own step (st_rm moves the last particle into the place being stepped; a made particle has no pixel until its first
+step; a displaced one has none).  A pass steps from the last particle down (the next is kp_left - 1, and kp_idx =
+8 (kp_left - 1) always), and a pass begins only when the last has ended.  So with kf_ll = kp_left as kp_keys last found
+it, and kf_np = passes begun since (counted by `ku_new`):
+- no pass begun: particles kp_left .. kf_ll - 1;
+- one: 0 .. kf_ll - 1 (the old pass's end) and kp_left .. kp_n (the new one's start); if they meet, every particle once;
+- two or more: every particle (there has been a whole pass).
+`kp_init` zeroes kf_np and kf_ll.  The work is at most the particles stepped (or every particle, once).  Cost: 52
+cycles, plus 67 a particle (kx 19, ky 33 with the `EOR : AND #&F8 : EOR` merge of the class, the loop 15).
+
+**The only timed change**: `INC kf_np` in ku_new (6 cycles), with KP_NEW 418 -> 412, so the unit is the same length
+(pcal: every way 1,035; pslot_t: 780 slots, 0 not of their length).  The KD 412 pad is 2 bytes longer than KD 418's,
+so the timed code grew 5 bytes against 3 free: sp/place.py moved KP_TB &B7AD -> **&B7AA**, same block order, tcheck 0
+wrong.
+
+Found during the runs: in the edge test sp_field runs in only 44,117 of 60,000 fields (a playfield frame sometimes
+takes two fields), so kp_keys sometimes catches up on 10-30 particles; the first version also worked out overlapping
+ranges twice in the one-pass case (up to 55 records, sp_field 5,848 in t-h5).  The "if they meet, every particle once"
+rule fixed that (3 bytes).
+
+### Cycles (py65, bare 6502; everything kp_forget reads is the bank's, so these are Electron cycles)
+
+| kp_forget | before | after |
+|---|---|---|
+| 32 live particles, diagonal (column + two vertical steps), none hit (the old worst) | 3,360 | 1,033 |
+| 32, column only / vertical only, none hit | 1,335 / 2,053 | 507 / 553 |
+| 32, diagonal, every one hit by both scans (the new worst) | 2,144 | 2,189 |
+| sp/kftest.py's 20,000 random cases: worst, mean | 2,854, 727 | 1,465, 404 |
+
+Plus kp_keys in every sp_field: 52 + 67 a particle stepped since the last one (5 steps: 397; a full catch-up of 32:
+2,206).  The new worst (every particle hit twice) is a contrived case (32 particles in one byte column and in the
+cells the vertical step takes); a column hit that set ky out of range would cut it to about 1,700, for ~10 bytes.
+
+### N1 (t-h5: seed 305, particles 0.5, 60,000 fields, `build/min/stage/s22/n1run.py`, edge test emulator)
+
+| | before | after |
+|---|---|---|
+| fields displayed late | 14 | **0** |
+| after the window to the RTI: longest | 13,208 | **11,850** |
+| ... 99.9th percentile | 12,050 | 11,308 |
+| ... spans over 12,000 / over 11,000 | 66 / 690 | **0** / 163 |
+| ... mean | 2,945 | 2,841 |
+| sp_field (pf_fr_end to the RTI): longest | 4,444 | 4,358 |
+| ... 99.9th percentile, mean | 4,286, 1,519 | 4,068, 1,362 |
+| ... with a step (kp_forget): mean | 2,114 | 1,736 |
+| ... without: mean, longest | 496, 846 | 713, 1,264 (kp_keys) |
+
+(The before rows equal section 21's run field for field.)  With the oracle (`etrun.py --seed 305 --particles 0.5
+--fields 60000`, both builds, `etclass.py`): **no wrong byte caused by a particle** in either (no P5); before 5 N1
+events and 34 display-mismatched fields, after **none** and 0; the other classes (H*) are the known plot holes, about
+the same counts.
+
+The whole recording in real time (LSPAN on the sprite bank's gate, both builds; the games drift apart after loop
+4,456 because the timing differs): sp_field longest 3,894 -> 3,912, 99.9th percentile 2,842 -> 2,440; with a step
+mean 1,093 -> 1,076, without 396 -> 536.  So in the real game the worst sp_field is not lower: the catch-ups after
+two-field frames eat what the loops save.  The gain is in the step fields' spread, which is what N1 needed.
+
+### Bytes and the hot set
+
+kx, ky 64 bytes; kp_keys about 75; kp_forget about 20 shorter; mkvars: kf_np, kf_ll in place of kf_c, kf_h, kf_n.
+`sp/mksp.py` HOTBYTES 3,490 -> **3,330**: hot set 34 images of 24 pairs (3,088 bytes; was 31 of 22, 3,263), coverage
+of the recording's plotted bytes **90.7% -> 89.7%**.  Free: 4 bytes in the untimed area (was 10), 1 in the timed (was 3).
+
+### Fields (8,000 loops of build/min/loopkeys.bin, real time, PIC=0)
+
+Before 25,674, after **25,716 (+42, +0.16%)**; the same game (the player's place first differs from the oracle at loop
+4,456 in both).  The cost: kp_keys runs every field (about 67 cycles a particle step, ~19 steps a loop), where the old
+kp_forget cost only in fields with a step; and the smaller hot set.
+
+### Checks (the installed image)
+
+- `sp/kftest.py 20000 8000` (new): A, 20,000 random tables and steps (column left/right, 1 or 2 vertical steps up/down,
+  diagonals, keys wrapping, particles on, next to and off the cells taken), old kp_forget against new: **0
+  differences** (28,676 kept pixels forgotten); B, 8,000 fields of the real units on both builds (requests, loop counts,
+  0-20 units between sp_fields, random moves): every live particle's keys right after kp_keys, tables, kept pixels and
+  screen identical: **0 differences**.
+- `sp/ktest.py` 4,000 spans and RW 4,000 (82,844 rewinds) 0 wrong; `sp/lwtest.py` 842 addresses 0 wrong; `pslot_t` 780
+  slots 0 not of their length; `pstep_t` 2,000 and `pmake_t` 1,800 0 wrong; `sp/tcheck.py` 0 wrong; pcal: every way
+  1,035, slots 1,130 / 832 / 1,194 / 6,656.
+- Timing-neutral (build/min/tn/elkx, seed 1) against section 21's `tn-new/tn.trace`: **identical at all 115,570
+  loops**.
+- Whole recording (`min/h/elkrun.mjs`, PIC=50, LSPAN): no stop; pictures 2,041 checked, 0 wrong; displayed 102, 0 wrong;
+  every locked field `pal 29/712 exit 158/8`; slots 1,130 x326,318, 832 x210,850 and the keyboard's x115,468, 1,194
+  x326,318, the long slot 6,656 x267,805, each one length.
+- `kbtest` (build/min/elkx) 73/73; `min/strict/gate.sh` PASS.
+
+Tools changed: `min/edgetest/etlib.py` (ET_E, ET_SYMS: another build's images and syms.json, for the run before);
+new: `sp/kftest.py`, `build/min/stage/s22/n1run.py` (SPSYMS, SPMARKS: sprite-bank marks in the sp_field span),
+`build/min/stage/s22/kklog.py`.
+
+Not done / unverified: real hardware; the per-field kp_keys cost could go into the long slot's burnt time (6,656 cycles,
+fixed length) in fields where the playfield does not step, which would take it off both sp_field and the foreground,
+but it would need kp_keys made fixed-time and about 60-80 bytes; the column-hit ky trick above.
+
+## 23. The particles' timed units ground down; the keys stored by the step; kp_keys gone (2026-11-24)
+
+Emulated Electron only (our elkx builds); nothing committed; elkgame untouched; the thunks unchanged (min/build.sh:
+GAME.rom, LOWIMG, LOADER.bin, THUNKS.bin, PF.bin byte for byte as before; only SP.bin differs).  Durable copy of the
+bank before: `sp/SP-before-unitsqueeze.bin` (md5 0789c518...).  **Installed**: `sp/SP.bin` md5
+0dab9a83d49929bf0f1acdf71489f9ba (and build/min/e).  The build before: `build/min/stage/s23/e-before/`, `sp-before/`,
+its sources `src-before/`.  Runs and scratch: `build/min/stage/s23/`.
+
+### Cycles freed, way by way (own length = 1,035 less the pad, pcal; the unit stays 1,035, every slot its length)
+
+| way through a unit | before | after | change |
+|---|---|---|---|
+| a step (the worst way) | 1,035 (pad 0) | **1,011 with the keys stored** (pad 24) | ground 62 quicker; 38 of it spent on kx (9) and ky (29) |
+| ... left up or down (st_rm) | 989 | 1,011 (pad 24) | +22: the keys computed before the test (9) and moved with the last particle (st_rm +20), less the grind |
+| ... left across | 923 | 931 | +8 (same) |
+| ... died | 857 | 861 | +4 (same) |
+| a particle made | 1,021 | 1,017 | -4 (kp_n8 gone) |
+| a pass begun | 623 | 609 | -14 (kp_idx, kp_n8 and `INC kf_np` gone) |
+| nothing due, held, a request's halves | as before | as before | |
+
+So the worst way is now 1,011 (the step and the up/down leaving tie), **24 cycles under the unit** after paying for
+the keys; without the keys the step would be 973 (62 freed).
+
+Where the step's 62 came from (bare 6502 cycles, the step's own way):
+1. **The particle by its number** (10): `LDY kp_left : BEQ : DEY : STY kp_left : LDX x8,Y` in place of kp_idx
+   (`LDX kp_idx : TXA : SEC : SBC #8 : STA kp_idx : DEC kp_left`).  The particle stepped is always kp_left - 1 (the
+   old kp_idx = 8 (kp_left - 1) invariant), so kp_idx went, and with it kp_n8 (st_rm and kp_make no longer keep it;
+   `x8`, 32 bytes, gives 8 x n).
+2. **The colour's cycle by table** (10): the gravity index is now (type AND &18) + below-water (it was AND &10), so a
+   third interleaved table `kp_cyc` (1 where type bit 3 is set) replaces `STA st_ty : AND #8 : CMP #8 : LDA st_ty :
+   ADC #0`, and the merge after it uses the original type (the high bits are the same).  The colour is worked out
+   before gravity, where C = 0 is known (the index's `ADC #0`), so it needs no CLC; gravity keeps its one.
+3. **Known carries** (4): the move down after the column test runs with C = 0 (KMOVE0, no CLC); the column test
+   subtracts `cl_xm` = cl_x - 1 with the C = 0 the rotation leaves (no SEC).
+4. **The cell address** (22): the column's part is folded in at the column test: E = column-in-clip + cl_c (the
+   clip's first cell's low byte / 8; E < 128) turned three left (its low five bits x 8 in bits 3-7, its top two in
+   bits 0-1).  After the row test: `LDA st_e : ADC r576l+6,Y : STA st_al : AND #7 : ADC r576h+6,Y : ADC cl_pa+1`, the
+   ring wrap, and the line merged into the low byte by `EOR st_al : AND #7 : EOR st_al`.  One carry chain, where the
+   old code carried three 16-bit additions through memory (121 -> 99 cycles with the stores).
+5. **The pixel's mask by one lookup** (5): `kp_ptx` by (x low AND &10) OR colour (left pixels at 0-7, right at 16-23,
+   kc_amod in the gap) instead of a balanced branch.
+6. **Background and put** (8): the mask kept in Y, the "met background" way falls into the put (`LDA #1 : STA life :
+   LSR A`), and the step's pad box (kt_step) is inline after the screen store: no `JMP kt_step`.
+cl_c, cl_xm and cl_r4 are worked out in `kp_clpa` (untimed, ~20 cycles, whenever the clip changes; its call moved to
+after cl_r is made).
+
+### The keys in the step
+
+- **kx**: the value the column test already forms before turning it (`EOR x low : AND #&1F : EOR x low`): `LDY kp_left :
+  STA kx,Y` (9), before the column test.
+- **ky**: after the address, from the row in Y: `TYA : ASL : ASL : ADC cl_r4 : EOR x hi : AND #&F8 : EOR x hi : LDY
+  kp_left : STA ky,Y` (29): ((row + cl_r) x 4) AND &F8 is 8 x half row, and x's low three bits the class: exactly what
+  kp_keys computed.
+- **st_rm** moves the last particle's keys with its record (`LDX kp_n : LDA kx,X : STA kx,Y : ...`; X and Y then
+  become 8 x n and 8 x i through x8).  A made particle has no kept pixel until its first step, a displaced one is
+  cleared, kp_forget's hits clear: so a particle's keys are right whenever its kept bits are not 0, as before.
+- **kp_keys, kf_np, kf_ll and their bookkeeping are gone** (sp_field no longer calls anything before its step).
+- kx, ky and x8 moved to a fixed place after the plotter's loops (&8600: none may cross a page, tcheck lists them);
+  the colour tables' palettes (ct_p) moved there from page &80 to make room for the new step tables.
+
+### Bytes and the hot set
+
+partf.6502 344 -> 241 bytes (kp_keys 112 gone; kp_clpa +18; kp_forget's hits by x8, -8); timed code 1,963 -> 1,949
+(including the step's inline pad); new: x8 32, kp_cyc and the wider tables +18 in page &80, ct_p +16 in the general
+area, 4 spare bytes before &8600.  Net about 65 bytes to the images: **HOTBYTES 3,330 -> 3,394** (sp/mksp.py): 33
+images of 23 pairs (3,162 bytes), coverage of the recording's plotted bytes **89.7% -> 90.0%** (90.7% before section
+22).  Free: 6 bytes untimed, 3 in the timed area; page &80 3.  The game bank, playfield bank and cold area untouched.
+
+### sp_field and N1 (t-h5: seed 305, particles 0.5, 60,000 fields, `build/min/stage/s22/n1run.py`)
+
+| | before (section 22) | after |
+|---|---|---|
+| fields displayed late | 0 | **0** |
+| after the window to the RTI: longest | 11,850 | **11,794** |
+| ... 99.9th percentile, mean | 11,308, 2,841 | **10,992**, 2,753 |
+| ... over 11,000 | 163 | **58** |
+| sp_field (pf_fr_end to the RTI): longest | 4,358 | **2,348** |
+| ... 99.9th percentile, mean | 4,068, 1,362 | **2,160, 1,140** |
+| ... with a step (kp_forget): mean, longest | ~1,750, 4,358 | 1,480, 2,348 |
+| ... without: mean, longest | 712, 1,264 (kp_keys) | **513, 882** |
+
+(The before run is section 22's field for field.)  With the oracle (`etrun.py --seed 305 --particles 0.5 --fields
+60000`, `etclass.py`; the edge test's syms.json remade by `min/edgetest/mkdrv.py` for the new bank, the old one kept in
+`build/min/stage/s23/et-before-files/`): **no wrong byte caused by a particle** (no P5) in either; display-mismatched
+fields 0 in both; the other classes are the known plot holes (H1-H4) at about the same counts (291 events after, 276
+before; the before run also has 3 N-stale events, the after none).  Note: a first after-run made with the old
+syms.json gave nonsense (the edge emulator reads the sprite bank's variables by address): remake syms.json after any
+change of the sprite bank's layout.
+
+The whole recording in real time (LSPAN, `build/min/stage/s18/run.sh`): sp_field (ss_f, the gate's JSR to RTS):
+longest **3,912 -> 1,910**, 99.9th percentile 2,440 -> 1,434, mean 855 -> 755 (both builds run the same way,
+`full-old/`, `full-new/`; the games drift apart after loop 4,456, so the whole-run field counts are not compared).  The
+catch-ups after two-field frames that held section 22's real-game worst at ~3,900 are gone with kp_keys.
+
+### Fields (8,000 loops of build/min/loopkeys.bin, real time, PIC=0)
+
+Before 25,716, after **25,602 (-114, -0.44%)**; the same game (the player's place first differs from the oracle at loop
+4,456 in both).  (Section 22's own before was 25,674: the keys now cost less than nothing against it.)
+
+### The picture count (why sections 21 and 22 checked ~2,000 pictures where earlier ones checked ~16,000)
+
+Not a regression: **the PIC setting**.  elkrun takes a picture when the window has been at its target for two loops
+and at least PIC loops have passed since the last; its default is PIC=5, which the earlier gates used (section 18's
+`run.sh` sets no PIC: 15,906-16,885 pictures); sections 21 and 22 ran with PIC=50 (as they say), which caps the count
+at 115,570 / 50 = 2,311 (1,963 and 2,041 were checked).  The grind gate (`min/grind/gate.sh`) also uses PIC=50.  Run
+here at the default PIC=5: **16,997 pictures, 0 wrong** (the build before, the same way: 16,943, 0 wrong).
+
+### Checks (the installed image)
+
+- `sp/kftest.py 20000 8000`: A 0 differences (28,676 kept pixels forgotten; the keys now written by the test as the step
+  stores them), B 8,000 fields of the real units, the keys of every particle with a kept pixel right after its units
+  (141,009 checked; no kp_keys), tables, kept pixels and screen identical to the build before kp_keys: **0
+  differences**.  B against section 22's build (`kftest.py 1 8000 build/min/stage/s23/sp-before`): 0 differences (A's
+  one "difference" there is that build's stale kx array, which kftest does not fill: not a fault).
+- `pstep_t` 2,000 steps 0 wrong (now also checks the stepped particle's kx/ky, and that a particle taken out leaves the
+  last one's keys in its place: 743 such); `pmake_t` 1,800 0 wrong; `pslot_t` 780 slots 0 not of their length;
+  `sp/tcheck.py` 0 wrong; `sp/ktest.py` 4,000 and RW 4,000 (82,844 rewinds) 0 wrong; `sp/lwtest.py` 842 0 wrong.
+- pcal (UNIT=1035): every way 1,035; slots 1,130 / 832 / 1,194 / 6,656.
+- Timing-neutral (build/min/tn/elkx, TN="1 30") against section 22's `tn-new/tn.trace`: **identical at all 115,570
+  loops**.
+- Whole recording (real time, run.sh: PIC=5, LSPAN): no stop; **pictures 16,997 checked, 0 wrong**; displayed 849, 0
+  wrong; every locked field `pal 29/712 exit 158/8`; lockr 168 360; slots 1,130 x334,534, 832 x219,027 and the
+  keyboard's x115,507, 1,194 x334,534, the long slot 6,656 x274,670, each one length; after a step 101 lengths, each
+  250 + 12 X.
+- `kbtest` (build/min/elkx) 73/73; `min/strict/gate.sh` PASS.
+
+Tools changed: `min/h/pcal.mjs` (UNIT: the unit's length kept, the pads fitted to it), `min/h/pcases.mjs` (a forced step
+is particle kp_left - 1), `min/h/plib.mjs` (kp_n8/kp_idx optional), `min/h/pstep_t.mjs` (left = i + 1; checks the
+keys), `min/h/pmake_t.mjs` (kp_n8 optional), `sp/kftest.py` (works on builds with or without kp_keys; NEW=dir),
+`sp/tcheck.py` (the new tables' bases), `sp/mkvars.py` (cl_c, cl_xm, cl_r4, st_e; kp_n8, kp_idx, kf_*, st_dc, st_ah,
+st_m gone).
+
+Not done / unverified: real hardware; the 24 cycles now free in every unit buy nothing yet (the units and slots keep
+their lengths: a sixth unit a field would need ~400 cycles); make, the openings and the request dispatch were only
+trimmed where it fell out (kp_n8), not ground; `sp/kftest.py`'s part A no longer exercises a unit's key store (B and
+pstep_t do).
+
+## 24. The keys' summary and the few-keys way's keys worked out in slot 7 (2026-11-24)
+
+Emulated Electron only (our elkx builds); nothing committed; elkgame untouched; the thunks unchanged (min/mkbanks.py,
+min/mkgame.py pass).  Durable copies before: `sp/SP-before-kbdslot.bin` (md5 0dab9a83...); the game build before
+`build/min/stage/s24/e-before/`, the sprite bank's build `sp-before/`, the sources touched `src-before/` (and
+`tree-start.tar`).  **Installed**: `sp/SP.bin` md5 e48d4d01d82691b27606c041dbc83ffa; the game (`build/min/e`) GAME.rom
+82b4e0a0ae7735b6017d69e168f6a499, LOWIMG 453cb074953f3d54a9adb1788a1c08b0 (PF.bin as before).  Runs and scratch:
+`build/min/stage/s24/` (`v/b0` the build before, `v/k1` this one: each with its 8,000-loop profile `prof/` and k1's
+timing-neutral `tn.trace`).
+
+### What moved
+
+Section 20's per-instruction profile priced `process_keys` at about 280 foreground cycles a loop, 116 of them the
+summary (fifteen ORs of `KB_BUF`, 1 MHz main memory) and 103 the key tests.  The design agreed with the user: slot 7's
+keyboard way, which burnt 260 cycles of pad after low's `lw_kbd`, works these out once a read, and the game reads
+the results.
+
+**The slot** (`sp/part.6502`: `ss_7k` is now `JSR LW_KBD : JMP kp_kbd`; `kp_kbd` is a new timed block, `#BLOCK keys`,
+ending with the keyboard way's pad `KBOX KP_S7K`).  Straight-line, no branch (only the pad's own DEY loop), writing three
+bytes of main memory (`pf/ipc.6502`; the game reads them, and the sprite bank is not paged in when the game runs):
+- **KB_SO** (&2F5E), the summary: high four bits = (column 13 AND 6) OR columns 0-2, 5-10, shifted four left (the
+  shift drops the columns' unused high bits); low four = (columns 3 OR 4 OR 11 OR 12) AND 9.  The two halves are
+  kept apart because the game must take them on either side of its `BIT kb_fire` (below).
+- **KB_PK** (&2F5F), the eight keys the few-keys way tests, down, in its order, bit 7 to 0: 37 L (column 4 bit 2), 36 P
+  and 35 P (both column 3 bit 1: the one key is put in two bits), 34 W (11/1), 33 Q (12/1), 31 S (11/2), 21 ; (3/2),
+  20 O (4/1).  Built by a 15-byte interleaved table indexed by (column AND 6): columns 3 and 4 by X and Y, then 11 and
+  12 (`kb_tk`, inside the block; `sp/place.py` keeps it in one page, `sp/tcheck.py` knows its bases).
+- **KB_PKH** (&2F2E, `KB_PREV`+14), those held: the new KB_PK AND the KB_PK it replaces.  (The design said "keep the
+  previous packed byte, held = down AND previous"; storing the AND itself is the same thing and saves the game the
+  AND.)
+
+Cost on the Electron: **196 cycles of the 260 the pad had** (with the JMP; 22 main-memory accesses), so `KP_S7K` 260
+-> **64**: the keyboard way is still exactly 832 cycles from the inter-bank area's JSR (864 in the field).  The
+double-buffered `lw_kbd` fallback was not needed.  On a bare 6502 `kp_kbd` with its pad is 220 cycles every way
+(`build/min/stage/s24/kbdx.py`, below).
+
+**The game** (`min/exile.6502`, `process_keys` under `IF MIN`):
+- The summary: `LDA KB_SO : CMP #$10 : BCS pk_all` (a key in another column) `: BIT kb_fire : BMI pk_all : AND #$0F :
+  BNE pk_all` (bit 0 or 3 of a movement column) `: LDA KB_PK : BEQ` (no key: out).  The game still tests `kb_fire`
+  itself (it changes it).
+- **The few-keys way**: KB_PK in A, one `ASL A : BCC next` a key (5 cycles for a key not down); a key down is
+  `LDX #k : JSR pk_dn8 : LDA pk_t`.  `pk_dn8` (6 + 18 bytes of mask table by X) stores A in `pk_t`, makes C from the
+  key's bit of KB_PKH (`LDA KB_PKH : AND pk_hm-20,X : CMP #1`) and falls into `pk_down`, so the key's function returns
+  straight to `process_keys`, whose `LDA pk_t` takes A back: **the stack is exactly as deep as before** at every
+  function (a `JSR pk_dn8 : ... JSR pk_down` would have put two bytes more on it, and functions under these keys save
+  the stack pointer in zero page).
+- **The every-key way** (3% of loops) takes the eight keys the same way (KB_PK, saved in `pk_t` around the column
+  tests of 32 and of 30-22), and the other 29 by their columns as before.  `pk_b`, `pk_q` and the three `BIT pk_q`
+  tests went.
+- **V**: each `BIT pk_q` used to clear V at its place, so a key's function was entered with V as that left it.  To be
+  exact by construction, not by argument, a `CLV` stands where each one stood (few-keys way: before 31 and before 21;
+  every-key way: before 32, before 30, before 19); the BIT kb_fire stays where it was, so the five first keys see the
+  same V as before on both ways (the summary's `LDA`/`CMP`/`AND` do not touch V).  A, N and Z at a function are
+  overwritten by `pk_down`'s first `LDA`; X = the key; Y is untouched, as before; C = held.
+- **The fallback** (no slot 7 since the last `process_keys`: `LSR KB_REQ` found the request): after its copy of the
+  columns, `LDA KB_PK : STA KB_PKH`, so every key down counts as held, as before.  The slot still cannot write while
+  `process_keys` runs (the request is set only at `pk_exit`).
+- Start-up (`min/gfx.6502`): the loop that clears the columns now runs to 15, which clears KB_SO, KB_PK and KB_PKH too
+  (same bytes of code).
+
+### Cycles and fields
+
+`process_keys` by part, 8,000 loops of `build/min/loopkeys.bin` in real time (pcprof of `min/grind/prof-cmp.mjs`;
+`build/min/stage/s24/pkprof.py b0|k1`), 2 MHz cycles a loop:
+
+| part | before | after |
+|---|---|---|
+| the age test (`LSR KB_REQ`, the copy) | 12.0 | 12.0 |
+| the summary (pk_srv to the first key test) | 116.4 | **29.7** |
+| the key tests | 103.2 | **55.8** (few-keys way 42.9, every-key way 12.9) |
+| `pk_dn8` | - | 17.3 |
+| the exit (`pk_exit` to its RTS) | 40.6 | 40.6 |
+| **process_keys without pk_down** | **272.2** | **155.4 (-117)** |
+| pk_down (not movable) | 30.5 | 30.8 |
+
+| 8,000 loops, real time (PIC=0) | before (section 23) | after |
+|---|---|---|
+| fields | 25,602 | **25,517 (-85, -0.33%)** |
+| foreground cycles a loop | 38,143 | **38,010 (-133)** |
+
+(The two runs play the same game: both part from the oracle's trace by the same 325 bytes at the last loop, as before.)
+The foreground saving is a little more than process_keys' own 117 cycles (the rest is noise and placement; the hot set
+lost 0.4 points of coverage, which on section 17's rate costs about 8-10 cycles a loop and is inside these figures).
+
+### Bytes
+
+- **Sprite bank**: the timed code 1,949 -> 2,079 bytes (`kp_kbd` 120, its table 15, the JMP and the pads' changes),
+  KP_TB &B7B6 -> **&B737** (sp/place.py, new block order open1 make open2 new out unit keys); paid from the hot set:
+  **HOTBYTES 3,394 -> 3,270** (`sp/mksp.py`): 33 images of 22 pairs (3,048 bytes; was 33 of 23, 3,162), coverage of the
+  recording's plotted bytes **90.0% -> 89.6%**.  Free: 3 bytes untimed, 0 in the timed area (was 6 and 3).  New variable
+  `kb_p` (sp/mkvars.py).
+- **Game bank**: 19 -> **23 free** (process_keys and pk_down's surroundings 878 -> 874 bytes: the summary's 83 bytes
+  became 15, the eight column tests' 152 became 11 a site and pk_dn8 with its table, pk_b/pk_q and their tests went).
+- `low`: unchanged (a comment).  Cold: the start-up's `LDX #15` (same size).  Main memory: the three bytes above.
+
+### How "nothing the game does has changed" was shown
+
+- **Timing-neutral** (build/min/tn/elkx, `TN="1 30"`, `build/min/stage/s24/tn.sh k1`) against section 23's
+  `tn-new/tn.trace` (the build before): **identical at all 115,570 loops**, no byte left out.  The recorded keys are
+  given as the slot would leave them: `min/h/keys.mjs` now also writes KB_SO, KB_PK and KB_PKH (its `kbsum`, `kbpack`)
+  for a build that has them (`pk_dn8` in its symbols), from the columns it writes, KB_PKH from the packed columns before.
+  So this proves the game's use of the three bytes; that the slot makes them as `kbsum`/`kbpack` do is shown below.
+  (The recorded run answers the request itself, so the fallback is not met in it: `kbtest`'s forced cases cover that.)
+- **The slot**: `min/h/pslot_t.mjs` (extended: KB_SO, KB_PK, KB_PKH checked against `kbsum`/`kbpack` of the columns
+  read and a random KB_PK before; half the random keys now from the movement columns): 780 slots (and again 2,340, 180 of
+  them the keyboard's), **0 not of their length**, every keyboard slot 832 cycles, 0 wrong bytes.
+  `build/min/stage/s24/kbdx.py` (new; py65 on the installed image): all 65,536 combinations of the low nibbles of
+  columns 3, 4, 11, 12, with random other columns (high bits too) and old KB_PK: **0 wrong, one cycle count (220)**.
+- **kbtest** (`min/h/kbtest.mjs`, build/min/elkx): **80 of 80** (the 73 as before and 7 new ones in which every loop
+  finds the request still there and ages the columns itself: 63 such loops).  Extended: a key's calls are the sum of its
+  two sites (`pk_dK` on the few-keys way, `pk_aK` on the every-key way); KB_SO, KB_PK, KB_PKH are checked at `pk_srv`
+  against the columns there (761 loops, 0 wrong); and the carry each function is given is now checked (pk_down replaced
+  by `PHP : PLA : STA function_table,X : RTS`): 505 calls, 0 wrong.  A mutant with the fallback's `STA KB_PKH` removed
+  fails it (11 carries, 6 loops).  The build before also passes the extended test (73 of 73, 425 carries).
+  Found on the way: kbtest counted a loop's calls from pk_srv to pk_srv; elkx stops at a breakpoint only at the end of
+  its 32-cycle slice, and now the first key's call (and, on the no-key way, pk_exit itself) is nearer pk_srv than that,
+  so calls landed in the wrong loop.  The calls are now counted from one return of `process_keys` to the next; the
+  press is still made at pk_srv.  The latencies are as before ({1: 82, 2: 3} on the 73).
+- `min/strict/gate.sh` PASS (3,000 loops identical to the oracle); the oracle's four images as `min/grind/oracle.md5`.
+- The rest of the sprite bank (its timed code moved): `sp/tcheck.py` 0 wrong (914 instructions, 153 indexed accesses);
+  `sp/ktest.py` 4,000 and RW 4,000 (82,844 rewinds) 0 wrong; `sp/lwtest.py` 842 0 wrong; `sp/kftest.py 20000 8000` 0
+  differences; `pstep_t` 2,000 0 wrong; `pmake_t` 1,800 0 wrong.
+- The edge test: `min/edgetest/mkdrv.py` re-run (27 of syms.json's 135 addresses moved; the old files in
+  `build/min/stage/s24/et-before-files/`, the new in `et-new-files/`).  A 6,000-field t-h5 check (seed 305, particles
+  0.5) of each build: only the known plot holes (before 20 events: H1 2, H2 5, H3 5, H4b 4, H4d 4; after 25: H1 5, H2 7,
+  H2m 2, H3 5, H4b 4, H4d 2), no P5, display-mismatched fields 0 in both.  The runs are real time and the hot set
+  differs, so the counts are not like for like.
+- **The whole recording in real time** (`build/min/stage/s18/run.sh`: PIC=5, LSPAN; `build/min/stage/s24/full-new/`): no
+  stop, 115,570 loops; **pictures 14,954 checked, 0 wrong**, 0 gap bytes; displayed 747, 0 wrong; 0 stores into `low`'s
+  or the cold area's code from the banks; every locked field `pal 29/712 exit 158/8`, lockr 168 360; slots 1,130
+  x337,874, 832 x222,503 and **the keyboard's 832 x115,371**, 1,194 x337,874, the long slot 6,656 x258,650, each one
+  length.  (Real time plays its own game: 341,237 fields, 2.95 a loop, against section 23's 337,838 in its game; the
+  player's place parts from the oracle at loop 4,456 in both; not a like-for-like figure, as section 23 said.)
+
+### Files
+
+Sources: `min/exile.6502` (process_keys, pk_dn8, pk_t, pk_hm), `min/gfx.6502` (start-up clear to 15), `min/low.6502` (a
+comment), `pf/ipc.6502` (KB_SO, KB_PK, KB_PKH; the playfield bank's image is unchanged), `sp/part.6502` (ss_7k,
+`#BLOCK keys`: kp_kbd, kb_tk), `sp/costs.6502` (KP_S7K 64), `sp/sp.6502` (KP_TB, by place.py), `sp/mkvars.py` (kb_p),
+`sp/mksp.py` (HOTBYTES 3,270).  Tools: `sp/place.py` (the slots' one-page assertion is a constraint, not checked at its
+trial address; kb_tk kept in one page), `sp/tcheck.py` (kb_tk's bases), `min/h/keys.mjs` (kbsum, kbpack; the three bytes
+given with the recorded keys), `min/h/pslot_t.mjs`, `min/h/kbtest.mjs` (as above).  New in `build/min/stage/s24/`:
+`tn.sh`, `p8k.sh` (as section 20's, for this directory), `pkprof.py`, `kbdx.py`.
+
+### Not done, or uncertain
+
+- The recorded run (and so the timing-neutral proof) never meets the fallback, since its harness answers the request;
+  the fallback is covered by kbtest's forced loops (63) and by reading the code (two instructions).
+- `kp_kbd`'s 196 cycles are the emulator's model of the 1 MHz accesses (22 of them), like every pad; real hardware not
+  tried.  64 cycles of the keyboard way remain spare.
+- The 124 hot-set bytes could come back by grinding `kp_kbd` (a loop over columns 5-10 would save 10 bytes for about 30
+  of the spare cycles; the summary's temporary could go with a different split) or from elsewhere in the bank; not done.
+- The edge test's 6,000-field check is a sanity run, not section 23's 60,000-field N1 measure.
+
+## 25. Deferred sprites: stage 1 measured, stage 2 begun and stopped (2026-11-24)
+
+The study's section 8 (`docs/deferred-sprites-study.md`): measure first (stage 1); build (stage 2) only if the re-estimated
+saving is about 0.2 fields a loop or more on the first 8,000 loops. Emulated Electron only (our elkx builds); nothing
+committed; elkgame untouched. **Nothing installed**: `sp/SP.bin` e48d4d01d82691b27606c041dbc83ffa and `build/min/e` byte for
+byte `build/min/stage/s25/e-before` (checked at the end). Durable copies taken first: `sp/SP-before-defer.bin` (= the
+installed image), `build/min/stage/s25d/e-before/`, `sp-before/`, `src-before/tree.tar` (every source touched). All work in
+`build/min/stage/s25d/`.
+
+### Stage 1, in brief (the study's section 9 has the tables)
+
+| | the study's model | measured |
+|---|---|---|
+| a span's byte, fixed time (hot / sheet) | 30 / 45 | 24-26 / 40 bare, plus two 1 MHz screen accesses (about +3) |
+| a cell row / a column-row of a span | 180 / 40 | 263-275 / 75-97 (every cell row stores all three loops' operands) |
+| the planning of an operation (wanted row, clip, image, alive parts, record) | 450 + 900 an image, fixed time | about 2,000 a call (2,800 an erase-and-draw, 1,200 a region check), variable time |
+| the logic outputs, exact | 120-270 a call | about 480 a call (Exile's own: 651); the fast path exact (timing-neutral: identical at 115,570 loops) |
+| the wanted row's write | 125 | 350 a loop (0.82 rows a loop, main memory) |
+| span work a loop that the long slot takes (simulation on the real per-operation workload) | 65-72% | 56% (the operations are big: mean 5,389 cycles, the player's 7,000-10,000 against an idle slot's 6,456) |
+| **net saving, first 8,000 loops** | 0.46-0.52 fields a loop | **0.02 (as measured) to 0.11 (planning trimmed 40%, with the fast path)** |
+
+Under the bar: stage 2 stopped. The order of events matters for reading what follows: the first re-estimate (with the
+fast path costed by instruction count at about 250 a call) was 0.25, over the bar, so stage 2 was begun; the fast path,
+once built and measured in the game, saves about 300 cycles a loop, not 1,900, and the estimate fell to 0.11.
+
+### What stage 2 built before it stopped (staged, not installed: `build/min/stage/s25d/tree`)
+
+A copy of the port's tree (`tree/`, which rebuilds the installed images byte for byte from the section-24 sources), with:
+- `sp/dr.6502` (new): the deferred drawing. Wanted rows in main memory (`DR_W` &2B80, 16 bytes a slot, a sequence byte odd
+  while written, a dirty byte; `dr_rec` from sp_po where the plot would have drawn); what is drawn of each slot (`d_*`) and
+  a history of the window's places (32), also in main memory (the bank had no room); the operation (`dr_op`): the drawn
+  image taken off where it is still alive (the columns every window since has held, and in each column the rows its class
+  has held since, from the history's extremes, `dr_fold`/`dr_alive`), the wanted image drawn clipped to the region (the
+  columns and cell rows the window and its step in hand both hold); the uncovered-part check after a region change
+  (`dr_cover`); a planned queue for the next idle long slot (`dr_fin`, `dr_put`, `dr_xc`'s exact span costs) and a budget
+  for the tail by its path (none after a vertical step, less after map squares).
+- `sp/ex.6502` (new, in place of `sp/loops.6502` and `q_span`): the span in fixed time (hot upright, hot up-down, the
+  sheet's both ways), balanced branches, the background's way storing the screen's byte back, no branch across a page
+  (`tools/excheck.py`); `sp_plan`, the idle long slot running the queue then a burn the tail works out (three 12-cycle unit
+  loops and a sled). `tools/xtest.py`: 1,500 random spans in py65, every byte against a model, the cost an exact function of
+  the shape (residual 0).
+- `sp/plot.6502`: `object_needs_redrawing` draws nothing (plotter_x &FF as the loop left it, then `dr_rec`); an unchanged
+  object's strip or whole redraw (`p_un`) writes no row; the teleport's shrunk rectangle kept for the row; `q_locate`,
+  `q_span` and the image set-up gone. `sp/po.6502`: the fast path (`fp_go`); the slots' old views in main memory.
+- `min/low.6502`: the rewind `lw_iq` gone (the foreground no longer reads or writes the screen; `min/mkbanks.py` no longer
+  reads `sp_rw`); `lw_sk`: when the playfield's tail is left out but a wanted row has been written, the sprite bank's
+  `&8006` (`dr_tsk`) plans. `low` is 50 bytes shorter (&0400-&0552).
+- **What it does**: `tools/dtest.py` (py65: the real sp_field and drawing against a model of the playfield's ring: columns
+  zeroed when they leave and drawn when they enter, rows drawn when a class takes them; objects at and across the edges,
+  out-and-back, runs, diagonals, double vertical steps; every byte of the region and the gap cells checked after every
+  field): **0 wrong in 1,200 fields** (three seeds) with all the work drawn in the tail. In the game (all the drawing in the
+  tail, one operation a tail, the playfield's tail run every field): **288 pictures checked, 0 wrong** over 2,000 loops
+  (`min/h/elkrun.mjs` now waits a loop when the drawing has work in hand: 13 waits). That version is slow (4.0-4.5 fields a
+  loop) and its interrupt runs late (N1: light outside the window in some displayed frames), as an unbudgeted tail must.
+- **Timing-neutral**: the deferral's logic with the fast path (drawing switched off: `v/f1nd`) is **identical to section 24
+  at all 115,570 loops**; with the drawing on, the unbudgeted tail overruns fields, and the run parts at loop 1,237 (the
+  interrupt's length now changes where fields fall: a budgeted tail is needed for the proof, as the brief foresaw).
+
+**Why it would not have passed even with the bar met:**
+1. **Bytes.** The drawing as written is about 2,800 bytes of code plus 840 of spans and slot code, against about 1,600
+   removed: the hot set fell from 3,270 bytes to under 1,000 (coverage about 55%) even with every table moved to main
+   memory. The study's estimate was +300 to +500.
+2. **Granularity.** Many operations are bigger than an idle long slot and a tail's budget together (a 16 x 32 sheet sprite's
+   erase and draw is about 36,000 cycles in fixed time; with a small hot set most images are the sheet's). They need to be
+   split across a window, which brings back the torn picture and needs every remaining span clipped again to the region a
+   later step makes: not built. In the staged build such an operation is dropped and retried, and starves.
+3. **The planning in the slot** would need an exact-cost (accounted or padded) form with its tables in bank RAM; the
+   planning in the tail is the game's time, which is where most of the saving went.
+
+### Measured on the way (useful whatever is done next)
+- The exact fast path for the logic outputs in today's build (`build/min/stage/s25d/fp24`, the section-24 tree with `fp_go`
+  and the places and sizes the drawing needs): 8,000 loops **25,700 fields, 38,294 foreground cycles a loop** against 25,517
+  and 38,010: slower (it costs about 600 a call against Exile's 651, plus the fallback, plus 320 bytes of hot set). Not worth
+  having. (Its timing-neutral run: identical to section 24 over the first 41,806 loops checked, after a fix: a first version took
+  the width for the down axis when its flip sum left C clear, and parted at loop 2,127; the run to 115,570 was left going.)
+- The fixed-time span costs above; the per-operation workload logs (`ana/ops8k.json`, `ana/opsall.json`); the per-call logic
+  logs (`log/calls8k.txt`); `rec/sim4.py`.
+- `min/h/elkrun.mjs`: `ELKCMDS` (a file of extra elkx commands after the start, e.g. the logging emulator's `mlog`/`mpt`),
+  and the picture check's wait for a deferred drawing's work (only for a sprite bank that has `rg_ck`: no effect on the
+  installed build). `tools/elkx-log` (`tools/mkelkx-log.sh`): elkx with `mlog FILE`, `mpt ID SLOT PC SPEC`, `mlogend`.
+
+### Tests and gates
+Stage 2's gates were not reached (nothing to install): no whole-recording real-time run of a budgeted build, no slot-length
+calibration (the slot code was written, `sp_plan` and the hook in `ss_long` with `KP_LP` 548 -> 540, but never measured), no
+edge test (its DESIGN oracle would need a reference for deferred drawing), no kbtest/ktest/lwtest/kftest runs on the staged
+images. `ktest`/`lwtest` no longer apply to the staged tree (the line loops and the rewind are gone). The installed build's
+tests are as section 24 left them.
+
+### Files
+`build/min/stage/s25d/`: `tree/` (the staged tree: `sp/dr.6502`, `sp/ex.6502`, `sp/plot.6502`, `sp/po.6502`, `sp/sp.6502`,
+`sp/part.6502`, `sp/mkvars.py`, `sp/costs.6502`, `sp/tcheck.py`, `min/low.6502`, `min/mkbanks.py`), `fp24/` (today's tree with
+the fast path), `v/` (snapshots: `a2` the drawing in the tail, `f1` with the fast path, `f1nd` the same with the drawing off
+and its timing-neutral trace, `fp24`), `tools/` (`dtest.py`, `xtest.py`, `excheck.py`, `dbg.py`, `snap.sh`, `tn.sh`,
+`mkelkx-log.sh`, `elkx-log`), `ana/` (`calls.py`, `ops.py`, `grp.py`), `rec/` (the slot recorder on this build: `f8k.bin`,
+`fall.bin`; `sim3.py`, `sim4.py`), `log/`, `prof/`, `proto/` (the first span prototype), `e-before/`, `sp-before/`,
+`src-before/`.
+
+### Not done, or uncertain
+- The planning was not trimmed (it could perhaps lose 40%: the D table and wanted rows in bank RAM, fewer region checks);
+  that alone does not reach the bar (0.09 by the simulation).
+- One pass over the union of a move's two rectangles was not built; in fixed time it is worth about a quarter of a pair's
+  span work (in s25's foreground terms it was a wash).
+- The deferral would remove the edge test's H1-H4 holes by construction and the rewind; the model test shows the
+  bookkeeping is exact, but no budgeted build was run through the edge test. If those holes ever matter more than speed,
+  this is the design that removes them, at the bytes and the foreground cost above.
+- The game's own view for the logic outputs (the study's suggestion) was not tried, as decided.
+- Real hardware.
+
+## 26. The per-image plot set-up trimmed (worklist item 16); the one-pass move measured and not built (item 5) (2026-11-24)
+
+Emulated Electron only (our elkx builds); nothing committed; elkgame untouched.  Only the sprite bank changed: the game
+bank, `low`, the thunks and the playfield bank are byte for byte section 24's (min/build.sh: GAME.rom 82b4e0a0...,
+LOWIMG 453cb074...).  Durable copy before: `sp/SP-before-setup.bin` (= section 24's, md5 e48d4d01...).  **Installed**:
+`sp/SP.bin` md5 26fbf9bb80e8627ba78302d811ac4b29 (and build/min/e, build/sp).  Runs, the sources before (`src-before/`),
+the section-24 build (`e-before/`, `sp-before/`) and scratch: `build/min/stage/s25/` (an earlier attempt there was
+abandoned and reverted first; `apply.py` re-applies this section's edits to the section-24 sources, and the result was
+checked byte for byte against the trial build `v/b3`).
+
+### Item 5, the one-pass move: measured, not built
+
+Every image the plotter drew in loops 0..7,999 was logged at `q_all` (a scratch emulator whose `plog` also reads main
+memory, `s25/elkx-plog/`; a temporary `PLOGX` in `min/h/elkrun.mjs`, since removed), with each image's bytes taken from
+SP.bin:
+- 12,919 images, 6,296 unplot/plot pairs (0.79 a loop): **99.0% of the plotted area is in pairs**, and nearly all pairs
+  overlap: the union is 0.64-0.70 of the two rectangles (same image, both hot: 4,130 pairs; different images, both hot:
+  1,523).  The commonest moves: (0, 0) (a new sprite in the same place: 758), one line up or down (933), one byte column
+  across (704).  No hot image byte has its top bit set, so old exclusive-or new would be exact.
+- A cost model (`s25/model.py`), calibrated on the profile (it gives 3,491 cycles a loop for the hot line loop against
+  about 3,480 measured; 18.68 column steps and 4.20 cell rows a loop, as measured): a span costs about 100 cycles to
+  enter, 151 a cell row and 31 a column step, plus 12 a zero byte and 26 any other; the one-pass loop (`LDA old,Y : EOR
+  new,Y : BEQ : EOR scr,Y : BMI : STA scr,Y`) 16 / 30 a byte, about 185 a cell row and 45 a column step.
+- One pass over the intersection, with the old-only and new-only parts drawn by the existing loops (up to five spans):
+  the byte work falls 2,024 -> 1,434 cycles a loop, but the extra spans' cell rows and entries give most of it back:
+  **241 cycles a loop before set-up** (214-398 over the guesses for the new loop's overheads).  By the number of strips
+  needed: pairs needing 3 or 4 (0.36 a loop) lose (-81 together); pairs needing 0-2 (0.34 a loop) gain +321.
+- Set-up: both images' set-ups are still needed, plus saving the old image's results, the partition and each span's
+  parameters: about 250-450 cycles a pair taken and 60-140 a pair checked.  Net, before the hot-set bytes (about 450
+  bytes of code, about 1.5 points of coverage, about 35 cycles): **about -80 cycles a loop for the general form,
+  -30..+80 for the same-columns form** (`model3.py`).  Not clearly positive, so not built.
+- The finding behind it: the plot's cost is not the screen bytes but the per-span and per-cell-row work (151 cycles a
+  cell row, 31 a column step), and a one-pass move adds spans.
+
+### Item 16: what was cut
+
+Profiled per instruction (`s25/pci.py`, from `pcprof`).  In section 24's build the set-up (`q_blit` to `q_span`) was 676
+cycles an image at 1.61 images a loop, and `plot_sprite` with the views 3,095 a loop.  All in `sp/plot.6502` unless
+named.
+
+1. **Plotter temporaries out of zero page.**  The sixteen bytes &57-&66 (`this_object_screen_*`, `this_sprite_a/_b`,
+   flipping and part-flip, each a pair or a four indexed by X) are written before they are read in every plot and read
+   by nothing else.  They are in the trace comparison's exceptions (`min/h/elkrun.mjs` IGN), and in MIN builds only
+   `sp/plot.6502` names them.  They are now a 16-byte block `pz` in the bank, in the same order (`sp/build.sh` no
+   longer takes them from the game's zero page).  Zero page on the Electron is 1 MHz: about 6-7 cycles an access
+   against 4-5.  **-139 foreground cycles a loop** by itself (8,000 loops, measured: `v/a1`).
+2. **plot_sprite's loop**: the X >= 2 size block moved out of line (`ps_size`, now ending with the teleport test that
+   used to start `plot_sprite_resize_if_teleporting`), so the loop's branches reach: `DEX : BPL` replaces `BMI : JMP`.
+3. **The pair as two calls**: `object_needs_redrawing` calls `do_the_plotting` for X = 1 then X = 0, storing plotter_x
+   each time; `DEC plotter_x` at the end leaves &FF, as the original's loop did.  `q_all` falls into `q_span`, whose RTS
+   returns, so there is no JSR/RTS/JMP round each span and no loop counter.
+4. **No copies at q_all**: `q_tb`, `q_hc`, `q_r0` and `q_n` are now the same bytes as `q_span`'s `q_l0`, `q_cnt`,
+   `q_r` and `q_nc` (`sp/mkvars.py` gained aliases, `NAME =OTHER`).  The rare column-at-a-time way (`q_each`) takes its
+   own copies (`q_tbx`, `q_r0x`, `q_nx`) first.
+5. **Across**: the world column by `ASL q_t : ROL A` three times; the column's byte in the window's first cell row by
+   `ASL A` x3 `: EOR #&80 : ADC w_pa` and an 80-byte table of the high byte of 8 x n - 128 (`q_cbh`): 58 -> 33 cycles.
+6. **Down**: the view's first line is folded into the window's cached sums (`q_u` = P_V+2 less the first cell row's
+   line less 48 lines).  The sums are made again when the window's top line moves, or when the view's first line does:
+   `gv_fresh` (`sp/po.6502`) sets `qc_wy + 1` = &FF only when P_V+2 changed (still 0.22 remakes a loop, as before).
+   The line / 8 is now `LSR A : ROR q_tb` three times.  One 16-bit subtraction fewer an image.
+7. **The window read in place**: no five-byte snapshot.  `fl_seq` is kept at the start (`q_sq`) and compared at `q_all`
+   and at every reject (`q_rj`); if a field came between, the set-up is made again from `q_sn`.  `q_wn` reads the
+   window's top line once into its key and makes everything from that key, so a key read across a step is whole in
+   itself (and the plot made from it is redone by `fl_seq`).  `q_wx` is now a label on `w_x` (`sp/sp.6502`) for the
+   harnesses' logs; `q_wy` and `q_wp` are gone.
+8. **Smaller things**: the sheet loop's `q_dir` patch is made only on the sheet's way; `q_mul` is called only when the
+   first column is not 0 (`LDY q_c0 : BEQ`); the hot loops' image step (`qu_h`, `qd_h`) is patched in `q_locate` (0.4
+   times a loop) instead of at every span.
+9. **A cell row after the first** (upright): `sp/loops.6502`'s `qh_nc` jumps to `qu_nx` (outside the rewind's page),
+   which does `qu_cell`'s work for a cell's first line without its general entry: about 28 cycles a row less.
+
+The rewind's page, `sp_rw` and the loops' read-modify-writes are where they were (`qu_ld` &8402, `qd_ld` &844C,
+`q_cd` &84C8, `q_st` &84DD); `min/mkbanks.py` and `low` are unchanged.
+
+### Measured (8,000 loops of build/min/loopkeys.bin, real time, PIC=0; `s25/p8k.sh`, `s18/perbyte.py`)
+
+| | section 24 | zero page only (a1) | + set-up (b1) | + window in place (b2) | installed (c1, = b3) |
+|---|---|---|---|---|---|
+| fields | 25,517 | 25,428 | 25,308 | 25,277 | **25,258 (-259, -1.02%)** |
+| foreground cycles a loop | 38,010 | 37,871 | 37,682 | 37,633 | **37,602 (-408, -1.07%)** |
+| set-up an image (q_blit to q_span) | 676 | 676 | 530 | 491 | **489** |
+| line loop, cycles a loop | 3,734 | | 3,756 | 3,758 | 3,740 |
+| hot coverage | 89.6% | 89.5% | 88.8% | 88.8% | 88.5% |
+
+The `sprite` context fell 3,095 -> 3,020 cycles a loop.  The line loop is a little dearer only because of the lost
+coverage (sheet bytes 5.4 -> 6.5 a loop).  Both runs play the same game: the player's place parts from the oracle at
+loop 4,456, as before.
+
+### Bytes
+
+The code grew about 200 bytes (the 80-byte `q_cbh`, `qu_nx`'s 68, the moved blocks' branches, `pz`'s 16, and one byte
+more for each instruction that used zero page), paid from the hot set: **HOTBYTES 3,270 -> 3,060** (`sp/mksp.py`): 27
+hot images of 19 pairs (2,862 bytes; was 33 of 22, 3,048), **coverage 89.6% -> 88.5%** (about 25 cycles a loop at
+section 17's rate, and inside the figures above).  Free: 0 bytes untimed (was 3), 0 timed.  Variables: three more
+(`q_tbx`, `q_r0x`, `q_nx`), and `q_sq` in place of `q_wx`, `q_wy`, `q_wp` (37 bytes left in kp_c's gaps).
+
+### Checks (the installed image)
+
+- **Timing-neutral** (build/min/tn/elkx, `TN="1 30"`, `s25/tn.sh c1`) against section 24's `s24/v/k1/tn.trace`:
+  **identical at all 115,570 loops**.
+- **The whole recording in real time** (`build/min/stage/s18/run.sh`, PIC=5, LSPAN; `s25/full-c1/`): no stop, 115,570
+  loops; **pictures 17,101 checked, 0 wrong**, 0 gap bytes; displayed 855, 0 wrong; 0 stores into `low`'s or the cold
+  area's code from the banks; every locked field `pal 29/712 exit 158/8`.  Slots 1,130 x330,909, 832 x215,430 and the
+  keyboard's 832 x115,479, 1,194 x330,909, the long slot 6,656 x275,403: each one length.  sp_field longest 1,928
+  cycles (section 24's run: 1,924).  334,406 fields, 2.89 a loop (its own game: not like for like).
+- **The edge test**: `min/edgetest/mkdrv.py` re-run, since the bank's variables moved (the files before are in
+  `s25/et-prev-files/`, the new ones in `et-new-files/`).  `etrun.py --seed 305 --particles 0.5 --fields 6000` was run
+  on each build the same way; the before run (`runs/s26old`) reproduces section 24's exactly (25 events, the same bad
+  bytes by region).  Result: **only the known plot holes**, no new class, display-mismatched fields 0 in both.  Before
+  25 events (H1 5, H2 7, H2m 2, H3 5, H4b 4, H4d 2); after **14** (H1 1, H2 6, H3 1, H4b 5, H4d 1).  The after run's W
+  bad-byte count is higher (5,633 against 2,343, counted in field-bytes): one H4b episode of 45 bytes lasted 410 fields,
+  and 4 bytes were still wrong at the run's end.  Its G count is much lower (219 against 9,802).  The runs are real
+  time, so the byte counts are not like for like.
+- `sp/ktest.py` 4,000 spans and RW 4,000 spans (82,844 forced rewinds): 0 wrong.  `sp/lwtest.py` 842 addresses (6 sent
+  back): 0 wrong.  `sp/tcheck.py` 0 wrong (914 instructions).  `sp/kftest.py 20000 8000`: 0 differences.  `pslot_t` 780
+  slots, 0 not of their length.  `pstep_t` 2,000: 0 wrong.  `pmake_t` 1,800: 0 wrong.  `kbtest` (build/min/elkx) 80 of
+  80, PASS.  `min/strict/gate.sh` **PASS**.  The oracle's four images as `min/grind/oracle.md5`.
+- Hot-set coverage (`sp/mksp.py report`): 88.5% (89.6% before).
+
+### Files
+
+Sources: `sp/plot.6502` (above), `sp/loops.6502` (`qh_nc`), `sp/po.6502` (`gv_fresh`), `sp/sp.6502` (`q_wx`),
+`sp/mkvars.py` (aliases; `q_sq`, `q_tbx`, `q_r0x`, `q_nx`), `sp/build.sh` (the zero page it takes), `sp/mksp.py`
+(HOTBYTES 3,060).  Tests: `sp/ktest.py` (sets the hot loops' image step, which `q_span` no longer patches).
+`min/h/elkrun.mjs` is as the deferred-sprites work (section 25) left it.  New in `build/min/stage/s25/`: `pci.py`
+(per-instruction cycles from pcprof), `pairs.py`, `model.py`, `model2.py`, `model3.py` (item 5), `elkx-plog/` (plog
+that also reads main memory), `apply.py`, `mk.sh`, `p8k.sh`, `tn.sh`.
+
+### Not done, or uncertain
+
+- Caching the old image's set-up from the slot's last plot: 57% of old images would have the same results.  Priced at
+  about +100 cycles a loop at best, and its validity argument is not simple; not built.
+- About 1.5 of the 3 plot calls a loop draw nothing (`psf_rts`: both images off the screen), at roughly 550-600 cycles
+  each with the thunk: about 900 cycles a loop.  A sharper off-screen test in the game bank would save much of that,
+  but the game bank has 23 bytes free (new worklist item 27).
+- The `q_odd` index (`LDY q_odd`, with the second image pointer 16 bytes on) would save about 9 cycles a loop; not done.
+- Real hardware.
+
+## 27. The code read's candidates, first batch: items 28, 29, 33, 34, 36 (low's parts) and the zero_velocities inline (2026-11-30)
+
+Emulated Electron only (our elkx builds); nothing committed; elkgame untouched.  The sprite bank and the playfield bank
+are byte for byte section 26's (`sp/SP.bin` 26fbf9bb..., `pf/PF.bin` 3ce58d21...); the game bank, `low` and the game's
+patched copy of the playfield image changed.  Durable copies before: `build/min/stage/s28/e-before/`, `sp-before/`,
+`pf-before/`, `src-before/` (min, sp, pf whole).  **Installed**: `build/min/e` = `build/min/stage/s28/v/c2/e` (GAME.rom
+6ceba9e0..., LOWIMG aeb5fef6...); its sources as built are in `s28/src-c2/`.  Every stage's build, its 8,000-loop profile
+and the timing-neutral traces are in `build/min/stage/s28/v/NAME/`; scripts `s28/mk.sh`, `p8k.sh`, `tn.sh`, `cmp.sh`,
+`pic.sh`, `full.sh`, `gate.sh`, `jumps.py`, `jt2.mjs`.
+
+### What was built (worklist numbers; each premise checked first)
+
+- **Bytes** (the game bank had 23 free).  `handle_background_stone_door` / `handle_background_door` (78 bytes, the
+  weakest refill group) went back to `min/cold.txt`.  The cold area was full to the byte (`cold_x_end` &26FF under the
+  memo's page at &2700), so the 78 bytes pushed the memo's tables a whole page up, to end at &2C80, over the edge
+  test's driver (&2C00).  `min/memo.6502` now aligns to half a page (`ALIGN &80`: a table of 128 read by `abs,Y` from
+  &xx00 or &xx80 crosses no page): the cold area ends at &2C00.
+- **28, the wind's angle for no wind** (`min/exile.6502` `wind_h2`).  Checked: `velocity_x` is 0 on every way to
+  `wind_h2` (set at `p_nw_go`; the y pass writes `velocity_y` only); with `velocity_y` 0 too the inlined
+  calculate_angle leaves `some_kind_of_velocity` 0, `angle` &1F (`angle_modification_table` + 7 is 0), the sign bits 7,
+  V = 0, and always skips the wind.  A, X, Y, C, N, Z are dead at `no_wind` (loaded there; `CPY #0` before the handler);
+  V is not known dead, so the fast path ends `CLV : BVC no_wind`, and the slow path keeps its dead `LDA this_object_x :
+  SBC #$9B` (its V can survive four skipped subtractions).  `ca_tmp` and `wia_or + 1` are scratch written before every
+  read and are not stored.  +22 bytes.
+- **29, the unchanged-object skip compares the low bytes as the plotter reads them** (`p_po_sp`: `EOR : AND #$F0` across,
+  `AND #$F8` down, against the old values and against the kept ones).  Checked in `sp/plot.6502`: outside a teleport
+  the low bytes are read only at `plot_sprite_continued` through `used_in_redraw_0ba1` (&F0, &F0, &F8, &F8), and
+  `consider_whether_object_has_changed` compares the same bits; a teleporting object never reaches the skip.  +12 bytes.
+  Thunk calls 2.99 -> 2.25 a loop.
+- **33, single callers by JMP.**  `plot_object`: `JMP` in from `L1DFA`, its three returns `JMP pon_cpx`; A is dead there
+  (the next slot's `LDA`, or `plot_background_strip_from_cache` and `scroll_screen`, which load it), so the returns' `LDA
+  #$FF` went and the change is 0 bytes.  `determine_what_supporting`: `JMP` in, and the three returns of
+  `do_object_wall_collisions` (after `csr`'s tail, `L306B`, `L30FB`: the only ways out; the supporting scan leaves only by
+  `leave_supporting`) are `JMP dws_ret`; flags pass as they did (the caller reads C).  +6 bytes.  `do_object_wall_collisions`
+  was not moved after `leave_supporting` (16 cycles a loop left there).
+- **43, `zero_velocities` in line** at the anti-gravity call.  +3 bytes.
+- **36, the tail and the stub** (`min/low.6502`, `min/mkbanks.py`; the playfield image itself is not changed):
+  - *the skipped tail's way out and the unused result*: in the game's copy of the playfield image the frame's `JSR
+    pf_tail` is `JMP lw_tail`, and its closing `JMP pf_fr2` an `RTS`; `lw_tail` drops one return address, not two, and
+    ends `JMP pf_fr_end`; `STA lw_arr` is gone (nothing read it; `lw_arr` and `lw_fld` are now spare bytes).
+  - *no trailing tail*: `lw_nq` = job OR busy OR `pf_tv` OR request, not `pf_done`.  Checked: `pf_done` is read by
+    nothing but `pf_fr2`'s result; the tail it kept alive found nothing and the sprite bank's field only counted itself
+    (`fi_5`); `pf_tv` must keep the next tail, for `sp_field` to say the tail's own step is shown; `fl_seq`'s readers
+    (`sp/plot.6502`) use it only to see that a field came between.
+  - *X and Y in the exit's immediates*: `STX lw_rx+1 : STY lw_ry+1 : NOP` is ten cycles in main memory, as `TYA : PHA :
+    TXA : PHA` were, so the lock read is where it was (every locked field `pal 29/712 exit 158/8`, below); the exit is
+    `LDX # : LDY #`.  The rewind's stack offsets are &0102/&0103; `sp/lwtest.py` and the edge test's `et_block.cpp`
+    follow.  `min/h/elkrun.mjs`'s watch for stores into `low`'s code now counts stores by any instruction after those
+    two (they are the stub's own).
+  - not built here: the `pf_fill` skip (playfield bank: next batch).
+- **34, the two redraws of a teleport** (`min/gfx.6502` `gs_far`).  Traced (`s28/jt2.mjs`, the first teleport, loops
+  2,318-2,322; a teleport is 32 main loops inside one loop of the recording, since `process_keys` is not called while
+  the player teleports): at the timer's &11 the player is put at y = &11 for one main loop, and at &10 where he arrives.
+  `gfx_sync` saw a far target in each of the two loops and jumped twice: the first `pf_init` (25 fields) drew the
+  window about square row &10, which was then up for the 4-5 fields of that one loop, and the second (24 fields) drew
+  the arrival.  **Now** a far target is not taken at once: the window stays where it is for that loop, and the next loop
+  jumps to wherever the target is then (`gf_up` = 0 is "jump at this loop").  +11 bytes.
+  - *Displayed, before*: departure window; about 25 fields with no picture (`pf_init`, the display unlocked); the window
+    at square row &10 with the shrunken player for 4-5 fields; about 24 fields with no picture; the arrival window.
+  - *Displayed, after*: departure window, the player's image gone from it, for the 4-5 fields of the hidden loop; about
+    25 fields with no picture; the arrival window.  The same two loops took 25 + 24 fields before and 5 + 25 after.
+  - A far move that is not a teleport's is now made one loop later (the old window is up one loop longer).  The
+    start-up still redraws twice (the second target is far from the first).  Jumps in the whole recording: 172 -> 82.
+  - A first form of the rule ("jump at the second loop only if the target is still far") let a short teleport arrive by
+    seeking instead of by a redraw, and the picture check then found the player's image wrong (11 bytes, one line out,
+    lasting while he stood: loop 716 of the real-time run).  Not traced further: the rule as built always redraws the
+    arrival, as before, and 0 pictures are wrong; recorded in the worklist as an open finding.
+
+### Measured (8,000 loops of build/min/loopkeys.bin, real time, PIC=0: `s28/p8k.sh`), each stage on top of the one before
+
+| stage | fields | foreground cycles a loop | the interrupt, cycles a loop |
+|---|---|---|---|
+| section 26 (installed before) | 25,258 | 37,602 | |
+| a0: the door handlers cold | 25,262 | 37,608 (+6) | 88,803 |
+| a1: + item 28 | 24,798 | 36,885 (**-723**) | |
+| a2: + item 29 | 24,500 | 36,417 (**-468**) | |
+| a3: + `plot_object` by JMP (33) | 24,417 | 36,295 (**-122**) | |
+| a4: + `zero_velocities` in line (43) | 24,384 | 36,243 (**-52**) | |
+| a5: + `determine_what_supporting` by JMP (33) | 24,341 | 36,174 (**-69**) | 85,627 |
+| b1: + the tail's way out, the unused result (36) | 24,281 (-60) | 36,171 | 85,331 |
+| b2: + no trailing tail (36) | 24,238 (-43) | 36,169 | 85,117 |
+| b3: + X and Y in immediates (36) | 24,207 (-34) | 36,165 | 84,967 |
+| c2: + item 34 (**installed**) | **24,051** (-156) | **35,379** (-786, of it `pf_init` 1,633 -> 845) | 84,971 |
+
+Against section 26: **-1,207 fields (-4.8%), -2,223 foreground cycles a loop (-5.9%)**.  The stub and tail items do not
+show in the foreground figure (their time is the interrupt's); by fields b1-b3 are 137 fields, about 200
+foreground-equivalent cycles a loop (estimate 170-200 for those parts).  Estimates against measures: 28 640 / 723; 29
+250-300 / 468; 33 175-190 / 191; the inline 50 / 52; 34 165 averaged over the whole run / 786 on this stretch, which has
+seven teleports or far moves (sixteen redraws before, nine after, with the start's two).
+
+### Bytes
+
+Game bank **47 free** (16,305 of 16,352; +56 used, 78 freed by the doors).  `low` 388 bytes, as before.  Cold &05B0-&2C00
+(9,808 bytes; was 9,680 to &2B80).  Main memory &2C00-&2F1F is free of the product (800 bytes; the edge test's driver
+sits there).  Sprite bank and playfield bank unchanged (0 and about 246 free).
+
+### Checks (the installed build, `v/c2`)
+
+- **Timing-neutral** (`s28/tn.sh c2`, `cmp.sh`) against section 26's `s25/v/c1/tn.trace`: **identical at all 115,570
+  loops** (a4, the game-bank items alone, also identical).
+- **The whole recording in real time** (`s28/full.sh c2`: `s18/run.sh`, PIC=5, LSPAN; `s28/full-c2/`): no stop, 115,570
+  loops; **pictures 15,894 checked, 0 wrong**, 0 gap bytes; displayed 794, 0 wrong; every locked field `pal 29/712 exit
+  158/8`.  Slots 1,130 x326,698, 832 x211,334 and the keyboard's 832 x115,364, 1,194 x326,698, the long slot 6,656
+  x256,875: each one length.  `sp_field` longest 1,966 cycles (1,928).  **328,384 fields, 2.84 a loop** (section 26's
+  run: 334,406, 2.89; each its own game).  Stores into `low`'s code: 653,356 in this run, which was made before the
+  watch was narrowed: two for each of the 326,678 interrupts, the stub's own; with the watch as it is now, 20,000
+  loops: 0.
+- **The edge test**: `min/edgetest/mkdrv.py` re-run (it now makes `pon_cpx` an `RTS` in the driver's private copy of the
+  game bank: the driver calls `plot_object` by `JSR`); `et_block.cpp` reads the rewind's return address at its new place
+  (`elkx-et` rebuilt; the one before is `build/min/edgetest/elkx-et-before-s28`).  `etrun.py --seed N --particles 0.5
+  --fields 6000`, the build before and this one run the same way, seeds 305, 306, 307: **only the known classes**, no
+  late interrupt, display-mismatched fields 0 in all six.  Events before 14 / 67 / 86, after 25 / 76 / 89 (seed 305 after:
+  H1 5, H2 9, H3 5, H4b 4, H4d 1, H4m 1; before: H1 1, H2 6, H3 1, H4b 5, H4d 1, as section 26 had it).  The runs are
+  real time, so the counts are not like for like.
+- `sp/ktest.py` 4,000 spans and RW 4,000 spans (82,844 forced rewinds): 0 wrong.  `sp/lwtest.py` 842 addresses (6 sent
+  back): 0 wrong.  `sp/tcheck.py` 0 wrong (914 instructions).  `sp/kftest.py 20000 8000`: 0 differences.  `pslot_t` 780
+  slots, 0 not of their length.  `pstep_t` 2,000: 0 wrong.  `pmake_t` 1,800: 0 wrong.  `kbtest` 80 of 80, PASS.
+  `min/strict/gate.sh` **PASS**.  The oracle's four images as `min/grind/oracle.md5`.  Logs: `s28/gate-c2/`.
+- Hot-set coverage 88.5% (the sprite bank is unchanged).
+
+### Files
+
+`min/exile.6502` (28, 29, 33, the inline), `min/gfx.6502` (34), `min/low.6502`, `min/mkbanks.py` (`PF_TV`, `PF_FREND`;
+the two patches), `min/memo.6502` (`ALIGN &80`), `min/cold.txt`, `sp/lwtest.py`, `min/h/elkrun.mjs` (the watch),
+`min/edgetest/mkdrv.py`, `min/edgetest/et_block.cpp`.
+
+### Not done, or uncertain
+
+- The wrong picture of the first form of item 34's rule (above) is not explained.
+- The edge test's emulator is given the driver in main memory before the loader copies `low` and the cold area down
+  from &1D00: the driver's bytes lie inside that copy's source, so in the edge test's machine the cold area holds the
+  driver's bytes at its address less &1900.  Nothing the driver calls runs or reads cold code, and it has always been
+  so; noted, not changed.
+- Real hardware: everything is the emulator's.
+
+## 28. Second batch: the wall lookup's hit in line (32), gfx_sync's early out (38), the hash search kept with the memo (30) (2026-11-30)
+
+Emulated Electron only; nothing committed.  Game bank and cold area only; `low`, the sprite bank and the playfield bank
+are section 27's.  The build is `build/min/stage/s28/v/d1` (GAME.rom 82b6b220...), its sources as built `s28/src-d1/`;
+it passed its gate and was then superseded the same day by section 29's build, which contains it.
+
+### What was built
+
+- **Bytes.**  Section 27 left 47.  Three more refill groups went back to cold: `set_object_x_y_tx_ty_to_square_x_y`,
+  `do_momentum_exchange`, `alter_velocity_in_collision`, `speed_limit` (with `spl_*`, `L3225_*`): 181 bytes; and
+  `compare_extra_with_a_and_f` with `get_biggest_velocity`, `get_biggest_of_a_and_y`, `return_sign_as_01_or_ff`: 76
+  bytes (by section 20's pricing about 0.1-0.25 cycles a byte a loop over the whole game: the weakest left).  The cold
+  area now ends at &2D00 (the memo at &2880).  The edge test's driver moved from &2C00 to &2D20 and its mailbox from
+  &2E00 to page 3 (&0300: nothing uses pages 2 and 3 once the game has started, but the vector at &0204).
+- **32** (`do_object_wall_collisions`): the first `get_wall_start_7c_7f` call's memo hit in line, for X = 0: the same
+  stores in the same order, A = HI(wall_base_y_lookup) at the end; a miss or a background object's square calls the
+  routine.  The set-up was reordered so that `square_y` is in A for the place.  +76 bytes.  Section 20's two rare-way
+  stubs `p_wl_dex2` and `p_wl_ldx` were out of their branches' reach behind the longer code and now sit in the routine,
+  after the in-line hit's always-taken branch.
+- **38** (`min/gfx.6502` `gs_t`): when the view's four bytes are as they were at the last loop that made a target, and no
+  jump is put off (`gf_up`), `gfx_sync` returns at once.  Checked on the trace: the four bytes are unchanged in 63% of
+  the first 8,000 loops (71% of all).  +48 bytes.
+- **30** (`bg_lt16`): the hash search's result (the index it ends on: an entry, or the sentinel's place) is kept with the
+  square's memo place (`mm_h`, 128 bytes in the game bank: the index EOR &FF, 0 = none; cleared in `dbg_post` whenever
+  the place is given a square).  Checked: `background_objects_x_lookup` and `background_objects_range` are written by
+  nothing but the search's own sentinel; Y is the place at `bg_lt16` on both ways in; the handler still runs every
+  time.  The sentinel's old byte is still fetched, so the undo rewrites what is there.  +34 bytes of code.
+- **37 not built**: the support scan's reads cross a page because `object_stack_x` is at &8975; only an array at
+  &xxF0 escapes, and the arrays' order is fixed (the original's block, asserted in `min/layout.6502`), so the whole
+  block would have to move by 123 bytes, `map_data` with it, which changes a traced pointer's low byte; and only the
+  x array's read (86 of the 100 cycles) would gain.  Dropped.
+- **41 not built**: moving the five flags off zero page changes where traced state lives (the comparison's byte list),
+  for about 60 cycles and 20-40 bytes.  Dropped.
+
+### Measured (8,000 loops, as section 27)
+
+| stage | fields | foreground cycles a loop |
+|---|---|---|
+| section 27 (c2) | 24,051 | 35,379 |
+| e0: 181 bytes back to cold | 24,065 | 35,398 (+19) |
+| e1: + item 32 | 23,997 | 35,291 (**-107**; estimate 175) |
+| d0: + item 38 | 23,951 | 35,225 (**-66**; estimate 90; `gfx_sync` 276 -> 207) |
+| d1: + item 30, 76 more bytes cold | **23,758** | **34,920** (**-305**; estimate 300; `determine` 1,190 -> 915) |
+
+Against section 27: -293 fields (-1.2%), -459 cycles a loop (-1.3%).  The evictions cost more over the whole game than
+on this stretch (about 60 cycles a loop by section 20's pricing).
+
+### Bytes
+
+Game bank **20 free** (16,332 of 16,352).  Cold &05B0-&2D00 (10,064 bytes).  Main memory &2D00-&2F1F is free of the
+product (the edge test's driver is at &2D20-&2F1E).  Pages 2 and 3 (but &0204/&0205) are not used by the port either.
+
+### Checks (`v/d1`)
+
+- **Timing-neutral** against section 27's build: **identical at all 115,570 loops**.
+- **The whole recording in real time** (`s28/full-d1/`): no stop; **pictures 15,969 checked, 0 wrong**, 0 gap bytes;
+  displayed 798, 0 wrong; every locked field `pal 29/712 exit 158/8`; slots 1,130 x319,812, 832 x204,659 and the
+  keyboard's 832 x115,153, 1,194 x319,812, the long slot 6,656 x252,010: each one length; `sp_field` longest 1,960;
+  **321,579 fields, 2.78 a loop** (jumps 86).
+- **The edge test** (`mkdrv.py` re-run; seeds 305, 306, 307, 6,000 fields each): only the known classes, no late
+  interrupt, display-mismatched fields 0; events 24 / 73 / 70 (section 27's build: 25 / 76 / 89).
+- ktest 4,000 and RW 4,000 (82,844 rewinds) 0 wrong; lwtest 842, 0 wrong; tcheck 0 wrong; kftest 0 differences; pslot_t
+  780, 0; pstep_t 2,000, 0; pmake_t 1,800, 0; kbtest 80 of 80; strict gate PASS; the oracle's images as
+  `min/grind/oracle.md5`; hot coverage 88.5%.  Logs `s28/gate-d1/`.
+
+### Files
+
+`min/exile.6502` (32, 30, `mm_h`), `min/gfx.6502` (38), `min/cold.txt`, `min/edgetest/driver.6502`, `etlib.py`,
+`mkdrv.py`, `README.md`.
+
+## 29. Third batch: the tail's pf_fill skip (36), the ring clear (42), sp_field's shifts (40) (2026-11-30)
+
+Emulated Electron only; nothing committed.  The playfield bank and the sprite bank changed; the game bank and `low` are
+section 28's (GAME.rom 82b6b220...; LOWIMG differs only by the banks' addresses).  Durable copies before:
+`pf/PF-before-fillskip.bin` (3ce58d21...), `sp/SP-before-wyonce.bin` (26fbf9bb...).  **Installed**: `pf/PF.bin`
+d7b145d6..., `sp/SP.bin` 964a4c58..., `build/min/e` = `build/min/stage/s28/v/p2/e` (and build/sp, build/pf); sources as
+built `s28/src-p2/`.
+
+### What was built
+
+- **36, the last part** (`pf/pf.6502` `pt_0`): before the tail's two `pf_fill` calls, the five tests `pf_fill` itself walks
+  to its RTS when there is no strip under way and the rectangle is whole where it is wanted (`pf_fm` 0, `pf_vx` =
+  `pf_tx`, `pf_vw` >= PF_TW, `pf_vy` = `pf_ty`, `pf_vh` >= PF_TH) are made once, and both calls skipped.  All five, not
+  the three the review proposed: `pt_bnd` trims only at a boundary, so the two equalities are not implied.  +28 bytes.
+- **42** (`pf_init`'s ring clear): four pages a turn (`STA abs,Y` x 4, the four high bytes patched each turn).  +20
+  bytes.  The gain is smaller than estimated: a store to the ring is two 1 MHz accesses, so a byte went from about
+  12-13 cycles to about 9, not to 6.
+- **40** (`sp/sp.6502` `sp_field`): the window's top line's cell row (w_y / 8, low byte) is kept (`cl_rn`, set by
+  `sn_3` and `sp_init`); `sn_1` and `fi_4` read it instead of shifting it out of `w_y` again, and `sf_pub` makes the
+  half row from it and the line's high byte.  -41 bytes of sprite-bank code (41 free, untimed; the hot set was left at
+  3,060 bytes).
+- **43's `q_puts` counter not removed**: the harness's summary and the edge test still read it (26 cycles a loop).
+
+### Measured (8,000 loops)
+
+| stage | fields | foreground cycles a loop | the interrupt, cycles a loop |
+|---|---|---|---|
+| section 28 (d1) | 23,758 | 34,920 (`pf_init` 842) | 83,965 |
+| p1: + the pf_fill skip and the ring clear | 23,714 (-44) | 34,882 (`pf_init` 797: the clear, -45) | 83,784 |
+| p2: + sp_field's shifts (**installed**) | **23,663** (-51) | **34,869** | 83,540 |
+
+By fields: the `pf_fill` skip about 35 fields (about 50 foreground-equivalent cycles a loop; estimate 60-75), the ring
+clear 45 cycles a loop on this stretch (nine redraws in 8,000 loops; about 30 over the whole run; estimate 47-69),
+`sp_field` 51 fields (about 75 cycles a loop; estimate 70-100).
+
+**Sections 27-29 together, against section 26: 25,258 -> 23,663 fields (-6.3%), 37,602 -> 34,869 foreground cycles a
+loop (-7.3%); the whole recording 334,406 -> 310,912 fields (2.89 -> 2.69 a loop; each its own game).**
+
+### Bytes
+
+Game bank 20 free; sprite bank 41 (untimed), 0 timed; playfield bank 186 below the inter-bank area (235 by `mkpf.py`'s
+count at the top); `low` 388 bytes; cold &05B0-&2D00.
+
+### Checks (the installed build, `v/p2`)
+
+- **Timing-neutral** against section 28's build: **identical at all 115,570 loops**.
+- **The whole recording in real time** (`s28/full-p2/`): no stop; **pictures 17,579 checked, 0 wrong**, 0 gap bytes;
+  displayed 878, 0 wrong; **0 stores into `low`'s code** but the stub's own two (the narrowed watch, the whole run);
+  every locked field `pal 29/712 exit 158/8`; slots 1,130 x309,114, 832 x194,351 and the keyboard's 832 x114,763, 1,194
+  x309,114, the long slot 6,656 x257,957: each one length; `sp_field` longest 1,818 cycles (1,960); **310,912 fields,
+  2.69 a loop**; jumps 92.
+- **The playfield bank**: `pf/sim.py 20000 7`: walk, `KMASK=12`, `NEAR=1`, the corner: 0 wrong; slot 6,760 / 6,440 /
+  6,274-6,279 as before.  `pf/sqcheck.py`, `pf/memcheck.py 3000`: as before.  `harness/pftb.mjs` five runs of 20,000
+  fields (still; KFIX 2, 8, 10, 5): 0 fields with ring errors, 0 wrong pictures of 3,999 each, every field `pal 29/712
+  exit 158/8`.  Logs `s28/gate-pf/`.
+- **The edge test** (`mkdrv.py` re-run for the new banks; seed 305, 6,000 fields): only the known classes (17 events: H1
+  2, H2 6, H3 2, H4b 6, H4d 1), no late interrupt, display-mismatched fields 0.
+- ktest 4,000 and RW 4,000 (82,844 rewinds) 0 wrong; lwtest 842, 0 wrong; tcheck 0 wrong (914 instructions: the timed
+  code is where it was); kftest 0 differences; pslot_t 780, 0; pstep_t 2,000, 0; pmake_t 1,800, 0; kbtest 80 of 80;
+  strict gate PASS; the oracle's images as `min/grind/oracle.md5`; hot coverage 88.5%.  Logs `s28/gate-p2/`.
+
+### Files
+
+`pf/pf.6502`, `sp/sp.6502`, `sp/mkvars.py` (`cl_rn`).
+
+### Not done of the code read's list
+
+35 (sheet images at one alignment), 39 (sheet rectangles or rare code in main memory) and 31 (the game-side dry plot)
+were not started.  Their premises as found here: main memory free of the product is &2D00-&2F1F (544 bytes, shared
+with the edge test's driver, which needs 510) and pages 2 and 3 (about 500 bytes, never used by the port so far and
+not proved free on a real machine); 31 and 39 would both want it.  The rest of 43 (the `plot_sprite_continued` grind,
+the thunks' immediates, static objects sent again, the byte reclaims) was not built.
+
+## 30. Cycles before the window (worklist item 44), first step: the particles' unit trimmed to its work (2026-11-30)
+
+Emulated Electron only; nothing committed; the engine untouched.  Only `sp/costs.6502` changed (the pads), so only the
+sprite bank's timed code: `sp/SP.bin` 290ee938... (the one before: `sp/SP-before-unittrim.bin`, 964a4c58...); the game
+bank, `low` and the playfield bank are section 29's.  **Installed.**  The list this starts on is
+`build/min/stage/s27/cand-prewindow.md` (twelve priced items); this is its item 3, without the `p_hold` test.
+
+- **Why every way's pad was at least 18**: not a property of the pad (`KD` makes 0 or any length from 2; from 12 on it
+  spoils Y, which no way needs afterwards).  Section 23 ground the unit's ways down and kept the unit's length
+  (`pcal`'s `UNIT`), so what was saved stayed in the nine pads.
+- **Done**: the nine ways' pads and `KP_HELD` each 16 lower (`KP_MAKE` and `KP_O2` are now 2); the three small slots'
+  own pads take what the units gave up.  `pcal` rewrote the pads unevenly (it only refits the ways a run happens to
+  see) and did not settle, so the values were set by hand and `pcal` used to prove them.
+
+| | before | after |
+|---|---|---|
+| a unit | 528 | **512** |
+| slot 6's pad (two units), `KP_S6` | 12 | **44** |
+| slot 7's pad (one unit), `KP_S7` | 246 | **262** |
+| slot 7's keyboard way, `KP_S7K` | 64 | 64 (it runs no unit) |
+| slot 8's pad (two units), `KP_S8` | 76 | **108** |
+| slots' lengths | 1,130 / 832 / 1,194 / 6,656 | the same |
+
+**Freed: 16 cycles a unit, 80 a field in the five units' slots (32 + 16 + 32), each slot's share in one piece at its
+end.**  Nothing uses it: the foreground figures are section 29's exactly (8,000 loops 23,663 fields, 34,869 cycles a
+loop).  The long slot and its leftover after a step are untouched (worst leftover after a column step 368, after a
+vertical step 284, as the review measured).  **What is available now**: slot 7 has 262 spare cycles beside its unit
+(64 in the keyboard field), slot 6 44, slot 8 108.  A second unit (512) does not fit slot 7: it is 250 short, in still
+fields as in any other, until the strip build's still-field way (the list's item 1, an engine change) is made.
+
+### Checks (the installed image)
+
+- `pcal`: every way through a unit one length; slots 1,130 / 832 / 1,194 / 6,656.  `pslot_t` 780 slots, 0 not of their
+  length.  `tcheck` 0 wrong (910 instructions, &B737-&BF44).  pstep_t 2,000, pmake_t 1,800, kftest, ktest 4,000 and RW
+  4,000, lwtest 842, kbtest 80 of 80: 0 wrong.  Strict gate PASS; the oracle's images unchanged; hot coverage 88.5%.
+- **Timing-neutral** against section 29's build: identical at all 115,570 loops.
+- **The whole recording in real time** (`s28/full-q1/`): the same game as section 29's run, field for field (310,912
+  fields; pictures 17,579 checked, 0 wrong; displayed 878, 0 wrong; 0 stores into `low`'s code; every locked field `pal
+  29/712 exit 158/8`); slots 1,130 x309,114, 832 x194,351 and the keyboard's 832 x114,763, 1,194 x309,114, the long slot
+  6,656 x257,957; after a step 99 lengths, each 250 + 12 X.
+- The edge test (seed 305, 6,000 fields): the same 17 events as section 29's build, known classes, no late interrupt.
+
+### Not done of item 44
+
+Everything else on the list: the fixed entry gate for each small slot (item 4), the `p_hold` test (its "held" way is
+still in `pcases.mjs` and `pslot_t`), the stub's head (5), `KP_MV` folded into counted units (10), `lw_kbd` without the
+`KB_PREV` copy (2), `pf_jidle` once (8), `pf_slot`'s dispatch (9), and all four engine items (1, 6, 7, 11).  None was
+started; the engine sources were not touched, so the playfield demo and the world scroller are as they were.
+
+## 31. Item 44, second step: the dead hold test gone, KP_MV folded into counted units (2026-11-30)
+
+Emulated Electron only; nothing committed; the engine untouched.  The sprite bank's timed code and three constants of
+the playfield bank changed; the game bank and `low` are section 29's.  Before-copies: `sp/SP-before-holdtest.bin`,
+`pf/PF-before-mvfold.bin`, sources `build/min/stage/s28/src-before5/`.  Build `s28/v/r1`.  **Installed**: `sp/SP.bin` 88f88fb3..., `pf/PF.bin` 447b8f45....
+
+- **The `p_hold` test** (`sp/part.6502` `kp_unit`): `LDA p_hold : BNE` began every unit (6 cycles); nothing in `sp/` or
+  `min/` raises `p_hold` (the one store, `sp/partf.6502`, clears it).  The test, its `ku_held` way and `KP_HELD` are
+  gone; `min/h/pcases.mjs`, `pcal.mjs` and `pslot_t.mjs` no longer force or mark a held unit (`pslot_t` times 750 slots
+  where it timed 780).  The timed blocks were placed again (`sp/place.py`: KP_TB &B760).
+- **`KP_MV`** (the pad after a step's leftover units, 126 cycles): 120 of it is ten of the leftover's own 12-cycle units.
+  `PF_U_COL` 19 -> 29, `PF_U_V` 12 -> 22 (`pf/pf.6502`), `KP_MV` 126 -> 6, and the playfield's own no-sprite-bank pad
+  `PF_GIVU_PAD` 180 -> 60.  No time moves: the slot after a step is the same length in every case.
+
+| | section 30 | now |
+|---|---|---|
+| a unit | 512 | **506** |
+| slot 6's pad | 44 | **56** |
+| slot 7's pad (keyboard way 64, unchanged) | 262 | **268** |
+| slot 8's pad | 108 | **120** |
+| leftover after a column step, least: counted units + pad | 19 units (228) + 126 | **29 units (348) + 6** |
+| leftover after a vertical step, least | 12 units (144) + 126 | **22 units (264) + 6** |
+| slots' lengths | 1,130 / 832 / 1,194 / 6,656 | the same |
+
+**Freed before the window so far (sections 30 and 31): 22 cycles a unit, 110 a field (44 + 22 + 44), in one piece at
+each small slot's end.**  The worst leftover after a step is the same time as it was (about 354 cycles after a column
+step, 270 after a vertical one, with the pad), but all but 6 cycles of it are now units a job can count.  **Slot 7
+still does not fit a second unit**: 268 spare against 506, in still fields as in others; the strip build's still-field
+way (about 240, an engine change) would bring it to about 508, which is a unit with nothing over.
+
+### Checks (`v/r1`)
+
+- `pcal`: every way one length; slots 1,130 / 832 / 1,194 / 6,656.  `pslot_t` 750 slots, 0 not of their length.
+  `tcheck` 0 wrong (898 instructions, &B760-&BF56).  pstep_t, pmake_t, kftest, ktest and RW, lwtest, kbtest: 0 wrong.
+  Strict gate PASS; the oracle's images unchanged; hot coverage 88.5%.
+- The playfield bank: `pf/sim.py 20000 7` walk, `KMASK=12`, the corner: 0 wrong, slot 6,760 / 6,440 / 6,274-6,279 as
+  before (its no-sprite-bank way: `PF_GIVU_PAD`); `sqcheck`, `memcheck` as before; `harness/pftb.mjs` five runs of
+  20,000 fields: 0 ring errors, 0 wrong pictures, every field `pal 29/712 exit 158/8`.
+- **Timing-neutral** against section 30's build: identical at all 115,570 loops.
+- **The whole recording in real time** (`s28/full-r1/`): the same game as section 30's, field for field (310,912 fields;
+  pictures 17,579 checked, 0 wrong; displayed 878, 0 wrong; 0 stores into `low`'s code; every locked field `pal 29/712
+  exit 158/8`); slots 1,130 x309,114, 832 x194,351 and the keyboard's 832 x114,763, 1,194 x309,114, the long slot 6,656
+  x257,957; after a step the same 99 lengths, each 250 + 12 X.
+- The edge test (seed 305): the same 17 events, known classes, no late interrupt.
+
+### Not done of item 44, and why it stopped here
+
+- No-engine items left: a fixed entry gate for each small slot (about 30 cycles a slot: new inter-bank entries in the
+  playfield and sprite banks, and every tool that times a slot from &BFD2 to &BFDA to follow); the stub's head (about
+  42: the playfield's burn constants and the demo's `d_irq` to be calibrated with it); `lw_kbd` without the `KB_PREV`
+  copy; `pf_jidle` once; `pf_slot`'s dispatch.
+- Engine items (the strip build's still-field way, `frame_tail`'s delays, `setup_frame` in still fields, the slot
+  merge): not started; no elkgame file was touched, so the playfield demo and the world scroller are as they were.
+- The remaining sprite-bank items (35, 39, 31, the rest of 43): not started.
+
+## 32. Item 44, third step: a gate for each slot, the stub's head, the idle job's cells once, the dispatch (2026-11-30)
+
+Emulated Electron only; nothing committed; the engine untouched in this section.  The playfield bank, the sprite
+bank's timed code, `low` and `min/mkbanks.py` changed; the game bank's own code did not.  Before-copies:
+`build/min/stage/s32/e-before/`, `sp-before/`, `pf-before/`, `src-before/` (min, sp, pf whole), `h-before/` (the
+harness), `elkgame-before/` (the engine's sources), `sp/SP-before-gates.bin`, `pf/PF-before-gates.bin`.  Build
+`s32/v/g1` (sources as built: `s32/src-g1/`): `sp/SP.bin` 536b63ac..., `pf/PF.bin` 35157c53..., GAME.rom 8955c883...,
+LOWIMG 099acb4b....  **Installed** (and then replaced by section 33's).
+
+### What was built
+
+- **A gate for each slot** (the list's item 4, and the same for the slot below the window).  The inter-bank area
+  (`pf/ipc.6502`) has six eight-byte gates under `IPC`: `LDA #sprite bank : STA &FE05` in the playfield's copy, `JMP
+  the slot's code` in the sprite bank's; a slot ends `JMP ipc_back`.  The engine's three JSRs for the slots above
+  the window go straight to `GATE6`, `GATE7`, `GATE8`; the slot below the window ends at `GATE_LQ` (idle), `GATE_LF`
+  (idle, the strip's cells worked out) or `GATE_MV` (after a step, X = the units left).  Gone: `pf_ha` -> `pf_give`
+  -> `IPC` -> `sp_slot` -> `ss_j` and its store, the `C`/`Y` tests, the microseconds nobody read.  `IPC` itself is now
+  only the field's end (`JSR ss_f`).
+- **Linked and unlinked ways are written into the code, not tested.**  `pf_link` (and `pf_init`, which unlinks: it runs
+  at every jump) exclusive-ors fourteen bytes (`pl_al`, `pl_ah`, `pl_x`): the engine's three JSR operands, the idle
+  job's two ends, `pf_givu`'s end and the two unit counts.  The playfield's own burns (`pf_ha`..`pf_hc`, `pf_give`,
+  `pgu_none`) are now the demo's alone and its constants (`PF_BURN_IDLE`, `PF_US_*`, `PF_GIVU_PAD`) no longer have
+  anything to do with the game.
+- **The stub's head** (item 5): `LDA &FE00 : AND #4 : BNE` gone, the step by way of 12 gone (the loader pages out of
+  BASIC by 12 itself; the keyboard is paged only inside slot 7, which leaves by 12), and the stub calls the engine's
+  `frame_irq` itself (`PF_FIRQ`, read from the image by `min/mkbanks.py`), then the tail, then `pf_fr_end`: `lw_tail` is
+  in line, and a field whose tail is left out needs no `PLA : PLA : JMP`.  The demo's `d_irq` is as it was: the two are
+  now calibrated apart (`PF_U_LKC`, `PF_U_LKV`: the units a linked step's slot has more).
+- **`pf_jidle` once** (item 8) and **the dispatch** (item 9): the jobs' entries are in the bank's last page with the
+  gates, so `pf_slot` looks up one byte; `pf_jl`'s first entry is written: a column step makes it the idle job that
+  works the strip's cells out, that job makes it `GATE_LQ` itself (an idle field then runs no playfield code past the
+  dispatch).
+- **Tools.**  elkx has `espan` (`min/h/mkelkx.sh`): spans from several start PCs to their ends, continuous across
+  fields, by marked PCs; the slots are now measured as the engine sees them, from its JSR to the return
+  (`min/h/slotlen.json`: 1,171 / 874 / 1,235, as before the gates; below the window 6,821 idle, least 6,815 after a
+  column step, 6,817 after a vertical one), and the whole from the stub's entry to the lock read's fetch (7,190 and
+  7,318 by the field's length, as before).  `min/h/plib.mjs` stops before a slot at the engine's `setup_frame` or the
+  slot before's return (there is no common hand-over any more); `pcal`, `pslot_t`, `sp/tcheck.py`, `sp/place.py`
+  follow.  `pcal`'s length of a unit had ended at `ss_7 + 8`, which since section 24 was not the unit's return: it
+  measured the wrong span (section 30 saw it "not settle"); it ends at `ss_7r` now and every way is 506.
+- **The strict gate** builds with section 31's playfield image, kept in `min/strict/pf-r1/`: its records-layer sprite
+  bank takes its slots by the inter-bank call the gates replaced.
+
+### What it freed (cycles a field, where)
+
+| | section 31 | now |
+|---|---|---|
+| slot 6's pad | 56 | **100** |
+| slot 7's pad (keyboard way) | 268 (64) | **312 (108)** |
+| slot 8's pad | 120 | **164** |
+| the stub's entry to the long slot | 100 | **53** |
+| idle long slot: the sprite bank's burn | 6,060 + 548 | 6,060 + **646** (one piece) |
+| least leftover after a column step | 29 units + 6 | **37 units + 0** |
+| least leftover after a vertical step | 22 units + 6 | **31 units + 0** |
+| the engine's slots, JSR to return | 1,171 / 874 / 1,235 | the same |
+| stub's entry to the lock read | 7,190 / 7,318 | the same |
+
+132 cycles a field in the three small slots' pads (44 each); 98 in the idle long slot's burn; 90 after a step (8
+units; the vertical step's 31st unit is the dispatch's).  After the window the stub is about 25 cycles shorter in a
+field whose tail is left out, which is foreground time: **8,000 loops 23,663 -> 23,638 fields**; foreground 34,867
+cycles a loop (34,869: the same but for `pf_init`'s share).  Bytes free: game bank 20, sprite bank 57 and 0 timed,
+playfield bank 3 (and 14 in the engine's first gap); `low` 388 -> 370 bytes.
+
+### Not built: lw_kbd without the copy (item 2)
+
+- **(a) the copy at 2 MHz from the sprite bank**: a 1 MHz access from 2 MHz code costs 2 cycles and one to fall in
+  step, so `LDA abs : STA abs` is 12 cycles a column against 16 in `low`: 56 cycles saved in the keyboard field, not
+  84-90, for 84 bytes of the sprite bank, which has 57: the hot set would give up 0.3 points of coverage (about 7
+  foreground cycles a loop) for 19 cycles a field of pad.  A loop is slower than `low`'s unrolled copy.
+- **(b) two buffers and an index**: `process_keys`' every-key way has sixty absolute reads of the two; with X or Y
+  they need a register it does not have free, in a bank with 20 bytes.  Without touching them, every scheme that
+  saves the copy pays in the foreground: e.g. the game copying only after a loop with another key down (4.6% of
+  loops, by `build/min/loopkeys.bin`) is about 20 foreground cycles a loop.  Not worth 224 cycles in one field in
+  three while nothing wants them.
+
+### Checks (`v/g1`)
+
+- **Timing-neutral** against section 31's build: identical at all 115,570 loops.
+- **The whole recording in real time** (`s32/full-g1/`): pictures 17,439 checked, 0 wrong; displayed 871, 0 wrong; 0
+  stores into `low`'s code; every locked field `pal 29/712 exit 158/8`, the marker read at h 168-360 as before;
+  the engine's slots 1,171 x311,779, 874 x196,411 and the keyboard's 874 x115,368, 1,235 x311,779, the strip build 399
+  x311,779, slot to lock 316 / 444 by the field's length; below the window 6,821 x257,067 idle, 6,815 or 6,821
+  after a column step (27,008), 6,817-6,823 after a vertical one (27,621).  It is **not the same game** as section
+  31's run (313,286 fields against 310,912; 83 jumps against 92): the stub's exit is shorter, so the fields fall
+  elsewhere in the loops, and a real-time run diverges from there; the two runs' field counts do not compare (the
+  8,000-loop profile does: 25 fields fewer).
+- `pcal`: every way 506; slots as the table.  `pslot_t` 750 slots, 0 not of their length (a first run counted one
+  wrong: a jump's first field, whose slots the playfield burns unlinked, taken for a slot 7; `plib` now passes those
+  over).  `tcheck` 0 wrong (885 instructions).  pstep_t 2,000, pmake_t 1,800, kftest, ktest 4,000 and RW 4,000, lwtest
+  842, kbtest 80 of 80 (with the forced fallbacks): 0 wrong.  Strict gate PASS.  Oracle images unchanged.  Hot
+  coverage 88.5%.
+- **The playfield bank and the demo**: `pf/sim.py 20000 7` walk, `KMASK=12`, `NEAR=1`, the corner: 0 wrong; slot
+  6,760 / 6,440 / 6,277-6,282 (the vertical step's count was 6,274-6,279: `sim.py` counts no 1 MHz stretching; on the
+  machine it is as it was, below).  `sqcheck` 65,536 squares 0 wrong; `memcheck` only the stack and the ULA at
+  start-up.  `harness/pftb.mjs` five runs of 20,000 fields: 0 ring errors, 0 wrong pictures, every field `pal 29/712
+  exit 158/8`, the marker read within h 200-344 as before.  `s32/demospan.mjs` (the demo's slots by elkx espan,
+  against section 31's image): every length the same in every category (6,774 idle; 6,768 or 6,774; 6,770-6,776;
+  1,171 / 874 / 1,235).
+- **The edge test** (`mkdrv.py` re-run; seed 305, 6,000 fields): only the known classes (26 events: H1 4, H2 9, H3 5,
+  H4b 6, H4d 1, H4m 1; section 31's run had 17: the fields fall elsewhere), no late interrupt, 0 display mismatches.
+
+### Left behind
+
+- `sp/driver.6502` (the sprite bank's old test driver, `SPR=1`): its stub is still the demo's, so with a linked
+  sprite bank its lock read is about 47 cycles late.  Not in any gate; not rebuilt.
+- The world scroller builds from the same engine sources and is byte for byte what the sources before give.
+
+## 33. Item 44, the engine's part: the strip build in the slot below the window; a second unit in slot 7 (2026-11-30)
+
+Emulated Electron only; nothing committed (the engine's working tree has one file changed: `src/raster.s`; the
+sources before are in `build/min/stage/s32/elkgame-before/`, the change in `s32/elkgame-raster.diff`).  The
+playfield bank, the sprite bank's timed code, `low` and the loader changed; the game bank's code did not (GAME.rom
+differs from section 32's only in the playfield's image it carries).  Before-copies: section 32's build is `s32/v/g1`
+and its sources `s32/src-g1/`.  Build `s32/v/h2`: `sp/SP.bin` 7a86f1ae..., `pf/PF.bin` 4407edfb..., GAME.rom
+10d6420b..., LOWIMG 20d3d549....  **Installed.**
+
+### The idea: no still-field way of the build; the build in another slot
+
+The list's item 1 wanted a quicker strip build for a field whose window has not moved (about 240 of its 390 cycles).
+Reading `strip.s`: the build reads only `wy`, `cin0`, `cout0` and its own `hkprev`; what it writes (the gadgets'
+operands, `VRET`, the entry tail, the exit hook) is next read at the palette line.  So it may run any time after the
+slot below the window has left those three as they will be: and in a field whose window has not moved that slot has
+6,600 cycles it burns.  The whole build goes there, with no second way of it, and the 399 cycles it took between the
+writes on lines 9 and 19 are slot 7's: all of them, not 240.
+
+- **The engine** (`raster.s`, `PF` builds only): the `jsr build` after line 9's write is gone; the slot there
+  (`pfhb_j`) is `CAL_TB + CAL_PFB` and the build's 399: 1,273 cycles, and the bank calls the build.  Nothing else of
+  the engine changed; without `PF` the source assembles to the bytes it did (the world scroller's engine is byte for
+  byte the same from the sources before and after).
+- **The playfield bank**: unlinked (the demo), `pf_hb` calls the build first: the same instructions in the same
+  order as before, nothing to calibrate.  Linked, the engine's JSR goes to one of two gates, by its low byte, which
+  the slot below the window writes every field: `GATE7` (the playfield's copy calls the build, then the sprite bank's
+  `ss_7`, as section 32) after a step (`pf_givu` writes it: six cycles of what were the steps' pads, `PF_P_COL` 9 -> 3,
+  `PF_P_V` 6 -> 0: no unit lost); `GATE7S` (the sprite bank's `ss_7s`, the whole 1,273) in an idle field, whose own
+  gate `GATE_LQ` calls the build and writes the byte before it pages the sprite bank (`pf_lf` does the same for the
+  idle job that works the cells out).  Slot 7's kind is so a function of this field's job alone.
+- **The sprite bank**: `ss_7s` runs **two units** (pad 194), or, when the game has asked for the keyboard, **a unit
+  and the read** (pad 8).  For that to fit: the still field's keyboard way is laid before `kp_kbd` and falls into it;
+  the request is cleared in the bank (`LDA #0 : STA KB_REQ`, out of `low`); `lw_kbd` pages the sprite bank again by
+  an immediate (the loader writes it with `lw_sp`).  `kp_kbd`'s two tables are in the sprite bank's copies of two
+  gates' first bytes, which are never run there (15 bytes found).
+- **Bytes** (the playfield bank had 3): the unlinked burn's fixed pad is in its callers' microseconds (`pf_give` is
+  `JMP P% + 3` and `pf_burn`: 19 bytes back); `pf_ha`, `pf_hc`, `pf_palfix` moved into the engine's gaps; `pf_slot`,
+  two of the link tables and `pf_sq` fill a hole that keeps the step code where it was.
+- **Two things found on the way.**  `src/espad.6502`'s `ESPADS` assembles one NOP for a pad of 0 and for the NOPs of
+  a pad of 3 (a `FOR` that runs once for none), so those two pads are written out.  And **the vertical step's time
+  depends on where its code is**: moved by a few bytes it is 3 cycles longer on a bare 6502 (branches that cross a
+  page) and 6 on the machine; `pf_bcol` to `vj_do`'s end are therefore kept at section 31's addresses plus two, with
+  never-run bytes where a pad shrank.
+
+### What is available now (per field, by kind)
+
+| | window still (82% of fields) | window moved |
+|---|---|---|
+| slot 6 (1,171) | two units + 100 | the same |
+| slot 7 (1,273 with the build's 399) | **two units + 194**; keyboard field: **the read, a unit + 8** | the build, one unit + 312; keyboard field: the build, the read + 118 |
+| slot 8 (1,235) | two units + 164 | the same |
+| below the window | the build, then **6,346 cycles burnt in one piece** (`KP_LQ` + 12 x 505 + `KP_LP`) | the step, then at least 37 units of 12 (column) or 31 (vertical), no pad |
+| units a field | 6 (5 with the keyboard) | 5 (4) |
+
+Slot 7 fits a second 506-cycle unit in still fields with 194 to spare, and it is added.  **What it changes**:
+particles are demand-limited (62% of all units find nothing due), so little: in the whole recording the loops whose
+pass had to wait for the one before fell from 7.1% (section 32's run) to 3.3%, requests dropped at a full ring from
+437 to 139 (two different real-time games: indicative only).  Nothing in the foreground: 8,000 loops 23,638 fields,
+34,870 foreground cycles a loop (section 32: 23,638, 34,867).
+
+### Not built of the engine items, and why
+
+- **`setup_frame` skipped in still fields** (item 7, about 215 cycles): they would join the 6,346 already burnt.  The
+  price: the tail sometimes makes a vertical step and then finds no square for the next slot's move, so an idle field
+  can follow a change of `wy`; the idle job would need telling (a store in the tail: about 5 foreground cycles a
+  loop), or a third idle gate chosen by a test of `pf_tv`; and the playfield bank has 10 bytes.  Foreground cycles
+  for more burn: not taken.
+- **`frame_tail`'s 40 cycles** (item 6): not a spare delay.  The top mode's write is at h 744-888 of line 311
+  (latest allowed about 888) and the lock's marker read at h 168-360 of line 0 (earliest allowed 152): both ends of
+  that stretch are at their limits, so its length is pinned by the fields' jitter.  It can be filled, not given away:
+  the field-parity toggle (10 cycles) and the lead-in half of `setup_frame` (about 75, bank memory only) could run
+  there if the write moved 40 cycles earlier in line 311.  About 40 cycles a field (3 units after a step); it is a
+  re-ordering on the lock's own path and was left.
+- **The 313-line field's 128 cycles**: usable only if the slot is told the parity: 8 cycles of every short field's
+  slot, or a store a field; ten units in every other field for a unit less in the rest.  Not taken.
+- **The slot merge by band phase** (item 11): not started.  Slot 7 already has the build's time in still fields; a
+  merge would add the two writes and two gates' overhead (about 90 cycles) in phases 0 and 3 and make one piece of
+  about 3,680, at four calibrated slot plans.
+
+### Checks (`v/h2`)
+
+- **Timing-neutral** against section 32's build (itself identical to section 31's): identical at all 115,570 loops.
+- **The whole recording in real time** (`s32/full-h2/`): 304,926 fields (again a different real-time game from the
+  runs before: not to be compared); pictures 17,390 checked, 0 wrong; displayed 869, 0 wrong; 0 stores into `low`'s
+  code; every locked field `pal 29/712 exit 158/8`, the marker read at h 168-360.  The engine's slots: 1,171
+  x303,413; **1,273 in each of slot 7's four ways** (the build and a unit x39,100; two units x148,925; the build and
+  the keyboard x13,688; a unit and the keyboard x101,700); 1,235 x303,413; slot to lock 316 / 444; below the
+  window 6,821 x231,338 idle and x19,287 with the cells worked out, 6,815 or 6,821 after a column step, 6,817-6,823
+  after a vertical one.  The stub's entry to the lock read (3,000 loops, `s32/gate-h2/es-whole.log`): 7,190 / 7,318 and
+  the same values after each kind of step as sections 31 and 32.
+- `pcal`: every way 506; the slots as above.  `pslot_t` 1,040 slots (slot 7 forced to each kind: either gate is right
+  in any field), 0 not of their length; the keyboard's way 60 slots, columns, summary and packed keys right.  `tcheck`
+  0 wrong (906 instructions).  pstep_t 2,000, pmake_t 1,800, kftest, ktest 4,000 and RW 4,000, lwtest 842, kbtest 80 of
+  80: 0 wrong.  Strict gate PASS (it has its own loader now, `min/strict/loader.6502`: the present one writes a byte
+  of the present `low`).  Oracle images unchanged.  Hot coverage 88.5%.
+- **The playfield bank and the demo**: `pf/sim.py 20000 7` walk, `KMASK=12`, `NEAR=1`, the corner: 0 wrong; slot
+  6,760 / 6,440 / 6,277-6,282 as section 32.  `sqcheck`, `memcheck`: as before.  `harness/pftb.mjs` five runs of
+  20,000 fields: 0 ring errors, 0 wrong pictures, every field `pal 29/712 exit 158/8`, the marker read within h
+  200-344.  `s32/demospan.mjs`: the long slot's every category as section 31's image; the three above 1,171 / 1,273
+  (874 and the build's 399, now one JSR) / 1,235.
+- **The edge test** (`mkdrv.py` re-run; seed 305, 6,000 fields): 17 events, only the known classes (H1 2, H2 8, H3 1,
+  H4b 4, H4d 2), no late interrupt, 0 display mismatches.
+- 8,000 loops: 23,638 fields, 34,870 foreground cycles a loop.  Bytes free: game bank 20; sprite bank 11 and 0 timed;
+  playfield bank 10, and about 40 in holes before page-aligned tables and in the engine's gaps (12, 13, 10, 6); `low` 364 bytes
+  (68 free under the cold area).
+
+### The sprite-bank items (35, 39, 31, the rest of 43): not built
+
+- **Main memory really free** (asked for 39 and 31): 68 bytes between `low` and the cold area, 50 between the cold
+  blocks and the memo; &2D00-&2F1F is the edge test's driver's (510 of 544).  So 39 (about 900 bytes of sheet
+  rectangles or rare code) has no room; nor 31(b) (170 bytes).  31(a) (85 bytes: the teleporting far/far dry plot)
+  would fit only if the cold area began 68 bytes lower; not started.
+- **35** (sheet images at one alignment): the premise holds (4,924 bytes for two alignments).  Read for the design: a
+  stored byte is two byte columns (pixels p0 p1 at bits 6,4 / 2,0 and p2 p3 at 7,5 / 3,1; `q_hf` shifts for the second);
+  the odd alignment's byte column is (p1, p2) of one stored byte or (p3, p0) of two neighbours, each with its pixels in
+  other bit places: so two more interleaves of the colour-table cache (256 bytes each, `ct_get` making them), a
+  two-read form of the sheet loop for alternate columns (its restart for `low`'s rewind at the first read), and the
+  first and last columns' edges.  Net about 2,000 bytes to the hot set rather than 2,750.  A batch of its own; not
+  started.
+- **43**: the thunks' two main-memory reads as immediates save about 6 cycles a loop if the bytes stay where they are
+  (a NOP in the hole), not 20; the rest not looked at.
+
+## 34. Housekeeping after section 33; the thunks' immediates and the plotter's kept low byte (item 43) (2026-11-30)
+
+Emulated Electron only; nothing committed; the engine untouched (its one uncommitted file is still section 33's
+`src/raster.s`).  Work area `build/min/stage/s34/` (the scripts of `s32` with their paths changed; before-copies of
+the sources `src-before/`, of the engine `elkgame-before/`, of the builds `e-before/`, `sp-before/`, `pf-before/`).
+Starting state checked: `sp/SP.bin` 7a86f1ae..., `pf/PF.bin` 4407edfb..., GAME.rom 10d6420b..., 8,000 loops 23,638
+fields, 34,870 foreground cycles a loop.
+
+### Housekeeping
+
+- **The world scroller** (`port/world`): it builds, and its engine and disc are byte for byte the same from the
+  engine's sources before section 33, from the engine's committed HEAD and from the working tree (`world.ssd`
+  9370cece..., `WORLD` 1c4bd9cb...; `s34/world/`).  **Its own check does not pass, and did not before sections 32-33
+  either**: `WORLD=1 KMASK=15 PICEVERY=5 node harness/worldtb.mjs 20000`: 1,134 of 19,910 fields wrong, 1,805 of
+  3,982 pictures wrong, no field at the standard timing (`pal 28/472 exit 156/1016` where it wants `pal 29/712 exit
+  158/8`).  The same result with the engine at its committed HEAD: the scroller's sources are of 21 November 00:41
+  and the engine's commits from 21 November 21:34 on (56 wide at character 16, the one-read lock) came after; its
+  tail (`W_TOPFIX`) was never calibrated again.  `world/world.ssd` (f3f610e1..., the copy of 21 November) is not what
+  the sources build now.  Not fixed here: "keeps building" is true, "keeps working" is not.
+- **`sp/driver.6502`** (the old `SPR=1` test driver): its header now says it is stale (not rebuilt since section 31,
+  the demo's stub, lock read about 47 cycles late with a linked sprite bank, knows none of the gates) and what
+  bringing it in line would take.  Cheaper than doing it: nothing uses it.
+
+### Built (build `s34/v/t1`, sources `s34/src-t1/`): **installed**
+
+- **The thunks' bank numbers as immediates** (`pf/ipc.6502` `TH_FG`; the list's "thunk immediates").  `TH_SPDRAW`,
+  `TH_PFTARGET` and `TH_RET` began `LDA TH_SPB` / `TH_PFB` / `TH_HOME`: a read of main memory from a bank, 5 to 6
+  cycles.  They are `LDA #n` now, the three operands written into every bank's copy by the loader (`min/loader.6502`
+  `ld_go`, which every harness enters).  `TH_SPDRAW` and `TH_PFTARGET` stay at &BFDB and &BFEA (the profilers know
+  them); `TH_RET` is &BFF5; three bytes of the area are spare.  Measured per instruction: the load 5.0-5.9 -> 2.0
+  cycles, 5.26 loads a loop.  A foreground bank switch is now 13 to 14 cycles (`LDA #` 2, `STA TH_CUR` 5-6, `STA
+  &FE05` 6); it was 17.
+- **`plot_sprite_continued` keeps the screen's low byte in Y** (`sp/plot.6502`): `TAY` after its store, `TYA` where
+  it was loaded again, and at `L0DBC` (5.03 passes a loop) `TYA` for `LDA this_object_screen_y_low-2,X`.  The dead
+  second store of `screen_address+1` is left: it is the game's zero page.
+
+| 8,000 loops | section 33 | now |
+|---|---|---|
+| fields | 23,638 | **23,619** |
+| foreground cycles a loop | 34,870 | **34,838** |
+| the plotter outside its line loops ("sprite") | 2,454 | 2,425 |
+
+`sp/SP.bin` 47a4c734..., `pf/PF.bin` 58ab05ba..., GAME.rom 2235e4aa..., LOWIMG 20d3d549... (unchanged).
+Before-copies `sp/SP-before-thunkimm.bin`, `pf/PF-before-thunkimm.bin`.  Bytes free: game bank 20, sprite bank 14
+and 0 timed, playfield bank 10.
+
+### Checks (`v/t1`, `s34/gate-t1/`, `s34/full-t1/`)
+
+- **Timing-neutral** against section 33's build: identical at all 115,570 loops.
+- **The whole recording in real time**: 303,760 locked fields, every one `pal 29/712 exit 158/8`, the marker read at
+  h 168-360; pictures 17,541 checked, 0 wrong; displayed 877, 0 wrong; 0 stores into `low`'s code; the engine's slots
+  1,171 x303,761, 1,273 in each of slot 7's four ways (39,327 / 149,067 / 13,765 / 101,602), 1,235 x303,761, slot to
+  lock 316 / 444; below the window 6,821 idle, 6,815 or 6,821 after a column step, 6,817-6,823 after a vertical one:
+  `min/h/slotlen.json`'s.  Stub's entry to the lock read 7,190 / 7,318 and the values after a step as before.
+- `pcal` every way 506, the slots as the table of section 33; `pslot_t` 1,040 slots 0 wrong; `tcheck` 0 wrong;
+  pstep_t, pmake_t, kftest, ktest and RW, lwtest, kbtest: 0 wrong.  Strict gate PASS.  Oracle images unchanged.  Hot
+  coverage 88.5%.
+- The playfield bank (its image changed: the thunks): `pf/sim.py` four runs 0 wrong; `sqcheck`, `memcheck` as before;
+  `harness/pftb.mjs` five runs of 20,000 fields: 0 ring errors, 0 wrong pictures, every field `pal 29/712 exit 158/8`;
+  `demospan`: every length as section 33's.
+- The edge test (seed 305, 6,000 fields): 19 events, known classes only (H1 5, H2 8, H3 2, H4b 3, H4m 1), no late
+  interrupt, 0 display mismatches.
+
+## 35. Item 35 built and measured: the sheet kept once (hot coverage 88.5% -> 96.0%); gated, **not installed** (2026-11-30)
+
+Build `s34/v/s1` (on section 33's banks) and `s34/v/u1` (on section 34's); sources `s34/src-s1/sp`, `s34/src-u1/`; the
+change as a patch against section 34's `sp/`: `s34/item35.diff` (`sp/loops.6502`, `plot.6502`, `sp.6502`, `mksp.py`,
+`mkvars.py`, `ktest.py`).  The sprite bank only: the game bank, `low` and the playfield bank are untouched.
+
+### The design as built (simpler than section 33's read)
+
+- **One stored image a sprite** (`mksp.py` `coldrect`): an empty pixel, then the row's pixels, four to a stored byte.
+  Pixel k of the four has its two bits at bits 7 - k and 3 - k.  A byte column of the screen is two neighbouring
+  stored pixels (m - 1, m); m goes up by 2 a column (down, mirrored across), and both alignments and both ways round
+  are the same data: upright m = 2 x the byte column + 2 - the alignment; across m = pixels + alignment - 2 x the
+  byte column.
+- **One colour-table interleave, not three.**  With that bit layout three of the four pairs are one shift from the
+  same four bits (6, 2 the left pixel; 5, 1 the right): pixels (0,1) by `LSR A`, (1,2) as stored, (2,3) by `ASL A`:
+  the sheet loop is what it was with `q_hf` one of three opcodes and `AND #&66`.  `sp_ct` is still 256 bytes (table
+  number at bits 7, 4, 3, 0).
+- **The fourth pair** (pixel 3 of one stored byte, pixel 0 of the next) is two reads: `q_cd` is then patched to `JMP
+  q_xd`, a head outside the loop's page (`LDA cur,X : LSR : LSR : AND #&22`, `LDA prev,X : ASL : ASL : AND #&44`, `ORA`),
+  which comes back to `q_ct` or `q_s`.  The loop's addresses do not move, the restart of an interrupted store is
+  still `q_cd` (it re-runs the JMP), so `low` and `min/mkbanks.py` are unchanged.  About 20 cycles a byte more, on a
+  quarter of sheet bytes.
+- **No edge columns.**  The leading empty pixel covers the left edge.  The one pair that reads past an image's last
+  stored column (sprites whose width is 3 more than a multiple of 4) reads the next image's first column, whose
+  pixel 0 is its empty one: the images are stored lowest first so that it has rows enough (`mksp.py` checks every
+  one, and pads after the last).
+- `sp_sl`/`sp_sh` are one entry a sprite (250 bytes back); `q_cold` works out m; the column step (`qs_col`) and the
+  column-at-a-time path (`q_cy`, by `q_kcp`) are shorter than what they replace.
+
+Sheet data 4,924 -> 2,667 bytes; with the tables and code, **2,383 bytes** to the hot set: `HOTBYTES` 3,060 -> 5,440,
+27 -> 46 hot images (19 -> 30 pairs).
+
+### Measured
+
+| | section 33 | + item 35 (`s1`) | section 34 | + item 35 (`u1`) |
+|---|---|---|---|---|
+| hot coverage (the recording's plotted bytes) | 88.5% | **96.0%** | 88.5% | **96.0%** |
+| 8,000 loops: fields | 23,638 | 23,615 | 23,619 | 23,594 |
+| 8,000 loops: foreground cycles a loop | 34,870 | **34,832 (-38)** | 34,838 | **34,797 (-41)** |
+| sheet bytes a loop / their cost | 6.52 / about 322 | 2.61 / about 155 | | |
+| whole recording, the same game (timing-neutral run's foreground cycles) | 3,244,639,954 | 3,240,466,322 (**-36 a loop**) | 3,242,713,842 | 3,238,559,154 (-36) |
+
+**The gain is 36 to 41 cycles a loop: under the bar of about 50 set for this item, so it is not installed.**  It costs
+no timed-path cycle (the timed code is byte for byte the same) and passes the whole gate (below); installing it is
+`cp build/min/stage/s34/v/u1/sp/SP.bin sp/SP.bin` on section 34's banks, or `patch -p2 < item35.diff` in `sp/` on
+later sources.  Why less than the 160-200 estimated: the estimate took section 17's 20-25 cycles a point of
+coverage, but the sheet's bytes are only 6.5 of 112 plotted a loop (5.8%; the whole path costs 322 cycles a loop),
+and a hot byte still costs about 27 with its share of the set-up.  **The ceiling of sprite coverage**: at 100% the
+last 155 cycles of sheet path would be about 70 of hot path: at most about 85 cycles a loop beyond this build.
+
+A measure found on the way: **the timing-neutral run's `free_cycles`** (in `tn.log`) is the foreground's time over
+the whole recording in the one game every build plays (the same 123,424 images): the like-for-like figure the
+real-time whole runs cannot give (theirs: 305,250 fields for `t1`, 320,255 for `u1`, different games: 82 and 89
+jumps).  Section 33 -> 34: -17 cycles a loop over the whole recording.
+
+### Checks (`u1`: `s34/gate-u1/`, `s34/full-u1/`; `s1`: the compare, 3,000 loops of pictures)
+
+- **Timing-neutral** against section 33's build: identical at all 115,570 loops (`s1` and `u1`).
+- The whole recording in real time (`u1`): 318,637 locked fields, every one `pal 29/712 exit 158/8`; pictures 16,058
+  checked, 0 wrong (the check draws every sprite from the reference images: it is the test of the new sheet path);
+  displayed 802, 0 wrong; 0 stores into `low`'s code; slots 1,171 / 1,273 (four ways) / 1,235, 316 / 444.
+- `ktest` (its model and its sheet cases rewritten for the pairs; a build before is compared on hot spans only)
+  4,000 and RW 4,000: 0 wrong; lwtest, tcheck, kftest, pslot_t 1,040, pstep_t, pmake_t, kbtest, pcal: as section 34.
+  Strict gate PASS; oracle images unchanged; playfield checks and the demo as section 34 (its image is the same);
+  edge test 15 events, known classes (H2 7, H3 2, H4b 3, H4d 3), no late interrupt, 0 display mismatches.
+- Bytes free with it: sprite bank 12 (9 on section 33's) and 0 timed.
+
+## 36. Item 31 (a): the dry plot of a teleporting object that is off the screen (2026-11-30)
+
+Emulated Electron only; nothing committed.  The game bank and the cold area changed (`min/exile.6502`,
+`min/layout.6502`, `min/cold.txt`); the sprite and playfield banks are section 34's.  Before: `s34/v/t1`, sources
+`s34/src-t1/`.  Build `s34/v/a1` (sources `s34/src-a1/`): GAME.rom f8495244..., LOWIMG 52dfa6cc....  **Installed**
+(`build/min/e`; `sp/SP.bin` 47a4c734... and `pf/PF.bin` 58ab05ba... as section 34).
+
+### What was sent to the plotter for nothing
+
+`plot_object`'s off-screen test sent every teleporting object to the real plotter (`p_rj_a0`): `plot_sprite`
+shrinks a teleporting object's rectangle and moves its x low and y low (the game's zero page, read afterwards), so
+the dry plot could not stand in.  0.43 of the 2.25 thunk calls a loop were these (sprites that sit far from the view
+with their timer running), each about 780 cycles to draw nothing.
+
+### The dry plot
+
+- **The test is the one already there, unchanged.**  The shrunk rectangle is inside the whole one (its top moves down
+  by half of what its height loses), and the test's bands are for the whole rectangle whatever the low bytes are: far
+  is still off the screen, the inside band still uncut, after the shrink and after its carry into x or y.  So the
+  teleport test at `p_rj_a0` is gone (it ran 4.88 times a loop) and a teleporting object takes the same far test;
+  where the test ends in a dry plot (`p_rj_w`, 2.73 a loop) the flag is looked at, and a teleporting object goes
+  through `tp_dry` first.  The skip flags and the on-screen flag are the test's: the real plot's are the same
+  (&0F, &0E, &0B by the same rotations).
+- **`tp_dry`** (71 bytes, in the cold area: `min/cold.txt`): `ps_size`'s height, then
+  `plot_sprite_resize_if_teleporting` for the new image, down then across, instruction for instruction but for
+  three things: `this_sprite_a`/`_b` (the plotter's own; 0 there, so the add of them is a `CLC`); the shifts by a
+  counted loop, not a patched branch; the masks from its own three bytes.  It leaves the height and width shrunk by
+  the timer, x low and y low moved, the carry into x or y, `zp_various_9c`: what the plotter left.
+- **Room**: `COLD_ORG` &05B0 -> &056C (the 68 bytes that were free under the cold area); the game bank takes 3 bytes.
+
+| | section 34 | now |
+|---|---|---|
+| 8,000 loops: fields | 23,619 | **23,521** |
+| 8,000 loops: foreground cycles a loop | 34,838 | **34,687 (-151)** |
+| thunk calls a loop | 2.25 | 1.82 |
+| the plotter outside its line loops / the game | 2,425 / 24,769 | 2,069 / 24,962 |
+| whole recording, the same game (timing-neutral run's foreground cycles) | 3,242,713,842 | 3,224,396,722 (**-158 a loop**) |
+
+Bytes free: game bank 17, sprite bank 14 and 0 timed, playfield bank 10; the cold area's code ends at &2851 (47
+bytes before the memo at &2880); `low` 364 bytes, nothing free under the cold area now.
+
+### Checks (`v/a1`, `s34/gate-a1/`, `s34/full-a1/`)
+
+- **Timing-neutral** against section 33's build: identical at all 115,570 loops: every byte of the traced state the
+  shrink writes is what the plotter wrote.
+- The whole recording in real time: 310,810 fields (a different game again: 85 jumps); 309,244 locked fields, every
+  one `pal 29/712 exit 158/8`, the marker read at h 168-360; pictures 17,250 checked, 0 wrong; displayed 862, 0
+  wrong; 0 stores into `low`'s code or the cold area's; slots 1,171, 1,273 (four ways), 1,235, 316 / 444; below the
+  window 6,815-6,823 as `min/h/slotlen.json`; stub's entry to the lock read: the same values as section 34.
+- `pcal`, `pslot_t` 1,040, `tcheck`, pstep_t, pmake_t, kftest, ktest and RW, lwtest, kbtest: 0 wrong.  Strict gate
+  PASS.  Oracle images unchanged (`tp_dry` is empty without `MIN`).  Hot coverage 88.5%.  Playfield checks and the
+  demo: as section 34 (the same image).
+- The edge test (`mkdrv.py` re-run: the cold area moved; seed 305, 6,000 fields): 20 events, known classes only (H2
+  9, H3 5, H4b 4, H4d 2), no late interrupt, 0 display mismatches.
+
+### Where the three batches leave the build
+
+8,000 loops: 23,638 -> **23,521 fields**, 34,870 -> **34,687 foreground cycles a loop** (sections 34 and 36; with
+section 35's sheet, not installed, 34,797 on section 34's banks: about 34,646 on these, not measured).
+
+## 37. A fourth 16K bank (the user's ruling of 2026-11-30): what it would take, what a switch costs, what it buys (2026-11-30)
+
+Nothing built with a fourth bank.  The pricing, from the measurements of sections 34-36:
+
+### Taking a fourth bank
+
+- **elkx**: all of slots 0-7 and 12-15 are writable sideways RAM (tested: a byte stored and read back in each;
+  `scratchpad t4`); the harness loads banks by `rom SLOT 0 FILE`.  The port's slots are 6 (playfield), 5 (sprites), 4
+  (game); a fourth would be 7.
+- **The loader** (`min/loader.6502`): it already searches 4, 5, 6, 7, 0-3, 12-15 for banks that hold a write and
+  are not a ROM image; a fourth is a count, a fourth entry of `ld_bank` and a fourth file.  Since section 34 it also
+  writes the banks' numbers into the thunks, where a fourth bank's would go.
+- **Tools that name the three slots**: `min/h/elkrun.mjs`, `kbtest.mjs`, `plib.mjs`, `min/grind/prof*.mjs`,
+  `min/edgetest/etlib.py` (each: one more `rom` line and a fourth byte of the banks file); `min/mkbanks.py` only
+  copies the images.
+- **A switch costs** (measured, section 34's thunks): in the foreground `LDA #n : STA TH_CUR : STA &FE05` = 13 to 14
+  cycles (both stores are 1 MHz accesses), so a call into another bank and back is two switches and a JSR/RTS more:
+  about 55 cycles (`TH_SPDRAW` + `TH_RET` as they stand).  In the interrupt a gate is `LDA #n : STA &FE05 : JMP`: 11,
+  and the sprite bank's slots already pay it: a slot could go to the fourth bank instead for nothing, but two banks
+  in one slot is 22 cycles and 16 bytes of gate more.  The interrupt's exit pages `cur_bank` whatever it is; `low`'s
+  rewind of an interrupted screen store knows only the sprite bank's loop page.
+- **What a bank cannot do**: code in one bank cannot read another's bytes.  The plotter's line loops read the image
+  from the bank they run in, and write their own operands; the plotter's variables, views and window are sprite-bank
+  bytes; the game's rare code needs the game bank's arrays.  So a fourth bank holds only (a) data fetched through a
+  copy, (b) code that touches nothing but zero page and main memory, (c) a second complete copy of something.
+
+### Sprites (the direct route to 100% hot)
+
+| split | what it needs | hot coverage | estimate against section 34, cycles a loop |
+|---|---|---|---|
+| section 35 as built: compact sheet in the sprite bank, no fourth bank | built | 96.0% | **-36 to -41, measured** |
+| + the sheet's data in the fourth bank, fetched an image at a time into a 160-byte buffer (the sheet loop stays) | fetch about 800 cycles a sheet image; 2,750 bytes more of hot set | 98.6% | about -65 (-30 more: the 1.6 sheet bytes a loop that go hot save about 50, the fetches cost about 20) |
+| hot set over two banks (the loops, the cell set-up and their variables in both; one switch an image) | a second plotter state, or its variables in main memory; 14-27 cycles x 1.65 images a loop | 100% | about -80 +25 to +45 of switches: about -40: no better than the first row |
+| the particles and the slots' code in the fourth bank, the sprite bank all plotter | the window's place published to main memory every field (about 30 cycles a loop), the plotter's reads of it 1 MHz (about 20) | 99.1% | about -75 +50: about -25 |
+| no sheet path at all: a cache of rendered hot images in the sprite bank, filled from the fourth bank on a miss | a renderer and its sheet in the fourth bank (about 2.5K), a cache and its tables, the sheet loop and `ct_get` gone | 99% static + the scene's own | about -100 to -120 if misses are rare (a miss is 5,000-25,000 cycles) |
+
+The prize is small because the sheet is already rare: **everything beyond section 35's build is at most about 85
+cycles a loop** (0.25%), and each way of reaching another bank's bytes costs most of it.  Only the last row could
+earn it, and it is a rebuild of the plotter's image lookup with a new failure mode (a scene that cycles more images
+than the cache holds).  Not built.  If sprite-bank bytes are wanted for anything else (below), section 35's build is
+where they come from: 2,383 bytes at no cost.
+
+### The items dropped for want of bytes, looked at again
+
+- **Item 31 (a)**: built without a fourth bank: section 36.
+- **Item 31 (b)** (one axis far, the other in an edge band: about 0.7 calls a loop that draw nothing, about 570
+  cycles each): the game needs one axis of `plot_sprite_continued` exactly (the flag, and the width an edge leaves):
+  about 130 bytes of game code that reads the game's zero page and the view: it must be in the game bank or the cold
+  area, not a fourth bank.  The cold area has 47 bytes after section 36, the game bank 17.  **The real blocker is the
+  edge test's driver**, which sits in the product's free main memory (&2D20-&2F1F, 510 bytes): moved (a fourth bank
+  in the edge test's machine could hold it behind main-memory trampolines, or half of it in pages 2-3, which are
+  fine for a test), the memo's tables go up a page and the cold area has 256 bytes more.  Estimate about 230 cycles
+  a loop.  Not started: the next thing to build.
+- **Item 39** (sheet rectangles or rare sprite-bank code elsewhere): moot: section 35's build frees more than it
+  asked for, in the bank.  The rare code it named (`sp_init`, `po_init`, `kp_init`, `q_each`, `ct_get`) writes
+  sprite-bank variables: it cannot run from another bank.
+- **`lw_kbd` without the copy** (84 sprite-bank bytes, 56 cycles in the keyboard field's slot): needs section 35's
+  bytes, not a fourth bank (the read runs in main memory with the keyboard paged; the copy would run in the sprite
+  bank's slot).  Still slot time nothing asks for.  Not built.
+- **Game-bank inlines**: the game bank's shortage is a main-memory shortage (rare game code goes to the cold area,
+  not to a bank it cannot see its arrays from).  Same blocker as 31 (b): the edge test's driver.
+- **Item 43's static objects sent again because SP_GEN moved**: priced, not built.  Game side it needs the view kept
+  at the last plot and a band test against both views: about 110 bytes of game bank or cold area (as above), for
+  0.065 calls a loop (about 60 cycles).  Sprite-bank side (an early out in `sp_po` when the object is unchanged and
+  whole in the slot's view and in the new one; the slot's view may stay stale: the clips are the same while the image
+  is whole in both) it needs the compare chain on every call that passes its first tests: about 50 cycles a loop of
+  tests for about 65-100 saved.  Under the noise; left.
+
+### The slot merge by band phase (item 44's last engine piece): priced, not built
+
+The writes on lines 9 and 19 (`fw9`, `fw19`) change the mode only when the band ends there: with no band or a band
+to line 29 both are no-ops (the three slots could be one: 1,171 + 1,273 + 1,235 and about 90 cycles of two writes
+and two gates: about 3,770), with a band to line 9 the last two could be one (about 2,550), to line 19 the first two
+(about 2,490).  What it frees: 45 or 90 cycles a field of slot time, and the three pads in one piece (458 + 90 = 548
+in a still field, 576 + 90 where the window moved): **one more 506-cycle unit a field in two phases of four**.  The
+particles do not want it (62% of units find nothing due; requests dropped in the whole recording 139-228), and the
+keyboard's read fits already.  What it costs: four calibrated slot plans chosen a field by `setup_frame`, three more
+gates and their slot code in the sprite bank (timed bytes free: 0) and the playfield bank (10 free), every timing
+tool taught the plans.  Nothing can use it today; the one job that would (a sprite plotted in the interrupt wants a
+long piece) is not built.  Left.
+
+## 38. Item 35 installed: the sheet kept once (2026-11-30)
+
+Emulated Electron only; nothing committed; the engine untouched (its one uncommitted file is still section 33's
+`src/raster.s`).  Work area `build/min/stage/s38/` (the scripts of `s34` with their paths changed; before-copies of the
+sources `src-before/`, of the engine `elkgame-before/`, of the builds `e-before/`, `sp-before/`, `pf-before/`).
+Starting state checked: `sp/SP.bin` 47a4c734..., `pf/PF.bin` 58ab05ba..., GAME.rom f8495244..., 8,000 loops 23,521
+fields, 34,687 foreground cycles a loop.
+
+Section 35's build was held back by a bar of about 50 cycles; the bar is lifted (it costs nothing, and its bytes are
+what sections 39 and 40 are built with).  `s34/item35.diff` applied to `sp/` on section 36's sources gives the image
+section 35 gated (`sp/SP.bin` 0af5e2cf..., byte for byte `s34/v/u1`'s); the game bank and the playfield bank are
+section 36's.  Build `s38/v/u2`, sources `s38/src-u2/`.  **Installed**; before-copy `sp/SP-before-item35.bin`.
+
+| | section 36 | now |
+|---|---|---|
+| 8,000 loops: fields | 23,521 | **23,491** |
+| 8,000 loops: foreground cycles a loop | 34,687 | **34,635 (-52)** |
+| hot coverage | 88.5% | **96.0%** |
+| whole recording, the same game (timing-neutral run's foreground cycles) | 3,224,396,722 | 3,220,332,946 (**-35 a loop**) |
+
+Checks (`s38/gate-u2/`, `s38/full-u2/`): timing-neutral against section 36's build identical at all 115,570 loops.  The
+whole recording in real time: 327,669 locked fields, every one `pal 29/712 exit 158/8`, the marker read at h 168-360;
+pictures 15,705 checked, 0 wrong; 0 stores into `low`'s code or the cold area's; slots 1,171, 1,273 (four ways), 1,235,
+316 / 444; below the window 6,815-6,823.  `ktest` and RW 4,000, lwtest 842, `tcheck`, kftest, `pslot_t` 1,040, pstep_t,
+pmake_t, kbtest, `pcal`: 0 wrong.  Strict gate PASS; oracle images unchanged; playfield checks, `pftb` five runs and
+the demo's spans as section 34; the stub's entry to the lock read as section 36.  Edge test (seed 305, 6,000 fields): 16
+events, known classes only (H1 2, H2 5, H3 5, H4b 3, H4d 1), no late interrupt, 0 display mismatches.  Bytes free:
+sprite bank 12 and 0 timed.
+
+## 39. `lw_kbd` without the copy: the columns' history copied in the sprite bank (item 44) (2026-11-30)
+
+Section 32 priced it and had no bytes for it: `lw_kbd` (in `low`, main memory, 1 MHz) copied each of the fourteen
+columns it last read to `KB_PREV` before reading the matrix: 16 cycles a column.  The copy is now the slot's own, in
+the sprite bank before it calls `lw_kbd` (`sp/part.6502`, `kp_kbc`: fourteen `LDA KB_BUF + c : STA KB_PREV + c`, 12
+cycles a column from 2 MHz code), and both kinds of field's keyboard way run the one copy of it (`ss_7k` is its pad
+and `JMP kp_kbc`).
+
+- **56 cycles of the keyboard field's slot 7 are pad**: `KP_S7K` 8 -> 64 (a still field: a unit, the read, 64 over);
+  a field whose window moved: `KP_S7KE` 110 -> 111 with it: the build, the read and 175 over (it was 118).  Nothing
+  wants them yet: a second unit needs 506.  (Not `pcal`'s `WRITE=1`: with the pads' floor at 2 it shortens every
+  unit by 2 and sends the slots after it; the two constants were set by hand and `pcal`, `pslot_t` prove them.)
+- **`low` is 84 bytes shorter** (364 -> 280: &0400-&0517), and the cold area begins at &0518 (`COLD_ORG`): 84 bytes of
+  main memory to the product.
+- The sprite bank pays 79 bytes (the copy's 84, less the second way's own `LDA #0 : STA KB_REQ : JSR`): `HOTBYTES` 5,440
+  -> 5,370; hot coverage 96.0% -> 95.8%.
+
+Build `s38/v/k1` (sources `s38/src-k1/`): `sp/SP.bin` 9f04c3d7..., GAME.rom 9893825f... (its code moved with the cold
+area's start; nothing of it changed), LOWIMG eae26a45....  **Installed**; before-copy `sp/SP-before-kbcopy.bin`.
+
+| | section 38 | now |
+|---|---|---|
+| 8,000 loops: fields | 23,491 | **23,474** |
+| 8,000 loops: foreground cycles a loop | 34,635 | **34,616** |
+| whole recording, the same game | 3,220,332,946 | 3,220,192,276 (-1 a loop) |
+
+(The foreground's 19 cycles on the first 8,000 loops are the cold area's code 84 bytes lower: branches and indexed
+reads that crossed a page; over the whole recording nothing.)
+
+Checks (`s38/gate-k1/`, `s38/full-k1/`): timing-neutral identical at all 115,570 loops.  The whole recording in real
+time: 316,962 locked fields, every one `pal 29/712 exit 158/8`, the marker read at h 168-360; pictures 15,339 checked,
+0 wrong; 0 stores into `low`'s code (&040C-&0518) or the cold area's; slots 1,171, **1,273 in each of slot 7's four
+ways** (54,882 / 146,659 / 20,206 / 95,216), 1,235, 316 / 444; below the window 6,815-6,823.  `pslot_t` 1,040 slots 0
+not of their length, the keyboard's way 60 slots with `KB_PREV`, `KB_BUF`, `KB_REQ`, `KB_SO`, `KB_PK`, `KB_PKH` right;
+kbtest 80 of 80; `pcal` every way 506; `ktest` and RW, lwtest, `tcheck` (929 instructions), kftest, pstep_t, pmake_t:
+0 wrong.  Strict gate PASS; oracle images unchanged; playfield checks, `pftb`, the demo's spans and the stub's entry
+to the lock read as before.  Edge test: 17 events, known classes only (H1 2, H2 5, H3 5, H4b 4, H4d 1), 0 display
+mismatches.  Bytes free: sprite bank 1 and 3 timed.
+
+## 40. Item 31 (b) in the sprite bank; the edge test's driver out of the product's main memory; `tp_dry` back in the bank (2026-11-30)
+
+One batch, build `s38/v/f1` (sources `s38/src-f1/`; all of this section's and the two before's changes as patches
+against section 36's sources: `s38/sp-s38.diff`, `min-s38.diff`, `pf-s38.diff`): `sp/SP.bin` ecdde629..., `pf/PF.bin`
+58ab05ba... (unchanged), GAME.rom 6101137f..., LOWIMG 76efc71f....  **Installed**; before-copy `sp/SP-before-ebdry.bin`
+(section 39's build is `s38/v/k1`).  The parts were measured apart: `v/e1` is the sprite bank's part alone.
+
+### Item 31 (b): where it went, and why not the game bank
+
+Section 37 planned about 130 bytes of game code in the cold area, once the edge test's driver was out of the way.
+Two measurements changed that (section 41): cold code runs at half speed (the calculation there would cost about what
+the plotter's does), and a game-bank byte costs about a cycle a loop.  The sprite bank's bytes cost a thirtieth of
+that since item 35, the plotter's views and the sprite tables are there already, and the call is paid anyway.  So:
+
+- **`sp_eb`** (`sp/po.6502`, 186 bytes, 198 with `sp_po`'s test of the skip flags for &A0 on its way in, 6 cycles a call,
+  and the plotter's shrink made a subroutine).  An
+  object with no old image whose square is clear of the view along one axis (the game's own far test, against the
+  plotter's view: `gv_fresh` first if SP_GEN has moved) draws nothing whatever the other axis does; of what
+  `plot_sprite` leaves that the game reads only that other axis is to be worked out: its skip flag, and the width a
+  cut by the view's edge leaves.  That is `plot_sprite_continued` for the new image, instruction for instruction (X =
+  0 or 2), less the screen position.  A teleporting object is shrunk first by the plotter's own loop (now a
+  subroutine, `tpr_loop`: 12 cycles more in a real teleporting plot).  The slot is left with no old view, as after
+  the game's dry plot.  Far along neither: the real plotter, as before.
+- **The game bank is not touched by it**: no marker, no byte.  (A marker in `P_RJ` set by the game's test was
+  designed, 17 bytes: the sprite bank's own far test costs about the same as reading it.)
+- **Both axes worked out when neither is far** (`v/e2`: the 0.2 calls a loop that are near two edges and still draw
+  nothing) was built and measured: 34,501 against 34,500, and over the whole recording 5 cycles a loop worse: two
+  axes of this are what the real plotter mostly is.  Not kept.
+- **`sp/ebtest.py`** (new, in the gate): 20,000 random plots on a bare 6502, the bank as built against the bank with
+  the test's branch taken out: any sprite, any low bytes, both widths and heights of view, the near axis at and
+  around both edges, a third teleporting: the game's zero page the same after every one (but the plotter's own
+  bytes), nothing stored on the screen: 0 wrong.
+
+Of the 0.64 plots a loop that drew nothing, 0.44 are dry now (0.20 are near two edges); `plot_sprite` runs 1.38 times
+a loop, not 1.82; a dry plot here is about 200 cycles where the plotter's nothing was about 405.  Measured: **-116
+cycles a loop** (8,000 loops), **-125 over the whole recording**; section 37 estimated 230 for the game-side form.
+
+### The edge test's driver
+
+`min/edgetest/driver.6502` sat at &2D20-&2F1F, the last free main memory of the product.  It needs neither a bank nor
+pages 2-3: **it is assembled where the game keeps the square memo's tables** (`mm_x` on, 1,152 bytes: the memo is
+`determine_background`'s and `get_wall_start`'s, which nothing the driver calls runs), and `mkdrv.py` writes it into
+the test's own copy of the image the loader copies down (`build/min/edgetest/LOWIMG-et`); `etlib.py` loads that.  The
+driver's code and timing are what they were (main memory, 510 bytes).  In the product the memo's tables are now at
+the top (`MEMO_ORG` &2A80-&2EFF, `min/layout.6502`) and everything from the cold code's end to them is free.
+
+### `tp_dry` in the bank
+
+The whole-recording profile (section 41) showed one piece of cold code far warmer than the rest: section 36's
+`tp_dry`, 71 bytes, **191 cycles a loop of main-memory time** (0.41 calls a loop: it was put in the cold area for
+want of bytes).  It is in the bank again, paid for by the two cheapest groups the bank had (`has_object_been_hit_by_rcd_beam`
+with `has_object_been_hit_by_other`, and `do_wind_motion_hot`: 59 bytes, 24 cycles a loop in the bank) going to the
+cold area (`min/cold.txt`).  Measured: **-90 cycles a loop** on the first 8,000 loops, **-23 over the whole recording**.
+
+| | section 39 | + `sp_eb` (`e1`) | + `tp_dry` in the bank, the driver moved (`f1`) |
+|---|---|---|---|
+| 8,000 loops: fields | 23,474 | 23,403 | **23,350** |
+| 8,000 loops: foreground cycles a loop | 34,616 | 34,500 (-116) | **34,410 (-90)** |
+| `plot_sprite` entered, a loop (thunk calls 1.82 in all three) | 1.82 | 1.38 | 1.38 |
+| hot coverage | 95.8% | 95.5% | 95.5% |
+| whole recording, the same game (timing-neutral run's foreground cycles) | 3,220,192,276 | 3,205,749,844 (-125 a loop) | 3,203,036,212 (**-148**) |
+
+Bytes free: game bank 5; sprite bank 1 and 3 timed (`HOTBYTES` 5,172); playfield bank 10; `low` 280 bytes
+(&0400-&0517); **main memory: 655 bytes between the cold code's end (&27F1) and the memo (&2A80), and &2F00-&2F1F**.
+
+### Checks (`v/f1`, `s38/gate-f1/`, `s38/full-f1/`)
+
+- **Timing-neutral** against section 39's build: identical at all 115,570 loops (`e1`, `e2`, the game's part alone
+  with `e2` (`g1`), and `f1`).
+- The whole recording in real time: 312,156 locked fields, every one `pal 29/712 exit 158/8`, the marker read at h
+  168-360; pictures 15,858 checked, 0 wrong; displayed 792, 0 wrong; 0 stores into `low`'s code or the cold area's;
+  slots 1,171, 1,273 in each of slot 7's four ways (52,159 / 144,853 / 19,470 / 95,675), 1,235, 316 / 444; below the
+  window 6,815-6,823.
+- `ebtest` 20,000, `ktest` and RW 4,000, lwtest 842, `tcheck`, kftest, `pslot_t` 1,040 and the keyboard's 60, pstep_t,
+  pmake_t, kbtest 80 of 80, `pcal`: 0 wrong.  Strict gate PASS.  Oracle images unchanged.  Playfield checks, `pftb`
+  five runs of 20,000 fields (0 ring errors, 0 wrong pictures, every field `pal 29/712 exit 158/8`), the demo's spans
+  and the stub's entry to the lock read: as section 36.
+- The edge test from its new place (seed 305, 6,000 fields): 18 events, known classes only (H1 2, H2 8, H3 4, H4b 2,
+  H4d 2), no late interrupt, 0 display mismatches; seeds 306 and 307: 69 and 108 events, known classes only (H1, H2,
+  H2m, H3, H4b, H4d, H4m), 0 display mismatches.  (One H3 stray of seed 305 stayed 367 fields: two column steps
+  during a three-field sheet plot, the class's own cause; its persistence in the report's runs is up to 1,545.)
+
+### Where sections 38-40 leave the build
+
+8,000 loops: 23,521 -> **23,350 fields**, 34,687 -> **34,410 foreground cycles a loop** (-277); the whole recording,
+the same game: **-185 cycles a loop**.  Three banks, as before.
+
+## 41. What a byte is worth in each place; the game-bank candidates priced against it; no fourth bank (2026-11-30)
+
+Nothing built here beyond section 40's swap.  A whole-recording profile of section 39's build
+(`s38/pcfull/pc-full.bin`, 115,576 loops) priced both directions; `s38/hotprice.py` lists the game bank's movable code
+groups coldest a byte first (as `min/grind/refill.py` groups them), `refill.py` the cold area's warmest.
+
+| bytes | what the next ones cost or earn, cycles a loop a byte (whole recording) |
+|---|---|
+| game bank | **the cheapest 68 bytes that can go to the cold area cost 0.32-0.47; after them 0.77 and then 1.0-1.3** (`focus_on_player_maybe` 207 bytes 160 cycles, `consider_objects_on_secondary_stack` 166 / 159, `copy_object_onto_secondary_stack` 76 / 78 ...).  `key_just_rts` (79 bytes, 0.04) holds keys' functions and cannot go |
+| cold area (main memory) | 655 bytes free now, and nothing to put there: the warmest cold code after `tp_dry` earns 0.24 a byte coming back (`get_angle_between_objects` 44 bytes, 21 cycles of main-memory time, half of it won back) and has nowhere to come back to |
+| sprite bank | about 0.03 (section 35: 2,383 bytes of hot set were 36-41 cycles): thirty times cheaper than the game bank's |
+| a call into another bank and back | about 55 cycles: `TH_SPDRAW` and `TH_RET` |
+
+So the game bank's shortage is no longer a main-memory shortage: **main memory is free and the bank's next byte costs
+about a cycle a loop**.  Against that:
+
+- **Static objects sent again because SP_GEN moved** (item 43; game side about 110 bytes for about 60-70 cycles): the
+  bytes cost more than it saves.  Not built.  (Sprite side: section 37's price stands: tests on every call for about
+  the same saving.)
+- **The support scan unrolled sixteen ways** (`cand-game.md` 13: 350-450 cycles for "about 200 bytes"): written out,
+  it is not 200.  The immediates are the object's own (`CMP #x - 2`, `CMP #x + 2`), so sixteen copies need them in
+  registers (`CPX objects_x + k : BCC : CPY objects_x + k : BCS`, with the two ends of the range that wrap handled by the
+  rolled loop); a slot that passes must still reach the shared body with its index and come back to the next slot:
+  about 21-28 bytes a slot, 340-450 in all, for about 545 cycles at best: 100-200 net at a cycle a byte, on the game's
+  most delicate loop.  Not built.
+- **The water level worked out once** (`cand-game.md` 9: 80-100 cycles, 15-20 bytes): five places write
+  `water_level` (the object loop's own, `get_water_level_for_x` from the door handler, the particles and the redraw,
+  the particles' own copy at `p_pt_lvl`), so a memo of "range 2's level stands" must be cleared at each: about 26
+  bytes for about 70 cycles, and right only if those are every writer.  Open; not built.
+- **The square memo's key tables in the bank** (10: 256 bytes for 50 cycles): no.
+- **Sheet images or hot images in main memory** (item 39's other half): the 655 bytes would hold three more hot
+  images (coverage +1.2 points: about 24 cycles a loop), for a hot set built across two images (`sp/mksp.py`, the
+  game's `LOWIMG`) and every model that reads `SP.bin` alone.  Not built.
+
+**No fourth bank**: the product is still three banks, 48K of sideways RAM.  What section 37 kept it for (the edge
+test's driver) needed no bank (section 40), and nothing that could run in one pays a 55-cycle call: the game's rare
+code reads the game bank's arrays, the cheapest groups above are entered 0.14-0.65 times a loop (a call each would
+cost as much as their whole time in main memory, or more), and item 31 (b) went into the sprite bank, whose bytes are nearly
+free.  The loader, `min/mkbanks.py` and the harnesses are unchanged.
+
+## 42. The rendered-image cache priced (section 37's last row) (2026-11-30)
+
+Not built.  Section 37 put it at "-100 to -120 if misses are rare", against section 34's build.  Firmer:
+
+- **The ceiling is 85 cycles a loop, not 100-120.**  Section 37's figure was against the build before item 35; 36-41
+  of it is installed now (section 38).  What is left is section 35's: the sheet path costs about 155 cycles a loop for
+  4.2% of plotted bytes, and the hot path would cost about 70 for the same bytes.
+- **What the recording asks of a cache** (`s38/cachesim.py` on the plot log `build/min/stage/s13/u1/pl.log`: 137,787
+  images, the present hot set): 4,912 images are not hot (3.6%; 0.04 a loop), of 61 kinds (sprite, palette, way
+  round); all 61 kept hot would be 6,903 bytes.  Twenty of them are one sprite (&17, 247 bytes at both alignments) in
+  ten palettes and both ways round, which the game cycles through: a small cache thrashes.
+
+| cache | misses in the recording | bytes rendered | render time, cycles a loop (45 a byte + 2,000 an image) | net of the 85 |
+|---|---|---|---|---|
+| 1,024 bytes | 735 | 135,453 | 66 | about -20 |
+| 2,048 | 447 | 74,496 | 37 | about -50 |
+| 3,072 | 300 | 46,786 | 23 | about -60 |
+| 4,096 | 200 | 29,270 | 15 | about -70 |
+| 7,000 (everything) | 61 | 6,903 | 4 | about -80 |
+
+- **Where the cache's bytes come from.**  The sprite bank is full: a cache taken from the hot set gives back most of what
+  it earns (the hot set's last 2,000 bytes are 6.7 points of coverage, 95.5% -> 88.8%: section 35's 36-41 cycles,
+  against the 2,048-byte row's 50).  So the cache is worth having only with the
+  sheet and its loop out of the bank: the sheet's data (2,667 bytes), `sp_sl`/`sp_sh` (250), the colour-table cache
+  and `ct_get` (about 420), the sheet loop and its set-up (`q_cold`, `q_xd`, `q_cy`: about 300): about 3,600 bytes,
+  which is the 3,072-byte row with room for its tables.  **That is the fourth bank's job** (the renderer and the sheet
+  there, about 3.2K of its 16K), and the product would need 64K.
+- **What the rebuild is.**  (1) `q_locate`: after the static hot pairs, a search of the cache's kinds (16 entries: sprite,
+  palette, way round, address; a hit is the hot path as it is); a miss calls the renderer and takes the oldest
+  entries' room (a compacting or fixed-pitch store: 247 bytes is the largest image at both alignments, most are
+  under 140).  (2) The renderer in the fourth bank: the sheet's pixels through the palette to screen bytes, a column
+  at a time, both alignments, into a buffer in main memory (it cannot write the sprite bank), about 300 bytes of
+  code; then a copy from the buffer into the cache by the sprite bank (about 15 cycles a byte).  (3) Out of the sprite
+  bank: the sheet loop, its three restart addresses in `low`'s rewind (`SP_QE`, `SP_QS`, `SP_QC`) and in
+  `min/mkbanks.py`, `ct_get`, the sheet cases of `ktest.py` and `lwtest.py`; `mksp.py` builds two images.  (4) The
+  loader, `mkbanks.py`, `elkrun.mjs`, `plib.mjs`, `kbtest.mjs`, the profilers and `etlib.py` take a fourth bank
+  (section 37's list), and a fourth thunk goes in the inter-bank area (3 bytes spare there: the area moves).
+- **The new failure mode**: a miss is 2,000 + 60 a byte: 5,000 to 17,000 cycles in one loop (the foreground has about 11,800 a field: up to a field and a half)
+  where the sheet path took about 30 a byte more than the hot one; 300 times in the recording at 3,072 bytes, most of
+  them the palette-cycling sprite.  A scene with more kinds than the cache holds renders every plot.
+- **Net: about 55-60 cycles a loop (0.17%)** for a fourth bank, about 500 bytes of new code, the plotter's lookup
+  and its tests rebuilt, and a stall of up to a field and a half on a miss.  The decision is the user's; on these figures it
+  does not earn its keep, and there is no cheaper form of it: without the fourth bank the cache is paid for out of the hot set and nets 10-15.
+
+## 43. All sprite drawing in interrupt context installed: design D1, finished (2026-12-05)
+
+The user's ruling (docs/irq-sprites-design.md sections 18-33): every sprite image is drawn in the display-end interrupt's tail
+(interrupts on), not in the foreground, so that the scroll and sprite artefacts go; about +300 timing-neutral cycles a loop
+accepted, and sprites one field late.  Built and gated in `build/min/stage/s47/` (tree-22); installed by
+`build/min/stage/s47/install-22.sh`, before-copies in `build/min/stage/s47/install-before/`.  Nothing committed.
+
+- **What changed.**  The foreground's plot sets up only the new image, in world terms, in a per-slot record, and queues the slot
+  (`sp/dx.6502`, `sp/plot.6502`); the executor (`sp_exec`, &8006, from the stub's tail: `min/low2.6502`) takes each drawn record
+  off and draws the pending one, cut to what the ring holds.  An L job redraws what each step brings into the ring of every drawn
+  record, so that erases are exact (the edge test's H2, H2m, H4b, H4m cannot happen).  A time rule keeps ops that would run past
+  display end for the next tail.  The playfield bank postpones its step while a tail's drawing is interrupted (`pf_hold`).
+  `sp_init`, `po_init`, `kp_init`, `st_swap` are main memory (`build/sp/SPLOW.bin` at &2800, in LOWIMG).
+- **Images**: `SP.bin` 7df3a7e7..., `pf/PF.bin` 163c324a..., `GAME.rom` ea86f1a2..., `LOWIMG` a297f97e..., `LOADER.bin` 08018ba7...,
+  `build/min/e/PF.bin` 0be786d7..., `SPLOW.bin` c877d2ff....  The installed sources rebuild them byte for byte.
+- **Cost**: the whole recording, timing-neutral, identical trace; 28,013.2 cycles a loop against 27,724.3: **+288.9 (1.0%)**.
+  8,000 loops real time: 24,030 fields, 35,203 cycles a loop (fg 30,276 + tail 4,927) against 23,350 and 34,410 (not like for
+  like: the games part at loop 4,456).  Hot set 3,092 bytes (was 5,172): coverage 88.6% (was 95.5%).  Sprite bank 0 free;
+  main memory: 332 bytes at &2800, cold free 15.
+- **Checks**: the whole recording in real time 0 wrong pictures, every locked field `pal 29/712 exit 158/8`, slots as before by
+  kind; `pcal`, `pslot_t` (with `min/h/plib.mjs`'s stop for the tail-drawing stub), `pstep_t`, `pmake_t`, `tcheck`, `kbtest`,
+  `kftest` (loads `SPLOW.bin`), `ebtest`, `lwtest`; strict gate PASS; oracle images unchanged; `sim.py`, `sqcheck`, `memcheck`,
+  `pftb`; the edge test's display checks; `world/worldtb.mjs`.  `ktest` no longer applies (no foreground span loop).
+- **Bed** (`world/bed`, 50,000 fields a main seed; its contract now in main memory, `mkbed.py --mm`): main mix 25,280 wrong frames
+  per 100,000 against the foreground's 30,568; lit, BG, N1 0; throughput 0.704 against 0.767 (load max 1.268 against 1.449):
+  lower, for the per-op and per-tail work of drawing in the tail (irq-sprites-design 27.1).  Edge lag remains (the part of an
+  object outside Exile's clip appears at its next plot); the fix was built and not installed (irq-sprites-design 32).
+
+## 44. The sprite bank's byte grind, batch 1: 880 bytes to the hot set (2026-12-05)
+
+The user's directive: the sprite bank is full, so grind its code size and give every byte to the hot set (about 10.5
+timing-neutral cycles a loop per 100 bytes).  Work area `build/min/stage/s48/` (`tree` = the installed sources; `tree-w` the
+working sources; `bld.sh NAME [SRC]`, `fit.sh NAME` (the largest `HOTBYTES` that fits, the best coverage within 40 bytes under
+it), `tn.sh`, `tnp.sh`, `full.sh`, `chkfull.sh`, `p8k.sh`, `gate.sh`, `bedb.sh`, `bedq.sh`, `bedrun1.sh`, `install.sh`).  Nothing
+committed.  Batch 1 is tree `w5f`.
+
+### 44.1 Inventory
+
+`s48/t/inv.py TREE PROF:NORM` lists every label of the bank with its bytes, its file, its free cycles a loop and its runs a loop
+(the free-cycles-only profile of the whole recording, `s48/tnp-base`, s45's elkx: the even words are free cycles x 8, the odd
+ones executions).  The bank at the start: &8000-&8660 fixed tables, variables and loops; data 5,549 bytes (hot 2,882 + sheet 2,667);
+tables 600; code and records &9F61-&B6C5 (5,988 bytes); timed code &B6C5-&BF13 (2,126) and `kp_tab`.  `sp_field` and all under it
+run with I set: they cost nothing timing-neutral, only real time.  The timed code was left alone: its ways are full (pads of 2-8
+cycles in the step, open and make ways), so it has no cycles to trade, and its byte-neutral shrinks are a few bytes each.
+
+### 44.2 What was done (bytes of the bank's code area freed, in order)
+
+| change | bytes |
+|---|---|
+| **Variables out of the code area**: the dead single variables (the foreground plotter's `q_*` left from before s46, `fc_r`/`fc_n`, `qc_wy`, `gf_v*`, `q_puts`: 34 bytes) dropped from `sp/mkvars.py` (the names kept as aliases for the harnesses); sp/dx.6502's 78 single variables put in `kp_c`'s gaps; `D_c`, `D_b`, `D_lp` and nine singles in the 57 spare bytes before `x8` | about 140 |
+| **Exile's strip without its sums** (`p_cw_ok`): of the strip's sums only `this_sprite_width` is the game's (the rest are the bank's `pz`), so the full clip is set up as it stands and the strip's width made after (`on_st`); `q_sv`, `st_swap` and every `P_SX` write gone | about 60 |
+| **The view's constants**: `gf_vxl`/`gf_vx`/`gf_vyl`/`gf_vy` were always `P_VL`/`P_VH`/`P_VL+2`/`P_VH+2`; `P_AH+2`/`+3` are always 4 and `P_LL`/`P_LH` 0 and 2 always 0 (in the image now); `gv_fresh`'s compare with the last view (for `qc_wy`, which nothing read) gone | about 60 |
+| `q_puts` (a harness count of images) not counted; `sp_field`'s `fc_r`/`fc_n` (nothing read them); a dead table, a dead RTS; `plot_sprite_after_calculations` (one of 5 and &0A without the other) | about 40 |
+| **The executor**: `xi_c` loads the record's row, column and lines once for both ways; `xi_r`'s min (it always reaches past `cl`'s end); the rare cuts placed so the common one falls through; `xe_cut` without `x_cbw`/`x_cpw` (x_span changes neither `x_cb` nor `x_cp`); `xe_img` no longer keeps X (no caller wants it): `x_span`, `qu_cell`, `qd_cell` tail-called; `xc_nx`'s sheet way shares the hot add; `xr_cost`, `xe_slot`, `xl_draw`, `xl_drop` in line; `sp_exec` falls into `xe_run`, whose ends `JMP LW_EP`; the bands' sum shortened | about 170 |
+| `gv_ax` in line (across only), the old view read where it is (`gf_ol`/`gf_oh` gone) | 23 |
+| `sp_field`: `sf_step` and `xl_mk` in line, `ss_f` falls into it; `sf_pub`'s first column from `cl_x` | about 30 |
+| small tables in the inter-bank area's spare bytes (the sprite bank's copies of the playfield's gates, never run there: `used_in_redraw_0ba1`, `eb_b`, `eb_d`, `m_dx`, `m_dy`, `iq`), and `pz` in the first page | 26 |
+| JMPs that are branches with known flags, `qs_down` into `qs_cell`, `ct_get`'s hit near its loop, `object_needs_redrawing`'s order, the sheet pair's sum, `q_pal`'s constant 0 | about 30 |
+| **The hot set's tables by image** (sprite + &80 across, palette, two rectangles: 6 bytes an image instead of 10 a pair; `sp/mksp.py` packs by it) | about 35, and a better packing |
+| **Rare code to main memory**: `xl_run` and `dl_rm` (the L job's draw, 0.005 a loop) and `on_st` in `SPLOW` (now &2800-&299F: `sp_init` shortened by 26 bytes, `po_init`/`kp_init` in line to make room); xe_img's two rare cuts and `ct_used` in **`SPLOW2`**, &04AD-&0508, the free bytes between low's code and the cold area (`pf/ipc.6502` `SPLOW2_ORG`, `min/layout.6502`; `sp/kftest.py` and `sp/ebtest.py` load both pieces) | 257 |
+| **total** | **880** |
+
+### 44.3 Measured
+
+| [M] | installed (tree-22) | **batch 1 (`w5f`)** |
+|---|---|---|
+| sprite bank free / hot set | 0 / 3,092 bytes | 0 / **3,982 bytes** (`HOTBYTES`) |
+| hot coverage | 88.6% | **92.7%** |
+| timing-neutral trace, whole recording | | **identical at all 115,570 loops** |
+| ... `free_cycles` | 3,237,490,791 (28,013.2 a loop) | **3,219,888,423 (27,860.9: -152.3)** |
+| 8,000 loops real time: fields; fg + tail a loop | 24,030; 35,203 (30,276 + 4,927) | **23,768; 34,947 (30,176 + 4,771)** |
+| whole recording real time: pictures | 15,619, 0 wrong | **14,597 checked, 0 wrong, 0 gap bytes** |
+| ... raster, slots, stores into low's code | every locked field `pal 29/712 exit 158/8` | **every locked field (320,361) `pal 29/712 exit 158/8`; slot lengths by kind as installed; 0 stores** |
+| main memory | SPLOW 332 bytes, cold free 15 | SPLOW 416, SPLOW2 92 (15 free after it), cold free 15 |
+
+An earlier cut of the batch (`w2f`: everything before the image tables and the main-memory moves, hot set 3,690, 91.3%) was
+measured too: trace identical, 27,866.8 a loop, whole recording 16,149 pictures 0 wrong.
+
+### 44.4 The gate (`s48/gate-w5f/`, `gate-w5f.out`, `full-w5f/`, `tn-w5f/`, `prof-w5f/`, `wtb/`)
+
+- Timing-neutral identical, -152.3 a loop; 8k as 44.3; whole recording 0 wrong, raster and slots as installed.
+- Calibration: `pcal` every unit way 506, slots 6/7/8 and the long slot of their lengths; `pslot_t` 1,040 slots, 0 not of their
+  length; `pstep_t` 2,000, 0 wrong; `pmake_t` 0 wrong; `tcheck` 930 instructions 0 wrong; `kbtest` PASS; `kftest` 0 differences;
+  `ebtest` 20,000, 0 wrong; `lwtest` 842, 0 wrong.  `ktest` does not apply (as since section 43: no `q_span`).
+- Strict gate PASS; oracle images as `min/grind/oracle.md5`.
+- Playfield: `sim.py` four ways, `sqcheck` 0 wrong, `memcheck` stack and ULA only, `pftb` five runs 0 ring errors, 0 wrong pictures,
+  every field `pal 29/712 exit 158/8`.  `world/worldtb.mjs` 20,000 fields: 19,700 standard, exit 0.
+- Edge test (regenerated driver and symbols, seeds 305-307, 6,000 fields each): 0 display mismatches, 0 late fields, 0 margin or
+  gap bytes (G, g 0), border lit 0.
+- Bed (5,000 fields a run, the same seeds on the installed image set `s47-22` and on `s48-w5f`; per 100,000 frames):
+
+| run | installed: S / SL / ST; completed a field | batch 1 |
+|---|---|---|
+| main (101) | 23,071 / 4,448 / 11,881; 0.800 | 24,066 / 4,488 / 11,901; **0.813** |
+| main (102) | 24,893 / 2,839 / 10,517; 0.749 | 24,362 / 2,879 / 10,292; **0.767** |
+| hfast | 21,933 / 7,169 / 35,500; 0.417 | 22,705 / 7,372 / 35,764; **0.425** |
+| load16 | 5,101 / 788 / 13,933; 1.373 | 4,749 / 830 / 13,418; **1.395** |
+| still | 81 / 20 / 10,085; 0.723 | 81 / 40 / 9,175; **0.731** |
+| follow | 17,515 / 252 / 22,035; 0.698 | 18,406 / 252 / 22,402; 0.698 |
+| vert | 20,715 / 1,718 / 14,572; 0.764 | 22,171 / 1,738 / 14,410; **0.771** (and BG 1, lit 1: below) |
+
+  Throughput is up in every class (load16 1.373 -> 1.395); N1 0 everywhere.  The S class moves by a few per cent either way with
+  the timing (the scenario is per loop, and a faster build runs more of it in the same fields).  Two things looked at more closely:
+  - **One frame of BG and lit in `vert`** (field 3,032: 3,057 bytes, the displayed window not the ring's, `disp_bad` at field 3,033):
+    a display fault in the playfield's domain, not a sprite's.  Twenty-thousand-field vert runs on four more seeds on both builds:
+    the **installed build shows the same kind of frame** (seed 221: BG 1, lit 1, one `disp_bad` field) and batch 1 does not there;
+    batch 1 shows it on seed 203.  So it is an existing rare event that the timing moves about, not this batch's.  (Not chased
+    further: it is the playfield bank's and elkgame's, which this work does not change.)
+  - **Seed 213, vert, 20,000 fields**: S 17,226 against the installed build's 12,548 a hundred thousand; loops 0-2,000 alike, the
+    difference all in loops 2,000-2,500, which the faster build reaches earlier and spends more fields in.  Seeds 203, 221, 222,
+    223: S within 2% (23,147 / 23,122; 20,750 / 20,382; 16,246 / 15,945; 20,598 / 20,573).
+
+### 44.5 Installed
+
+`s48/install.sh w5f 1` (before-copies in `s48/install-before-1/`, `sp/SP-before-1.bin`).  The installed sources, copied over a clean
+tree and built, give the images byte for byte.
+
+| image | md5 |
+|---|---|
+| `sp/SP.bin`, `build/sp/SP.bin`, `build/min/e/SP.bin` | c54e60bfab6d4cd959fd7a94ac2ad5de |
+| `pf/PF.bin` (unchanged) | 163c324ad0f7f0a47d91679025508ca6 |
+| `build/min/e/GAME.rom` (unchanged) | ea86f1a2e91da6cecd28ae2dfeaaf150 |
+| `build/min/e/LOWIMG` | a48691c7c1737613c0ba43b828736c58 |
+| `build/sp/SPLOW.bin`, `SPLOW2.bin` | 7ec2d4b29c857e464763bf76a6f98c39, 94a949653003627aa3052df6c116895f |
+
+Still three banks (48K of sideways RAM): no fourth bank (section 46).
+
+## 45. Batch 2: the plot's calls, `lw_hold`, the colour tables counted (2026-12-05)
+
+Tree `s48/tree-w6f`: batch 1 and the following.  Bytes are not the point of this batch (the bank's code area 4 bytes smaller, the
+hot set unchanged at 3,982 bytes); cycles are, at no cost in bytes.
+
+- **`gfx_keep` before the plotter, the plotter tail-jumped** (`sp/po.6502`): `gfx_keep` reads the view the slot was worked out
+  against and writes `s_v*`, which nothing under `plot_sprite` reads, so it runs between `gfx_view` and the plotter, and
+  `plot_sprite` is entered by a JMP: its own RTS is the plot's.  `gfx_view` is in line in `sp_po` (its four exits go on to
+  `gfx_keep`); `sp_eb`, now out of the BEQ's reach, is reached by a trampoline (3 cycles on its way).  About 20 cycles a plot
+  saved, 1.6 plots a loop.
+- **`object_needs_redrawing` around `dp_new`** (from sp/dx.6502 into sp/plot.6502): no JSR, no RTS, the strip falling into it.
+- **`lw_hold`** (min/low2.6502, 22 bytes nothing called): gone; `LOW2_ORG` is &29C6 and `LW_RXI`, `LW_RYI`, `LW_EP` keep their
+  addresses (`pf/ipc.6502`).  The 22 bytes are `SPLOW`'s: 38 bytes of main memory free at &29A0-&29C5.
+- **The colour-table cache's forced overwrite** (`ct_get`: after sixteen tries a table is made anew even if a live record
+  uses it; `docs/engine-api.md` 2.7 asked whether it ever happens): counted over the whole recording with a label at the try
+  (`cg_j`) and elkx's XHITS: **`cg_n` 456, `cg_j` 456: every try reached `ct_used`, so it never happened** (456 tables made in
+  115,570 loops).  Not impossible in principle (32 records could all be sheet images in sixteen palettes), so the code stays.
+- Comments: `D_e` (gone since tree-17) and `sp/ex.6502` (s44's) in `sp/dx.6502` and `min/low2.6502`.
+
+| [M] | installed (tree-22) | batch 1 | **batch 2 (`w6f`)** |
+|---|---|---|---|
+| timing-neutral trace | | identical | **identical at all 115,570 loops** |
+| ... `free_cycles` a loop | 28,013.2 | 27,860.9 (-152.3) | **27,828.6 (-184.6)** (3,216,146,151) |
+| 8,000 loops: fields; fg + tail | 24,030; 35,203 | 23,768; 34,947 | **23,722; 34,871 (30,112 + 4,759)** |
+| whole recording: pictures | 15,619, 0 wrong | 14,597, 0 wrong | **16,852 checked, 0 wrong, 0 gap bytes** |
+| ... raster, slots | | as installed | **every locked field (313,593) `pal 29/712 exit 158/8`; slot lengths by kind as installed; 0 stores into low's code** |
+| hot set; coverage | 3,092; 88.6% | 3,982; 92.7% | 3,982; 92.7% |
+
+Gate (`s48/gate-w6f/`): `pcal` every way 506 and the slots of their lengths; `pslot_t` 1,040, 0 not of their length; `pstep_t`,
+`pmake_t`, `tcheck`, `kbtest`, `kftest`, `ebtest`, `lwtest` 0 wrong (`ktest` does not apply); strict gate PASS; oracle images as
+`min/grind/oracle.md5`; `sim.py` four ways, `sqcheck`, `memcheck`, `pftb` five runs (0 ring errors, 0 wrong pictures, every field
+`pal 29/712 exit 158/8`); edge test seeds 305-307: 0 display mismatches, 0 late fields, 0 margin or gap bytes, border lit 0;
+`worldtb` as section 44 (elkgame and the world build untouched).  Bed, the seven runs of 44.4 (5,000 fields; per 100,000 frames):
+
+| run | S / SL / ST | completed a field (installed; batch 1) |
+|---|---|---|
+| main (101) | 24,614 / 4,509 / 11,596 | **0.812** (0.800; 0.813) |
+| main (102) | 24,137 / 2,920 / 10,231 | **0.770** (0.749; 0.767) |
+| hfast | 22,441 / 7,474 / 36,556 | **0.427** (0.417; 0.425) |
+| load16 | 4,956 / 892 / 13,273 | **1.407** (1.373; 1.395) |
+| still | 81 / 40 / 9,256 | **0.733** (0.723; 0.731) |
+| follow | 18,797 / 273 / 22,624 | 0.698 (0.698; 0.698) |
+| vert | 22,130 / 1,718 / 14,753 | **0.772** (0.764; 0.771) |
+
+N1, BG and lit 0 in every run.
+
+**Installed**: `s48/install.sh w6f 2` (before-copies `s48/install-before-2/`, `sp/SP-before-2.bin`); the installed sources rebuild
+the images byte for byte.  `sp/SP.bin` e34321d671bdae985e877e79e60b2762, `pf/PF.bin` 163c324a... (unchanged), `GAME.rom`
+ea86f1a2... (unchanged), `LOWIMG` 515e2b89116462128fbfeae81085bda6, `SPLOW.bin` 0fdfcfa9b9dede381a6dfc29dbc42b5c, `SPLOW2.bin`
+228f30d32a0d1eccc5ba1c56a7789a87.
+
+## 46. What the grind leaves, and why it stops here (2026-12-05)
+
+The stop rule: stop when the remaining candidates are each worth under about 20 bytes.  What is left, priced:
+
+- **The timed code** (`sp/part.6502`, 2,126 bytes and `kp_tab`): its ways have no cycles to trade (the step, open and make ways
+  have pads of 2-8 cycles), so subroutines for its macros (`KRND` four times, 23 bytes each; `KMOVE`) would overrun the 506-cycle
+  unit; the byte-neutral shrinks (merging the longest pads' tails) are 2-3 bytes each, each needing `pcal`.  Not done.
+- **`qu_nx`** (89 bytes, the upright loop's next cell row): replacing it by the generic `qh_cell` path frees 97 bytes (89, and 8
+  of the loops' page) but costs about 12 cycles at each of 0.96 runs a loop: about +11.6 against the bytes' -10.2.  A loss, and
+  the loops' one-page rule leaves no layout that saves the extra jump.  Not done.
+- **More rare code to main memory**: the colour-table build (`ct_get`'s miss path, about 112 bytes, 0.005 a loop) and `xe_cut`
+  with `xc_nx` (about 245 bytes, about 10 cycles a loop, which main memory would double) would each pay: 112 bytes for about +5
+  cycles, 245 for about +10.  But main memory has no room left for them: 38 bytes free at the end of `SPLOW` (&29A0-&29C5, since
+  `lw_hold` went), 15 after `SPLOW2` (&0509-&0517), 15 before `SPLOW` (cold free).  Pieces under 20 bytes would fit; none of
+  those is worth a trampoline.  Not done.
+- **Tables**: `sp_hx` (125 bytes, a sprite's first hot image) and the sheet's addresses `sp_sl`/`sp_sh` (250) can be replaced
+  by searches or sums, at 20-90 cycles a loop for 100-125 bytes (10-13 cycles' worth): losses.  The sheet in sprite order with
+  a pair table would save about 100 bytes for about 1.5 cycles, but the sheet's order is what keeps the two-read head's next
+  column empty (`mksp.py`); in sprite order it needs padding of about the same size.  Not done.
+- **Records** (`R_*`, 416 bytes): each field is needed per record; `R_k` and `R_ct` (the sheet's) need nine bits together.
+- **The fourth bank** (section 37): nothing of the sprite bank's code can run there (all of it reads or writes the bank's
+  variables), so it could hold only data reached through a copy.  The sheet (2,667 bytes, and `sp_sl`/`sp_sh`) is the only
+  candidate: about 2,900 bytes to the hot set (about -290 cycles a loop at the measured rate) against a copy of each sheet image
+  through main memory (which has no 160-byte buffer free) in the tail, about 2,000-3,000 cycles at 0.05-0.1 sheet images a loop
+  (+100 to +300), and the sheet loop reading main memory.  At best a wash, with a new buffer and a fourth bank's loader, harness
+  and thunk changes.  **Not used: the product is still three banks, 48K of sideways RAM.**
+
+## 47. Sound effects: an Electron driver for Exile's sounds (2026-12-05)
+
+The user's request: "go get the missing features from the game ... audio".  This section is the game's ordinary sound
+effects (the sampled sounds of the enhanced version and the water's display are another agent's: `build/min/stage/au/`,
+`wa/`).  Work area `build/min/stage/sfx/` (`tree-w` the working sources, `bld.sh`, `tn.sh`, `full.sh`, `gate.sh`, `install.sh`,
+`COORD.md`; `tools/`: the models, captures and measures).  Nothing committed.
+
+### 47.1 What the BBC does, and what the Electron has
+
+- **Exile's sound engine** (the original's interrupt, `min/exile.6502` 4573-4772, `IF MIN=0`): four SN76489 channels, 0 the
+  noise and 1-3 tones.  `play_sound` / `play_sound2` (the noise channel's) take four bytes after the JSR: two envelopes
+  (amplitude and pitch), each a table index into `sound_data_big_lookup_table`, a start value and a count.  Once a field the
+  interrupt steps both envelopes of every channel (`process_sound`), maps the pitch byte to the SN's 10-bit divider N
+  (125,000 / N Hz) by a four-piece map, and sets each channel's volume to its amplitude less 16 x its distance from the screen's
+  centre in squares.  A channel is picked by `play_sound`: a free one, else one already playing the same sound, else one
+  playing something no nearer.  40 distinct sounds at 49 call sites (`build/min/stage/sfx/effects.json`, names in `names.json`);
+  three are noise (white, shift rates 7,812 / 3,906 / 1,953 Hz): the waterfall and wind, explosions, a pistol bullet's hit.
+- **The Electron**: one square wave, `&FE06` the divider S (31,250 / (S + 1) Hz: the flip-flop toggles every (S + 1) x 16 us,
+  the user's measurements, `~/electron-audio`), on while `&FE07` bits 1-2 are 01.  No volume, no noise.  The engine writes
+  `&FE07` several times a line (the window's modes), with bits 1-2 clear: sound was off.
+
+### 47.2 The design
+
+- **The game is not changed.**  `play_sound` already writes the original's tables (it was kept for its traced zero page); the
+  tables are the request queue.  What the original's interrupt did with them is done by `min/snd.6502`, once a field:
+  `snd_proc` is `process_sound` instruction for instruction, the tick's loop is the original's (with its carries: the volume's
+  borrow), and only the chip writes are replaced, by a choice and one divider.
+- **The choice**: the loudest channel by the original's level (amplitude less distance, AND `volume`), tones from &60 (6 steps
+  of 15, -18 dB), the noise from &10 with &40 added (a noise is not hidden by a tone of its level).  Ties to the higher channel.
+- **Tone**: S + 1 = N / 4, rounded: the BBC's pitch (a few cents; up to ~70 cents at the top, where S is small).
+- **Noise**: two random dividers a field (an 8-bit LFSR), in the band of the SN's noise rate (S 3-63, 7-127, 15-255: about
+  500-7,800, 250-3,900, 120-1,950 Hz), the first at the tick, the second after the tail (`snd_w2`, from `lw_dr`).
+- **Silence**: S = 0 (31.25 kHz, above hearing).  `&FE06` is written only when S changes.
+- **Volume**: none (the user's repo shows levels need a 128-cycle frame of their own, which the frame has no room for).  A sound
+  plays at full level while it is at or above the threshold: quiet tails are cut, crescendos start late.  Tried and dropped:
+  the noise's loudness as its density (fields silent with a chance that falls with the level, the Electron original's trick):
+  at two values a field it measured worse (47.5).
+- **Where it runs**: `snd_tick` from the stub just after the engine's frame returns (line 158, I set, every field, nested or
+  not), so the envelopes step at a fixed point in the field as the BBC's did; `snd_w2` at `lw_dr`.  Not in the frame's slots
+  (they are exact and the sprite bank, which owns them, is full) and not in the tail with interrupts on (the tick's time would
+  move about, and a display end could nest into it).
+- **Where it lives**: main memory that nothing uses once the game is loaded, since every bank is full (the game bank 5 bytes
+  free, the sprite bank 7, the playfield bank 15) and so is `low`/cold: `snd_tick` and `snd_w2` in page 2 (&0236-&02F0: the
+  OS's workspace; the MOS's interrupt entry touches only &FC), `snd_proc`, `snd_nr`, `snd_out` at the stack page's foot
+  (&0100-&0176: the whole recording's deepest stack is &01D8, elkx `spmin`: 97 bytes clear; ASSERTed in `min/snd.6502`), the
+  driver's bytes in zero page &E0-&E7 and &E9-&F0 (the game uses &00-&DF and `strip_axis`, &E8: found by a store watch,
+  47.4).  They travel at LOWIMG's tail (`SND.bin`, `SND1.bin`, after the zero page) and `ld_go` copies them down and sets the
+  zero page; every harness that starts the game through `ld_go` (elkrun, the TN run, kbtest, plib, the edge test, the bed)
+  gets them unchanged.  1 MHz code, interrupt time only.
+- **The engine**: `SNDBIT=1` (elkgame `tools/gen.py`, `Makefile`; `pf/build.sh` passes it): every mode value the engine
+  writes carries bits 1-2 = 01, so the ULA's sound stays on; the playfield bank's boot `&FE07` write likewise (&22).  The
+  exact-time code is byte for byte as long as before (only immediates change): `pcal`, `pslot_t` and the whole-recording slot
+  lengths are as installed.
+- **Suspend/resume** for the sample player: `docs/engine-api.md` 2.10.
+
+**The mapping, sound by sound** (alone, at distance 0: the engine's model, `sfx/tools/maptable.py`; "sounding" counts fields; a
+tone's Electron pitch is the BBC's within the divider's rounding; at a distance d squares every level is d steps lower, so a
+tone is heard to about 9 squares and the noise to about 14):
+
+| # | effect | call | BBC: channel, envelope | BBC: sounding (fields, level > 0) | BBC: pitch (Hz) | Electron: rendering | Electron: sounding (fields) | Electron: divider S (Hz) |
+|---|---|---|---|---|---|---|---|---|
+| 0 | middle beep (weapon energy readout) | play_sound | tone (3), peak level 13 | 23 | 452-452 | tone, on while level >= 6 | 8 | 68-68 (452-452) |
+| 1 | high beep | play_sound | tone (3), peak level 7 | 6 | 2717-2777 | tone, on while level >= 6 | 2 | 10-11 (2604-2840) |
+| 2 | low beep (plasma gun) | play_sound | tone (3), peak level 14 | 13 | 123-197 | tone, on while level >= 6 | 6 | 157-253 (123-197) |
+| 3 | squeal | play_sound | tone (3), peak level 15 | 52 | 631-3205 | tone, on while level >= 6 | 22 | 9-21 (1420-3125) |
+| 4 | teleporting (player) | play_sound | tone (3), peak level 14 | 44 | 2272-2659 | tone, on while level >= 6 | 19 | 11-13 (2232-2604) |
+| 5 | scream 1 (hurt) | play_sound | tone (3), peak level 15 | 52 | 188-718 | tone, on while level >= 6 | 22 | 43-76 (405-710) |
+| 6 | scream 2 (hurt) | play_sound | tone (3), peak level 15 | 52 | 175-771 | tone, on while level >= 6 | 22 | 40-82 (376-762) |
+| 7 | waterfall / wind (noise) | play_sound2 | noise (0), peak level 12 | 187 | white noise, shift 1953 | noise: 2 random S a field in 15-255 | 187 | 122-1953 |
+| 8 | object forced off-screen | play_sound | tone (3), peak level 15 | 15 | 127-127 | tone, on while level >= 6 | 10 | 245-245 (127-127) |
+| 9 | view scroll / switch press | play_sound | tone (3), peak level 15 | 25 | 1453-1488 | tone, on while level >= 6 | 11 | 20-21 (1420-1488) |
+| 10 | whistle note 1 | play_sound | tone (3), peak level 15 | 13 | 2083-3787 | tone, on while level >= 6 | 10 | 7-12 (2403-3906) |
+| 11 | whistle note 2 | play_sound | tone (3), peak level 15 | 13 | 1041-2314 | tone, on while level >= 6 | 10 | 13-25 (1201-2232) |
+| 12 | icer fire | play_sound | tone (3), peak level 15 | 25 | 123-1315 | tone, on while level >= 6 | 12 | 23-157 (197-1302) |
+| 13 | pistol fire | play_sound | tone (3), peak level 15 | 26 | 140-2659 | tone, on while level >= 6 | 12 | 11-84 (367-2604) |
+| 14 | door lock toggled | play_sound | tone (3), peak level 14 | 79 | 919-1488 | tone, on while level >= 6 | 54 | 20-33 (919-1488) |
+| 15 | object retrieved from pocket | play_sound | tone (3), peak level 7 | 6 | 1329-1344 | tone, on while level >= 6 | 2 | 22-23 (1302-1358) |
+| 16 | mushroom daze | play_sound | tone (3), peak level 14 | 44 | 128-3787 | tone, on while level >= 6 | 19 | 18-239 (130-1644) |
+| 17 | squealing explosion / bird | play_sound | tone (3), peak level 15 | 26 | 2659-3289 | tone, on while level >= 6 | 17 | 9-11 (2604-3125) |
+| 18 | explosion (noise) | play_sound2 | noise (0), peak level 15 | 39 | white noise, shift 7812/3906/1953 | noise: 2 random S a field in 3-63, 7-127, 15-255 | 39 | 488-7812, 244-3906, 122-1953 |
+| 19 | fluffy | play_sound | tone (3), peak level 7 | 56 | 127-2659 | tone, on while level >= 6 | 16 | 11-245 (127-2604) |
+| 20 | grenade claxon | play_sound | tone (3), peak level 15 | 26 | 573-1059 | tone, on while level >= 6 | 17 | 36-52 (589-844) |
+| 21 | remote control device | play_sound | tone (3), peak level 15 | 26 | 1582-2118 | tone, on while level >= 6 | 17 | 14-19 (1562-2083) |
+| 22 | energy capsule flash | play_sound | tone (3), peak level 11 | 19 | 1315-2659 | tone, on while level >= 6 | 2 | 15-19 (1562-1953) |
+| 23 | destinator thruster | play_sound | tone (3), peak level 15 | 62 | 248-446 | tone, on while level >= 6 | 39 | 69-125 (248-446) |
+| 24 | destinator flash | play_sound | tone (3), peak level 15 | 51 | 140-140 | tone, on while level >= 6 | 21 | 221-221 (140-140) |
+| 25 | hover ball hit | play_sound | tone (3), peak level 15 | 51 | 123-123 | tone, on while level >= 6 | 21 | 253-253 (123-123) |
+| 26 | teleport | play_sound | tone (3), peak level 12 | 150 | 1582-3205 | tone, on while level >= 6 | 110 | 9-17 (1736-3125) |
+| 27 | pistol bullet hit (noise) | play_sound2 | noise (0), peak level 15 | 39 | white noise, shift 7812 | noise: 2 random S a field in 3-63 | 39 | 488-7812 |
+| 28 | unfed imp | play_sound | tone (3), peak level 13 | 38 | 856-1712 | tone, on while level >= 6 | 32 | 17-24 (1250-1736) |
+| 29 | hovering robot | play_sound | tone (3), peak level 14 | 44 | 1760-1984 | tone, on while level >= 6 | 19 | 15-17 (1736-1953) |
+| 30 | clawed robot | play_sound | tone (3), peak level 15 | 40 | 791-1179 | tone, on while level >= 6 | 12 | 26-37 (822-1157) |
+| 31 | chatter's song | play_sound | tone (3), peak level 13 | 43 | 563-563 | tone, on while level >= 6 | 18 | 55-55 (558-558) |
+| 32 | switch effect | play_sound | tone (3), peak level 11 | 36 | 123-146 | tone, on while level >= 6 | 26 | 213-253 (123-146) |
+| 33 | nothing to pick up | play_sound | tone (3), peak level 13 | 23 | 563-563 | tone, on while level >= 6 | 8 | 55-55 (558-558) |
+| 34 | object collected | play_sound | tone (3), peak level 14 | 108 | 563-631 | tone, on while level >= 6 | 68 | 49-55 (558-625) |
+| 35 | nest creature | play_sound | tone (3), peak level 14 | 43 | 197-233 | tone, on while level >= 6 | 19 | 133-157 (197-233) |
+| 36 | switch effect 2 | play_sound | tone (3), peak level 11 | 36 | 140-171 | tone, on while level >= 6 | 26 | 181-221 (140-171) |
+| 37 | supporting (attraction) | play_sound | tone (3), peak level 15 | 26 | 131-3205 | tone, on while level >= 6 | 17 | 9-237 (131-3125) |
+| 38 | worm 1 | play_sound | tone (3), peak level 14 | 44 | 771-1543 | tone, on while level >= 6 | 19 | 20-28 (1077-1488) |
+| 39 | worm 2 | play_sound | tone (3), peak level 14 | 44 | 833-1623 | tone, on while level >= 6 | 19 | 19-26 (1157-1562) |
+
+### 47.3 Measured
+
+| [M] | installed (s48 batch 2) | **sfx (`tree-s8`)** |
+|---|---|---|
+| timing-neutral trace, whole recording | | **identical at all 115,570 loops** |
+| ... `free_cycles` | 3,216,146,151 (27,828.6 a loop) | **3,216,149,707 (27,828.6: +0.03)** |
+| whole recording, real time: pictures | 16,852 checked, 0 wrong (s48) | **16,822 checked, 0 wrong, 0 gap bytes** |
+| ... raster, slots, stores into low | every locked field `pal 29/712 exit 158/8` | **every locked field `pal 29/712 exit 158/8`; lock h 168-360; slot lengths as installed; 0 stores** |
+| ... fields (the same elkx and elkrun on both builds) | 315,184 | **312,405** |
+| interrupt time a field (elkx lspan, 8,000 loops) | | `snd_tick` 392 mean (about 300 idle), 1,950 most; `snd_w2` 38 |
+| main memory used | | page 2 187 bytes, page 1 119, zero page 16, low2 6, loader 54; LOWIMG 306 longer |
+| the banks | | unchanged but the playfield bank's mode immediates |
+
+The foreground's cost is what `play_sound`'s path now costs: with the envelopes run down it finds free channels (on the
+oracle's path every channel stayed busy, so every call searched by distance).  The real time's cost is the interrupt's, about
+430 cycles a field (1.1% of a field).  Real-time field counts over parts of the recording move by more than that either way
+(the two builds' games diverge from loop 4,456: plan section 12), so the per-field figure is the measure.
+
+An earlier cut (s7) also wrote the second divider at `lw_ep`, with an SEI around it: the whole recording had three fields
+locked 2 us late (`lock 0/576`, `0/608`: a display end that waited on it, at the end of the tail's drawing, which runs with
+interrupts on).  s8 writes it at `lw_dr` (I set, before the drawing): its whole-recording raster is as installed.
+
+### 47.4 The gate (`sfx/gate-s8/`, `gate-s8.out`, `tn-s8/`, `full-s8/`)
+
+- **Timing-neutral**, the whole recording: the trace **identical to s43's `tn-i` at all 115,570 loops**; `free_cycles`
+  3,216,149,707 against 3,216,146,151: **+3,556 cycles, +0.03 a loop** (`play_sound`'s path).  (s7, with the write at `lw_ep`:
+  +13.7 a loop, its I-clear cycles counted as foreground.)
+- **The whole recording in real time** (`full-s8`): 16,822 pictures checked, **0 wrong**, 0 gap bytes; 841 displayed checks, 0
+  wrong; 0 stores into low's code; **every locked field `pal 29/712 exit 158/8`**, the lock read at h 168-360 as installed; slot
+  lengths by kind as installed (long 6,815-6,823, 1,171, 1,273, 1,235; 316/444); the deepest stack &01D8; 312,405 fields (the
+  installed build on the same tools: 315,184).
+- **Zero page**: two 30,000-loop runs with a store watch on &E0-&E7 and &E9-&FB from all code at &0400 and up: no store (the
+  game's `strip_axis`, &E8, is the only other user; s4-s6 had the noise bands at &E8, and the game overwrote them).
+- **Calibration**: `pcal` every unit way 506, slots 6/7/8 and the long slot of their lengths; `pslot_t` 1,040 slots, 0 not of
+  their length; `pstep_t` 2,000, 0 wrong; `pmake_t` 0 wrong; `tcheck` 930 instructions 0 wrong; `kbtest` PASS; `kftest` 0
+  differences; `ebtest` 20,000, 0 wrong; `lwtest` 842, 0 wrong (`ktest` does not apply, as since section 43).
+- **Strict gate PASS** (its frozen layout has no driver: `mkgame.py` appends none); oracle images as `min/grind/oracle.md5`.
+- **Playfield**: `sim.py` four ways; `sqcheck` 65,536, 0 wrong; `memcheck` stack and ULA only; `pftb` five runs, 0 ring errors, 0
+  wrong pictures, every field `pal 29/712 exit 158/8`.
+- **Edge test** (regenerated driver, seeds 305-307, 6,000 fields each): 0 display mismatches, 0 late fields, G and g 0, border lit 0.
+- **`world/worldtb.mjs`** (rebuilt with the installed elkgame: the world image byte for byte as before, `3ddf5747...`): 20,000
+  fields, 3,981 pictures 0 wrong, 19,700 of 19,700 standard, exit 0.
+- **Bed** (5,000 fields a run, the seven of 44.4; image sets `s48-w6f` and `sfx-s8`, the bed's variant `tree-s8b` refitted to
+  HOTBYTES 3,951; per 100,000 frames):
+
+| run | installed: S / SL / ST; completed a field | sfx |
+|---|---|---|
+| main (101) | 24,614 / 4,509 / 11,596; 0.812 | 22,893 / 4,306 / 11,680; **0.794** |
+| main (102) | 24,137 / 2,920 / 10,231; 0.770 | 25,240 / 2,900 / 10,619; **0.746** |
+| hfast | 22,441 / 7,474 / 36,556; 0.427 | 24,634 / 6,885 / 36,231; **0.410** |
+| load16 | 4,956 / 892 / 13,273; 1.407 | 4,831 / 850 / 14,120; **1.369** |
+| still | 81 / 40 / 9,256; 0.733 | 81 / 40 / 9,277; **0.714** |
+| follow | 18,797 / 273 / 22,624; 0.698 | 17,144 / 252 / 22,045; **0.683** |
+| vert | 22,130 / 1,718 / 14,753; 0.772 | 20,958 / 1,718 / 14,572; **0.762** |
+
+  N1, BG and lit 0 in every run.  Throughput is 1.3-4.0% lower: the driver's ~430 cycles a field come out of the tail, ahead
+  of the drawing (3.4% of a 12,500-cycle tail).  The S class moves either way as before (the scenario runs by loops).
+
+### 47.5 Listening, and the Electron original
+
+WAVs in `build/min/stage/sfx/out/`: `effects/fxNN-*.wav` (each effect alone, ours), `stretch/` (a real-time stretch, loops
+1,496-2,458 of the recording, 296 `play_sound` calls: `ours-stretch.wav` 74.9 s; `bbc-stretch.wav` the same loops on the BBC,
+40 s, beebjit; `elk-orig-stretch.wav` 90 s of the Electron original's demo version walking out of the ship), `compare/`
+(per effect the BBC's, the Electron original's and ours, `fxNN-triple.wav`, `metrics.json`, `summary.md`).
+
+How the WAVs were made:
+- **elkx**: a private build (`sfx/elkx/mkelkx-snd.sh`) with `sndlog` (every `&FE06` write and `&FE07` sound-bit change with
+  its raster time), `wav` (Clock Signal's speaker), media (a tape or disc image), `romw`/`ramw`, `spmin`.  The WAVs are the
+  `sndlog` played through the ULA model (`tools/render_ula.py`).  Clock Signal's own sound generator gets the period wrong
+  (S x 16 us instead of (S + 1) x 16 us) and resets its counter on a mode change; corrected in the private build
+  (`SoundGeneratorFix.cpp`), but its speaker path also gave 2.2 times too many samples in a bare test program, so it is not used.
+- **beebjit**: a private build (`sfx/bj`, `mk.sh`) whose headless sound driver writes the SN76489's rendered output to a WAV
+  (`BJ_WAV`), fast mode included.  The BBC reference is the oracle build with the original's sound engine switched back on
+  (`sfx/tree-bbc`: the two NOSOUND lines out), driven by the recording's keys (`tools/bbcrun.mjs`) or with effects written into
+  its tables (`tools/fxbbc.mjs`, cut by `tools/fxcut.py`: 20 onsets fitted, residuals under half a field).
+- **Each effect alone** (`tools/fxcap.py`, `tools/fxbbc.mjs`): the game left standing, its `play_sound` made inert (its
+  distance test always "too far"), the effect's envelopes written into the tables as `play_sound` would for distance 0.
+
+**The Electron original** (Superior Software, 1988; the TOSEC UEF from the Internet Archive, `disc/elk-orig/Exile_Elk.uef`; its
+copy protection answered wrongly once, so it runs as its demo version): disassembled from the running game (its sound routine
+at &135D-&1475, `play_sound` at &14E5).  It keeps the BBC's engine and table, makes all four channels alike (a noise flag each)
+and writes them with interrupts off; it picks the loudest by amplitude less distance (noise +&50, threshold &64); a tone's
+divider is (N AND &FF) / 2, which drops N's top bits (every tone an octave or more off; those under 488 Hz wrap to wrong
+notes); its noise is a random divider re-made from eleven places in the game's code (about 22 writes a field), silent at random
+by its loudness.  Measured against the BBC (spectral distance, 40 bands, 20 ms frames; pitch error where both sound):
+
+Mean spectral distance 8.6 dB (Electron original) against 5.3 dB (ours); ours closer in 38 of 40.  Tones' median pitch error 1275 cents against 16.  Ours is behind on two of the three noises (the waterfall 9.8 against 6.4 dB, the bullet's hit 11.0 against 9.8), ahead on the explosion (10.9 against 15.4).  Full table, per effect with the span and envelope correlation and why: `out/compare/summary.md`.
+
+| # | effect | Electron original: spec dB / pitch cents | ours | closer |
+|---|---|---|---|---|
+| 0 | middle beep (weapon energy readout) | 6.1 / 3205 | 5.0 / 0 | ours |
+| 1 | high beep | 7.7 / 1292 | 5.8 / 58 | ours |
+| 2 | low beep (plasma gun) | 9.1 / 2249 | 6.9 / 0 | ours |
+| 3 | squeal | 4.9 / 1238 | 2.6 / 51 | ours |
+| 4 | teleporting (player) | 5.9 / 1150 | 2.5 / 34 | ours |
+| 5 | scream 1 (hurt) | 8.0 / 1257 | 4.7 / 57 | ours |
+| 6 | scream 2 (hurt) | 7.5 / 1253 | 4.1 / 54 | ours |
+| 7 | waterfall / wind (noise) | 6.4 / - | 9.8 / - | Electron original |
+| 8 | object forced off-screen | 10.7 / 1516 | 6.4 / 316 | ours |
+| 9 | view scroll / switch press | 6.1 / 1257 | 2.9 / 28 | ours |
+| 10 | whistle note 1 | 7.8 / 1684 | 4.2 / 74 | ours |
+| 11 | whistle note 2 | 10.5 / 1563 | 6.0 / 75 | ours |
+| 12 | icer fire | 8.5 / 1832 | 6.8 / 0 | ours |
+| 13 | pistol fire | 8.5 / 2415 | 6.5 / 16 | ours |
+| 14 | door lock toggled | 11.1 / 1200 | 5.1 / 0 | ours |
+| 15 | object retrieved from pocket | 9.1 / 1231 | 6.2 / 30 | ours |
+| 16 | mushroom daze | 8.5 / 1573 | 6.0 / 0 | ours |
+| 17 | squealing explosion / bird | 6.5 / 1233 | 2.3 / 89 | ours |
+| 18 | explosion (noise) | 15.4 / - | 10.9 / - | ours |
+| 19 | fluffy | 14.8 / 1516 | 12.7 / 16 | ours |
+| 20 | grenade claxon | 10.4 / 1081 | 4.7 / 0 | ours |
+| 21 | remote control device | 10.1 / 1239 | 4.3 / 26 | ours |
+| 22 | energy capsule flash | 5.6 / 1252 | 4.6 / 33 | ours |
+| 23 | destinator thruster | 8.0 / 1833 | 6.1 / 0 | ours |
+| 24 | destinator flash | 9.4 / 2249 | 5.7 / 0 | ours |
+| 25 | hover ball hit | 9.2 / 1365 | 5.4 / 0 | ours |
+| 26 | teleport | 7.5 / 1250 | 1.8 / 35 | ours |
+| 27 | pistol bullet hit (noise) | 9.8 / - | 11.0 / - | Electron original |
+| 28 | unfed imp | 11.5 / 1251 | 4.8 / 28 | ours |
+| 29 | hovering robot | 6.2 / 1157 | 2.4 / 23 | ours |
+| 30 | clawed robot | 5.0 / 1431 | 3.0 / 0 | ours |
+| 31 | chatter's song | 10.1 / 1200 | 3.8 / 0 | ours |
+| 32 | switch effect | 9.8 / 2624 | 4.8 / 0 | ours |
+| 33 | nothing to pick up | 5.9 / 1275 | 4.2 / 0 | ours |
+| 34 | object collected | 9.8 / 1235 | 5.2 / 0 | ours |
+| 35 | nest creature | 8.6 / 2111 | 5.7 / 0 | ours |
+| 36 | switch effect 2 | 10.4 / 933 | 5.2 / 0 | ours |
+| 37 | supporting (attraction) | 9.2 / 1200 | 5.9 / 46 | ours |
+| 38 | worm 1 | 7.2 / 1371 | 3.2 / 27 | ours |
+| 39 | worm 2 | 7.1 / 1354 | 3.0 / 0 | ours |
+
+Borrowed: the noise's priority bonus, the threshold, more than one noise value a field (two: its twenty come from calls in the
+game's code, which would cost foreground cycles and game-bank bytes).  Not borrowed: loudness as density (measured worse at two
+values a field), the SEI in `play_sound` (it would move the timing-neutral run's fields).
+
+### 47.6 Installed
+
+`sfx/install.sh s8` (before-copies in `sfx/install-before/`, `pf/PF-before-sfx.bin`; it refuses if the installed images differ from
+`sfx/installed-base.md5` or if elkgame's `gen.py`/`Makefile` changed since sfx copied them).  The installed sources, built afresh
+with the installed elkgame, give the images byte for byte (`sfx/inst-rebuild.txt`).
+
+| image | md5 |
+|---|---|
+| `sp/SP.bin` (unchanged) | e34321d671bdae985e877e79e60b2762 |
+| `pf/PF.bin`, `build/pf/PF.bin` | 04e564e9ea89ff0698659f00f91ef9b3 |
+| `build/min/e/GAME.rom` (unchanged) | ea86f1a2e91da6cecd28ae2dfeaaf150 |
+| `build/min/e/LOWIMG` | 968f52eb77590fab1b3b79ca7bb206e4 |
+| `build/min/e/PF.bin` | 86217a02303ecde25d8c1c4eae3c503c |
+| `build/min/e/LOADER.bin` | b1ae7a6bf2d795f26e72eac93f1565cb |
+| `build/sp/SPLOW.bin`, `SPLOW2.bin` (unchanged) | 0fdfcfa9..., 228f30d3... |
+
+Sources: `min/snd.6502` (new), `min/low2.6502`, `min/layout.6502`, `min/loader.6502`, `min/mkgame.py`, `pf/build.sh`, `pf/pf.6502`;
+elkgame `tools/gen.py`, `Makefile` (uncommitted, like `src/raster.s`).  `min/exile.6502` is not changed.  For the water and sample
+agents: `sfx/COORD.md` (the shared files).
+
+## 48. The water: a palette split at the waterline in the window's raster code, and a fourth bank (2026-12-05)
+
+The user's request: "go get the missing features from the game.  Water level (find room in the per scan line code) ...".
+Work area `build/min/stage/wa/` (`tree-m` the working sources, `tree-g5` the installed build, `elk` the engine's copy,
+`bld.sh`, `tn.sh`, `full.sh`, `gate.sh`, `install.sh`; `tools/elkrun.mjs` with the water check; `harness-w/` the demo's
+harness).  Nothing committed.
+
+### 48.1 What the original does, and what the port had
+
+The BBC's interrupt splits the palette at the waterline (O:3913-3951): logical colour 0 (black) becomes blue on every line
+under the water, and the surface line itself shows cyan (a line of colour 0 → cyan: its green and blue).  Where the line is
+comes from the window's first world line and `water_level` (`get_water_level_for_x`: the level of the window's x range, or
+the endgame's range 1 if that is higher), as D = level - (8 × line + 1), unsigned: 8 levels a screen line.  The port showed no
+water at all; the levels reached only the particles (`pq_tick`, every eighth loop).
+
+### 48.2 The design
+
+- **The engine (elkgame `tools/gen.py`, option `WATER=1`, `WPAGE`):**
+  - Y holds `hrow` all window long (`backP: ldy hrow`, `src/raster.s`; the A0/B6 blocks add `tay` after their hrow add; the
+    high byte of the ring's address is looked up by X, `ldx v : lda WRAPHI,x`).  Every line's tail loads X (`ldx vav`), not A,
+    and stores it to `&FE07`: as before, but one per field can be patched.
+  - **The patched tail** is the one whose iteration first touches the waterline's window line n (iteration 29 + n; its
+    block's tail is (idx - 2 + n) mod 16, idx = 8 × the row's parity + (wy & 7) + 1).  It becomes `ldx STEP,y` and either
+    `stx &FE08` (u ≥ 2: the lead-in's blip is a no-op, so the blip's store can be the blue) or stays `stx &FE07` (u < 2: the
+    blip is MODE 5; the step table gives M5 above and M5+1, an otherwise identical mode value with bit 0 set, at and below).
+  - **The step tables** in `WPAGE` (&BD00-&BEFF, 512 bytes in the playfield bank): STEP is placed (its operand `WPAGE + c - Y`)
+    so that the Y this tail sees on the waterline's line reads the step at c, and on every other line it runs (each sixteen
+    lines, with another row's Y) a value that leaves the palette as it should be there: unchanged above, blue below.
+  - **The window's variants** (`wvariant(u)`): u ≥ 2 writes `&FE09` from `T9X[X]` (cyan on the surface line, the palette's own
+    green elsewhere); u < 2 branches on X = M5+1 (blue, and cyan for u = 0).  Same lengths as the plain variants; the
+    corrections `CAL_W{u}`/`CAL_WN{u}`/`CAL_L{u}` (`src/cal.inc`) were found by measurement (exit 158/8 in every field over
+    pftb's walk of every lead-in).  The palette line's own variants moved into holes of the line blocks (`VSP_SLOT`) and the
+    segment kept its 269 bytes: nothing after it moved.
+  - Without `WATER` every engine build is byte for byte as before (pf, world, the mode 1/2 demos: checked).
+- **The playfield bank (`pf/water.6502`)**, at fixed lengths (no branch but balanced ones):
+  - `pf_water` (300 cycles, in the slot below the window after `pf_slot`: `pf_slw`): the window's range from `pf_x`, the level
+    (fresh, or the last field's if the game is half-way through writing a pair: `WL_SEQ` odd), D and n with the original's
+    unsigned borrow, the class (0 the whole window under water, 1 the surface on line 0, 2 on lines 1-127, 3 below), the tail
+    and the Y it will see;
+  - `pf_haw` (48 cycles, at the start of slot 6): the tails' kind (u < 2 or not, from `wx & 7` and the lead-in schedule) and
+    the palette line's two values (line 0's blue/cyan);
+  - `pf_hcw` (156 cycles, at the start of slot 8): the step table chosen, the last field's patched tail put back, this
+    field's patched (page-patched `STA page*256+k,X` stores).
+  - The levels: the game keeps a copy of its four ranges' levels in main memory (`WL_L` &2F08, `WL_H` &2F0C, `WL_SEQ` &2F10:
+    `wl_pubh` in `min/exile.6502`, ~8 cycles when a high byte changes, 4 a loop otherwise); the loader publishes them first.
+    The particles now get the level from `pf_water` (`PQ_WL`, `PQ_WSEL` 0) every field, and `pq_tick` is only `INC PQ_LOOP`.
+- **Room: the fourth bank.**  The playfield bank had 10 bytes free; the water needs about 1,500 bytes of code and tables
+  and the 512-byte step page.  The map lookup (`pfmap`, 2,662 bytes: square type and orientation by x, y) moved to a fourth
+  bank, `AUX` (bank 7 by the loader's choice), entered through a 21-byte thunk `TH_MAP` (&BF20, in both the playfield bank and
+  AUX: page AUX, `JSR AUX_MAP`, page back, `JMP pf_plot`).  `pf_sq` is still 9 bytes (`JMP TH_MAP`), so nothing timed moved;
+  the lookup is about 12 cycles a call dearer (sqcheck: mean 474 against 486 before a cheaper thunk; the slots' units absorb it).
+  AUX holds 2,662 bytes of map and the thunk: about 13.5K free, enough for the samples (section 49).
+
+### 48.3 Cost
+
+| where | cycles a field | from |
+|---|---|---|
+| the slot below the window | 300 | the step's leftover units (`PF_U_COL` 28 → 6, `PF_U_V` 22 → 0, `PF_U_LKC`/`LKV` 8 → 5) and the idle burn (`PF_BURN_IDLE` − 150 µs): the sprite bank's executor time |
+| slot 6 | 48 | the sprite bank's pad (`KP_S6` 100 → 52) |
+| slot 8 | 156 | the sprite bank's pad (`KP_S8` 164 → 8) |
+| foreground | about −8 a loop | `pq_tick`'s waterline gone, `wl_pubh` added: the TN run's free cycles +7.6 a loop |
+
+So the water takes 504 cycles a field of interrupt time, all of it out of burns and pads; none of the raster timing moved.
+In foreground terms only the long slot's 300 can cost anything (the leftover there is the sprite executor's: deferred
+drawing that the foreground otherwise waits for at `gfx_sync`); the two pads were burnt.  Measured:
+
+- **8,000 loops in real time** (the convention of section 32): installed 24,684 fields, this build 24,711: **+27 fields
+  (+0.11 %), about 44 foreground-equivalent cycles a field** on average.
+- **The timing-neutral run**: free cycles 3,216,149,707 (sfx's s8) → 3,216,946,345: +6.9 cycles a loop for the foreground.
+- **The bed** (seven 5,000-field runs, against sfx's s8): throughput 0.794/0.794, 0.746/0.744, 0.411/0.411, 1.369/1.363,
+  0.714/0.714, 0.683/0.682, 0.762/0.761 requests a field: the same within 0.4 %.
+- **pftb's foreground count** (the demo, which gives its burns to nobody): 401.6 → 396.7, 604.3 → 600.3, 248.3 → 243.2,
+  232.6 → 226.1 a field (4-6 counts: the map lookup's thunk in the steps).
+- Bytes: playfield bank 10 → 1,135 free (+ the 512-byte step page); game bank 5 → 72 free (`pq_tick`'s waterline gone);
+  AUX 2,683 used, 13,498 free; the engine's segments as long as before.
+
+### 48.4 Checks
+
+All on `tree-g5`, the installed build (`wa/gate-g5.out`, `wa/full-g5/`, `wa/tn-g5/`, `wa/waterat-g5.log`, `w1/bed/logs/wa-g5-*`):
+
+| check | result |
+|---|---|
+| timing-neutral whole recording (`min/h/tracecmp.mjs` against s43's) | **IDENTICAL at all 115,570 loops** |
+| real-time whole recording | 15,480 pictures checked, **0 wrong**; 337,826 locked fields, **all pal 29/712 exit 158/8**; slot lengths as installed; 0 stores into code; displayed 774 checked, 0 wrong; water on screen in 0 pictures (it never is in this playthrough) |
+| forced water (`WATERAT="200 300 64" WATEREVERY=1`, 8,000 loops: from loop 200, every 300 loops, the water put 64 lines below the window's top) | **1,394 pictures with water, each checked (every line's background colour and the margins): 0 wrong**; 1,438 map pictures 0 wrong; every locked field 158/8 |
+| pftb (the demo with fake levels, 9 × 20,000 fields: walks, every move kind, both lead-in schedules, FPGA) | 0 ring errors, 0 wrong pictures (every pixel's colour from the previous field's levels, water on screen in 1,536-3,698 pictures a run), every field 158/8 |
+| espan (the slots, JSR to return) | 1,171 / 1,273 / 1,235 as before; the long slot as before |
+| pslot (1,040 slots), pstep, pmake, kbtest, kftest, ebtest, lwtest, tcheck, pcal | all 0 wrong |
+| strict gate | PASS |
+| edge test (305-307; and seeds 320-359) | 0 lit, 0 mismatched on 305-307.  Over 40 more seeds the installed build and this one each show a rare single late field (installed: 3 of 80 seeds, this build: 1 of 40; each one field in 6,000, a long tail with its own vertical step running into display end): not new |
+| sim (four ways), sqcheck (65,536 squares, `pf_sq` mean 474 cycles), memcheck | 0 wrong; memcheck allows the paging register (the thunk), the levels read and `PQ_WL` written |
+| bed (seven runs) | as sfx's s8 (48.3) |
+| worldtb | the world scroller's binaries are byte for byte the same with the new elkgame (rebuilt: `build/world/*`), so its earlier pass stands (3,981 pictures, 0 wrong) |
+| oracle images | as `min/grind/oracle.md5` |
+
+### 48.5 What the user should know
+
+- Below the waterline the margins outside the window turn blue too (lines n-1's right edge, n and n+1's left margin), as
+  colour 0 is the border's colour; and at line 158 the first pixels after the window take the palette of the last window line.
+- For u = 1 (the FPGA's lead-in schedule only) the surface line shows no cyan; nor does line 0 when u < 2: there is no time
+  for a second palette write there.  Everywhere else the surface is cyan as on the BBC.
+- The water is never on the screen in this playthrough (a scan every 50 loops: always below the window; the player stays at
+  y 1,900-2,600 lines and the water is near 6,178), so the whole-recording check proves the split invisible-when-absent, and the
+  forced-water run (`WATERAT`) and pftb's fake levels prove the split itself.
+- **The product is now four banks (64K of sideways RAM)**, against section 41's "no fourth bank".  The alternative, finding
+  2K in the playfield bank, was not available without slowing the engine.
+
+### 48.6 Installed
+
+`wa/install.sh g5` (before-copies in `wa/install-before/`, `pf/PF-before-wa.bin`; it refuses if the installed images differ from
+`wa/tree-i1/md5.txt` or if elkgame's four files changed since wa copied them).  The installed sources, built afresh in a copy with
+the installed elkgame, give the images byte for byte (`wa/inst-rebuild.txt`).
+
+| image | md5 |
+|---|---|
+| `sp/SP.bin`, `build/sp/SP.bin` | b30c4957d2e5bbab3f2579ea4a94bbdc |
+| `pf/PF.bin`, `build/pf/PF.bin` | 24177d66fe93024976c3d8d9bfef2d5b |
+| `pf/AUX.bin`, `build/pf/AUX.bin`, `build/min/e/AUX.bin` (new) | 43ff1d1e4896a2d34a06883147e4248e |
+| `build/min/e/GAME.rom` | d9d89e3c28ee9f5dfc46f4067f63c0af |
+| `build/min/e/LOWIMG` | 85f2b93d7c3a920e19b1827a682e47c2 |
+| `build/min/e/PF.bin` | fb58fd1ab92fd71842c9a9a34fecc4bc |
+| `build/min/e/LOADER.bin` | 36d3ffd4ac5b82311002da2f0c4353e7 |
+| `build/sp/SPLOW.bin`, `SPLOW2.bin` (unchanged) | 0fdfcfa9..., 228f30d3... |
+
+Sources: `pf/water.6502`, `pf/aux.6502` (new), `pf/pf.6502`, `pf/ipc.6502`, `pf/mkpf.py`, `pf/build.sh`, `pf/demo.6502`, `pf/sim.py`,
+`pf/sqcheck.py`, `pf/memcheck.py`, `min/exile.6502`, `min/gfx.6502`, `min/loader.6502`, `min/mkbanks.py`, `min/mkgame.py`,
+`sp/costs.6502`, `sp/sp.6502` and `sp/part.6502` (`sp/place.py`'s new order, `KP_TB` &B6C8); harnesses loading AUX into bank 7:
+`min/h/{elkrun,kbtest,plib,video}.mjs`, `min/grind/prof*.mjs`, `min/stim/{ctl,play}.mjs`, `min/edgetest/etlib.py`,
+`harness/{elk,pftb}.mjs`, `harness/water.mjs` (new), `world/bed/{mkbed,bedlib}.py` (AUX if present).  elkgame: `tools/gen.py`,
+`Makefile`, `src/raster.s`, `src/cal.inc` (uncommitted).  The whole-recording tool with the water check is staged:
+`build/min/stage/wa/tools/elkrun.mjs`.
+
+## 49. The enhanced version's samples: what they are, a player for them, not built (2026-12-05)
+
+The user's request (extra credit): "get the sampled audio from the enhanced version and implement a version of that by doing a
+per scanline (15kHz) on off modulation of a 32kHz carrier.  You'll need to take the rest of the game offline to play samples
+(but keep the playfield running)."  Work area `build/min/stage/au/`.  **Studied and modelled; not built.**
+
+### 49.1 What the enhanced version has
+
+- **The data**: `$.ExileSR` on `disc/Exile.ssd` (sector 298, 4,141 bytes; a 132-byte loader, then 3,992 bytes of samples that
+  load to &8100 in the sideways RAM bank: a table of seven offsets, then the samples to &90A5).  Decoded: `au/x/ExileSR.bin`,
+  `au/x/ticks.json`.
+- **The format**: each byte two run lengths, silent ticks (high nybble) then sounding ticks (low); a low nybble of 15 makes
+  the whole byte a silent run; 0 ends.  **One bit deep**: the voice is on or off.  A tick is 128 µs (7,812.5 Hz: the user VIA's
+  T1, one interrupt a run).  The BBC sounds it by the SN76489's tone channel at period 1 (a steady level) at the volume
+  `&90 | distance / 2`, fixed when the sample starts, and silences it with `&9F`.
+- **The samples**:
+
+| id | what | bytes | seconds | trigger (the enhanced `exile.6502`) |
+|---|---|---|---|---|
+| 0 | "welcome to the land of the exile" | 1,068 | 1.93 | once, the second player update after the start (`handle_player_object`) |
+| 1-4 | screams | 328, 307, 148, 383 | 0.37, 0.38, 0.26, 0.51 | `scream` (id `(increment_timers AND 3) + 1`): `take_damage` for the player (always on large damage, sometimes on small), `scream_if_damaged` for the crew |
+| 5 | "DESTROY" | 894 | 0.88 | `handle_clawed_robot`, 2/256 a chance after it teleports near the player |
+| 6 | "ALIEN DIE" | 864 | 1.05 | `handle_hovering_robot`, when `timer_4 >> 1 = 0` |
+
+  `smp_play`: a lower id pre-empts a higher (0 wins); nothing farther than &20 from the screen's centre; the sample takes
+  channel 3 (`sound_max_channels` 2 while it plays).  It runs from the interrupt: on the BBC the game goes on.
+
+### 49.2 The Electron version
+
+- **The carrier**: `&FE06` = 0, the flip-flop toggling every 16 µs: 31.25 kHz, above hearing and above the speaker's response;
+  turning sound mode on and off (`&FE07` bits 1-2) once a scanline gates it at 15.625 kHz.  The speaker's low-pass turns the
+  gated carrier into the voice's envelope.
+- **Depth: one bit a line**, two lines a tick.  The source is one bit at 7.8 kHz, so a line's bit reproduces it exactly in time;
+  more depth would need part-lines (a duty within the line), which the window's lines cannot give (their `&FE07` writes are
+  the engine's, at fixed places) and the source does not need.  The original's distance volume could be a duty outside the
+  window only; not proposed.
+- **In the window** the engine writes `&FE07` four times a line (the blip at S-3, MODE 3 at S+9, the lead-in at S+15, the
+  variant at S+23+u); a line can carry the bit in the blip's and the variant's values (sound bits on or off) and the other two
+  are off: an "on" line is on for 50-u of its 64 µs, about 3 dB down, and it changes nothing timed if the values are chosen by
+  table (the tails would load X from a per-line buffer: the mechanism the water uses for one tail a field, for all 128).
+- **Outside the window** (184 lines a field) a write a line at a fixed point is needed while a sample plays: the slots below
+  and above the window become the player's.  That is where "the rest of the game offline" comes in: the foreground stops (the
+  game loop held at `gfx_sync`, as a jump holds it), the sprite bank's executor and particles are not run, and the long slot and
+  slots 6-8 run a line-timed loop of `&FE07` writes in place of their burns; the engine's own raster code (lock, palette line,
+  window) runs as now.
+- **The model**: `au/tools/model.py` renders each sample as the player above would make it (the ULA model of the user's
+  measurements: the 16 µs counter, the gate, a 7 kHz low-pass for the speaker), with the BBC's for comparison:
+  `au/model/{0..6}-{name}-electron.wav` and `-bbc.wav` (u = 4).  Against the BBC's, 200 Hz-4 kHz: correlation 0.92-0.96.
+- **Bytes and banks**: the samples 3,992 bytes, the player about 1K: both fit in the AUX bank's free 13.5K (section 48).  **No
+  fifth bank: the product stays at four (64K).**  (Without AUX, they would need it: no other bank has 4K.)
+- **Triggers**: the same five places in `min/exile.6502` would call a stub (`smp_play`'s choice: id, priority, distance) that
+  only queues the id in main memory; with samples off the stub returns at once and its traced effects are none, so the TN
+  compare holds.
+
+### 49.3 Why it is not built
+
+- The window's tails now carry the water's patch (one a field, section 48); a sample needs every tail's X from a buffer, so
+  the two must share the tail (`ldx BUF,y` with the water's step folded into the buffer) and a second variant set (MODE 3 and
+  the lead-in with the sound bits, the window's variants with the bit): about 270 more bytes in the engine's segments, which
+  have no room without moving the line blocks (every timing recalibrated).
+- The 184 lines outside the window in four slots of different lengths, each line's write cycle-exact, with the playfield's
+  own work (a column or vertical step in the long slot) still done: a second calibrated player for each slot and each step
+  kind.  A sample of 1-2 s is 50-100 fields of the game held.
+- That is a new raster batch of the size of sections 31-33, not a feature on the side; it was not started, so that the water
+  could be finished, checked and installed.  The study, the decoded data and the WAVs are the start for it.
+
+### 49.4 For the user to decide
+
+- Whether to hold the game for the samples (up to 1.9 s for the welcome, 0.3-1 s for the others), or to play them only where
+  the game is held anyway.
+- Whether the in-window "on" lines (50-u of 64 µs) are acceptable, or the window should carry no sound (the gate off for 128 of
+  312 lines: the voice is then cut off for 41 % of every field, a 50 Hz buzz).
+
+## 50. Colour 8 for the background, colour 0 black always: "swap colours 8 and 0" (2026-12-05)
+
+The user's instruction: "I think you need to swap colours 8 and 0 at all points in the program, so we get black in the border
+always."  Below the waterline the water turned logical colour 0 blue, and with it the margins (gap cells: zero bytes) and the
+lead-in (a 1-bit mode, where a zero pixel is colour 0).  Now the window's background is colour 8, the water turns colour 8 blue,
+and colour 0, which every zero byte shows, is never touched.  Work area `build/min/stage/sw/` (`tree-m` the working sources,
+`tree-g3` the installed build, `tree-z1` the same sources with `BG8=0`, `elk` the engine, `elkx` the emulator, `bld.sh`, `gtree.sh`,
+`gate.sh`, `full.sh`, `tn.sh`, `install.sh`, `tools/elkrun.mjs` with the water check and `RINGDIG`, `tools/shot.py`).  Nothing
+committed.
+
+### 50.1 What the original does with colours 0 and 8
+
+- The BBC's palette (O:2871 `palette_register_data`) gives logical 8-15 the colours of 0-7: 8 is black like 0.  Its water
+  interrupt (O:3159-3185) writes only logical colour 0: `&01` (cyan, the surface line, for about 60 µs), `&03` (blue), `&07`
+  (black, at the top of the next field).  **Colour 8 is a distinct colour to the water: it stays black under it.**
+- Colour 8 is used: Exile's tiles draw their "in front of sprites" pixels in colours 8-15 (the plotter's `EOR screen : BMI` leaves a
+  byte alone when its left pixel's bit 3 is set; the particles' test is `AND #&C0`).  Of the map's 34 palettes, 27 have a pixel value
+  of colour 8 (black in front): on the BBC those pixels stay black under the water while the background turns blue.
+- The background flash (O:5288-5300: colour 0 white for a few frames) is not shown by the port; were it added, it would now be
+  colour 8's.
+
+### 50.2 The design: every window pixel's bit 3 flipped
+
+Colours 0-7 and 8-15 look alike (the port's palette, `pf_palfix`, as the BBC's), so flipping bit 3 of every pixel the window shows
+(each byte EOR `&C0`) changes nothing seen but colours 0 and 8, which are exchanged.  It also commutes with everything the programs
+do to the screen: the sprites and particles are drawn by exclusive-or (their images have no bit 3, and stay as they are); the two
+background tests are flipped (the same decisions on the flipped bytes); the tiles' bytes are the old ones EOR `&C0`.  So the screen
+of the new build is, byte for byte, the old build's with bit 3 of every window pixel flipped, and every overlap colour is as it was.
+A literal 0 <-> 8 renaming would not be closed under exclusive-or (an image over a tile would come out another colour).
+
+The switch is one environment variable, `BG8` (default 1) in `pf/build.sh` and `sp/build.sh`: beebasm `-D BG8`, `mkpf.py`, and the
+engine's `WBG8`.  **`BG8=0` gives the images installed before, byte for byte** (checked after every change).
+
+### 50.3 Inventory: every place colours 0 and 8 appear, and what changed
+
+| place | what it does with 0 / 8 | change (BG8) |
+|---|---|---|
+| `pf/mkpf.py` palette tables `es_pt` (the kernel's pixel-pair -> byte, 68 x 16) | pixel value 0 -> colour 0; 8-15 are the tiles' front pixels | every byte EOR `&C0` (the only tile data the window's bytes come from) |
+| `pf/pf.6502` `cj_blank` (a column step's blank cell, into the strip buffer) | stored A = 0 (the column number) | `LDA #PF_BGB` (&C0) in the NOP's two cycles, `BNE cj_rn` in the JMP's three: as long, as many bytes |
+| `pf/pf.6502` `vj_blank` (a vertical step's blank cell, into the ring) | `LDA #0` | `LDA #PF_BGB` |
+| `pf/pf.6502` `vj_zs` (four gap cells a vertical step), `cz_z` (the leaving column outside the window's rows), `pi_s` (the ring cleared at `pf_init`) | zero: gap cells | unchanged: gap cells stay 0 |
+| engine strip (`gA`/`gB`: `lda #0 : sta out`, the leaving cell) | zero: the cell becomes a gap cell | unchanged |
+| engine idle strip (both cells one gap cell: the entering byte, then 0) | net 0 | unchanged |
+| `pf_cprows`, `cz_a`..`cz_c` (strip buffer rows to the ring) | copies of tile bytes | unchanged (the bytes are the new ones) |
+| `sp/loops.6502` `qu_eor`, `qd_eor`, `q_eor` (`EOR screen : BMI skip`) | bit 7 set: the background's in front | `BPL skip` (same timing) |
+| `sp/part.6502` `st_e2` (a particle meeting background: `AND #&C0 : BEQ`) | either bit 3 set: background | `CMP #&C0 : BCS st_plain` (not background when both bits are set; same length) |
+| sprite images, `ct_*`, `sp/mksp.py` hot set and sheet | exclusive-or data, no bit 3 | unchanged |
+| particle pixels (`kp_ptx`) | exclusive-or, no bit 3 | unchanged |
+| the game bank, low, the loader | never touch the window's bytes (the loader's buffer is cleared by `pf_init`) | unchanged: GAME.rom, LOWIMG, LOADER as before |
+| palette: `pf_palfix`, `ENG_PAL9V` (&DF), `ENG_PAL8V` normal (&F7), VX (&FF, &FF) | 8-15 as 0-7 | unchanged |
+| the water's &FE08 values | colour 0 blue `&E7`, surface tag `&E6`; &FE09 cyan `&CF` | colour 8 blue `&B7` (bit 6), cyan `&B3` (bits 6 and 2): **all in &FE08** (50.4) |
+| the edge test's DESIGN/IDEAL oracle (`min/edgetest/etoracle.py`), the bed's (`world/bed/bedoracle.py`) | exact map bytes, background 0 | the ring's window bytes EOR `&C0` before comparison (the oracle stays in the map's terms); `etlib.BG8` from `build/pf/symbols.txt`, `bedlib.BG8` from the image set (`mkbed.py`: the engine's `ENG_TAILB`) |
+| the whole-recording checker (`min/h/elkrun.mjs`; the staged one with the water check, `sw/tools/elkrun.mjs`) | sprites taken off where bit 7 is clear; background = logical 0 | the test flipped; background = logical 8; colour-0 pixels must show black on every line; outside the window nothing may be lit |
+| `harness/water.mjs`, `harness/pftb.mjs` (`harness/sptb.mjs`) | logical 0 the background; margins may show its colour | `bgl(E)` = 8; `outside()` allows nothing; u < 2 surface blue |
+| `min/h/pstep_t.mjs` (the particles' model), `sp/kftest.py` (against the old kp_forget on a shared screen) | background = bit 7 or 6 set | flipped; kftest gives the new build the screen EOR `&C0` and compares it so |
+| `pf/sim.py`, `pf/sqcheck.py`, `pf/memcheck.py` | physical colours (bit 3 ignored), gap cells zero | unchanged; new `pf/simx.py` (50.6) |
+| `min/mkbanks.py` | checks the hot loops' bytes (`BMI` = &30) | accepts `BPL` (&10) |
+| the world scroller (`world/`) | its own engine build (WATER=0) and data | not shared: its binaries are byte for byte as before with the new elkgame |
+
+Which stores write window cells and which write margins: the tile paths (the kernel, both blank paths, the strip's entering byte,
+the copies of the strip buffer) write window cells and the rows a step prepares; they now give `&C0` for background.  The gap-cell
+stores (`vj_zs`, `cz_z`, the strip's leaving zero, the idle strip, `pf_init`'s clear) write the margins and stay 0.  The vertical
+step's stores outside the window's columns go to a far row that is redrawn before it is shown (as before).
+
+### 50.4 The water with colour 8
+
+Colour 8's red is &FE09 bit 2, its green &FE08 bit 2, its blue &FE08 bit 6.  So the surface's cyan and the blue below are both in
+&FE08, and the section 48 design (the patched tail writes &FE08 = blue, each line's variant writes &FE09 = cyan or not) cannot make
+a one-line cyan: two changes of &FE08 are needed, at lines n and n + 1, and a tail patched once runs every sixteen lines.
+
+- **Two patched tails** (u >= 2): tail A (line n) `ldx STEP,y : ... : stx &FE08` with a table normal / cyan at n / blue below, and
+  tail B (line n + 1) with normal / blue from n + 1 on.  Class 1 (the surface on line 0): the palette line gives cyan, tail B at line 1
+  blue.  For u < 2 (the blip a MODE 5 write) tail A's tag M5+1 on line n only, which the variant turns into colour 8 blue
+  (`vw0b8`, `vw1b8` = &B7); tail B's table is M5 throughout.  **No cyan for u < 2** (before: u = 0 had it; u = 1 never did).
+- **The tails in one page** (elkgame `WBG8=1 WTAILB=0xBC00`): each line block ends `DELAY BLK_LEN-c-3 : jmp TAILB+12 i` and the sixteen
+  tails are the playfield bank's (`pf_tails`, &BC00-&BCBF, a dummy at &BCC0): the block's delay is three cycles shorter, so every
+  access is where it was.  Putting back two tails and patching two then needs no page set up: `pf_hcw` is 156 cycles as before.
+- **The variants write no palette register**: their `sta &FE09` became `bit &FE09` (a read, as long), so a window line makes no
+  palette write in its lead-in (50.7).
+- `pf_water` works out tail B's block and both tails' Y and places (324 cycles, was 300); `pf_haw` both step tables' operands
+  (96 cycles, was 48).  Step tables (`mkpf.py`, the water page): A at 143/168 (u >= 2) and 142/169 (u < 2), B at 141/170 and 139/171;
+  every Y every tail sees, every window start, checked at build time: no read crosses a page, every read is written.
+
+### 50.5 Cost
+
+| where | before | now | from |
+|---|---|---|---|
+| slot 6 (`pf_haw`) | 48 | 96 cycles | the sprite bank's burnt pad `KP_S6` 52 -> 4 |
+| slot 8 (`pf_hcw`) | 156 | 156 | (two tails for one: the tails' page) |
+| the long slot (`pf_water`) | 300 | 324 cycles | `PW_R` 3 -> 5: the linked steps' leftover units `PF_U_LKC`/`LKV` 5 -> 3, the idle burn `KP_LP` 431 -> 406, `PF_W_PAD` 21 -> 16 (measured) |
+| window lines | — | — | identical (the tails' JMP inside the block's own delay) |
+| foreground | — | **0** | the whole recording in real time: **339,525 fields, as before, the trace byte for byte the installed build's** |
+| bytes | playfield bank: `pf_end` &BAD0 -> &BBE0, the tails' page &BC00-&BCCB (`mkpf`: 1,328 -> 1,056 bytes free at the top); engine: 144 bytes freed in the line blocks; sprite bank: as before; game bank: unchanged |
+
+### 50.6 Checks
+All on `tree-g3`, the installed build (`sw/gate-g3/`, `gate-g3.out`, `full-g3/`, `tn-g3/`, `waterat-g3.log`):
+
+| check | result |
+|---|---|
+| timing-neutral whole recording (`min/h/tracecmp.mjs` against s43's) | **IDENTICAL at all 115,570 loops** |
+| real-time whole recording | 15,480 pictures, **0 wrong**; 774 displayed, 0 lit outside the window; every locked field **pal 29/712 exit 158/8**; slot lengths as installed (6 1,171, 7 1,273, 8 1,235, the long slot 6,821 idle, 6,815+ after a column step, 6,817+ after a vertical one: the same histograms); **339,525 fields, as the installed build's; the trace byte for byte the installed build's; at all 15,480 picture checks the window's bytes, bit 3 flipped back, and the gap's bytes are the installed build's** (`RINGDIG` digests: `full-g3/ring.dig` = `full-z1/ring.dig`) |
+| forced water (`WATERAT="200 300 64"`, 8,000 loops) | **1,394 pictures with water, 0 wrong**: every line's background (logical 8) in its colour, colour 0 black on every line, **nothing lit outside the window** (the check is now strict); 1,438 map pictures 0 wrong; slot lengths exact with water on the screen too (`ESPAN`); raster histogram as wa's |
+| pftb (9 x 20,000 fields, fake levels, every lead-in, FPGA) | 0 ring errors, 0 wrong pictures (water in 1,536-3,698 pictures a run), every field 158/8.  (The demo's lock read is up to 1 µs earlier than before: its unlinked burn's 1 MHz phase; within line 0's fetches) |
+| simx (new: the bank with BG8 against the bank with BG8=0, 3 x 20,000 fields) | **0 wrong**: every ring byte the same or EOR &C0; every window byte the old EOR &C0; gap cells zero |
+| sim (four ways), sqcheck, memcheck | 0 wrong |
+| pslot (1,040 slots), pstep, pmake, kbtest, kftest (against the old build on the screen EOR &C0), ebtest, lwtest, tcheck, pcal | all 0 wrong |
+| strict gate | PASS |
+| edge test 305-307 | 0 border-lit fields, 0 display-mismatched; DESIGN counts byte for byte wa's (W 116,923 / 117,024 / 54,009, H 20,416 / 30,909 / 23,620) |
+| bed (seven 5,000-field runs, image set `sw-g3`) | throughput and the DESIGN oracle's counts the same as wa's g5 in all seven (0.794, 0.744, 0.411, 1.363, 0.714, 0.682, 0.761 requests a field) |
+| world scroller | its binaries byte for byte the same with the new elkgame (not shared data) |
+| oracle images | as `min/grind/oracle.md5` |
+
+### 50.7 The palette leak (ULA-NOTES 15.4)
+elkx's leak check now covers &FE08 and &FE09 as well as &FE07 (`elkemu/elkx.cpp`, `leak`: the writes in the fetches of lines 29-158,
+and how many were made with RAM[&7E00 + register] non-zero, by place).  Whole recording, the installed build before / now:
+
+| register | writes in the fetches | with the byte non-zero | where |
+|---|---|---|---|
+| &FE09 | 43,241,729 / **337,827** | 12,543,754 / 188,356 | before: **every window line's lead-in** (the variants) and line 158 (VX); now line 158 only |
+| &FE08 | 337,827 / 337,827 | 97,762 / 215,825 | VX at line 158 (+ with water: tails A and B in the right margin of lines n-1, n every 16, the u < 2 tag) |
+| &FE07 | 80,646,217 / 80,646,216 | 23,749,836 / 46,480,304 | the lead-in's end and the blip, every line (the port leaves &7E07 alone: section 7) |
+
+- **Real**: by ULA-NOTES 15.4 each such write shows that byte.  The swap removes the worst of it at no cost: the window's lines make
+  no palette write in the lead-in any more (128 a field before, each showing RAM[&7E09] in the left margin).
+- **Not zero**: the port never kept &7E07 zero (`src/strip.s`: "the playfield bank lets the leak byte be", decided in section 7), and
+  &7E07-&7E09 are ring bytes like any other: map, sprite or, now, the background byte &C0.  A leaked &C0 shows colour 8 (black above
+  the water, blue below it); any other byte its colours.  So on a real Electron the margins still carry the &FE07 specks every line,
+  and the &FE08/&FE09 ones at line 158 (and with the surface on the screen at 16 places in the right margin).
+- **Not built**: keeping the three bytes zero.  Designed and priced: zero them at the end of slot 7 (after the strip build; the
+  keyboard way has 64 cycles of pad), leave sprites and particles to exclusive-or into them (they are re-zeroed every field), and
+  point the strip buffer's byte at zero for the rare field whose entering column crosses them; about 20 cycles of a burnt pad, no
+  foreground cost.  The price is in the picture: lines 7 of the cell at &7E00 and 0-1 of the cell at &7E08 always black where they
+  are in the window (six pixels), which section 7 chose not to pay for &7E07.  For the user to decide (50.9).
+
+### 50.8 Installed
+`sw/install.sh g3` (taken under `build/min/stage/INSTALL.lock`; before-copies in `sw/install-before/`, `pf/PF-before-bg8.bin`,
+`sp/SP-before-bg8.bin`; it refuses if the installed images differ from wa's g5 or elkgame's files changed).  The installed sources,
+built afresh with the installed elkgame, give the images byte for byte (`sw/inst-rebuild.txt`).
+
+| image | md5 |
+|---|---|
+| `sp/SP.bin`, `build/sp/SP.bin`, `build/min/e/SP.bin` | 3350bf8d20eb95087860e32b841d36c5 |
+| `pf/PF.bin`, `build/pf/PF.bin` | a061a2dc326d3137be38f7a531ddf21b |
+| `build/min/e/PF.bin` | 6173778cae041378730397c3801caa40 |
+| `build/min/e/GAME.rom`, `LOWIMG`, `LOADER.bin`, `AUX.bin`, `SPLOW.bin`, `SPLOW2.bin` | unchanged (d9d89e3c..., 85f2b93d..., 36d3ffd4..., 43ff1d1e..., 0fdfcfa9..., 228f30d3...) |
+
+Sources: `pf/pf.6502`, `pf/water.6502`, `pf/mkpf.py`, `pf/build.sh`, `pf/simx.py` (new), `sp/loops.6502`, `sp/part.6502`, `sp/sp.6502`,
+`sp/costs.6502`, `sp/costs-bg0.6502` (new: the BG8=0 pads), `sp/build.sh`, `sp/place.py`, `sp/kftest.py`, `min/mkbanks.py`,
+`min/h/pstep_t.mjs`, `min/h/elkrun.mjs`, `min/edgetest/etlib.py`, `min/edgetest/etoracle.py`, `world/bed/{mkbed,bedlib,bedoracle}.py`,
+`harness/{pftb,water,sptb}.mjs`; `elkemu/elkx.cpp` and `elkemu/elkx`, `build/min/elkx(.cpp)` (the leak check).  elkgame:
+`tools/gen.py` (`WBG8`, `WTAILB`), `Makefile`, `src/raster.s` (uncommitted).  The whole-recording tool with the water check and
+`RINGDIG` is staged: `build/min/stage/sw/tools/elkrun.mjs`.  Screenshots: `build/min/stage/wa/shots3/` (`water-mid.png`, `water-under-t7.png`, `water-top-vstep.png`: the forced water, h 0-639,
+lines 22-165, x2 across and x4 down, red and blue put right; `bbc-original-water.png`, the genuine game on beebjit, as in `shots2/`).
+
+### 50.9 For the user
+
+- The margins and the lead-in are black under the water now (in the emulator; on a real Electron, 50.7).
+- The surface line is cyan for u >= 2 (six of the eight horizontal places on the real ULA's schedule) and blue for u < 2: before,
+  u = 0 had it too.  Two palette changes on consecutive lines cannot both come from one u < 2 tag; giving u = 0 its cyan back would
+  need a store in its variant (a self-modified immediate), at a recalibration of `CAL_W0`.
+- Whether to keep &7E07-&7E09 zero (50.7), at six black pixels in the picture.
+- `BG8=0` in the build scripts' environment builds the images as before section 50.
+
+## 51. The background flash, the earthquake's shudder, and the game clock (2026-12-05)
+
+The user's instruction: build the two missing features: the background flash and the earthquake's shudder (the original's interrupt
+palette writes and CRTC R2), and the game clock `game_time`, which the port's interrupt never advanced.  Work area `build/min/stage/fx/`
+(`tree-m` the working sources, `tree-f5` the build gated and installed, `tree-mc`/`tree-c1` the installed build with only the clock,
+`orc` s43's tree with the clock (the first corrected oracle), `elk` the engine (unchanged), `bld.sh`, `tn.sh`, `tno.sh`, `full.sh`,
+`gate.sh`, `bed*.sh`, `install.sh`; `tools/elkrun.mjs` with the `FXFLASH`/`FXQUAKE` tests, `tools/elkrun-min.mjs`, `tools/bbcshot.mjs`,
+`tools/fxshot.py`; `shots/`).  Nothing committed.
+
+### 51.1 What the original does
+
+**The flash** (O:5284-5300, O:3176-3185, O:10129-10136).
+- `flash_screen_background` sets `screen_background_flash_counter` (&2A) to &0B.  It is called from two places only: a coronium
+  boulder or crystal exploding, and the maggot machine's destruction (`L41E5`, O:10781); and `copy_object_onto_secondary_stack` when
+  the secondary stack is full ("flash the background to warn the developer", O:1752).  **It is not called when the player is
+  damaged** (the instruction's premise).
+- `process_screen_background_flash`, once a game loop: while the counter runs (ten loops) it chooses, by the RNG's bit 5, colour 0
+  white (`palette_register_data` entry 0 = &00) or black (&07), stores it and increments `palette_register_data_updated`; when the
+  counter reaches 0 it stores black.
+- The vsync interrupt sets colour 0 black (&07, the water's reset) every field and then, if `palette_register_data_updated` is set,
+  pushes all sixteen palette entries and clears it.  So **a white loop shows colour 0 white for exactly one field**, the field after the
+  loop's choice, and every other field is black; under the waterline the water's timer interrupt writes colour 0 cyan then blue as
+  ever (the flash never reaches the water).  Colour 8 (logical 8 = black, &87) is not touched: the tiles' "in front" black stays black.
+- In the recording the counter is never set (the trace's &2A is 0 at all 115,570 loops: no coronium explodes, the maggot machine
+  stays): **the whole recording has no flash**.
+
+**The shudder** (O:6341-6363, O:13456).
+- While `earthquake_triggered` bit 7 is set (the maggot machine destroyed above the water), each game loop: A = (`earthquake_triggered`
+  << 1 AND &10) << 1 OR (A >= `timer_3`); in the phases where it is 0 or 1 (bit 3 of `earthquake_triggered` clear) the loop writes
+  CRTC R2 = &5A or &5B at random (`increment_timers` bit 0).  The counter steps on in 1 of 8 loops (`loop_counter_every_08`), from
+  &80 to &FF, then the earthquake ends.
+- R2 is the horizontal sync's position: &5B is the game's own (`crtc_data`: 98 - (80 - 64) / 2 + 1); &5A puts the sync a character
+  (0.5 us, two MODE 2 pixels) earlier, so **the whole picture moves one character right**.  It stays wherever the last write left it
+  (also after the earthquake: one chance in two that the picture stays a character right until the game is restarted).
+- In the recording `earthquake_triggered` never has bit 7 set: **the whole recording has no earthquake**.
+
+**The clock** (O:3206-3209, O:3106-3110).  The vsync interrupt, after the keyboard, `BIT game_paused : BPL leave` and then
+`increment_game_time_X` with X = 0: game_time (4 bytes, &07FF) counts fields, 50 a second, except while the game is paused (and the
+same skip leaves the sound alone while paused).  The Electron's field is 50 Hz too.
+
+### 51.2 Who reads game_time
+
+- **No game logic reads it.**  By name only `increment_game_time_X` (the clock, and X = 4 for `player_deaths`, the next bytes).  A scan
+  of every indexed access in `min/exile.6502` whose base lies within 255 bytes below game_time found: the strip caches (index at most
+  8, below it), `background_objects_handler_lookup+N,Y` (object-type indexes, below it), two accesses at `background_strip_cache_sprite,Y`
+  and `keys_collected,Y` whose Y is "other object - 16" (they wrap into `object_stack_vel_x`/`_y`, as the original's comments say), and
+  the intro's decryption pass and Shift-F9's save (`f9_pressed`, O:3578): the save encrypts the state block from &07F8, game_time with
+  it, into the saved position, and the load's decryption restores it.  The port's F9 is a stop (section 4.7 of the API), so the clock
+  is only data for a future save/restore (the ui agent's).
+- **The dynamic proof**: the port with the clock (fx `f1`, `f2`, `f5`) against s43's oracle trace (no clock) is identical in every
+  traced byte but game_time's at all 115,570 loops: nothing that reads game_time changes state anywhere in the recording.
+- So the port's logic was never wrong for the want of the clock, and the stimulus matches as before (no better, no worse: nothing reads
+  it).
+
+### 51.3 The design
+
+**The game's side** (`min/exile.6502`, `min/gfx.6502`; main-memory bytes in `pf/ipc.6502`):
+- `process_screen_background_flash` (MIN): after its own stores, `FL_W` (&2F11) = 16 when it chose white (A = 0), else 0
+  (`CMP #1 : LDA #0 : SBC #0 : AND #16 : STA FL_W`, 12 cycles, only in the ten loops of a flash; A and the flags at its RTS are no
+  caller's).
+- The shudder (MIN): `STA QK_R2` (&2F12) in place of the R2 write: the original's value, &5A or &5B.
+- `min_start` clears both (no flash; R2 as the game's own).
+- Neither byte is traced; the trace is unchanged (51.6).
+
+**The clock** (`min/snd.6502`, `snd_tick`): the sound driver's tick runs once a field with the game bank paged (from the stub, at the
+window's exit, nested fields included).  At its head: `BIT game_paused : BPL : INC game_time : BNE : LDX #1 : JSR
+increment_game_time_X` (15 bytes, the last of page 2).  Every field, unless paused, as the original.
+
+**The stub** (`min/low2.6502`: `JSR lw_fx` after `JSR PF_FIRQ`; `min/lowfx.6502`, 15 bytes at &29A0 in SPLOW's free bytes below
+LOW2_ORG), every field, I set, the playfield paged:
+- `JSR PF_QK`: the playfield bank's `pf_qk` (the shudder, below);
+- `pw_fx` = `FL_W`, `FL_W` = 0: the game's flash is taken for the next field's window, which shows it; the field after shows none
+  unless the game asks again.  The original's push is at its next vsync; here it is a field later (the stub runs after the window
+  that follows the game's loop), the same one-field white.
+
+**The flash in the window** (`pf/water.6502`, `pf/mkpf.py`).  After section 50 the background is colour 8, whose red is &FE09 bit 2
+and whose green and blue are &FE08 bits 2 and 6.  White is &FE08 = &B3 (as the surface's cyan) with &FE09 = &DB; colour 0 is
+untouched, so the margins stay black.  The water's tails (two patched a field, section 50) must still give cyan at the surface and blue
+below:
+- the kind of a field (`pw_b4`, twice over: u < 2 = 8, the class 2 x 0-3, the flash 16) is worked out in `pf_haw` (slot 6), now
+  including `pw_fx`; every table that the palette line and the two tails use is indexed by it (`pw_p8`/`pw_p9` interleaved, `pw_cc`,
+  `pw_cb`, `pw_sva`/`pw_svb` interleaved: filled by `mkpf.py`);
+- palette line: &FE08 white's (&B3) and &FE09 = &DB when the window's top is above the water (class 2, 3); class 0 and 1 as before
+  (blue, cyan: the flash does not reach the water);
+- class 2, u >= 2: tail A (line n) stores **&FE09**, from a step table "&DB above n, &DF from n" (red off at the surface: cyan, as &FE08
+  is already white's &B3); tail B (line n + 1) stores &FE08 from "&B3 above, &B7 from n + 1" (blue below);
+- class 2, u < 2: **no flash** (the palette line and the tails as without it).  Both tails must keep the blip's &FE07 store (MODE 5 at
+  S - 3 us, the row's alignment), so colour 8's red cannot be turned off at the surface; a flash there would show a magenta sea.  The
+  flash is lost in those fields only: u < 2 is one horizontal place in eight on the real ULA's schedule, and only with the surface in
+  the window;
+- the new step tables need residues of their own (a step "below the split" uses every entry of its residue): the upper steps of the
+  existing tables moved from 168-170 to 160-162 (they serve the same Ys: `mkpf.py`'s check of every Y every tail sees, every window
+  start), freeing residues 8 and 9 for the flash's lower steps (136, 137) and 3, 4 for its upper ones (163, 164); `mkpf.py` places them
+  and checks all of them;
+- `pf_hcw` (slot 8) writes the palette line's &FE09 (`ENG_PAL9V`) from the table: 8 cycles more (below).
+
+**The shudder** (`pf/pf.6502` `pf_qk`, 48 bytes at &BCCC after the tails' page's dummy, and its tables at &BF00).  The Electron's
+window is placed by its lead-in: t = (16 - wx) AND 7 characters of a 40-column mode, then MODE 2, so screen character 16 shows map
+column wx.  With wx one less, t is one more and the window's content moves one character (two pixels, 0.5 us) right, exactly the BBC's
+R2 = &5A.  The screen start does not change: the ULA takes it in 64-byte steps, and the engine's sum (pa0 less the lead-in's offset) is
+then 8 bytes over, which it drops.  So the shudder is only the engine's `wx` (whose low three bits alone it reads, in `setup_frame`;
+`pf_haw` reads them for the water's kind):
+- `pf_qk` (from the stub, every field): if `QK_R2` = &5A, `ENG_WX` = pf_x - 1, else pf_x;
+- **not where pf_x = 1 mod 8**: the lead-in is then 7, the longest, and one more is none (t = 0), whose line shows 17 cells to the left
+  of the window where the ring has 16 gap cells: the row before's last window cell would show at the screen's left edge (seen in the
+  forced test, then removed).  There the shudder is not shown (one horizontal place in eight);
+- a column step in the next long slot adds `pw_dx,X` (not `cj_xl,X`) to wx: `pf_qk` works out, for a step right and a step left, the
+  change that keeps wx = the displayed pf_x less the shudder's lag there.  The same instruction, the same cycles;
+- the strip's per-line stores land a few microseconds after S, long before the beam reaches the moved window; the blip (u < 2) lands
+  at h about 600, after the moved window's last pixel (h 584).
+
+Options considered: a vertical shake (the band's rows, wy) would move the strip's rows and the water's tails: the long slot's step and
+`pf_water` would both change, at a cost the slots do not have; a shift of the window's start line likewise.  The lead-in costs nothing
+in the slots.
+
+### 51.4 Cost
+
+| where | before | now | from |
+|---|---|---|---|
+| the slot below the window (`pf_water`) | 324 | 324 cycles | tail A's range bit (`pw_ra`) moved here from `pf_haw`: 10 cycles of `PF_W_PAD` (16 -> 6) |
+| slot 6 (`pf_haw`) | 96 | 96 cycles | the flash in the kind, the range bit gone: its pad 3 -> 5 cycles; `KP_S6` 4 as before |
+| slot 8 (`pf_hcw`) | 156 | 164 cycles | the palette line's &FE09: the sprite bank's pad `KP_S8` 8 -> 0 |
+| the slots' lengths, JSR to return | 1,171 / 1,273 / 1,235; long 6,815-6,823 | the same (espan) | |
+| the column step | | the same | `ADC pw_dx,X` for `ADC cj_xl,X` |
+| the stub (I set, after the window, every field) | | `lw_fx` + `pf_qk` about 60 cycles; the clock in `snd_tick` about 20 | interrupt time, from the foreground's |
+| foreground | | the flash's 12 cycles in a flash's loops; one STA a shuddering loop | |
+| bytes | | game bank 72 -> 52 free; low2 7 -> 4; page 2 15 -> 0; &29A0-&29C5 38 -> 23; playfield bank: `pf_qk` 48 at &BCCC (4 left there), 26 at &BF00, the kind's tables within `pf_end` (&BBE0 as before) | |
+
+Measured: the timing-neutral run's foreground count (`free_cycles`) 3,216,946,349 (c1, the installed build with the clock) ->
+3,216,301,155 (f5): -5.6 cycles a loop (0.02 %).  Real time (the convention of section 32, loops 0-7,999 of the whole recording):
+3.09 -> 3.12 fields a loop (+1 %), about the stub's 110 cycles a field (`lw_fx` and `pf_qk` from 1 MHz main memory, and the clock),
+which come out of the foreground's ~12,000.  (The whole recording in real time took another path through the game from loop 4,456 on,
+as every build that moves the foreground's timing does: 312,988 fields against 339,525; not comparable.)  The bed (seven 5,000-field
+runs against sw's g3): 0.783/0.794, 0.740/0.744, 0.407/0.411, 1.355/1.363, 0.707/0.714, 0.677/0.682, 0.758/0.761 requests a field:
+0.4-1.4 % fewer, the same stub time; no late field, no gap byte in any.
+
+### 51.5 The tests: FXFLASH and FXQUAKE
+
+`fx/tools/elkrun.mjs` (the whole-recording tool with section 50's water check), new hooks, harness only:
+- **`fxcheck`**: the last field's displayed picture against the ring as it is, under the state the field's own register writes show
+  (elkx `io`): the palette line's &FE09 (&DB: a flash) and line 40's variant write (its h gives u, so whether the window stood a
+  character right).  Every window line's background (colour 8 in the ring) must show white above the water in a flash, black otherwise,
+  the water's colours at and below; colour 0 black on every line; nothing lit outside the window's box (moved 8 samples right in a
+  shudder).  Checked when the window stood still across the field (else counted apart).
+- **`FXFLASH="FROM EVERY [GAME]"`**: the protocol: `FL_W` = 16 written at process_keys (after the field's stub), then four fields, each
+  checked: the flash in the third alone (`0010`), or in none where the water leaves it nothing to show (class 0 or 1, or class 2 with
+  u < 2: `0000`); with GAME, then the game's own flash: &2A = &0B, as a coronium explosion sets it, and the game's random white fields
+  follow.
+- **`FXQUAKE="FROM [DIRECT]"`**: at DIRECT the protocol: `QK_R2` = &5A, four fields checked (the shudder from the third: `0011`), then
+  &5B; at FROM the game's own earthquake: `earthquake_triggered` = &80, as the maggot machine's destruction sets it.
+- With `WATERAT` (section 48) the water is put in the window, so the flash and the shudder meet the water's tails at every class.
+
+### 51.6 Checks
+
+All on `tree-f5`, the installed build (`fx/gate-f5.out`, `fx/gate-f5/`, `fx/full-f5/`, `fx/tn-f5/`, `fx/fxt-f5{A,B,C}/`,
+`w1/bed/logs/fx-f5-*`):
+
+| check | result |
+|---|---|
+| timing-neutral whole recording, against s43's trace (game_time masked, as before) | **IDENTICAL at all 115,570 loops** |
+| timing-neutral whole recording, against the corrected oracle (`fx/tn-c1`), game_time compared (`GTA`/`GTB`) | **IDENTICAL at all 115,570 loops, game_time included** |
+| real-time whole recording | 17,221 pictures checked, **0 wrong**; 311,391 locked fields, **all pal 29/712 exit 158/8**; slots 1,171 / 1,273 / 1,235, the long slot 6,815-6,823 as before (espan); displayed 861 checked, 0 wrong; no flash and no earthquake in it (51.1) |
+| forced flash with the water (`WATERAT="200 300 64" FXFLASH="210 7"`, 6,000 loops) | 4,519 displayed pictures under their own field's state, **0 wrong**, 497 of them flashing; 802 protocol sequences, **0 wrong** (306 of them where the water leaves nothing to flash: class 0/1, or class 2 with u < 2); the water check 1,058 pictures, 0 wrong |
+| forced earthquake and game flash (`FXQUAKE="300 250" FXFLASH="2000 37"`) | 1,847 pictures, **0 wrong**, 827 shuddering, 104 flashing; 101 sequences, 0 wrong |
+| all three (`WATERAT`, `FXQUAKE="300 250"`, `FXFLASH="1000 23"`) | 2,814 pictures, **0 wrong**, 1,358 shuddering, 144 flashing; 219 sequences, 0 wrong |
+| every forced run's locked fields | all 158/8 |
+| pftb (nine 20,000-field runs, water on screen) | 0 ring errors, 0 wrong pictures, every field 158/8 |
+| espan, pslot (1,040 slots), pstep, pmake, kbtest, kftest, ebtest, lwtest, tcheck, pcal | all 0 wrong |
+| strict gate | PASS |
+| sim (four ways), simx (three, against the BG8=0 build: every ring byte differs by EOR &C0 only), sqcheck, memcheck | 0 wrong |
+| `BG8=0` | the playfield and sprite images byte for byte section 48's (b30c4957..., 24177d66...) |
+| edge test 305-307 (`fx/gate-f5/et2-*.log`, against tree-f5) | 0 border-lit, 0 display-mismatched fields |
+| bed (seven runs) | as 51.4: no late field, no gap byte |
+| worldtb (4,000 fields) | 781 pictures, 0 wrong; every field standard (elkgame unchanged: the world scroller's binaries as before) |
+| oracle images | as `min/grind/oracle.md5` |
+| the installed sources rebuilt afresh | the images byte for byte (`fx/inst-rebuild.txt`) |
+
+### 51.7 The corrected oracle for the clock
+
+- `fx/orc` is s43's tree (rebuilt byte for byte first) with the original interrupt's count put back in its stub (`orc_firq`: the frame,
+  then `BIT game_paused : INC game_time`...).  Its timing-neutral trace (`fx/tn-orc`) is identical to s43's in every traced byte, and the
+  port's (f1, f2, f5) to both; but **game_time differs from loop 52,310 on, by 1, and by 2 from loop 52,722**: two fields more in the
+  port.  The timing-neutral emulator counts a field whenever its interrupt's time with I set runs past the next display end, and since
+  s43 the interrupt has grown (the sound driver, the water: hundreds of cycles a field); twice in the recording a long one (a long tail)
+  reaches the next field in the newer builds and not in s43's.  The logic is identical; the clock counts real fields of a different
+  interrupt.
+- So the corrected oracle is the build this batch is gated against: **`fx/tree-c1` = the installed build of section 50 with only the
+  clock** (`fx/tn-c1`: trace and `gt.bin`).  f1, f2 and f5 are identical to it at all 115,570 loops with game_time compared
+  (`fx/tn-f5/cmpgt.txt`).  The interrupt time this batch adds (about 110 cycles a field) moved no field in the recording.
+- Tools: `GTOUT=file` in `min/h/elkrun.mjs` (and the staged `fx/tools/elkrun.mjs`) writes game_time's four bytes at each
+  process_keys; `GTA=a GTB=b node min/h/tracecmp.mjs ...` compares them and game_time + 1 .. + 3 in the traces.  Without them the
+  trace and tracecmp are as before (game_time masked), so older traces still compare.
+- The stimulus: nothing reads game_time (51.2), so it plays exactly as before: no better, no worse.
+
+### 51.8 Screenshots
+
+`build/min/stage/fx/shots/` (`fx/tools/fxshot.py`: the elkx dumps' h 0-639, lines 22-165, red and blue put right, x2 across, x4 down,
+nearest neighbour; beside them the BBC original on beebjit, `fx/tools/bbcshot.mjs`: the recorded stimulus to sample 300, then the
+original's own flash (&2A = &0B, until its routine chose white) and earthquake (`earthquake_triggered` = &80, 40 samples), its screen
+memory drawn as its 6845 and ULA show it, pixels 8 wide and lines 2 high):
+- `flash-port-vs-bbc.png`: the field before, the flash field, the BBC original's white field;
+- `flash-water-port-vs-bbc.png`: the same with the water in the window: white above, the cyan surface line, blue below, the margins
+  black;
+- `shudder-port-vs-bbc.png`: the field before (R2 &5B's place), the shudder field (the window two pixels right), the BBC original with
+  R2 = &5A.
+The BBC's scene is the stimulus's at sample 300, the port's the real-time run's at its loops 332-460 (another place in the ship: real
+time is not the recording's).
+
+### 51.9 Installed
+
+`fx/install.sh f5`, under `build/min/stage/INSTALL.lock` (before-copies in `fx/install-before/`, `pf/PF-before-fx.bin`,
+`sp/SP-before-fx.bin`; it refuses if the installed images differ from sw's g3 or elkgame changed).  elkgame is not changed.
+
+| image | md5 |
+|---|---|
+| `sp/SP.bin`, `build/sp/SP.bin`, `build/min/e/SP.bin` | c1331318b40cff8be352f0283247b870 |
+| `pf/PF.bin`, `build/pf/PF.bin` | e9c0ddf1ef33d4987737aec3d8f22fc3 |
+| `build/min/e/PF.bin` | c7da76dc6f305ac30ffdb5f75b4368ab |
+| `build/min/e/GAME.rom` | d0b6f7a7331aed9212ea490cf8f7c535 |
+| `build/min/e/LOWIMG` | e5109dbf76f67488a0ee90252ef1cac9 |
+| `build/min/e/LOADER.bin` | f122dabe72101271cca308c4f69f9bca (the sound driver's copy length) |
+| `AUX.bin`, `SPLOW.bin`, `SPLOW2.bin` | unchanged (43ff1d1e..., 0fdfcfa9..., 228f30d3...) |
+
+Sources: `min/exile.6502`, `min/gfx.6502`, `min/low2.6502`, `min/lowfx.6502` (new), `min/layout.6502`, `min/snd.6502`, `min/mkbanks.py`
+(`PF_QK`, `PF_PWFX`), `min/h/elkrun.mjs` (`GTOUT`), `min/h/tracecmp.mjs` (`GTA`/`GTB`), `pf/ipc.6502` (`FL_W`, `QK_R2`), `pf/pf.6502`,
+`pf/water.6502`, `pf/mkpf.py`, `sp/costs.6502` (`KP_S8` 0).  Also `min/edgetest/etlib.py`: section 50's install had left its `ROOT`
+pointing at `build/min/stage/sw/tree-g3` (the gate's tree), so the installed edge test ran that tree; it is the port's again.  The
+whole-recording tool with the fx tests is staged: `build/min/stage/fx/tools/elkrun.mjs`.
+
+### 51.10 For the user
+
+- **The flash is not the player's damage.**  In the original it comes only from a coronium boulder or crystal exploding, the maggot
+  machine's destruction, and the full secondary stack (a developer's warning).  Built as the original does it.
+- **Neither effect happens in the recorded playthrough** (no coronium explosion, no earthquake): the forced tests are their proof.
+- **Gaps**: no flash in a field with the water's surface in the window and u < 2 (one horizontal place in eight on the real ULA); no
+  shudder where pf_x = 1 mod 8 (one in eight).  The alternative for the second is a shudder there with a two-pixel copy of the row
+  above's last window column at the screen's left edge; say if that is preferred.
+- **Faithful quirks kept**: after an earthquake the picture may stay a character right (R2 keeps its last value), as on the BBC; a
+  flash shows one field in a white loop (here a field later than the BBC's, the same length).
+- **Cost**: about 110 cycles of interrupt time a field (+1 % fields in real time, the bed 0.4-1.4 % slower); the stub's code could be
+  moved into the playfield bank (2 MHz) to halve it.
+- The clock now counts; a save/restore (the ui agent's) should save it, as the original's Shift-F9 does.
+
+## 52. The disc as the product: a filing system in elkx, the loader, the title and Supervisor, save and restore (2026-12-06)
+
+The user's instruction: build the two missing pieces: f9's save and restore (the port had a stop there), and the title, intro and
+loader (the port started straight into play; its disc's first stage had never run anywhere, as elkx had no filing system).  Work area
+`build/min/stage/ui/` (`tree-m` the working sources, `tree-v1` the installed build, rebased on section 51's install (`tree-u1`..`u5` the same work on the build before it, gated there too), `elkx/` the emulators with a filing system,
+`roms/`, `bbc/` the original's screens from beebjit, `ref/` the original Supervisor's disassembly, `tests/`, `tools/`, `shots/`, the
+scripts `bld.sh`, `gtree.sh`, `gate.sh`, `tn.sh`, `full.sh`, `bedb.sh`, `bedset.sh`, `install.sh`).  Nothing committed.
+
+### 52.1 What the original does
+
+- **Disc, title, loader.**  `!BOOT` runs a BASIC loader (`!B`): MODE 5, colours 1 and 2 magenta and blue, `*LO.EXILE` (the loading
+  screen: Superior Software / Acornsoft's picture), shown until a key or 8 seconds, then `*RUN EXILEL`: the **Supervisor**
+  (level7.org.uk, "Exile disk protection and supervisor disassembly", kept as `ui/ref/sup.txt`).  It is a 17K program that holds a
+  copy of much of the game (its sprite plotter, the map generator, the object tables) to draw its screens.
+- **The Supervisor's options** (in its custom 128-pixel MODE 2, the text in a sprite font, yellow with a red shadow, under a title bar
+  with the EXILE logo): F0 Run Game, F1 Status, F2 See position, F3 Catalogue, F4 Load position, F5 Save position, F6 Score
+  Breakdown, F7 Default position; below them the position's state: "Default", "Unsaved", or File :"name".  F0 asks "May I use your
+  Sideways Ram ? (y/n)" and runs ExileSR (enhanced) or ExileB (standard).
+- **f9.**  SHIFT+f9 in the game (`f9_pressed`, O:3578) copies zero page &D9-&DF to &07F8, encrypts &07F8 onwards (a key worked by a
+  decimal ADC, carried on the cipher bytes; two checksums in place: `possible_checksum` over the plain bytes, `maybe_another_checksum`
+  over the cipher bytes; `timers_and_eor` set first) into &2C00-&7FFF, wipes &01C4-&28C3 (so a BREAK keeps memory) and stops.  The
+  player presses SHIFT+BREAK; the Supervisor finds the position at &2C00 ("Unsaved"); F5 saves it.
+- **The file**: OSFILE, &400 bytes, load address &2C00: the encrypted state, &37E bytes (rnd_state .. game_state_checksum_two: zero
+  page &D9-&DF then the game's &07FF-&0B75), then the rest of the 1K.  F4 checks the length (&400, else "Bad file"), decrypts, and
+  checks the fallback teleport (&99, &3C) and the first checksum (seeded &DC); a bad position is replaced by the default.
+- **Restart after death or completion**: none.  The game has no game over (the player is carried to a teleport); completion does not
+  end it.  The only way out is SHIFT+f9 or BREAK, to the Supervisor.
+
+### 52.2 The filing system in elkx, and the machine
+
+- **Clock Signal's Electron already emulates the Plus 3** (`Acorn::Floppy::Floppy1770` at &FCC0-&FCC7, `has_dfs`).  The ROM it asks for,
+  `DFS-1770-2.20.rom` (`~/elite-electron-roms`, the one the user's electron-audio `clkh` uses), is **ACP's 1770 DFS**, the Plus 3's
+  DFS for the Electron (it signs on "ACP 1770 DFS"); `electron_plus3.zip` holds ACP 1770 DFS 2.00/2.10 and Acorn's ADFS (1.13, 1.15),
+  `electron64.zip` the MOS 3.00 (Master) and BASIC.  **Chosen: a DFS (`.ssd` discs), on Plus 3 hardware**: the product disc stays a
+  DFS disc, which is what the user's real machine reads (below), and DFS's PAGE is &1D00, which the loader's buffer was laid out for.
+- **elkx** (`ui/elkx/mkfs.py`, a patch over any elkx source): with `ELKDISC=FILE.ssd` in the environment the machine has the Plus 3's
+  controller, the DFS in slot `ELKFS` (default 7) and sideways RAM only in the slots `ELKRAM` lists (default 0-6); the disc image is
+  written back when elkx quits.  New commands: `shiftbreak` (SHIFT held through a power-on reset until the disc is first read: the
+  boot), `break`, `quit`.  **Without `ELKDISC` the machine is made by the same call as before**: the patched emulators run the whole
+  recording with the same result (52.6).  Built: `elkx-fs` (the min elkx), `elkemu-fs` (port/elkemu's), `elkx-tnfs` (s43's
+  timing-neutral emulator, with `tnrng [VAL]` (read or set the TN sequence's state) and `tnoff` (back to real time)).
+- **The machine** the default models is **the user's own Electron: the ElkSD128** (a Plus 1 cartridge: MMFS, DFS-compatible, `.ssd`
+  images on SD; its filing system ROM in slot 7, sideways RAM in 0-6; the electron-audio discs ran on it, 3 December), with the Plus
+  3's controller standing in for the SD card (as `clkh` does).  The loader then finds banks 4, 5, 6 and 0.  **A period machine** that
+  fits: a Plus 3 with ACP's 1770 DFS (in its ROM socket, slot 4) and a Plus 1 with two 32K sideways RAM cartridges (e.g. ACP's
+  Advanced Battery-backed RAM, slots 0-3): `ELKFS=4 ELKRAM=0123` boots the same disc (banks 0-3 found).  Either way four 16K banks plus
+  the filing system's ROM, keyboard and BASIC: 7 of the 16 slots.
+
+### 52.3 The loader, the title and the Supervisor
+
+**The disc** (`min/mkgame.py`, from `min/build.sh`: the product disc): `!BOOT` (`*RUN EXILE`), `EXILE` (the loader's first stage,
+`min/boot.6502`, &5D00), `GO` (its second, `min/loader.6502`, &5D00: LOADER.bin, which the harness still loads), `SUPER` (the
+Supervisor, `min/super.6502`, &1D00), `TITLE` (the original's loading screen, 10K for &5800), `PF`, `SP`, `GAME`, `LOW`, `AUX` (with the
+AUX bank's share: below).
+
+| stage | where | what |
+|---|---|---|
+| `EXILE` (`bt_start`) | &5D00-&5F52, MODE 6 | the banks: each of 4, 5, 6, 7, 0-3, 12-15 with no ROM image ("(C" at (&8007)) whose &8000 and &BFFF hold what is written; then an alias test (each tagged at &BFF0, read back: electron-audio's); **"RAM banks: 4 5 6 0 1 2 3" shown**, "Exile needs four sideways RAM banks" if fewer; the first four kept in zero page &70-&73; loads AUX, GAME, SP, PF ("Loading map game sprites playfield"), each to &1D00 and copied up; `*RUN SUPER` |
+| `SUPER` | &1D00-&2D5D (674 bytes free below MODE 2's &3000) | the title (first entry only): MODE 5 dark, `*LOAD TITLE`, magenta, blue, white, until a key or 800 cs; the options screen (MODE 2): the original's title bar (its 1,536 bytes from the BBC's screen, run-length coded, 727 bytes), the options in the original's words and colours (each character drawn twice, the red shadow a pixel right and down, VDU 5), the position line; F0 F3 F4 F5 F7 as the original's; F1, F2, F6 say "Not in the Electron's Supervisor" |
+| `GO` (`ld_run`) | &5D00-&5F6D, MODE 6 | the banks from &70-&73; `GAME` loaded again if the game bank has run (`CT_DIRTY`); `LOW`; the position from AUX (`AUX_P`) into the game bank's state block and LOW's zero page image; **the OS's main memory &0000-&1CFF kept in AUX** (`AUX_OS`), for SHIFT+f9's way back; then `ld_go` |
+| `ld_go` | as before | as before, and `f9_ax`'s immediate (AUX's number) |
+
+What is reclaimed: the loader and Supervisor live only where the game later has its cold area, its ring and LOAD_BUF; **no byte of the
+game bank** is used (GAME.rom is byte for byte as installed), and in main memory the game keeps only 25 bytes (`f9_arm` at
+&0509-&0513 after SPLOW2, `f9_save` at &29AF-&29BC after section 51's `lw_fx`, all free before).  The AUX bank's share (`min/uiaux.6502`, laid into the disc's AUX by `mkgame.py`; the harness's
+`AUX.bin` is as before): `AUX_OS` &8C00-&A8FF, `AUX_CTL` &B000-&B01F (the position's kind and state, the game bank dirty, entered from
+the game, the file's name), `AUX_F9` &B040- (the way out) and its copier at &B200, `AUX_P` &B400-&B8DF (the position: the block and zero
+page), `AUX_D` &BA00-&BEDF (the default position: init.bin).
+
+**Fidelity**: the title is the original's picture pixel for pixel (MODE 5 is the same on both machines); the title bar is the
+original's bytes (MODE 2 stores a pixel alike); the text is the OS's font (20 columns), not the original's sprite font, which needs
+the game's spritesheet and plotter; the layout follows the original's (the bar at the top, eight options, the state line).  Left out:
+F1 Status, F2 See position, F6 Score Breakdown (about 10K of the original's 17K: its sprite plotter, map generator and scoring), the
+"May I use your Sideways Ram?" question (the Electron's version needs it), the disc protection and the decryption of the program
+files (not needed: the files are plain), and the original's `*FX200,3`.  The encryption of the position is kept: it is the file's
+format.
+
+### 52.4 Save and restore
+
+**f9** (`min/exile.6502` `f9_pressed`, MIN: its stop replaced by `JMP f9_arm`; still SHIFT+f9, the Electron's 9):
+1. `f9_arm` (main memory &0509) rewrites main_loop's first instruction, `JSR gfx_sync`, to `JSR f9_save`, and returns: the loop
+   finishes as it would.
+2. At the next loop's top (**the position is taken at a loop's boundary**, where the game would carry on from it) `f9_save`: SEI,
+   pages AUX, `JMP AUX_F9`.
+3. `AUX_F9`: the copier into main memory (&7F00) copies the state block (&383 bytes) out of the game bank; back in AUX, zero page
+   &00-&DF and the block into `AUX_P`; "Unsaved"; **the OS put back**: &0000-&1CFF from `AUX_OS` (zero page, stack, vectors, the VDU's
+   and the DFS's workspace, the Plus 3's NMI code at &0D00), the ULA as the OS keeps it (&FE07 from &0282, the interrupt enables from
+   &025B into &FE00, pending interrupts cleared), &F4 = AUX, CLI, MODE 6, `*RUN SUPER`.  The playfield, sprite and sound interrupt is
+   gone (IRQ1V is the OS's again); F0 later starts everything afresh (`ld_run`, `ld_go`, `min_start`: the jump starts both banks,
+   `pf_init` and `sp_init`; the sound driver is copied down and its zero page set).
+
+**The file** (`min/super.6502`; `ui/tools/posfile.py` decrypts it independently): **bytes &000-&3FF are the original's format**:
+the original's &37E plain bytes (zero page &D9-&DF, then the block from `game_time`), `timers_and_eor` set as SHIFT+f9 sets it,
+encrypted by SHIFT+f9's algorithm with its two checksums worked in place, zeros to &3FF; OSFILE load address &2C00.  **Bytes &400-&4FF
+are this port's**: zero page &00-&DF, the block's bytes the original does not keep (+0..+8, +&380..+&382) and the three it changes as it
+saves (+&37, +&35C, +&37F, as they were), "ELKEXILE", 1, an XOR of the &FF before it.  F4 accepts &400 bytes (a BBC Micro's: restored as
+the original's intro does: zero page &D9-&DF from it, the rest of zero page the default's, the checksums as the intro leaves them,
+every object but the player marked unplotted) or &500 (this port's, signed: restored whole); a bad position gives the default, as the
+original's.  Truncated to &400 bytes, the port's file is a BBC Micro file.
+
+**The proof** (`ui/tests/proof.sh v1 3000 3000` and `v1 20000 1000`, timing-neutral on `elkx-tnfs`, the TN sequence "1 30"; results in `ui/pr3000v/`, `ui/pr20000v/`):
+
+| check | result |
+|---|---|
+| a real boot to loop 3000 against the harness's TN run (`tn-v1`) | **identical at all 3,001 loops** (the boot is the harness's start) |
+| the file's position against the game's state at the save (`tests/posmatch.py`) | **the same bytes**: the block (&383) and zero page (&00-&DF) at the save, at both save points (3,000, 20,000) |
+| the file decrypted by the BBC Micro Supervisor's algorithm (`tools/posfile.py`) | fallback teleport &99,&3C, first checksum right, the port's &100 signed |
+| **save, then F0 at once** (the game goes on from the Supervisor) **against a fresh boot, F4, F0** | **identical at every loop**: 3,000 loops after the save at 3,000; 1,000 after the save at 20,000 (no byte left out) |
+| the restored game against the run that was never saved (`tn-v1`, loops 3,001-6,000 and 20,001-21,000) | not identical (below): the first difference at loop 0 or 1 after the restore at every save point tried (1,000, 3,000, 8,000, 20,000) |
+
+**Why the restored game is not the never-saved one, byte for byte.**  The position is the whole game state (posmatch), and a restore
+in a fresh boot is exactly a save followed by F0 in the same session.  What neither carries is the display: F0 starts the playfield
+and sprite banks with a jump (as a teleport does), the window placed at its target's square and seeking the target from there, every
+slot without an old view.  Since section 12 the game's plotter outputs (the on-screen flag, `object_stack_flags` bit 0, and
+`skip_sprite_calculation_flags`) are worked out against the displayed window (the "deliberate divergence" of plan 12), so for the
+few loops while the window settles an object at the window's edge can be on the screen in one run and off it in the other
+(`object_stack_flags`+15 at loops 1-4 after the restore at 3,000 and 8,000), and the game's course can then part (it did at 3,000 and at 20,000; at 1,000 and 8,000 the two runs met again within 400 loops but for those flags).
+The game bank also holds state the original's save leaves out, which a restore takes from the fresh image (`ui/tests/statediff.py`
+on the save at 20,000: `scroll_offset_x`/`_y` (the pan), `screen_offset_*`, `water_level_low`, `player_east_of_76`,
+`door_data_pointer_store`, `L161C`, `autofire_timeout`, `player_can_move`, `nearest_object`, `can_we_scroll_screen` and some
+self-modified operands, besides the caches (`mm_*`, `p_es_*`, the square memo) and the sound tables): at 20,000 the logic's view
+(`screen_start_square_*`, &C7-&CA) parts at loop 1.  The other differences are scratch the game writes before it reads (`f3_xy`, `f2_xy`, `map_address` &0F, &10, &A4-&A5: the last map
+lookup's; `plotter_x` &AE), and the old image's bits of &6E (MASK6E).  The original's own save is further from exact (it keeps 7 of
+the 224 zero-page bytes).  Making the restore match the never-saved run exactly needs both the whole of the game bank's and the cold area's mutable state in the
+file (about 28K, which the Supervisor cannot buffer: DFS saves only from main memory) and either the window and sprite banks' state
+or logic that does not read the window (docs/engine-api.md 0, recommendation 4): **a decision for the user**.
+
+### 52.5 Tests
+
+| test | what | result |
+|---|---|---|
+| `ui/tests/firstloop.py` | the boot (SHIFT+BREAK, title, F0) against the harness's start at the first `process_keys`: zero page, low and cold, the sound driver's pages, the whole game bank (bank numbers aside) | **equal** in every byte compared (ElkSD layout, banks 4 5 6 0, against the harness's 6 5 4 7) |
+| `ui/tests/uiflow.py` | the disc in real time: four banks found and shown; the title (MODE 5, the original's bytes); the options (MODE 2, the original's bar); F0 to the game; **SHIFT+9 pressed** (the real keys): back to the options, "Unsaved"; F5, name, drive: saved; F7 default; F4 the file: loaded; F3 the catalogue; F1 not ported; F0 the loaded position runs; the file checked by posfile.py | **PASS** (13 checks), on the ElkSD layout and on the Plus 3 + Plus 1 one (`ELKFS=4 ELKRAM=0123`: banks 0-3) |
+| `ui/tests/proof.sh` | 52.4 | above |
+
+### 52.6 Gate
+
+All on the installed images (GAME.rom, PF, SP, AUX as installed by section 51, byte for byte; LOWIMG and LOADER.bin with the f9 bytes;
+logs `ui/tn-v1/`, `ui/full-v1/`, `ui/gate-v1.out`, `ui/gate-v1/`, `w1/bed/logs/ui-v1-*`, `ui/wtb/`):
+
+| check | result |
+|---|---|
+| timing-neutral whole recording | **IDENTICAL at all 115,570 loops** against s43's (game_time masked, `tn-v1/cmp.txt`) and against section 51's installed build with game_time (`fx/tn-f5`, `tn-v1/cmpgt.txt`) |
+| the TN run from a real boot (52.4, loops 0-3,000 and 0-20,000) | identical to the harness's (`ld_go`) TN run: the boot is equivalent to the harness's start |
+| real-time whole recording | 17,221 pictures, **0 wrong**; 861 displayed, 0 lit outside the window; every locked field **pal 29/712 exit 158/8**; slot lengths as installed (6 1,171, 7 1,273, 8 1,235, the long slot as before); **312,988 fields, as section 51's; the ring digest at every picture byte for byte its** (`fx/full-f5/ring.dig`) |
+| pslot (1,040), pstep, pmake, kbtest, kftest, ebtest, lwtest, tcheck, pcal | all 0 wrong |
+| strict gate | PASS |
+| edge test 305-307 | 0 border-lit, 0 display-mismatched fields; DESIGN counts as section 51's (`fx/gate-f5/et2-*`: W 113,974 / 120,495 / 51,110, H 21,592 / 31,763 / 20,561) |
+| sim (four ways), simx (three), sqcheck, memcheck | 0 wrong |
+| pftb (9 x 20,000 fields) | 0 ring errors, 0 wrong pictures, every field 158/8 |
+| bed (seven 5,000-field runs, image set `ui-v1`) | throughput and the DESIGN oracle's counts the same as section 51's (`fx-f5`) in all seven (0.783, 0.740, 0.407, 1.355, 0.707, 0.677, 0.758 requests a field) |
+| worldtb (on the filing-system elkx, `elkemu-fs`) | 3,981 pictures 0 wrong, 19,700 of 19,700 fields standard, exit 0 |
+| oracle images | as `min/grind/oracle.md5` (`ORACLE=1 min/build.sh`: `min/uilow.6502`, `uilow2.6502` given to streams for the name) |
+| firstloop, uiflow (both machines), proof | 52.4, 52.5 |
+
+### 52.7 Installed
+
+`ui/install.sh v1` (took `build/min/stage/INSTALL.lock`; refused unless the installed images were ui's base, `ui/rebase.md5`: section 51's;
+before-copies in `ui/install-before/`).  Sources: `min/loader.6502`, `min/layout.6502`, `min/mkgame.py`, `min/build.sh`, `min/exile.6502`;
+new `min/ui.6502`, `min/uilow.6502`, `min/uilow2.6502`, `min/uiaux.6502`, `min/super.6502`, `min/boot.6502`, `min/ui/` (the original's bar and title).
+`build/min/e` from `tree-v1` (GAME.rom unchanged; LOWIMG, LOADER.bin, the disc, new BOOT.bin, SUPER.bin, AUXUI.bin, AUXD.bin).  elkx:
+`elkemu/elkx.cpp` and `build/min/elkx.cpp` patched by `elkemu/mkfs.py` (new) and rebuilt (no change without `ELKDISC`).  Staged, not
+installed: `ui/tools/elkrun.mjs` (the whole-recording tool with `BOOTDISC`, `LOADPOS`, `TNRNG`, `KEYOFF`, `SAVEAT`, `CONTINUE`), the TN
+emulator with a filing system (`ui/elkx/elkx-tnfs`), the tests, `tools/render.py` (screens from memory), `tools/eshot.py`.  Screenshots:
+`ui/shots/` (each screen, and the BBC Micro's title and options beside the Electron's).
+
+## 53. Clipping with one owner each: the logic against Exile's own view, whole-image records cut by the engine (2026-12-06)
+
+The user's decision ("Do 2 and 3", `docs/engine-api.md` 5): the engine alone clips for drawing, each record holding the object's whole
+image in world terms; Exile computes only what the game's logic reads (the on-screen flag, `this_sprite_width`, `plotter_x`, the
+skip flags, the teleport shrink), against its own view, as the BBC original does; the published view (`SP_GEN`/`SP_V*`, `sf_pub`) and
+the per-slot view bookkeeping go.  Work area `build/min/stage/clip/` (`tree-i` section 50's installed sources, `tree-k` sections 51-52's, the base installed on; `tree-w3` the working
+sources; `clip.patch` the difference; `bld.sh`, `fit.sh`, `tn.sh`, `full.sh`, `gate.sh`, `bedb.sh`, `bedbase.sh`, `p8k.sh`, `install.sh`).
+Nothing committed.
+
+### 53.1 The first question: is the published view the game's own in the timing-neutral run?
+
+**No, and it is not meant to be.**  `SP_V*` is the ring's guaranteed-held region at the previous tail: the clip's 56 columns (55
+while a column step is in hand) from the *displayed* window, and the 18 cell rows (144 lines) every class holds, from the half row
+at or above the window's top (16 rows in the field a step changes the half row).  Exile's own view E is 56 columns × 128 lines from
+`screen_start_square_*`.  So V is 16 lines taller than E, its top is snapped to a half row, and it follows the window, which lags
+the target within a loop in the timing-neutral run too (one stall a loop at `gfx_sync`, and the window seeks a column or two lines
+a field).  The installed build's timing-neutral trace differs from the BBC oracle's from **loop 118** (an on-screen flag, &08D1)
+and in 113,550 of the 115,570 loops (`clip/tn-i0`, against the pan-1 oracle; the trace since deleted).
+
+**With the logic against E the view's differences all go**, and what is left between the Electron's game and the BBC oracle is older
+and has nothing to do with clipping:
+1. **The pan** (section 16: `maximum_scroll_x_offset` 1 under `MIN`, 2 in the oracle).  An oracle built with 1
+   parts from the true oracle at loop 8,521.
+2. **The plotter's zero-page by-products, read back by the game** (since section 12, when the port stopped making them):
+   - `this_sprite_width` as the background strip's plots leave it (`plot_background_strip_from_cache`, which the port no longer
+     runs), read by `recalc_called_from_bob_up_and_down` for an NPC turned before its own plot: first at **loop 2,338** (traced: an
+     extra `plot_sprite` store of width &70, sprite &60, in the oracle's player turn; the RNG `timer_1` then takes another A);
+   - `velocity_signs_OR_pixel_colour` (&99), a pixel colour of the original's line loop, whose bit 7 `calculate_object_centre_deltas`
+     takes as the carry into its x subtraction: first at **loop 6,537** (`support_delta_x_low` one less);
+   - the rest of the by-products (&00 &01 &02 &10 &11 &20 &22 &69 &6C &9D &A0 &A1) by the same mechanism, wherever read.
+   An oracle with those neutralised (`clip/tree-op3`: pan 1; the strip plots nothing, as the port's; `plot_sprite`'s by-products
+   saved and restored round it in `plot_object`), trace `clip/otrace-p1b.bin`, is the original's logic less exactly the port's two
+   known departures.
+
+**The clip build's timing-neutral trace is identical to that oracle at all 115,570 loops** (zero page and the state block,
+`min/h/tracecmp.mjs`, the exemptions of section 14: &0F &10 &A4 &A5 &93 &94 &B0-&B3 &71 &72, &31 in bit 7; `clip/tn-c5`, `tn-c7`, `tn-c12`).
+So 3 keeps the comparison with the original, in a stronger form than the build had since section 12: the game is the original's
+in everything sprites touch.  And because nothing the logic reads now depends on the window, **the real-time game is the
+timing-neutral game**: the whole recording in real time (`clip/full-c12`) leaves a trace identical, at all 115,570 loops, to the timing-neutral run's and
+so to the oracle's.
+
+To match the unmodified oracle as well, the port would have to reproduce the by-products: the background strip's last square plot
+(its `this_sprite_width`, a palette decode and the across clip, about 150 bytes of game code and some hundred cycles a strip) and the
+line loop's pixel colours and counts in zero page (a palette decode a plotted image, about 60 cycles a plot).  Not done: for the
+user (53.9).
+
+### 53.2 The design as built
+
+**The logic** (`sp/po.6502`, `sp/plot.6502`; `min/exile.6502`).
+- `sp_po` → `plot_sprite`.  The views are the original's (`e_view`): the new image's is E from the game's zero page (7 × 4
+  squares); the old image's, per axis, E ∩ (E − the scroll's velocity), the original's sums after `L169F` instruction for
+  instruction (`scroll_square_*_velocity_*`).  They are worked out again only when `E_GEN` (main memory &2F7A) moves: the game
+  counts it in `elk_soff_done` at a refocus that scrolls and at the first after one that did, and at every start (`min_start`:
+  a restored position's start too, since the loader puts back low's `E_GEN` with low).
+- Exile's per-axis clip makes only what the logic reads (`plot_sprite_continued`, `L0DD3`, `L0DF0`): on or off, and what the view's
+  edges leave of the size.  No screen place, no `this_sprite_a/b` adjustment, no partflip.
+- The original's strips (across and down) are logic only: skip flags &0A, the strip's width across, `plotter_x` &FF; nothing drawn.
+  (The port's earlier `P_SY` test, an addition for the window's rows, is gone: the down strip is the original's again.)
+- The game's off-screen reject (`p_rj_a0`) reads E from zero page; the skip of unchanged objects is keyed on `E_GEN`.  `P_RJ`, the
+  per-slot old views (`s_v*`, 96 bytes), `gfx_view`, `gfx_keep`, `gv_fresh`, `gv_ax`/`gv_no` and `sf_pub` (with `v_h`) are gone.
+
+**The record and its life** (`sp/plot.6502`).  `dp_new` makes the whole image: first byte column (x, x low)/32, first line (y, y low)/8,
+all rows, all byte columns, the image's first row (0, or rows−1 up-down) and first stored column; a teleporting object's is its shrunk
+rectangle (saved by the resize, `d_t*`).  The drawing decides for itself, at every plot:
+- Exile's op: the slot's record becomes the whole image if the new image is on E, else none (`on_draw`, `on_nn`: queued only if the
+  slot has an image drawn or queued);
+- Exile does nothing because both images are off E: an image the slot still has is taken off (`psf_rts` → `on_draw`);
+- Exile does nothing because the object is unchanged (or makes a strip): nothing, unless a jump emptied the records (`on_chk`).
+A record is not empty exactly while its object's last plot had the new image on E.  The game's reject and its `&F0` path skip only
+objects whose record is already empty, so a record cannot go stale: leaving E or becoming invisible takes it off at that plot.  The
+L job no longer drops records.
+
+**The engine's cut** (`sp/dx.6502`, `sp/sp.6502`).
+- Across (`xi_p`, back in the bank from `SPLOW2`): wholly in; cut at the right; cut at the left, where a hot image's stored column
+  is moved on and the fast path still applies (`xi_sl`).
+- Down: the fast path when every row is one every class holds now and after the prepared step; otherwise **runs of one class's
+  columns** (`xe_rn`: a square's columns share a band, so at most three spans an image, not one a column), or column by column in
+  the L job (`xe_cut`, as before).  An image beginning above the bands' origin (less than 256 lines) is cut there (`xi_in`), so its
+  lower part is drawn and erased.
+- **A latent fault found and fixed**: the L job's scan tested a second strip (the tail's own vertical step) against the first strip's
+  lines `xl_w1` even when there was no first strip, so with a stale `xl_w1` equal to the strip's lines it skipped every record
+  (`xq_3`).  Harmless with Exile-clipped records (their rows were all in the band every class holds, which the strips never touch);
+  with whole images it left the entered strip undrawn, and the later erase put the image into fresh map: ghosts in the bed's
+  vertical scrolling (7,805 stale-byte frames per 100,000 in `vert`, 0 after).
+
+### 53.3 Measured
+
+**Whole recording, timing-neutral** (`free_cycles` a loop; `clip/tn-*`).  The installed build plays another game (its logic followed
+the window), so its figure is not like for like; `e2` is: the installed drawing (Exile-clipped records, the views' sums, Exile's
+full set-up) with the logic against E, the views cached by `E_GEN` (`clip/tree-e2`), playing exactly this build's game.
+
+| [M] | installed (section 51's, `fx/tn-f5`) | `e2` (on section 50's sources): installed drawing, the logic against E | clip on section 50's sources (`tn-c7`) | **clip (`tn-c12`)** |
+|---|---|---|---|---|
+| trace | parts from the oracle at loop 118 | identical to the oracle variant | identical to the oracle variant | **identical to the oracle variant at all 115,570 loops** |
+| `free_cycles` a loop | 27,829.9 (3,216,301,155) | 26,221.6 (3,030,426,289) | 26,184.8 (3,026,172,177) | **26,186.9 (3,026,419,883)** |
+
+So on the same game the division costs nothing: `c7` is 36.8 cycles a loop under `e2`.  Against the installed build the whole recording
+is 5.9% cheaper, most of it because the game is another (the original's), which this cannot separate.
+
+**8,000 loops in real time** (`clip/p8k.sh`; s48's profile tool with the AUX bank; the real-time game is the timing-neutral one for
+`e2` and clip, another for the installed build):
+
+| [M] | installed (section 51's) | `e2` (section 50's) | clip (`c7`, section 50's) | **clip (`c9`)** |
+|---|---|---|---|---|
+| fields | 24,981 | 24,483 | 24,176 | **24,447** |
+| foreground + tail a loop | 34,909 (30,126 + 4,783) | 34,558 (29,796 + 4,762) | 34,288 (29,489 + 4,798) | **34,307 (29,496 + 4,811)** |
+| `sprite` context (`TH_SPDRAW`), a loop | 1,760 + 434 | 1,483 (1.84) + 431 | 1,255 + 430 | **1,255 (1.84 calls) + 430** |
+| tail line loops (`irq>exec>xspan`) | 304 | 303 | 396 | **392** (whole images draw more bytes: the parts outside E the window shows) |
+| game logic | 24,930 | 24,883 | 24,811 | **24,815** |
+
+By label on the same game (`e2` → clip, `s45/pcattr.py`): Exile's clip arithmetic less its screen places and the strip's b sums
+about −220, `sf_pub` −138 (interrupt time), the per-image prologue and the edge cut about −40; `dp_new`'s whole image about +20,
+`on_draw`/`on_chk`/`on_nn` about +55, `e_view` once a view change about +50 (it was 575 of view bookkeeping in the installed build).
+
+### 53.4 The bed (50,000 fields a main seed; `world/bed/baseline.sh`'s seeds and options; installed image set `clip-i0`, this `clip-c7`)
+
+| run (per 100,000 frames) | installed `clip-j0`: wrong / S / SL / ST / BG, lit; completed a field | **clip `clip-c9`** |
+|---|---|---|
+| main | 25,795 / 16,676 / 2,466 / 8,033 / 0, 0; 0.689 | **18,506 / 8,330 / 2,506 / 8,256 / 4, 4; 0.717** |
+| osc | 38,401 / 24,060 / 7,080 / 10,432 / 0, 0; 0.729 | **24,290 / 7,961 / 7,204 / 10,134 / 0, 0; 0.756** |
+| hfast | 47,357 / 19,122 / 6,085 / 26,544 / 0, 0; 0.455 | **35,188 / 6,189 / 5,924 / 24,560 / 0, 0; 0.455** |
+| vert | 34,967 / 22,913 / 1,123 / 11,587 / 0, 0; 0.669 | **38,650 / 25,376 / 1,123 / 12,690 / 4, 4; 0.696** |
+| part | 18,860 / 11,050 / 2,734 / 6,314 / 0, 0; 0.680 | **16,854 / 7,208 / 3,062 / 7,030 / 0, 0; 0.695** |
+| follow | 21,726 / 8,662 / 606 / 12,728 / 0, 0; 0.731 | **20,169 / 7,022 / 640 / 12,653 / 0, 0; 0.747** |
+| load16 | 29,006 / 9,641 / 3,197 / 17,612 / 0, 0; 1.257 | **25,188 / 4,124 / 3,939 / 18,002 / 0, 0; 1.384** |
+| load8 | 23,157 / 7,339 / 3,473 / 13,693 / 0, 0; 1.194 | **17,589 / 2,553 / 2,938 / 12,598 / 0, 0; 1.211** |
+| still | 9,343 / 16 / 8 / 9,327 / 0, 0; 0.718 | **10,005 / 0 / 8 / 9,997 / 0, 0; 0.725** |
+
+(The bed's images: section 51's installed build, `clip-j0`, against clip on it, `clip-c9`: its sprite bank and game bank are the
+installed `c12`'s; `c12` differs only in low's and the loader's section-52 code and one store in `min_start`.)
+- **S falls by half in the main mix** (16,676 → 8,330 a hundred thousand frames) and by two-thirds where objects straddle the side
+  edges (osc, hfast, load16, load8); `still` 0.  The edge lag of the old design is gone: a drawn record is the whole image, and every
+  cell a step brings in is drawn from it by the L job.  **Throughput is up or equal in every run** (main 0.689 → 0.717 completed a
+  field; load16 1.257 → 1.384; hfast 0.455 both).
+- **What S still is** (the bed's oracle split by the game's view, `clip/bedx`, 3,000 fields of main s101 and 25,000 of vert, on
+  section 50's base): `Son`, an object on the camera's view whose next plot has not yet come (the camera moved, the window followed,
+  the object's turn is later in the loop: traced at fields 265-268 of main s101, where the window showed column 1,177 three fields
+  before slot 12's plot), and `Soff`, an object off the new view where the window, lagging, still shows it.  No `Sx` (a stale byte,
+  no object due).  Main s101 3,000 fields: S frames 717 → 568 (`Son` bytes 8,760 → 5,878, `Soff` 247 → 110).
+- **vert is the exception**: S 22,913 → 25,376.  Its camera runs far ahead of the window up and down (up to 80 lines), so more
+  objects are off the game's view where the window still shows them (25,000 fields: `Soff` frames 540 → 1,304; `Son` frames
+  5,562 → 5,368, bytes 181,246 → 218,763).  That is the original's semantics: the game does not draw what is off its view.  (Before
+  the L job's fault was fixed, vert also had stale bytes, `Sx`, 7,805 frames a hundred thousand; 0 after.)
+- **The stale-image hole** (irq-sprites-design 27.2): a record is emptied at the plot that leaves its object off the game's view or
+  invisible, and drawn again at the next plot that brings it back (or at the first after a jump, `on_chk`); no record outlives its
+  object's last plot.  No stale byte in any run.
+- **BG and lit, for the user**: single frames in which the whole displayed window is wrong (the bed's `disp_bad`: the picture not
+  the ring's, light in the margins) with the window still: clip 7 in the main mix's 197,500 frames (s101 fields 16,580, 17,116,
+  21,618, 48,548; s102 26,732; s104 16,478, 40,998) and 1 in vert (13,138); the installed build 0 here (section 50's 1 in main and 1
+  in load16).  N1 0 everywhere.  The playfield's rare event of plan section 44.4 is of this kind; the larger tails of whole images
+  (more display ends nesting in the tail's drawing) may be what makes it commoner.  Not traced: the whole recording's displayed
+  checks (815) found none.
+
+### 53.5 The gate
+
+- **Timing-neutral**: identical to the oracle variant (`clip/otrace-p1b.bin`) at all 115,570 loops (`clip/tn-c12/cmp-oracle.txt`),
+  and to `tn-c5`/`tn-c7` (the same logic); 26,186.9 (3,026,419,883) a loop.
+- **Whole recording in real time** (`clip/full-c12`): 16,316 pictures checked, 0 wrong (0 wrong bytes), 0 gap bytes; displayed 815 checked, 0 wrong; every locked field `pal 29/712 exit 158/8`; slot lengths the
+  installed set by kind (long slot 6815-6823, 1,171, 1,273 four ways, 1,235, 316/444); 0 stores into low's or the cold area's code;
+  its trace identical to the timing-neutral one.
+- **Every-loop record check** (`RECPIC`, 4,000 loops of c5, the drawing as c7's but the two faults below): 3,445 pictures of the
+  window's interior against the slots' drawn records, all images, 0 wrong; `RECCHK` (hot records) 3,607 loops, 0 wrong.
+- **Calibration**: `pcal` every unit way 506, slots 6/7/8 and the long slot of their lengths; `pslot_t` 1,040 slots, 0 not of their
+  length; `pstep_t` 2,000, 0 wrong; `pmake_t` 0 wrong; `tcheck` 927 instructions 0 wrong; `kbtest` PASS; `kftest` 0 differences;
+  `ebtest` 20,000, 0 wrong (now against the game's view and velocities); `lwtest` 842, 0 wrong.
+- **Strict gate PASS**; oracle images as `min/grind/oracle.md5` (after `e_vl` moved to main memory as `E_VL`: in the game bank the
+  oracle's banked build refused it, "cold write ... data across banks").
+- **Playfield** (unchanged image): `sim.py` four ways, `sqcheck` 65,536 squares 0 wrong, `memcheck` stack and the known writes only,
+  `pftb` nine runs 0 ring errors, 0 wrong pictures, every field locked `pal 29/712 exit 158/8`; `simx` 20,000 fields 0 wrong against a
+  BG8=0 build (`clip/tree-z1`).  `world/worldtb.mjs` 20,000 fields: 19,700 standard, exit 0.
+- **Edge test** (regenerated driver, which now counts `E_GEN`; seeds 305-307, 6,000 fields each): 0 display mismatches, 0 late
+  fields, 0 margin or gap bytes (G, g 0), border lit 0.  Its DESIGN oracle and classifier still do not apply to tail drawing.
+
+### 53.6 Bytes and coverage
+
+- Sprite bank: the views' code and the slots' views out (about 590 bytes), the edge cut and the drawing's decision in (about 360);
+  **hot set 3,982 → 4,214 bytes, coverage 92.7% → 93.3%** (`sp/mksp.py` `HOTBYTES`; `fit.sh`).
+- Main memory: `SPLOW` 416 → 301 bytes (153 free at its end, was 38); `SPLOW2` 92 → 33 (74 free, was 15: `xi_pm` is in the bank
+  again); &2F30-&2F3F (`P_RJ`) and &2F7C-&2F7F free; `E_GEN` &2F7A, `E_VL` &2F7B.
+- Game bank: 72 → 71 bytes free.  Cold area unchanged.
+
+### 53.7 Installed
+
+`clip/install.sh c12` (taken under `build/min/stage/INSTALL.lock`; it refuses if the installed images are not sections 51 and 52's
+(`clip/base.md5`) or if a source it replaces changed; before-copies in `clip/install-before/`, `sp/SP-before-clip.bin`).  Rebased twice
+while gating: onto section 51's sources (`tree-j`), then section 52's (`tree-k`): the sprite and game banks of `c9` and `c12` are those
+the bed ran on.  The installed sources, copied over a clean tree and built afresh with the installed elkgame, give the images byte for
+byte (`clip/inst-rebuild.txt`); after the install 3,000 loops in real time: 457 pictures, 0 wrong (the staged picture check,
+`clip/tools/elkrun.mjs`; the port's `min/h/elkrun.mjs` reports a few wrong pictures under objects on the build before this one too: its
+check has not followed sections 50-51).
+
+| image | md5 |
+|---|---|
+| `sp/SP.bin`, `build/sp/SP.bin`, `build/min/e/SP.bin` | 8a829e4dbe7ce4a7f1d63522509d0e55 |
+| `build/min/e/GAME.rom` | 1a7dc6779a220f19002abcfb8bc72f00 |
+| `build/min/e/LOWIMG` | 46f039f2bce700238e92417b748025e5 |
+| `build/min/e/LOADER.bin` | 5233d86f617e5083bfc99f8b113288dd |
+| `build/sp/SPLOW.bin`, `SPLOW2.bin` | 26fdc8bf836fffc906147a2597a9d2a2, ef8c4e29ac96163eeae64dffd9d40f9b |
+| `pf/PF.bin`, `build/min/e/PF.bin`, `AUX.bin` | unchanged (e9c0ddf1..., c7da76dc..., 43ff1d1e...) |
+
+Sources: `pf/ipc.6502` (`E_GEN`, `E_VL`; `SP_GEN`/`SP_V*` and `P_RJ` gone), `min/exile.6502`, `min/gfx.6502`, `sp/po.6502`,
+`sp/plot.6502`, `sp/dx.6502`, `sp/sp.6502`, `sp/mkvars.py`, `sp/mksp.py`, `sp/build.sh`, `sp/ebtest.py`, `min/edgetest/driver.6502`,
+`min/edgetest/mkdrv.py`, `world/bed/driver.6502`, `world/bed/mkbed.py`.  elkgame untouched.
+
+### 53.8 Files and tools
+
+- `clip/tools/oracle.mjs` (OR=a build's `build/min`), `clip/tools/oww.mjs` (an oracle's stores into one address in one loop, by
+  beebjit's `xww`), `clip/tools/firstdiff.py` (each byte's first differing loop between two traces); oracles `tree-op` (pan 1; deleted)
+  and `tree-op3` (and the strip and the plot's by-products neutralised: the reference), trace `otrace-p1b.bin`
+  (the pan-1 trace and an intermediate with only the strip's width neutralised were deleted).
+- `clip/tools/elkrun.mjs` (sw's, with `RECCHK` (every loop: the window's interior against the map and every drawn hot record) and
+  `RECPIC` (every loop: the picture check against the slots' drawn records instead of the game's flags)); `clip/bedx/` (the bed's
+  Python with S split by the game's view: `Son` the object due there is on E, `Soff` off it, `Sx` no object due: a stale byte;
+  `BED_SXDUMP`, `BED_SONDUMP`, `BED_PSLOG`, `BED_WATCH`, `BED_WF` debugging dumps).
+- Builds: `tree-e1` (step 1's prototype: the installed drawing, the logic against E), `tree-e2` (the same with the views cached:
+  the like-for-like reference for the drawing's cost), `tree-c1`..`c12` (`c12` installed: `c7` with the game's one byte of `elk_soff_done` in main memory, `E_VL`, for the oracle build's streams (`c8`), rebased on sections 51 and 52's installed sources (`tree-k`, `tree-w3`), and `min_start` counting `E_GEN` (`c12`: the save-and-restore proof's find)).
+- The bed's driver and the edge test's driver count `E_GEN` when their camera moves (`world/bed/driver.6502`,
+  `min/edgetest/driver.6502`; `mkbed.py`, `mkdrv.py` define it); `sp/ebtest.py` sets the game's view and velocities.
+
+### 53.9 For the user
+
+1. **The timing-neutral reference has changed.**  The game's logic is the original's again (against its own view), so the
+   installed build's timing-neutral trace is no longer the earlier builds' (they part at loop 118).  Later changes are to be compared
+   with `build/min/stage/clip/tn-c12/tn.trace` (and so with the oracle variant `clip/otrace-p1b.bin`).  The other agents' `tn.sh`
+   scripts compare with `s43/tn-i/tn.trace`: that comparison now fails by design.
+2. **Matching the unmodified BBC oracle** would need the plotter's zero-page by-products made again: the background strip's last
+   square plot (for `this_sprite_width`: its palette decode and across clip, about 150 bytes of game code and 150-400 cycles a loop
+   by count) and the line loop's colours and counts (&00-&02, &10, &11, &20, &22, &69, &6C, &99: a palette decode an image drawn, about
+   60-80 cycles an op).  Estimated +250 to +450 cycles a loop and 250 bytes; not built.  Today's reference neutralises them in the
+   oracle instead (`clip/tree-op3`).
+3. **What S still holds** in the bed: an object the window shows before the game has plotted it under its new view (the camera has
+   moved, the window has followed, the object's turn comes later in the loop: `Son`, traced at fields 265-268 of main s101), and the
+   few frames an object off the new view is still where the window shows it (`Soff`).  Both follow from the logic's view being the
+   game's (the original's semantics); the edge lag of the old design (the part of a drawn object outside Exile's clip) is gone.
+4. **Objects outside Exile's view are not drawn**, even where the window, lagging its target, still shows them, as on the BBC.
+5. The edge test's DESIGN oracle and hole classifier still do not apply to tail drawing (as since section 43).
+6. **Save and restore** (section 52's proof, `ui/tests/proof.sh` on this build: `clip/pq3000`, `clip/pq20000`): the restored game is
+   identical to save-and-continue at every loop (3,000 after the save at 3,000; 1,000 after 20,000), and **the on-screen-flag
+   difference at loop 1 is gone**: the game no longer reads the window.  Against the run never saved it is identical for 47 loops after
+   the save at 3,000 and parts at loop 48, and after the save at 20,000 it parts at loop 1, both in the view's line and its velocity
+   (&C9, &CD-&CE, &D1): the scroll decision.  The state the restore lacks there is the game bank's pan, `scroll_offset_y`
+   (`ui/tests/statediff.py`, `clip/pqdump`: saved non-zero, the fresh image's 0), which the original's save leaves out (52.4's list,
+   with `screen_offset_*`, `water_level_low`, `player_east_of_76`, `door_data_pointer_store`, `autofire_timeout` ...).  Putting the pan
+   (2 bytes) and those few in the position would be the next step; the caches (`mm_*`, `p_es_*`, the memos) need not be.
+   (The proof also found a fault of this work, fixed before the gate: the sprite bank's views were cached by `E_GEN`, which the
+   loader resets with low, so a restored game's first plots could use views of before the save; `min_start` now counts `E_GEN`.)
+
+## 54. The Supervisor's text in the original's own font (2026-12-06)
+
+The user asked why the menu's font was wrong, and wanted it right.  Section 52 drew the Supervisor's text with the Electron OS's
+characters, each drawn twice for a shadow (20 columns, VDU 5).  The original uses its own font.  Work area
+`build/min/stage/ui/font/`: `bbc/` (beebjit RAM dumps of the original at each step, `mk.mjs`, `mk2.mjs`), `tools/` (`sfont.py`
+decodes the font and re-runs the original's text layout, `mkfont.py`, `mkshots.py`), `tests/fontcmp.py`, `gate/`, `install.sh`;
+sources `ui/tree-f0`, build `ui/tree-f1`; screenshots `ui/shots2/`.  Nothing committed.
+
+### 54.1 How the original draws its text
+
+- **Everything goes through OSWRCH.**  The Supervisor points WRCHV at `oswrch_handler` (&2F0C), which passes each character to
+  `plot_character` (&3001).  In the options and prompt screens no OS character is drawn.  The catalogue is the exception: it
+  switches to a custom two-colour MODE 6 (`initialise_mode_six_screen`), and the OS draws `*CAT`'s text.
+- **The glyphs are sprites in the game's sprite sheet.**  Character c (&20-&7E) is sprite &7D + (c - &20), which is
+  `SPRITE_CHARACTER_20`.  The Supervisor plots it with its copy of the game's sprite plotter: an object is placed in slot 0 and
+  drawn by `update_objects`.  The sheet is at &45E0, 32 bytes a row in four colours; its tables are at &5400 (width and horizontal
+  flip), &54EE (height and vertical flip), &55DC and &56CA (position in the sheet).  Some glyphs are stored mirrored (for
+  example A, F, B and C) and are flipped back by the plotter.
+- **Size.**  Each glyph is 1-7 pixels wide and 8 rows high.  The one exception is "-", which is 5 rows high.  The text uses rows
+  0-6 at most, and lower-case letters (sprites &BE-&D7) are drawn one pixel lower.
+- **Colours and the shadow.**  Text pixels are sprite colour 3 and shadow pixels are colour 1; colour 2 is never used.  The
+  shadow is exactly the text one pixel lower, wherever there is no text: this was checked on all 95 glyphs.
+- **The palette byte.**  The code `&11 n` sets the palette: colour 3 = n's high nibble, and colours 1 and 2 come from the table
+  at &1DA0, indexed by n's low nibble.  The palettes used are:
+
+  | text | palette | colours |
+  |---|---|---|
+  | options | &31 | yellow, red shadow |
+  | "Default" | &17 | red, green shadow |
+  | "Unsaved" | &6A | cyan, blue shadow |
+  | `File: "name"` | &21 | green, red shadow |
+  | prompts and "Drive?" | &21 | green, red shadow |
+  | the typed name and drive | &77 | white, green shadow |
+  | errors | &71 | white, red shadow |
+  | the cursor "_" | &6A | cyan, blue shadow |
+
+- **Spacing and position.**  The frame is the BBC's custom MODE 2 window, 128 x 160 pixels at &5800.
+  - Each character advances by its width plus one pixel; a space is 1 pixel wide, so it advances 2.
+  - CR goes to x 0.  LF moves 10 lines down; at line 160 the screen is wiped and the text starts again at the top.
+  - DELETE redraws the last character with the same plot (EOR), which takes it off; the last 32 characters and their palettes
+    are kept for this.
+- **The options screen.**  The text starts at line 30, with lines 10 apart.  Each option is 10 spaces, then "F" and the
+  number, then its words at x 38.  An empty line follows, then the position line.
+- **The prompts.**  The original's strings are `&11 &21 LF "Save Filename? " CR LF LF "?"` and
+  `&11 &21 CR LF "Drive?" &11 &77`.
+- **Input.**  The name is read by OSWORD 0: up to 14 characters, " " to &7F.  Each echo goes through the handler with the cursor
+  on: DELETE (which takes the cursor off), the character, then the cursor again.  RETURN takes the cursor off, then sends CR and
+  LF.  The drive is 0-3, or RETURN for the last one used.
+- **Errors.**  An error's message is written as LF CR, the message, LF CR, in palette &71.
+
+### 54.2 What was built
+
+- **The font: `min/ui/font.bin`, 774 bytes**, made by `font/tools/mkfont.py` from the beebjit RAM dump.  It holds:
+  - 96 offsets;
+  - 96 bytes of width, first text row and offset high bits;
+  - 582 text rows, 1 bit a pixel.  The shadow is not stored: the plotter works it out.
+
+  `min/ui/font-c1.bin` (16 bytes) is the original's colour-1 table.
+- **Where it lives.**  The font is part of `SUPER`'s file, inside `sv_buf`.  `super_start` copies it to **&0400-&0705**, the
+  language's workspace, before anything else runs; after that, `sv_buf` is free for saving and loading.  The line of kept
+  characters is at &0740-&077F.  GO's LOW load then writes over the whole area, and the game takes it back.  The game bank and
+  the game's memory gain no bytes.
+- **The plotter: `min/super.6502` `sv_put`** (with `sv_meta`, `sv_draw`, `sv_row`, `sv_px`, `sv_cursor`, `sv_echo`, `sv_puts`,
+  `sv_cls`, about 600 bytes of code; zero page &50-&6B).  It follows `plot_character`'s rules in the original's 128 x 160 frame,
+  placed at (16, 56) in MODE 2, where section 52 put the title bar.
+- **The screens now follow the original's code**:
+  - the options;
+  - the prompts, on a wiped screen without the bar;
+  - the name: 14 characters, spaces dropped from the kept name as in `set_current_filename`; an empty name goes on to the filing
+    system, as in the original;
+  - "Drive?", with the original's sequence of DELETE, CR and LF;
+  - error messages;
+  - the catalogue: "Drive?" on a wiped screen, then MODE 6 with the OS's characters, as in the original.  Errors in MODE 6 also
+    use the OS's characters;
+  - `File: "name"` (it was `File :"`);
+  - the "Not in the Electron's Supervisor" notice, in the font, green with a red shadow.
+- **`min/layout.6502`.**  The gap from `uilow`'s end to `LOW2_ORG` is now filled with zeros, as the cold gap already was.  The
+  longer Supervisor is assembled over those addresses, and without the fill its bytes ended up in LOWIMG's free bytes.  With the
+  fill, LOWIMG is byte for byte as installed.
+- **`SUPER`** is &1D00-&2EFA: 4,603 bytes, 18 sectors, with 261 bytes free below MODE 2's screen.
+
+**A finding for anyone who makes `SUPER` larger.**  A 19-sector `SUPER` (4,613 bytes) made the title's 8-second wait end after
+5.4 seconds in elkx: OSBYTE &81 timed out after 272 fields instead of 400.  Neither the copy nor the font's place caused it:
+copying zeros did the same, and the same code made 30 bytes shorter did not.  The cause was not found, so `SUPER` is kept at 18
+sectors or fewer.
+
+### 54.3 Pixel comparison with the original
+
+`font/tests/fontcmp.py` runs the product disc in real time in elkx and goes through the Supervisor screen by screen.  At each step
+it compares the frame with the BBC Micro original's screen at the same step, taken from beebjit RAM dumps (`font/bbc/*.bin`, the
+original's disc).  It also checks that nothing is lit outside the frame.
+
+| screen | differing pixels (of 20,480) | lit in the original |
+|---|---|---|
+| options, "Default" | 0 | 3,226 |
+| options, "Unsaved" (after SHIFT+f9) | 0 | 3,230 |
+| F5 "Save Filename?" | 0 | 339 |
+| the name typed (POSX, DELETE, 1) | 0 | 455 |
+| "Drive?" | 0 | 593 |
+| saved, `File: "POS1"` | 0 | 3,276 |
+| F4, a missing file: "Not found" | 0 | 809 |
+| back to the options after the error | 0 | 3,276 |
+| loaded, `File: "POS1"` | 0 | 3,276 |
+| F3 "Drive?" | 0 | 144 |
+| F7 "Default" | 0 | 3,226 |
+
+- **The colours match exactly.**  The logical colours are equal too (0 differences without masking), so the screen bytes in the
+  frame are the original's.
+- **The screen mode.**  The BBC shows only its 128 x 160 window.  The Electron's MODE 2 stores a pixel the same way but shows all
+  160 x 256 pixels, so the frame sits at (16, 56) with black around it.
+- **The catalogue** uses the OS's characters on both machines.  The BBC's custom MODE 6 has 8-line rows and the Electron's has
+  10-line rows, and the two DFSs print different headers.
+- **F1, F2 and F6** have no ported screen.
+
+Side-by-side pictures, ours beside the original, are in `ui/shots2/` (true colours, drawn from screen memory, 2x nearest):
+
+| file | screen |
+|---|---|
+| `01-options-default.png` | options, "Default" |
+| `02-options-unsaved.png` | options, "Unsaved" |
+| `03-save-prompt.png` | F5 "Save Filename?" |
+| `04-save-name.png` | the name typed |
+| `05-save-drive.png` | "Drive?" |
+| `06-saved.png` | saved |
+| `07-load-error.png` | the load error |
+| `08-loaded.png` | loaded |
+| `09-catalogue-drive.png` | F3 "Drive?" |
+| `10-catalogue.png` | the catalogue |
+| `11-default.png` | F7 "Default" |
+| `12-not-ported.png` | the notice, beside the BBC's F1 Status |
+
+### 54.4 Gate
+
+| check | result |
+|---|---|
+| game images | **byte for byte the installed ones** (GAME.rom, LOWIMG, LOW.bin, LOADER.bin, AUX.bin, GAME.bin, BOOT.bin, AUXD.bin, AUXUI.bin, SND, SND1, THUNKS, ZP, PF, SP, SPLOW, SPLOW2; `font/inst.md5`).  The timing-neutral trace is therefore that of `clip/tn-c12`, and the whole recording is unchanged |
+| a real boot to loops 3,000 and 20,000 (proof's first run) against `clip/tn-c12/tn.trace` | **identical** at all 3,001 and 20,001 loops (tracecmp) |
+| save/restore proof, saves at 3,000 and 20,000 (`font/gate/pr*`) | the file's position equals the game's state (posmatch); posfile passes; save then F0 against a fresh boot, F4, F0: **identical** for 3,000 and 1,000 loops |
+| firstloop (the boot to the game) | **EQUAL** |
+| uiflow (the title flow), ElkSD layout and Plus 3 + Plus 1 (`ELKFS=4 ELKRAM=0123`) | **PASS** on both |
+| fontcmp | **PASS** (54.3) |
+
+### 54.5 Installed
+
+`ui/font/install.sh` took `build/min/stage/INSTALL.lock`.  It refused unless the port's sources and images matched `font/base.md5`
+and the game images matched `font/inst.md5`.  Before-copies are in `ui/font/install-before/`.
+- **Sources**: `min/super.6502` and `min/layout.6502`; new `min/ui/font.bin` and `min/ui/font-c1.bin` (noted in
+  `min/ui/README`).
+- **Images**: `build/min/e` from `tree-f1`.  `SUPER.bin` and `exile-min.ssd` change; the game images do not.
+- **Docs**: engine-api 2.12 and its md5 paragraph.
+
+## 55. The pan in the save; the shudder as a real column step; the clock's cost (2026-12-06)
+
+The user's instructions: (1) put the pan in the save, so that a restored game is the game never saved; (2) "can shudder be a genuine
+hscroll, not a screen move?"; (3) what the stub's new cycles are, and what a save without the clock would lose on a BBC Micro.  Work
+area `build/min/stage/pan/` (`tree-m` the working sources on section 53's install, `tree-m2` the same rebased on section 54's (the Supervisor's font), `tree-c0`
+section 53's installed build rebuilt byte for byte, `tree-p1` the first candidate (gated), `tree-p3` the build installed (`p1` with the
+sixth byte and the rebase: its GAME, PF, SP and LOWIMG are `p1`'s byte for byte); `bld.sh`, `tn.sh`, `proof.sh`, `pk.sh`, `full.sh`, `fxt.sh`/`fxt2.sh`, `gate.sh`, `install.sh`;
+`tools/elkrun.mjs` (ui's, with `POKES`, the pan's shudder protocol and checks), `tools/posfile.py`, `tools/posmatch.py`,
+`tools/panshot.py`, `tools/titletime.py`; `shots/`).  Nothing committed.
+
+### 55.1 What a restore was missing
+
+The proof of section 52 (`pan/proof.sh`, timing-neutral, a real boot of the disc, SHIFT+f9's effect at loop L, F5, then a fresh boot,
+F4, F0) on the installed build, with an experiment hook (`POKES`: chosen bytes put back from the save's dump at the restored game's
+first `main_loop`, `pan/pk.sh`):
+
+| restored with | against the run never saved (save at 3,000, 300 loops) |
+|---|---|
+| nothing more (the installed build) | the logic parts at loop 48 (section 53.9); `game_time` drifting |
+| the pan (`scroll_offset_x`, `scroll_offset_y`) | identical but for &0F &10 &A4 &A5 and `game_time` |
+| the pan and the memo caches (`mm_*`, `p_es_*`, the square memo &2A80-&2EFF: 1.4K) | identical but for `game_time` |
+
+and to the end of the recording, the pan alone put back: **identical at all 112,569 loops after a save at 3,000 and all 95,569 after a
+save at 20,000**, but for those two (`pan/k4`, `pan/k5`).  The first candidate (`p1`: the pan and three more) was identical to the end
+after saves at 3,000, 20,000 and 60,000, but **after the save at 100,000 it parted 10,580 loops later** (the recording's loop 110,581:
+the RNG and the objects).  Put back one by one from the save's dump: **`retrieve_object_marker`** (`pk.sh`, `k100-m5`; with it,
+identical to the end).  It is SHIFT's pocket retrieval pending: `retrieve_object` clears its bit 7, `actually_retrieve_object` sets it
+again only once `create_child_object` has made the object, so a retrieval that found no room stays pending, for as long as it takes;
+the fresh image has &FF (none pending).  It is the sixth byte carried.
+
+- **&0F &10 &A4 &A5** are the last map lookup's address and scratch (`map_address`, the square memo's): the game writes them before it
+  reads them, and which lookup was the last before `process_keys` depends on what the memo caches held (a hit skips the lookup).  With
+  the caches put back they are identical too.  The caches are 1.4K: they do not fit in the file's &100, and they change no state the game
+  reads.
+- **`game_time`**: the timing-neutral emulator counts a field whenever the interrupt's time runs past the next display end (section
+  51.7).  After F0 the engines start afresh (the playfield and sprite banks' jump, empty records, the hot images, no particles, the sound
+  driver's channels), so their interrupt time differs from the never-saved run's for a long time, and the count wanders (after the
+  save at 3,000: -4 to +261 fields over the rest of the recording, +140 at its end).  Save-and-continue (F0 straight after the save, the
+  same restart, no file) is identical to the restore, `game_time` included: the clock counts what the restart makes, not what the file
+  lacks.  In real time it counts the machine's fields, as the original's does.  No save can carry the engines' state.
+
+### 55.2 The file, version 2
+
+The original's first &400 bytes are unchanged (a BBC Micro's Supervisor still loads the file, `tools/posfile.py`).  This port's &100
+had 7 bytes free (&4EF, &4F9-&4FE); **&4F9-&4FE** now hold, in this order, `scroll_offset_x`, `scroll_offset_y` (the pan),
+`autofire_timeout`, `player_east_of_76`, `door_data_pointer_store`, and `retrieve_object_marker` EOR &FF; the signature's version byte
+is 2.  &4EF is the only free byte left.
+
+- **Why these.**  The proofs need the pan and the marker.  `autofire_timeout`, `player_east_of_76` and `door_data_pointer_store` are
+  the rest of the game bank's state the original's save leaves out (52.4's list) that the game reads before it writes in a loop
+  (`autofire_timeout` is decremented at the top of the player's turn and fires at 0; `player_east_of_76` is read by other objects'
+  handlers before the player's turn sets it; `door_data_pointer_store` is compared before it is set and stops a door being toggled
+  twice): the recording has no save where they matter, but a save with fire held, or beside a door, would part without them.  The rest
+  of 52.4's list (`screen_offset_*`, `water_level_low`, `nearest_object`, `L161C`, `player_can_move`, `can_we_scroll_screen`, the
+  self-modified operands) is not carried: left as the fresh image has it, it changed nothing in four whole-recording runs (written
+  before it is read), and the caches change only the four scratch bytes.
+- **Where, and SUPER's size.**  SUPER is held at 18 sectors (section 54: at 19 the title's wait ended early, cause unknown), and had 5
+  bytes to spare.  So the Supervisor gains no code: the six bytes sit in the position at `AUX_P` + &4F9 (`PX_OFF`), the same place in
+  its zero-page page as in the file.  F5 already copies that page whole into the file; F4's kind-1 copy now takes the whole page back
+  (its `CPY #&E0` gone: SUPER 2 bytes shorter, 4,601).  `AUX_F9`'s copier (game bank paged) stores them at `CP_BUF` + &4F9 and
+  `aux_f9b` moves them into the position (AUX: copier +38, `aux_f9b` +11 bytes); `ld_run` (`min/loader.6502`, +45 bytes) stores them in the game bank after
+  the block, **for kind 1 only** (a BBC Micro's file leaves the fresh game bank's values, as before).  The marker is kept EOR &FF, so
+  that zeros are the fresh image's values everywhere: a version 1 file (nothing wrote `AUX_P` + &4F9 before) and the default position
+  (`AUX_D` + &4F9, zeros on the disc) restore exactly as before.  The title's wait is 400 fields (8.00 s) with this SUPER, as with the
+  installed one (`tools/titletime.py`, a breakpoint before and after its OSBYTE &81).
+- Main memory and the game bank's own code: unchanged.
+
+### 55.3 The proof
+
+`pan/proof.sh p1 L 0` (to the end of the recording), on the installed build, the TN sequence "1 30":
+
+| save at loop | the file (`tools/posfile.py`, `tools/posmatch.py`) | restore against save-and-continue | restore against the run never saved |
+|---|---|---|---|
+| 3,000 | the original's checks, the port's signature; block, zero page and the six bytes equal to the game's at the save | **identical at all 112,569 loops, `game_time` included** | **identical at all 112,569 loops** but for &0F &10 &A4 &A5 and `game_time` (55.1) |
+| 20,000 | as above | **identical at all 95,569 loops, `game_time` included** | **identical at all 95,569 loops**, the same exceptions |
+| 60,000 | as above | **identical at all 55,569 loops, `game_time` included** | **identical at all 55,569 loops**, the same exceptions |
+| 100,000 | as above | **identical at all 15,569 loops, `game_time` included** | **identical at all 15,569 loops**, the same exceptions (`p1`, without the marker, parted at 10,580) |
+
+Every run goes to the end of the recording (`pan/q3-*`; the first candidate's in `pan/q1-*`).  So **the restored game is the game
+never saved, to the end of the recording, in everything the game reads**.  What still differs is the four scratch bytes the memo
+caches decide (1.4K of caches: not in the &100) and the clock's count of fields in the timing-neutral emulator (the engines' restart:
+no file can carry it).
+
+### 55.4 The engine's horizontal scroll
+
+- **The ring**: 320 rows of 72 eight-byte cells (576 bytes, nine of the ULA's 64-byte screen-start steps), &3000-&7FFF.  Each row holds
+  the window's 56 cells and 16 **gap cells**, kept zero.  Map column x of row y is at &3000 + (576 y + 8 x) mod &5000, so a step across
+  moves nothing in memory: the window slides one cell along the tape, the cell entering at one edge was a gap cell, the one leaving
+  becomes one (the strip stores the entering byte and a zero on every window line, ahead of the beam; `colop` the rows above and below).
+- **The screen start** can move only in 64-byte (8-character) steps: `setup_frame` takes `pa0` (the ring address of the window's first
+  cell) less 8 (16 - t) and the ULA drops the low six bits.
+- **The lead-in**: each window line starts in a 40-column mode (mode value 7) and switches to MODE 2 after t = (16 - wx) AND 7
+  characters, so the line's address falls t characters behind and screen character 16 shows map column wx.  t is the engine's finest
+  step: **one character, two MODE 2 pixels, half a microsecond**.  On the real ULA the switch is at u = t + 1 µs (u = 0 when t = 0); a
+  MODE 5 "blip" at S - 3 µs when u < 2 keeps the line's fetch below 640 bytes.
+- **The margins** show the ring too: the left margin the 16 - t cells before the window (the row before's last gap cells), t of them
+  double width in the lead-in, the right margin the 8 after it.  They are black only because those cells are zero.
+
+So the picture's frame is the window's own content: the 56 lit cells of each row, wherever the ring is read from.  Any change of the
+screen start or the lead-in moves the whole read-out, frame and margins with the content: section 51's shudder (wx one less, t one
+more) moved the window two pixels right, frame and water box included; moving `pa0` by 8 with the same lead-in is dropped by the ULA's
+64-byte step, or (at a step boundary) moves the read-out the same way.  **A shift of the content inside a fixed frame needs the ring's
+content to change**: one column in, one out.  That is a column step.
+
+### 55.5 The shudder as a column step
+
+- **The design**: the playfield bank's tail works out the moves wanted toward the target (`pt_re`); its column subtraction now takes
+  one more while the game's R2 (`QK_R2`) is &5A: `LDA QK_R2 : EOR #&5A : CMP #1` (C = 0 exactly for &5A) for `SEC`.  So the window's
+  column target is the game's less one, the window steps a column left (the content moves one character right inside the window's
+  fixed frame, the map's next column coming in at the left edge, the last column leaving at the right) and steps back when R2 is &5B.
+  The game's store (`min/exile.6502`, MIN) also sets `lw_nq` (`STY lw_nq`, Y = 2) so that the stub runs the tail in the next field even
+  when the target has not changed (as `gs_jump` does).
+- **Gone**: section 51's `pf_qk` (48 bytes) and its tables `pq_e`, `pq_d0`, `pq_d1`, `pw_dx` (26 bytes), the column step's `pw_dx,X`
+  (`cj_xl,X` again), and the stub's main-memory `lw_fx` (15 bytes).  The flash's pickup is `pf_fl` in the playfield bank (11 bytes at
+  &BCCC), called by the stub itself (`JSR PF_FL` where `JSR lw_fx` was).  `ENG_WX` is `pf_x` always again.
+- **What comes in at the edge**: the map's column, background and the parts of objects whose images reach into it (the records are
+  whole images, cut by the engine at the window: section 53).  An object wholly in that column and off the game's view is not drawn,
+  as on the BBC (which shows nothing there).  **The original's look**: R2 = &5A moves the BBC's whole picture a character right inside
+  its black surround, so its left edge shows black and its rightmost column stays.  Here the frame stays and the content moves:
+  the left column shows the map, the rightmost column is hidden.  The user's choice; the BBC's own look was section 51's.
+- **Timing**: the shift shows in the first or second field after the game's write (by whether the write comes before or after that
+  field's tail), and goes the same way; section 51's showed in the second.  As before the picture stays shifted while R2 stays &5A:
+  after an earthquake the game may leave it at &5A (one chance in two), and the window then stays a column left of the game's view
+  until the next earthquake, as the BBC's picture stays a character right.
+- **No gap**: a column step works at every `pf_x`; section 51's gap at `pf_x` = 1 mod 8 is gone.
+- **Slots**: the step is the long slot's ordinary column step (fixed length); slots 6/7/8 unchanged.
+
+**Cost**:
+
+| | section 51 | section 54 |
+|---|---|---|
+| the stub, every field (measured, elkx `lspan`, 2 MHz cycles) | `JSR lw_fx` 12 + `lw_fx` 94 (`pf_qk` and its call 54, the flash 40) = **106** | `JSR PF_FL` 12 + `pf_fl` 29 = **41** |
+| the tail | | +8 cycles in `pt_re` (one 1 MHz read), in the fields it runs |
+| a shudder's change | none (the lead-in) | one column step each way: the long slot's (fixed time), the sprite bank's L job for the entering column, the strip |
+| bytes | | playfield bank -57 (`pf_qk` and tables 74 out, `pf_fl` 11 in, `pt_re` +6); main memory -15 (`lw_fx`); game bank +3 |
+
+**The forced tests** (section 51's three runs, 6,000 loops each, on the installed build `p3`: `pan/fxt2.sh`, `pan/fxt-p3{A,B,C}`; the
+staged tool's shudder checks: `fxcheck` takes the lead-in as always the window's own (else wrong), the frame never moving, and the
+shudder as the window one column left of the game's target with R2 &5A; the protocol writes `QK_R2` = &5A with `lw_nq`, seven fields
+(&5B again before the fifth) and wants the shift to show from the second or third field and go one or two fields after &5B; the
+picture check against the map runs with the target less one while R2 is &5A, and only with the sprite bank's view equal to the
+playfield's (the earthquake's steps out and back can leave the window where it was at three `process_keys` running while a step is in
+hand); the water's check also takes the level the playfield used for the field, `pw_sl`/`pw_sh`, the game having moved it mid-field):
+
+| run | pictures against the map | displayed fields under their own state | protocol sequences | locked fields |
+|---|---|---|---|---|
+| A: flash with the water (`WATERAT="200 300 64" FXFLASH="210 7"`) | 1,096, **0 wrong** | 3,675, **0 wrong** (479 flashing) | 798, **0 wrong** | 21,725, all 158/8 |
+| B: the game's earthquake and flash (`FXQUAKE="300 250" FXFLASH="2000 37"`) | 286, **0 wrong** | 691, **0 wrong** (306 shuddering, 114 flashing) | 110, **0 wrong** | 25,314, all 158/8 |
+| C: all three (`WATERAT`, `FXQUAKE="300 250"`, `FXFLASH="1000 23"`) | 395, **0 wrong** | 1,370, **0 wrong** (558 shuddering, 160 flashing) | 219, **0 wrong** | 22,574, all 158/8 |
+
+Two faults of the checks themselves were found on the way and corrected (both reproduced, both checker-only): the picture check ran
+twice in B with a step in hand (the sprite bank's view a column behind the playfield's; 6,236 bytes "wrong" in the entering column), and
+one displayed field in C (loop 5,693) was judged against the water level before and after it while the game moved the level through
+the field (the surface shown at line 1, between the samples' lines 8 and 0).
+
+Screenshots (`pan/shots/`, `tools/panshot.py`: the elkx dumps' h 0-639, lines 22-165, red and blue put right, x2 across, x4 down; the
+BBC original from section 51's `bbc-quake.bin`, drawn as its 6845 shows it):
+- `shudder-port-vs-bbc.png`: the Electron's field before and its shudder field (the water in the window: its blue box stays put, the
+  content moves a character right), the BBC original at R2 &5B and &5A (its whole picture moves);
+- `shudder-old-vs-new.png`: section 51's shudder (the whole window, the water's box with it, two pixels right) beside this one.
+
+### 55.6 The clock's cost, and what a BBC Micro would lose without it
+
+Measured on the installed build (elkx `lspan`, 2,000 loops in real time, 6,500 fields; 2 MHz cycles):
+
+| piece | cycles a field |
+|---|---|
+| the clock (`BIT game_paused : BPL : INC game_time : BNE`; `snd_tick` pages the game bank already) | **28** (62 in the 1 field in 256 that carries into `increment_game_time_X`) |
+| `JSR lw_fx` | 12 |
+| `pf_qk` with its `JSR` and `RTS` (the shudder) | 54 |
+| the flash's pickup in `lw_fx` (`FL_W` to `pw_fx`, `FL_W` = 0, RTS) | 40 |
+| **total** | **134** (section 51 estimated about 110) |
+
+So the clock is 28 of 134 (21%); the shudder 54 (40%), the flash 40 + the shared `JSR` 12.  After this section the stub's new cycles
+are 28 + 41 = 69.
+
+**The original's Supervisor** (`ui/ref/sup.txt`) reads both counters:
+- **F1 Status** (`status_screen`, &34F2): `plot_game_time` shows `game_time` / 50 as days, hours, minutes, seconds; `plot_score`
+  shows the total score (below); `plot_competition_code` prints a code mixed from `game_time` / 50, the score, the keys collected, two
+  doors' states, the Triax lab's waterline, the crew rescued and the engine's state.
+- **F6 Score Breakdown** (&33EF; `calculate_score` &26ED): Kills +, Kills -, Bonuses +, **Time -** (one point a second:
+  `game_time` / 50), **Deaths -** (100 a death: `player_deaths`), Total (never below 0).
+- Without the clock `game_time` would stay at its value in the position (0 from the start): F1 would show 0 days 00:00:00, F6's Time
+  would be 0 and the score too high by a point a second played, and the competition code wrong.  `player_deaths` is counted by the
+  game's logic (`increment_game_time_X` with X = 4 when the player dies), not by the clock: it would be right either way.  The
+  Electron's own Supervisor shows neither screen (52.3).
+
+### 55.7 The gate
+
+On `p3`, the build installed (its GAME, PF, SP and LOWIMG byte for byte `p1`'s, so the gate's bank-level tools ran on `p1`); logs
+`pan/tn-p3`, `pan/full-p3`, `pan/fxt-p3{A,B,C}`, `pan/gate-p1.out`, `pan/gate-p1/`, `pan/ui-p3/`, `pan/q3-*`, `w1/bed/runs/pan-*`, `pan/wtb/`:
+
+| check | result |
+|---|---|
+| timing-neutral whole recording against section 53's reference (`clip/tn-c12/tn.trace`) | **IDENTICAL at all 115,570 loops** (`tn-p3/cmp.txt`) |
+| against the oracle variant (`clip/otrace-p1b.bin`, section 53's exemptions) | **IDENTICAL at all 115,570 loops** |
+| `game_time` (GTOUT) against the installed build's (`tn-c0/gt.bin`) | **identical at all 115,570 loops** (the files byte for byte; `tn-p3/cmpgt.txt` against `tn-p1`, the same) |
+| `free_cycles` | 3,026,419,883 → 3,026,893,421 (+4.1 a loop: the stub's 65 cycles a field fewer) |
+| real-time whole recording | 16,325 pictures, **0 wrong** (0 gap bytes); 816 displayed, 0 lit outside the window; 323,376 locked fields, **all pal 29/712 exit 158/8**; slots 1,171 / 1,273 / 1,235, 316 / 444, the long slot 6,815-6,823 (espan) as installed; 0 stores into low's or the cold area's code; 324,962 fields (section 53's 326,672: -0.5%, the same game) |
+| forced flash, water, earthquake | 55.5's table: **0 wrong** everywhere, every locked field 158/8 |
+| calibration: pcal, pslot (1,040 slots), pstep, pmake, kbtest, kftest, ebtest, lwtest, tcheck | all 0 wrong / of their length |
+| strict gate | **PASS** |
+| edge test 305-307 | 0 border-lit, 0 display-mismatched fields, G and g 0 |
+| sim (four ways), simx (three, against the BG8=0 build), sqcheck | 0 wrong |
+| memcheck | only the known accesses; the tail's read of `QK_R2` (&2F12) is new and now on its list (`pf/memcheck.py`) |
+| pftb (9 × 20,000 fields) | 0 ring errors, 0 wrong pictures, every field 158/8 |
+| bed (`pan-c0` against `pan-p2`, 10,000-field main seeds; p2's images are p3's but for LOADER) | no late field, no BG or lit frame in either; throughput up in eight of nine runs (main 0.722 → 0.725, load16 1.480 → 1.492, load8 1.275 → 1.305), follow 0.697 → 0.695; wrong frames within 1% |
+| `world/worldtb.mjs` 20,000 fields | 3,981 pictures 0 wrong, 19,700 of 19,700 fields standard, exit 0 |
+| oracle images | as `min/grind/oracle.md5` |
+| the disc: uiflow (both machines), firstloop | PASS (12 checks each, as the installed disc), firstloop equal |
+| the title's wait | 400 fields (8.00 s), as the installed disc's (`tools/titletime.py`) |
+| the save proof | 55.3 |
+
+### 55.8 Installed
+
+`pan/install.sh p3` (under `build/min/stage/INSTALL.lock`; it refuses unless the installed images are section 54's, `pan/base54.md5`,
+and the sources it replaces are those `pan` was based on; before-copies in `pan/install-before/`, `pf/PF-before-pan.bin`; the installed
+sources rebuilt afresh give the images byte for byte, `pan/inst-rebuild.txt`).  elkgame is not changed.
+
+| image | md5 |
+|---|---|
+| `sp/SP.bin` | 8a829e4dbe7ce4a7f1d63522509d0e55 |
+| `build/sp/SP.bin` | 8a829e4dbe7ce4a7f1d63522509d0e55 |
+| `build/min/e/SP.bin` | 8a829e4dbe7ce4a7f1d63522509d0e55 |
+| `pf/PF.bin` | 7352b9fdbb73c7409d76ae2cfca97f17 |
+| `build/pf/PF.bin` | 7352b9fdbb73c7409d76ae2cfca97f17 |
+| `build/min/e/PF.bin` | ff2b5eaf20ecc90eb71598ea1ff7708a |
+| `build/min/e/GAME.rom` | ee85ae8b532a2e1994b9ee7b089bb03d |
+| `build/min/e/LOWIMG` | 56e858ba47aa9e9a7c99b399abf62e4d |
+| `build/min/e/LOADER.bin` | cb6216009a7851187c7fddc3ff203de9 |
+| `build/min/e/AUX.bin` | 43ff1d1e4896a2d34a06883147e4248e |
+| `build/min/e/SUPER.bin` | 736a8f068a485bd68b4936e13c9bc4b8 |
+| `build/min/e/AUXUI.bin` | 11d50043c3ba68b86460c6d17e2d978c |
+| `build/min/e/exile-min.ssd` | 21bc3f65c8134ee6fbaf151b3b6e8cd2 |
+| `build/sp/SPLOW.bin` | 26fdc8bf836fffc906147a2597a9d2a2 |
+| `build/sp/SPLOW2.bin` | ef8c4e29ac96163eeae64dffd9d40f9b |
+
+Sources: `pf/pf.6502` (`pt_re`; `pf_fl`; `pf_qk` and its tables gone; the column step's `cj_xl,X`), `pf/memcheck.py`, `min/low2.6502`
+(`JSR PF_FL`), `min/lowfx.6502` (empty), `min/mkbanks.py` (`PF_FL`), `min/exile.6502` (the shudder's `STY lw_nq`), `min/layout.6502`,
+`min/uilow.6502` (comments), `min/ui.6502` (`PX_OFF`, `PX_N`), `min/uiaux.6502`, `min/super.6502`, `min/loader.6502`.  Staged, not
+installed: `pan/tools/elkrun.mjs` (the whole-recording tool with `POKES`, the shudder's protocol and checks, the water's used level),
+`pan/tools/posfile.py`, `pan/tools/posmatch.py` (version 2's six bytes), `pan/tools/panshot.py`, `pan/tools/titletime.py`, `pan/proof.sh`,
+`pan/pk.sh`.
+
+## 56. The Supervisor's F1 Status, F2 See position and F6 Score Breakdown: the original's own code, in an overlay (2026-12-06)
+
+The user's instruction: port the three Supervisor screens that still said "Not in the Electron's Supervisor", pixel-exact where
+the machine allows, with the sprite plotter and map generator they need, without game-bank bytes or memory the game keeps; check
+them against the BBC Micro original for several positions.  Work area `build/min/stage/sv/` (`tools/sup.py` the original as data,
+`tools/conv.py` the converter, `sv.6502` the overlay's glue, `gen/` the converted code, `tree-s0` the build, `tools/bbc.py` the
+original on beebjit, `tests/svcmp.py` the pixel comparison, `tests/uiflow.py` uiflow with the new screens, `proof.sh`, `pos/` the
+position files, `bbc/` the BBC's RAM dumps, `g1/` the gate's logs, `shots/`, `install.sh`).  Nothing committed.
+
+### 56.1 What the three screens are (the original's code, `ui/ref/sup.txt`)
+
+- **F1 Status** (`status_screen`, &34F2).  The title bar, then:
+  - `plot_game_time`: `game_time` / 50 as seconds, split by 60, 60, 24 and 100 into "days hrs min secs" (the headings are sprite
+    characters &80-&83, red), the digits `000.00.00.00` white with a magenta shadow;
+  - `plot_score`: "Score :" and the total (below), centred;
+  - `plot_competition_code`: "Comp. :" and eight digits: a 32-bit number seeded with `game_time` / 50, mixed (`permute_number`, a
+    chain of ADCs) with the score total's four bytes, keys &03 and &04 collected, the west stone door's state (tertiary data +&83),
+    Triax's lab waterline flag (`waterline_x_ranges_desired_y` + 1, bit 7), the crew rescued (`object_count_in_top_spaceship`) and the
+    ship's engine state (tertiary data +&28), then printed as four two-digit numbers, each the remainder of a division by 97;
+  - "Fuel" and the jetpack's energy bar, then a bar for each weapon (pistol, icer, blaster, plasma gun, protection suit), each
+    weapon collected drawn as its object's sprite in its palette, centred on its bar; the bars are sprite characters &84-&89 (left,
+    right, 1, 2, 4 and 8 units: energy / 4 units of 31, in the weapon's colour, the rest black);
+  - "Pockets" (a bar of five slots) and each pocket's object as its sprite, centred in its slot; "Keys" and each key collected (sprite
+    &4D in the key's palette), 16 pixels apart.
+- **F6 Score Breakdown** (&33EF): "Score Breakdown:", then Kills +, Kills -, Bonuses +, Time -, Deaths - and Total, the words
+  right-aligned at x 60.875 and the values at x 108.5 (sixteenths of a pixel: the plotter rounds), 12 lines apart.  The values are
+  `score_elements`, made by `calculate_score` (&26ED):
+  - **Kills + / Kills - / Bonuses +**: for each of 46 object types (`objects_to_check_for_scoring_types`) the number fewer than in
+    the default position (counted in primary, secondary and tertiary objects, nests and pipes included; the default counts are the
+    original's own, made at its start) times its score (`objects_to_check_for_scoring_scores`) times 25: types &02-&03 (allies)
+    under Kills -, types from &4A (the items) under Bonuses +, the rest under Kills +; and 5,000 under Kills + for each clawed robot
+    destroyed; under Bonuses +, 9,000 for the west stone door destroyed, 20,000 for each crew member in the top spaceship, 20,000 for
+    the destinator returned (the engine's invisible switch), 20,000 for the bottom of the world flooded;
+  - **Time -**: `game_time` / 50 (a point a second); **Deaths -**: 100 x `player_deaths`;
+  - **Total** = Kills + − Kills − + Bonuses + − Time − − Deaths −, 0 if negative (the score F1 shows).
+
+  The original works the score out only when the position changes (load, default, its start: `calculate_score` at &2AF6, &31E7,
+  &337B); F1 and F6 show the last result, which is always the current position's.  The overlay works it out as it starts.
+- **F2 See position** (&3381): the world around the player, the game's own view (8 x 5 squares, 128 x 160 pixels: the whole frame):
+  `plot_screen` plots each square's tile (the map generator with the Supervisor's differences, among them its missing RTS that
+  removes some features, and its tertiary objects: doors, switches, transporters, bushes made primary), then
+  `consider_promoting_secondary_objects_to_primary_objects` and `update_objects` plot the primary objects with the sprite plotter
+  (the update routines that the Supervisor keeps: doors, transporter beams, switches).  T moves to the next remembered teleport
+  (`use_next_teleport_position`); SPACE goes back.  In the default position Triax (object 1) is not shown (`good_position`).
+- **Where they read the position.**  The original decrypts its copy of the position (&0400) into `temporary_copy_of_game_state`
+  (&1A20-&1D9D: zero page &D9-&DF, then the game's &07FF-&0B75) each time.  Here the position is `AUX_P` (section 52.4: the block
+  and zero page, plain, the original's format with the port's extra bytes): the overlay copies zero page &D9-&DF and the block from
+  +9 into the same layout (`ov_state`), for a position of either kind (a BBC Micro's &400 file or this port's &500).
+
+### 56.2 How it is built: the original's own code, relocated
+
+`tools/conv.py` takes the original's code and data from its running bytes (beebjit RAM dump at the options screen,
+`ui/font/bbc/ram_menu.bin`), laid out by level7.org.uk's disassembly (`ui/ref/sup.txt`, used for the lines and names only: the
+instructions are decoded from the bytes, as the text has slips such as `&254F 85 0A` shown as `STA &0AC5`):
+- **The slice**: &1500-&1A1F (object, scoring, update-routine, tile and tertiary tables), &1D9F-&2680 (its copy of the game: sprite
+  plotter, tile plotter, map generator, `update_objects`, object creation, tile palettes), &26C8-&29BE (scoring), &2A25-&2A64,
+  &2BA1-&2DF0 (time, score, competition code, division), &2FFF-&31E0 (`plot_character` and the text position), &32FA-&331E, the three
+  screens &3381-&3779, the title bar &3868-&38AC, the update routines &3A51-&3B51 and &3F52-&3FAC, the map data &41E0-&45DF, the sprite
+  sheet and its tables &45E0-&57B7: **12,548 of the original's 17,600 bytes**.
+- **Every line is labelled `o_xxxx`** (its original address) and every absolute operand into the original's memory becomes a label
+  expression (with the disassembly's "name - &FC" kind of operand taken by its name); the immediates that are addresses (strings, the
+  update routines' base) become `LO()`/`HI()`; the update routines' tables are recomputed as offsets from their new base; the map
+  data and the sprite sheet stay at &xxE0 (their low bytes are in the code).  Branches never cross between main memory and AUX
+  (checked).
+- **Blocks that are written** (self-modified code: the sprite plotter's row loop, the sloping-cavern opcode; variables) run in main
+  memory; constant tables and the pure code in AUX; twelve more pure blocks in main memory to balance the two (`MAIN_EXTRA`).
+- **The Electron's changes**, all in `conv.py` (PATCHES, REDIRECT) and `sv.6502`:
+  - `calculate_screen_address` and `next_group`: the BBC's frame is &5800 + row x 512, MODE 2's frame at (16, 56) is
+    &41C0 + row x 640 (the address high byte H = 2 x row + h gives SCR + 256 H + 128 x row + low);
+  - `reset_screen_and_text`, `set_all_objects_as_unplotted_and_wipe_screen`: no CRTC; MODE 2 once, then the screen wiped (the
+    variables as the original sets them);
+  - `decrypt_temporary_copy_of_game_state`: `ov_state` above;
+  - OSWRCH: straight to `plot_character` (the original's handler passes these characters through unchanged);
+  - `get_keypress`, `options_screen`, `options_screen_after_keypress`, the error and ESCAPE returns: OSRDCH; RETURN or SPACE;
+    back to the options by running SUPER again.
+- **The text** is the original's `plot_character` with its sprite font, through its own sprite plotter, not section 54's `sv_put`:
+  these screens place text at sixteenths of a pixel (the right-aligned columns) and draw sprite characters beyond the font (the time
+  headings, the bars, the title bar's pieces), and the glyphs are spread through the 3.6K sheet that the screens need anyway, so the
+  original's path costs nothing more and is exact by construction.  `sv_put` is not resident while the overlay runs (below).
+
+### 56.3 Where it lives, and its size
+
+The Supervisor's main memory is &1D00-&2FFF (MODE 2's screen above), all but 261 bytes of it SUPER; the AUX bank has 2,553 bytes free
+for good.  The screens need 12.5K.  So they are an **overlay, loaded on demand from the disc**:
+
+| file | where it runs | bytes | holds |
+|---|---|---|---|
+| `SV` (`*RUN` at &1D00, 19 sectors) | main memory &1D00-&2C17, tail &2F80-&2FBF | 4,800 (873 free below the tail) | the glue; every block written to; twelve pure blocks |
+| `SVA` (38 sectors) | AUX &8A67-&AFFF (loaded through the screen at &3000, its colours black) | 9,625 (326 free) | the constant tables, map data, sprite sheet and tables, pure code; its checksum in its last two bytes |
+| (none) | main memory &0400-&077D | 894 | the position's copy (`TS`), the original's layout |
+
+- **No byte of the game's**: AUX &8C00-&A8FF is `AUX_OS`, the OS's memory kept only while the game runs (`ld_run` writes it at each
+  F0, `AUX_F9` reads it at each SHIFT+f9), so it is free while the Supervisor runs; &8A67-&8BFF and &A900-&AFFF were free.
+  &0400-&077D is the language's workspace (SUPER puts its font back there).  The game bank, the sprite and playfield banks, `AUX_P`,
+  `AUX_D`, `AUX_CTL`, `AUX_F9` and its copier are not touched; zero page &70-&74 (the banks, the Supervisor's entry) is kept.
+- **SVA is loaded only when needed**: SV sums AUX &8A67-&AFFD (a seeded Fletcher sum) against SVA's last two bytes; after a game has
+  run (`AUX_OS` overwritten) or at the first use it loads SVA again.  So the first F1, F2 or F6 after a game loads SV, SVA and SUPER;
+  the others SV and SUPER.
+- **SUPER**: F1, F2, F6 now `*RUN SV` with the option in &75 (`sv_ov`, 13 bytes, in place of the notice); SV ends with `*RUN SUPER`
+  from its tail (SUPER goes straight to its options: &74 is set).  SUPER is kept at **4,601 bytes, 18 sectors** (zeros where the
+  notice was), so TITLE and the files before the new ones keep their places on the disc; SV and SVA are added at the disc's end.
+- **The title's 8 seconds**: 400 fields (8.00 s), as installed (`pan/tools/titletime.py`).  The 19-sector cause of section 54 was not
+  needed: no route through SUPER alone fits 12.5K.
+
+### 56.4 Pixel comparison with the original
+
+`tests/svcmp.py` runs the product disc in elkx in real time; for each position it loads the file with F4 (SUPER's, unchanged), then F1,
+F2, F2's T and F6, and compares each 128 x 160 frame with the BBC Micro original's at the same step (`tools/bbc.py`: beebjit,
+disc/Exile.ssd with the same files added, its Supervisor's F4, then the same keys; RAM dumps), and checks that nothing is lit outside
+the frame.  The positions: the start (the default position); the recording's saves at loops 3,000, 20,000 and 100,000 (section 55's
+proof files, `pan/q3-*`; the BBC Micro gets their first &400 bytes, the port the whole &500); and a BBC Micro's own save (the standard
+version played on beebjit, SHIFT+f9: its &2C00-&2FFF, the bytes its Supervisor's F5 writes; the BBC Supervisor's F4 accepts it).
+
+| position (game_time) | F1 | F2 | F2, T | F6 |
+|---|---|---|---|---|
+| start (0) | 0 of 20,480 differ (3,007 lit) | 0 (4,872) | 0 (3,234) | 0 (1,927) |
+| loop 3,000 (200 s, 1 death) | 0 (3,004) | 0 (3,175) | 0 (3,177) | 0 (2,045) |
+| loop 20,000 (1,191 s, 2 deaths) | 0 (2,995) | 0 (4,678) | 0 (3,188) | 0 (2,058) |
+| loop 100,000 (5,889 s, 11 deaths) | 0 (2,932) | 0 (3,767) | 0 (3,174) | 0 (2,181) |
+| the BBC Micro's save (34 s) | 0 (3,014) | 0 (4,820) | 0 (3,182) | 0 (1,951) |
+
+All 20 screens are the original's pixel for pixel, in the physical colours and the logical ones, with nothing lit outside the frame.
+**What the screen mode forces**: only the frame's place.  The BBC shows its custom 128 x 160 MODE 2 window alone; the Electron's MODE 2
+shows 160 x 256, so the frame sits at (16, 56) with black around it, as SUPER's options screen has it.  MODE 2 stores a pixel alike on
+both, and the default palette matches the original's.
+
+Screenshots (`sv/shots/`, ours beside the BBC's, drawn from screen memory with true colours, 2x nearest): `01-start-f1.png` ..
+`20-BBCPOS-f6.png`, four for each position (F1, F2, F2 T, F6).
+
+### 56.5 Gate
+
+| check | result |
+|---|---|
+| the game unchanged | **GAME.rom, LOWIMG, LOW.bin, LOADER.bin, AUX.bin, AUXD.bin, AUXUI.bin, BOOT.bin, GAME.bin, SND, SND1, THUNKS, ZP, PF.bin, SP.bin byte for byte the installed ones** (`tree-s0`); SUPER.bin and the disc change.  The timing-neutral trace is therefore `clip/tn-c12`'s, `game_time` included |
+| boot to the game (`ui/tests/firstloop.py`) | **EQUAL** |
+| save/restore proof (`sv/proof.sh`: pan's, on `tree-s0`, saves at 3,000 and 20,000) | the file equals the game's state (posmatch, posfile); **restore against save-and-continue identical, `game_time` included**; against the run never saved identical but for &0F &10 &A4 &A5 and `game_time`, as section 55 |
+| uiflow (`sv/tests/uiflow.py`: ui's, with F2 straight after SHIFT+f9 and F1, F2, F6 before the final F0, each back to the options with &70-&74 kept), ElkSD layout and Plus 3 + Plus 1 (`ELKFS=4 ELKRAM=0123`) | **PASS** (20 checks) on both |
+| the title's wait (`pan/tools/titletime.py`) | **400 fields** (8.00 s) |
+| svcmp | **PASS** (56.4) |
+
+### 56.6 Installed
+
+`sv/install.sh` (under `build/min/stage/INSTALL.lock`; it refuses unless the installed images and the sources it replaces are sv's base,
+`sv/base/base.md5`; before-copies in `sv/install-before/`; the installed sources rebuilt afresh give the images byte for byte, `sv/inst-rebuild.txt`).
+Sources: `min/super.6502` (`sv_ov`), `min/build.sh` (SV's assembly and `min/sv/fin.py`), `min/mkgame.py` (SV and SVA at the disc's end); new
+`min/sv.6502`, `min/sv/gen_main.6502`, `gen_aux.6502`, `gen_eq.6502` (made by `sv/tools/conv.py`), `min/sv/fin.py`, `min/sv/README`.  Staged, not
+installed: `sv/tools/` (`conv.py`, `sup.py`, `bbc.py`, `dfs.py`, `shots.py`, `mkshots.py`), `sv/tests/svcmp.py`, `sv/tests/uiflow.py`, `sv/proof.sh`.
+
+| image | md5 |
+|---|---|
+| `build/min/e/SUPER.bin` | 45c99f8b5f2ca8488bdee8c097d365df |
+| `build/min/e/SV.bin` | 4b99e5f7ef400e1c310ea95b35560991 |
+| `build/min/e/SVA.bin` | 1573568708600fee94b99860bb9f857f |
+| `build/min/e/exile-min.ssd` | 68d16480786a784b9621aeda69e8b718 |
+| `build/min/e/GAME.rom` | ee85ae8b532a2e1994b9ee7b089bb03d |
+| `build/min/e/LOWIMG` | 56e858ba47aa9e9a7c99b399abf62e4d |
+| `build/min/e/LOADER.bin` | cb6216009a7851187c7fddc3ff203de9 |
+| `build/min/e/AUX.bin` | 43ff1d1e4896a2d34a06883147e4248e |
+| `build/min/e/AUXD.bin` | df7b0db50cc2da8d335d8d30406bfc3b |
+| `build/min/e/PF.bin` | ff2b5eaf20ecc90eb71598ea1ff7708a |
+| `build/min/e/SP.bin` | 8a829e4dbe7ce4a7f1d63522509d0e55 |
+
+## 57. The rare wrong whole-window frames traced: the bed's driver; the checker installed (2026-12-06)
+
+The user's instructions: trace the rare single frames in which the whole displayed window is wrong (classed BG, with light in the
+margins, the window still: section 53's 8 in its bed runs, section 50's 2, the vert frame of section 44.4 "the displayed window did
+not match the ring"), fix the cause, and reconcile `min/h/elkrun.mjs`'s picture check with the staged ones and install it.  Work
+area `build/min/stage/wf/` (`emu/` the instrumented bed emulator, `bed/` the bed's tools as installed, `tools/h/elkrun.mjs` the
+checker as installed, `tools/driver.6502`, `tools/redrv.py`, `tools/rd.py`, `shots/`, `logs/`, `d1/`).  Nothing committed; no
+product image changed.
+
+### 57.1 Reproduced
+
+The bed is deterministic: section 53's image set (`clip-c9`), main seed 101, gives its BG frames at fields 16,580 and 17,116 again
+(`w1/bed/runs/wf-c9-s101`).  On the installed images (`pan-p2`, section 55's but for LOADER) at 50,000 fields a main seed (section
+55 ran 10,000): BG and lit frames at s101 field 40,650, s103 23,674, follow 11,192, load8 3,156; and one late frame (N1, 43 bytes, 152
+lit) at s104 40,335 (runs `wf0-*`).
+
+### 57.2 What the window shows
+
+`emu/elkx-wf` (the bed's emulator with `BEDDUMP`: at a frame whose picture is not the ring, the ULA's fetch address and mode for each
+half-microsecond slot of that field and the one before, and every &FExx access; `tools/rd.py` reads them).  Field 16,580 (window
+1047,4198, `pa0` &5838; it had just stepped up 2 lines from 4200, across a row, so `pa0` moved back 576 bytes from &5A78):
+
+- the window's cell 0 on line 0 should be fetched from &583E; it was fetched from &5A3E, and every line likewise &200 on: the old
+  screen start's high bits (&FE03, address bits 9-14) with the new low bits (&FE02, bits 6-8);
+- the ULA accesses: the frame's set-up wrote **&FE02 at line 311 h 952 and &FE03 at line 0 h 8** of the next field.  On time they
+  are at 311/632 and 311/712.  The ULA loads its address counter from the register at h 1016 of the field's last line (line 311
+  after a 312-line field): &FE02 was in time, &FE03 16 units late.  So the frame was read 512 bytes on (one row down, 8 cells left),
+  the margins showing lit window cells (`shots/bg-f16580-screen.png`, `shots/bg-f16580-want-vs-shown.png`).
+
+Every write is 320 units late because **display end's interrupt was entered 448 units (28 us) after display end** (`BEDLATE`: the
+entry's position and the instructions before it).  The instructions: the bed's driver at &2BF9 (`SEI`) to &2C0C (`CLI`): its
+`--mm` settle of a plot that drew nothing (`dm_n`, section 47), in main memory at 1 MHz, started just after display end.
+
+### 57.3 Proof of the cause
+
+- **Every late entry past 240 units comes from that `SEI` window** (16,600 fields of `clip-c9` s101: 223 entries past 200 units; all
+  116 past 240 released by its `CLI` at &2C0C, up to 464 units; every other foreground instruction 208-224 at most).
+- **Every late screen-start write with a new value is a BG frame, and every BG frame is one** (`SSLATE` in `emu/elkx-wf`, 50,000
+  fields of s101, s103, s104 on `pan-p2`): s101 eight late &FE03 writes, seven with the same value (no effect) and one changed at
+  field 40,650; s103 seven and one changed (23,674); s104 none changed but a jump's.  The staged bed tools (57.6) class the follow
+  and load8 frames the same way (`sslate` 1).
+- **With the window gone the class goes to 0** (57.6's table).
+
+The margin: the frame code is fixed length from the interrupt, so &FE03 lands at h ≈ entry + 584 of line 311; past about 440 units
+after display end it misses the load after a 312-line field (a 313-line field has a line more).  It matters only when the high bits
+change that field (a vertical step across a row, a column step across a 64-byte boundary); the same lateness with no change is
+harmless, which is why these frames were so rare and moved with every change of timing (sections 44, 50, 53, 55).
+
+**A real Electron does the same**: the ULA loads the screen start at the field's start and a later write takes effect a field later.
+Clock Signal's model here is a transcription of hoglet's reverse-engineered ULA (`h_count == h_reset_addr && is_v_end()`), and the
+engine's design already relies on it (`elkgame/src/display.s`: "its three writes fall on line 311 ... the new screen start applies
+from the next field's line 0").  Not an emulator artefact, and **not the product's**: nothing in the game's play holds the interrupt
+off.  The whole recording in real time (`wf/full-irq`, elkx `irqpos`) entered every one of its 323,376 locked fields within 64-255
+units of display end: 185 units in hand.
+
+### 57.4 The fix (the bed's driver)
+
+`world/bed/driver.6502`'s settle has no `SEI`: it stores `bd_r` and reads `bd_q` again.  The executor's report (`bd_done = bd_r`,
+`bd_q = 0`, `sp/dx.6502`) runs in the interrupt, so it is atomic to the driver: a slot still queued after the store reports this
+request; one no longer queued was drawn, before or after the store, and is reported by the driver (the same value if after).  One
+byte longer (588).  `tools/redrv.py` puts it into an image set without rebuilding the images (checked: the old source gives `pan-p2`'s
+`DRIVER.bin` and `LOWIMG-bed` byte for byte); `wf-p2` is `pan-p2` with the new driver.
+
+### 57.5 Also found: the stub's tail can run past display end (a product margin, not fixed here)
+
+The late frame of s104 field 40,335 (N1) is the product's.  `BEDMS` (the stub's milestones) in its field: the frame returned at
+158/1016, `snd_tick` to 161/104, `PF_TAIL` 161/448 to 246/96 (10,838 cycles: it made its own vertical step), `sp_field` to 255/408
+(1,190 cycles), `snd_w2` to 256/56; `sp_exec`'s `CLI` let display end in 1,280 units late, the lock missed, the palette line late.
+In the whole recording (`wf/full-tail`, elkx `lspan` from `lw_de+9` to `lw_dr`, 322,416 tails) that span is at most **11,770
+cycles** (ending about line 251; 23 tails over 11,000); the bed's heaviest reached 12,340, once in about 200,000 fields of the main
+mix, and none with the new driver's timing.  There is no raster counter to budget `PF_TAIL` and `sp_field` by, and the parts' maxima
+(`snd_tick` 1,950, `PF_TAIL` about 10,850, `sp_field` about 1,280) add to more than the 12,100 cycles there are: the game leaves
+about 470 cycles in hand at its worst.  Remedies, not built: `snd_tick` after `sp_exec` (with interrupts on), or `PF_TAIL` making its
+own vertical step only when the tail started with time for it.  Documented in `docs/engine-api.md` 1.3.
+
+### 57.6 The bed's classes before and after
+
+The bed's tools now count a frame whose screen start was written after the ULA took it as **N1** (`bed_block.cpp`: `sslate` in the
+PICTURE record; `bedoracle.py`: `sslate_frames`), not BG: its set-up was late, not anything on the screen.  `world/bed/baseline.sh`'s
+runs, 50,000 fields a main seed, frames wrong / N1 / BG / lit / S; completed a field:
+
+| run | installed images, old driver (`wf0-*`) | new driver (`wf2-*`) |
+|---|---|---|
+| main s101 | 9,533 / 0 / **1** / **1** / 4,352; 0.712 | 9,527 / 0 / **0** / **0** / 4,359; 0.715 |
+| main s102 | 8,946 / 0 / 0 / 0 / 3,708; 0.718 | 8,965 / 0 / 0 / 0 / 3,730; 0.723 |
+| main s103 | 9,109 / 0 / **1** / **1** / 4,272; 0.677 | 9,110 / 0 / **0** / **0** / 4,240; 0.679 |
+| main s104 | 9,090 / **1** / 0 / **1** / 4,394; 0.775 | 9,100 / **0** / 0 / **0** / 4,430; 0.776 |
+| osc | 6,026 / 0 / 0 / 0 / 1,966; 0.762 | 5,997 / 0 / 0 / 0 / 1,945; 0.762 |
+| hfast | 8,806 / 0 / 0 / 0 / 1,545; 0.458 | 8,820 / 0 / 0 / 0 / 1,539; 0.459 |
+| vert | 9,616 / 0 / 0 / 0 / 6,299; 0.699 | 9,674 / 0 / 0 / 0 / 6,364; 0.699 |
+| part | 4,170 / 0 / 0 / 0 / 1,783; 0.699 | 4,040 / 0 / 0 / 0 / 1,670; 0.699 |
+| follow | 4,794 / 0 / **1** / **1** / 1,576; 0.748 | 4,787 / 0 / **0** / **0** / 1,569; 0.748 |
+| load16 | 2,396 / 0 / 0 / 0 / 407; 1.396 | 2,411 / 0 / 0 / 0 / 399; 1.386 |
+| load8 | 1,766 / 0 / **1** / **1** / 278; 1.236 | 1,794 / 0 / **0** / **0** / 298; 1.257 |
+| still | 2,503 / 0 / 0 / 0 / 0; 0.729 | 2,490 / 0 / 0 / 0 / 0; 0.730 |
+
+(Section 55's 10,000-field runs saw none of these: the first is at field 3,156.)  **BG 4 → 0, lit 4 → 0, N1 1 → 0**; S, SL and ST
+move by about 1% either way with the timing.  The old driver's runs with the new tools (`wf4-s103`, `wf4-follow`, `wf4-load8`): N1 1
+each (`sslate` 1), BG 0.
+
+### 57.7 The checker reconciled and installed
+
+`min/h/elkrun.mjs` had not followed sections 44-55: its wait for the drawing to be idle knew only the old design's `rg_ck`, so with
+today's sprite bank (`D_c`) it never waited and checked pictures with ops still queued (3,000 loops of the installed build: 464
+pictures, 6 wrong, 147 bytes, 137 under objects: `wf/chk-old`); and it lacked the water check, `RINGDIG`, the fx and shudder checks,
+`BOOTDISC`/`SAVEAT`/`LOADPOS`/`TNRNG`/`POKES`.  The staged tools were a chain (sw → fx → ui → pan) with a branch (clip's `RECCHK`,
+`RECPIC`, `DUMPREC`).  **Installed: pan's (`pan/tools/elkrun.mjs`) with clip's three merged** (clean patch), the water model imported
+from the installed `harness/water.mjs` (sw's `harness-w/water.mjs`, byte for byte the same), and `ELKEND` (a file of elkx commands
+answered at the end, e.g. `irqpos 0`).  The same 3,000 loops: 461 pictures (9 put off a loop, the drawing busy), **0 wrong**
+(`wf/chk-new`).  Every gate script of this section ran it (`wf/tn.sh`, `fxt2.sh`, `proof.sh`, `fullirq.sh`: `ELKRUN`, default
+`min/h/elkrun.mjs`).  (`min/grind/gate.sh` looks for "all identical", which neither the old nor this tool prints: its step 4 has
+not worked since the trace comparison changed; the strict gate, `min/strict/gate.sh`, uses its own copy.)
+
+### 57.8 Gate (tools only: no product image changed; the product is section 56's: section 55's game images, sv's SUPER.bin and disc, `wf/product56.md5`)
+
+(The game images are section 55's and unchanged by section 56; these runs used `pan/tree-p3`, whose disc has section 55's SUPER.bin: the tools do not touch the Supervisor.)  Run with the checker as installed (`wf/tools/h/elkrun.mjs`, byte for byte `min/h/elkrun.mjs` after the install), on `pan/tree-p3`
+(the installed images):
+
+| check | result |
+|---|---|
+| timing-neutral whole recording (`wf/tn-p3`) against `clip/tn-c12/tn.trace` | **IDENTICAL at all 115,570 loops**; against the oracle variant `clip/otrace-p1b.bin` identical; `game_time` (GTOUT) byte for byte `pan/tn-c0/gt.bin` (section 55's); `free_cycles` 3,026,893,421 (section 55's) |
+| real-time whole recording (`wf/full-irq`) | 16,325 pictures, **0 wrong**, 0 gap bytes; 816 displayed, 0 lit outside; 323,376 locked fields, **all pal 29/712 exit 158/8**; 324,962 fields (section 55's); display end entered 64-255 units after it in every field |
+| forced flash, water, earthquake (`wf/fxt-p3{A,B,C}`) | A 1,096 pictures / 3,675 displayed / 798 sequences, B 286 / 691 / 110, C 395 / 1,370 / 219: **0 wrong**, as section 55 |
+| save/restore proof (`wf/proof-3000`, save at 3,000, 300 loops) | the file's checks and six bytes equal; restore against save-and-continue **identical, `game_time` included**; against the run never saved identical but for &0F &10 &A4 &A5 and `game_time` (55.1) |
+| the bed, 50,000 fields a main seed, all nine runs | 57.6: BG 0, lit 0, N1 0 |
+| calibration, strict gate, playfield checks, edge test, `world/worldtb.mjs` | not rerun: they do not use the changed tools and no image changed (section 55's results stand) |
+
+### 57.9 Installed
+
+`wf/install.sh` (under `build/min/stage/INSTALL.lock`; it refuses if a file it replaces is not the one wf read, `wf/base.md5`, or the
+product images are not section 55's; before-copies in `wf/install-before/`): `world/bed/driver.6502`, `world/bed/bed_block.cpp`,
+`bedlib.py`, `bedoracle.py`, `bedrun.py`, `README.md`, the bed's emulator rebuilt (`world/bed/mkelkx-bed.sh` →
+`w1/bed/elkx-bed`), `min/h/elkrun.mjs`, `docs/engine-api.md` (1.3: how late display end may be taken), this section.  elkgame not
+changed.  The installed bed image sets keep their old drivers (re-make them with `mkbed.py`, or `wf/tools/redrv.py SRC NEW`, to
+drop the window).
+
+After the install (rebased onto section 56, which changed only `SUPER.bin` and the disc): the installed bed tools on the old
+driver's images (`pan-p2`, s103, 24,000 fields: `wf5-s103`) give N1 1 (`sslate` 1), BG 0, and on the new driver's (`wf-p2`:
+`wf5n-s103`) N1 0, BG 0; `min/h/elkrun.mjs` on the installed images, 1,000 loops: 178 pictures, 0 wrong.  Installed md5s in
+`wf/installed.md5` (`min/h/elkrun.mjs` f0943e08..., `world/bed/driver.6502` bbf39c4b..., `w1/bed/elkx-bed` 6ebd3777...).
+
+## 58. The sound tick out of the interrupts-off span: its write in the frame's slot pads, the tick with interrupts on (2026-12-06)
+
+The user's instruction: "Fix.  Try to move the sound tick into a fixed slot, but you are forbidden to evict anything else."  The
+fault is section 57.5's: the stub's work with interrupts off (`snd_tick`, `PF_TAIL`, `sp_field`, up to `sp_exec`'s `CLI`) can run
+past display end, about once in 200,000 bed fields; the next interrupt is then late and the palette line with it (N1).  Work area
+`build/min/stage/st/` (`tree-m` the working sources, `tree-c0` the installed build rebuilt byte for byte, `tree-t1` the build gated
+and installed; `bld.sh`, `gtree.sh`, `tn.sh`, `tnspan.sh`, `full.sh`, `fullx.sh`, `fxt2.sh`, `proof.sh`, `gate.sh`, `bedb.sh`, `bedx.sh`,
+`install.sh`; `tools/` the WAV capture and comparisons, the bed summary; `emu/` the bed's emulator with section 57's timing hooks).
+Nothing committed.
+
+### 58.1 Why the whole tick does not fit in a slot
+
+The tick reads and writes the original's sound tables in the game bank, so it runs with the game bank paged: from main memory, at
+1 MHz (the game bank has 42 bytes free; a copy in another bank cannot see the tables).  It costs about 300 cycles idle, 392 on
+average, 1,950 at most; a fixed-length form costs its worst, about 2,000.
+
+What is truly spare in each fixed slot today (2 MHz cycles; the pads of `sp/costs.6502`, measured by `pcal`, and the playfield's
+leftovers), by the kind of field:
+
+| slot (length) | what it holds | spare, window still | spare, window moved |
+|---|---|---|---|
+| long slot below the window (6,821 idle; 6,815-6,823 after a step) | idle: the strip build, then the sprite bank's burn (`KP_LQ` 50, 11 x the 500-cycle `KP_LI` loop, `KP_LP` 406); after a step: the step, the water (300), the leftover in units of 12 (at least 5 after a vertical step, 11 after a column step) and `KP_MV` 2 | about 6,000 (the burn) | **at least 62** |
+| slot 6 (1,171) | `pf_haw` (96), two particle units (2 x 506), `KP_S6` 4 | 4 | 4 |
+| slot 7 (1,273) | still: two units + `KP_S7S` 194, or (keyboard) a unit, the read and `KP_S7K` 64; moved: the strip build (399), a unit + `KP_S7` 312, or (keyboard) `KP_S7KE` 111, the read and `KP_S7K` 64 | 194, or 64 with the keyboard | 312, or **175** with the keyboard |
+| slot 8 (1,235) | `pf_hcw` (164), two units, `KP_S8` 0 | 0 | 0 |
+| a field in all | | ~6,200, or ~6,070 | **241** at least, in four pieces (the largest 175) |
+
+A field whose window moves (18% of fields, and every field while the view scrolls steadily: a vertical scroll steps every field)
+has at most 241 spare cycles in four pieces.  A tick of 300-2,000 cycles cannot be had there without taking a particle unit, the
+strip build, the keyboard read or the water's time, which is forbidden.  Splitting the envelopes over fields would break the
+once-a-field beat, and during a steady scroll there is no field with time to catch up in.  **So the slot route fails for the
+tick's work.**  What does fit is the tick's one exact-time act, the hardware write: 90 cycles, fixed.
+
+### 58.2 What was built
+
+The tick is split three ways (`min/snd.6502`'s account):
+- **`snd_w1`** (`min/sndl.6502`, page 4 at `SND_W1` &04DC): the field's divider written at a fixed time inside the frame, from the
+  sprite bank's own slot code: **`ss_7`'s first instruction when the window moved this field** (out of `KP_S7` and `KP_S7KE`), **else
+  the end of the slot below the window** (`ss_lq`/`ss_lf`, out of `KP_LP`).  The two kinds are exclusive (the slot below the window
+  chooses slot 7's gate), so every frame, nested ones included, writes once.  Fixed length and branch-free: X = 2 x `snd_wx` +
+  (`snd_susp` not 0); the store's opcode is patched to STA `&FE06` only for X = 2, else BIT `&FE06` (the same cycles; a read of
+  `&FE06` has no effect on the ULA, here or in hoglet's model); `snd_s1` is stored at `snd_ls` + X, which is `snd_last` only for
+  X = 2; `snd_sync` = X.  90 cycles with the `JSR` from the sprite bank (main memory, 1 MHz, the same phase every field).
+- **`snd_tick`** runs **after the interrupts-off span, with interrupts on**: `sp_exec`'s prologue (after it has pushed the foreground's
+  A, X, Y and bank) calls `snd_rx` (page 4 at `SND_RX` &04F8): `cur_bank` = the game bank, `CLI`, `snd_run`, then the sprite bank
+  current and paged again.  The stub now goes to `sp_exec` in every field with a tail, drawing or not (with `LW_DQ` 0 the queue is
+  empty and `xe_run` leaves for `lw_ep` at once).  The tick writes no hardware: it leaves `snd_s1`, `snd_wx` (the divider differs from
+  `snd_last`, or a write is due after a suspension) and `snd_s2`.
+- **A display end during the tick** is a frame only (`pf_hold` is raised from `lw_dr` to `lw_ep`, as for the drawing): its stub calls
+  `snd_run` with I set, and `snd_run`'s `INC snd_q` (&FF when idle) finds the tick under way and only counts the field's tick as owed;
+  the tick under way runs it when it is done (`snd_out`: `DEC snd_q`, again unless &FF).  A frame-only field that came during the
+  drawing (no tick under way) runs its tick itself, with I set (no tail in such a field).  So there is one tick a field, always, and
+  the game clock (`game_time`, at the tick's head) counts once a field unless paused, as before.
+- **`snd_w2`** (the noise's second divider) is unchanged, at `lw_dr` with I set; it now writes the last tick's `snd_s2`.
+
+**The suspend/resume contract is unchanged**: the only writers of `&FE06` are `snd_w1` and `snd_w2`, both with I set, both testing
+`snd_susp` immediately before the write; `snd_w1` leaves `snd_sync` bit 0 set while suspended and the next tick asks for the write.
+
+**The sound is the same**: the tick's inputs are what they were at line 158 (nothing of the foreground runs between the window's
+exit and `sp_exec`), so the dividers are the same field by field; each is written by the next field's frame, at line 304 (window
+still) or 13 (moved), a fixed point for each kind, 21 lines (1.3 ms) apart.  The old write wandered over lines 161-192 with the stub's
+path (`st/snd-c0`, `snd-t1`: 3,000 loops in real time).
+
+Bytes: `snd_w1` 28 and `snd_rx` 20 in page 4 after `f9_arm` (15 free after them); `snd_nr` (14) in the cold area's last free bytes
+(`min/sndc.6502`); the tick's end (`snd_out`) and `snd_w2` in page 1 (to &0176 as before); `snd_run` and the tick in page 2 (to &02F4,
+11 bytes free); the driver's constants and zero page in `min/sndz.6502` (included first by `min/layout.6502`); zero page `snd_s1` &F1,
+`snd_wx` &F2, `snd_q` &F3, `snd_ls` &F5-&F8 (`snd_last` &F7; &E2 freed; &F1-&FB are written by nothing once the game runs, section
+47.4's watch; &F4, the MOS's ROM copy, is left alone); the loader sets `snd_wx`, `snd_s1` 0 and `snd_q` &FF (+8 bytes).  The low2
+stub: `JSR snd_tick` and the `LW_DQ` test out, `JSR snd_run` in `lw_nst` (5 bytes free more).  The sprite bank: `sp_exec`'s
+`TH_CUR` store and `CLI` out, `JSR SND_RX` in (4 bytes back); two `JSR SND_W1` in the timed code (`sp/tcheck.py` knows `SND_W1` as
+one way through, like `LW_KBD`); the hot set unchanged (39 images, 3,971 bytes).  The game bank, the playfield bank and AUX are
+byte for byte as installed.
+
+### 58.3 The slots' accounting, before and after (2 MHz cycles; every slot's length unchanged, `pcal`, `pslot_t`, the whole recording's espan)
+
+| slot | before: holds / burnt | after: holds / burnt | taken |
+|---|---|---|---|
+| long, idle (6,821) | the build, the burn: `KP_LQ` 50 (`ss_lq`), 11 x `KP_LI` loop, `KP_LP` **406** | the same, then `snd_w1` 90, `KP_LP` **316** | 90 of the burn's end pad |
+| long, after a step (6,815-6,823) | the step, the water, the leftover units, `KP_MV` 2 | unchanged | 0 |
+| slot 6 (1,171) | `pf_haw`, two units, `KP_S6` 4 | unchanged | 0 |
+| slot 7, still (1,273) | two units, `KP_S7S` 194; or a unit, the keyboard, `KP_S7K` 64 | unchanged | 0 |
+| slot 7, moved (1,273) | the build, a unit, `KP_S7` **312**; or the build, `KP_S7KE` **111**, the keyboard, `KP_S7K` 64 | `snd_w1` 90 first, then a unit, `KP_S7` **222**; or `snd_w1`, `KP_S7KE` **21**, the keyboard, 64 | 90 of `KP_S7` / `KP_S7KE` |
+| slot 8 (1,235) | `pf_hcw`, two units, `KP_S8` 0 | unchanged | 0 |
+
+Every particle unit (506 each, `pcal` every way), the strip build, the keyboard read, the water and the flash pickup are where they
+were.  The second particle unit of a still field's slot 7 and its 194 are untouched.
+
+### 58.4 The margin
+
+The interrupts-off span, from the window's exit (`lw_de+9`) to the first instruction with interrupts enabled (before: `lw_dr` + 159
+to `sp_exec`'s `CLI`, or + 112 to `lw_iq`'s `RTI` with nothing to draw; after: `SND_RX` + 7, in every field with a tail; measured
+`lw_dr` to that `CLI` 166).  Display end comes 12,416 cycles after the window's exit; the entry may be up to about 440 units
+(27.5 us) late before a changed screen start misses the ULA's latch (section 57).
+
+| | before | after |
+|---|---|---|
+| whole recording, real time (elkx lspan; before `wf/full-tail`, the installed images) | to `lw_dr`: median 446, 99.99% 10,896, **most 11,770** (23 over 11,000); to the `CLI` about **11,929** | to the `CLI`: median 254, 99.99% 10,338, **most 10,826** (0 over 11,000) |
+| ... in hand before display end | about **487** | **1,590** |
+| ... display end entered (elkx irqpos, units of 1/16 us after it) | 64-255 in every field | 64-255 in every field (328,702 locked fields) |
+| whole recording, timing-neutral (`tnspan.sh`: interrupts-off time is real, the rest free) | to `lw_dr` most **12,568**; **one** display end entered 1,664 units late (after `lw_iq`'s `RTI`, &29CC) | to the `CLI` most 11,744; **none** late |
+| the bed, 12 runs, 50,000 fields a main seed, st's emulator (`st/emu`: section 57's hooks on the installed `bed_block.cpp`) | to `lw_dr` most **12,292** (main s104 field 39,995; with + 112-159 to the end, at display end) | to the `CLI` most **11,794** (main s103) |
+| ... display end's latest entry | 224-239 units; LATE (> 240) 0 | 224-239 units; LATE 0 |
+| ... N1 | 0 in every run | **0 in every run** |
+| **stress: section 57's overrun case** (the bed with the driver of before section 57, image sets `st-c0o` = `pan-p2` and `st-t1o`, main s103 and s104, 50,000 fields each) | the product's own late entry: s104 field 40,334, span 12,340 to `lw_dr`, display end entered **1,280 units late** (at &AD28, `sp_exec`'s prologue before the `CLI`); N1 1 there | span most 11,782; **no late entry of the product's**; every late entry (282 a run, at most 480 units) is that old driver's own `SEI` window (&2BF8-&2C0C, section 57) |
+
+The bed, before (`st-c0`, the installed images with the installed driver) against after (`st-t1`), frames wrong / N1 / S / SL / ST;
+requests completed a field (`w1/bed/runs/stc0-*`, `stt1-*`; logs `st/logs/`):
+
+| run | before | after |
+|---|---|---|
+| main s101 | 9,527 / 0 / 4,359 / 1,176 / 4,218; 0.715 | 9,233 / **0** / 4,082 / 1,174 / 4,211; 0.705 |
+| main s102 | 8,965 / 0 / 3,730 / 1,265 / 4,271; 0.723 | 8,853 / **0** / 3,651 / 1,231 / 4,260; 0.712 |
+| main s103 | 9,110 / 0 / 4,240 / 963 / 4,127; 0.679 | 9,214 / **0** / 4,291 / 961 / 4,181; 0.668 |
+| main s104 | 9,100 / 0 / 4,430 / 1,580 / 3,509; 0.776 | 8,967 / **0** / 4,320 / 1,576 / 3,498; 0.767 |
+| osc | 5,997 / 0 / 1,945 / 1,791 / 2,514; 0.762 | 6,016 / 0 / 1,931 / 1,777 / 2,545; 0.755 |
+| hfast | 8,820 / 0 / 1,539 / 1,481 / 6,170; 0.459 | 8,739 / 0 / 1,536 / 1,480 / 6,094; 0.454 |
+| vert | 9,674 / 0 / 6,364 / 284 / 3,159; 0.699 | 9,567 / 0 / 6,234 / 276 / 3,185; 0.691 |
+| part | 4,040 / 0 / 1,670 / 742 / 1,738; 0.699 | 4,047 / 0 / 1,695 / 724 / 1,740; 0.693 |
+| follow | 4,787 / 0 / 1,569 / 155 / 3,094; 0.748 | 4,825 / 0 / 1,633 / 154 / 3,071; 0.746 |
+| load16 | 2,411 / 0 / 399 / 384 / 1,715; 1.386 | 2,482 / 0 / 380 / 392 / 1,797; 1.382 |
+| load8 | 1,794 / 0 / 298 / 327 / 1,219; 1.257 | 1,775 / 0 / 297 / 331 / 1,196; 1.237 |
+| still | 2,490 / 0 / 0 / 2 / 2,488; 0.730 | 2,503 / 0 / 0 / 2 / 2,501; 0.719 |
+
+BG and lit 0 in every run.  The before column is section 57's `wf2-*` exactly (the same image set and driver).  Throughput is
+0.3-1.6% lower: a field with a tail and nothing to draw now goes through `sp_exec`'s prologue and `lw_ep` (about 50 cycles more than
+`lw_iq`), taken from the bed's driver; the classes move by about 1% either way, as with any change of timing.
+
+### 58.5 The sound: WAVs before and after (section 47's tools)
+
+`st/tools/fxcap.py` (section 47's, given the tree by path and the AUX bank, which it predates): each of the 40 effects alone, the game
+standing, elkx `sndlog` rendered by `render_ula.py` (`st/wav-c0`, `st/wav-t1`).
+- **The write sequence is identical**: 942 sound writes in both, every register and value the same in the same order
+  (`tools/sndcmp.py`).  Each tick's divider (`snd_w1`) is written 8.82-8.85 ms later (line 304 of the next frame against lines 162-167);
+  a noise's second divider (`snd_w2`) one field later (line 159 of the next field against 162-167 of the same).
+- Tones (37 effects): the same waveform shifted by the write's delay (best-fit lag median 9.2 ms; spectral distance between before
+  and after median 0.39 dB).  Against the BBC (section 47's `compare.py`, `st/cmp-c0t1`): mean spectral distance 5.28 dB before, 5.34
+  after; the per-effect differences are the 20 ms frames meeting the writes at another phase.
+- Noise (effects 7, 18, 27): the same random values in the same order, but a field's two values now last about half a field each
+  (lines 304 to 159 and 159 to 304) where before the first lasted only the few lines between line 158 and `lw_dr` in this capture;
+  against the BBC: waterfall 9.9 -> 8.2 dB, explosion 10.8 -> 11.1, the bullet's hit 11.0 -> 10.5.
+
+### 58.6 The timing-neutral run and `game_time`
+
+- The trace: **identical to `clip/tn-c12/tn.trace` at all 115,570 loops**, and to the oracle variant `clip/otrace-p1b.bin` under section
+  53's exemptions (`st/tn-t1`).
+- `game_time` (GTOUT) against the installed build's (`pan/tn-p3/gt.bin`, which `st/tns-c0` reproduces byte for byte): **identical to loop
+  92,086, then one less from loop 92,087 to the end** (333,519 against 333,520).  The timing-neutral emulator counts a field whenever
+  the interrupt's time with I set runs past the next display end (section 51.7).  `st/tnspan.sh` shows the field: in the installed
+  build's timing-neutral run one interrupts-off span reached 12,568 cycles to `lw_dr` and display end was entered 1,664 units late,
+  after `lw_iq`'s `RTI` (&29CC): the stub's own overrun, the fault of section 57.5, in the timing-neutral timeline.  With the tick out
+  of that span the longest is 11,744 and no display end is late, so that extra field is not counted.  The difference is the fix
+  itself; the logic is identical.  `free_cycles` 3,026,893,421 -> 3,138,479,845: the tick's time now runs with I clear and the
+  emulator counts all such time as free.
+- So the clock still counts once a field (one tick a field, 58.2), and its timing-neutral comparison holds in everything but the one
+  field that the old stub's overrun added.
+
+### 58.7 `min/grind/gate.sh`
+
+Its step 4 looked for "all identical", which `min/h/elkrun.mjs` has not printed since its report changed (it prints "against the
+oracle's trace: identical throughout"), and it compared with `build/min/otrace.bin`, from which the port has differed at loop 0 since
+section 53 in bytes elkrun does not except (tracecmp's EXTRA: &0F &10 &A4 &A5 &93 &94 &B0-&B3 &71 &72, &31 bit 7).  Now: the reference is
+`GATETRACE`, by default `build/min/stage/clip/tn-c12/tn.trace` (the port's own timing-neutral trace, proven identical to the oracle's
+variant), and PASS needs elkrun's own success line ("elkrun: N loops; against the oracle's trace: identical throughout") and its
+picture line's "0 with something wrong".  Run end to end on the installed build before the install (the new script on the installed
+port, `st/ggate0.out`): oracle binaries unchanged; oracle trace md5 right; 3,000 loops identical throughout; 56 pictures, 0 wrong;
+**GATE PASS** (3.17 fields a loop; bank free 42 bytes).  After the install, `min/grind/gate.sh` as installed on the installed build
+(`st/ggate1.out`): oracle binaries unchanged; oracle trace md5 right; 3,000 loops identical throughout; 56 pictures, 0 wrong; **GATE PASS**
+(3.22 fields a loop).
+
+### 58.8 Gate (`st/gate-t1.out`, `st/gate-t1/`, `st/tn-t1`, `st/tns-*`, `st/full-t1`, `st/fxt-t1{A,B,C}`, `st/proof-3000`, `st/ui-t1`, `st/wtb`, the bed above)
+
+| check | result |
+|---|---|
+| timing-neutral whole recording against `clip/tn-c12/tn.trace` | **IDENTICAL at all 115,570 loops**; against `clip/otrace-p1b.bin` identical |
+| ... `game_time` (GTOUT, GTA/GTB) against the installed build's | identical to loop 92,086; -1 from 92,087 (58.6: the installed stub's one timing-neutral overrun, removed) |
+| real-time whole recording (`fullx.sh`: PIC 5, RINGDIG, espan, lspan, irqpos) | 16,324 pictures, **0 wrong**, 0 gap bytes; 816 displayed, 0 lit outside; 328,702 locked fields, **all `pal 29/712 exit 158/8`**, the lock read at h 168-360; slots exactly as installed: long 6,815-6,823 (6,821 idle), 1,171, **1,273 in all four of slot 7's ways**, 1,235, 316 / 444; 330,290 fields (a different real-time game from loop 4,456, as every timing change) |
+| calibration | `pcal` every unit way 506, slots 1,171 / 1,273 / 1,235 / 6,821; `pslot_t` 1,040 slots, 0 not of their length (slot 7 of each kind and the keyboard's way, 60 slots, right); `pstep_t` 2,000, 0 wrong; `pmake_t` 0 wrong; `tcheck` 925 instructions, 0 wrong; `kbtest` 80 tests PASS; `kftest` 0 differences; `ebtest` 20,000, 0 wrong; `lwtest` 842, 0 wrong |
+| forced flash, water, earthquake | A 1,088 pictures / 3,689 displayed / 806 sequences, B 663 / 691 / 109, C 484 / 1,256 / 219: **0 wrong**; every locked field 158/8 |
+| strict gate | **PASS** |
+| playfield (the bank is byte for byte as installed) | `sim` four ways, `simx` three (every ring byte by EOR &C0), `sqcheck` 65,536: 0 wrong; `memcheck` only the known accesses; `pftb` nine 20,000-field runs: 0 ring errors, 0 wrong pictures, every field 158/8 |
+| edge test 305-307 | 0 border-lit, 0 display-mismatched fields, G and g 0 |
+| the bed (all classes) | 58.4: N1 0, BG 0, lit 0 in every run |
+| `world/worldtb.mjs` 20,000 fields | 3,981 pictures 0 wrong, 19,700 of 19,700 standard, exit 0 |
+| save/restore proof (save at 3,000, 300 loops) | the file's checks and six bytes equal; restore against save-and-continue **identical, `game_time` included**; against the run never saved identical but for &0F &10 &A4 &A5 and `game_time` (as section 55) |
+| uiflow (both machines), firstloop, the title | PASS, 12 checks each; firstloop EQUAL (the sound driver's pages included); the title's wait 400 fields |
+| oracle images | as `min/grind/oracle.md5` |
+| WAVs | 58.5: the same writes, shifted |
+
+### 58.9 Installed
+
+`st/install.sh t1` (under `build/min/stage/INSTALL.lock`; it refuses unless the installed images are those st was based on,
+`st/base.md5`, and the sources it replaces are the base's; before-copies in `st/install-before/`, `sp/SP-before-st.bin`; the installed
+sources rebuilt afresh give the images byte for byte, `st/inst-rebuild.txt`).  elkgame is not changed.
+
+| file | md5 |
+|---|---|
+| `sp/SP.bin` | f205984667f089a5992d92484dba9d72 |
+| `build/sp/SP.bin` | f205984667f089a5992d92484dba9d72 |
+| `build/min/e/SP.bin` | f205984667f089a5992d92484dba9d72 |
+| `pf/PF.bin` | 7352b9fdbb73c7409d76ae2cfca97f17 |
+| `build/pf/PF.bin` | 7352b9fdbb73c7409d76ae2cfca97f17 |
+| `build/min/e/PF.bin` | ff2b5eaf20ecc90eb71598ea1ff7708a |
+| `build/min/e/GAME.rom` | ee85ae8b532a2e1994b9ee7b089bb03d |
+| `build/min/e/LOWIMG` | 4c69e8dc920d92b3f8b77e430429700f |
+| `build/min/e/LOADER.bin` | 812a4ea130def8ea439503b3a6236da6 |
+| `build/min/e/AUX.bin` | 43ff1d1e4896a2d34a06883147e4248e |
+| `build/min/e/SUPER.bin` | 45c99f8b5f2ca8488bdee8c097d365df |
+| `build/min/e/AUXUI.bin` | 11d50043c3ba68b86460c6d17e2d978c |
+| `build/min/e/exile-min.ssd` | 56c3096738a5608c064fc077dbd09c5a |
+| `build/sp/SPLOW.bin` | 70ca31a7fa59f5b042abe6f7bb7964bc |
+| `build/sp/SPLOW2.bin` | ef8c4e29ac96163eeae64dffd9d40f9b |
+| `min/grind/gate.sh` | 7f941ab766cf81f4db9ac705efc7d048 |
+
+Sources: `min/snd.6502`, `min/sndz.6502` (new), `min/sndl.6502` (new), `min/sndc.6502` (new), `min/low2.6502`, `min/layout.6502`,
+`min/loader.6502`, `pf/ipc.6502` (`SND_W1`, `SND_RX`), `sp/dx.6502`, `sp/part.6502`, `sp/costs.6502` (`KP_S7` 222, `KP_S7KE` 21, `KP_LP`
+316), `sp/tcheck.py`, `min/grind/gate.sh`; `docs/engine-api.md` (1.1, 1.2 (f), 1.3 and its latency note, 2.4, 2.10, 3.1, 3.2, 4.7).
+Unchanged: `GAME.rom`, `PF.bin`, `AUX.bin`, `SUPER.bin`, `AUXUI.bin`.
+
+## 59. The retained scene: the sprite and scroll API as a described scene; prototypes priced; the dirty set kept in age order (2026-12-06)
+
+The user's decision: the engine owns a scene, the game describes it and never draws or erases; a per-slot sprite descriptor written
+when the object changes and hidden explicitly; each field the engine makes the screen match, exclusive-or, the latest state only,
+perhaps the player first; the scroll side as published state with written rules.  The game's logic outputs unchanged (the
+timing-neutral trace identical to `clip/tn-c12/tn.trace`).  Bar: no slower than installed (timing-neutral over the whole recording,
+the 8,000-loop profile, the bed's throughput).  Work area `build/min/stage/ret/` (`RESUME.md`; `tree-c0` the installed build rebuilt
+byte for byte, `tree-mr` the installed sources, `tree-r1` the build gated and installed; `bld.sh`, `fit.sh`, `tn.sh`, `p8k.sh`,
+`full.sh`, `fullx.sh`, `fxt2.sh`, `proof.sh`, `gate.sh`, `p2.sh`, `bedb.sh`, `bedx.sh`, `loadx.sh`, `install.sh`, `apipatch.py`; `tools/`
+`execs.py`, `bedcmp.sh`, `rename.py`, `elkrun.mjs`).  The design memo with every prototype's prices: **`docs/retained-api.md`**.  The
+API as installed: **`docs/engine-api.md` section 2.0**.  Nothing committed.
+
+### 59.1 What the prototypes showed
+
+Eight prototypes, each measured timing-neutrally over the whole recording, over 8,000 loops in real time, and on the bed
+(`docs/retained-api.md` section 4):
+
+| prototype | timing-neutral, a loop against installed | 8k fields (installed 24,657) | the bed |
+|---|---|---|---|
+| P-full (`f1`): descriptors kept as the game's fields, digested by the tail | **+114.9** | 24,768 | — |
+| dirty bitmap, served by number, player first (`e3`; `e10` with a work flag) | +1.23; **-4.92** | 24,632 | load8 -2.4%, load16 -0.9% (six seeds; lower on five and six of them) |
+| the bitmap with a round after a tail runs out of time (`e5`, `e6`) | +23.6, +19.6 (the round's bytes cost the hot set) | 24,640, 24,635 | load8 -2.6% (one seed) |
+| **the installed ring kept as the dirty set's age order, `W_w` for `LW_DQ` (`q3`)** | **-13.93** | **24,627** | load8, load16 within 0.3% |
+| `q3` + the player first outside the ring (`q4`; `q5` with the time rule's shortcut kept for it) | +25.21; **-19.71** | 24,690; 24,621 | (`q5`) load8 **-1.2%** (six seeds, lower on five), load16 equal |
+
+- **Where the descriptor is digested** decides most: kept as the game's fields it is copied twice (written, read back by the tail)
+  for nothing, since only 1.7% of writes are superseded before a tail takes them (110 of 6,505 in 8,000 loops).
+- **Order** decides the bed's throughput under load: oldest first completes the most requests (a request superseded before it is
+  drawn is not completed); by number starves the high slots.  The installed ring is that order, and the cheapest.
+- **Bytes decide the timing-neutral cycles**: the sprite bank is full, every byte of code is a byte of hot set, and about 0.3 cycles
+  a loop each (`e3` → `e5`: 0.38% of coverage, about 15 of +22 a loop).
+- A compare of wanted against drawn never fires (`e2`): no op leaves its record unchanged.
+
+### 59.2 What was built and installed (`r1`)
+
+The retained model's rules, as `docs/engine-api.md` 2.0 states them, on the installed data structures:
+- the descriptor: the slot's wanted record, written only by the game, by three acts at the end of the hosted plot logic (`dw_show`
+  → `dp_new`, `dw_hide`, `dw_ensure`), marked dirty by `dw_mark`; the write guard `W_own` (was `fg_busy`);
+- the dirty set: `D_c` and its age order, the ring `D_q`; each slot in it at most once, only its latest state drawn;
+- **`W_w`** (sprite bank): set by the mark, cleared by the tail when the ring is empty, tested by the tail with the L job's `xl_f` (one
+  test for work where installed made two); **`LW_DQ` gone** (its stores in the foreground, `sp_exec` and `xl_mk`, its name in
+  `pf/ipc.6502`; nothing had read it since section 58; &2F00 free);
+- the scroll side's published state (camera target, jump, water, flash, shudder, view count) with its rules written; the map's
+  tiles immutable (nothing writes `map_data`, `background_lookup` or the hash; doors and switches are objects).
+Sources: `sp/plot.6502`, `sp/dx.6502`, `sp/sp.6502`, `sp/mkvars.py`, `sp/mksp.py` (`HOTBYTES` 4,221), `pf/ipc.6502` (a comment for
+`LW_DQ`), `min/low2.6502` and `min/sndl.6502` (comments).  The game bank, the playfield bank, AUX, the loader, SUPER: byte for byte
+as installed.  Hot set 3,987 bytes (installed 3,971), coverage 93.31% (93.28%).  elkgame untouched.
+
+### 59.3 Measured (`r1` = `q3` byte for byte)
+
+| check | result |
+|---|---|
+| timing-neutral whole recording (`tn-r1`) against `clip/tn-c12/tn.trace` | **IDENTICAL at all 115,570 loops**; against the oracle variant `clip/otrace-p1b.bin` identical; `game_time` identical to section 58's (`st/tn-t1/gt.bin`) at every loop |
+| ... `free_cycles` | **3,136,869,869 against 3,138,479,845: -13.93 a loop** (both 335,162 timing-neutral fields: the tick's time equal, compared like with like) |
+| 8,000 loops in real time (`prof-q3`) | 24,627 fields (installed 24,657); fg + tail 29,496 + 6,738 = 36,233 a loop (36,274); the tail's work test `xr_q` 41.9 a loop (60.0) |
+| real-time whole recording (`fullx.sh r1 snd_rx+7`) | 16,318 pictures, **0 wrong**, 0 gap bytes; 815 displayed, 0 lit outside; 328,353 locked fields, **all `pal 29/712 exit 158/8`**; slot lengths exactly the installed set (long 6,815-6,823, 1,171, 1,273 in all four of slot 7's ways, 1,235, 316 / 444); the interrupts-off span at most 10,754 (installed 10,826); display end entered as installed (6976:76,087 7040:248,912 7104:3,270 units) |
+| calibration (`gate.sh r1 z1`) | `pcal` every unit way 506, slots 1,171 / 1,273 / 1,235 / 6,821; `pslot_t` 1,040 slots, 0 not of their length; `pstep_t` 2,000, 0 wrong; `pmake_t` 0 wrong; `tcheck` 925 instructions, 0 wrong; `kbtest` 80 tests PASS; `kftest` 0 differences; `ebtest` 20,000, 0 wrong; `lwtest` 842, 0 wrong |
+| forced flash, water, earthquake (`fxt2.sh r1 "A B C"`) | A 1,099 pictures / 3,661 displayed / 799 sequences, B 375 / 1,056 / 101, C 589 / 1,271 / 219: **0 wrong**; every locked field 158/8 |
+| strict gate | **PASS** |
+| playfield (bank byte for byte as installed) | `sim` four ways, `simx` three, `sqcheck` 65,536: 0 wrong; `memcheck` only the known accesses; `pftb` nine 20,000-field runs: 0 ring errors, 0 wrong pictures, every field 158/8 |
+| edge test 305-307 | 0 border-lit, 0 display-mismatched fields, G and g 0 |
+| the bed (`rer1`, 50,000 fields a main seed) | **N1 0, BG 0, lit 0 in every run**; throughput main 0.713 (installed 0.713), osc 0.754 (0.755), hfast 0.455 (0.454), vert 0.696 (0.691), part 0.693 (0.693), follow 0.747 (0.746), load16 1.380 (1.382), load8 1.219 (1.237: one seed; six seeds, `q3`: 1.0855 against 1.0888), still 0.720 (0.719); S, SL, ST within about 2% |
+| `world/worldtb.mjs` 20,000 fields | 19,700 of 19,700 standard, exit 0 |
+| save/restore proof (save at 3,000, 300 loops; `proof-r1`) | the file's checks and the six bytes equal; restore against save-and-continue **identical, `game_time` included**; against the run never saved identical but for &0F &10 &A4 &A5 and `game_time` (as sections 55 and 58) |
+| uiflow (ElkSD; Plus 3 + Plus 1: `ELKFS=4 ELKRAM=0123`), firstloop, the title | **PASS** both (20 checks each); firstloop EQUAL; the title's wait 400 fields |
+| `min/grind/gate.sh` (`ROOT=tree-r1`) | oracle binaries unchanged; oracle trace md5 right; 3,000 loops identical throughout; 56 pictures, 0 wrong; **GATE PASS** (3.22 fields a loop) |
+| oracle images | as `min/grind/oracle.md5` |
+
+### 59.4 Installed
+
+`ret/install.sh r1 mr` (under `build/min/stage/INSTALL.lock`; it refuses unless the installed images are section 58's (`ret/base.md5`) and the sources it
+replaces are the base's; before-copies in `ret/install-before/`, `sp/SP-before-ret.bin`).  The install's own rebuild check first failed: the
+source tree's `sp/mksp.py` was the base's (`fit.sh` sets `HOTBYTES` in the build tree); the build tree's (4,221) was installed and the
+installed sources then rebuilt the images byte for byte (`ret/inst-rebuild.txt`).  After the install, `min/grind/gate.sh` on the installed port (`ret/ggate-inst.out`):
+oracle binaries unchanged, oracle trace md5 right, 3,000 loops identical throughout, 56 pictures 0 wrong: **GATE PASS**.
+
+| file | md5 |
+|---|---|
+| `sp/SP.bin` | 5a3c0e58f0326b04714031b596b42b66 |
+| `build/sp/SP.bin` | 5a3c0e58f0326b04714031b596b42b66 |
+| `build/min/e/SP.bin` | 5a3c0e58f0326b04714031b596b42b66 |
+| `pf/PF.bin` | 7352b9fdbb73c7409d76ae2cfca97f17 |
+| `build/pf/PF.bin` | 7352b9fdbb73c7409d76ae2cfca97f17 |
+| `build/min/e/PF.bin` | ff2b5eaf20ecc90eb71598ea1ff7708a |
+| `build/min/e/GAME.rom` | ee85ae8b532a2e1994b9ee7b089bb03d |
+| `build/min/e/LOWIMG` | 15e44528edcbe724799a42b681640e51 |
+| `build/min/e/LOADER.bin` | 812a4ea130def8ea439503b3a6236da6 |
+| `build/min/e/AUX.bin` | 43ff1d1e4896a2d34a06883147e4248e |
+| `build/min/e/SUPER.bin` | 45c99f8b5f2ca8488bdee8c097d365df |
+| `build/min/e/AUXUI.bin` | 11d50043c3ba68b86460c6d17e2d978c |
+| `build/min/e/exile-min.ssd` | 40f0aced3f1d792ca0a98710fb823719 |
+| `build/sp/SPLOW.bin` | 9774bb0da651da4671795d8df95e4186 |
+| `build/sp/SPLOW2.bin` | df9634640a51f3e08b7d3c9df577bd60 |
+| `min/grind/gate.sh` | 7f941ab766cf81f4db9ac705efc7d048 |
+
+### 59.5 For the user
+
+1. **The installed design already had the retained model's data structures**: the wanted and drawn record pair a slot, a dirty
+   set with at most one entry a slot and only the latest state drawn.  What changed is the API's statement (section 2.0), its names,
+   and the dead commit flag; the ring stays as the dirty set's age order, because the alternatives measured cost throughput (by
+   number) or cycles (a fairness round; descriptors in the game's form).
+2. **The player first** (`q5`, outside the ring) is cheaper still timing-neutrally (-19.71 a loop: most ops are the player's, and skip the
+   ring) but costs 1.2% of the bed's load8 throughput (six-seed mean): under saturation the player's op is always served first and
+   more of the others' requests are superseded.  That trips the throughput bar, so it is not installed; built and measured as
+   `ret/tree-q5` (`tree-mr2` with the API's names, `r2`), a decision for the user.
+3. **ST is not reduced by the retained model**: it comes from the tail's time model (a model, not a clock) letting display ends land
+   in a drawing; reducing it needs an executor change (an op drawn column by column with the erase and the draw together, or ops
+   confined to cells the window does not show this field), not an API change.
+4. **Keeping the table across a jump** (a redraw without the game's next loop) needs `sp_init` to tell a jump from a start, since the
+   sprite bank's memory outlives SHIFT+f9 and F0; not built (no gain in the recording).
+
+## 60. The player first: the dirty set's order is the player's slot, then the others oldest first (2026-12-06)
+
+The user accepted section 59.5 item 2's trade: the player first (`q5`), with its load8 throughput loss of about 1.2%, and confirmed that the ring stays as the dirty set's oldest-first order for every other slot.  Work area `build/min/stage/ret/`
+(`RESUME.md`): `tree-mp`, the sources (r1's installed sources, `tree-mr`, plus q5's change); `tree-p1`, the build gated and installed; `install2.sh`, the install;
+`apipatch60.py`, the patch to `docs/engine-api.md`.  Nothing committed.
+
+### 60.1 The change (rebased on section 59's install)
+
+`tree-mp` differs from the installed sources (`tree-mr`, which equal the port's) in three files only:
+- `sp/plot.6502` (`dw_mark`): slot 0 is marked dirty by `D_c,0` alone and never appended to the ring (`TXA`, `BEQ dw_rel` after
+  `D_c,X` = 1);
+- `sp/dx.6502` (`xr_0`, `xr_g0`, the time rule's shortcut, `xr_7`): each tail takes the player's slot first if `D_c,0` is set, then the
+  ring from `q_rd`; `q_rd` is advanced only for a ring slot; the time rule's shortcut for an op alone in its tail (`CPX #1`
+  before the `q_rd + C` test) means "the ring empty" for the player's op; `W_w` is cleared, as before, when the ring is found empty,
+  which now also means the player's slot is drawn or clean.  Comments describe the order;
+- `sp/mksp.py`: `HOTBYTES` 4,221 → 4,200 (q5's fit; hot set 3,963 bytes).
+`sp/SP.bin` is byte for byte q5's and r2's (`763216fa…`), so section 59's q5/r2 measurements apply to it unchanged.  `GAME.rom`, the
+playfield bank, AUX, the loader and SUPER are byte for byte as installed.  `LOWIMG`, `SPLOW.bin` and `SPLOW2.bin` change with the sprite bank's
+labels.  elkgame is untouched.
+
+### 60.2 The gate (`p1`)
+
+| check | result |
+|---|---|
+| timing-neutral whole recording (`tn-p1`) against `clip/tn-c12/tn.trace` | **IDENTICAL at all 115,570 loops**; against the oracle variant `clip/otrace-p1b.bin` identical; `game_time` identical at every loop to section 59's (`ret/tn-r1/gt.bin`) and to section 58's (`st/tn-t1/gt.bin`) |
+| ... `free_cycles` | **3,136,202,157: -5.78 a loop against `r1`** (3,136,869,869), -19.71 against section 58's (q5's figure exactly) |
+| real-time whole recording (`fullx.sh p1 snd_rx+7`) | 16,314 pictures, **0 wrong**, 0 gap bytes; 815 displayed, 0 lit outside; 328,291 locked fields, **all `pal 29/712 exit 158/8`**; slot lengths exactly the installed set (long 6,815-6,823, 1,171, 1,273, 1,235, 316 / 444); interrupts-off span at most 10,828 (`r1` 10,754, section 58 10,826); display end entered 6976:75,497 7040:249,503 7104:3,207; 2.85 fields a loop |
+| calibration (`gate.sh p1 z1`) | `pcal` every unit way 506, slots 1,171 / 1,273 / 1,235 / 6,821; `pslot_t` 1,040 slots, 0 not of their length; `pstep_t` 2,000, 0 wrong; `pmake_t` 0 wrong; `tcheck` 925 instructions, 0 wrong; `kbtest` 80 tests PASS; `kftest` 0 differences; `ebtest` 20,000, 0 wrong; `lwtest` 842, 0 wrong |
+| forced flash, water, earthquake (`fxt2.sh p1 "A B C"`) | A 1,102 pictures / 3,674 displayed / 804 sequences, B 241 / 910 / 104, C 610 / 1,266 / 219: **0 wrong**; every locked field 158/8 |
+| strict gate | **PASS** |
+| playfield (bank as installed) | `sim` four ways; `simx` three, 0 wrong; `sqcheck` 65,536, 0 wrong; `memcheck` only the known accesses; `pftb` nine 20,000-field runs: 0 ring errors, 0 wrong pictures, every field 158/8 |
+| edge test 305-307 | 0 border-lit, 0 display-mismatched fields, G and g 0 |
+| the bed (`rep1`, 50,000 fields a main seed) against `r1` (`rer1`) | **N1 0, BG 0, lit 0 in every run**.  Throughput: main 0.714 (0.713), osc 0.754 (0.754), hfast 0.455 (0.455), vert 0.696 (0.696), part 0.692 (0.693), follow 0.747 (0.747), load16 1.368 (1.380), load8 1.228 (1.219), still 0.720 (0.720).  Six seeds (`loadx`, on `r2`'s bed image, byte for byte `p1`'s): load8 1.0757 against `r1`'s 1.0855 (-0.9%; -1.2% against section 58's 1.0888), load16 1.3538 (1.3538).  S, SL, ST within about 2% but in load8 (one seed: SL +5.7%, ST +5.9%) |
+| `world/worldtb.mjs` 20,000 fields | 19,700 of 19,700 standard, 3,981 pictures 0 wrong, exit 0 |
+| save/restore proof (save at 3,000, 300 loops; `proof-p1`) | the file's checks and the six bytes equal; restore against save-and-continue **identical, `game_time` included**; against the run never saved identical but for &0F &10 &A4 &A5 and `game_time` (as sections 55, 58 and 59) |
+| uiflow (ElkSD; Plus 3 + Plus 1: `ELKFS=4 ELKRAM=0123`), firstloop, the title | **PASS** both (20 checks each); firstloop EQUAL; the title's wait 400 fields |
+| `min/grind/gate.sh` (`ROOT=tree-p1`) | **GATE PASS** (3,000 loops identical throughout, 56 pictures 0 wrong, 3.22 fields a loop).  The first run failed, because the tree's durable `sp/SP.bin` (which the gate's `min/build.sh` takes) was a stale copy, not the build's.  With `build/sp/SP.bin` copied there it passed (as section 59 did for `tree-r1`) |
+| oracle images | as `min/grind/oracle.md5` |
+
+**The bed's every figure is `r2`'s exactly** (the same bed image, `w1/bed/ret-p1/SP.bin` = `ret-r2/SP.bin`; the twelve runs reproduce
+`rer2` row for row).  **One latency outlier, which the bed's own bookkeeping causes**: `follow`'s longest latency reads 200 (the report's cap;
+p99 6): one request for slot 14 took 364 fields.  Traced (a copy of the bed's oracle with the tail's state at every stop, `xr_w`):
+a jump (`sp_init`) came while slot 14 was queued.  `sp_init` empties `D_c` and the ring, but not the bed's `bd_q` flag (main
+memory, bed only), and the object was then off the view (hide, nothing marked).  So the driver kept attaching the request to a queued
+op that no longer existed, and reported it only at the slot's next mark.  In the game this would show nothing (no wrong picture).
+The cause is the bed's, not the order's, and `r1` can do the same if a jump lands while a slot is queued; this seed's timing merely shows it on `p1`.
+Not changed (the bed's driver and `sp_init` are outside this section's scope).
+
+### 60.3 Installed
+
+`ret/install2.sh p1 mp` (under `build/min/stage/INSTALL.lock`).  It refuses unless the installed images are section 59's (`ret/installed-r1.md5`) and the
+sources it replaces are `tree-mr`'s.  Before-copies are in `ret/install-before-p1/` (`sp/plot.6502`, `sp/dx.6502`, `sp/mksp.py`, `sp/SP.bin`,
+`build/sp`, `build/min/e`, the three docs).  The installed sources, rebuilt afresh, give the images byte for byte (`mksp: 39 hot images of 27 pairs
+(3963 bytes)`; `ret/inst-rebuild-p1.txt`).  After the install, `min/grind/gate.sh` on the installed port (`ret/ggate-inst-p1.out`): oracle binaries
+unchanged, oracle trace md5 right, 3,000 loops identical throughout, 56 pictures 0 wrong: **GATE PASS** (3.22 fields a loop).
+
+| file | md5 |
+|---|---|
+| `sp/SP.bin`, `build/sp/SP.bin`, `build/min/e/SP.bin` | 763216fafe20649baa4751d833fed401 |
+| `pf/PF.bin`, `build/pf/PF.bin` | 7352b9fdbb73c7409d76ae2cfca97f17 |
+| `build/min/e/PF.bin` | ff2b5eaf20ecc90eb71598ea1ff7708a |
+| `build/min/e/GAME.rom` | ee85ae8b532a2e1994b9ee7b089bb03d |
+| `build/min/e/LOWIMG` | 892c33de04ef1a88b1cd8b4ef296e309 |
+| `build/min/e/LOADER.bin` | 812a4ea130def8ea439503b3a6236da6 |
+| `build/min/e/AUX.bin` | 43ff1d1e4896a2d34a06883147e4248e |
+| `build/min/e/SUPER.bin` | 45c99f8b5f2ca8488bdee8c097d365df |
+| `build/min/e/AUXUI.bin` | 11d50043c3ba68b86460c6d17e2d978c |
+| `build/min/e/exile-min.ssd` | 75d54a52106d5da4035040e4797723c2 |
+| `build/sp/SPLOW.bin` | 7e6fc046b0733437996f8bd4f5cb6c28 |
+| `build/sp/SPLOW2.bin` | 71f254f0a513efab3ea37aa17b466d8f |
+| `min/grind/gate.sh` | 7f941ab766cf81f4db9ac705efc7d048 (unchanged) |
+
+Docs: `docs/engine-api.md` (a header paragraph for this section, and 2.0.1's dirty set, mark, reconciliation and rules, 2.4's
+`xe_run` step 4, 2.6's order and `W_w` rows, 2.7's invariant: the player's slot first, then oldest first; `apipatch60.py`);
+`docs/retained-api.md` (the recommendation, the table's columns, 1.1, 1.2, 3.2, section 6's stage C).
+
+## 61. The tail's time: held steps counted, the sound tick charged, the cost model against a bound, big ops split (2026-12-06)
+
+The user's go-ahead ("Yes") for four things: count the held scroll steps and the display ends that find the tail drawing, by cause;
+charge the sound tick to the tail's budget; make the op cost model a bound; draw ops of 150 units or more in column pieces across tails.
+Bar: no slower than installed (timing-neutral `free_cycles` compared like for like, the 8,000-loop profile, the bed's throughput).
+Work area `build/min/stage/tb/` (`RESUME.md`; `tree-c0` the installed build, section 60's, rebuilt byte for byte by `mkbase.sh`;
+`tree-m` the split's sources, `tree-a` the tick charge's; `mkv.sh`, `mka.sh` the variants; `evrun.sh`, `screen.sh`, `tab.sh`; the
+gate's scripts copied from `ret/`).  Nothing committed.
+
+### 61.1 Counting: an event log in elkx
+
+`tb/emu/mkev.py` adds an event log to elkx and to the bed's emulator (`emu/elkx-ev`, `emu/elkx-bed-ev`): environment `EVLOG` (a file)
+and `EVSPEC` (PCs, each with a slot and the bytes to record: main memory, a bank's, or the previous instruction's PC); a record is the
+continuous time (1/16 us), the field, the registers and the bytes.  `tools/evspec.py TREE` makes the spec from a build's symbols:
+`sp_exec`, `snd_rx` and `xe_run` (the tick's ends), `xl_run`/`xr_0` (the L job), `xr_g0` (an op's decision), `xe_slot` (its records),
+`xr_7` (its end), `xr_w`/`xr_x`, `lw_ep`, the interrupt's entry with `pf_hold` and `snd_q`, `pf_slot` (`pf_hold`, `pf_job`, the window,
+the target `TH_TG`), `lw_nst`, `st_go`, the drawing's paths.  `tools/evan.py` reads it:
+- a **held step**: a frame whose `pf_slot` finds `pf_hold` raised and `pf_job` not 0 (the step kept for the next field);
+- a **preemption**: an interrupt entry with `pf_hold` raised, its cause the phase the tail was in: the tick, the L job, an op (drawn at
+  once at 150 units or more: `big`; taken uncosted by the shortcut (`xb` >= 150, alone): `uncosted`; costed and fitting: `fit`, or
+  `fit-tick` if it would not have fitted with the tick's time charged), the dispatch between ops;
+- the **lag**: per field the window and the target; at each frame-only field that lost a move, the window's path with the field and
+  without it, both by the engine's stepping rule (a column and two lines a field; four lines when no column is wanted and the window
+  is more than `PF_TV` = 8 lines behind, the second step the tail's; a frame-only field has no tail, so it loses its double step too)
+  against the targets as recorded: the extra lag in step-fields per axis, the fields until both paths agree, whether a 4-line field
+  did the catching up.  The rule alone reproduces the next field's window in 91.6% of the recording's fields (the rest: the grid's
+  refusals and the target's one-field latency).
+
+### 61.2 The baseline: held steps and preemptions, by cause (installed build, section 60)
+
+| | whole recording, real time (`tb/ev-c0`) | the bed, 12 runs, 50,000 fields a main seed (`tb/logs/tbc0-*`) |
+|---|---|---|
+| frames | 333,040 | 375,864 |
+| frame-only fields (display end found the tail under way) | 903 | 78,281 |
+| **held steps** (`pf_hold` kept the slot's move) | **224 (0.067% of frames)** | **46,285 (12.3%)**: main 9.7-10.9%, hfast 33%, load8 28%, load16 22%, vert 13%, follow 14%, osc 9.3%, part 8.2%, still 0 |
+| display ends in a tail | 893 | 78,038 |
+| ... an op of 150 units or more (drawn at once, or by the shortcut uncosted) | 572 (87 + 485) | 65,811 (42,509 + 23,302, of which ~94% >= 150) |
+| ... the L job (never charged: `XB_LD` defined, unused) | 39 | 8,190 |
+| ... a costed op that fitted (the model under, or the tick) | 103 + 42 | 2,130 + 698 |
+| ... (the second figure: ops that would not have fitted had the tick's time been charged) | | |
+| ... uncosted small ops (shortcut, under 150) | 112 | ~1,400 |
+| ... the dispatch between ops | 25 | 1,209 |
+| preempted ops of 150 units or more, of all preempted ops | 580 of 827 (70%) | 34,640 of 38,033 (91%) |
+
+**Lag** (61.1's counterfactual), whole recording: horizontal 84 moves lost, recovered in 1 field (median), 4 (90th percentile), 26 at
+most, 177 step-fields in all (3 caught up with a 4-line field's help, which cannot apply to columns: the window then also stopped);
+vertical 147 lost, recovered in 4 / 8 / 24 fields, 760 step-fields, 86 of them with a 4-line field.  The bed (12 runs): horizontal
+27,509 lost, 237,249 step-fields; vertical 31,811 lost, 274,625 step-fields (12,274 caught up with 4-line fields); recovery's 90th
+percentile 3-55 fields horizontally and 6-87 vertically by run (the load runs the longest: the window rarely rests).  A held
+horizontal step is recovered only when horizontal motion pauses; a held vertical one only in fields with no column wanted and more
+than 8 lines to go (a frame-only field also loses its tail's second vertical step).
+
+### 61.3 The sound tick is not charged (confirmed) and the budget's constants
+
+`xb` is set in `sp_field` (`xl_mk`: `XB_ID` 171, `XB_ST` 156, `XB_SQ` 134, `XB_TV` 42; `XB_NT` 179 at a tail's end for a field with no
+`sp_field`), measured in s47 from `sp_exec`'s entry to display end, before section 58 put the tick at `sp_exec`'s start: nothing
+subtracts it.  The tick (from `snd_rx` to its return, 8,000 loops, by the channels it ticks): none 440-476 cycles; one 588-1,156; two
+810-1,526; three 1,146-1,992; four 1,582-2,292.  The time from `sp_exec`'s entry to display end, by class (least; 1 in 10,000), whole
+recording / bed: `XB_TV` (42 = 2,688) 1,739 / 1,421; `XB_SQ` (134 = 8,576) 7,805 (7,923) / 8,363; `XB_ST` (156) 10,275 (10,331) /
+10,643; `XB_ID` (171) 11,443 / 11,379; `XB_NT` (179) 12,307 / 12,319.  The tail's own work before its first op is at most 298 cycles
+without an L job (116 with no `sp_field`), with one up to 1,986 (the scan of the drawn list and the bands); `lw_ep` to its `PF_HOLD`
+store 17.  So `XB_SQ` and `XB_TV` are not bounds, `XB_ID` and `XB_NT` leave 1 and 10 units unused, and the tick (7-36 units) and the L
+job (uncosted: up to 7,762 cycles in the recording; `XB_LD` = 20 is defined and never used) come out of the margin.
+
+**The fix built** (`tree-a`, variants `a1`-`a4`): the field's budget kept in zero page `xb0` (&FB: `xl_mk` and `xr_xk` store it there
+instead of `xb`, two bytes shorter; the loader zeroes it); `snd_rx` (page 4, interrupts still off, the sprite bank paged) sets
+`xb = xb0 - snd_n` (at least 0) before its `CLI`, and `tb_ch` (low2's last 8 bytes) begins `snd_n` again at `SND_C0` = 8; the tick adds
+`SND_CC` = 11 for each channel it ticks (`st_go`, page 2).  So each tail is charged by the last tick's channels (8, 19, 30, 41, 52
+units for 0-4: a bound on the measurements), with interrupts off: no timing-neutral cost.  The sprite bank's hot set is the installed
+one (4,200 bytes, 39 images).  (A charge in `sp_exec`'s prologue, `a1`/`a2`, cost the hot set an image.  Main memory has no other
+room: the free bytes after `SPLOW` are `uilow`'s, `f9_save` and `sv_ctl`, up to `LOW2_ORG`; page 4 had 12, page 2 11, low2 9.)
+
+### 61.4 The cost model against a bound
+
+Every op uncut by a display end, from its decision (`xr_g0`) to its end (`xr_7`), against 64 x the model's units (`xr_ci`, both
+records), 136,271 ops (the recording and the bed):
+- actual - predicted: median -74 cycles, 90th percentile 600, 99th 1,588, 99.9th 2,598, most 3,898; ratio 99th percentile 1.58 (the
+  recording's ops: 1.5-1.64);
+- least squares on uncut images: hot 510 an image + 25.9 a byte + about 370 an op; sheet 490 an image + 51 a byte + 87 a column + 445
+  an op: the per-byte terms are right; the model lacks the op's own ~400 cycles (costing, the drawn list, the queue), and the spread
+  (99.9th percentile of the residual 1,100 hot, 2,200-2,600 sheet) comes from images cut by the bands (`xe_rn`, column runs: up to
+  3,400 over) and the sheet's column alignment, which a record's cached cost cannot know (the bands change every field);
+- the share of ops the model covers with a margin a record: none 41.8%; +4 units (12/14) 79.3%; +8/+10 93.8%; +12/+20 97.3%; +16/+30
+  98.5%; +32 a record 99.88% (its mean over-charge 4,158 cycles an op).
+
+A bound makes ops wait where they now overrun: the tail ends early with time unused, and the bed's throughput falls (61.5).  The
+installed model was left as it is.
+
+### 61.5 Splitting ops of 150 units or more (`tree-m`; built, measured, not installed)
+
+**Design.**  In the time rule, an op of `XB_BIG` units or more that the time left does not hold goes to `xp_big` instead of being
+drawn at once; the shortcut (`xb` >= 150, the op alone, uncosted) is taken only when both records are hot images (a sheet image may
+be 150 or more).  `xp_big` draws in pieces of as many columns as the time left holds (`xp_fit`: `CI_SB` + columns x one column's
+cost from `xr_ci`), each by `xe_img`'s own cut (`xp_cut`: `x_wc`, `x_sk`, `x_nc` set, then `xi_c`):
+- first the drawn record is taken off from its last column back, its `R_n` shortened after each piece (so it describes exactly what
+  is on the screen; the L job draws only those columns);
+- when it is empty the wanted record becomes the drawn one (`D_b` flipped, the drawn list's entry with it), its `R_n` the columns
+  drawn so far, from the first; the other entry, now the wanted one, holds the engine's mark: the full width in `R_n`, `R_cs` = &FF (no
+  cost is: `xr_ci` stops at 254) and `R_f` 0 (so the shortcut never takes it);
+- the slot stays dirty; a game write of the slot (`dp_new` clears `R_cs`, a hide clears `R_n`) ends the mark, and the next op is an
+  ordinary one, taking off exactly the columns drawn; after the last piece with the mark still there, the mark is emptied and the slot
+  is done (`xs_k`), the tail going on with the time left.
+3,000 loops in real time: 0 wrong pictures.  Main memory has no room (61.3), so it is in the sprite bank: about 300 bytes with the hooks,
+the hot set 4,200 -> 3,887 bytes (93.3% -> 92.4% coverage).  (A first form, a column at a time, `tree-m1`/`t1`: 1-column pieces cost
+about 3,200 cycles each, `xi_c`'s set-up, and were preempted often.)
+
+**Measured** (bed screening runs main s101, hfast, load8, still; `tb/tab.sh`):
+
+| build | throughput main / hfast / load8 / still | S frames (still) | held steps main / hfast / load8 | display ends in a tail main |
+|---|---|---|---|---|
+| installed (`c0`) | 0.705 / 0.455 / 1.228 / 0.720 | 0 | 4,954 / 8,282 / 2,965 | 8,398 |
+| split only (`t5`) | 0.680 / 0.409 / 1.287 / 0.693 | 19,473 | 3,460 / 4,621 / 1,210 | 5,517 |
+| + tick charged (`t4`) | 0.678 / 0.413 / 1.285 / 0.691 | 20,155 | 2,425 / 3,770 / 696 | 3,881 |
+| + budget bounds (`t3`) | 0.671 / 0.408 / 1.260 / 0.693 | 19,447 | 2,115 / 3,391 / 544 | 4,230 |
+| + model margin 12/16 (`t2`) | 0.670 / 0.408 / 1.232 / 0.693 | 19,576 | 1,655 / 2,862 / 384 | 3,670 |
+| split whatever does not fit (`t6`, `t7`) | as `t5`, `t2` | | | |
+
+- held steps fall by 30-87%, but throughput by 3-10% (load8, saturated, rises 5%); the S class grows several times: a big op now
+  shows half done for two or three frames (erase, then draw, at about 170 units a tail against 450 for the op) where it showed one
+  torn frame; most display ends left are inside pieces (the piece's model under by up to 1,700-3,200 cycles: the margin is the
+  budget's, which a piece fills).
+- timing-neutral: `t1` +83.5 cycles a loop (3,145,854,061; the trace identical): the hot set's loss.
+- whole recording (`t1`): held steps 224 -> 133.
+So the split as specified fails the bar on all three counts and was not installed.  A better order (each piece's columns erased and
+drawn together, a wipe rather than a gap) would show the object whole more often, but needs a record with a left cut (a column skip
+the L job, `xe_img` and `xr_ci` honour) and a third record state: more bytes still.
+
+### 61.6 The tick charged without the split (`a3`, `a4`; built, measured, not installed)
+
+| | installed (`c0`) | `a3`: tick charged + budget bounds (172/156/118/16/189) | `a4`: tick charged + `XB_ID` 172, `XB_NT` 189 (the rest as installed) |
+|---|---|---|---|
+| timing-neutral `free_cycles` | 3,136,202,157 | 3,136,205,131 (+0.03 a loop: `st_go`'s adds); trace and `game_time` identical | (as `a3`: the same code) |
+| whole recording: held steps | 224 | 182 | 210 |
+| ... display ends in a tail | 893 | 843 | 891 |
+| ... lag, horizontal / vertical step-fields | 177 / 760 | 136 / 558 | 226 / 701 |
+| 8,000 loops: fields | 24,621 | 24,782 | — |
+| bed: held steps (12 runs) | 46,285 (12.31%) | 43,919 (11.68%) | 45,393 (12.08%) |
+| bed throughput main / osc / vert / load8 / still | 0.714 / 0.754 / 0.696 / 1.228 / 0.720 | 0.706 / 0.747 / 0.685 / 1.229 / 0.715 | 0.709 / 0.747 / 0.688 / 1.206 / 0.715 |
+| bed ST frames a 100,000 (main) | 8,175 | 7,982 | 8,057 |
+
+The tick charge works as intended (the ops it would have pushed past display end wait), but an op that waits leaves the tail's end
+unused where it used to overrun into the next field's time: the bed loses 0.5-1.6% of its throughput (`still`, with no scrolling, 0.7%:
+the charge alone), for a 5% cut in the bed's held steps (19% in the recording's).  That is the same order as the loss that kept `q5`
+out in section 59, so neither is installed.
+
+### 61.7 For the user
+
+1. **Where the held steps come from**: in the recording, 224 held steps in 333,040 frames (0.067%); 70% of the display ends that find
+   the tail drawing are ops of 150 units or more (big sheet images, 485 of them taken uncosted by the shortcut, which assumes every op
+   under `XB_SAFE` and never checks); the bed (12.3% held) 91%.  The tick (fit-tick, 42 / 698), the L job (39 / 8,190, never charged) and
+   the model's error (103 / 2,130) are the rest.  The lag: horizontally recovered in 1-4 fields (26 at most) in the recording, only when
+   horizontal motion stops; vertically 4-8 (24), with 4-line fields doing most of it.
+2. **The non-preemptive tail trades held steps for throughput**: the installed rule's under-estimates (the model, the tick, `XB_SQ`,
+   `XB_TV`, the L job) let ops run into display end, which costs a held step but no drawing time; every change that stops them (a
+   bound, the charge, a split) leaves time unused and the bed's throughput falls.  Only filling a tail's end with part of an op keeps
+   both, and that shows half-drawn objects in more frames (the split's S class).
+3. **What would make the split pay**: room for its ~300 bytes outside the sprite bank (main memory is full), and a draw order that
+   keeps the object whole (erase and draw a piece's columns together), which needs a column cut in the records.
+4. **Cheapest worthwhile change, if a 1% bed throughput loss is acceptable**: `a3` (main memory only; the hot set unchanged; no
+   timing-neutral cost): the recording's held steps -19%, its lag -25%.  It is built and measured but not gated.
+
+## 62. The water's surface cyan at every lead-in; the flash with the surface on screen at u < 2 (2026-12-07)
+
+The user's question: "Can we fix the cyan issue?"  The surface line came out blue whenever the lead-in was shorter than 2 us (u < 2):
+section 48 had no cyan at u = 1 (the FPGA's lead-in timing only) or on window line 0 at u < 2, section 50 (BG8) lost u = 0's cyan as
+well, and section 51 left the flash out at u < 2 with the surface in the window.  Work area `build/min/stage/cy/` (`tree-c0` the
+installed build rebuilt byte for byte, `tree-m` the sources, `tree-m3` the build gated and installed, `elk` elkgame's working copy,
+`elk-before` its files as they were; `tools/elkrun.mjs` and `tools/water.mjs` the checker and water model, `tools/tagtime.mjs` the
+demo's register-write timing comparison, `tools/cyshot.py`; scripts `bld.sh`, `wat.sh`, `leak.sh`, `espan.sh`, `shotrun.sh`, `tn.sh`,
+`fullx.sh`, `fxt2.sh`, `gate.sh`, `bedb.sh`, `bedx.sh`, `install.sh`, `docpatch.py`; `shots/`).  Nothing committed.
+
+### 62.1 Why u < 2 had no cyan
+
+- **The lead-in and the blip.**  Every window line starts in a 40-column mode (mode value 7) and goes to MODE 2 at S + 23 + u us
+  (the variant `VS2u`), so that its address falls t characters behind (t = (16 - wx) & 7; u = t on the FPGA ULA, t + 1 on the real
+  one, 0 when t = 0).  At t = 0 a line would fetch 80 characters, 640 bytes, and a row's last line must end with the address between
+  the row's start + 576 and + 639 (the start-of-row latch takes it, truncated to 64 bytes).  So the tail's store at S - 3 us (h ~ 600,
+  after the window's last pixel, h 584) is MODE 5 when u < 2: the **blip**, which makes the line's last 2-3 us fetch at the 40-column
+  rate (77-78 characters).  For u >= 2 the same store rewrites MW and changes nothing.
+- **Where the palette can be written.**  A change for line n must land after line n - 1's window (h 584 = S - 4 us) and before line
+  n's (h 128 = S + 31.5 us).  The stores in that span are the tail's (S - 3), the gadget's two ring stores (main memory), MODE 3 (S + 9,
+  in the sync), the lead-in mode (S + 15) and the variant (S + 23 + u).  For u >= 2 the water redirects the tail's store to &FE08:
+  tail A (line n) cyan, tail B (line n + 1) blue (section 50).
+- **Why both tails kept their &FE07 store at u < 2.**  The blip was taken to be needed on every line, and a patched tail runs on 8 lines
+  a field (every sixteenth), so neither tail could give it up.  They kept the &FE07 store and signalled through X instead: the tag M5+1
+  (bit 0 of &FE07 is unused) on line n, which the u < 2 variant turned into one palette write in line n's lead-in (h ~ 40).
+- **Where the time runs out.**  The u = 0 variant has 23 cycles (cycle 41 after S to its `jmp (VRET)`): `cpx #M5+1`, the branch,
+  `lda #` and `sta &FE08` (the write at S + 25.5 us, h 40), then a dead `bit &FE09` for timing.  One store, with one fixed value: the
+  tag has only two values that are still MODE 5 with the sound on (M5 and M5+1; the other bits are the caps LED, the cassette motor
+  and the comms mode), so cyan on line n and blue on line n + 1, two different &FE08 values on consecutive lines, could not both come
+  from it.  Section 50 chose blue.  The u = 1 variant writes MW at S + 24 and its tagged path had room for one store too.
+- **u = 0, u = 1, window line 0.**  u = 0 (t = 0, wx = 0 mod 8, both ULAs): the tag gave blue on line n, no cyan.  u = 1 (t = 1, wx = 7
+  mod 8, FPGA only): the same.  Window line 0 (the surface on the window's first line, class 1): the palette line gives line 0; line 1
+  must turn blue through tail B, which at u < 2 had a plain M5 table, so line 0 itself was made blue (the whole window blue, no cyan).
+- **The flash** (section 51) needs &FE09's red off on line n and &FE08 blue on line n + 1: two registers on consecutive lines, so at u < 2
+  with the surface in the window there was none.
+- **How common.**  Of the 16,314 still-window pictures of the whole recording (section 60's run), wx & 7 = 0 (u = 0 on both ULAs) in
+  9.7 % and wx & 7 = 7 (u = 1, FPGA only) in 10.6 %: about one field in ten on the real ULA's schedule, one in five on the FPGA's, had a
+  blue surface whenever the surface was in the window.  The surface on window line 0 is one surface position in 128 of those.  (The
+  recording never has the water on the screen, nor a flash.)
+
+### 62.2 What the blip really needs, and the fix
+
+The latch takes the address **only at the end of a row's last line**; every other line starts again from the latch in its sync
+(ULA-NOTES 4: the FPGA's `last_line`, hoglet's description, 0xC0DE's one-line-in-eight capture; elkx the same).  So:
+- **u = 1 needs no blip at all**: t = 1 fetches 79 characters, 632 bytes, which the latch truncates to 576 by itself (gen.py's own
+  `check_schedules` never modelled a blip for t = 1, and passes it at every phase).  elkgame's new option **`WCYAN=1`** (default 0)
+  gives `VA_BY_X` MW for u = 1; the playfield bank's `pw_bbx` is made from `VA_BY_X`, so u = 1's tails are then u >= 2's: cyan, blue,
+  the flash and window line 0 exactly as u >= 2.  No code changes, no cycles.
+- **u = 0 needs the blip only on tails 7 and 15** (the line-7 tails, in the right margin of a row's last line).  Tails A and B are
+  consecutive, so **at most one of them is a line-7 tail**.  The other stores &FE08 (or &FE09: the flash's tail A) as for u >= 2; the
+  line-7 one keeps its &FE07 store with the tag M5+1 on its line only, and the u = 0 variant (WCYAN) now has **three tagged paths**,
+  chosen by its branch's offset (`vw0br`, written by the playfield bank each field): colour 8 cyan (`vw0pc`, tail A the line-7 one: the
+  surface on a row's line 0), &FE09 = &DF, red off (`vw0pf`, the same in a flash), colour 8 blue (`vw0pb`, tail B the line-7 one).
+  Window line 0 at u = 0: the palette line cyan, tail B blue (redirected; or tagged if it is a line-7 tail, which cannot happen:
+  `pf_y` is always even).
+- **The variant's timing**: the untagged path is `beq` not taken and `PADN 3` for `bne` taken and `PADN 2`: its `bit &FE09` at the same
+  cycle.  The tagged paths take `beq` (3 cycles, not 2), so the palette store's write cycle is one later, an even cycle, whose 1 MHz
+  stretch is one cycle, not two: **the write ends in the same 1 MHz slot as before** (h 40), and `PADN CAL_WT0` (11) brings each to the
+  old path's `jmp (VRET)`.  Measured (`tools/tagtime.mjs`, the demo, the installed build against this one at u = 0 for 14 surface
+  lines, with and without the flash): every ULA write of lines 28-158 at the same line and h; the tag writes at h 40 as before; exit
+  158/8 in every field.
+- **The playfield bank** (`pf/water.6502`, `pf/mkpf.py`): the field's kind for u = 0 has the tails' place as well.  `pf_water` works out
+  both class codes: `pw_c` (u >= 2: 2 x the class, as before) and `pw_c + 1` (u = 0: 2 x cp, from the new `pw_tcx` by 16 x the class +
+  tail B's block: cp 0-3 the class, 4 the surface on line 0 with tail B a line-7 tail, 5 on lines 1-127 with tail A one, 6 with tail B
+  one); `pf_haw` takes one (`LDY pw_bbx,X : LDA pw_c,Y` for `LDA pw_bbx,X : ORA pw_c`); the kind's tables (`pw_p8`/`pw_p9`, `pw_cc`,
+  `pw_cb`, `pw_sva`/`pw_svb`, the new `pw_t0o`) are filled by cp and the flash, so they stay 32 bytes each (`pw_cb` too: indexed
+  `ADC #0` for `ROL`); `pf_hcw` writes `vw0br`'s offset.  Tail B's tag table (M5, M5+1 at the step, M5) is placed by `mkpf.py` on
+  residues of its own (the flat M5 table gone); every Y each tail sees, every window start, checked at build time as before.
+- Leaks (ULA-NOTES 15.4): no ULA write is added in the display.  A redirected tail writes &FE08 where it wrote &FE07 (the right margin,
+  h 600, showing RAM[&7E08] for RAM[&7E07], as u >= 2's since section 50), and the tag's write is made at most once a field (on line n
+  or n + 1, h 40) where the installed build made one in every u < 2 field.  elkx's leak audit over 3,000 loops of forced water: writes
+  in the fetches 2,816,785 -> 2,816,459 (326 fewer: the tags not needed), with a non-zero byte 1,209,555 -> 1,209,542; left-margin
+  &FE08 leaks 18 -> 5.
+
+### 62.3 Cost
+
+| where | before | now |
+|---|---|---|
+| the window's lines | | **no cycle moved** (every write at its line and h; the tag write in its 1 MHz slot) |
+| the u = 0 variant | 32 bytes | 67 bytes (the variants' page: 35 of its spare bytes; the segment still 269) |
+| `pf_water` (the long slot) | 324 | 324: +8 cycles (u = 0's class code), -2 (`TXA` for `LDA pw_ti`): `PF_W_PAD` 6 -> 0 |
+| `pf_haw` (slot 6) | 96 | 96 (the same instructions' lengths) |
+| `pf_hcw` (slot 8) | 164 | 164: the put-backs and patches paired by X and Y (-12), the branch offset (+8): its pad 5 -> 9 |
+| slot lengths, JSR to return | 1,171 / 1,273 / 1,235; long 6,815-6,823 | **the same** (espan, the whole recording) |
+| bytes | playfield bank 863 free (`pf_end` &BBE0) | 831 (`pw_tcx` 64, `pw_t0o` 32, `pw_cb` -32; &BC00); the sprite bank, GAME, LOWIMG, LOADER, AUX unchanged |
+| foreground, interrupt time | | 0 |
+
+### 62.4 What remains
+
+- **Nothing of the colours.**  Cyan at every u on both schedules, on window line 0 too, and the flash with the surface on screen at
+  u < 2, each exact.
+- **The leak byte** (sections 7, 50.7): the tails' and the tag's writes still take a video slot on a real ULA and show RAM[&7E07..09]
+  there (the margins); keeping those bytes zero is the user's open decision of 50.7, unchanged by this.
+- **u = 1 without the blip** rests on the FPGA's model and the analytic count (79 characters); u = 1 does not arise on the real ULA.
+
+### 62.5 The tests
+
+- **The forced water** (`WATERAT`, the staged and now installed `min/h/elkrun.mjs`): `DY` may be a list (taken in turn) or `sweep`
+  (-2 + 29 k mod 134: every window line and either side); **`WSCHED=0`** runs the FPGA ULA's phase and schedule (elkx `realula 0`,
+  `ENG_SCHED` 0, rewritten every loop: a jump's `pf_init` sets 8); the water pictures are counted by u, class and which tail is a line-7
+  one (`water by u, class ...`); `WSHOTS` keeps the first two of each kind.  On the FPGA phase the window can stand half a character
+  right in elkx (the installed build the same), so the box allows 8 samples more at the right.  The water model (`harness/water.mjs`):
+  a bank with `pw_tcx` gives `bg8` 2: cyan for every u, on line 0 too.
+- `tools/tagtime.mjs` (the demo, still): every ULA write of the window's lines at u = 0 against the installed build.
+
+### 62.6 The gate (`tree-m3`)
+
+| check | result |
+|---|---|
+| timing-neutral whole recording (`tn-m3`) against `clip/tn-c12/tn.trace` | **IDENTICAL at all 115,570 loops**; against the oracle variant `clip/otrace-p1b.bin` identical; `game_time` against the installed build's (`ret/tn-p1/gt.bin`) **identical at every loop** (the files byte for byte); `free_cycles` 3,136,202,157, the installed build's exactly |
+| real-time whole recording (`fullx.sh m3 snd_rx+7`) | 16,314 pictures, **0 wrong**, 0 gap bytes; 815 displayed, 0 lit outside; every locked field **`pal 29/712 exit 158/8`**; **329,878 fields, the installed build's**; the espan histograms (long 6,815-6,823, 1,171, 1,273 in its four ways, 1,235, 316 / 444) count for count the installed build's; the window's ring digests (`RINGDIG`) byte for byte; 0 stores into low's or the cold area's code (the water is never on screen in the recording) |
+| forced water, real ULA (`wat.sh`: `WATERAT="200 20 sweep"`, 8,000 loops; `"200 20 0,1,0,2"`; `"200 1 0"`, 5,000) | 1,366 + 1,303 + 560 water pictures, each line's background checked: **0 wrong** but one picture (loop 1,823 of the sweep: the game moved its level through the field; the installed build fails the same picture the same way); by kind: u = 0 class 2 with tail A a line-7 tail 8, tail B 5, neither 48, class 1 (window line 0) 1; every u from 0 to 8 with every kind; every locked field 158/8 |
+| forced water, FPGA ULA (the same with `WSCHED=0`) | the same pictures, 0 wrong but the same one; u = 1: class 2 A7 24, B7 26, N 199, **class 1 (window line 0) 40 + 6 + 2**; u = 0 as above |
+| the demo, register by register (`tools/tagtime.mjs`, u = 0, surface on window lines 0-128, plain and with the flash; FPGA phase too) | every displayed line's background as the model (cyan at the surface every time, white above in the flash); every ULA write of lines 28-158 at the installed build's line and h, the tag write at h 40; exit 158/8 |
+| leaks (`leak.sh`, 3,000 loops of forced water) | ULA writes in the fetches 2,816,785 -> 2,816,459, with a non-zero byte 1,209,555 -> 1,209,542 (none added) |
+| forced flash, water, earthquake (`fxt2.sh m3 "A B C"`) | A 1,102 pictures / 3,674 displayed / 804 sequences, B 241 / 910 / 104, C 610 / 1,266 / 219: **0 wrong**; **flashing pictures A 460 -> 532, C 161 -> 168; sequences where the water left nothing to flash A 345 -> 273, C 76 -> 70** (the flash now shown at u = 0 with the surface in the window; the rest are class 0/1, the window's top under water, as the original); every locked field 158/8 |
+| calibration (`gate.sh m3 z1`) | `pcal` every unit way 506, slots 1,171 / 1,273 / 1,235 / 6,821; `pslot_t` 1,040 slots, 0 not of their length; `pstep_t` 2,000, 0 wrong; `pmake_t` 0 wrong; `tcheck` 925 instructions, 0 wrong; `kbtest` 80 tests PASS; `kftest` 0 differences; `ebtest` 20,000, 0 wrong; `lwtest` 842, 0 wrong |
+| strict gate | **PASS** |
+| playfield | `sim` four ways; `simx` three (every ring byte by EOR &C0), 0 wrong; `sqcheck` 65,536, 0 wrong; `memcheck` only the known accesses; `pftb` nine 20,000-field runs (the new water model: cyan at u = 0): 0 ring errors, 0 wrong pictures, every field 158/8 |
+| edge test 305-307 | 0 border-lit, 0 display-mismatched fields, G and g 0 |
+| the bed (`cym3`, 50,000 fields a main seed, against `rep1`) | **every report line identical** in all twelve runs (the bed's images differ in the playfield bank only); N1 0, BG 0, lit 0 |
+| `world/worldtb.mjs` 20,000 fields | 19,909 fields checked, 0 wrong; 19,700 of 19,700 fields standard; exit 0; the world scroller's binaries rebuilt with the new elkgame are byte for byte as installed |
+| save/restore proof (save at 3,000, 300 loops) | the file's checks and six bytes equal; restore against save-and-continue **identical, `game_time` included**; against the run never saved identical but for &0F &10 &A4 &A5 and `game_time` (as before) |
+| uiflow (ElkSD; Plus 3 + Plus 1), firstloop, the title | **PASS** both (20 checks each); firstloop EQUAL; the title's wait 400 fields |
+| `min/grind/gate.sh` | **GATE PASS** (3,000 loops identical throughout, 56 pictures 0 wrong, 3.22 fields a loop) |
+| oracle images | as `min/grind/oracle.md5` |
+
+### 62.7 Screenshots
+
+`build/min/stage/cy/shots/` (`tools/cyshot.py`: the elkx dumps' h 0-639, lines 22-165, red and blue put right, lines doubled and the
+whole 2x, nearest neighbour; beside them the BBC original on beebjit, `wa/shots3/bbc-original-water.png`); the same game moment in the
+installed build and this one (the forced water's real-time runs are the same game in both: no timing differs):
+- `surface-u0-real-before-after-bbc.png`: real ULA, u = 0, tail A a line-7 tail (the tag's cyan);
+- `surface-u0-B7-real-before-after-bbc.png`: real ULA, u = 0, tail B a line-7 tail (the tag's blue on line n + 1);
+- `surface-u1-fpga-before-after-bbc.png`: FPGA ULA, u = 1;
+- `surface-u1-line0-fpga-before-after-bbc.png`: FPGA ULA, u = 1, the surface on window line 0.
+
+### 62.8 Installed
+
+`build/min/stage/cy/install.sh m3` (under `build/min/stage/INSTALL.lock`; it refuses unless the installed images are section 60's
+(`cy/base.md5`), the port sources it replaces are those cy copied (`tree-c0`) and elkgame's four files are those cy copied
+(`cy/elk-before/`); before-copies in `cy/install-before/` (elkgame's under `elkgame/`), `pf/PF-before-cy.bin`; the installed sources,
+elkgame's included, rebuilt afresh give the images byte for byte: `cy/inst-rebuild.txt`).  Also installed: `harness/water.mjs` (and
+`build/min/stage/sw/harness-w/water.mjs`, which the work areas' `gtree.sh` copy) and `min/h/elkrun.mjs` (62.5).
+
+| file | md5 |
+|---|---|
+| `sp/SP.bin` | 763216fafe20649baa4751d833fed401 |
+| `build/sp/SP.bin` | 763216fafe20649baa4751d833fed401 |
+| `build/min/e/SP.bin` | 763216fafe20649baa4751d833fed401 |
+| `pf/PF.bin` | 42b32513a48eb7aa9483c486d3c04f8e |
+| `build/pf/PF.bin` | 42b32513a48eb7aa9483c486d3c04f8e |
+| `build/min/e/PF.bin` | 0a86b11d52bf732613086f19d8f93ad8 |
+| `build/min/e/GAME.rom` | ee85ae8b532a2e1994b9ee7b089bb03d |
+| `build/min/e/LOWIMG` | 892c33de04ef1a88b1cd8b4ef296e309 |
+| `build/min/e/LOADER.bin` | 812a4ea130def8ea439503b3a6236da6 |
+| `build/min/e/AUX.bin` | 43ff1d1e4896a2d34a06883147e4248e |
+| `build/min/e/SUPER.bin` | 45c99f8b5f2ca8488bdee8c097d365df |
+| `build/min/e/AUXUI.bin` | 11d50043c3ba68b86460c6d17e2d978c |
+| `build/min/e/exile-min.ssd` | d162d79402e961f2ed613f046f7c528d |
+| `build/sp/SPLOW.bin` | 7e6fc046b0733437996f8bd4f5cb6c28 |
+| `build/sp/SPLOW2.bin` | 71f254f0a513efab3ea37aa17b466d8f |
+| `min/grind/gate.sh` | 7f941ab766cf81f4db9ac705efc7d048 |
+
+## 63. The earthquake as the engine's shake: the game's flag, an offset made in idle long slots (2026-12-07)
+
+The user's design (verbatim): "I'd just have 'we are doing an earthquake' requested by the game (no actual calculation, just a flag),
+and have the engine apply a random +/- 1 h or v offset to the target; arrange this so that this never causes us to use the tail for
+drawing, only the long-slot (so effectively only do a move due to an earthquake if we would otherwise be idle and waste the long
+slot)".  Two rulings followed during the work: the game's RNG may diverge from the original (so the shudder's R2 calculation and its RNG
+call are removed outright, and the oracle variant takes the same change as the new reference); and "never use the tail" means only
+that an earthquake must never cause a diagonal (a column step with a tail vertical step) or a double-rate vertical move (a tail vertical
+step with a slot vertical step): the ordinary tail work that comes with a long-slot step (the hidden-row copy, the L job's redraws) is
+allowed, its cost to be reported.  Work area `build/min/stage/eq/` (`tree-m2` the working sources on section 62's install, `tree-c1`
+that install rebuilt byte for byte, `tree-f1` the build gated and installed, `tree-f1n` the same with the shake switched off (the
+measurements' control), `tree-oq` the oracle variant; `bld.sh`, `tn.sh`, `qrun.sh`/`qrun2.sh` (lspan runs), `spanstat.py`, `gate.sh`,
+`p2b.sh`/`p2c.sh`/`p2d.sh`, `fxt2.sh`, `proof.sh`, `bedb.sh`/`bedx.sh`, `install.sh`, `apipatch63.py`, `sec214.md`; `tools/elkrun.mjs`;
+`video/`).  Nothing committed.
+
+### 63.1 The flag: what the game tells the engine
+
+The original (O:6341-6363): while `earthquake_triggered` bit 7 is set, each game loop works out a phase; in the shudder phases (bit 3
+of the counter clear) it calls `increment_timers` (the RNG) and writes CRTC R2 = &5A or &5B by its bit 0.  Now (`min/exile.6502`):
+
+- **the shudder path**: `LDA #&80 : STA QK_EQ : STA lw_nq` in place of `JSR increment_timers : AND #1 : ORA #&5A : LDY #2` and the R2
+  write.  A is &80 on to `L2619` (the original's A there was &5A/&5B, never read after: `play_sound2`'s inline data follows, and it
+  stores A, X, Y in traced bytes, so A had to be the same in the port and the oracle: it is &80 in both);
+- **every other loop** goes by `no_earthquake` (the non-endgame path's `LDY #&11 : BNE L2619` became `BPL no_earthquake`, which does
+  the same there), which stores `QK_EQ` = A (&10 in the earthquake's quiet phases, 0 after it and before) and, if the last loop
+  shuddered (`BIT QK_EQ`: &80, or &40 taken), raises `lw_nq` so that the tail runs once more and brings the window back.  A, X and Y are
+  kept; the flags are the next `BIT`'s;
+- `min_start` clears `QK_EQ` as before (`QK_R2`'s place, &2F12, renamed: `pf/ipc.6502`); the playfield's `pf_init` clears it too
+  (63.2).
+
+The game bank has 38 bytes free (42 before).  The foreground: about 21 cycles more a loop (the timing-neutral `free_cycles`
+3,136,202,157 -> 3,138,689,325), the flag's stores and the routed path.
+
+**The oracle variant and the new reference.**  `eq/tree-oq` is section 53's `clip/tree-op3` with the same change on the oracle's side
+(the shudder path `LDA #&80` alone; the R2 write and the RNG call gone).  Its trace, `eq/otrace-eq.bin` (115,570 loops, md5
+`3ae92d3e905f4fab618b78ae883813f5`, `clip/tools/oracle.mjs` with `OR=eq/tree-oq/build/min`), differs from `clip/otrace-p1b.bin` in
+**one byte only, &9B**, at 11,143 loops (every eighth loop from 1,258): `play_sound2`'s caller's return address, which it keeps in
+`zp_various_9b`; the oracle's code moved by the change, and tracecmp leaves &9B out (section 14).  So **the first divergence from the
+old reference is none, in every byte compared, at all 115,570 loops**: the recording never triggers the earthquake (51.1), the RNG call
+removed is never reached, and the game is the same at every loop; (Correction, 2026-12-07: an earlier version of this sentence said the game still completes at loop 114,348.  It does not: on the
+oracle and the port the recording never completes the game; see `docs/recording-check.md`.)  The port's timing-neutral trace is identical to both (63.7).  The true oracle (`ORACLE=1 min/build.sh`) changes its binaries
+by the same edit: `min/grind/gate.sh` passes with `BOTH=1`, its 300-loop trace md5 as before, and the install records the new binaries
+in `min/grind/oracle.md5` (`BLESS=1`).
+
+### 63.2 The engine's shake
+
+All in the playfield bank (`pf/pf.6502`; `pf/eqw.6502`; `min/mkbanks.py`):
+
+- **The tail's entry, `pt_qe`** (the stub's `PF_TAIL`: `pf_frame`'s JSR, which `min/mkbanks.py` reads; it now reads `pf_nf` through
+  `pt_qe`'s `JMP pf_tail`): with `QK_EQ` and `eq_m` both 0, `JMP pf_tail`, the tail as before.  Section 55's shudder in `pt_re` (the
+  column target one less while `QK_R2` was &5A) is gone (`SEC` again).
+- **The aim is the game's target plus the offset `eq_m`** (a move: 0, 1 right, 2 left, 3 down, 4 up).  `eq_fresh` adds `eq_m` to a
+  target the game has given and the tail is about to take (`pf_ng`, while `pf_nf` is set: the foreground cannot be writing it then);
+  each shake move adds itself to the aim (`eq_add0`).  So whatever the tail's own logic does toward the aim is exactly what it would do
+  without an earthquake: the window's distance from the aim is the unshaken window's distance from the game's target, field by field.
+  This is why an earthquake can never cause a tail vertical step: the tail's diagonals and double-rate steps are the game's own
+  (63.4).
+- **The offset wanted, `eq_o`**: when the game says "shudder now" (`QK_EQ` &80; taken by the tail: `LSR` to &40, kept while &40): back
+  to the target if the window is off it, else out a move chosen by the engine's own generator (`eq_rnd`: an 8-bit LFSR, `eq_r`, taps
+  &B8, never 0) one time in two; none when the game does not shudder (&10, 0).  **The game's RNG is never read.**
+- **The decision, `pq_d`/`pq_g`**, after the tail's own work: a shake move only if no move is wanted toward the aim (`pf_req` 0) and
+  the tail made no vertical step itself (`pf_tv` 0), that is, only in a field whose long slot would otherwise idle; and only if the
+  window is not at `eq_o` already.  The move (back: `eq_inv`, out: `eq_o`) is checked against the grid (`pf_try`) and made `pf_job`, the
+  long slot's; the aim moves with it; `eq_m` = `eq_o`.  Game scrolling always has the slot: while the game scrolls, the offset rides on
+  its moves (the aim includes it) and changes only in idle fields.
+- **The grid**: `pf_want` takes the rectangle wanted from the unshaken window (`pf_try`'s position with the offset's reverse), so a
+  shake move across a square's edge moves no rectangle and makes no square again (the first build, which took it from the window,
+  remade a column of squares at every such move: about 1,450 more tails making squares in a 2,400-loop forced run).
+- **`pf_init`** clears `eq_m` (its variables now reach `pfm_v`'s first byte) and `QK_EQ` (main memory may hold anything there before
+  the game's `min_start`: the loaded image has &A9 at &2F12, which a harness or the bed that starts the banks without the game would
+  otherwise read as "shudder").
+
+**Rate.**  The game writes &80 once a shuddering loop (2-3 fields), so the window goes out in the first idle slot after one loop's
+request (one time in two) and back after the next: 0.67 moves a loop while the game shudders, the window off the target a third of the
+time.  The original's R2 was &5A half the time, changing at most once a loop.  The first build chose a random offset at every request
+(1.2 moves a loop, two-move changes between directions): halved.
+
+**Where the bytes are.**  The playfield bank had no room left after section 62 (which took the last 32 bytes before the tails' page and
+the water tables' gap), so the shake is in the bank's scattered free bytes, none of them in timed code or moving any: `pt_qe` and
+`eq_add`'s last piece in the tails' page (&BCCC-&BCFF: `pf_fl` moved to the water variables' gap, `pf/eqw.6502`, before `pw_16x`:
+the water's variables move 12 bytes within their page, its timed code does not); `eq_rnd` and `eq_add0` at &BF00; `pq_g` in the engine
+segment `PF_G3`; `pq_d` in the 21 bytes of `pfm_v` that this bank never read since the map lookup moved to the fourth bank (section
+48); `eq_fresh` in `pf_want`'s own 15 spare bytes (`pf_want` is as long as before, to the byte); `eq_add`'s other pieces in two
+alignment pads (before `eng_bs2` and `es_ca`), after `TH_MAPX` and in the six bytes `pt_re` gave up (the water's timed code, `pf_slw`
+at &B4F9, is where it was: asserted); `eq_r` and `eq_inv` (whose entry 0 is `eq_o`) after `pf_palfix`.  `eq_add` is linear code, so it
+can be cut into pieces joined by `JMP`s; it adds one axis (`pt_dxl OR pt_dyl`, `pt_dxh OR pt_dyh`) at `Y` = 0 (the aim) or 5 (`pf_ng`).
+The timed code (the slots, the steps, the water) is byte for byte where it was; only the operands of the moved water variables change.
+
+### 63.3 What a long-slot step brings into the tail, and its cost
+
+- **The column step's hidden-row copy (`cz_`) is the slot's, not the tail's.**  `pf_jcol` (the long slot's column job) copies the
+  entering column's rows the strip does not write (`cz_a`, `cz_b`, `cz_c`) and zeroes the leaving column's seven cells (`cz_z`) inside
+  the slot, whose length is fixed (6,815-6,823 cycles after a step, as idle).  A shake column step costs the tail nothing for it.
+- **The tail that schedules the move** (`pt_qe`, the tail's own work, `pq_d`, `pq_g`: `pf_try`, `eq_add`) and **the tail after it**
+  (the stub runs one after every step: `pt_bnd` for the step, `sp_field`'s step and L-job planning).
+- **The L job** (`sp_exec`, interrupts on): the sprite redraws in the entering column or the two entering lines.
+
+Measured on a forced earthquake (`FXQUAKE="300"`: `earthquake_triggered` = &80 at loop 300, the game's own earthquake to its end
+about loop 1,316; 2,400 loops), `tree-f1` against `tree-f1n` (the same build, the shake switched off):
+
+| run | fields | interrupt-off span a field (window exit to `sp_exec`'s `CLI`), mean | tails with a vertical step of their own | shake moves (`pq_g` tails) |
+|---|---|---|---|---|
+| timing-neutral, `f1` | 8,475 | 954 | **98** (66 + 32 with a square made) | 1,289 |
+| timing-neutral, `f1n` | 8,475 | 645 | **98** (66 + 32) | - |
+| real time, `f1` | 8,795 (3.66 a loop) | 1,064 | 62 | 1,121 |
+| real time, `f1n` | 8,485 (3.54 a loop) | 686 | 60 | - |
+| real time, to `lw_ep` (the drawing included), `f1` / `f1n` | 8,795 / 8,485 | 3,210 / 2,872 | | |
+
+So, per shake move: about **2,080 cycles of interrupt time with I set** (the scheduling tail about 1,740 against a field without a tail's
+253, and the tail after it: timing-neutral 2.68 million cycles over 1,289 moves) and about **1,200 more for the L job's redraws** with
+interrupts on (real time: 3.71 million cycles of tail and drawing over 1,121 moves, less the first); together about 3,300 cycles, from
+the foreground's.  Over the earthquake (1,016 loops) the game runs about 8% slower (0.30 fields a loop more); over the 2,400-loop run,
+3.4%.  The timing-neutral fields are the same (8,475) because there the foreground takes no time.  Outside an earthquake: `pt_qe`'s
+test, 13 cycles a tail, less `pt_re`'s 6 (section 55's three instructions gone): +7 a tail.
+
+### 63.4 Why the shake never makes a tail vertical step
+
+By construction (63.2): a shake move is made only by the long slot, only when the tail has wanted no move and made none; the aim moves
+with it, so the tail never sees a shake move as a move wanted, and every tail step is toward the game's target exactly as without the
+shake.  Measured: in the timing-neutral forced runs, where the fields fall at the same marked fetches with and without the shake, the
+tails that made a vertical step of their own are **98 with the shake and 98 without**, and the squares made agree as closely (345 and
+369 fill tails: the shake's `pf_want` keeps some squares the unshaken window does not reach); and in every protocol sequence (63.6:
+the game's target still, so any move is the shake's), **no tail vertical step at all** (`pf_tv` 0 in every field).
+
+### 63.5 The engine API
+
+`docs/engine-api.md`: a header paragraph; the new section 2.14 (the request `QK_EQ` and its values, the reference for later agents,
+the engine's pieces, rate, look, cost); 1.1's memory map, 1.2's reads, 1.3's tail row, 2.0.2/2.0.3, 2.2's `PF_TAIL`, 2.12's shudder rows
+and data contract, 3.1, 4.1 and 4.6 updated (`eq/apipatch63.py`).
+
+### 63.6 The tests
+
+`eq/tools/elkrun.mjs` (installed as `min/h/elkrun.mjs`: section 62's tool with these changes):
+- **`FXQUAKE="FROM [DIRECT]"`**: at FROM the game's own earthquake (`earthquake_triggered` = &80); at DIRECT (and every `EQEVERY` loops
+  after, while the game's own earthquake is not on) **the shake's protocol**: with the game's target still (both as `gfx_sync` worked it
+  out, `lw_tg`, and as the playfield was last given it, `pf_ng`), the flag as a shuddering loop writes it (`QK_EQ` = &80, `lw_nq`) at
+  fields 0, 3, 6 and 9, then as a quiet loop (0, `lw_nq` raised) at field 12, to field 19; each field: the window off the target by at
+  most a unit move, no vertical step by the tail (`pf_tv` 0), every still field's displayed picture right (`fxcheck`), and from field 12
+  the window back on the target within `EQBACK` (4) fields and staying.  Its fields leave the foreground away from `process_keys`, so
+  no flash protocol runs in the same loop;
+- the picture check's still test takes the window's aim (the game's target plus `eq_m`) in an earthquake;
+- `fxcheck`'s q: 1 when the window stands a unit move off the game's target, 0 on it, -1 when the lead-in is not the window's own;
+- `QSHOT="LOOP FIELDS DIR"`: every field's picture and the window's place, offset and flag, for the video.
+
+### 63.7 The gate
+
+On `tree-f1` (logs `eq/tn-f1`, `eq/gate-f1.out`, `eq/gate-f1/`, `eq/p2-f1/`, `eq/proof-f1/`, `eq/fxt-f1{A,B,C}/`, `eq/full-f1/`,
+`eq/qt-f1*`, `eq/qf-f1*`, `eq/qe-f1*`, `w1/bed/runs/eqf1-*`):
+
+| check | result |
+|---|---|
+| timing-neutral whole recording (`tn-f1`) against `clip/tn-c12/tn.trace` | **IDENTICAL at all 115,570 loops** |
+| ... against the new oracle variant `eq/otrace-eq.bin` (section 53's exemptions) | **IDENTICAL at all 115,570 loops** |
+| ... `game_time` (GTOUT) against the installed build's (`ret/tn-p1/gt.bin`, which section 62 kept) | **identical at all 115,570 loops** (the files byte for byte) |
+| ... `free_cycles` | 3,136,202,157 -> 3,138,689,325 (+21.5 a loop: the game's flag) |
+| real-time whole recording (`fullx.sh f1 snd_rx+7`) | 16,330 pictures, **0 wrong**, 0 gap bytes; 816 displayed, 0 lit outside; every locked field **`pal 29/712 exit 158/8`**; slot lengths the installed set (long 6,815-6,823, 1,171, 1,273, 1,235, 316 / 444); 0 stores into low's or the cold area's code; interrupts-off span at most 10,968 cycles (section 62: 10,828; 12,416 to display end); display end entered 6976:76,113 7040:249,088 7104:3,306 (as before); 330,178 fields (section 62's 329,878: +0.09%), 2.86 a loop |
+| forced, the game's own earthquake, timing-neutral, against the shake switched off (`qt-f1`, `qt-f1n`: `FXQUAKE="300"`, 2,400 loops) | the same 8,475 fields; **tails with a vertical step of their own 98 and 98**; 1,289 shake moves; interrupt-off span 954 against 645 cycles a field (63.3) |
+| ... real time (`qf-f1`, `qf-f1n`; `qe-f1*` to `lw_ep`) | 3.66 against 3.54 fields a loop; 129 and 354 pictures against the map, 0 wrong in both (the shaken window is at its aim less often for two loops running, which the check waits for) |
+| forced flash with the water (`fxt2.sh f1 A`: `WATERAT="200 300 64" FXFLASH="210 7"`) | 1,100 pictures against the map, 0 wrong; 3,678 displayed under their own field's state, **0 wrong** (489 flashing); 803 sequences, 0 wrong; every locked field 158/8 |
+| forced earthquake, protocol and game (`B`: `FXQUAKE="3000 250" EQEVERY=40 FXFLASH="2000 37"`) | 589 pictures, 0 wrong; 1,968 displayed, **0 wrong** (257 shaken, 103 flashing); **the shake's protocol: 66 sequences, 0 wrong, 63 shook, 223 window moves, no tail vertical step, back on the target in the field the flag cleared in all 66**; 97 flash sequences, 0 wrong; every locked field 158/8 |
+| forced earthquake with the water (`C`: `WATERAT`, `FXQUAKE="3000 250" EQEVERY=40`, `FXFLASH="1000 23"`) | 760 pictures, 0 wrong; 2,483 displayed, **0 wrong** (268 shaken, 143 flashing); **protocol 67 sequences, 0 wrong, 63 shook, no tail vertical step, back in the field the flag cleared in all 67**; 218 flash sequences, 0 wrong; every locked field 158/8 |
+| calibration (`gate.sh f1 z1`) | `pcal` slots 1,171 / 1,273 / 1,235 / 6,821; `pslot_t` 1,040 slots, 0 not of their length; `pstep_t` 2,000, 0 wrong; `pmake_t` 0 wrong; `tcheck` 925 instructions, 0 wrong; `kbtest` 80 tests PASS; `kftest` 0 differences; `ebtest` 20,000, 0 wrong; `lwtest` 842, 0 wrong |
+| strict gate | **PASS** |
+| playfield | `sim` four ways (tail 226-9,711 cycles); `simx` three against section 62's BG8=0 build (`cy/tree-z1`): 0 wrong, every ring byte by EOR &C0; `sqcheck` 65,536, 0 wrong; `memcheck` only the known accesses (`QK_EQ` read and written by the tail now on its list); `pftb` nine 20,000-field runs: 0 ring errors, 0 wrong pictures, every field 158/8 |
+| edge test 305-307 | 0 border-lit, 0 display-mismatched fields, G and g 0 |
+| the bed (`eqf1`, 50,000 fields a main seed) against section 62's (`cym3`) | **N1 0, BG 0, lit 0 in every run**; loops (throughput): main 30,864 (30,881), osc 3,603 (3,603), hfast 2,191 (2,194), vert 3,537 (3,536), part 4,038 (4,036), follow 3,556 (3,556), load16 1,518 (1,515), load8 2,707 (2,634), still 5,636 (5,636); wrong frames within 1% (S, SL, ST as before) |
+| `world/worldtb.mjs` 20,000 fields | 3,981 pictures, 0 wrong; 19,700 of 19,700 fields standard, exit 0 |
+| save/restore proof (save at 3,000, 300 loops; `proof-f1`) | restore against save-and-continue **identical, `game_time` included**; against the run never saved identical but for &0F &10 &A4 &A5 and `game_time` (as before) |
+| uiflow (ElkSD; Plus 3 + Plus 1), firstloop, the title | **PASS** both (20 checks each); firstloop EQUAL; the title's wait 400 fields |
+| `min/grind/gate.sh` (`BOTH=1`: the oracle's binaries changed by design) | **GATE PASS** (oracle trace 300 loops md5 right; 3,000 loops identical throughout, 56 pictures 0 wrong, 3.22 fields a loop) |
+| oracle images (`ORACLE=1`) | changed by the shudder's edit (EXL `958c2544…`, EXH `73f94ad4…`; EXC, EXMC as before): recorded in `min/grind/oracle.md5` at the install |
+
+### 63.8 The video
+
+`build/min/stage/eq/video/quake-port-vs-bbc.mp4` (960 x 248, 25 frames a second, H.264 main, `+faststart`, 6 s, 125 KB): the
+Electron port (elkx, every other field from loop 491, the game's earthquake set at loop 490, where the recording stands still in the
+ship for 137 loops) beside the BBC Micro (beebjit) running the same game logic built for the Model B (the true oracle, `build/min/o`,
+whose earthquake writes CRTC R2 as the original does: one frame a game loop, R2 as the shudder last wrote it, read at its `STY &FE00`).
+Same scene, same scale (a microsecond 16 pixels before the scaling, a field line 2).  The enhanced original's own disc follows another
+playthrough (the stimulus and the recording part at sample 250), so the oracle is the one that shows the same moment.  Tools:
+`video/oraclevid.mjs` (beebjit captures), `video/compose.py` (frames), `video/bbcvid.mjs` (the same for the enhanced original's disc);
+`video/port-fields.txt` (each field's window, target, offset and flag); `video/quake-frame4.png`.
+
+### 63.9 Installed
+
+`build/min/stage/eq/install.sh f1` (under `build/min/stage/INSTALL.lock`; it refuses unless the installed images are section 62's
+(`eq/base63.md5`) and the port sources it replaces, `min/h/elkrun.mjs` included, are those eq copied (`tree-c1`); before-copies in
+`eq/install-before/`; the installed sources rebuilt afresh give the images byte for byte, `eq/inst-rebuild.txt`; then
+`min/grind/gate.sh` on the installed port with `BOTH=1 BLESS=1`: **GATE PASS**, `min/grind/oracle.md5` rewritten, `eq/ggate-inst.out`).
+Sources: `min/exile.6502`, `min/gfx.6502`, `min/mkbanks.py`, `pf/ipc.6502`, `pf/pf.6502`, `pf/water.6502`, `pf/eqw.6502` (new),
+`pf/memcheck.py`; the tool `min/h/elkrun.mjs` (63.6); `min/grind/oracle.md5`.  elkgame is not changed.
+
+| file | md5 |
+|---|---|
+| `sp/SP.bin`, `build/sp/SP.bin`, `build/min/e/SP.bin` | 763216fafe20649baa4751d833fed401 (unchanged) |
+| `pf/PF.bin`, `build/pf/PF.bin` | 18cd84d16fe188d9d90cce50775079d9 |
+| `build/min/e/PF.bin` | db620157b496d9fbe8422b704352e8b5 |
+| `build/min/e/GAME.rom` | 6fd38817b51ac97bb5382a7ce5d262d9 |
+| `build/min/e/LOWIMG` | 751fc9cb5f8aa9574b35fa70eb047aa9 |
+| `build/min/e/LOADER.bin` | 746bc96b871874acba9409417f256591 |
+| `build/min/e/AUX.bin` | 43ff1d1e4896a2d34a06883147e4248e (unchanged) |
+| `build/min/e/SUPER.bin` | 45c99f8b5f2ca8488bdee8c097d365df (unchanged) |
+| `build/min/e/AUXUI.bin` | 68d77bbdc7cb20c1c724727cd8fc5667 |
+| `build/min/e/exile-min.ssd` | 9e1368e96f01259c1abc2a38034adc5e |
+| `build/sp/SPLOW.bin`, `build/sp/SPLOW2.bin` | 7e6fc046b0733437996f8bd4f5cb6c28, 71f254f0a513efab3ea37aa17b466d8f (unchanged) |
+| `min/grind/oracle.md5` | EXL 958c2544ed7e48d90928e3691e2b2148, EXH 73f94ad41b3a7640fdb090561ebe237f, EXC b32ef024b8173b8a26182b278d3d77df, EXMC a54a2cba103997c9de13d1f31fdcb67a |
+| `eq/otrace-eq.bin` (the new comparison reference) | 3ae92d3e905f4fab618b78ae883813f5 |
+
+### 63.10 For the user
+
+- **The flag**: the game writes `QK_EQ` once a loop: &80 "shudder now" in the shudder phases, &10/0 otherwise; nothing else.  The
+  original's R2 calculation and its RNG call are gone, in the port and the oracle variant (the new reference `eq/otrace-eq.bin`); the
+  recording is unaffected (no earthquake in it): identical in every compared byte, and it still completes.
+- **The shake**: ±1 column or ±1 vertical step (2 lines), out one time in two at each shudder request, back at the next; by the engine's
+  own generator; made only in long slots that would otherwise idle; never a tail step, a diagonal or a double-rate step for it (proved by
+  the counts and the protocol); the window back on the game's target in the first idle field after the shudder stops (in every
+  protocol sequence, in the field the flag cleared).
+- **Its cost**: a shake move costs a long-slot step's ordinary work: about 2,100 cycles of tail and 1,200 of L-job redraws, 8% of the
+  game's speed while the earthquake shudders, nothing outside it but 7 cycles a tail and 21 a loop.  The column step's hidden-row copy
+  is in the slot (no tail time).
+- **Gaps**: objects wholly inside the entering column or two lines and outside Exile's own view are not drawn there (as section 55's
+  shudder, and as the BBC shows nothing there); a jump during an earthquake starts the window unshaken (`pf_init` clears the offset).
+
+## 64. Clock Signal's Electron sound: the period fixed in the fork, the emulators rebuilt (2026-12-07)
+
+Section 47.5 found that Clock Signal's Electron sound generator had the wrong period and left it unused, fixed only in a private build
+(`sfx/elkx/SoundGeneratorFix.cpp`).  This section fixes it in Clock Signal and rebuilds the emulators.  Work area `build/min/stage/clksnd/`
+(`bare.py`, `unit.cpp`, `raw.cpp`, `meas.py`, `fxcap2.py`, `cmpfx2.py`, `tn.sh`, `sndfix.patch`; `tn-old/`, `tn-new/`).  Nothing committed here.
+
+**The bugs** (`Machines/Acorn/Electron/SoundGenerator.cpp`; the generator makes 250 kHz samples, 4 us each):
+- the half-period was S x 4 + 1 samples, (16 S + 4) us: 125 kHz at S = 0, and every note sharp, by 8.1% at S = 9 down to 0.3% at
+  S = 255.  The ULA toggles every (S + 1) x 16 us (`~/electron-audio` README).  The half-period is now (S + 1) x 4 samples.
+- every sound on/off change (`&FE07`) reset the counter, and the counter stopped while sound was off.  On the ULA the counter is
+  locked to the video and runs on; sound mode only holds the output low (the README's trip leaves the rest of a tick sounding).
+  The counter now runs on through both.  A divider change also reduces the counter modulo the new period, so a shorter period
+  cannot give one sample above the volume range.
+- **The "2.2 times too many samples" was not a Clock Signal bug.**  The headless harness never flushes the audio queue until
+  `wav` starts, so the first capture also held all the audio queued since the boot (up to 1,000 queue entries, about 8 s).
+  If you drain the queue first (`wav x; wavend; wav real`), you get exactly 48,000 samples a second (to the 1,024-sample buffer).
+
+**The fork**: branch `electron-sound-period` of ebenupton/CLK, commit 79f5b9fca, one commit on `main` (the fork has no `master`), pushed.
+Merging it into `main` is a fast-forward.  The file is the same on `elk-headless`, which elkgame's submodule follows, so the commit
+cherry-picks onto that branch cleanly.
+
+**The local emulators**: everything links `~/elkgame/build-emu/libclkcore.a`, built from the submodule `~/elkgame/emu/clk`
+(`elk-headless`, 911dcf9).  The patch is applied to the submodule's working tree (uncommitted; `git -C ~/elkgame/emu/clk diff`).
+Then `cmake --build build-emu` rebuilt only `SoundGenerator.cpp` and relinked `elkh` and `elkview`.  Relinked: `elkemu/elkx`, `build/min/elkx`
+(`min/h/mkelkx.sh`, its source byte for byte as before) and `sfx/elkx/elkx` (from its own `elkx.cpp`, now without `SoundGeneratorFix.cpp`;
+`mkelkx-snd.sh` no longer runs, because its first patch no longer matches `elkemu/elkx.cpp` after section 52).  The before-copies are next to
+each binary as `*.pre-sndfix`.  Not rebuilt: `autoplay/pin/elkx` (frozen), and the private TN, bed and edgetest emulators (they keep the old
+library until they are next built).
+
+**Checks**:
+
+| check | result |
+|---|---|
+| unit (fork's `main` code: generator + PullLowpass, 48 kHz), S = 9, 19, 49, 124, 255 | 31,250 / (S + 1) Hz within 0.01% (before: +8.1% .. +0.3%); 239,616 samples in 5 s (48,000/s to the buffer) |
+| generator's raw run lengths, S = 0, 1, 9, 255 | exactly (S + 1) x 16 us (before: 4, 20, 148, 4084 us); phase kept through a sound-off gap |
+| whole machine (sfx elkx, BASIC writes `&FE06`, 250 fields) | same frequencies within 0.01%; 48,000 samples/s once the queue is drained |
+| the 40 effects alone (tree-s8, `fxcap2.py`): CLK's speaker against section 47's ULA model (`render_ula.py`, same sndlog), 352 single-divider frames | pitch error median 4.1 cents (before 45.0), 95th percentile 38 (before 135); spectral correlation 100-4000 Hz median 0.999 (before 0.927).  Squeal: 0.0 cents, 1.000 (before 135 cents, -0.03); door lock: 1.4 cents, 0.998 (before 55 cents, 0.71).  The residual is the 50 Hz frame resolution on low notes |
+| timing-neutral run of the installed build (eq/tree-f1), s43's TN emulator against the same rebuilt on the new library | traces and `gt.bin` byte-identical; `free_cycles` 3,138,689,325 in both, as `eq/tn-f1`; tracecmp against `clip/tn-c12`: IDENTICAL at every loop |
+| `world/worldtb.mjs` 20,000 fields | 19,909 fields checked, 0 wrong; 3,981 pictures, 0 wrong; 19,700 of 19,700 fields standard; exit 0 |
+| section 47's capture path (`fxcap.py`, sndlog + `render_ula.py`; `wav`) | sndlog and WAVs byte-identical before and after (effects 3, 14); `wav` gives the right pitch |
+
+So Clock Signal's own speaker output (`wav`) can now be used for listening.  `render_ula.py` remains the reference model.
+
+## 65. The player never shown half drawn: drawn first, the tail's budget charged, the player's op with a margin (2026-12-07)
+
+The user's decision ("Draw it first and charge the budget correctly"): the player is never shown half drawn.  (1) The player's slot
+drawn first (already so since section 60).  (2) The budget charged correctly: the sound tick, the L job (never charged: `XB_LD` defined,
+unused), and the constants `XB_SQ`, `XB_TV` that section 61 found were not bounds.  (3) The player's op given a safe margin, so that it
+starts only when it is sure to finish before the next display end, else it waits a field, whole; calibrated so that it never straddles
+a display end in the whole recording or the bed.  (4) The rule "an op of 150 units or more is drawn at once" not to let the player's op
+straddle; report how often it is that big and decide.  (5) The other slots' rule as installed, but for the corrected charges.  Judged on
+the real-time measures (fields a loop on the 8,000-loop profile and the whole recording, sprite latency, held steps and their lag,
+half-drawn frames), the bed's figures reported as such.  Work area `build/min/stage/pm/` (`tree-pmg` the sources, `tree-f5` the build
+gated and installed, `tree-c2` section 63's install rebuilt byte for byte; `tools/evan.py` section 61's event log analysis with the
+player's figures, latency and the L job; `tools/cal.py`, `joint.py`, `lj.py`, `summ.py`; `install.sh`; `docs/apipatch65.py`).
+Nothing committed.
+
+### 65.1 What was found on the way
+
+- **The player's ops** (whole recording, installed build): 40,722; the model `xr_ci` (both records) median 82 units, 99th percentile
+  150, at most 207; the op's time from its decision to its end at most 11,680 cycles.  Its error (actual - 64 x model) depends on how
+  `xe_img` draws the images: **both drawn whole** (hot, every row held: the fast path; 80% of the player's ops) at most 1,418-1,624
+  cycles; **either drawn column by column** (a sheet image, or rows the bands cut: `xi_g`, `xe_rn`) at most 3,734-4,050.
+- **The budget's own error**: with the tick and the L job charged, the time to the next display end at the player's decision less 64 x
+  `xb` is at least -205 cycles in the `XB_ID` class (171 was not quite a bound either), -5 in `XB_ST`'s; `XB_SQ` and `XB_TV` were far
+  under (+617, +893 at the old values less the charges).  So `XB_ID` 171 -> 168, `XB_ST` 156 -> 154, `XB_SQ` 134 -> 124, `XB_TV` 42 -> 24,
+  `XB_NT` 179 -> 189 (section 61 measured 12,307 cycles at least).
+- **The L job** (9,807 jobs, the recording and two bed runs): its time depends on the records' columns more than on their bytes (a
+  strip of a 7 x 9 hot image 5,947 cycles against a model of 36 units): drawn column by column through `xe_cut` at about 500-850 cycles
+  a column.  `XB_LD` 8 + 8 a column + the record's `xr_ci` units, a record drawn, bounds every one (the worst 1.8 units over).
+- **A display end during the tick or the L job** went unnoticed: the tail's `xr_pre` was taken after both, so the next op was costed
+  against a budget already spent.  Now the frame-only field's stub zeroes `xb`.
+- **A tail that ends with no work** (`xr_q`) left `xb` as it was: a following field with no `sp_field` took that (charged again by its
+  tick, down to 0 in 104,335 tails of one run).  Now every tail's end leaves `XB_NT` for such a field, as `xr_w` and `xr_x` did.
+- **The tick charged before it ran** (section 61's `a3`: the last tick's channels) is not a bound when a sound starts; charged after
+  it, by the channels it ticked (owed ticks included), it is.
+- **Waiting for a fitting tail can starve**: a player's op whose images are cut by the bands costs about 82 + 66 = 148 with its margin,
+  and a field with a step prepared offers 154 - 8 (a silent tick) = 146: while the window scrolls with sound on, it never fits.  An
+  unbounded wait gave latencies of 127 frames (`p3`); a hard limit of 4 tails (`p5`) made 557 straddles.  The rule installed relaxes the
+  margin after 6 tails and draws at once after 25 (65.2).
+- **Cost of the code**: every byte of the sprite bank is a byte of the hot set (sections 59, 61).  The first form (tick charge in main
+  memory, the margin's classification on every op) cost 0.8% of the 8k profile's fields; the charge moved into the sprite bank (main
+  memory is 1 MHz) and the classification done only when the larger margin does not fit brought it to 0.4%.
+
+### 65.2 What was built (`tree-pmg`; the build `f5`)
+
+**The charges** (every slot):
+- `xb` moves to zero page &FB (the sprite bank's `xb`; free: plan 47.4's watch of &F1-&FB).
+- **The tick**: `st_go` (page 2) adds `SND_CC` 11 (or 12, the carry) to `snd_n` (&E2) for each channel the tick ticks; `sp_exec`, after
+  `JSR SND_RX`, with I set for 25 cycles: `xb` = `xb` - `snd_n` (at least 0), `snd_n` = `SND_C0` 8.  (Section 61's measurements: no
+  channel at most 476 cycles, each channel at most 680 more.)
+- **The L job**: after `xl_run`, for each record it drew: `XB_LD` 8 + 8 x its columns + its `xr_ci`, `xb` at least 0.
+- **A frame-only field** (display end finding the tail drawing): `lw_nst` calls `pm_nst` (page 1, 8 bytes, in place of its `INC LW_PRE`):
+  `LW_PRE` counted and `xb` zeroed; an op under way then sets it at its end as before (`XB_NT` less its cost).
+- **The constants**: `XB_ID` 168, `XB_ST` 154, `XB_SQ` 124, `XB_TV` 24, `XB_NT` 189; every tail's end leaves `XB_NT`.
+
+**The player's op** (slot 0, taken first by every tail):
+- always costed (the `XB_SAFE` shortcut is the ring's only); its cost = the model + `XB_PM` 28 if both images are drawn whole, + `XB_PMC`
+  66 if either is drawn column by column (`pm_ct` makes `xe_img`'s own test against the bands: hot, its first line from the origin under
+  256, its rows within `x_as`..`x_ae`); the classification is skipped when the model + 66 fits (`pm_mg`);
+- **drawn if the cost is under `xb`**, `xb` less that cost; else it waits for the next tail (the slot dirty, `W_w` kept: `xr_x` does not
+  clear it while `D_c,0` is set) and **this tail goes on with the ring**, under the ring's own rule;
+- **an op that fits no tail** (cost with the margin `XB_PMX` 182 or more: more than `XB_NT` less the least tick) is drawn at the head of a
+  tail with `xb` >= `XB_PMW` 181 (no step prepared, a silent tick, no L job: the most any tail has); it is the only way to draw it whole
+  if it can be at all (its time is often well under its cost: the margin is a maximum);
+- **the waits are bounded** (`pm_n` counts them; `pm_dc`): after `XB_PWN` 6 tails the margin is `XB_PMR` 10 less (the recording's 99.9th
+  percentile of the margin needed is 16 and 53 against 28 and 66), after `XB_PWX` 25 tails the op is drawn at the head of the tail
+  whatever its time.
+- The margins are calibrated so: the margin each op needed, its own error and its own budget error together ((actual - time to display
+  end) / 64 + `xb` - model): at most 20.1 (whole) and 59.8 (cut) in the whole recording (`f5`), 23.5 and 50.4 in the bed's 12 runs; the error alone at most 25.4 and 63.3 (the recording), 22.2 and 41.3 (the bed,
+  section 60's build).
+
+**The other slots**: as installed (an op over `xb` waits with those after it; one of 150 units or more is drawn at once; one alone in its
+tail with `xb` >= 150 is not costed), with the corrected `xb`.
+
+Bytes: the sprite bank's code about 230 bytes more (`HOTBYTES` 4,200 -> 3,968: 37 hot images of 3,740 bytes, the installed 39 of 3,963;
+the recording's plotted bytes the hot set covers 93.3% -> 92.5%); main memory 8 bytes in
+page 1 (`pm_nst`; page 1's foot now ends &017E, under section 58's ASSERT), `lw_nst`'s `INC` replaced by the `JSR`, the loader 6
+bytes.  `GAME.rom`, the playfield bank, AUX and SUPER byte for byte as installed.
+
+### 65.3 Measured: real time (the judgement)
+
+Whole recording in real time (115,570 loops, section 61's event log; `ev-c2` the installed build, section 63's, `ev-f5` this one) and the
+8,000-loop profile:
+
+| measure | installed (`c2`) | `f5` |
+|---|---|---|
+| fields a loop, 8k profile | 3.079 (24,635 fields) | 3.092 (24,739: **+0.42%**) |
+| ... foreground + tail drawing a loop (8k) | 29,506 + 6,724 | 29,506 + 7,031 (`prof-f5`: the player's costing and classification ~210, the tick's charge 90, the hot set's loss) |
+| fields a loop, whole recording | 2.8839 (333,296 frames) | 2.8939 (334,448: **+0.35%**) |
+| **half-drawn frames involving the player** (display ends inside a player's op) | **320** | **55** (44 ops that fit no field, 11 drawn after 25 waits; 0 of the 37,170 that fitted, 0 of the 230 drawn with the relaxed margin) |
+| half-drawn frames, the other slots | 522 | 668 (their rule as installed: 498 by the uncosted shortcut, 154 drawn at once at 150 units or more) |
+| display ends in a tail, all causes | 893 | 767 (big 218, uncosted 498, L 29, dispatch 15, fit-tick 6, fit 1) |
+| held steps | 220 (0.066% of frames) | **70** (0.021%) |
+| lag of the held steps, horizontal: moves lost / step-fields / recovery p90 | 84 / 228 / 4 fields | 25 / 125 / 16 fields |
+| ... vertical | 143 / 767 / 7 fields | 60 / 456 / 11 fields |
+| player latency, frames from dirty to first shown: mean / p99 / p99.9 / most | 2.059 / 3 / 10 / 57 | 2.355 / 8 / 26 / 30 |
+| other slots' latency | 2.075 / 3 / 4 / 12 | 2.179 / 4 / 7 / 17 |
+| ops that waited a tail | 2,319 | 14,638 |
+| timing-neutral `free_cycles` (the tail counted as foreground) | 3,138,689,325 | 3,139,033,587 (+2.98 a loop) |
+
+The waits hand time back to the game, as the user said; the slower fields a loop come from the code itself (about 300 cycles a loop of
+tail drawing: the player's op always costed and, when the larger margin does not fit, classified; the tick's charge; 223 bytes less hot
+set, 39 -> 37 hot images).
+
+### 65.4 The bed (50,000 fields a main seed, 12 runs; section 61's event log)
+
+The bed's figures (its frame oracle and throughput; 50,000 fields a main seed, 12 runs, the installed build `pmc2` against `pmf5`):
+
+| run | throughput c2 -> f5 | latency (request to frame) p99 / most | ST a 100,000 frames | S a 100,000 |
+|---|---|---|---|---|
+| main (4 seeds) | 0.713 -> 0.706 (-1.0%) | 7 / 88 -> 9 / 200 (cap) | 8,190 -> 7,077 | 8,277 -> 9,182 |
+| osc | 0.753 -> 0.739 (-1.9%) | 7 / 48 -> 9 / 55 | 10,175 -> 9,063 | 7,768 -> 8,524 |
+| hfast | 0.455 -> 0.451 (-0.9%) | 8 / 16 -> 12 / 71 | 24,580 -> 24,155 | 6,294 -> 6,679 |
+| vert | 0.696 -> 0.676 (-2.9%) | 7 / 36 -> 11 / 66 | 12,722 -> 11,608 | 25,018 -> 26,825 |
+| part | 0.693 -> 0.682 (-1.6%) | 6 / 30 -> 9 / 45 | 7,135 -> 6,540 | 6,884 -> 7,608 |
+| follow | 0.751 -> 0.766 (+2.0%) | 6 / 200 -> 9 / 200 (both the cap: section 60's bookkeeping case) | 12,616 -> 9,319 | 6,594 -> 7,643 |
+| load16 | 1.358 -> 1.413 (+4.1%) | 9 / 31 -> 9 / 31 | 18,084 -> 14,259 | 4,124 -> 5,403 |
+| load8 | 1.248 -> 1.271 (+1.8%) | 8 / 54 -> 8 / 42 | 13,058 -> 8,805 | 3,033 -> 3,845 |
+| still | 0.720 -> 0.716 (-0.6%) | 4 / 7 -> 5 / 7 | 9,929 -> 10,077 | 0 -> 0 |
+
+**N1, BG and lit 0 in every run, both builds.**  From the event log (12 runs): held steps 12.32% -> 8.63% of frames; lag step-fields
+horizontal 233,504 -> 174,493, vertical 264,799 -> 169,044; display ends in a player's op 16,706 -> 8,613, in the others' 51,743 ->
+49,603.  The bed's player (slot 0) often holds the largest sheet images (8 x 32 bytes): 5,256 of its 14,859 ops (35%) cost 182 or more
+with the margin, and 4,349 of the 4,361 player straddles are those (4,067 drawn at the head of a tail with the most time and still too
+long; 282 after 25 waits); 12 after 25 waits; none of the 9,490 that fitted or the 64 drawn with the relaxed margin.  The player's
+latency (event log, frames from dirty to first shown) mean 3.25 -> 5.89, most 98 -> 78; the others' mean 3.26 -> 3.86, most 208 -> 217
+(main seed 102's request of 200 fields or more, the report's cap, is a ring slot: slot 9, not reached in 157 tails while the ring
+ahead of it waited, under its rule as installed with the honest charges; not the player).
+
+### 65.5 The player's op of 150 units or more, and what is left
+
+- **How often the player's op is that big.**  By the model alone (150 units or more, the old exception): 288 of 37,994 player ops in the
+  whole recording (0.76%; installed build 511 of 40,702), 4,969 of 14,859 in the bed.  With the margin, cost 182 or more (more than any
+  tail can hold): 561 in the recording (1.5%), 5,256 in the bed (35%: its player is often an 8 x 32 sheet image).  Their real time is
+  often far under their cost (the margin is a maximum, the sheet model a large over-estimate): in the recording 512 of 549 drawn at the
+  head of a full tail finished before display end.
+- **The choice**: such an op can be drawn whole only if a tail can hold it, and the most a tail holds is a field with no step, a silent
+  tick and no L job (`xb` 181).  So it waits for that tail (not "drawn at once" in whatever tail it meets, as the old exception did), and
+  after 25 tails it is drawn at the head of the next anyway: never drawing the player is not an option, and splitting it needs the column
+  pieces of section 61.5, which cost the hot set and throughput and show it half drawn for longer.
+- **What is left**: the whole recording, 55 player half-drawn frames (installed: 320): 37 + 7 truly over a field's time, 11 drawn after
+  25 waits (`XB_PWX`; a longer limit trades latency for these: with no limit, `p3`, the player's latency reached 127 frames); the bed,
+  4,361 (installed: 7,777), all ops over a field or forced.  No player's op that the rule judged to fit straddled, in the recording or
+  the bed.
+
+### 65.6 The gate (`f5`)
+
+| check | result |
+|---|---|
+| timing-neutral whole recording (`tn-f5`) against `clip/tn-c12/tn.trace` | **IDENTICAL at all 115,570 loops**; against the oracle variants `clip/otrace-p1b.bin` and section 63's `eq/otrace-eq.bin` identical; `game_time` identical at every loop to `ret/tn-p1/gt.bin` (the reference section 63 kept) |
+| ... `free_cycles` | 3,139,033,587 against section 63's 3,138,689,325: +2.98 a loop (the timing-neutral emulator counts the tail as foreground) |
+| real-time whole recording (`fullx.sh f5 snd_rx+7`, the installed checker `min/h/elkrun.mjs`) | 16,293 pictures, **0 wrong**, 0 gap bytes; 814 displayed, 0 lit outside; every locked field **`pal 29/712 exit 158/8`** (329,698); slot lengths exactly the installed set (long 6,815-6,823, 1,171, 1,273, 1,235, 316 / 444); interrupts-off span at most 10,906 (section 63: 10,968); display end entered 6976:76,212 7040:250,134 7104:3,268; 331,285 fields, 2.87 a loop |
+| calibration (`gate.sh f5 z1`) | `pcal` every unit way 506, slots 1,171 / 1,273 / 1,235; `pslot_t` 1,040 slots, 0 not of their length; `pstep_t` 2,000, 0 wrong; `pmake_t` 0 wrong; `tcheck` 925 instructions, 0 wrong; `kbtest` 80 tests PASS; `kftest` 0 differences; `ebtest` 20,000, 0 wrong; `lwtest` 842, 0 wrong |
+| forced flash, water, earthquake (`fxt2.sh f5 "A B C"`, the installed checker) | A 1,095 pictures / 3,673 displayed / 802 sequences, B 555 / 790 / 107, C 579 / 1,406 / 217: **0 wrong**; shudders checked 165 / 102 / 174; every locked field 158/8.  (A first run with section 62's copy of the checker reported one wrong shudder sequence in B and C: that copy predates section 63's shake) |
+| strict gate | **PASS** |
+| playfield (the bank as installed) | `sim` four ways; `simx` three, 0 wrong; `sqcheck` 65,536, 0 wrong; `memcheck` only the known accesses; `pftb` nine 20,000-field runs: 0 ring errors, 0 wrong pictures, every field 158/8 |
+| edge test 305-307 | 0 border-lit, 0 display-mismatched fields, G and g 0 |
+| the bed (`pmf5`, 12 runs) | **N1 0, BG 0, lit 0 in every run** (65.4) |
+| `world/worldtb.mjs` 20,000 fields | 19,700 of 19,700 standard, 3,981 pictures 0 wrong, exit 0 |
+| save/restore proof (save at 3,000, 300 loops; `proof-f5`) | the file's checks and the six bytes equal; restore against save-and-continue **identical, `game_time` included**; against the run never saved identical but for &0F &10 &A4 &A5 and `game_time` (as before) |
+| uiflow (ElkSD; Plus 3 + Plus 1), firstloop, the title | **PASS** both; firstloop EQUAL; the title's wait 400 fields |
+| `min/grind/gate.sh` (`ROOT=tree-f5`) | **GATE PASS** (oracle binaries unchanged, oracle trace md5 right, 3,000 loops identical throughout, 56 pictures 0 wrong, 3.24 fields a loop) |
+| oracle images | as `min/grind/oracle.md5` |
+
+### 65.7 Installed
+
+`pm/install.sh f5` (under `build/min/stage/INSTALL.lock`).  It refuses unless the installed images are section 63's (`pm/base2.md5`;
+section 64, Clock Signal's sound, changed no image) and the sources it replaces are `tree-c2`'s.  Before-copies are in `pm/install-before/`
+(the seven sources, `sp/SP.bin`, `build/sp`, `build/min/e`, both docs) and `sp/SP-before-pm.bin`.  The installed sources, rebuilt afresh,
+give the images byte for byte (`mksp: 37 hot images of 26 pairs (3740 bytes)`; `pm/inst-rebuild.txt`).  Files changed: `sp/dx.6502`,
+`sp/sp.6502`, `sp/mksp.py` (`HOTBYTES` 3,968), `min/low2.6502`, `min/snd.6502`, `min/sndz.6502`, `min/loader.6502`.  After the install,
+`min/grind/gate.sh` on the installed port (`pm/ggate-inst.out`): oracle binaries unchanged, oracle trace md5 right, 3,000 loops identical
+throughout, 56 pictures 0 wrong: **GATE PASS** (3.24 fields a loop).
+
+| file | md5 |
+|---|---|
+| `sp/SP.bin` | 455c096b2a7bacc11eb8694a73eb783d |
+| `build/sp/SP.bin` | 455c096b2a7bacc11eb8694a73eb783d |
+| `build/min/e/SP.bin` | 455c096b2a7bacc11eb8694a73eb783d |
+| `pf/PF.bin` | 18cd84d16fe188d9d90cce50775079d9 |
+| `build/pf/PF.bin` | 18cd84d16fe188d9d90cce50775079d9 |
+| `build/min/e/PF.bin` | db620157b496d9fbe8422b704352e8b5 |
+| `build/min/e/GAME.rom` | 6fd38817b51ac97bb5382a7ce5d262d9 |
+| `build/min/e/LOWIMG` | 71730083d5e2b250f3ee218ec3c5d2bf |
+| `build/min/e/LOADER.bin` | 5c24c70fa5cd95961063b26556ca907c |
+| `build/min/e/AUX.bin` | 43ff1d1e4896a2d34a06883147e4248e |
+| `build/min/e/SUPER.bin` | 45c99f8b5f2ca8488bdee8c097d365df |
+| `build/min/e/AUXUI.bin` | 68d77bbdc7cb20c1c724727cd8fc5667 |
+| `build/min/e/exile-min.ssd` | 58be1f1043946eae1fb97a7c505ba07b |
+| `build/sp/SPLOW.bin` | dbf7a7772b58c109c3773842041148df |
+| `build/sp/SPLOW2.bin` | 2042a54a7d0dbfb54c90fba021aeee7d |
+| `min/grind/gate.sh` | 7f941ab766cf81f4db9ac705efc7d048 |
+
+Docs: `docs/engine-api.md` (a header paragraph; 1.1's zero page &FB and &E2 and page 1; 2.0.1's reconciliation; 2.4's prologue and
+the time rule, with the charges, the constants and the player's margin; 2.4.1; `pm/docs/apipatch65.py`).
+
+### 65.8 For the user
+
+1. **The player is shown half drawn in 55 frames of the whole recording, against 320** (and 4,361 against 7,777 in the bed).  No op that
+   the rule judged to fit straddled a display end, in the recording (37,170) or the bed (9,490): the margins (28 / 66 units) are the
+   most the model and the budget were ever out together.  What is left is ops no field holds (44 in the recording: 1.5% of the player's
+   ops cost more than a tail has with the margin; 35% in the bed, whose player is often an 8 x 32 sheet image) and 11 drawn after 25
+   waits.  Making those whole needs the column pieces of section 61.5 (rejected then for their hot-set and throughput cost), or a
+   cheaper model for sheet images (the model over-estimates large ones about twice).
+2. **The charges are honest now**: the tick (by its channels, after it ran), the L job (a bound), a display end in the tail (`xb` 0), and
+   class constants that are bounds.  Held steps fell 220 -> 70 in the recording (12.3% -> 8.6% of frames in the bed), the lag with them.
+3. **The cost**: 0.42% more fields a loop on the 8k profile, 0.35% over the whole recording (the code, not the waits: the time a wait
+   hands back runs the game); the player's latency mean 2.06 -> 2.36 frames, at most 57 -> 30 (the bound on waits); the bed's throughput
+   -0.6 to -2.9% in its scrolling runs, +1.8 to +4.1% in its load runs.
+4. **The knobs**, if the trade is to move: `XB_PWX` (25: more removes the 11 forced straddles and lengthens the worst latency; with no
+   limit it reached 127 frames), `XB_PWN`/`XB_PMR` (6 / 10: when the margin relaxes), `XB_PM`/`XB_PMC` (the margins themselves).
+
+## 66. Particle fidelity: the random numbers, the jetpack's flags, a pass a loop, and a check against the original (2026-12-07)
+
+The user's report, from the web version against a video of the BBC game: the jetpack's thrust particles live very briefly, and
+the wind's particles appear in the wrong place.  The oracle has no particles (PISO), so the timing-neutral comparison had never
+looked at them.  Work area `build/min/stage/pt/` (its `RESUME.md`).
+
+### 66.1 How the original makes and moves particles (enhanced build, `ref/exile-enhanced-disassembly.txt` &205B-&22B8)
+
+- **The table**: 32 particles of 8 bytes at &2905 (velocity x, y; fraction x, y; square x, y; time to live; colour and flags),
+  the count at &1E8B.  Full: a random one (`rnd_state+1 AND &F8`) is unplotted and replaced.
+- **Making** (`add_particles` &21C1, A = how many, Y = the kind, 11 bytes of `particle_types_*` at &0206): flags (&020C+Y) bit 5,
+  the place from the object (else the caller's &87-&8D); culled unless within a square of the screen; bit 7, the angle the reverse
+  of the object's acceleration (bit 6) or velocity, else the caller's `angle`; a speed `rnd AND speed_rand + speed` along it; the
+  place moved by the object's height and width (bits 4/3, 2/1: the flipped edge, or the centre); then for each particle: colour
+  `rnd_state+1 AND colour_rand EOR colour`; life `rnd AND ttl_rand ADC ttl`; for x then y a velocity `vector +- (rnd>>1 AND
+  v_rand)` (saturated) and a place `rnd_state+1 AND place_rand` added; **then one move and its pixel plotted at once** (`update_particle`
+  &2119, entered after the gravity and the life's count); then, if flags bit 0, the object's velocity added (saturated).
+- **Each loop** (`update_particles` &20B1, every particle, every game loop): unplot (off the screen: removed); flags bit 4: gravity
+  +1, or below the waterline -3 and colour 6 or 7 at random; bit 3: the colour cycles; the life counted down (0: removed); the move;
+  plot (off the screen: removed); a pixel on foreground (screen byte AND &C0) removes it unless type bit 5.  Type bit 6: two pixels
+  high.  The screen is 8 x 8 squares (16 pixels across, 32 lines down a square).
+- **Callers**: the jetpack (&1F70: the game rewrites the jetpack kind's flags, &ED with the sprite upright or jumping, &EB lying or
+  45 degrees down: the horizontal centre); the surface wind and the wind and water tiles (`add_wind_particle_using_velocities` &3F73:
+  for each object in the wind, with chance `magnitude / 128`, one particle of kind &6E at the object's place less a quarter square,
+  spread over a whole square (place randomness &FF both ways), moving with the wind, speed `rnd AND &0F + &28`, life 10-17);
+  explosions (ten of kind &16), water splashes (&63), the flask, fireballs, plasma, the icer, engine fire, gun aim, stars.
+- **Measured** (beebjit, the stimulus; `pt/bjpart.mjs` with a private beebjit carrying an `xt` command, its timer): a loop is 2
+  fields at the start; thrust particles are seen for 6.8 loops on average (first life 10.2), the wind's for 9.8, each stepped
+  0.94-0.98 times a loop.
+
+### 66.2 What was wrong, with the evidence
+
+1. **No randomness at all.**  The sprite bank's own random numbers, `cr_rng` (`sp/mkvars.py`: "start as 0 ... what must not be 0
+   is set by sp_init"), were 00000000 in `SP.bin` and nothing set them: `KRND`'s sum of zeros (`CLC`, four `ADC`s) is zero for
+   ever.  The previous version had them as "EXIL" (`src/kq.6502:54`); they were lost when the variables moved to `mkvars.py`
+   (section 10).  `pmake_t`/`kftest` seed them, so the tests never saw it.  Every particle had its kind's least life (thrust 3:
+   two loops seen), its base speed, and no spread of place: the wind's all came from one point, a quarter square above and left of
+   the object's corner.  Traced (`pt/elkpart.mjs`, the sprite bank's `kp_s` at each `process_keys`): thrust particles at loop
+   200-211 all at x 40181, life 2 or 1; the start scene's 135 thrust particles seen 2.04 loops, first life 1.97 (sd 0.17); the west
+   wind's 53 with spawn spread 0.5 pixels across and 0 lines down.
+2. **The jetpack's flags.**  The sprite bank's copy of the kinds' table (`kp_tab`) has the jetpack's &ED; the game's rewrite to &EB
+   never reached it, so thrust lying down came from the flipped edge, not the centre: lying unflipped, spawn 2.8 pixels left of the
+   player's corner against the BBC's 3.8 right (4.1 after).
+3. **The object's velocity by the wrong flag.**  `kp_open1` masked it by flags bit 7; the original adds it by bit 0 (the plasma
+   ball's took it wrongly; gun aim and water splashes lacked it).
+4. **Too few units, once lives were right.**  Five or six units a field (sections 10, 33: "62% of units find nothing due" was the
+   short lives).  With the right lives the east wind scene stepped each particle 0.19 times a loop (29 alive): particles crawled.
+5. **The first pixel one step late and one step on.**  `kp_make` moved the particle once and its first step moved it again before
+   its pixel went on: the original shows the pixel of the first move, at once.
+
+### 66.3 The fixes (`pt/tree-a8`)
+
+- `sp/sp.6502`: `kp_c` is assembled with "EXIL" in `cr_rng`'s gap (4 bytes of the image; no code).  The generator's period from it:
+  102,004,494 sums (`KRND` from (1,&FF,&FF,&FF) gives 0, a fixed point: not on that cycle).
+- `min/part.6502` `pq_push`: the kind's flags as the game's table has them now into the request's sixteenth byte, `PQ_Q+15` (one
+  `STA`, game bank 35 bytes free); `sp/part.6502` `kp_open1` takes `cr_fl` from there; `sp/tcheck.py` knows the byte.
+- `kp_open1` no longer masks the object's velocity; `kp_make` adds it by `kp_tab+6` bit 0.
+- `sp/kftest.py` part B compared the units' results with section 22's build; the making now differs on purpose, so for a build
+  with `sl_n` it checks the new build alone: the keys, and every field the screen is the starting screen EOR every kept pixel EOR
+  every pixel `kp_forget` forgot.
+- `kp_make` makes no move: life one more (`SEC` for `CLC`), the vertical velocity one gravity less (type bit 4: `AND #&10 : EOR
+  #&10 : CMP #1` and `SBC #0` on the object's velocity), so its first step does the original's move at the making and shows its first
+  pixel.  That pixel is moved by the object's velocity as well (the original adds it after the move): by then the object has moved
+  by it too, so it is in the same place against the object as the original's.
+- `ss_lq`/`ss_lf`, the idle long slot below the window: its burn (`KD KP_LI` x 11) is eleven particle units, counted in `sl_n` (a new
+  variable: `kp_unit` spoils X and Y).  Seventeen units in a still field (81% of fields over the recording), five in one whose
+  window stepped.
+- Pads (`min/h/pcal.mjs`, `UNIT=506`): `KP_O1` 4 -> 26, `KP_MAKE` 2 -> 28, `KP_LI` 500 -> 0, `KP_LP` 316 -> 102; every way 506, the
+  slots 1,171 / 1,273 / 1,235, the long slot 6,821.  `min/h/plib.mjs`'s `ROOT` is the tree the file is in (a candidate's `pcal
+  WRITE=1` wrote the installed `sp/costs.6502` before); `pcases`/`pmake_t` know the sixteenth byte and the new making.
+- Tried and **not kept**: units in the leftover of a stepped long slot (`ss_mv`: X units of 12, 141 on average, so about three
+  units).  The slot's lengths spread to 6,815-6,837 and the lock's marker to h 424: a unit there starts at a raster position that
+  varies with the step, and its 1 MHz accesses fall differently.  It would need the entry brought to one phase first.
+
+### 66.4 Measured after (the same scenes; BBC from `min/h/pfid-ref.json`)
+
+| | BBC | before | after |
+|---|---|---|---|
+| thrust: loops seen, mean | 6.81 | 2.04 | 6.66 |
+| thrust: life when first seen, mean (sd) | 10.24 (4.66) | 1.97 (0.17) | 8.51 (5.69) |
+| thrust: steps a loop | 0.94 | 0.90 | 1.00 |
+| wind: life when first seen (sd) | 12.88 (3.20) | 9.09 (0.29) | 13.31 (3.73) |
+| wind: spawn spread, IQR across / down | 8.9 px / 15.0 lines | 0.5 / 0.0 | 8.4 / 13.4 |
+| wind: speed across, median (sd) | 47 (4.6) | 40 (0.0) | 48 (4.5) |
+| wind: steps a loop | 0.98 | 0.95 | 0.87 |
+
+The heaviest scene measured (east of the ships, the window scrolling every field, 23 alive, two requests a loop) steps 0.66 a loop
+(0.19 with the five units alone).
+
+### 66.5 The fidelity check
+
+`min/h/pfid.mjs` (step 5 of `min/grind/gate.sh`; `PFID=0` leaves it out): the port in real time, the recording's keys, the sprite
+bank's particles and the player at each `process_keys` of loops 0-400 (the thrust at the start) and 4800-5100 (the surface wind
+west of the ships); particles followed from loop to loop (`min/h/pfidlib.mjs`: life down by the steps, place by the velocity);
+sixteen statistics against the BBC original's (`min/h/pfid-ref.json`, from `min/h/pfid-bbc.mjs`: the enhanced build on beebjit,
+the stimulus's thrust at 0-400 and its surface wind east of the ships at 430-730), each within a stated tolerance (lifetime x0.75-1.33,
+life's spread x0.5-2, steps a loop >= 0.9 and 0.85, spawn spreads x0.5-2 and x0.6-1.6, the wind's speed x0.8-1.25 ...), and no
+request dropped.  The two recordings are different games, so it compares distributions.  On the installed build: **FAIL 9**; on
+`a8`: **PASS**.
+
+### 66.6 The gate (`a8`)
+
+| check | result |
+|---|---|
+| timing-neutral whole recording (`tn-a8`) against `clip/tn-c12/tn.trace` | **IDENTICAL at all 115,570 loops**; against `clip/otrace-p1b.bin` and `eq/otrace-eq.bin` identical; `game_time` identical at every loop to `pm/tn-f5/gt.bin` (the installed build's) |
+| real-time whole recording (`fullx.sh a8 snd_rx+7`) | 16,308 pictures, **0 wrong**, 0 gap bytes; every locked field **`pal 29/712 exit 158/8`**; slot lengths exactly the installed set (long 6,815-6,823, 1,171, 1,273, 1,235, 316 / 444); `lockr` 168 360; interrupts-off span at most 10,954 (installed 10,906; section 63 10,968: `kp_forget` in `sp_field` has more particles to look at); 331,645 fields, 2.87 a loop (installed 331,285); one displayed picture flagged (loop 27,553: window line 108, which has 8 background pixels, the least the check judges, and a moving object's image over four of them since the field shown: rerun with the frame kept, `pt/dbg27553/`; not a particle) |
+| ... particles over the whole recording | steps 545,823 (installed 243,555); requests dropped at a full ring 13 (46); loops with no pass of their own 2.0% (3.7%); alive at the picture checks 62,786 (28,739) |
+| calibration (`gate.sh a8 z1`) | `pcal` every unit way 506, slots 1,171 / 1,273 / 1,235, long 6,821; `pslot_t` 1,040 slots, 0 not of their length; `pstep_t` 2,000, 0 wrong; `pmake_t` 0 wrong (the new making's model); `tcheck` 904 instructions, 0 wrong; `kbtest` 80 PASS; `kftest` 0 differences (B now checks the new build alone: 66.3); `ebtest` 20,000, 0 wrong; `lwtest` 842, 0 wrong |
+| forced flash, water, earthquake (`fxt2.sh a8 "A B C"`) | A 1,107 pictures / 3,669 displayed / 808 sequences, B 327 / 852 / 108, C 412 / 1,525 / 216: **0 wrong**; every locked field 158/8 |
+| strict gate | **PASS** |
+| playfield | `sim` four ways; `simx` three, 0 wrong; `sqcheck` 65,536, 0 wrong; `memcheck` only the known accesses; `pftb` nine 20,000-field runs: 0 ring errors, 0 wrong pictures, every field 158/8 |
+| edge test 305-307 | 0 border-lit, 0 display-mismatched fields, G and g 0 |
+| the bed (`pta8`, 12 runs, the particle run among them) | **N1 0, BG 0, lit 0 in every run** |
+| `world/worldtb.mjs` 20,000 fields | exit 0 |
+| save/restore proof (`proof-a8`) | the file's checks equal; restore against save-and-continue identical, `game_time` included; against the run never saved as section 65's |
+| uiflow (both machines), firstloop, the title | **PASS** both; firstloop EQUAL; the title's wait 400 fields |
+| `min/grind/gate.sh` (`ROOT=tree-a8`, with step 5) | **GATE PASS** (3,000 loops identical, 56 pictures 0 wrong, 3.24 fields a loop; **pfid: PASS**) |
+| oracle images | as `min/grind/oracle.md5` |
+
+### 66.7 Not done
+
+- **Double-height particles** (type bit 6: half the wind's, the flask's, splashes', stars', some explosion and engine particles)
+  are drawn one pixel high.  A second pixel needs about 50 cycles in the step (the longest way, pad 8): every unit to about 556, so
+  slots 6 and 8 one unit each, the long slot ten: 14 units a still field, 3 a stepped one; and a fourth kept byte (`kp_c`'s bytes 3-7
+  are the bank's variables) and `kp_forget` taught the second cell.
+- The units in a stepped field's leftover (66.3).
+- The clip is the Electron's window (7 x 4 squares, the standard game's height): the enhanced game keeps particles over 8 x 8.
+
+### 66.8 Installed
+
+`pt/install.sh a8` (under `build/min/stage/INSTALL.lock`): it refuses unless the installed images are section 65's (`pt/base.md5`) and
+the sources it replaces are `tree-c0`'s; before-copies in `pt/install-before/` (the sources, `sp/SP.bin`, `build/sp`, `build/min/e`,
+both docs) and `sp/SP-before-pt.bin`.  Its rebuild check first failed: `sp/place.py` had written the timed code's start (`KP_TB =
+&B6FF`) into the candidate tree's `sp/sp.6502` and the working tree had not been given it; with that line installed the installed
+sources rebuild every image byte for byte (`pt/rebuild.sh`).  Files: `sp/sp.6502`, `sp/part.6502`, `sp/mkvars.py`, `sp/costs.6502`,
+`sp/tcheck.py`, `sp/kftest.py`, `min/part.6502`, `min/h/plib.mjs`, `min/h/pcases.mjs`, `min/h/pmake_t.mjs`, `min/grind/gate.sh`,
+`pf/ipc.6502` (a comment), and new `min/h/pfid.mjs`, `min/h/pfidlib.mjs`, `min/h/pfid-bbc.mjs`, `min/h/pfid-ref.json`.  Images:
+`SP.bin` 47ad2b43d524367bf73e1ac8f42566b8, `GAME.rom` 56b551ffe2113f7a36a824c777f98f1b, `LOWIMG` 5f653a7d0734480b12451bb6786fdb7b,
+`SPLOW.bin` cc207dc45ec183042a46db276fa765e6, `exile-min.ssd` 9af147afc137567a6dfc5975fe4b9d46 (`pt/installed.md5`); the playfield
+bank, `AUX`, `SUPER`, `AUXUI`, `LOADER` and `SPLOW2` unchanged.  Videos: `pt/media/thrust-before.mp4`, `thrust-after.mp4`,
+`wind-before.mp4`, `wind-after.mp4` (the BBC original left, the port right).
+
+## 67. The published window as the logic's visibility view (2026-12-07)
+
+The user's plan: publish the window from the engine every field; at the start of each game loop capture it, apply a margin, and
+use that as the position the game's logic uses.  The refinements agreed: **A** (equivalence: with the window on its target, the
+published position plus margin is exactly Exile's own view, so the timing-neutral run stays identical to the reference), **B**
+(visibility only: the scroll state and the refocus stay the game's), **C** (a restore, a start or a jump forces the window onto its
+target), **D** (the margin from measured lag, loop length plus drawing latency, per axis; the window read whole through a sequence
+counter).  Work area `build/min/stage/win/` (`tree-w2` the working sources on section 66's install (rebased from `tree-w`, on section 65's, by `win.patch`), `tree-c1` that
+install rebuilt byte for byte; `tree-m5` the measuring build (`VWM=1`: V is E, everything else built), `tree-d4` the candidate (margins 5
+columns, 20 lines); `RESUME.md`; scripts copied from `pm/` with their paths).  Nothing committed, nothing installed.
+
+### 67.1 Inventory: every place the logic reads its view or a visibility
+
+| # | where | what it decides | uses | why |
+|---|---|---|---|---|
+| V1 | `sp_po` -> `plot_sprite` (sprite bank), `e_view`'s views `P_V*` | the logic outputs of a plot: skip flags (new and old image off), `this_sprite_width`, `plotter_x`, the teleport shrink; and the act (show, hide, ensure) | **V** (and V's old view: V less the scroll's velocity, the original's sums) | it is the visibility test itself: is the image on the picture |
+| V2 | `plot_object`'s off-screen reject `p_rj_*` (game bank) and `sp_eb` | the same outputs without the plotter, for objects certainly off | **V** | a shortcut of V1: must agree with it |
+| V3 | the skip of unchanged objects (`p_es_*`, keyed on `E_GEN`) | replays a plot's outputs | `E_GEN` now also counts V's changes | a cache of V1 |
+| V4 | the on-screen flag, `object_stack_flags` bit 0 (set from the skip flags after each plot) | read by the next plot (the old image's presence) and by `reserve_objects`, which takes the slot of an **off-screen** object when none is free (with `L355B`'s distance) | **V**, through V1 | "is it on the picture" decides whether an object may vanish to make room: the window's question |
+| V5 | `pq_push`'s cull (`min/part.6502`): the particles' requests within a square of the view | which requests are made | **V** | visibility; no game state changes (`pq_push` keeps everything), so free |
+| G1 | the scroll decision (`do_someting_in_one_direction_scrolls`, `L158E`), `refocus_on_player`, the pan (`scroll_offset_*`), `can_we_scroll_screen` | where the camera goes | **E** | B: the camera's own state; following the lagging window would feed back into the requests it is lagging |
+| G2 | `gfx_sync`'s target | what the engine chases | **E** | B |
+| G3 | `redraw_screen`'s entering squares and their handlers (`determine_background`, `call_object_handlers_when_redrawing_screen`): doors, switches, nests, turrets, transporters pulled in from the background and tertiary stores ("spawned off-screen") | what exists | **E** | B: driven by the camera's motion, not a visibility test.  E's leading edge is ahead of the window (the window chases E), so what enters E is off the displayed window a fortiori |
+| G4 | `is_object_offscreen` (through `screen_offset_*`, set at `elk_soff_done`): promotion from the secondary stack (radius 4), demotion of primary objects (radius 1, 4 or 12 squares by gravity flags), and the background object's "off-screen" mark in `background_objects_data` | which objects are simulated | **E** | simulation membership, not the picture; its radii (one square and more) exceed the window's usual lag; using the window would make the simulated set depend on display timing |
+| G5 | `get_object_distance_from_screen_centre` (`L355B`): sound distance in `play_sound`, the maggot's noise, `reserve_objects`' choice among off-screen objects | loudness, channel choice; which off-screen object goes | **E** | audibility and distance, in whole squares on a scale of 16: the camera's |
+| G6 | `elk_soff_done`'s water level for `redraw_screen` (Y) | the redraw's water | **E** | part of G3 |
+| N1 | `object_onscreen` (&17) in `move_npc`, the player's crawling, `teleport_object_near_player` | (the disassembly's name is wrong) a wall-bounce flag: `LSR` at the start of `do_object_wall_collisions`, &FF when a wall reverses the velocity | none | not a view |
+| N2 | `force_object_offscreen` (the hover ball's timer, the imp into the flowerpot) and its teleport noise | a forced demotion | none | an action, not a test |
+| N3 | `handle_background_invisible_switch`'s "is it offscreen" (`background_objects_type` bit 7) | whether the switch's object is in the stack | none | membership flag |
+| N4 | the original's particle plotting and evolution, `set_screen_start_address`, the plotter's screen place (`IF MIN=0`) | -- | -- | not in the Electron build |
+
+AI: no handler tests the view; the AI's "on-screen" tests are N1 (a misnamed flag) and G4/G5.
+
+### 67.2 The design as built (`tree-w2`)
+
+**Publication (the engine side).**  `pf_fl` (the playfield bank, from the stub after every window, I set) also returns Z clear when the
+window moved for the field just shown: `pf_last` (its slot's move) OR `pf_tv` (the last tail's own vertical step: the tail runs after
+`pf_fl`, so it is still the last one's).  The stub then calls `lw_pp` (`min/wpub.6502`, main memory, the cold area): `pf_x`, `pf_y` (the
+playfield paged) to `WP_X`, `WP_Y` (&2F30-&2F33) and `INC WP_SEQ` (&2F34).  `pf_start` publishes the first window after `pf_link`
+(`lw_plk`).  The writer is the interrupt and the reader the foreground, so a write is whole between two of the reader's instructions;
+the count lets the reader see that it was interrupted between its own reads (it reads the count, the four bytes, the count again, and
+again if it moved).  The playfield bank's room for `pf_fl`'s six bytes: four of the water's variables (`pw_fx`, `pw_ra`, `pw_ti`,
+`pw_tq`; absolute, unindexed) moved into the bank's first gap; no timed instruction moved.
+
+**The visibility view V** (zero page &57-&5A, `VW_XL`, `VW_X`, `VW_YL`, `VW_Y`, as `screen_start_square_*`: the plotter's old scratch,
+unused since section 17 and left out of every trace comparison).  `vw_make` (`min/gfx.6502`), called by `elk_soff_done` at every refocus
+(after its `E_GEN` count): the published window W, read whole, in the game's units (x = column / 8, x low = column x 32; y = line / 32,
+y low = line x 8); per axis d = E - W; **V = E exactly when |d| <= m (the margin), else V = W + m toward E**; V is 7 x 4 squares always.
+A changed V counts `E_GEN` (the plotter's views and the skip of unchanged objects are worked out again).  Nothing is done when the window
+has not been published since the last time, the game's view has not moved (`vm_ec`, counted with `E_GEN` in `elk_soff_done`) and V is
+not forced.
+
+**Forced (C).**  `VW_F` (game bank) bit 7: V is E, until both axes are within the margin.  Set by `gs_jump` (a jump, the start, every
+restore: `min_start`'s first `gfx_sync` jumps), `gs_far` (the loop of a far target, before the jump) and `narrow_clear_screen` (the view
+re-centred, `L158E`).  So the restored game's logic sees exactly E until the window, started at the target's square, has sought to
+within the margin -- as the never-saved game's does when its window is within the margin.
+
+**Consumers.**  The reject (`p_rj_*`) reads `VW_Y`, `VW_X` (zero page, as before); `pq_push` reads them; `e_view` reads V.  Nothing else.
+
+**Room.**  Game bank: `vw_make` (about 200 bytes) by moving nine rarely-run groups to the cold area (`min/cold.txt`: the birds and the
+mushroom ball, `find_target*`, `get_object_centre*`, `get_sprite_from_velocity`, `process_collision_velocities`, `give_minimum_energy`,
+`compare_this_object_x_y_tx_ty`, `zero_velocities`: none entered in the 8k profile but `zero_velocities` .. `get_object_centre`, 0.01-0.11
+times a loop), which room comes from the original's particle plotting and evolution (`plot_pixel` .. `add_particle_to_stack`,
+`particles_update`'s body: never called in the Electron build) put under `IF MIN=0`.  Sprite bank: `e_view` reads V (no bytes).
+Drivers: the bed's and the edge test's call `vw_make` after `gfx_sync`; `sp/ebtest.py` sets V.
+
+**Build options** (`min/build.sh`): `VWMX`, `VWMY` (the margins, columns and lines), `VWM=1` (measure only: V is E), `VWDBG=1` (d and the
+status at &2F36-&2F3A, for `VWLOG`).
+
+**A latent fault found and fixed.**  `po_init` (`sp_init`: a jump, a start, a restore) marked the plotter's views stale by `ev_g =
+E_GEN EOR 1`, so a count moved by exactly one before the next plot left them as they were.  `vw_make`'s count after a jump made that
+happen in the bed (its `still` run: every frame wrong); in the game the stale views were the right ones (they were made after the view's
+last change, in the far target's loop), so nothing showed.  Now `EOR #&80`.
+
+**The margin (D), measured** (`tools/vwtravel.py` on the real-time log of `tree-m1`, the whole recording): the fields from a loop's
+capture (its refocus) to the drawing of what it plots -- the rest of the loop and the drawing's latency (the event log's median, 2
+fields: section 65) -- p10 3, p50 **5**, p90 6, p99 8.  In those fields the window travels toward E, when E is a column or more away,
+p50 2, p90 4, p99 6 columns (it stops at E); when E is two lines or more away, p50 16, p90 **20**, p99 34 lines (beyond 8 lines behind
+the tail adds its own step: four lines a field).  So the margin is the window's reach in the median 5 fields: **5 columns, 20 lines**
+(`VWMX=5`, `VWMY=20`).
+
+### 67.3 Equivalence (A): the timing-neutral run
+
+**The premise does not hold.**  A assumed that in the timing-neutral run the window always reaches its target.  It does not: that run
+gives the playfield one field at `gfx_sync`'s stall and a random few more (2.90-3.02 fields a loop, as real time's 2.87-2.90), and the
+window moves a column or two lines (four, beyond 8 lines) a field, so while the game scrolls fast it falls behind just as in real time --
+further, in fact.  Measured with the build that computes V but uses E (`tree-m1`, `VWLOG`, d = E - W at every refocus, the whole
+recording; on section 65's base, before the rebase: the game is the same):
+
+| | across, columns: p90 / p99 / p99.9 / most | down, lines: p90 / p99 / p99.9 / most | loops beyond 5 columns or 20 lines |
+|---|---|---|---|
+| timing-neutral | 2 / 10 / 21 / 33 | 8 / 78 / 204 / 262 | 8,712 |
+| real time | 2 / 5 / 12 / 20 | 0 / 22 / 38 / 66 | 2,661 |
+
+So any margin that ever lets V differ from E in real time also lets it differ in the timing-neutral run, in more loops.  A margin that
+kept the timing-neutral run identical (33 columns, 262 lines) would never act in real time: a build that changes nothing.
+
+**What A does hold.**  With V forced to E (`VWM=1`, `tree-m5`: the window published, read, converted and compared every loop, the
+reject, the cull and the plotter reading V, the code moved to the cold area, the drivers changed), the timing-neutral trace is
+**identical to `clip/tn-c12/tn.trace` at all 115,570 loops**, `game_time` identical at every loop (to `pm/tn-f5/gt.bin`), and identical
+to the oracle variant `eq/otrace-eq.bin`; and its real-time trace is identical to the timing-neutral one.  So the machinery changes
+nothing but V; and V is E, by construction, in every loop in which |d| is within the margin on both axes (`vw_make`'s branch: the copy).
+
+**With the margin (5 columns, 20 lines, `tree-d4`)**: the timing-neutral trace differs from the reference in 83,052 of 115,570 loops.
+- V differs from E in 10,365 loops (from loop 120); the first output that differs is at **loop 1,236** (an object's on-screen flag,
+  `object_stack_flags` + 13), then skip flags (&6E) and widths (&4B) here and there; the player's own on-screen flag from loop 4,083.
+- The game itself (the random numbers &D9-&DC) parts at **loop 33,374**; positions at 33,543; the camera (`screen_start_square_x`)
+  at 33,572 -- only after the game had parted: the scroll decision is unchanged until then (B holds).  `game_time` from 33,378.
+- After that it is another game; it never comes back.
+
+### 67.4 Real time against timing-neutral, and the regression consequence
+
+Since section 53 the real-time trace has been the timing-neutral one.  **With V it is not**: real time (`fullx`, `tree-d4`) differs from
+the timing-neutral run of the same build in 83,023 loops from loop 1,236, and from the reference in 68,861 loops from loop 2,396 (flags;
+the random numbers from 45,566).  V differs from E in 2,687 loops of real time.  The window's lag, so V, so the logic, depend on display
+timing again: on how long each loop takes.
+
+For gating this means:
+- the timing-neutral trace can no longer be compared with the reference or the oracle variant; it becomes **this build's own**
+  reference (`win/tn-d4/tn.trace`), against which later changes are compared, timing-neutral to timing-neutral -- valid only while those
+  changes do not move the window's timing in that emulator (a change to the playfield's seek, the stall points, or anything that
+  changes when fields fall would move it);
+- the equivalence with the original is shown only by the `VWM=1` build (67.3): a gate would build it alongside and compare it with
+  `clip/tn-c12/tn.trace` and the oracle variant, as today;
+- real time no longer equals timing-neutral, so a real-time run is checked only by its pictures, its slots and spans, not its trace;
+- the save/restore proof against the run never saved (67.7) can part wherever the restarted window lags differently.
+
+### 67.5 Performance
+
+| [M] | installed (section 66, `tree-c1`) | `VWM=1` (`tree-m5`: same game) | **`tree-d4` (5 / 20)** |
+|---|---|---|---|
+| 8k profile: fields (a loop) | 24,801 (3.100) | 25,088 (3.136, **+1.16%**) | 25,070 (3.134) |
+| ... foreground + tail drawing a loop | 29,517 + 6,880 | 29,818 + 6,930 | 29,794 + 6,927 |
+| whole recording, real time: fields (a loop) | 331,645 (2.87; section 66) | 335,256 (2.90, **+1.09%**) | 348,667 (3.02: another game from loop 45,566) |
+| timing-neutral `free_cycles` | 3,139,766,163 | 3,162,211,397 (+194 a loop) | (another game) |
+| interrupts-off span, most (whole recording) | 10,954 | 11,168 | 11,318 (12,416 to display end) |
+
+By label (8k, `tree-d4`): `vw_make` about 200 cycles a loop (its full path runs in most loops: the window moves in most of them; five
+main-memory reads), `pf_fl` +26, the stub's test and `lw_pp` (main memory, 1 MHz), and the nine groups now in the cold area.  The views
+cache (`e_view`) is recomputed when `E_GEN` moves: V's changes add to the game's own counts in 2,687 loops of real time (V not E) plus
+the loops V returns to E; `e_view` is about 50 cycles a time.  Tail drawing +47-50 cycles a loop (the slower foreground: more fields).
+
+### 67.6 What the player sees: the bed (50,000 fields a main seed, 12 runs; installed `pta8` against `wind4`)
+
+| run | wrong pta8 -> wind4 | S | SL | ST | throughput | N1/BG/lit |
+|---|---|---|---|---|---|---|
+| main | 18267 -> 18274 | 9215 -> 9333 | 2510 -> 2480 | 7164 -> 7097 | 0.707 -> 0.698 | 0/0/0 |
+| osc | 23706 -> 23436 | 8496 -> 8017 | 7353 -> 7281 | 9024 -> 9213 | 0.738 -> 0.730 | 0/0/0 |
+| hfast | 35529 -> 34609 | 6764 -> 6121 | 5956 -> 5988 | 24412 -> 24114 | 0.450 -> 0.447 | 0/0/0 |
+| vert | 39036 -> 31224 | 26684 -> 19734 | 1119 -> 1123 | 11768 -> 10662 | 0.677 -> 0.685 | 0/0/0 |
+| part | 15819 -> 15556 | 7167 -> 6904 | 2799 -> 2726 | 6382 -> 6451 | 0.685 -> 0.682 | 0/0/0 |
+| follow | 17547 -> 17722 | 7619 -> 7843 | 709 -> 659 | 9357 -> 9353 | 0.764 -> 0.758 | 0/0/0 |
+| load16 | 23466 -> 23404 | 5403 -> 5815 | 4650 -> 4475 | 14496 -> 14012 | 1.422 -> 1.405 | 0/0/0 |
+| load8 | 16620 -> 14786 | 3835 -> 3293 | 4616 -> 4095 | 8774 -> 7982 | 1.268 -> 1.256 | 0/0/0 |
+| still | 10125 -> 10133 | 0 -> 0 | 8 -> 8 | 10117 -> 10125 | 0.715 -> 0.714 | 0/0/0 |
+
+- **vert, the case the plan is for, improves most**: S 26,684 -> 19,734 a hundred thousand frames (-26%), wrong frames 39,036 ->
+  31,224 (-20%), and its throughput rises (0.677 -> 0.685): an object the lagging window still shows is drawn, where E had hidden it.
+- osc, hfast, part, load8: S down 3-14%.  **main, follow, load16: S up 1%, 3%, 8%**: there V, the window moved the margin toward E,
+  leaves out objects at E's far edge that the window reaches before their next plot (the window travels more than the median 5 fields'
+  reach in a slow loop), and objects at the window's trailing edge while it moves (V is 7 x 4 squares, the window's place at the end of
+  the period, not its whole sweep).
+- Throughput -0.1 to -1.2% in every run but vert (the code), N1, BG and lit 0 everywhere; still unchanged.
+
+### 67.7 Save and restore (C)
+
+`proof.sh d4 L 0` (section 55's proof, timing-neutral, to the end of the recording; the run never saved is `win/tn-d4`):
+
+| save at loop | the file | restore against save-and-continue | restore against the run never saved (&0F &10 &A4 &A5 and `game_time` left out) |
+|---|---|---|---|
+| 3,000 | the original's checks, the port's signature; block, zero page, the six bytes equal | **identical at all 112,569 loops, `game_time` included** | parts **935 loops** after the save (flags), then the game itself: 82,329 loops differ |
+| 20,000 | as above | **identical at all 95,569 loops, `game_time` included** | parts **305 loops** after (flags), then the game: 82,253 loops differ |
+| 60,000 | as above | **identical at all 55,569 loops, `game_time` included** | **151 loops** differ, from loop 1 (the player's and objects' on-screen flags, skip flags, a width); the game itself does not part |
+| 100,000 | as above | **identical at all 15,569 loops, `game_time` included** | **1 loop** differs (13,076 after: a skip flag) |
+
+So C does what it can: the forced view makes the restored game's first loops see E, as the never-saved game's do when its window is within
+the margin, and save-and-continue is still the restore exactly.  But **the restored game is no longer the game never saved**: after a
+restore the engines start afresh, the window is placed at the target's square and seeks, and from then on its lag -- so V, wherever the
+window is beyond the margin -- is the restarted window's, not the saved one's (section 55's "no file can carry the engines' state").
+Section 55's result (identical but the scratch and the clock, to the end, at all four points) does not survive this change.
+
+### 67.8 The gate (`tree-d4`, section 66's installed sources + this)
+
+| check | result |
+|---|---|
+| timing-neutral against `clip/tn-c12/tn.trace` | **differs** (67.3): 83,052 loops from 1,236.  The `VWM=1` build (`tree-m5`): **IDENTICAL at all 115,570 loops**, `game_time` identical, the oracle variant identical |
+| real time, the whole recording (`fullx.sh d4 snd_rx+7`) | 15,822 pictures, **0 wrong**, 0 gap bytes; 791 displayed, 0 lit; every locked field **158/8**; slot lengths as installed; 0 stores into low's or the cold area's code; interrupts-off span at most 11,318 (section 66: 10,954); display end entered as before (6976 / 7040 / 7104 units, the same 896/960 entries as section 66's run) |
+| `VWM=1` in real time (`fullx.sh m5`) | 16,299 pictures 0 wrong; its trace identical to the reference; span at most 11,168 |
+| calibration (`gate.sh d4 z1`) | `pcal` every unit way 506; `pslot_t` 1,040 slots 0 not of their length (one first run timed out under load; rerun clean); `pstep_t` 2,000 0 wrong; `pmake_t` 0 wrong; `tcheck` 904, 0 wrong; `kbtest` PASS; `kftest` 0 differences; `ebtest` 20,000 0 wrong (V set to E); `lwtest` 842 0 wrong |
+| strict gate | **PASS** |
+| playfield (`pf/PF.bin` changed: `pf_fl`'s test; four variables moved) | `sim` four ways; `simx` three 0 wrong; `sqcheck` 65,536 0 wrong; `memcheck` only the known accesses; `pftb` nine 20,000-field runs: 0 ring errors, 0 wrong pictures, every field 158/8 |
+| edge test 305-307 | 0 border-lit, 0 display-mismatched fields, G and g 0 |
+| forced flash, water, earthquake (`fxt2.sh d4 "A B C"`) | A 1,102 pictures / 3,653 displayed / 806 sequences, B 420 / 873 / 108, C 381 / 1,399 / 217: **0 wrong** |
+| `world/worldtb.mjs` 20,000 fields | 19,700 standard, exit 0 |
+| uiflow (both machines), firstloop, the title | PASS, PASS; EQUAL; 400 fields |
+| particle fidelity (`min/h/pfid.mjs`) | PASS (thrust 166 followed, wind 57) |
+| **`min/grind/gate.sh`** (as changed, 67.10; `ROOT=tree-d6`, the installed sources' build) | **GATE PASS**: oracle binaries unchanged, the oracle trace's md5 right; step 4, the `VWM=1` build: 3,000 loops identical throughout, 56 pictures 0 wrong; step 4b, the build itself: 56 pictures 0 wrong (its state parts from the reference at loop 2,396, as the whole recording's); `pfid` PASS.  (Unchanged, its step 3 fails on this build by design: the real-time game parts from the reference.  A first run of the changed gate on a tree whose `sp/SP.bin`, `pf/PF.bin` were still section 66's -- `min/build.sh` takes those, not `build/sp`, `build/pf` -- failed `pfid` (no wind particles: the old playfield never publishes the window) and parted at loop 1,306: an artefact of that tree; the installed port's images are the new ones) |
+| oracle images | as `min/grind/oracle.md5` |
+| the bed | 67.6: N1, BG, lit 0 in every run |
+
+### 67.9 For the user
+
+1. **A cannot hold as stated.**  The timing-neutral run's window does not always reach its target: it lags as much as real time's, and
+   more (down to 262 lines).  With any margin that ever acts in real time, the timing-neutral trace differs from the reference
+   (83,052 loops, from loop 1,236; the game itself from loop 33,374).  What holds: V is E, exactly, whenever the window is within the
+   margin; and the build with V forced to E (`VWM=1`) is identical to the reference, clock and oracle variant included, so the
+   machinery changes nothing else.
+2. **Real time is no longer the timing-neutral game** (it was since section 53), nor is a restored game the game never saved (it was
+   since section 55): the logic depends on display timing again, by design.  The gating consequences are in 67.4: the timing-neutral
+   reference becomes the build's own, the oracle equivalence is checked on the `VWM=1` build, `min/grind/gate.sh`'s step 3 fails as it
+   stands and would have to run on that build.
+3. **What it buys**: in the bed, vert's sprite errors down 26% (wrong frames -20%), osc, hfast, part, load8 down 3-14%; main, follow,
+   load16 up 1-8%.  In the recording V differs from E in 2.3% of real-time loops.
+4. **What it costs**: 1.1-1.2% more fields a loop (8k profile and whole recording, the same game), about 200 cycles a loop in
+   `vw_make`; interrupts-off span +214..+364 cycles (still 1,098 in hand); 200 bytes of game bank, room made by moving nine rarely-run
+   groups to the cold area and removing the original's dead particle code from it.
+5. **Found on the way, worth having either way**: `po_init`'s `EOR #1` (67.2): harmless in today's game, a trap for any change that counts
+   `E_GEN` once more after a jump; one byte, no cycle.
+
+**The decision** (the user, 2026-12-07): install it as built (`tree-d4`, 5 columns / 20 lines) with the gating changes it needs,
+accepting about 1.1% of speed, the real-time game no longer the timing-neutral one, and a restored game no longer the game never saved.
+
+### 67.10 The gating changes (installed with it)
+
+1. **The timing-neutral reference is the installed build's own trace**: `build/min/stage/win/ref/tn.trace` (md5
+   `e8e67879d6fe3601f82c6ae8f46b41bf`), its clock `ref/gt.bin` (`3a5d396c998d0df2e7f6ba3beed00b31`), its symbols `ref/symbols.txt`
+   (`win/tn.sh` on `tree-d4`, TN "1 30", 115,570 loops).  A later change's timing-neutral run is compared with it (`min/h/tracecmp.mjs`,
+   `GTA`/`GTB` for the clock).  It holds only for changes that leave the window's timing in that emulator alone; a change that moves when
+   fields fall, or how the playfield seeks, moves the window and so, wherever it lags beyond the margin, the game: such a change is
+   judged on its `VWM=1` build (2) and its pictures, and the reference made again.
+2. **The equivalence with the original** is checked on the `VWM=1` build (`VWM=1 sh min/build.sh`: the visibility view forced to E,
+   everything else as built): its timing-neutral trace must be identical to `clip/tn-c12/tn.trace` (and so to the oracle variants
+   `clip/otrace-p1b.bin`, `eq/otrace-eq.bin`, section 63's options) at every loop, `game_time` identical to `pm/tn-f5/gt.bin`.
+3. **`min/grind/gate.sh`**: step 1 builds the `VWM=1` build too (`build/min/ev` in its private tree); step 4 (3,000 loops against
+   `GATETRACE`, default `clip/tn-c12/tn.trace`: state every loop, pictures) runs on it; a new step 4b runs the build itself 3,000 loops
+   in real time and requires its pictures right (0 wrong; its state is reported against the same trace, not judged); step 5 (`pfid`)
+   on the build itself, as before.
+4. **The save/restore proof** (`pan/proof.sh`, `win/proof.sh`): the test is now **restore = save-and-continue** (trace and `game_time`,
+   to the end of the recording).  Against the run never saved, differences are expected wherever the restarted window lags differently
+   beyond the margin: on the recording, saves at 3,000 / 20,000 / 60,000 / 100,000 part 935 / 305 loops later (then the game) / 151
+   loops of flags / 1 loop (67.7).
+5. **Real time** is checked by its pictures, slots, spans and display ends; its trace is no longer the timing-neutral one's (it parts
+   at loop 1,236 on the recording).
+6. Notes for later agents: `docs/engine-api.md` (the header, 2.14's "Later agents", 4.0, 5.7) and this section.
+
+### 67.11 Installed
+
+`win/install.sh d6` (under `build/min/stage/INSTALL.lock`; it refuses unless the installed images are section 66's, `win/base66.md5`,
+and the sources it replaces are `tree-c1`'s; before-copies in `win/install-before/`).  `tree-d6` is `tree-w2` (section 66's sources +
+this section, the `po_init` fix included, `min/build.sh`'s defaults `VWMX` 5, `VWMY` 20) built with no options: byte for byte
+`tree-d4`'s images, on which everything above was measured.  The installed sources rebuilt afresh give the images byte for byte.  Files
+changed: `min/grind/gate.sh`, `min/build.sh`, `min/cold.txt`, `min/exile.6502`, `min/gfx.6502`, `min/layout.6502`, `min/low.6502`,
+`min/low2.6502`, `min/mkbanks.py`, `min/part.6502`, `min/edgetest/driver.6502`, `min/edgetest/mkdrv.py`, `pf/eqw.6502`, `pf/ipc.6502`,
+`pf/pf.6502`, `pf/water.6502`, `sp/ebtest.py`, `sp/po.6502`, `sp/sp.6502`, `world/bed/driver.6502`, `world/bed/mkbed.py`; new
+`min/wpub.6502`.  elkgame unchanged.  After the install, `min/grind/gate.sh` on the installed port (`win/ggate-inst.out`): oracle binaries
+unchanged, the oracle trace's md5 right, step 4 (the `VWM=1` build) 3,000 loops identical throughout, step 4b 56 pictures 0 wrong,
+`pfid` PASS: **GATE PASS** (3.27 fields a loop).
+
+**The web page** (`port/web/build.sh SKIP_WASM=1`: `site/build` from the installed images, the sample log's checkpoints made again by
+playing it on the page's emulator; `site/main.js`, `index.html`, `style.css` untouched): the sample (the Electron stimulus, segments
+s01-s06, 2,579 loops) still **replays exactly** on this build -- every segment's end state as recorded (`tests/probe-stim.mjs`), the page's
+trace byte for byte `elkrun.mjs`'s at every one of 2,574 loops, and that trace identical in the game's state to section 66's build's (the
+window never lags beyond the margin in a way that changes an output there) -- so its description stands.  `tests/web.mjs`: **15 passed,
+0 failed** (boot, keys, speed 50.04 fields a second, the sample's 25 checkpoints, loop 2,500 against `elkrun.mjs` (its reference made
+again on this build: README's recipe), takeover, save).
+
+| file | md5 |
+|---|---|
+| `sp/SP.bin` | 50ad8cb6268cdca762628bad98382356 |
+| `build/sp/SP.bin` | 50ad8cb6268cdca762628bad98382356 |
+| `build/min/e/SP.bin` | 50ad8cb6268cdca762628bad98382356 |
+| `pf/PF.bin` | 2dc4bc0fc72f2f9bad1e5b09b6128dc6 |
+| `build/pf/PF.bin` | 2dc4bc0fc72f2f9bad1e5b09b6128dc6 |
+| `build/min/e/PF.bin` | ae22bfd3cb9590127658e134c3de8104 |
+| `build/min/e/GAME.rom` | c47d1ada6e0d2ac1057880d309141a68 |
+| `build/min/e/LOWIMG` | 234262f01959099243518aee0b198817 |
+| `build/min/e/LOADER.bin` | ec41304ecffdacb4bcbed2c3a244c2e6 |
+| `build/min/e/AUX.bin` | 43ff1d1e4896a2d34a06883147e4248e |
+| `build/min/e/SUPER.bin` | 45c99f8b5f2ca8488bdee8c097d365df |
+| `build/min/e/AUXUI.bin` | 64556cd72f44e62bc75e330e9dff4c0b |
+| `build/min/e/exile-min.ssd` | 328839993d51d736de7e7754caaed1ea |
+| `build/sp/SPLOW.bin` | bca70a768c10cc8408ae547a95352d4b |
+| `build/sp/SPLOW2.bin` | 2042a54a7d0dbfb54c90fba021aeee7d |
+

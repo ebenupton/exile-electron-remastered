@@ -1,0 +1,155 @@
+\ ipc.6502 -- the inter-bank area: the top of every bank (the playfield's, the sprites', a game's), the same bytes
+\ in each: one thunk for each routine that is called from another bank.  A thunk pages the callee's bank, calls the
+\ routine and pages the caller's again; a write to the paging register is followed by the newly paged bank's copy
+\ of the next instruction, which is why the bytes must be the same.  (The top, not the bottom: the playfield bank's
+\ first bytes are elkgame's own.)
+\
+\ The foreground's thunks (interrupts on).  Four bytes of main memory, which the game's side owns, tell them the
+\ banks: TH_HOME the game's bank, TH_PFB the playfield's, TH_SPB the sprites', and TH_CUR the bank the foreground
+\ has paged, written before every write of the paging register (an interrupt handler pages TH_CUR's bank when it
+\ is done; a switch interrupted between the two stores is redone by that, to the same bank).  A is lost; X, Y and
+\ the stack are the callee's and the caller's.
+\   TH_SPDRAW    plot_object's plot (sp/po.6502: the views, Exile's plot_sprite, every side effect): X = the slot; Y = 0 back: set the on-screen flag
+\   TH_PFTARGET  pf_target (pf/pf.6502): the window's target, the four bytes at TH_TG; Y = its epoch
+\   TH_RET       their common end: the game's bank again
+\ The interrupt's thunk (it keeps no note of the bank):
+\   IPC          the field's end, sp_field: A = the sprite bank's number (X, Y: the playfield's moves)
+\                STA &FE05 : JSR ss_f : LDA #playfield bank : STA &FE05 : RTS
+\                (the playfield's copy holds only what is run there: the first store and the RTS; the sprite bank's
+\                the rest, its LDA's operand written by sp_init)
+\ The interrupt's gates (section 32): one for each fixed-time slot the playfield hands to the sprite bank, eight bytes each,
+\ entered in the playfield bank (the engine's own JSR for the three slots above the window; the playfield's slot code
+\ below it) and left by the sprite bank's JMP ipc_back (IPC's last three instructions):
+\                LDA #sprite bank (pf_link writes it) : STA &FE05 : JMP the slot's code
+\                (the playfield's copy: the first two; the sprite bank's: the JMP).  Nothing is passed but X at GATE_MV
+\   GATE6, GATE8          the first and third slots above the window (ss_6, ss_8)
+\   GATE7, GATE7S         the second, between the writes on lines 9 and 19, which is also the strip build's time (the engine
+\                         does not call its build itself: elkgame's raster.s, PF): GATE7 in a field whose window has moved: the
+\                         playfield's copy calls the build first (JSR, three bytes more), then ss_7; GATE7S in one whose
+\                         window has not: the build was made in the slot below the window, and the whole slot is ss_7s's.
+\                         Which: the engine's JSR's low byte, written in the slot below the window (a step's job: GATE7;
+\                         GATE_LQ, the playfield's pf_lf: GATE7S)
+\   GATE_LQ, GATE_LF      the slot below the window when the playfield has not stepped: the strip's idle cells as they
+\                         were (ss_lq: the playfield's copy calls the strip build and writes slot 7's kind first, eight
+\                         bytes more), or worked out again after a column step (ss_lf: that much shorter; pf_lf does both)
+\   GATE_MV               ... when it has: X = the units of 12 cycles it has left (ss_mv)
+IPC         = &BFCF
+GATE6       = IPC - 67
+GATE7       = IPC - 59
+GATE7S      = IPC - 48
+GATE8       = IPC - 40
+GATE_LQ     = IPC - 32
+GATE_LF     = IPC - 16
+GATE_MV     = IPC - 8
+TH_SPDRAW   = &BFDB
+TH_PFTARGET = &BFEA
+TH_RET      = &BFF5
+\ (wa) The map lookup's thunk, in the playfield bank and the fourth (pf/aux.6502) at the same address, below the playfield's jobs'
+\ page: the tail's pf_sq jumps to it with X, Y = the square, interrupts off; it pages the fourth bank, calls its AUX_MAP, pages the
+\ playfield bank again and goes on to pf_plot (the playfield's own bytes from TH_MAP + TH_MAPN).  Its two immediates are the banks' numbers: the fourth's in the playfield's copy (TH_MAP+1), the
+\ playfield's in the fourth's (TH_MAP+10); whoever loads the banks writes them (min/loader.6502, the harnesses).
+TH_MAP      = &BF20
+AUX_MAP     = &8000
+TH_MAPN     = 14                \ (the bytes both banks run: the rest is the playfield's own, whatever the fourth bank holds there)
+MACRO TH_MAPX
+    LDA #&FF                    \ (the fourth bank's number)
+    STA &FE05
+    JSR AUX_MAP                 \ (run in the fourth bank: A = palette, Y = sprite, X = mirrors back)
+    PHA
+    LDA #&FF                    \ (the playfield bank's number)
+    STA &FE05
+    PLA                         \ (run in the playfield bank: pf_sq's end)
+    STX square_orientation
+    JMP pf_plot
+ENDMACRO
+TH_HOME = &0400                 \ (main memory: min/low.6502's first four bytes)
+TH_CUR  = &0401
+TH_PFB  = &0402
+TH_SPB  = &0403
+TH_TG   = &0407                 \ (pf_target's parameter: byte column low, high, line low, high)
+\ The particles' requests (sp/part.6502, min/part.6502): the one piece of main memory the sprite bank reads and
+\ writes besides the screen and the stack (the game writes it with its own bank paged; the sprite bank reads it
+\ in the interrupt).  Each byte has one writer.
+PQ_HEAD = &2F70                 \ the ring's head (the game's: where its next request goes), 16 a request
+PQ_TAIL = &2F71                 \ ... and tail (the sprite bank's: the next it will open)
+PQ_LOOP = &2F72                 \ the game's loops, counted (the game's)
+PQ_WSEL = &2F73                 \ which of the two waterlines is the current one (the game's: 0, 1)
+PQ_WL   = &2F74                 \ the waterline at the window, the game's units: low (two of them), high (two)
+WL_L    = &2F08                 \ (wa) the four ranges' water levels, low bytes (the game's water_level_low_by_x_range, kept here by the
+WL_SEQ  = &2F10                 \ (wa) odd while the game writes a pair (a high byte changed): the reader then keeps the last it read
+FL_W    = &2F11                 \ (fx) the game's flash for a window: 16 colour 8 white, 0 not (game: process_screen_background_flash; the
+                                \ stub takes it after a window, min/lowfx.6502, for the next: the playfield bank's pw_fx)
+QK_EQ   = &2F12                 \ (eq, plan section 61) the earthquake flag: bit 7 "shudder now" (the game, once a loop in its earthquake code; the playfield tail reads it: pf/pf.6502 pt_eq)
+                                \ (&2F13: the flash's copy, PF_PWFX, of a playfield bank without it (BG8=0): min/mkbanks.py)
+WL_H    = &2F0C                 \ game: min/exile.6502), and high bytes (water_level_by_x_range): the playfield's water split reads them
+PQ_DROP = &2F78                 \ requests not taken because the ring was full (two bytes: the game's count)
+E_GEN   = &2F7A                 \ (clip) the game's view's count: the game (min/exile.6502, elk_soff_done) counts a refocus that moves its view
+                                \ or follows one that did; the sprite bank's plot works the views out again when it changes (sp/po.6502 e_view).
+                                \ Both foreground: no sequence.  (&2F7C-&2F7F free: the published view SP_V* is gone)
+\ (win) the published window and the logic's visibility view (build/min/stage/win, the plan's section draft):
+WP_X    = &2F30                 \ (win) the window as last displayed: byte column (2 bytes), line (2 bytes): the playfield bank's pf_x, pf_y,
+WP_Y    = &2F32                 \ written by pf_fl after a field whose slot moved the window or whose last tail stepped it (and by pf_init);
+WP_SEQ  = &2F34                 \ counted after each write: the reader (the foreground: sp/po.6502 vw_make) reads it, the four bytes, and it
+                                \ again, and reads again if it moved (the writer is the interrupt: a write is whole between two of its reads)
+VW_D    = &2F36                 \ (win, VWDBG builds only) vw_make's d = E - W, across (2), down (2), and its status (&2F3A)
+VW_XL   = &57                   \ (win) the logic's visibility view V, in the game's zero page (the plotter's old scratch: unused since
+VW_X    = &58                   \ section 17 moved it into the sprite bank, and left out of every trace comparison): x low, x, y low, y,
+VW_YL   = &59                   \ as screen_start_square_*; written only by vw_make (sp/po.6502); read by the game's off-screen reject
+VW_Y    = &5A                   \ (min/exile.6502 plot_object), the particles' cull (min/part.6502) and the plotter's views (e_view)
+E_VL    = &2F7B                 \ (clip) the game's: the last refocus's velocities ORed (0: it did not scroll): elk_soff_done
+PQ_Q    = &2F80                 \ the ring: eight requests of sixteen bytes: kind, how many, x low,
+                                \ y low, x, y, angle, acceleration x, y, velocity x, y, the object's angle, its flags,
+                                \ width, height, and (pt) the kind's flags as the game's table has them (the jetpack's are rewritten)
+SP_DRAW_E = &8003               \ the sprite bank's entry for Exile's plotter (plot_sprite)
+PF_TARGET = &8BF7               \ pf_target (pf/pf.6502 asserts it)
+\ The keyboard (the sprite bank's slot 7, the smallest of the three above the window, reads the matrix once a
+\ game loop by low's lw_kbd: min/low.6502; sp/part.6502, ss_7)
+LW_KBD  = &040C
+\ (s44, s46: docs/irq-sprites-design.md) the sprites' drawing in interrupt context: main memory the stub (min/low2.6502),
+\ the sprite bank (sp/dx.6502) and the playfield's slot (pf/pf.6502 pf_slot) share
+\ (&2F00: free since plan section 59; it was LW_DQ, which nothing read after section 58: the sprite bank's W_w took its part)
+LW_PRE  = &2F02                 \ display ends that found the tail's drawing under way (the playfield bank's pf_hold), counted
+LW_XD   = &2F04                 \ (s46) the lines of the vertical step the next long slot makes (sp_field; low2's tail-less field: 0)
+LOW2_ORG = &29C6                \ the stub (min/low2.6502): its exit's immediates (the foreground's X, Y) and the drawing's epilogue
+LW_RXI  = LOW2_ORG + 1          \ (s48: lw_hold, which nothing called, gone: 22 bytes more for SPLOW; these addresses as they were)
+LW_RYI  = LOW2_ORG + 3
+LW_EP   = LOW2_ORG + 7
+SP_EXEC = &8006                 \ the sprite bank's tail drawing (sp_exec)
+SND_W1  = &04DC                 \ (st, plan section 58) the sound driver's fixed-time write, which the sprite bank's slots call (min/sndl.6502)
+SND_RX  = &04F8                 \ (st) ... and its tick, which sp_exec calls with interrupts on (min/sndl.6502)
+SPLOW2_ORG = &04AD              \ (s48) more of the sprite bank's rare code in main memory: after low's code, to COLD_ORG (&0518)
+SPLOW_ORG = &2800               \ (s47) the sprite bank's code in main memory (sp_init), to LOW2_ORG                 \ low's read of the matrix's fourteen columns, of fixed length (main memory: the keyboard paged hides every bank)
+KB_BUF  = &2F50                 \ ... into these fourteen bytes, column 0 first
+KB_REQ  = &2F6B                 \ not 0: the game wants the matrix read (set at the end of its process_keys; lw_kbd clears it; the game takes it back by LSR)
+KB_PREV = &2F20                 \ the fourteen columns as they were read before (the slot copies KB_BUF here before lw_kbd reads: sp/part.6502 kp_kbc, docs/minimal-port-plan.md sections 14 and 39)
+KB_SO   = &2F5E                 \ the slot's summary of the columns it read (sp/part.6502 kp_kbd, docs/minimal-port-plan.md section 24): high four
+                                \ bits the OR of the columns that hold no movement key (0-2, 5-10; 13 AND 6), low four the movement columns' (3, 4, 11, 12) AND 9
+KB_PK   = &2F5F                 \ ... the down bits of keys 37, 36, 35, 34, 33, 31, 21, 20 (bit 7 to 0; 36 and 35 are one key, P)
+KB_PKH  = &2F2E                 \ ... those of them held: KB_PK AND the KB_PK before (the game makes it KB_PK when it ages the columns itself)
+SP_P    = &2F60                 \ sp_init's parameters: SP_P+1, SP_P+2 = the window's first square
+P_EP    = &2F4A                 \ (unused since section 20: the game's plot_object forgets its unchanged objects itself)
+\ The foreground's thunks (a bank's source: its own IPC bytes at IPC, then `TH_FG`)
+\ (Section 34: the three banks' numbers are immediates, written into every bank's copy by the loader (min/loader.6502,
+\ ld_go) before the game is entered: a read of main memory from a bank is a 1 MHz access.  TH_HOME, TH_PFB, TH_SPB are
+\ still low's, for low's own code)
+MACRO TH_FG
+ASSERT P% = TH_SPDRAW
+    LDA #0                      \ (the sprite bank: the loader's)
+    STA TH_CUR
+    STA &FE05
+    JSR SP_DRAW_E
+    JMP TH_RET
+    EQUB 0                      \ (spare)
+ASSERT P% = TH_PFTARGET
+    LDA #0                      \ (the playfield's: the loader's)
+    STA TH_CUR
+    STA &FE05
+    JSR PF_TARGET
+ASSERT P% = TH_RET              \ (pf_target's thunk runs on into it)
+    LDA #0                      \ (the game's: the loader's)
+    STA TH_CUR
+    STA &FE05
+    RTS
+    EQUB 0, 0                   \ (spare)
+ASSERT P% = &C000
+ENDMACRO

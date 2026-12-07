@@ -16,11 +16,19 @@
 //   mem HEXADDR HEXLEN      main RAM now: "@m HEX"
 //   romm SLOT HEXADDR HEXLEN   sideways RAM now: "@m HEX"
 //   fields N                run N fields: "@ok"
+//   lockr                   the marker read before the lock read (&FE00, line 0): "@lr MINH MAXH FIELDS OFFLINE0 TMIN TMAX", since the
+//                           last; TMIN, TMAX: where in its line the field before's last &FE07 write (line 0's mode) fell
+//   leak [Y0 Y1]            the leak byte, &7E07, since the last: "@lk shown N stores M checked K": &FE07 writes in the fetches of
+//                           lines Y0-Y1 (default 29-157) made with it non-zero; non-zero stores to it on those lines; writes checked;
+//                           then (port section 50) for &FE07, &FE08 and &FE09 (RAM[&7E07], [&7E08], [&7E09]) over lines 29-158:
+//                           "| ... fe07 S/W fe08 S/W fe09 S/W; where: REG@{win,158}{L,M,R}xN" (L: h < 128, R: h >= 576)
 //   timing                  the raster positions of the window's palette line and exit writes over
 //                           the fields since the last "timing": "@t ..."
 //   screen FILE             the last field's picture as a PPM (1024 x 313, colours 0-7)
 //   regs                    "@r PC A X Y S P SLOT FIELDS"
 #include <cstdio>
+#include <cstring>
+#include <cstdlib>
 #include <iostream>
 #include <map>
 #include <sstream>
@@ -36,10 +44,38 @@ std::vector<uint8_t> slurp(const std::string &p) {
 std::string hexs(const uint8_t *p, size_t n) { static const char *H = "0123456789abcdef"; std::string s; for(size_t i = 0; i < n; i++) { s += H[p[i] >> 4]; s += H[p[i] & 15]; } return s; }
 }
 
+// (ui stage) a machine with a disc: Plus 3 hardware, the DFS in slot ELKFS, sideways RAM only in ELKRAM's slots
+std::unique_ptr<elk::Machine> make_fs_machine(const std::string &romdir, const std::string &media) {
+	Analyser::Static::Acorn::ElectronTarget target;
+	target.has_sideways_ram = true;
+	for(auto &t : Analyser::Static::GetTargets(media)) {
+		if(t->machine == Analyser::Machine::Electron) target.media = static_cast<Analyser::Static::Acorn::ElectronTarget *>(t.get())->media;
+		else if(t->machine == Analyser::Machine::BBCMicro && target.media.empty()) target.media.disks = static_cast<Analyser::Static::Acorn::BBCMicroTarget *>(t.get())->media.disks;
+	}
+	if(target.media.disks.empty()) throw std::runtime_error("no disc in " + media);
+	target.has_dfs = true; target.has_acorn_adfs = false; target.has_pres_adfs = false;
+	target.loading_command.clear(); target.should_shift_restart = false;
+	auto m = std::make_unique<elk::Machine>(target, [&](const ROM::Request &r) { return elk::fetch_roms(romdir, r, "elkx"); });
+	auto opts = m->get_options(); dynamic_cast<Electron::Machine::Options *>(opts.get())->quick_load = false; m->set_options(opts);
+	m->shift_restart_counter_ = 0;
+	const int fs = std::getenv("ELKFS") ? std::atoi(std::getenv("ELKFS")) : 7;
+	const std::string ram = std::getenv("ELKRAM") ? std::getenv("ELKRAM") : "0123456";
+	static uint8_t dfs[16384]; std::memcpy(dfs, m->roms_[0], 16384);
+	for(int sl = 0; sl < 16; sl++) {
+		if(sl >= 8 && sl < 12) continue;	// (keyboard, BASIC)
+		const bool isram = ram.find(char(sl < 10 ? '0' + sl : 'a' + sl - 10)) != std::string::npos;
+		std::memset(m->roms_[sl], 0xff, 16384);
+		m->rom_inserted_[sl] = isram; m->rom_write_masks_[sl] = isram;
+	}
+	std::memcpy(m->roms_[fs], dfs, 16384); m->rom_inserted_[fs] = true; m->rom_write_masks_[fs] = false;
+	return m;
+}
+
 int main(int argc, char **argv) {
 	std::string romdir = argc > 1 ? argv[1] : "roms";
 	std::unique_ptr<elk::Machine> mp;
-	try { mp = elk::make_machine(romdir, "", "elkx"); } catch(const std::exception &e) { std::printf("@err %s\n", e.what()); return 1; }
+	const char *ed = std::getenv("ELKDISC");
+	try { mp = ed ? make_fs_machine(romdir, ed) : elk::make_machine(romdir, "", "elkx"); } catch(const std::exception &e) { std::printf("@err %s\n", e.what()); return 1; }
 	auto &m = *mp;
 	Electron::VideoOutput::real_m5_phase = true;
 	m.video_.capture = new Electron::VideoOutput::Capture();
@@ -99,7 +135,20 @@ int main(int argc, char **argv) {
 	// PC range: the last 64, with the storing instruction's PC
 	int ww_lo = -1, ww_hi = -1, wwpc_lo = 0, wwpc_hi = 0xffff; bool ww_stop = false;
 	struct WW { uint16_t pc, a; uint8_t slot, v, old; int field; }; static WW wwl[64]; static unsigned wwn = 0;
+	// the leak byte (elkgame DESIGN.md 4.5): on a real ULA a write to &FE07 during a line's fetches shows RAM[&7E07]:
+	// every store to it is kept, a field at a time, and looked up at each such write of the window's lines (field_done);
+	// and non-zero stores while the window is displayed (the palette line to the exit) are counted
+	struct LK { int field; int pos; uint8_t v; uint16_t pc; }; static std::vector<LK> lk_ev; static uint8_t lk_start = 0; static long lk_shown = 0, lk_stores = 0, lk_checked = 0; static std::string lk_first;
+	static int lk_y0 = 29, lk_y1 = 157;
+	// (port section 50) the palette registers too: a write to &FE08 or &FE09 in a line's fetches shows RAM[&7E08] or RAM[&7E09] on a
+	// real ULA (elkgame ULA-NOTES 15.4: RAM[&7E00 + the register]).  For &FE07, &FE08 and &FE09: the writes in the fetches (h < 640) of
+	// lines 29-158 (the window's lines and its exit's), and how many of them were made with that byte non-zero; the first of each
+	struct LK2 { int field; int pos; uint8_t v; }; static std::vector<LK2> lk2_ev[3]; static uint8_t lk2_start[3] = {0, 0, 0};
+	static long lk2_chk[3] = {0, 0, 0}, lk2_shown[3] = {0, 0, 0}; static std::string lk2_first[3]; static std::map<std::string, long> lk2_where;
 	m.ram_write_hook = [&](uint16_t a, uint8_t v) {
+		if(a >= 0x7e07 && a <= 0x7e09) lk2_ev[a - 0x7e07].push_back({m.video_.fields_completed, m.video_.v_count_ * 1024 + m.video_.h_count_, v});
+		if(a == 0x7e07) { const int lv = m.video_.v_count_; lk_ev.push_back({m.video_.fields_completed, lv * 1024 + m.video_.h_count_, v, ring[(rn - 1) & 4095].pc});
+			if(v && lv >= lk_y0 && lv <= lk_y1) { if(!lk_stores++) { char b[96]; std::snprintf(b, sizeof b, " store %02x at %d/%d pc %04x field %d", v, lv, m.video_.h_count_, ring[(rn - 1) & 4095].pc, m.video_.fields_completed); lk_first += b; } } }
 		if(int(a) < ww_lo || int(a) >= ww_hi) return;
 		const TR &t = ring[(rn - 1) & 4095];
 		if(t.pc < wwpc_lo || t.pc > wwpc_hi) return;
@@ -108,21 +157,40 @@ int main(int argc, char **argv) {
 	};
 	// timing: per field, the palette line's &FE08 write and the exit's (&FE08 = &FF after it)
 	std::map<std::string, long> tim; int last_field = m.video_.fields_completed;
-	auto field_done = [&]() {
+	static int lr_min = 1 << 30, lr_max = -1; static long lr_n = 0, lr_off = 0; static int tm_h = -1, tm_min = 1 << 30, tm_max = -1;
+	auto field_done = [&](int oldfield) {
 		const auto *c = m.video_.completed; if(!c) return;
+		{ std::vector<LK> mine, rest; for(auto &e : lk_ev) (e.field == oldfield ? mine : rest).push_back(e);
+		  for(const auto &a : c->io) if(a.write && a.reg == 0x07 && a.v >= lk_y0 && a.v <= lk_y1 && a.h < 640) { const int pos = a.v * 1024 + a.h; uint8_t val = lk_start; uint16_t pc = 0; for(auto &e : mine) if(e.pos <= pos) { val = e.v; pc = e.pc; }
+			lk_checked++; if(val) { if(!lk_shown++) { char b[96]; std::snprintf(b, sizeof b, " shown %02x at %d/%d (stored by pc %04x) field %d", val, a.v, a.h, pc, oldfield); lk_first += b; } } }
+		  if(!mine.empty()) lk_start = mine.back().v; lk_ev = rest; }
+		for(int r = 0; r < 3; r++) { std::vector<LK2> mine, rest; for(auto &e : lk2_ev[r]) (e.field == oldfield ? mine : rest).push_back(e);
+		  for(const auto &a : c->io) if(a.write && a.reg == 7 + r && a.v >= 29 && a.v <= 158 && a.h < 640) { const int pos = a.v * 1024 + a.h; uint8_t val = lk2_start[r]; for(auto &e : mine) if(e.pos <= pos) val = e.v;
+			lk2_chk[r]++; if(val) { lk2_shown[r]++; char k[48]; std::snprintf(k, sizeof k, "%02x@%s%s", 7 + r, a.v == 158 ? "158" : "win", a.h < 128 ? "L" : a.h >= 576 ? "R" : "M"); lk2_where[k]++;
+			  if(lk2_first[r].empty()) { char b[96]; std::snprintf(b, sizeof b, " (first: %02x at %d/%d field %d)", val, a.v, a.h, oldfield); lk2_first[r] = b; } } }
+		  if(!mine.empty()) lk2_start[r] = mine.back().v; lk2_ev[r] = rest; }
 		int pv = -1, ph = -1, xv = -1, xh = -1, lv = -1, lh = -1;
-		for(const auto &a : c->io) if(!a.write && a.reg == 0x00 && (a.v <= 2 || (a.v >= 102 && a.v <= 108))) { lv = a.v; lh = a.h & ~31; break; }
+		// (the lock's marker: the last read of &FE00 before the field's first write to &FE07, the engine's at S + 3 us of the lock's line)
+		int mv = -1, mh = -1; for(const auto &a : c->io) { if(a.write && a.reg == 0x07) break; if(!a.write && a.reg == 0x00) { mv = a.v; mh = a.h; } }
+		if(mv >= 0 && (mv <= 2 || (mv >= 102 && mv <= 108))) { lv = mv; lh = mh & ~31; }
+		if(mv == 0) { lr_min = std::min(lr_min, mh); lr_max = std::max(lr_max, mh); lr_n++; } else lr_off++;
+		// (and the last write to &FE07 of the field before, on its last line: line 0's mode, which must be made before line 0 begins)
+		if(tm_h >= 0) { tm_min = std::min(tm_min, tm_h); tm_max = std::max(tm_max, tm_h); }
+		tm_h = -1; for(const auto &a : c->io) if(a.write && a.reg == 0x07 && a.v >= 300) tm_h = a.h;
 		for(const auto &a : c->io) if(a.write && a.reg == 0x08) {
 			if(a.value != 0xff && pv < 0) { pv = a.v; ph = a.h; }
 			else if(a.value == 0xff && pv >= 0 && xv < 0) { xv = a.v; xh = a.h; }
 		}
 		char k[80]; std::snprintf(k, sizeof k, "lock %d/%d pal %d/%d exit %d/%d", lv, lh, pv, ph, xv, xh); tim[k]++;
-		if(std::getenv("ELKTIMLATE") && pv != 29 && pv >= 0) std::fprintf(stderr, "late field %d: %s\n", m.video_.fields_completed, k);
+		static std::string io_tail;	// (ELKTIMLATE: a late field's first accesses, after the field before's from the window's exit on)
+		if(std::getenv("ELKTIMLATE")) { std::string now_tail, head; int q = 0; for(const auto &a : c->io) { char b[48]; std::snprintf(b, sizeof b, " %d/%d%c%02x=%02x", a.v, a.h, a.write ? 'W' : 'R', a.reg, a.value); if(a.v >= 158) now_tail += b; if(q++ < 16) head += b; }
+			if(pv != 29 && pv >= 0) std::fprintf(stderr, "late field %d: %s\n  the field before, from line 158:%s\n  this field's first:%s\n", m.video_.fields_completed, k, io_tail.c_str(), head.c_str());
+			io_tail = now_tail; }
 		if(std::getenv("ELKTIMLOG") && pv < 0 && lv == 0) { std::fprintf(stderr, "odd field %d: %s; io:", m.video_.fields_completed, k); int q = 0; for(const auto &a : c->io) if(q++ < 24) std::fprintf(stderr, " %c%02x=%02x@%d/%d", a.write ? 'w' : 'r', a.reg, a.value, a.v, a.h); std::fprintf(stderr, " (%zu)\n", c->io.size()); }
 	};
 	auto run_slice = [&]() {
 		m.run_for(Cycles(32));
-		if(m.video_.fields_completed != last_field) { last_field = m.video_.fields_completed; field_done(); }
+		if(m.video_.fields_completed != last_field) { const int of = last_field; last_field = m.video_.fields_completed; field_done(of); }
 	};
 
 	std::string line;
@@ -130,6 +198,9 @@ int main(int argc, char **argv) {
 		std::istringstream in(line); std::string cmd; in >> cmd;
 		if(cmd.empty()) continue;
 		if(cmd == "boot") { double s; in >> s; const long n = long(s * 2000000); for(long k = 0; k < n; k += 32) run_slice(); std::printf("@ok\n"); }
+		else if(cmd == "shiftbreak") { m.shift_restart_counter_ = 1; std::printf("@ok\n"); }
+		else if(cmd == "break") { m.set_key_state(Electron::KeyBreak, true); for(int k = 0; k < 200; k++) run_slice(); m.set_key_state(Electron::KeyBreak, false); std::printf("@ok\n"); }
+		else if(cmd == "quit") { std::printf("@ok\n"); std::fflush(stdout); break; }
 		else if(cmd == "type") { std::string t; std::getline(in, t); if(!t.empty() && t[0] == ' ') t.erase(0, 1); m.type_string(elk::typed(t)); std::printf("@ok\n"); }
 		else if(cmd == "ram") { std::string a, f; in >> a >> f; auto d = slurp(f); unsigned ad = std::stoul(a, nullptr, 16); for(size_t k = 0; k < d.size(); k++) m.ram_[(ad + k) & 0x7fff] = d[k]; std::printf("@ok %zu\n", d.size()); }
 		else if(cmd == "rom") { int s; std::string o, f; in >> s >> o >> f; auto d = slurp(f); unsigned of = std::stoul(o, nullptr, 16); for(size_t k = 0; k < d.size() && of + k < 0x4000; k++) m.roms_[s][of + k] = d[k]; std::printf("@ok %zu\n", d.size()); }
@@ -150,6 +221,10 @@ int main(int argc, char **argv) {
 		else if(cmd == "plogend") { if(pl_f) std::fclose(pl_f); pl_f = nullptr; std::printf("@ok\n"); }
 		else if(cmd == "romm") { int sl; std::string a, l; in >> sl >> a >> l; unsigned ad = std::stoul(a, nullptr, 16) & 0x3fff, n = std::stoul(l, nullptr, 16); std::printf("@m %s\n", hexs(&m.roms_[sl][ad], std::min(n, 0x4000 - ad)).c_str()); }
 		else if(cmd == "fields") { int n; in >> n; const int f0 = m.video_.fields_completed; while(m.video_.fields_completed - f0 < n) run_slice(); std::printf("@ok\n"); }
+		else if(cmd == "lockr") { std::printf("@lr %d %d %ld %ld %d %d\n", lr_min, lr_max, lr_n, lr_off, tm_min, tm_max); lr_min = tm_min = 1 << 30; lr_max = tm_max = -1; lr_n = lr_off = 0; }   // the marker read before the lock read: its least and greatest h on line 0, fields, fields with it on another line
+		else if(cmd == "leak") { std::string a; if(in >> a) { lk_y0 = std::stoi(a); in >> lk_y1; } std::string x2; for(int r = 0; r < 3; r++) { char b[64]; std::snprintf(b, sizeof b, " fe%02x %ld/%ld", 7 + r, lk2_shown[r], lk2_chk[r]); x2 += b + lk2_first[r]; lk2_shown[r] = lk2_chk[r] = 0; lk2_first[r].clear(); }
+			std::string w2; for(auto &e : lk2_where) w2 += " " + e.first + "x" + std::to_string(e.second); lk2_where.clear();
+			std::printf("@lk shown %ld stores %ld checked %ld%s | lines 29-158, non-zero/writes:%s; where:%s\n", lk_shown, lk_stores, lk_checked, lk_first.c_str(), x2.c_str(), w2.c_str()); lk_shown = lk_stores = lk_checked = 0; lk_first.clear(); }
 		else if(cmd == "timing") { std::string s; for(auto &e : tim) s += " [" + e.first + "]x" + std::to_string(e.second); tim.clear(); std::printf("@t%s\n", s.c_str()); }
 		else if(cmd == "screen") { std::string f; in >> f; const auto *c = m.video_.completed;
 			if(!c) { std::printf("@err nofield\n"); continue; }

@@ -1,0 +1,1400 @@
+\ sp.6502 -- the sprite bank: one 16K sideways RAM image that draws sprites on the playfield bank's window
+\ (pf/pf.6502).  No main memory but the screen and the stack.  docs/sprite-bank-simple-plan.md is the plan.
+\
+\ A sprite is drawn by exclusive-or (drawn again, it is gone); a screen byte with its top bit set is the
+\ background's and is left alone.  sp_draw (the foreground) makes a record for each run of a sprite: one column's
+\ bytes within one character cell (1 to 8), and puts them on a ring.  The kernel, in the fixed-time slots the
+\ playfield hands over, takes each record in turn: outside the clip, it is skipped; else, if the slot has the time
+\ its bytes need, it is drawn; else the slot ends and the next goes on from it.  sp_field (the interrupt, once a
+\ field) keeps the window's place and the clip.
+\
+\ Entries (the caller pages this bank in):
+\   &8000 sp_init    A = this bank's number, X = the playfield bank's; sp_p+1, sp_p+2 = the window's first square
+\   &8003 sp_draw    sp_p = sprite, x (pixels: low, high), y (line: low, high), palette, mirrors (bit 0 across,
+\                    bit 1 up-down).  The foreground's
+\   &8006 sp_sync    waits until every record has been dealt with.  The foreground's
+\   &8009 sp_field   once a field, after the playfield's frame, with what it returned in X and Y.  The interrupt's
+INCLUDE "src/espad.6502"
+INCLUDE "sp/costs.6502"
+INCLUDE "build/sp/data.6502"    \ (SP_NHOT, SP_DATA: sp/mksp.py)
+INCLUDE "pf/ipc.6502"          \ (IPC, GW: the inter-bank area)
+SP_NR   = 64                    \ records
+SP_W    = 56                    \ the window: byte columns, lines
+SP_H    = 128
+\ the slots' times in the kernel's units (6 microseconds) and what is over
+U6 = (SP_S6 - SP_OVH) DIV 6 : R6 = SP_S6 - SP_OVH - 6 * U6
+U7 = (SP_S7 - SP_OVH) DIV 6 : R7 = SP_S7 - SP_OVH - 6 * U7
+U8 = (SP_S8 - SP_OVH) DIV 6 : R8 = SP_S8 - SP_OVH - 6 * U8
+CHUS = 6 * SP_CHU + SP_CK       \ the long slot: microseconds for each top-up of SP_CHU units
+BCH = (SP_SB - SP_OVB) DIV CHUS
+BU = (SP_SB - SP_OVB - BCH * CHUS) DIV 6
+BR = SP_SB - SP_OVB - BCH * CHUS - 6 * BU
+ASSERT BU < 256 AND SP_CHU + 40 < 256        \ (a top-up comes only when less is left than a record needs)
+
+ORG &8000
+GUARD IPC
+.sp_start
+    JMP sp_init
+    JMP sp_draw
+    JMP sp_sync
+    JMP sp_field
+    RTS : NOP : NOP
+.sp_p       SKIP 7              \ sp_draw's sprite: sprite, x low, x high, y low, y high, palette, mirrors
+
+.sp_bank    EQUB 0
+.w_x        EQUW 0              \ the window as this bank keeps it: first byte column (0-2047), top line (0-8191),
+.w_y        EQUW 0              \ the ring address of its first cell
+.w_pa       EQUW 0
+.fl_seq     EQUB 0              \ counts sp_fields
+.cl_x       EQUB 0              \ where sprites may be drawn: byte columns from cl_x (low byte), cl_w of them (what the
+.cl_w       EQUB 0              \ old window and the new both hold, while a step has not shown); cell rows from cl_r
+.cl_y       EQUB 0              \ (low byte), cl_n of them (every row the next window touches).  (cl_y, cl_h: sf_step's
+.cl_h       EQUB 0              \ lines: not used)
+.cl_r       EQUB 0
+.cl_n       EQUB 0
+.fc_r       EQUB 0              \ the same for a record drawn in the foreground (sp_sync), before the playfield's next step:
+.fc_n       EQUB 0              \ the rows the window as it is and the next both touch
+.mv_code    EQUB 0              \ the window has stepped, and the step has not yet been shown
+.q_h        EQUB 0              \ the ring: the kernel's next record; where sp_draw's next goes
+.q_t        EQUB 0
+.sr         EQUB 0              \ the slot's time left: units of 6 microseconds; SP_CHU more for each of ch; and sr_o
+.ch         EQUB 0              \ microseconds over
+.sr_o       EQUB 0
+.sr_x       EQUB 0
+.k_drawn    EQUB 0              \ (counts: records drawn, skipped)
+.k_skip     EQUB 0
+.iq         SKIP 6              \ (scratch: the interrupt's)
+.d_t        SKIP 2              \ (scratch: sp_draw's)
+.d_hd       EQUW 0              \ the image's columns' headers; where the next column's bytes are
+.d_dp       EQUW 0
+.d_h        EQUB 0              \ its rows, pixels across, byte columns, stored columns; its first byte column and line; the
+.d_w0       EQUB 0              \ column, 64 on from the window's; the line likewise
+.d_wb       EQUB 0
+.d_nc       EQUB 0
+.d_c        EQUW 0
+.d_y        EQUW 0
+.d_cu       EQUB 0
+.d_ly       EQUB 0
+.d_w        SKIP 6              \ (the window as sp_draw found it: column, line, first cell)
+.d_need     EQUB 0
+.d_q        EQUB 0              \ where the next record goes
+.d_i        EQUB 0              \ the byte column; its span's first row and rows; rows still to go; the run's
+.d_top      EQUB 0
+.d_len      EQUB 0
+.d_rem      EQUB 0
+.d_k        EQUB 0
+.d_l        EQUB 0              \ (the span's first line, 64 on from the window's top; that line, in the world)
+.d_wl       EQUW 0
+.d_a        EQUW 0              \ the run's cell byte, its image byte, its cell row
+.d_s        EQUW 0
+.d_ry       EQUB 0
+.d_ud       EQUB 0              \ mirrored up-down; across; odd pixel; from the sheet; the sheet's alignment
+.d_ac       EQUB 0
+.d_odd      EQUB 0
+.d_cold     EQUB 0
+.d_al       EQUB 0
+.d_cm       EQUB 0              \ (the sheet's byte column for the image's first, mirrored across)
+.d_kn       EQUB 0              \ the column's kernel; the colour table
+.d_ct       EQUB 0
+.d_col      SKIP 4              \ (colours of the palette)
+.e_top      SKIP 9              \ the image's stored columns: first row, rows, their bytes
+.e_len      SKIP 9
+.e_pl       SKIP 9
+.e_ph       SKIP 9
+.ct_n       EQUB 0              \ colour tables: the next to be made anew; each one's palette, and across (&FF: none)
+.ct_p       SKIP 16
+.ct_a       SKIP 16
+.iq_x       EQUB 0
+.iq_y       EQUB 0
+\ ---- the records (each array within a page: the kernel indexes them, and must take the same time for any)
+ALIGN 64
+.r_n        SKIP SP_NR          \ bytes less one
+.r_f        SKIP SP_NR          \ which kernel (its address's low byte)
+.r_dl       SKIP SP_NR          \ the cell's byte: the first of the run (ring address)
+.r_dh       SKIP SP_NR
+.r_sl       SKIP SP_NR          \ the image's byte for it
+.r_sh       SKIP SP_NR
+.r_x        SKIP SP_NR          \ the cell: world byte column, world cell row (low bytes)
+.r_y        SKIP SP_NR
+.r_c        SKIP SP_NR          \ (cold: its colour table)
+\ 576 x (rows from the window's top one), for -6 to 21
+NOCROSS 28
+.r576l      FOR r, -6, 21 : EQUB LO(576 * r) : NEXT
+NOCROSS 28
+.r576h      FOR r, -6, 21 : EQUB HI(576 * r) : NEXT
+NOCROSS 8
+.c_hot      FOR n, 1, 8 : EQUB (12 * n + SP_RH) DIV 6 : NEXT      \ a hot run's units, by its bytes less one
+FOR n, 1, 8 : ASSERT (12 * n + SP_RH) MOD 6 = 0 : NEXT
+.m_dx       EQUB 0, 1, &FF, 0, 0                                  \ a move (none, right, left, down, up): columns, lines
+.m_dy       EQUB 0, 0, 0, 2, &FE
+NOCROSS 4
+.ckl        FOR c, 0, 3 : EQUB LO(c * CHUS) : NEXT                \ the top-ups not used: their microseconds
+.ckh        FOR c, 0, 3 : EQUB HI(c * CHUS) : NEXT
+ASSERT BCH < 4
+
+MACRO WRAPA                     \ a ring address's high byte in A, back into &30-&7F
+    CMP #&80
+    BCC w1
+    SBC #&50
+.w1
+    CMP #&30
+    BCS w2
+    ADC #&50
+.w2
+ENDMACRO
+
+\ the ring address of a column's byte on a line (both 64 on from the window's first): into sl, sh
+MACRO ADDR cu, cur, sl, sh, win
+    LDA win + 2                 \ lines from the window's top row's first: the cell row (six rows on: a line above the
+    AND #7                      \ window's top row is in a row before it), the line in the cell
+    CLC
+    ADC cur
+    SEC
+    SBC #16
+    PHA
+    LSR A
+    LSR A
+    LSR A
+    TAY
+    SEC                         \ the column from the window's first: x 8 (16 columns on, taken off again as 128 bytes)
+    LDA cu
+    SBC #48
+    LDX #0
+    STX sh
+    ASL A
+    ROL sh
+    ASL A
+    ROL sh
+    ASL A
+    ROL sh
+    SEC
+    SBC #128
+    BCS a1
+    DEC sh
+.a1
+    CLC
+    ADC win + 4
+    STA sl
+    LDA sh
+    ADC win + 5
+    STA sh
+    CLC
+    LDA sl
+    ADC r576l,Y
+    STA sl
+    LDA sh
+    ADC r576h,Y
+    WRAPA
+    STA sh
+    PLA
+    AND #7
+    ORA sl
+    STA sl
+ENDMACRO
+\ ==== fixed time ===========================================================================================
+\ The slot: X, Y = microseconds (Y's bits 0-3 the high part; bits 4-6: 0 from a slot above the window, else 1 +
+\ the playfield's move in the slot below it).  The three above the window come in turn: each has its time, less
+\ the kernel's own, as units from this build's constants.  The slot below the window: SP_SB microseconds when the
+\ playfield has not stepped in it (the units as they are used: top-ups); else too short for a run: burnt
+MACRO SSTUB units, over, nxt
+    LDA #LO(nxt)
+    STA ss_j + 1
+    LDA #units
+    STA sr
+    LDA #over
+    STA sr_o
+    ESPADS SP_PS
+    JMP k_next
+ENDMACRO
+NOCROSS 120
+.sp_slot
+    BCC ss_0                    \ (C = 1: the playfield's frame is over: sp_field, through the same gate)
+    JMP ss_f
+.ss_0
+    STX sr_x
+    CPY #&10                    \ (below the window: Y's bits 4-6)
+    BCS ss_big
+.ss_j
+    JMP ss_6
+.ss_6
+    SSTUB U6, R6, ss_7
+.ss_7
+    SSTUB U7, R7, ss_8
+.ss_8
+    SSTUB U8, R8, ss_6
+.ss_big
+    LDA #LO(ss_6)
+    STA ss_j + 1
+    TYA
+    AND #15
+    BNE ss_long
+    LDA sr_x                    \ the playfield stepped: X = the units it has left (more, the more blank cells it met)
+    STA sr
+    LDA #0
+    STA ch
+    STA sr_o
+    ESPADS SP_PM
+    JMP k_next
+.ss_long
+    LDA #BU
+    STA sr
+    LDA #BCH
+    STA ch
+    LDA #BR
+    STA sr_o
+    ESPADS SP_PB
+    JMP k_next
+ASSERT HI(ss_6) = HI(ss_8)
+ASSERT HI(sp_slot + 12) = HI(ss_big) AND HI(sp_slot + 2) = HI(ss_0)
+\ The kernel: the next record.  None: the slot's time is burnt.  Not the time to look at one (SP_KG units): the
+\ slot ends.  Outside the clip: skipped (SP_KS units).  Else its own kernel: which, the slot not having its time,
+\ comes back to k_stopb (SP_KT units for having looked)
+NOCROSS 200
+.k_rel                          \ the record at X is done with
+    INX
+    TXA
+    AND #SP_NR - 1
+.k_tax
+    TAX                         \ (sp_sync, while the foreground has the ring, makes this RTS: it stores q_h itself)
+    STA q_h
+.k_nx
+    CPX q_t
+    BEQ k_ej
+.k_look                         \ (sp_sync's way in: X = the ring's first record)
+    LDA sr
+    CMP #SP_KG
+    BCC k_sj
+    LDA r_x,X                   \ (C = 1)
+    SBC cl_x
+    CMP cl_w
+    BCS k_ox
+    SEC
+    LDA r_y,X
+.k_cr
+    SBC cl_r                    \ (sp_sync, in the foreground: fc_r, fc_n)
+.k_cn
+    CMP cl_n
+    BCS k_oy
+    LDA r_f,X                   \ (its kernel: top bit clear: a hot run as it is; else by its address)
+    BPL kh_up
+    STA k_d + 1
+.k_d
+    JMP kn_stop
+.k_oy
+    LDA sr                      \ (C = 1)
+    SBC #SP_KS
+    STA sr
+    ESPADS SP_PK
+    JMP k_rel
+.k_ox
+    ESPADS SP_PX
+    JMP k_oy
+.k_ej
+    JMP k_empty
+.k_sj
+    ESPADS SP_PA
+    JMP k_stop
+.k_next
+    LDX q_h
+    JMP k_nx
+.kh_up
+    LDY r_n,X
+    SEC
+    LDA sr
+    SBC c_hot,Y
+    BCC k_stopb
+    STA sr
+    LDA r_dl,X
+    STA hu_1 + 1
+    STA hu_2 + 1
+    LDA r_dh,X
+    STA hu_1 + 2
+    STA hu_2 + 2
+    LDA r_sl,X
+    STA hu_3 + 1
+    LDA r_sh,X
+    STA hu_3 + 2
+.hu_1
+    LDA &FFFF,Y
+    BPL hu_3
+    NOP
+    BMI hu_2
+.hu_3
+    EOR &FFFF,Y
+.hu_2
+    STA &FFFF,Y
+    DEY
+    BPL hu_1
+    ESPADS SP_PH
+    JMP k_rel
+.k_stopb
+    SEC
+    LDA sr
+    SBC #SP_KT
+    STA sr
+    ESPADS SP_PT
+.k_stop                         \ the slot ends: unless it has a top-up
+    LDA ch
+    BEQ k_out
+    DEC ch
+    CLC
+    LDA sr
+    ADC #SP_CHU
+    STA sr
+    ESPADS SP_PC
+    JMP k_next
+.k_empty
+    ESPADS SP_PE
+.k_out                          \ what is left is burnt: sr units (12 cycles each), then the microseconds
+    LDX sr
+    INX
+.ko_1
+    DEX
+    BEQ ko_2
+    NOP
+    JMP P% + 3
+    JMP ko_1
+.ko_2
+    LDY ch
+    CLC
+    LDA sr_o
+    ADC ckl,Y
+    TAX
+    LDA #0
+    STA ch
+    ADC ckh,Y
+    TAY
+    JMP sp_burn
+ASSERT HI(k_next) = HI(P% - 1)
+\ The kernels (all in one page: a record says which by its address's low byte).  kh_up: a hot run: the image's
+\ bytes as they are.  kh_ud: mirrored up-down: the image's bytes taken upwards as the screen's go down
+\ The kernels a record names by its address's low byte (its top bit set: so in a page's upper half).  kh_ud: a hot
+\ run mirrored up-down: the image's bytes taken upwards as the screen's go down; then NOPs that make its time a
+\ whole number of units, by its bytes
+ALIGN 256
+.kn_stop
+    JMP k_stopb
+.c_ud       EQUB SP_UU1, SP_UU2, SP_UU3, SP_UU4, SP_UU5, SP_UU6, SP_UU7, SP_UU8       \ its units, by its bytes less one
+NOCROSS 16
+.c_cu       EQUB SP_CU1, SP_CU2, SP_CU3, SP_CU4, SP_CU5, SP_CU6, SP_CU7, SP_CU8       \ a sheet run's units; mirrored
+.c_cf       EQUB SP_FU1, SP_FU2, SP_FU3, SP_FU4, SP_FU5, SP_FU6, SP_FU7, SP_FU8       \ up-down
+.pj_cu      EQUB LO(cu_e - SP_CP1), LO(cu_e - SP_CP2), LO(cu_e - SP_CP3), LO(cu_e - SP_CP4)
+            EQUB LO(cu_e - SP_CP5), LO(cu_e - SP_CP6), LO(cu_e - SP_CP7), LO(cu_e - SP_CP8)
+.pj_cf      EQUB LO(cf_e - SP_FP1), LO(cf_e - SP_FP2), LO(cf_e - SP_FP3), LO(cf_e - SP_FP4)
+            EQUB LO(cf_e - SP_FP5), LO(cf_e - SP_FP6), LO(cf_e - SP_FP7), LO(cf_e - SP_FP8)
+.pj_ud      EQUB LO(ud_e - SP_UP1), LO(ud_e - SP_UP2), LO(ud_e - SP_UP3), LO(ud_e - SP_UP4)
+            EQUB LO(ud_e - SP_UP5), LO(ud_e - SP_UP6), LO(ud_e - SP_UP7), LO(ud_e - SP_UP8)
+\ sp_burn: X, Y = microseconds: exactly 2 * (256 Y + X) cycles and a constant
+.sp_burn
+.sb_hi
+    CPY #0
+    BEQ sb_lo
+    DEY
+    TYA
+    ESPAD 497
+    TAY
+    JMP sb_hi
+.sb_lo
+    CPX #8
+    BCC sb_r
+    TXA
+    SBC #8
+    TAX
+    JMP P% + 3
+    JMP sb_lo
+.sb_r
+    TXA
+    EOR #7
+    STA sb_b + 1
+    CLC
+.sb_b
+    BCC sb_s
+.sb_s
+    NOP : NOP : NOP : NOP : NOP : NOP : NOP
+    RTS
+
+ASSERT HI(sp_burn) = HI(P% - 1)
+SKIP 128 - (P% AND 255)
+.kt_a                           \ the sheet's kernels: a byte's even bits (the first of its two byte columns: a NOP where
+    LDA #&EA                    \ the other's LSR goes), or its odd ones; mirrored up-down, likewise
+    JMP kcu
+.kt_b
+    LDA #&4A
+    JMP kcu
+.kt_fa
+    LDA #&EA
+    JMP kcf
+.kt_fb
+    LDA #&4A
+    JMP kcf
+.kh_ud
+    LDY r_n,X
+    SEC
+    LDA sr
+    SBC c_ud,Y
+    BCC ud_no
+    STA sr
+    LDA r_dl,X
+    STA ud_1 + 1
+    STA ud_2 + 1
+    LDA r_dh,X
+    STA ud_1 + 2
+    STA ud_2 + 2
+    LDA r_sl,X
+    STA ud_3 + 1
+    LDA r_sh,X
+    STA ud_3 + 2
+    LDA pj_ud,Y
+    STA ud_j + 1
+    LDX #0
+.ud_1
+    LDA &FFFF,Y
+    BPL ud_3
+    NOP
+    BMI ud_2
+.ud_3
+    EOR &FFFF,X
+.ud_2
+    STA &FFFF,Y
+    INX
+    DEY
+    BPL ud_1
+    LDX q_h
+    JMP P% + 3                  \ (an even number of cycles)
+.ud_j
+    JMP ud_e
+    NOP : NOP : NOP : NOP : NOP : NOP
+.ud_e
+    JMP k_rel
+.ud_no                          \ (the slot has not its time: as k_stopb, less the cycles it took to come here)
+    SEC
+    LDA sr
+    SBC #SP_KT
+    STA sr
+    ESPADS SP_PT - SP_PU
+    JMP k_stop
+ASSERT HI(kn_stop) = HI(P% - 1)
+\ kcu: a run from the sheet, as it is: a byte is two byte columns' pixels, one's bits
+\ at the even places, the other's at the odd (A = a NOP, or the LSR that brings those down); the four bits index a
+\ colour table (tables interleaved the same way: the record's is where its entries start)
+NOCROSS 120
+.kcu
+    STA cu_n
+    LDY r_n,X
+    SEC
+    LDA sr
+    SBC c_cu,Y
+    BCC cu_no
+    STA sr
+    LDA r_dl,X
+    STA cu_1 + 1
+    STA cu_2 + 1
+    LDA r_dh,X
+    STA cu_1 + 2
+    STA cu_2 + 2
+    LDA r_sl,X
+    STA cu_0 + 1
+    LDA r_sh,X
+    STA cu_0 + 2
+    LDA r_c,X
+    STA cu_3 + 1
+    LDA pj_cu,Y
+    STA cu_j + 1
+.cu_0
+    LDA &FFFF,Y
+.cu_n
+    NOP
+    AND #&55
+    TAX
+.cu_1
+    LDA &FFFF,Y
+    BPL cu_3
+    NOP
+    BMI cu_2
+.cu_3
+    EOR sp_ct,X
+.cu_2
+    STA &FFFF,Y
+    DEY
+    BPL cu_0
+    LDX q_h
+    ESPADS SP_PZU
+.cu_j
+    JMP cu_e
+    NOP : NOP : NOP : NOP : NOP : NOP
+.cu_e
+    JMP k_rel
+.cu_no
+    SEC
+    LDA sr
+    SBC #SP_KTC
+    STA sr
+    ESPADS SP_PTC
+    JMP k_stop
+ASSERT HI(kcu) = HI(P% - 1)
+\ kcf: a run from the sheet, mirrored up-down: its bytes taken upwards as the screen's go down (the image's address stepped each byte): a byte is two byte columns' pixels, one's bits
+\ at the even places, the other's at the odd (A = a NOP, or the LSR that brings those down); the four bits index a
+\ colour table (tables interleaved the same way: the record's is where its entries start)
+NOCROSS 120
+.kcf
+    STA cf_n
+    LDY r_n,X
+    SEC
+    LDA sr
+    SBC c_cf,Y
+    BCC cf_no
+    STA sr
+    LDA r_dl,X
+    STA cf_1 + 1
+    STA cf_2 + 1
+    LDA r_dh,X
+    STA cf_1 + 2
+    STA cf_2 + 2
+    LDA r_sl,X
+    STA cf_0 + 1
+    LDA r_sh,X
+    STA cf_0 + 2
+    LDA r_c,X
+    STA cf_3 + 1
+    LDA pj_cf,Y
+    STA cf_j + 1
+.cf_0
+    LDA &FFFF
+.cf_n
+    NOP
+    AND #&55
+    TAX
+.cf_1
+    LDA &FFFF,Y
+    BPL cf_3
+    NOP
+    BMI cf_2
+.cf_3
+    EOR sp_ct,X
+.cf_2
+    STA &FFFF,Y
+    INC cf_0 + 1
+    DEY
+    BPL cf_0
+    LDX q_h
+    ESPADS SP_PZF
+.cf_j
+    JMP cf_e
+    NOP : NOP : NOP : NOP : NOP : NOP
+.cf_e
+    JMP k_rel
+.cf_no
+    SEC
+    LDA sr
+    SBC #SP_KTC
+    STA sr
+    ESPADS SP_PTC
+    JMP k_stop
+ASSERT HI(kcf) = HI(P% - 1)
+
+\ ==== the foreground's ==================================================================================
+\ sp_draw: sp_p's sprite: a record for each run of it, on the ring (waiting for room).  Nothing if it is nowhere
+\ near the window.  A hot pair's image this way round at this pixel, if it is kept: its screen bytes.  Else from
+\ the sheet at the alignment that puts its pixels in pairs as the screen has them (mirrored across: the pairs
+\ taken from the far end, each through a colour table with its two pixels changed over)
+.sp_draw
+    LDX sp_p                    \ its rows, pixels across; its byte columns: (pixels + the odd one + 1) / 2
+    LDA sp_sht,X
+    STA d_h
+    LDA sp_sw,X
+    STA d_w0
+    LDA sp_p + 1
+    AND #1
+    STA d_odd
+    SEC
+    ADC d_w0
+    LSR A
+    STA d_wb
+    LDA sp_p + 2                \ its first byte column, its first line
+    LSR A
+    STA d_c + 1
+    LDA sp_p + 1
+    ROR A
+    STA d_c
+    LDA sp_p + 3
+    STA d_y
+    LDA sp_p + 4
+    STA d_y + 1
+    LDA sp_p + 6
+    AND #2
+    LSR A
+    STA d_ud
+    LDA sp_p + 6
+    AND #1
+    STA d_ac
+.sd_s
+    LDY fl_seq                  \ (the window's place, whole: between two sp_fields)
+    LDX #5
+.sd_s1
+    LDA w_x,X
+    STA d_w,X
+    DEX
+    BPL sd_s1
+    CPY fl_seq
+    BNE sd_s
+    SEC                         \ near the window?  Its column from 16 before the window's first to 64 after; its line
+    LDA d_c                     \ from 40 above its top to 136 below
+    SBC d_w
+    TAY
+    LDA d_c + 1
+    SBC d_w + 1
+    AND #7
+    BEQ sd_xp
+    CMP #7
+    BNE sd_no
+    CPY #240
+    BCC sd_no
+    BCS sd_y
+.sd_xp
+    CPY #64
+    BCC sd_y
+.sd_no
+    RTS
+.sd_y
+    CLC
+    TYA
+    ADC #64
+    STA d_cu
+    SEC
+    LDA d_y
+    SBC d_w + 2
+    TAY
+    LDA d_y + 1
+    SBC d_w + 3
+    AND #&1F
+    BEQ sd_yp
+    CMP #&1F
+    BNE sd_no
+    CPY #216
+    BCC sd_no
+    BCS sd_go
+.sd_yp
+    CPY #136
+    BCS sd_no
+.sd_go
+    CLC
+    TYA
+    ADC #64
+    STA d_ly
+    LDX #0                      \ a hot pair?  (The list is the commonest first: the player's is its second)
+.sd_1
+    LDA sp_hs,X
+    CMP sp_p
+    BNE sd_2
+    LDA sp_hp,X
+    CMP sp_p + 5
+    BEQ sd_3
+.sd_2
+    INX
+    CPX #SP_NHOT
+    BNE sd_1
+    BEQ sd_cold
+.sd_3
+    TXA
+    ASL A
+    ASL A
+    ORA d_odd
+    STA d_t
+    LDA d_ac
+    ASL A
+    ORA d_t
+    TAX
+    LDA sp_hh,X
+    BEQ sd_cold
+    STA d_hd + 1
+    LDA sp_hl,X
+    STA d_hd
+    LDA d_wb
+    STA d_nc
+    LDA #0
+    STA d_cold
+    BEQ sd_hdr
+.sd_cold
+    CLC                         \ the sheet: upright, at the pixel's alignment; across, at the one that makes pixels +
+    LDA d_w0                    \ odd + alignment even: and the image's first byte column is then the sheet's last of
+    ADC d_odd                   \ (pixels + odd + alignment) / 2
+    STA d_t
+    LDA d_odd
+    LDX d_ac
+    BEQ sd_cu
+    LDA d_t
+    AND #1
+.sd_cu
+    STA d_al
+    CLC
+    ADC d_t
+    LSR A
+    SEC
+    SBC #1
+    STA d_cm
+    CLC                         \ (its stored columns: (pixels + alignment + 3) / 4)
+    LDA d_w0
+    ADC d_al
+    ADC #3
+    LSR A
+    LSR A
+    STA d_nc
+    LDA sp_p
+    ASL A
+    ORA d_al
+    TAX
+    LDA sp_sl,X
+    STA d_hd
+    LDA sp_sh,X
+    STA d_hd + 1
+    LDA #1
+    STA d_cold
+    JSR ct_get
+.sd_hdr
+    LDA d_nc                    \ the stored columns: each one's span, and where its bytes are: after the headers, one
+    ASL A                       \ after another, a column that would cross a page starting the next
+    CLC
+    ADC d_hd
+    STA d_dp
+    LDA d_hd + 1
+    ADC #0
+    STA d_dp + 1
+    LDA d_hd
+    STA sd_h1 + 1
+    STA sd_h2 + 1
+    LDA d_hd + 1
+    STA sd_h1 + 2
+    STA sd_h2 + 2
+    LDX #0
+    LDY #0
+.sd_h1
+    LDA &FFFF,Y
+    STA e_top,X
+    INY
+.sd_h2
+    LDA &FFFF,Y
+    STA e_len,X
+    INY
+    CLC
+    ADC d_dp
+    BCC sd_h3
+    BEQ sd_h3
+    INC d_dp + 1
+    LDA #0
+    STA d_dp
+.sd_h3
+    LDA d_dp
+    STA e_pl,X
+    CLC
+    ADC e_len,X
+    STA d_dp
+    LDA d_dp + 1
+    STA e_ph,X
+    ADC #0
+    STA d_dp + 1
+    INX
+    CPX d_nc
+    BNE sd_h1
+    LDA q_t
+    STA d_q
+    LDA d_wb                    \ room on the ring: five records a column at most
+    ASL A
+    ASL A
+    ADC d_wb
+    JSR sd_room
+    LDA #0
+    STA d_i
+.sd_col
+    LDX d_i                     \ the byte column's stored column and kernel
+    LDA d_cold
+    BNE sd_k1
+    LDA d_ud                    \ (hot: a plain run (0), or the up-down one)
+    BEQ sd_k3
+    LDA #LO(kh_ud)
+    BNE sd_k3
+.sd_k1
+    TXA                         \ (the sheet: its byte column; two to a stored column: the first its even bits)
+    LDY d_ac
+    BEQ sd_k2
+    SEC
+    LDA d_cm
+    SBC d_i
+.sd_k2
+    LSR A
+    TAX
+    LDA d_ud
+    ROL A
+    TAY
+    LDA kn_t,Y
+.sd_k3
+    STA d_kn
+    LDA e_top,X
+    STA d_top
+    LDA e_pl,X
+    STA d_s
+    LDA e_ph,X
+    STA d_s + 1
+    LDA e_len,X
+    STA d_len
+    BNE P% + 5
+    JMP sd_nx
+    LDA d_top                   \ its first row on the screen: mirrored up-down, the rows below the span
+    LDX d_ud
+    BEQ sd_c2
+    SEC
+    LDA d_h
+    SBC d_top
+    SBC d_len
+.sd_c2
+    STA d_t
+    CLC                         \ its line: 64 on from the window's top; in the world: its cell row
+    ADC d_ly
+    STA d_l
+    CLC
+    LDA d_t
+    ADC d_y
+    STA d_wl
+    LDA d_y + 1
+    ADC #0
+    STA d_wl + 1
+    LDA d_wl
+    LSR d_wl + 1
+    ROR A
+    LSR d_wl + 1
+    ROR A
+    LSR d_wl + 1
+    ROR A
+    STA d_ry
+    ADDR d_cu, d_l, d_a, d_a + 1, d_w
+    LDA d_ud                    \ (mirrored up-down: its image bytes taken back from the span's end)
+    BEQ sd_c3
+    CLC
+    LDA d_s
+    ADC d_len
+    STA d_s
+.sd_c3
+    LDA d_len
+    STA d_rem
+.sd_run
+    LDA d_a                     \ a run: to the cell's end, or the span's (from the sheet, mirrored up-down: one byte)
+    AND #7
+    EOR #7
+    CLC
+    ADC #1
+    CMP d_rem
+    BCC P% + 5
+    LDA d_rem
+    STA d_k
+    LDX d_q
+    SEC
+    LDA d_k
+    SBC #1
+    STA r_n,X
+    LDA d_a
+    STA r_dl,X
+    LDA d_a + 1
+    STA r_dh,X
+    SEC
+    LDA d_cu
+    SBC #64
+    CLC
+    ADC d_w
+    STA r_x,X
+    LDA d_ry
+    STA r_y,X
+    LDA d_kn
+    STA r_f,X
+    LDA d_ct
+    STA r_c,X
+    LDA d_ud
+    BNE sd_r1
+    LDA d_s
+    STA r_sl,X
+    CLC
+    ADC d_k
+    STA d_s
+    LDA d_s + 1
+    STA r_sh,X
+    JMP sd_r2
+.sd_r1
+    SEC
+    LDA d_s
+    SBC d_k
+    STA d_s
+    STA r_sl,X
+    LDA d_s + 1
+    STA r_sh,X
+.sd_r2
+    INX
+    TXA
+    AND #SP_NR - 1
+    STA d_q
+    SEC
+    LDA d_rem
+    SBC d_k
+    STA d_rem
+    BEQ sd_ce
+    CLC                         \ (on in the cell; at its end, the next cell down: 576 bytes on from this one's start)
+    LDA d_a
+    ADC d_k
+    STA d_a
+    AND #7
+    BEQ P% + 5
+    JMP sd_run
+    SEC
+    LDA d_a
+    SBC #8
+    CLC
+    ADC #&40
+    STA d_a
+    LDA d_a + 1
+    ADC #2
+    WRAPA
+    STA d_a + 1
+    INC d_ry
+    JMP sd_run
+.sd_ce
+.sd_nx
+    INC d_cu
+    INC d_i
+    LDA d_i
+    CMP d_wb
+    BCS P% + 5
+    JMP sd_col
+    LDA d_q                     \ all of it at once
+    STA q_t
+    RTS
+.kn_t       EQUB LO(kt_a), LO(kt_b), LO(kt_fa), LO(kt_fb)       \ (the sheet's kernels: 2 x up-down + the odd byte column)
+.sp_x       EQUB &00, &01, &04, &05, &10, &11, &14, &15, &40, &41, &44, &45, &50, &51, &54, &55   \ four bits at the even places
+\ sd_room: wait until the ring has room for A more records after d_q
+.sd_room
+    STA d_need
+.sd_w
+    SEC
+    LDA q_h
+    SBC d_q
+    SBC #1
+    AND #SP_NR - 1
+    CMP d_need
+    BCC sd_w
+    RTS
+\ ct_get: d_ct = the colour table (its place in sp_ct) for sp_p's palette, this way round: one made already, or
+\ made now in the place of the oldest: when no record is waiting that might use it
+.ct_get
+    LDX #15
+.cg_1
+    LDA ct_p,X
+    CMP sp_p + 5
+    BNE cg_2
+    LDA ct_a,X
+    CMP d_ac
+    BNE P% + 5
+    JMP cg_hit
+.cg_2
+    DEX
+    BPL cg_1
+    JSR sp_sync
+    LDX ct_n
+    INX
+    TXA
+    AND #15
+    STA ct_n
+    TAX
+    LDA sp_p + 5
+    STA ct_p,X
+    LDA d_ac
+    STA ct_a,X
+    LDA sp_p + 5                \ the palette's four colours, each as a right-hand pixel
+    AND #15
+    TAY
+    LDA sp_pvv,Y
+    AND #&3F
+    STA d_t
+    AND #&55
+    STA d_col + 1
+    LDA d_t
+    AND #&AA
+    LSR A
+    STA d_col + 2
+    LDA sp_p + 5
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    TAY
+    LDA sp_ptv,Y
+    AND #&55
+    STA d_col + 3
+    LDA #0
+    STA d_col
+    LDA sp_x,X                  \ its sixteen: the four bits' two pixels: the left one's colour moved left, and the right
+    ASL A                       \ one's (across: the other way about).  Its entries start at its number's bits at the odd
+    STA d_ct                    \ places, each at its four bits at the even ones on from there
+    STA cg_s + 1
+    LDY #15
+.cg_3
+    TYA
+    AND #3
+    TAX
+    LDA d_col,X
+    STA d_t
+    TYA
+    LSR A
+    LSR A
+    TAX
+    LDA d_col,X
+    LDX d_ac
+    BNE cg_4
+    ASL A
+    ORA d_t
+    BCC cg_5
+.cg_4
+    ASL d_t
+    ORA d_t
+.cg_5
+    LDX sp_x,Y
+.cg_s
+    STA sp_ct,X
+    DEY
+    BPL cg_3
+    RTS
+.cg_hit
+    LDA sp_x,X
+    ASL A
+    STA d_ct
+    RTS
+
+\ ==== the interrupt's: sp_field =========================================================================
+\ sp_field: X = the next slot's move; Y = the vertical step the playfield has just made (both show with the next
+\ window).  The window's place; where sprites may be drawn
+.sp_field
+    LDA #&FF                    \ (for a record sp_sync has begun in the foreground: the slots have used sr)
+    STA sr
+    STX iq_x
+    TYA
+    AND #&7F
+    STA iq_y
+    JSR sf_step
+    BCS fi_4
+    LDA mv_code
+    BEQ fi_5
+    LDA #0                      \ (a step now shown: all the window's columns again)
+    STA mv_code
+    LDA w_x
+    STA cl_x
+    LDA #SP_W
+    STA cl_w
+.fi_4
+    LDA cl_r                    \ (the rows the window as it is touches: the last ones made here)
+    STA fc_r
+    CLC
+    ADC cl_n
+    STA iq + 3
+    LDA w_y + 1                 \ the cell rows the next window touches: from its top line's, to its last line's
+    STA iq
+    LDA w_y
+    LSR iq
+    ROR A
+    LSR iq
+    ROR A
+    LSR iq
+    ROR A
+    STA cl_r
+    LDA w_y
+    AND #7
+    CLC
+    ADC #SP_H + 7
+    LSR A
+    LSR A
+    LSR A
+    STA cl_n
+    SEC                         \ the foreground's: from the later top row ...
+    LDA cl_r
+    SBC fc_r
+    BMI fi_6
+    LDA cl_r
+    STA fc_r
+.fi_6
+    CLC                         \ ... to the earlier end
+    LDA cl_r
+    ADC cl_n
+    TAX
+    SEC
+    SBC iq + 3
+    BMI fi_7
+    LDX iq + 3
+.fi_7
+    TXA
+    SEC
+    SBC fc_r
+    STA fc_n
+.fi_5
+    INC fl_seq
+    RTS
+\ sf_step: iq_x, iq_y = the moves: the window's place and the clip.  C = 1 if it stepped
+.sf_step
+    LDX iq_x
+    LDY iq_y
+    CLC
+    LDA m_dy,X
+    ADC m_dy,Y
+    STA iq + 1                  \ lines
+    LDA m_dx,X
+    STA iq                      \ columns
+    ORA iq + 1
+    BNE sn_1
+    CLC
+    RTS
+.sn_1
+    LDA #1
+    STA mv_code
+    LDA w_y + 1                 \ the top line's cell row before
+    STA iq + 4
+    LDA w_y
+    LSR iq + 4
+    ROR A
+    LSR iq + 4
+    ROR A
+    LSR iq + 4
+    ROR A
+    STA iq + 2
+    LDX #0                      \ the first column, round the world
+    LDA iq
+    BPL sn_2
+    DEX
+.sn_2
+    STX iq + 5                  \ (the columns' sign)
+    CLC
+    ADC w_x
+    STA w_x
+    TXA
+    ADC w_x + 1
+    AND #7
+    STA w_x + 1
+    LDX #0                      \ the top line
+    LDA iq + 1
+    BPL sn_3
+    DEX
+.sn_3
+    CLC
+    ADC w_y
+    STA w_y
+    TXA
+    ADC w_y + 1
+    AND #&1F
+    STA w_y + 1
+    STA iq + 4
+    LDA w_y
+    LSR iq + 4
+    ROR A
+    LSR iq + 4
+    ROR A
+    LSR iq + 4
+    ROR A
+    SEC
+    SBC iq + 2                  \ its cell row's change: -1, 0, 1
+    CLC
+    ADC #6
+    TAY
+    LDA iq                      \ the first cell: 8 bytes a column, 576 a cell row, round the ring
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC w_pa
+    STA w_pa
+    LDA iq + 5
+    ADC w_pa + 1
+    STA w_pa + 1
+    CLC
+    LDA w_pa
+    ADC r576l,Y
+    STA w_pa
+    LDA w_pa + 1
+    ADC r576h,Y
+    WRAPA
+    STA w_pa + 1
+    LDX #SP_W                   \ what both windows hold
+    LDY w_x
+    LDA iq
+    BEQ sn_5
+    DEX
+    LDA iq
+    BPL sn_5
+    INY
+.sn_5
+    STY cl_x
+    STX cl_w
+    LDA iq + 1
+    BPL sn_6
+    SEC                         \ (up: the new window's lines from the old one's top)
+    LDA w_y
+    SBC iq + 1
+    STA cl_y
+    CLC
+    LDA #SP_H
+    ADC iq + 1
+    STA cl_h
+    SEC
+    RTS
+.sn_6
+    LDA w_y
+    STA cl_y
+    SEC
+    LDA #SP_H
+    SBC iq + 1
+    STA cl_h
+    SEC
+    RTS
+
+\ sp_init: A = this bank, X = the playfield bank; sp_p+1, sp_p+2 = the window's first square
+.sp_init
+    STA sp_bank
+    STX ipc_back + 1
+    LDA #0
+    STA q_h
+    STA q_t
+    STA ch
+    STA mv_code
+    STA fl_seq
+    STA w_x + 1
+    LDA #LO(ss_6)
+    STA ss_j + 1
+    LDX #15
+    LDA #&FF
+.si_c
+    STA ct_a,X
+    DEX
+    BPL si_c
+    LDA sp_p + 1                \ 8 columns a square, 32 lines
+    ASL A
+    ROL w_x + 1
+    ASL A
+    ROL w_x + 1
+    ASL A
+    ROL w_x + 1
+    STA w_x
+    STA cl_x
+    LDA sp_p + 2
+    STA w_y + 1
+    LDA #0
+    LSR w_y + 1
+    ROR A
+    LSR w_y + 1
+    ROR A
+    LSR w_y + 1
+    ROR A
+    STA w_y
+    LDA #0
+    STA w_pa
+    LDA #&58
+    STA w_pa + 1
+    LDA #SP_W
+    STA cl_w
+    LDA sp_p + 2                \ (a square is four cell rows)
+    ASL A
+    ASL A
+    STA cl_r
+    STA fc_r
+    LDA #SP_H / 8
+    STA cl_n
+    STA fc_n
+    RTS
+\ (sp_field for the playfield's frame: Y kept for the playfield's caller)
+.ss_f
+    STY ss_y + 1
+    JSR sp_field
+.ss_y
+    LDY #0
+    RTS
+.sp_code
+
+\ ---- the data (sp/mksp.py)
+.sp_ptv     SKIP 16             \ primary colour -> a pixel pair of it; pair -> its two colours
+.sp_pvv     SKIP 16
+.sp_sw      SKIP &7D            \ each sprite: pixels across, rows; its sheet image at each alignment
+.sp_sht     SKIP &7D
+.sp_sl      SKIP 2 * &7D
+.sp_sh      SKIP 2 * &7D
+.sp_hs      SKIP SP_NHOT        \ the hot pairs: sprite, palette; each one's four images (2 x across + odd; 0: not kept)
+.sp_hp      SKIP SP_NHOT
+.sp_hl      SKIP 4 * SP_NHOT
+.sp_hh      SKIP 4 * SP_NHOT
+ALIGN 256
+.sp_ct      SKIP 256            \ the colour tables: sixteen of sixteen
+.sp_data    SKIP SP_DATA        \ the images: the hot ones, then the sheet's
+.sp_dend
+\ sp_gw (through the gateway, pf/ipc.6502): Y = an entry's low byte (0 sp_init, 3 sp_draw, 6 sp_sync); the seven
+\ bytes pushed before the call (the last pushed is the seventh) go to sp_p; A (this bank's number) and X are the
+\ entry's
+.sp_gw
+    STY sg_j + 1
+    STA sg_a + 1
+    STX sg_x + 1
+    TSX
+    LDY #6
+.sg_l
+    LDA &0105,X
+    STA sp_p,Y
+    INX
+    DEY
+    BPL sg_l
+.sg_a
+    LDA #0
+.sg_x
+    LDX #0
+.sg_j
+    JMP sp_start
+\ sp_sync: every record on the ring dealt with: here, in the foreground (the caller's time: below the window),
+\ by the kernels the slots use
+.sp_sync
+    LDA #LO(q_h)                \ the ring is the foreground's: one store, and every slot finds the ring empty
+    STA k_nx + 1                \ (its test of the head against the tail is now of the head against itself)
+    LDX q_h                     \ (read only now: no slot moves it any more)
+    CPX q_t
+    BEQ sy_x
+    LDA #&60                    \ the kernels come back here after a record (none runs in a slot meanwhile),
+    STA k_tax                   \ and clip to the rows that are the map's before the playfield's next step and after
+    LDA #LO(fc_r)
+    STA k_cr + 1
+    LDA #LO(fc_n)
+    STA k_cn + 1
+.sy_l
+    LDA #&FF                    \ (time for any record: sp_field leaves this too, should a slot have changed it)
+    STA sr
+    JSR k_look                  \ the record at X: clipped or drawn, as in a slot; A = the next
+    STA q_h
+    TAX
+    CPX q_t
+    BNE sy_l
+    LDA #&AA
+    STA k_tax
+    LDA #LO(cl_r)
+    STA k_cr + 1
+    LDA #LO(cl_n)
+    STA k_cn + 1
+.sy_x
+    LDA #LO(q_t)                \ the slots' again
+    STA k_nx + 1
+    RTS
+ASSERT HI(q_h) = HI(q_t) AND HI(cl_r) = HI(fc_r) AND HI(cl_n) = HI(fc_n)
+.sp_end
+CLEAR IPC, &C000
+ORG IPC
+\ the inter-bank area (pf/ipc.6502): this bank's copy
+    EQUB &8D, &05, &FE          \ (there: STA &FE05)
+    JSR sp_slot
+.ipc_back
+    LDA #&FF                    \ (sp_init: the playfield bank's number)
+    STA &FE05
+    EQUB &60                    \ (there: RTS)
+ASSERT P% = GW
+    STA GW_CUR
+    STA &FE05
+    JSR sp_gw
+    LDA GW_HOME
+    STA GW_CUR
+    STA &FE05
+    RTS
+SAVE "build/sp/SP.bin", &8000, &C000
+PRINT "sprite bank", ~sp_start, "-", ~sp_end, " free", IPC - sp_end, "; code", sp_code - (r_c + SP_NR), "bytes"

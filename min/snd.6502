@@ -1,0 +1,253 @@
+\ snd.6502 -- the Electron's sound driver for Exile's effects (port/build/min/stage/sfx; docs/engine-api.md 2.10).
+\
+\ The game's play_sound is unchanged: it picks one of the original's four channels (0 the noise channel, 1-3 the tone
+\ channels) and writes the sound's two envelopes into the original's tables, as it always has.  What the original did
+\ with them once a field in its interrupt (process_sound, and the volume and frequency writes to the SN76489) is done
+\ here, once a field, from the display-end interrupt's stub just after the engine's frame (min/low2.6502: JSR snd_tick,
+\ at the window's exit, line 158, with I set and the playfield paged).  The envelopes are the original's to the
+\ instruction (process_sound, with its carries); the chip writes become a choice and one divider:
+\   - each channel's level is the original's (its amplitude less its distance, AND volume): 0-255, 16 to a chip step;
+\   - the loudest channel at or above SND_THR wins (the noise channel with SND_NB added: a noise is never masked by a
+\     tone of the same level); ties go to the higher-numbered channel;
+\   - a tone: the Electron's divider S from the SN's N (125,000 / N Hz) as S + 1 = N / 4, rounded (31,250 / (S + 1) Hz);
+\   - the noise channel (white noise; Exile has no periodic one): two pseudo-random dividers a field, in the band of the
+\     SN's noise rate (bits 0-1 of its register: snd_nm, snd_nl), the second written after the tail (snd_w2);
+\   - nothing at or above SND_THR: S = 0, a 31.25 kHz square wave, above hearing (the engine's mode writes keep the
+\     ULA's sound on: elkgame SNDBIT=1).
+\ &FE06 is written only when S changes.
+\
+\ The suspend/resume contract (for a sample player): snd_susp (here, main memory) is the sample player's.  Non-zero:
+\ the driver goes on ticking the envelopes but writes nothing to the sound hardware; it notes that it must write.  Back
+\ to zero: at its next tick (within a field) it writes its divider, whether or not it changed.  The sample player sets
+\ snd_susp before it touches &FE06 and clears it when it has finished with the hardware.
+\
+\ (st, plan section 58: the tick out of the interrupts-off span.)  The work is split three ways:
+\   - snd_w1 (main memory, page 4: sndl.6502) writes the field's divider at a fixed time inside the engine's frame: in slot 7
+\     when the window moved this field, else at the end of the slot below the window, from the sprite bank's own slot code
+\     (sp/part.6502), in time taken from those slots' end pads.  Fixed length, no branch: it tests snd_susp itself, with I set,
+\     immediately before its write (the suspend/resume contract is unchanged);
+\   - snd_tick (the envelopes, the clock, the choice: below) runs after the interrupts-off span, with interrupts on, from
+\     sp_exec (the sprite bank's, after it has kept the foreground's context: snd_rx, sndl.6502), in every field the stub
+\     runs its tail; in a field that is only its frame (a display end that came while sp_exec ran) from the stub, with I set.
+\     It writes no hardware: it leaves the divider (snd_s1), whether it must be written (snd_wx), and the second (snd_s2)
+\     for the next field's snd_w1 and snd_w2.  A tick that finds another under way (a display end nested into it) adds
+\     one to snd_q and the one under way runs it when it is done: one tick a field, always, the clock with them;
+\   - snd_w2 (page 1) the field's second divider (a noise's), from the stub after the tail, I set, as before.
+\ So the field's divider is written by the next field's frame: the tick's inputs are what they were (nothing of the
+\ foreground runs between the window's exit and the tick), only the write is later, by about half a field.
+\ In main memory, in two pieces: snd_tick in page 2 (&0236-&02FF: the OS's workspace, which the game never asks of the
+\ OS once loaded; the MOS's interrupt entry touches only &FC), and snd_proc with the driver's bytes at the foot of the
+\ stack page (&0100-: the stack's least pointer over the whole recording in real time is &D8, elkx spmin;
+\ ASSERTed below to leave at least 88 bytes under it).  Loaded with LOW (LOWIMG's tail: the two pieces, copied
+\ down by the loader's ld_go).  1 MHz code: its time is the interrupt's, never the foreground's.
+\ (st) the driver's constants and zero page: min/sndz.6502 (included first by min/layout.6502)
+SND_A = &0236
+SND_B = &0100
+ORG SND_A
+GUARD &0300
+.snd_a_start
+\ ---- snd_run: the field's tick (st): from snd_rx (interrupts on, cur_bank the game's) or from the stub in a field that is
+\ only its frame (I set).  If a tick is under way (this is a display end nested into it) it is owed: snd_q counts it and
+\ the tick under way runs it when it is done.  The game's bank is left paged; A, X, Y lost
+.sr_x
+    RTS
+.snd_run
+    INC snd_q                   \ (&FF -> 0: none under way, this one runs; else owed)
+    BNE sr_x
+.snd_tick
+    LDA lw_gm                   \ the game's bank: the original's tables
+    STA ROMSEL
+    BIT game_paused             \ (fx) the game clock, as the original's interrupt keeps it (O:3206-3209): a field more, unless the
+    BPL st_t                    \ game is paused (game_paused bit 7 clear)
+    INC game_time
+    BNE st_t
+    LDX #1
+    JSR increment_game_time_X   \ (the carry into the next bytes: the game's own routine)
+.st_t
+    LDA #SND_THR - 1
+    STA snd_bv
+    LDA #&FF
+    STA snd_bx
+    LDX sound_max_channels
+.st_lp
+    LDA sound_duration_low,X    \ a channel at rest (amplitude envelope done, amplitude under 2) is passed over: its level
+    BNE st_go                   \ is 0 and nothing of it changes (the original's tick would leave it as it is)
+    LDA sound_duration,X
+    CMP #2
+    BCC st_nx
+.st_go
+    LDA snd_n                   \ (tb) each channel ticked: its share of the next tail's charge (C either way: SND_CC or one more)
+    ADC #SND_CC
+    STA snd_n
+    JSR snd_proc                \ the amplitude envelope
+    BCS st_h2
+    LDA sound_duration,X        \ (ended: it falls by 2 a field, C = 0)
+    SBC #1
+    BCC st_lv
+    STA sound_duration,X
+.st_h2
+    INX
+    INX
+    INX
+    INX
+    JSR snd_proc                \ the pitch envelope: C as the original's volume write had it
+    DEX
+    DEX
+    DEX
+    DEX
+.st_lv
+    LDA sound_duration,X        \ the level: amplitude less distance, AND volume
+    SBC sound_channel_distances,X
+    BCS P% + 4
+    LDA #0
+    AND volume
+    CPX #0
+    BNE st_cmp
+    CMP #SND_NTHR               \ (the noise channel's bonus, for a noise that is heard at all)
+    BCC st_nx
+    ADC #SND_NB - 1
+    BCC st_cmp
+    LDA #&FF
+.st_cmp
+    CMP snd_bv
+    BCC st_nx
+    BEQ st_nx
+    STA snd_bv
+    STX snd_bx
+.st_nx
+    DEX
+    BPL st_lp
+\ the divider
+    LDA snd_rnd                 \ (the pseudo-random byte steps every field: 8-bit LFSR)
+    ASL A
+    BCC P% + 4
+    EOR #&1D
+    STA snd_rnd
+    LDY #0                      \ (S = 0: silence)
+    STY snd_s2
+    LDX snd_bx
+    BMI st_out
+    LDA sound_duration + 4,X    \ the channel's pitch -> the SN's N (the original's map): A low, snd_used bits 8-9
+    EOR #&FF
+    LDY #4
+    STY snd_used
+.st_m1
+    DEY
+    CMP sound_data_119c,Y
+    BCC st_m1
+    SBC sound_data_11a0,Y
+.st_m2
+    DEY
+    BMI st_m3
+    ASL A
+    ROL snd_used
+    JMP st_m2
+.st_m3
+    CPX #0
+    BEQ st_nz
+    LSR snd_used                \ a tone: S = N / 4 - 1, rounded
+    ROR A
+    LSR snd_used
+    ROR A
+    ADC #&FF
+    TAY
+    STY snd_s2                  \ (a tone: its second write is the same, so none)
+    BCS st_out                  \ (always: N >= 32)
+.st_nz
+    AND #3                      \ the noise register: bits 0-1 the rate (bit 2, white: Exile's noises are all white; a
+    TAX                         \ periodic one is made as white)
+    JSR snd_nr                  \ two random dividers in the rate's band: this write's and the second's
+    STA snd_s2
+    JSR snd_nr
+    TAY
+.st_out
+    JMP snd_out                 \ (page 1)
+.snd_a_end
+ORG SND_B
+.snd_b_start
+\ ---- snd_out (st): the tick's end.  Y = the divider: kept for the next snd_w1 (snd_s1), with whether it must be written
+\ (snd_wx: it is not the last written, or a write is due because the last snd_w1 found the driver suspended); then the
+\ owed ticks, if any (a display end nested into this one), each as a whole tick
+.snd_out
+    STY snd_s1
+    TYA
+    EOR snd_last
+    CMP #1                      \ (C: it differs)
+    LDA snd_sync
+    AND #1
+    ADC #0                      \ (0, 1 or 2)
+    CMP #1
+    LDA #0
+    ROL A
+    STA snd_wx
+    DEC snd_q                   \ (one done: &FF, none owed; else another tick, now)
+    BMI so_x
+    JMP snd_tick
+.so_x
+    RTS
+\ ---- pm_nst (pm, plan section 65): from the stub in a field that is only its frame (lw_nst, I set): the display end counted (LW_PRE)
+\ and the tail's time left (xb, XB_Z) zeroed: the tail under way goes on in this field's time, how far into it unknown.  (An op that
+\ display end found under way sets xb again at its end, sp/dx.6502 xr_7.)  A lost
+.pm_nst
+    INC LW_PRE
+    LDA #0
+    STA XB_Z
+    RTS
+\ ---- snd_w2: the field's second write, from the stub after the tail (lw_dr: I set; at a time that varies with the tail,
+\ which a noise does not mind.  Not from lw_ep: there interrupts are on, and an SEI there made a display end wait: s7's
+\ whole-recording run had three fields locked 2 us late).  st: the last tick's second divider, so the next field's, as
+\ snd_w1's; A lost
+.snd_w2
+    LDA snd_susp
+    BNE sw_x
+    LDA snd_s2
+    CMP snd_last
+    BEQ sw_x
+    STA snd_last
+    STA &FE06
+.sw_x
+    RTS
+\ ---- snd_proc: the original's process_sound (min/exile.6502, IF MIN=0), on its tables, X = a channel's half; out C =
+\ it advanced, A = its value
+.snd_proc
+    CLC
+    LDA sound_duration_low,X
+    BEQ sp_out
+    LDY sound_channel_table_indexes,X
+    LDA sound_channel_counters,X
+    BNE sp_add
+    LDA sound_data_11c4,X
+    BNE sp_nx
+    DEC sound_duration_low,X
+    BEQ sp_out
+.sp_nx
+    INY
+    LDA sound_data_big_lookup_table,Y
+    BPL sp_st
+    DEC sound_data_11c4,X
+    BPL sp_rp
+    AND #&7F
+    STA sound_data_11c4,X
+    INY
+    TYA
+    STA sound_data_11d4,X
+.sp_rp
+    LDY sound_data_11d4,X
+    LDA sound_data_big_lookup_table,Y
+.sp_st
+    STA sound_channel_counters,X
+    INY
+    TYA
+    STA sound_channel_table_indexes,X
+.sp_add
+    LDA sound_duration,X
+    STA snd_used
+    ADC sound_data_big_lookup_table,Y
+    STA sound_duration,X
+    DEC sound_channel_counters,X
+    SEC
+.sp_out
+    RTS
+.snd_b_end
+\ ---- snd_nr: in the cold area's last free bytes (sndc.6502); snd_w1, snd_rx: page 4 (sndl.6502)
+ASSERT snd_b_end <= &0180             \ (88 bytes at least between it and the deepest stack seen, &01D8: over the whole recording)

@@ -2,8 +2,12 @@
 """sim.py [FIELDS] [SEED]: the playfield bank on a bare 6502 (py65), the engine's display code stood in for by
 a model of its strip: every field the window's cells, the invariant region and the gap cells are checked
 against the map (map/world.bin), and the slot's length in cycles is counted (no 1 MHz stretching here).
-Env: KMASK (allowed request bits), DET=1 (trace), X0, Y0 (start square)."""
-import ast, os, random, re, sys
+(The strip's non-zero stores to the leak byte, &7E07, are counted: reported only.)  The blank paths: each
+slot's blank cells and other units saved are read from the bank's counters and summed; the slot's cycle count
+must be one number a move whatever they were (the bank burns what it would have given a sprite bank).
+Env: KMASK (allowed request bits), DET=1 (trace), X0, Y0 (start square), NEAR=1 (the target always one step
+ahead, as before double-rate vertical steps: otherwise each held request's target is 1, 2, 3 or 32 steps ahead)."""
+import re, ast, os, random, re, sys
 from py65.devices.mpu6502 import MPU
 here = os.path.dirname(os.path.abspath(__file__)); B = os.path.join(here, '..', 'build', 'pf')
 Y = ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open(f'{B}/symbols.txt').read()))[0]
@@ -14,7 +18,10 @@ N = int(sys.argv[1]) if len(sys.argv) > 1 else 2000; rng = random.Random(int(sys
 KMASK = int(os.environ.get('KMASK', '15')); DET = os.environ.get('DET')
 mpu = MPU(); mem = mpu.memory; mpu.cycletime = list(mpu.cycletime); mpu.cycletime[0xCE] = 6   # (py65 has DEC abs at 3 cycles)
 for i, b in enumerate(bank): mem[0x8000 + i] = b
-for n in ('ENG_BUILD', 'ENG_SETUP_FRAME', 'ENG_ULA_APPLY', 'ENG_BOOT_SYNC'): mem[E[n]] = 0x60
+TH = int(re.search(r'TH_MAP\s*=\s*&(\w+)', open(f'{here}/ipc.6502').read()).group(1), 16)   # (wa) the map lookup is the fourth bank's: its tools' copy at &C000 (AUXT.bin), the thunk's JSR pointed at it
+for i, b in enumerate(open(f'{B}/AUXT.bin', 'rb').read()): mem[0xC000 + i] = b
+mem[TH + 6] = 0x00; mem[TH + 7] = 0xC0
+for n in ('ENG_BUILD', 'ENG_SETUP_FRAME', 'ENG_BOOT_SYNC'): mem[E[n]] = 0x60
 STOP = 0xFFF0
 def call(addr, a=0, x=0, y=0, limit=4000000):
     mpu.a, mpu.x, mpu.y = a, x, y; mpu.sp = 0xFD; mem[0x1FF] = (STOP - 1) >> 8; mem[0x1FE] = (STOP - 1) & 255
@@ -34,7 +41,7 @@ def phys(b):                   # a MODE 2 byte's two pixels as physical colours 
     l = ((b >> 7) & 1) << 3 | ((b >> 5) & 1) << 2 | ((b >> 3) & 1) << 1 | ((b >> 1) & 1)
     r = ((b >> 6) & 1) << 3 | ((b >> 4) & 1) << 2 | ((b >> 2) & 1) << 1 | (b & 1)
     return (l & 7, r & 7)
-HB = E['ENG_HBUF0']
+HB = E['ENG_HBUF0']; LEAK = 0x7E07; leaks = [0]
 def strip():
     """The engine's strip for the field about to be shown: 128 stores down the entering and leaving cells."""
     cin, cout, y, wy = w16(E['ENG_CIN0']), w16(E['ENG_COUT0']), mem[E['ENG_HROW']], mem[E['ENG_WY']]
@@ -42,6 +49,7 @@ def strip():
     off = lambda P, k: (9 + k) if (P == 1 and k < 6) else (1 + k)
     a = mem[HB + off(P, k - 1) + y]; row = 0
     for w in range(1, 129):
+        if a and 0x3000 + (cin - 0x3000 + 576 * row) % 0x5000 + k == LEAK: leaks[0] += 1
         mem[0x3000 + (cin - 0x3000 + 576 * row) % 0x5000 + k] = a
         mem[0x3000 + (cout - 0x3000 + 576 * row) % 0x5000 + k] = 0
         if (P, k) in ((0, 0), (1, 6)): y += 8
@@ -76,26 +84,38 @@ def check(f, why=''):
 X0 = int(os.environ.get('X0', '150')); Y0 = int(os.environ.get('Y0', '78'))
 c = call(Y['pf_init'], 6, X0, Y0, limit=40000000); print(f'init: {c} cycles; window at {state()[:2]}; grid {[mem[Y[n]] for n in ("pf_vx", "pf_vw", "pf_vy", "pf_vh")]}')
 ok = check(-1, ' (after init)')
-snaps = []; det = []; tailv = 0; grp = {}; cyc = {}; tails = []; moves = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0}; wrong = 0; req = 0; hold = 0
+NEAR = os.environ.get('NEAR'); dist = 1; dbl = 0
+bl = {}; snaps = []; det = []; tailv = 0; grp = {}; cyc = {}; tails = []; moves = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0}; wrong = 0; req = 0; hold = 0
 for f in range(N):
     if hold == 0:
-        req = rng.choice([0, 1, 2, 4, 8, 5, 6, 9, 10, 1, 2, 4, 8]) & KMASK; hold = rng.choice([1, 3, 8, 20, 40, 90])
+        req = rng.choice([0, 1, 2, 4, 8, 5, 6, 9, 10, 1, 2, 4, 8]) & KMASK; hold = rng.choice([1, 3, 8, 20, 40, 90]); dist = 1 if NEAR else rng.choice([1, 2, 2, 3, 32])
     hold -= 1
-    mem[Y['pf_req']] = req
+    # the request as a target: a step ahead of where the window is, each way wanted
+    x0, y0, _ = state(); tx = (x0 + (1 if req & 2 else -1 if req & 1 else 0)) % 2048; ty = (y0 + (2 * dist if req & 8 else -2 * dist if req & 4 else 0)) % 8192
+    if (req & 3) == 3: tx = x0
+    if (req & 12) == 12: ty = y0
+    mem[Y['pf_tgx']] = tx & 255; mem[Y['pf_tgx'] + 1] = tx >> 8; mem[Y['pf_tgy']] = ty & 255; mem[Y['pf_tgy'] + 1] = ty >> 8
     job = mem[Y['pf_job']]
-    y0 = w16(Y['pf_y']); snap = list(mem) + [job]
+    snap = list(mem) + [job]
     n = call(Y['pf_slot']); cyc.setdefault(job, {}); cyc[job][n] = cyc[job].get(n, 0) + 1; moves[job] += 1
+    if job: bl.setdefault(job, []).append((mem[Y['pf_bn']], mem[Y['pf_bu']]))        # (the blank cells met, and the other units saved: blank tiles' set-ups, the aligned column's)
     if job in (1, 2):
-        key = (job, 'aligned' if ((w16(Y['cj_v']) >> 4) & 1) == 0 else 'unaligned', mem[Y['cj_t']]); snaps.append((n, snap)); snaps.sort(key=lambda t: t[0]); snaps[1:-1] = []; grp.setdefault(key, []).append(n); det.append((n, key, mem[Y['cj_cl']], mem[Y['cj_sx']], w16(Y['cj_v']), w16(Y['cj_ae']), w16(Y['cj_al'])))
+        cc = (x0 + (56 if job == 1 else -1)) % 2048; up = ((cc >> 3) & 7) >= ((y0 >> 1) & 7); vv = (y0 - 16 * up) % 8192   # (the entering column, its rows' first line)
+        key = (job, 'aligned' if ((vv >> 4) & 1) == 0 else 'unaligned', 2 * up + ((y0 >> 3) & 1)); snaps.append((n, snap)); snaps.sort(key=lambda t: t[0]); snaps[1:-1] = []; grp.setdefault(key, []).append(n); det.append((n, key, cc & 7, cc >> 3, vv, w16(E['ENG_CIN0']), w16(E['ENG_COUT0'])))
     strip()
     tails.append(call(Y['pf_tail']))
     if mem[Y['pf_tv']]: tailv += 1
+    if mem[Y['pf_done']] & 0x10: dbl += 1
     if DET and f >= int(os.environ.get('DETFROM', '0')): print(f, 'req', req, 'job', job, 'tail', tails[-1], state()[:2], 'y&31', state()[1] & 31, 'V', [mem[Y[n]] for n in ('pf_vx', 'pf_vw', 'pf_vy', 'pf_vh')], 'T', mem[Y['pf_tx']], mem[Y['pf_ty']], 'fill', [mem[Y[n]] for n in ('pf_fm', 'pf_fx', 'pf_fy', 'pf_fn', 'pf_fi')], 'next', mem[Y['pf_job']])
     if not check(f, f' (move {job})'):
         wrong += 1
         if wrong >= int(os.environ.get('MAXBAD', '3')): break
-print(f'{f + 1} fields, {wrong} wrong; moves {moves}; vertical steps made in the tail {tailv}')
+print(f'{f + 1} fields, {wrong} wrong; moves {moves}; vertical steps made in the tail {tailv} (with the slot making one too: {dbl}); non-zero stores to the leak byte by the strip {leaks[0]}')
 for j in sorted(cyc): print(f'  slot, move {j}: cycles ' + ', '.join(f'{k} x{v}' for k, v in sorted(cyc[j].items())))
+# the blank paths: a blank cell is 7 units of 6 microseconds given back, pf_bu the rest; the slot's cycles above have them burnt (no sprite bank)
+for nm, js in (('column', (1, 2)), ('vertical', (3, 4))):
+    v = [b for j in js for b in bl.get(j, [])]
+    if v: print(f'  {nm} steps: {len(v)}; blank cells a step {sum(b[0] for b in v) / len(v):.2f} (of {20 if nm == "column" else 16}); other units {sum(b[1] for b in v) / len(v):.2f}; given back {6 * sum(7 * b[0] + b[1] for b in v) / len(v):.0f} us a step (least {6 * min(7 * b[0] + b[1] for b in v)}, most {6 * max(7 * b[0] + b[1] for b in v)})')
 if os.environ.get('GRP'):
     for k in sorted(grp): print('   ', k, min(grp[k]), max(grp[k]), len(grp[k]))
 print(f'  tail: {min(tails)} to {max(tails)} cycles, mean {sum(tails) // len(tails)}')

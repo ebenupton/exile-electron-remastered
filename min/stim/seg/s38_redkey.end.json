@@ -1,0 +1,23 @@
+{
+ "parent_loops": 15230,
+ "loops": 15431,
+ "px": 1211,
+ "py": 2507,
+ "energy": 255,
+ "held": -1,
+ "heldType": -1,
+ "pockets_used": 3,
+ "vx": 18,
+ "vy": 6,
+ "pan_offsets_at_end": {
+  "x": 0,
+  "y": 0
+ },
+ "red_key_collected_loop": 15371,
+ "min_energy": 255,
+ "grab_list": null,
+ "mpc": {
+  "HOR": 5,
+  "EW": 4
+ }
+}

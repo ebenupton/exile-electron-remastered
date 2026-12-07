@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Exile: the Acorn Electron port (local)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Exile <span>the Acorn Electron port, on Clock Signal's Electron (WebAssembly)</span></h1>
+  <div id="fpl" class="fpl mono" title="Fields per game loop (lower is faster)">fields/loop: -</div>
+  <div id="who" class="who idle" title="Who is in control">LOADING</div>
+</header>
+<main>
+  <section id="screenbox">
+    <canvas id="screen" width="640" height="512" tabindex="0" aria-label="The Electron's display"></canvas>
+    <div id="overlay" class="overlay">Click or press a key to start (sound needs a click)</div>
+  </section>
+  <aside>
+    <div class="group">
+      <h2>Machine</h2>
+      <div class="row">
+        <button id="b-boot" title="Power on with SHIFT held: the disc boots (the title, the Supervisor)">Boot disc (SHIFT+BREAK)</button>
+        <button id="b-break" title="BREAK pressed and let go">BREAK</button>
+      </div>
+      <div class="row">
+        <button id="b-pause">Pause</button>
+        <button id="b-turbo" title="Run as fast as the browser can">Turbo</button>
+        <button id="b-mute">Sound on</button>
+        <input id="vol" type="range" min="0" max="100" value="50" title="Volume">
+      </div>
+    </div>
+    <div class="group">
+      <h2>Stimulus</h2>
+      <div class="row">
+        <select id="logsel"></select>
+      </div>
+      <div class="row">
+        <label>Start <select id="startsel"><option value="auto">as the log says</option><option value="boot">boot from the disc</option><option value="ld_go">harness (ld_go)</option></select></label>
+      </div>
+      <div class="row">
+        <button id="b-play" title="Restart the machine and play the log from its start">Play from the start</button>
+        <button id="b-resume" title="Hand control back to the log (only while nothing has diverged)" disabled>Resume playback</button>
+        <button id="b-stop" title="Take over: the same as pressing a key" disabled>Take over</button>
+      </div>
+      <div id="drop" class="drop">Drop a key log here, or <label class="file">choose a file<input id="file" type="file" accept=".exklog,.bin,.keys,application/octet-stream"></label></div>
+      <div id="loginfo" class="info"></div>
+    </div>
+    <div class="group">
+      <h2>Disc</h2>
+      <div class="row">
+        <button id="b-dl" title="The disc as it is now, saved positions included">Download disc</button>
+        <button id="b-discreset" title="Forget the saved disc; the build's disc at the next boot">Reset disc</button>
+      </div>
+      <div id="discinfo" class="info"></div>
+    </div>
+    <div class="group">
+      <h2>Status</h2>
+      <div id="stats" class="info mono"></div>
+      <div id="buildinfo" class="info"></div>
+    </div>
+  </aside>
+</main>
+<section class="help">
+  <h2>Keys</h2>
+  <table>
+    <tr><th>Electron</th><th>PC</th><th>In Exile</th></tr>
+    <tr><td>Q W</td><td>Q W</td><td>left, right (walk, fly)</td></tr>
+    <tr><td>P L</td><td>P L</td><td>up (jetpack), down</td></tr>
+    <tr><td>, (comma) S G M</td><td>, S G M</td><td>pick up, pocket, get from a pocket, drop</td></tr>
+    <tr><td>R T</td><td>R T</td><td>remember a place, teleport to it</td></tr>
+    <tr><td>; (the BBC's @)</td><td>;</td><td>the booster</td></tr>
+    <tr><td>cursor keys</td><td>arrow keys</td><td>look about (the pan)</td></tr>
+    <tr><td>SPACE, RETURN</td><td>Space, Enter</td><td>fire; in the Supervisor, RETURN ends a name</td></tr>
+    <tr><td>0-9 (the BBC's f0-f9)</td><td>0-9, or F1-F9 and F10 for 0</td><td>the game's function keys; the Supervisor's F0-F7 (F0 runs the game)</td></tr>
+    <tr><td>SHIFT+9 (SHIFT+f9)</td><td>Shift+9 or Shift+F9</td><td>save the position: back to the Supervisor, then F5 saves it to the disc</td></tr>
+    <tr><td>SHIFT, CTRL, FUNC</td><td>Shift, Ctrl, Caps Lock or Alt</td><td>as the game uses them</td></tr>
+    <tr><td>DELETE, ESCAPE, COPY</td><td>Backspace or Delete, Esc, Tab or End</td><td></td></tr>
+    <tr><td>BREAK</td><td>F12 or Pause (Shift+F12: SHIFT+BREAK boots)</td><td></td></tr>
+  </table>
+  <p>During playback any key takes over at once, from that exact state. Cmd/Win shortcuts go to the browser.</p>
+</section>
+<script type="module" src="main.js"></script>
+</body>
+</html>

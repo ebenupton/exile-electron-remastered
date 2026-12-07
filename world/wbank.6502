@@ -79,7 +79,7 @@ cp_rb  = ES_V1 + 48
 cp_bad = ENG_HBUF + 3 * 256 + 168 + 82\            \ (&FF while a pair's plan is being written)
 cp_k   = ENG_HBUF + 4 * 256 + 168 + 26 \   \ (4 x 5: spare bytes of a strip page: world/wvert.6502 F7)
 NOCROSS 16
-.w_hta                          \ the engine's first slot above the window (hta_j): its idle length less W_TOPFIX cycles
-    ESPAD 1042 - 12 - W_TOPFIX
+.w_htpad                        \ the rest of the engine's first slot above the window (hta_j: world.6502 w_hta, the leak
+    ESPAD W_HTPAD                   \ byte's guard, comes first): the slot is its idle length less W_TOPFIX cycles
     RTS
 INCLUDE "world/wvert.6502"

@@ -1,0 +1,22 @@
+\ costs.6502 -- the sprite bank's timing constants: pads, in 2 MHz cycles, found by measurement on the emulated
+\ Electron (min/h/pcal.mjs writes this file; min/h/pslot_t.mjs proves it).  The previous version's: sp/costs-noparticles.6502
+KP_NONE = 454
+KP_NEW = 410
+KP_STEP = 8
+KP_DEAD = 158
+KP_XOUT = 88
+KP_YOUT = 8
+KP_O1 = 26
+KP_O2 = 2
+KP_MAKE = 28
+KP_S6 = 4
+KP_S7 = 222
+KP_S7K = 64
+KP_S7KE = 21
+KP_S7S = 194
+KP_S8 = 0
+KP_MV = 2
+KP_LN = 11
+KP_LQ = 50
+KP_LI = 0
+KP_LP = 102

@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""mkbanks.py PF.bin SP.bin OUTDIR: the two banks' images copied to OUTDIR, and OUTDIR/banks.6502: the addresses the
+game's low code needs that are not fixed entries.  PF_X (pf_x, then pf_y: the window's place, 4 bytes) is read from
+the image: the entry at &8006 (pf_seekx) is JMP to `STX pf_tgx`, and pf_tgx is 5 bytes on from pf_x (pf/pf.6502's
+variables: pf_x, pf_y, pf_req, pf_tgx, pf_tgy); pf_seeky's stores must agree.  If a symbols file is given (4th
+argument) and has pf_x, it must agree too."""
+import os, sys, re, shutil, os
+pf, sp, out = sys.argv[1:4]
+d = open(pf, 'rb').read(); s = open(sp, 'rb').read()
+assert len(d) == 16384 and len(s) == 16384
+def jmp(img, a):
+    assert img[a - 0x8000] == 0x4C, hex(a); return img[a - 0x7FFF] | img[a - 0x7FFE] << 8
+for a in (0x8000, 0x8003, 0x8006, 0x8009, 0x800C): jmp(d, a)
+for a in (0x8000, 0x8003, 0x8009): jmp(s, a)
+sx = jmp(d, 0x8006) - 0x8000; assert d[sx] == 0x8E, 'pf_seekx is not STX abs'
+tgx = d[sx + 1] | d[sx + 2] << 8
+sy = jmp(d, 0x8009) - 0x8000; assert d[sy] == 0x8A and d[sy + 3] == 0x8D and (d[sy + 4] | d[sy + 5] << 8) == tgx + 2, 'pf_seeky does not store pf_tgy after pf_tgx'
+pfx = tgx - 5
+if len(sys.argv) > 4 and os.path.exists(sys.argv[4]):
+    m = re.search(r"'pf_x':(\d+)", open(sys.argv[4]).read())
+    if m: assert int(m.group(1)) == pfx, f'symbols say pf_x = &{int(m.group(1)):04X}, the image &{pfx:04X}'
+assert d[0x3FDB:] == s[0x3FDB:], 'the thunks (pf/ipc.6502) differ between the playfield and sprite banks'
+# (wa) the fourth bank (pf/aux.6502: the playfield's map lookup), beside the playfield's image (AUX.bin), or AUXBIN: its copy of the
+# map lookup's thunk (TH_MAP, 16 bytes) must be the playfield bank's
+auxf = os.environ.get('AUXBIN') or os.path.join(os.path.dirname(pf), 'AUX.bin')
+xa = open(auxf, 'rb').read(); THM = int(re.search(r'TH_MAP\s*=\s*&(\w+)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'pf', 'ipc.6502')).read()).group(1), 16)
+assert xa[THM - 0x8000:THM - 0x8000 + 14] == d[THM - 0x8000:THM - 0x8000 + 14], 'the map lookup\'s thunk (TH_MAP) differs between the playfield bank and the fourth'
+# pf_frame: JSR the engine's frame; JSR pf_tail; LDX pf_job; LDA pf_tv; ORA pf_busy; TAY; LDA pf_spb; BMI; SEC; JSR IPC; JMP pf_fr2
+# (pf_fr2: LDA pf_done; ORA pf_ep; LDX pf_req).  The game's copy of the image has the JSR pf_tail pointed at low's
+# lw_tail (min/low.6502: at LW_TAIL), which calls the tail itself when there is anything for it to do: read here are
+# the tail's address and the variables lw_tail looks at.  The durable image is not changed.
+LW_TAIL = 0x040C
+w = lambda a: d[a - 0x8000] | d[a - 0x7FFF] << 8
+fr = jmp(d, 0x8003); b = lambda a: d[a - 0x8000]
+assert b(fr) == 0x20 and b(fr + 3) == 0x20 and b(fr + 6) == 0xAE and b(fr + 9) == 0xAD and b(fr + 12) == 0x0D and b(fr + 15) == 0xA8 and b(fr + 16) == 0xAD and b(fr + 19) == 0x30 and b(fr + 21) == 0x38 and b(fr + 22) == 0x20 and b(fr + 25) == 0x4C, 'pf_frame is not as min/mkbanks.py expects'
+tail, job, busy, fr2 = w(fr + 4), w(fr + 7), w(fr + 13), w(fr + 26)
+assert b(fr2) == 0xAD and b(fr2 + 3) == 0x0D and b(fr2 + 6) == 0xAE and w(fr2 + 7) == pfx + 4, 'pf_fr2 is not as min/mkbanks.py expects'
+done = w(fr2 + 1); req = w(fr2 + 7)
+# (eq, plan section 63: pf_frame's JSR is to pt_qe, the earthquake's test: LDA QK_EQ; ORA eq_m; BNE; JMP pf_tail.  The stub calls pt_qe
+# (PF_TAIL); pf_nf is read from pf_tail itself)
+ptail = w(tail + 9) if b(tail) == 0xAD and b(tail + 3) == 0x0D and b(tail + 6) == 0xD0 and b(tail + 8) == 0x4C else tail
+assert b(ptail) == 0xAD, 'pf_tail does not begin LDA pf_nf'
+nf = w(ptail + 1)
+if len(sys.argv) > 4 and os.path.exists(sys.argv[4]):
+    t = open(sys.argv[4]).read()
+    for n, v in (('pf_tv', w(fr + 10)), ('pf_fr_end', fr + 6), ('pf_tail', ptail), ('pt_qe', tail), ('pf_job', job), ('pf_busy', busy), ('pf_done', done), ('pf_req', req), ('pf_nf', nf)):
+        m = re.search(rf"'{n}':(\d+)", t)
+        if m: assert int(m.group(1)) == v, f'symbols say {n} = &{int(m.group(1)):04X}, the image &{v:04X}'
+os.makedirs(out, exist_ok=True)
+tv = w(fr + 10)
+# (section 27, worklist item 36: in the game's copy the call is a JMP (lw_tail comes back by JMP pf_fr_end, or drops only
+# the stub's return when the tail is left out), and the frame's closing JMP pf_fr2 is an RTS: nothing reads its result)
+# (section 32: low's stub calls the engine's frame itself (PF_FIRQ: pf_frame's first JSR's operand), then the tail, then pf_fr_end:
+# only the closing RTS is written into the game's copy now)
+dd = bytearray(d); dd[fr + 25 - 0x8000] = 0x60; firq = w(fr + 1)
+open(f'{out}/PF.bin', 'wb').write(dd); shutil.copyfile(sp, f'{out}/SP.bin'); shutil.copyfile(auxf, f'{out}/AUX.bin')
+rw = [s[0xF8 + 2 * k] | s[0xF9 + 2 * k] << 8 for k in range(4)]   # (the sprite bank's sp_rw at &80F6: the up-down hot loop's restart (&80F6), the upright one's (its LDA; BMI 8 on, STA 10 on), the sheet loop's BMI and STA, its restart: low's lw_iq)
+qd = s[0xF6] | s[0xF7] << 8
+assert all(0x8000 <= a < 0xC000 for a in rw) and s[rw[1] - 0x8003] == 0x59 and s[rw[2] - 0x8000] == 0x99 and s[rw[3] - 0x8000] == 0xBD, 'the sprite bank has no sp_rw at &80F6'
+b_ = lambda a: s[a - 0x8000]
+assert b_(rw[0]) == 0xB9 and b_(rw[0] + 3) == 0xF0 and b_(rw[0] + 5) == 0x59 and b_(rw[0] + 8) in (0x30, 0x10) and b_(rw[0] + 10) == 0x99, 'the upright hot loop is not LDA abs,Y : BEQ : EOR abs,Y : BMI (BPL: section 50) : STA abs,Y'
+assert b_(qd) == 0xBD and b_(qd + 3) == 0xF0 and b_(qd + 5) == 0x59 and b_(qd + 8) in (0x30, 0x10) and b_(qd + 10) == 0x99, 'the up-down hot loop is not LDA abs,X : BEQ : EOR abs,Y : BMI : STA abs,Y'
+assert b_(rw[1]) in (0x30, 0x10) and b_(rw[1] + 2) == 0x99 and rw[2] == rw[1] + 2, 'the sheet loop is not EOR abs,Y : BMI : STA abs,Y'
+assert len({rw[0] >> 8, (rw[0] + 10) >> 8, qd >> 8, (qd + 10) >> 8, rw[1] >> 8, rw[2] >> 8, rw[3] >> 8}) == 1, 'the two line loops are not in one page (low.6502 lw_iq compares one high byte)'
+open(f'{out}/banks.6502', 'w').write(f'\\ generated by min/mkbanks.py from {pf}\nSP_QK = &{rw[0]:04X}\nSP_QD = &{qd:04X}\nSP_QE = &{rw[1]:04X}\nSP_QS = &{rw[2]:04X}\nSP_QC = &{rw[3]:04X}\nPF_X = &{pfx:04X}\nLW_TAIL = &{LW_TAIL:04X}\nPF_TAIL = &{tail:04X}\nPF_NF = &{nf:04X}\nPF_JOB = &{job:04X}\nPF_BUSY = &{busy:04X}\nPF_DONE = &{done:04X}\nPF_REQ = &{req:04X}\nPF_TV = &{tv:04X}\nPF_FREND = &{fr + 6:04X}\nPF_FIRQ = &{firq:04X}\n' + ''.join(f'PF_HOLD = &{int(m.group(1)):04X}\n' for m in [re.search(r"'pf_hold':(\d+)", open(sys.argv[4]).read())] if m) + ''.join(f'PF_LAST = &{int(m.group(1)):04X}\n' for m in [re.search(r"'pf_last':(\d+)", open(sys.argv[4]).read())] if m) + (lambda m: f'PF_FL = &{int(m.group(1)):04X}\n' if m else 'PF_FL = &0000\n')(re.search(r"'pf_fl':(\d+)", open(sys.argv[4]).read())) + (lambda m: f'PF_PWFX = &{int(m.group(1)):04X}\n' if m else 'PF_PWFX = &2F13\n')(re.search(r"'pw_fx':(\d+)", open(sys.argv[4]).read())) + ''.join(f'PF_ENGWX = &{m.group(1)}\n' for m in [re.search(r"^ENG_WX = &([0-9A-F]+)", open(os.path.join(os.path.dirname(sys.argv[4]), 'engine.6502')).read(), re.M)] if m))   # (fx: the engine's wx, which the stub sets for the shudder)
+print(f'banks: pf_x at &{pfx:04X}; pf_tail at &{tail:04X}; the engine\'s frame at &{firq:04X}: low\'s stub calls them itself')

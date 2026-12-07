@@ -5,8 +5,13 @@
 ROMSEL  = &FE05
 PF_INIT  = &8000
 PF_FRAME = &8003
-D_LOAD  = &1D00
+PF_SEEKX = &8006
+PF_SEEKY = &8009
+PF_LINK  = &800C
+D_LOAD  = &1C00
 D_IMAGE = &1F00
+AUX_PAGES = 11                  \ (wa) the fourth bank's map lookup carried after the image: its first 11 pages (pf/mkpf.py asserts it is no longer)
+INCLUDE "pf/ipc.6502"           \ (TH_MAP)
 D_X0 = 150                      \ the first square: by the ship
 D_Y0 = 76
 ORG D_LOAD
@@ -16,10 +21,47 @@ GUARD D_IMAGE
     LDA &F4
     STA d_old
     LDX #0
-.d_next
-    LDA d_banks,X
-    BMI d_none
+    JSR d_find                  \ the playfield's bank
+    BCS d_none
     STA d_bank
+    LDA #HI(D_IMAGE)            \ the image into the bank
+    LDY #&40
+    JSR d_copy
+    INX                         \ (wa) and the fourth bank, the next one: the map lookup (pf/aux.6502), its first AUX_PAGES pages
+    JSR d_find                  \ and its thunk (TH_MAP), from after the image
+    BCS d_none
+    STA d_abank
+    LDA #HI(D_IMAGE) + &40
+    LDY #AUX_PAGES
+    JSR d_copy
+    LDY #20
+.d_th
+    LDA D_IMAGE + &4000 + 256 * AUX_PAGES,Y
+    STA TH_MAP,Y
+    DEY
+    BPL d_th
+    LDA d_bank                  \ the thunk's immediates: the playfield's number in the fourth bank's copy, the fourth's in the
+    STA TH_MAP + 10             \ playfield's
+    JSR d_page
+    LDA d_abank
+    STA TH_MAP + 1
+    JMP d_go
+.d_none
+    LDA d_old
+    JSR d_page
+    CLI
+    LDX #0
+.d_msg
+    LDA d_text,X
+    BEQ d_ret
+    JSR &FFEE
+    INX
+    BNE d_msg
+.d_ret
+    RTS
+.d_find                         \ from d_banks,X on: the first bank that holds what is written to it and is no ROM image: paged,
+    LDA d_banks,X               \ A = its number, C = 0 (C = 1: none)
+    BMI d_fx
     JSR d_page
     LDY &8007                   \ a ROM image (a copyright string at (&8007)) is left alone
     LDA &8000,Y
@@ -39,28 +81,22 @@ GUARD D_IMAGE
     EOR #&FF
     STA &BFFF
     PLP
-    BEQ d_found
+    BEQ d_fy
 .d_skip
     INX
-    BNE d_next
-.d_none
-    LDA d_old
-    JSR d_page
-    CLI
-    LDX #0
-.d_msg
-    LDA d_text,X
-    BEQ d_ret
-    JSR &FFEE
-    INX
-    BNE d_msg
-.d_ret
+    BNE d_find
+.d_fx
+    SEC
     RTS
-.d_found
-    LDA #HI(D_IMAGE)            \ the image into the bank
+.d_fy
+    LDA d_banks,X
+    CLC
+    RTS
+.d_copy                         \ Y pages from A00 to &8000 in the paged bank
     STA d_c1+2
     LDA #&80
     STA d_c2+2
+    STY d_n
     LDY #0
 .d_c1
     LDA D_IMAGE,Y
@@ -70,9 +106,16 @@ GUARD D_IMAGE
     BNE d_c1
     INC d_c1+2
     INC d_c2+2
-    LDA d_c2+2
-    CMP #&C0
+    DEC d_n
     BNE d_c1
+    RTS
+.d_go
+    LDX #7                      \ (wa) water levels for the water split (pf/water.6502 reads WL_L, WL_H): a game's, made up (d_wl)
+.d_wl0
+    LDA d_wl,X
+    STA WL_L,X
+    DEX
+    BPL d_wl0
     LDX #&FF
     TXS
     LDA d_bank
@@ -82,6 +125,16 @@ GUARD D_IMAGE
     STA &0204
     LDA #HI(d_irq)
     STA &0205
+    LDA d_x0+1                  \ the first square as the place kept here: 8 columns and 32 lines a square
+    ASL A : ROL d_pos+1 : ASL A : ROL d_pos+1 : ASL A : ROL d_pos+1
+    STA d_pos : STA d_tg
+    LDA d_pos+1 : STA d_tg+1
+    LDA d_y0+1
+    STA d_pos+3
+    LDA #0
+    LSR d_pos+3 : ROR A : LSR d_pos+3 : ROR A : LSR d_pos+3 : ROR A
+    STA d_pos+2 : STA d_tg+2
+    LDA d_pos+3 : STA d_tg+3
     LDA d_bank
 .d_x0
     LDX #D_X0
@@ -126,9 +179,50 @@ GUARD D_IMAGE
     STA ROMSEL
     LDA d_b30                   \ display end (and RTC) cleared; the bank paged
     STA ROMSEL
-    LDA d_keys
-    JSR PF_FRAME                \ the slot, the window; back at its exit
+    JSR PF_FRAME                \ the slot, the window; back at its exit: A = the moves made
     STA d_moved
+    LDX #0                      \ the window's place, kept here from the moves: columns, then lines
+    LSR A                       \ (bit 0 left, 1 right, 2 up, 3 down)
+    BCC d_m1
+    JSR d_dec
+.d_m1
+    LSR A
+    BCC d_m2
+    JSR d_inc
+.d_m2
+    LDX #2
+    LSR A
+    BCC d_m3
+    JSR d_dec
+    JSR d_dec
+.d_m3
+    LSR A
+    BCC d_m4
+    JSR d_inc
+    JSR d_inc
+.d_m4
+    LSR A                       \ (bit 4: the vertical move was made twice, four lines)
+    BCC d_m5
+    LDA d_moved
+    AND #&0C
+    LSR A
+    LSR A
+    JMP d_m2
+.d_m5
+    LDA d_keys                  \ the target: two columns or sixteen lines ahead of the window each way a key is held
+    LDX #0                      \ (a key let go leaves it where it was; sixteen lines: more than the bank's PF_TV, 8: its double-rate steps)
+    JSR d_aim
+    LDX d_tg
+    LDY d_tg+1
+    JSR PF_SEEKX
+    LDA d_keys
+    LSR A
+    LSR A
+    LDX #2
+    JSR d_aim
+    LDX d_tg+2
+    LDY d_tg+3
+    JSR PF_SEEKY
     INC d_field
     LDA #8                      \ the keyboard (slot 8: the matrix over &8000-&BFFF; out by way of 12)
     STA ROMSEL
@@ -178,9 +272,57 @@ GUARD D_IMAGE
     TAY
     LDA &FC
     RTI
+\ d_aim: A's bits 0, 1 = back, on; X = 0 columns, 2 lines: the target two columns or sixteen lines from the window that way
+.d_aim
+    AND #3
+    BEQ d_a9
+    CMP #3
+    BEQ d_a9
+    LSR A
+    BCC d_a2
+    SEC                         \ (back)
+    LDA d_pos,X
+    SBC d_an,X
+    STA d_tg,X
+    LDA d_pos+1,X
+    SBC #0
+    STA d_tg+1,X
+    RTS
+.d_a2
+    CLC
+    LDA d_pos,X
+    ADC d_an,X
+    STA d_tg,X
+    LDA d_pos+1,X
+    ADC #0
+    STA d_tg+1,X
+    RTS
+.d_an       EQUB 2, 0, 16       \ (how far: columns, lines)
+.d_a9
+    RTS
+.d_inc
+    INC d_pos,X
+    BNE d_i9
+    INC d_pos+1,X
+.d_i9
+    RTS
+.d_dec
+    PHA
+    LDA d_pos,X
+    BNE d_d1
+    DEC d_pos+1,X
+.d_d1
+    DEC d_pos,X
+    PLA
+    RTS
+.d_pos      EQUW 0, 0           \ the window: byte column, line (as the bank keeps them, modulo its world)
+.d_tg       EQUW 0, 0
+.d_wl       EQUB &40, &00, &00, &80, &50, &58, &5A, &4F   \ (wa) four ranges' levels, low bytes then high: range 2 (the first square's) under range 1's
 .d_banks    EQUB 0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15, &FF
 .d_old      EQUB 0
 .d_bank     EQUB 0
+.d_abank    EQUB 0              \ (wa) the fourth bank
+.d_n        EQUB 0
 .d_b30      EQUB 0
 .d_keys     EQUB 0
 .d_kforce   EQUB 0

@@ -1,0 +1,110 @@
+\ part.6502 -- the minimal port's particles, the game's side (in the game bank since section 13; it was cold).  The particles
+\ themselves are the sprite bank's (sp/part.6502), made and moved in the interrupt's fixed slots; the game only
+\ asks, and nothing of the game's is written here: registers, flags, zero page and its state are as they were
+\ (the oracle has no particles at all: add_particles returns at once).  The requests and the two things the
+\ sprite bank needs to know of the game are in main memory at pf/ipc.6502's PQ_* (each byte has one writer).
+\ pq_tick, once a loop, is in the bank (min/gfx.6502): it is run every loop.
+.pq_a       EQUB 0
+.pq_x       EQUB 0
+.pq_nh      EQUB 0
+\ pq_push: add_particles: A = how many, Y = the kind; all kept.  What the original's code is given (the place, the
+\ angle, the object's motion and size), into the ring at its head, if the place is on the screen or within a
+\ square of it (the original's test) and the ring is not full (PQ_DROP counts those)
+.pq_push
+    PHP
+    STA pq_a
+    STX pq_x
+    LDX PQ_HEAD                 \ (written straight into the place at the head: free, for the sprite bank reads only from the tail up to the head; kept only if the head moves)
+    LDA particle_tables+6,Y     \ where: the object's place, or the caller's
+    STA PQ_Q+15,X               \ (pt: the kind's flags as they are now, for the sprite bank: the jetpack's are rewritten by the sprite)
+    AND #&20
+    BEQ pqp_own
+    LDA this_object_x_low
+    STA PQ_Q+2,X
+    LDA this_object_y_low
+    STA PQ_Q+3,X
+    LDA this_object_x
+    STA PQ_Q+4,X
+    LDA this_object_y
+    STA PQ_Q+5,X
+    JMP pqp_pos
+.pqp_own
+    LDA this_object_x_centre_low_OR_particle_x_low
+    STA PQ_Q+2,X
+    LDA this_object_y_centre_low_OR_particle_y_low
+    STA PQ_Q+3,X
+    LDA this_object_x_centre_OR_particle_x
+    STA PQ_Q+4,X
+    LDA this_object_y_centre_OR_particle_y
+    STA PQ_Q+5,X
+.pqp_pos
+    LDA VW_X                    \ (win: the visibility view) on the screen, or within a square of it (the original's test)
+    CLC
+    SBC PQ_Q+4,X
+    SEC
+    SBC #1
+    CMP #256-(VW+2)
+    BCC pqp_out
+    LDA PQ_Q+5,X
+    SBC VW_Y
+    CLC
+    ADC #1
+    CMP #VH+2
+    BCS pqp_out
+    TXA                         \ (C = 0)
+    ADC #16
+    AND #&7F
+    CMP PQ_TAIL
+    BEQ pqp_full                \ (the ring is full: this one is not made)
+    STA pq_nh
+    TYA
+    STA PQ_Q+0,X
+    LDA pq_a
+    CMP #33
+    BCC pqp_n
+    LDA #32
+.pqp_n
+    STA PQ_Q+1,X
+    LDA angle
+    STA PQ_Q+6,X
+    LDA acceleration_x
+    STA PQ_Q+7,X
+    LDA acceleration_y
+    STA PQ_Q+8,X
+    LDA this_object_vel_x
+    STA PQ_Q+9,X
+    LDA this_object_vel_y
+    STA PQ_Q+10,X
+    LDA this_object_angle
+    STA PQ_Q+11,X
+    LDA this_object_flags_lefted
+    STA PQ_Q+12,X
+    LDA this_object_width
+    STA PQ_Q+13,X
+    LDA this_object_height
+    STA PQ_Q+14,X
+    LDA pq_nh
+    STA PQ_HEAD
+.pqp_out
+    LDX pq_x
+    LDA pq_a
+    PLP
+    RTS
+.pqp_full
+    INC PQ_DROP
+    BNE pqp_out
+    INC PQ_DROP+1
+    JMP pqp_out
+\ pq_init: the start (min_start): no request, the waterline below everything
+.pq_init
+    LDA #0
+    STA PQ_HEAD
+    STA PQ_TAIL
+    STA PQ_WSEL
+    STA PQ_DROP
+    STA PQ_DROP+1
+    LDA #&FF
+    STA PQ_WL
+    STA PQ_WL+2
+    STA PQ_LOOP                 \ (the first loop's tick gives the waterline: pq_tick, every eighth)
+    RTS

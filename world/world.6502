@@ -23,10 +23,11 @@ W_X0   = 1200 - 72              \ the camera's start (map column, map row of cel
 W_Y0   = 224
 TB_C0  = 3                      \ the grid's square columns: the view's eight, three before, three after
 TB_CN  = 14
-W_TOPFIX = 22                   \ (cycles off the engine's first top slot: see w_hta)
+W_TOPFIX = -6                   \ (cycles off the engine's first top slot: see w_hta)
+W_HTPAD  = 749                  \ (w_htpad: the slot's rest after the leak guard, calibrated against pal 29/712)
 W_WIN  = 56                     \ the window's width in cells (elkgame's WIN_W)
 W_ROWS = 8                      \ the grid's square rows (from (my - 8) >> 2: one in hand above and below)
-W_BUD  = 2814                   \ the slot's budget for ex_sched (microseconds), and what w_burn's way adds
+W_BUD  = 2816                   \ the slot's budget for ex_sched (microseconds), and what w_burn's way adds
 
 ORG W_MAIN
 GUARD W_LOAD
@@ -61,6 +62,10 @@ GUARD W_LOAD
     NOP                         \ (the engine's frame must start at its own time after the interrupt: the picture's
     JSR ENG_FRAME               \ mid-line mode changes are timed from here.  Checked against the picture itself:
                                 \ harness timing must read pal 29/712 exit 158/8)
+    LDA wh_sv                   \ (the leak byte's guard, w_hta: its strip byte put back now the window is drawn)
+    LDY wh_ix
+.wh_rs
+    STA &9700,Y
     CLC                         \ the window's offset: the column the slot committed, its vertical step (the slot
     LDA elk_ox                  \ itself only picks the engine's window from the three ready for it, below)
     ADC elk_cstep
@@ -747,6 +752,89 @@ GUARD W_LOAD
 .w_kp       SKIP 66             \ each table's palette and mirror (0, &80): world/mkworld.py; the camera's search
 .w_km       SKIP 66
 .w_bank     EQUB 0
+\ ---- w_hta: the engine's first slot above the window (hta_j), in main RAM: the leak byte's guard (docs/world-repair.md).
+\ elkgame keeps &7E07 zero (its build zeroes it every field: on a real ULA each window line's last mode write shows
+\ RAM[&7E07] in its video slot); with HOSTBUF the strip's bytes are the host's, so in a field that commits a column the
+\ byte the strip would store at &7E07 (line 7 of the entering column's cell at &7E00, if that cell is one of the
+\ window's 16 rows) is zeroed in the strip's page here and put back after the window (the tail, wh_rs).  One length
+\ every way (no branch but the loop's), then the bank's pad (w_htpad) to the slot's length.
+.w_hta
+    LDA es_st1+1                \ the committed column's cell of the window's first row (commit's store operand)
+    STA wh_d
+    SEC
+    LDA #0
+    SBC wh_d
+    STA wh_d                    \ D = (&7E00 - cell) mod &5000 (bytes: a multiple of 8)
+    LDA #&7E
+    SBC es_st1+2
+    TAX
+    LDA #0
+    ADC #&FF                    \ (A = &FF if it went below zero, else 0)
+    AND #&50
+    STA wh_t
+    TXA
+    CLC
+    ADC wh_t
+    STA wh_dh
+    ASL wh_d                    \ q = D / 64 (low 8 bits); the row is q / 9 if D is 576 r, r < 16: wh_rt
+    ROL A
+    ASL wh_d
+    ROL A
+    TAX
+    LDA wh_rt,X
+    STA wh_r
+    LDA wh_dh                   \ no row if D is not a multiple of 64 (lost bits 3-5) or D >= &4000 (q past 255)
+    AND #&C0
+    STA wh_t
+    LDA es_st1+1
+    EOR #&FF                    \ (the low byte of D is -lo: bits 3-5 of D are zero iff those of lo are)
+    CLC
+    ADC #1
+    AND #&38
+    ORA wh_t
+    CMP #1                      \ C = 1: no row
+    LDA wh_r
+    AND #&10
+    ADC #0                      \ A = 16 + C if the table said none, else C: non-zero means no row
+    STA wh_t
+    LDA ENG_SMODE               \ keep the byte unless this field commits (smode 1) and a row is the cell's
+    EOR #1
+    ORA wh_t
+    CMP #1
+    LDA #0
+    SBC #0                      \ C = 0 (zero it): &FF
+    EOR #&FF                    \ &FF to keep, 0 to zero
+    STA wh_t
+    LDA ENG_K0                  \ its place in the strip's page: HROW + 8 row + 7, the rows counted from the window's
+    CMP #1                      \ second line's (HROW's), one less when the first line is its row's last (k0 = 0: C = 0)
+    LDA wh_r
+    AND #15
+    SBC #0
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC ENG_HROW
+    ADC #7
+    STA wh_ix
+    TAY
+    LDA es_m3+2                 \ the strip's page (commit's load operand)
+    STA wh_ld+2
+    STA wh_st+2
+    STA wh_rs+2
+.wh_ld
+    LDA &9700,Y
+    STA wh_sv
+    AND wh_t
+.wh_st
+    STA &9700,Y
+    JMP w_htpad
+.wh_d       EQUB 0
+.wh_dh      EQUB 0
+.wh_t       EQUB 0
+.wh_r       EQUB 0
+.wh_ix      EQUB 0
+.wh_sv      EQUB 0
 .w_b30      EQUB 0
 .w_field    EQUB 0
 .w_keys     EQUB 0
@@ -958,6 +1046,8 @@ W_MAIN2 = &2400
 ORG W_MAIN2
 GUARD &2F00
 INCLUDE "world/wplan.6502"
+ALIGN &100
+.wh_rt      FOR q, 0, 255 : IF q MOD 9 = 0 AND q DIV 9 < 16 : EQUB q DIV 9 : ELSE : EQUB 16 : ENDIF : NEXT   \ (w_hta: page-aligned, so its indexed load is one length)
 .W_MAIN2_END
 SAVE "build/world/main2.bin", W_MAIN2, W_MAIN2_END
 PRINT "second area", ~W_MAIN2, "-", ~W_MAIN2_END

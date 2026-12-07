@@ -33,11 +33,11 @@ ES_RES    = 300                 \ (kept for the queue's and the particles' sched
 ENDIF
 ES_CHOOSE = 270                 \ the units' costs (cycles: body and dispatch)
 ES_CALC   = 1836
-ES_SCAN   = 642
+ES_SCAN   = 640
 ES_FILLA  = 2748                \ a key's tables: TCC's half, T33's (and the tile's unit again)
 ES_FILLB  = 2976
 ES_MISS   = 300                 \ (a tile unit that finds its key not kept: what it has not done, besides its rows)
-ES_TILE0  = 790                 \ a tile: its own, and each row
+ES_TILE0  = 789                 \ a tile: its own, and each row
 ES_TILER  = 352
 ES_PAD_PICK = 202                \ (pick with every pair whole: as long as es_next)
 ES_NFIT   = 78                 \ (es_next's count of the rows that fit, when the whole tile does)
@@ -246,8 +246,8 @@ ENDIF
     LDA es_t
     ADC elk_mx+1
     STA es_w+1
-    LDA elk_ox
-    BEQ ec_2
+    LDA elk_ox                  \ (the three ways one length, 17-18 cycles: world-repair)
+    BEQ ec_0
     BMI ec_1
     LDA #&FF
     STA es_dir
@@ -255,6 +255,9 @@ ENDIF
 .ec_1
     LDA #1
     STA es_dir
+    JMP ec_2
+.ec_0
+    NOP : NOP : NOP : NOP : NOP
 .ec_2
     JSR es_edge
     LDA elk_oy                  \ R1: the map row of the window's second line: elk_my + floor((oy + 1) / 8)
@@ -407,7 +410,7 @@ ENDIF
     BNE es_s3b
     LDA #ES_US
     STA ej_job
-    JMP es_s4
+    JMP es_s3b + 4              \ (54 cycles every way: world-repair)
 .es_s3b
     NOP
     NOP
@@ -415,7 +418,7 @@ ENDIF
     NOP
     JMP es_s4
 .es_s3a
-    ESPAD 43
+    ESPAD 49
 .es_s4
     DEC es_t+3
     BMI es_s4a

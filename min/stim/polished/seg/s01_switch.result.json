@@ -1,0 +1,15 @@
+{
+ "th": 0,
+ "loops": 183,
+ "orig_loops": 201,
+ "parent_loops": 0,
+ "end": {
+  "px": 2498,
+  "py": 2000,
+  "vx": 0,
+  "vy": 24,
+  "energy": 255,
+  "held": -1,
+  "pockets_used": 0
+ }
+}

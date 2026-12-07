@@ -1,0 +1,269 @@
+{
+ "loops": 7529,
+ "marks": [
+  {
+   "loop": 94,
+   "name": "touched switch (unlocks floor doors)"
+  },
+  {
+   "loop": 139,
+   "name": "dropped to lower deck"
+  },
+  {
+   "loop": 201,
+   "name": "fell through lower door (segment 1 end)"
+  },
+  {
+   "loop": 603,
+   "name": "landed on the Pericles"
+  },
+  {
+   "loop": 615,
+   "name": "remembered position (segment 2 end)"
+  },
+  {
+   "loop": 1593,
+   "name": "east along the ledge, beside the grenade"
+  },
+  {
+   "loop": 2077,
+   "name": "picked up grenade"
+  },
+  {
+   "loop": 2095,
+   "name": "pocketed grenade (segment 3 end)"
+  },
+  {
+   "loop": 2157,
+   "name": "teleported back to remembered position (segment 4 end)"
+  },
+  {
+   "loop": 2309,
+   "name": "grenade in hand from the pocket (segment 5)"
+  },
+  {
+   "loop": 2315,
+   "name": "dropped the grenade on the bridge roof door"
+  },
+  {
+   "loop": 2413,
+   "name": "bridge roof door gone (blast); ship moved clear to the west"
+  },
+  {
+   "loop": 2433,
+   "name": "segment 5 end (ship outside the bridge's west wall, energy 255)"
+  },
+  {
+   "loop": 2512,
+   "name": "climbed back above the hole (2442,2403)"
+  },
+  {
+   "loop": 2579,
+   "name": "dropped into the bridge (segment 6 end)"
+  },
+  {
+   "loop": 2605,
+   "name": "picked up bridge grenade 1"
+  },
+  {
+   "loop": 2613,
+   "name": "pocketed bridge grenade 1"
+  },
+  {
+   "loop": 2659,
+   "name": "picked up bridge grenade 2"
+  },
+  {
+   "loop": 2667,
+   "name": "pocketed bridge grenade 2"
+  },
+  {
+   "loop": 3139,
+   "name": "flew out of bridge, landed east of Pericles"
+  },
+  {
+   "loop": 3275,
+   "name": "remembered beside landing gear"
+  },
+  {
+   "loop": 3384,
+   "name": "up through the airlock, cannon pushed aside; in the hull"
+  },
+  {
+   "loop": 3422,
+   "name": "picked up hull grenade"
+  },
+  {
+   "loop": 3430,
+   "name": "hull grenade pocketed (3 held)"
+  },
+  {
+   "loop": 3452,
+   "name": "teleported back to landing gear"
+  },
+  {
+   "loop": 3460,
+   "name": "remembered again beside the landing gear"
+  },
+  {
+   "loop": 3567,
+   "name": "dived down the hole onto the green door (turret over the hole)"
+  },
+  {
+   "loop": 3569,
+   "name": "grenade dropped on green door"
+  },
+  {
+   "loop": 3581,
+   "name": "green door destroyed (ship teleported clear, at the gear)"
+  },
+  {
+   "loop": 3661,
+   "name": "flew west to the hole (turret over it)"
+  },
+  {
+   "loop": 3706,
+   "name": "through the green door's place"
+  },
+  {
+   "loop": 3876,
+   "name": "in the passage below the green door"
+  },
+  {
+   "loop": 3888,
+   "name": "UP pressed three times (the pan is limited to one half square up on this build)"
+  },
+  {
+   "loop": 4057,
+   "name": "top of north-west diagonal passage"
+  },
+  {
+   "loop": 4106,
+   "name": "stepped into long shaft"
+  },
+  {
+   "loop": 4440,
+   "name": "bottom of long shaft"
+  },
+  {
+   "loop": 4448,
+   "name": "remembered at shaft bottom"
+  },
+  {
+   "loop": 4623,
+   "name": "in the shelter below the ledge's lip (2408,4106)"
+  },
+  {
+   "loop": 4688,
+   "name": "picked up grenade beside second turret"
+  },
+  {
+   "loop": 4690,
+   "name": "pocketed (3 held)"
+  },
+  {
+   "loop": 4702,
+   "name": "teleported back to shaft bottom"
+  },
+  {
+   "loop": 4720,
+   "name": "remembered at shaft bottom again"
+  },
+  {
+   "loop": 4847,
+   "name": "flew back up the shaft"
+  },
+  {
+   "loop": 4922,
+   "name": "in the large cavern at 2292,3392"
+  },
+  {
+   "loop": 4930,
+   "name": "view panned up twice (enhanced s5a)"
+  },
+  {
+   "loop": 5190,
+   "name": "on the imps' terrace"
+  },
+  {
+   "loop": 5318,
+   "name": "on the yellow platform"
+  },
+  {
+   "loop": 5342,
+   "name": "through the yellow platform"
+  },
+  {
+   "loop": 5636,
+   "name": "at the bee-room door (diagonal passage)"
+  },
+  {
+   "loop": 5796,
+   "name": "beside the flask in the bee room"
+  },
+  {
+   "loop": 5806,
+   "name": "picked up flask"
+  },
+  {
+   "loop": 5827,
+   "name": "flask thrown east under the closing door"
+  },
+  {
+   "loop": 5863,
+   "name": "ship out under the closing bee-room door"
+  },
+  {
+   "loop": 5900,
+   "name": "flask picked up on the ledge below the door (shaft)"
+  },
+  {
+   "loop": 6318,
+   "name": "carried past 2069,3972"
+  },
+  {
+   "loop": 6360,
+   "name": "carried past 2098,3973"
+  },
+  {
+   "loop": 6408,
+   "name": "carried past 2124,3972"
+  },
+  {
+   "loop": 6448,
+   "name": "carried past 2138,3942"
+  },
+  {
+   "loop": 6489,
+   "name": "carried past 2152,3908"
+  },
+  {
+   "loop": 6541,
+   "name": "carried past 2165,3872"
+  },
+  {
+   "loop": 6780,
+   "name": "up through the gap by the yellow platform, flask held"
+  },
+  {
+   "loop": 6812,
+   "name": "up through the platform; in the alcove holding the flask"
+  },
+  {
+   "loop": 7307,
+   "name": "on the ledge east of the pool with the flask"
+  },
+  {
+   "loop": 7363,
+   "name": "flask dropped down the pool's shaft"
+  },
+  {
+   "loop": 7517,
+   "name": "flask full, afloat in the pool"
+  },
+  {
+   "loop": 7529,
+   "name": "remembered above the pool (full flask in the pool)"
+  }
+ ]
+}

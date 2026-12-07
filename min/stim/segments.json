@@ -1,0 +1,1366 @@
+{
+ "build": "port/build/min/e (minimal Electron port, regenerated on build of 23 Nov 02:25, pans and vertical catch-up, sections 15-16)",
+ "loop0": "the game's first process_keys after the loader (no keys before it)",
+ "keys_format": "39 bytes a loop (min/h/keys.mjs)",
+ "segments": [
+  {
+   "name": "s01_switch",
+   "script": "seg/s01_switch.mjs",
+   "parent": null,
+   "start": 0,
+   "end": 201,
+   "keys": "seg/s01_switch.keys.bin",
+   "intent": "touch the switch that unlocks the Perseus floor doors (type 66, flags bit 7); fall through the floor door to the lower deck",
+   "route": "idle 60 loops; W until px>=2514 (switch touched at loop 94); Q to px<=2503; fall to py>=1950 (lower deck); Q to px<=2504; fall to py>=2000",
+   "goal": "switch flags bit 7 set and py>=2000",
+   "sensitivity": "object 13 (the switch) and the floor door objects; loop-count based idle (60) matches the enhanced opening",
+   "regenerated": "23 Nov build: replayed unchanged from loop 0; same end loop 201 as the 22 Nov build",
+   "hand_tuned_constants": []
+  },
+  {
+   "name": "s02_pericles",
+   "script": "seg/s02_pericles.mjs",
+   "parent": "s01_switch",
+   "start": 201,
+   "end": 615,
+   "keys": "seg/s02_pericles.keys.bin",
+   "intent": "land on the Pericles and remember the position",
+   "route": "video-track waypoints 1505-1575 (every 5 frames), flyTo 2558,2282 (tol 4), settle, R x2",
+   "goal": "on the Pericles (|px-2558|,|py-2282| <= 8), remembered",
+   "sensitivity": "video track waypoints; flyTo tolerances",
+   "regenerated": "23 Nov build: replayed the 22 Nov route unchanged from loop 201; landed and remembered",
+   "hand_tuned_constants": []
+  },
+  {
+   "name": "s03_grenade",
+   "script": "seg/s03_grenade.mjs",
+   "parent": "s02_pericles",
+   "start": 615,
+   "end": 2095,
+   "keys": "seg/s03_grenade.keys.bin",
+   "intent": "pick up the grenade at the rock and pocket it",
+   "route": "enhanced golden waypoints 325-675 (every 25 samples, tol 8); hover 3068,2518 then COMMA with thrust combinations; S x2",
+   "goal": "grenade picked up and pocketed (pockets_used 1)",
+   "sensitivity": "grenade type 80 on its ledge; pick-up from hover beside it",
+   "regenerated": "23 Nov build: same route from loop 615 (enhanced waypoints)",
+   "hand_tuned_constants": []
+  },
+  {
+   "name": "s04_teleport",
+   "script": "seg/s04_teleport.mjs",
+   "parent": "s03_grenade",
+   "start": 2095,
+   "end": 2157,
+   "keys": "seg/s04_teleport.keys.bin",
+   "intent": "teleport back to the Pericles remembered position",
+   "route": "T x2 at the grenade-free ship; wait 60 loops",
+   "goal": "teleported back to the remembered Pericles position (within 10)",
+   "sensitivity": "remembered position from s02 (R); teleport needs no held object",
+   "regenerated": "23 Nov build: same route; teleported back",
+   "hand_tuned_constants": []
+  },
+  {
+   "name": "s05_door",
+   "script": "seg/s05_door.mjs",
+   "parent": "s04_teleport",
+   "start": 2157,
+   "end": 2433,
+   "keys": "seg/s05_door.keys.bin",
+   "intent": "blow the bridge roof door with a grenade dropped on it",
+   "route": "flyTo roof 2440,2400; G cycles to grenade in hand; M; flyTo 2400,2350; wait for door object gone",
+   "goal": "bridge roof door object (type 3c) gone",
+   "sensitivity": "door found from object list; blast timing (grenade fuse from pocket G); move clear before blast",
+   "regenerated": "23 Nov build: rerun from loop 2157 with the same route",
+   "hand_tuned_constants": []
+  },
+  {
+   "name": "s06_bridge",
+   "script": "seg/s06_bridge.mjs",
+   "parent": "s05_door",
+   "start": 2433,
+   "end": 2579,
+   "keys": "seg/s06_bridge.keys.bin",
+   "intent": "drop through the hole into the bridge (inside the box px 2425..2470, py 2440..2470)",
+   "route": "flyTo 2446,2400 (climb back above the hole); descend steering to the door's x (from the object list) with L and Q/W; W back east when below 2440",
+   "goal": "px,py inside the box",
+   "sensitivity": "the hole's place (read from state); the climb point 2446,2400 is hand-picked",
+   "regenerated": "23 Nov build: rerun from the parent; the old route is kept unless noted",
+   "hand_tuned_constants": []
+  },
+  {
+   "name": "s07_bridgegren",
+   "script": "seg/s07_bridgegren.mjs",
+   "parent": "s06_bridge",
+   "start": 2579,
+   "end": 2667,
+   "keys": "seg/s07_bridgegren.keys.bin",
+   "intent": "pocket the two grenades inside the bridge (enhanced: both bridge grenades pocketed)",
+   "route": "Q with COMMA until the grenade is held (2 tries each), then S; second grenade the same way; Q x40 between",
+   "goal": "two grenades pocketed (pockets_used 2)",
+   "sensitivity": "the two grenades' positions in the bridge (slots 1 and 7 at about 2435,2475 and 2432,2475)",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "Q x40 after the first pocket (walks clear of the first grenade's place)",
+    "60-loop limit on each pick-up attempt"
+   ]
+  },
+  {
+   "name": "s08_outbridge",
+   "script": "seg/s08_outbridge.mjs",
+   "parent": "s07_bridgegren",
+   "start": 2667,
+   "end": 3139,
+   "keys": "seg/s08_outbridge.keys.bin",
+   "intent": "fly out of the bridge and land east of the Pericles (enhanced: flew out of bridge, landed east of Pericles)",
+   "route": "flyTo 2450,2448 / 2448,2400 / 2454,2380 / 2475,2270 / 2650,2270 / 2650,2470, then 30 idle loops",
+   "goal": "landed (vx, vy small) east of the Pericles, past px 2640",
+   "sensitivity": "the enhanced waypoints (sample 1283 track); the hole at about 2446,2400",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "the five waypoints (from the enhanced s2b track; the roof hole's place from segment 5)",
+    "tol 6, 30 idle loops"
+   ]
+  },
+  {
+   "name": "s09_gear",
+   "script": "seg/s09_gear.mjs",
+   "parent": "s08_outbridge",
+   "start": 3139,
+   "end": 3275,
+   "keys": "seg/s09_gear.keys.bin",
+   "intent": "remember beside the landing gear (enhanced sample 1756)",
+   "route": "flyTo 2566,2506; 20 idle loops; R",
+   "goal": "landed beside the gear within 4 px of 2566,2506; R pressed",
+   "sensitivity": "the spot's position (golden sample 1750)",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "SPOT 2566,2506 (the enhanced remembered spot)",
+    "20 idle loops before R"
+   ]
+  },
+  {
+   "name": "s10_hull",
+   "script": "seg/s10_hull.mjs",
+   "parent": "s09_gear",
+   "start": 3275,
+   "end": 3452,
+   "keys": "seg/s10_hull.keys.bin",
+   "intent": "up the airlock past the cannon, pocket the hull grenade, teleport back to the landing gear (enhanced s2c)",
+   "route": "P climb with px held to the cannon's x; greedy fork search (seed 7) lifting the cannon and pushing it west, to the point beside the grenade; walk onto the grenade with COMMA; S; T",
+   "goal": "pockets_used 3; back within 12 px of the remembered spot; energy 255",
+   "sensitivity": "the shaft is 3-4 px wide at the cannon's x (px 2563-2566); the cannon's and grenade's places are read from the object list (types 70, 80); the search is seeded and its outcome depends on the exact parent state",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "hull floor = cannon rest y - 6",
+    "point beside the grenade = grenade - (8,12)",
+    "search: seed 7, 30 candidates x 24 loops, move set, done at score < 20",
+    "20 idle loops after the landing"
+   ]
+  },
+  {
+   "name": "s11_greendoor",
+   "script": "seg/s11_greendoor.mjs",
+   "parent": "s10_hull",
+   "start": 3452,
+   "end": 3599,
+   "keys": "seg/s11_greendoor.keys.bin",
+   "intent": "destroy the green door at the foot of the hole (enhanced s3a, s3b), energy kept",
+   "route": "R; G (grenade in hand); idle 4; flyTo the hole's edge 2446,2540 (speed up to 60) and dive (L) to the door; M on landing; T to the gear; wait for the blast; R",
+   "goal": "door object (type &3c under the landing place) gone after an explosion at its place; ship at the gear, energy >= 250 (255 at the teleport), 2 grenades pocketed",
+   "sensitivity": "the turret over the hole fires at random (about 7% a loop while the ship is in its sight): the start delay and speed are picked by a fork search and any change of timing before this point changes which candidates are clean; the grenade's fuse; the remembered position must be renewed before T",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "the hole's edge 2446,2540 and the hole's x 2440 (dive: L while vy < 50, px steered to 2440)",
+    "landing: py > 2640 and |vy| <= 4",
+    "2 loops between M and T",
+    "search: idle 0..16 x speed 60/40/30, soonest back at the gear with energy 255",
+    "no view pans (they do not hide the turret on this build)"
+   ]
+  },
+  {
+   "name": "s12_throughdoor",
+   "script": "seg/s12_throughdoor.mjs",
+   "parent": "s11_greendoor",
+   "start": 3599,
+   "end": 3876,
+   "keys": "seg/s12_throughdoor.keys.bin",
+   "intent": "down the hole and through the destroyed green door into the passage below (enhanced s3d)",
+   "route": "idle 0; flyTo the hole's edge 2446,2540 (speed up to 60); dive (L) down the hole; flyTo 2437,2740 / 2492,2772 / 2440,2818 / 2403,2816",
+   "goal": "within 6 px of 2403,2816 (the foot of the north-west diagonal passage), energy 255",
+   "sensitivity": "the door must be gone (segment 11); the turret over the hole fires at random (about 7% a loop in its sight): delay and speed picked by a fork search, and any change of timing before this point changes which candidates are clean; the waypoints",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "the hole's edge 2446,2540, the hole's x 2438, dive speed up to 50 slowed toward the door's place (2740)",
+    "the four waypoints (enhanced golden track, samples 2350-2450), tol 5-6, still 6",
+    "search: idle 0..16 x speed 60/40/30, soonest at the last waypoint with energy 255"
+   ]
+  },
+  {
+   "name": "s13_shaft",
+   "script": "seg/s13_shaft.mjs",
+   "parent": "s12_throughdoor",
+   "start": 3876,
+   "end": 4612,
+   "keys": "seg/s13_shaft.keys.bin",
+   "intent": "pan up, climb the north-west diagonal passage, fall down the long shaft, remember at its foot (enhanced s3e, s3g)",
+   "route": "no pan; flyTo 2394,2799 / 2371,2752 / 2345,2700 / 2336,2675 / 2312,2640; then px held to 2308 +- 3 and the fall speed to 52 (P) while falling; R at the foot",
+   "goal": "at rest at the foot (py >= 4190); energy >= 200; R pressed",
+   "sensitivity": "the shaft's x (2308) and the fall speed (wall strikes at 64, a ledge at 3850 catches a slow ship); the waypoints",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "fall speed cap 52 (64: strikes cost 104; 44: stops on the ledge at 3850; 36 also reaches the foot, 50 loops later)",
+    "the five waypoints (enhanced golden track, samples 2475-2650)",
+    "shaft x 2308 +- 3 (enhanced golden track)",
+    "foot: py unchanged for 12 loops"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "s14_grenade2",
+   "script": "seg/s14_grenade2.mjs",
+   "parent": "s13_shaft",
+   "start": 4612,
+   "end": 4862,
+   "keys": "seg/s14_grenade2.keys.bin",
+   "intent": "from the shaft foot, pocket the grenade beside the second turret (3 held); teleport back; remember at the shaft foot (enhanced s4a)",
+   "route": "flyTo 2309,4125 / 2362,4128 / 2396,4098 / 2408,4106 (shelter below the lip); dash over the lip with COMMA (chosen by fork from 64: {\"wy0\":4080,\"ox\":0,\"oy\":-14,\"vmax\":16,\"wait\":6}); S; T; R",
+   "goal": "held type 80 then pockets_used 3; back within 12 px of the shaft foot; R pressed; energy 255 throughout",
+   "sensitivity": "the second turret &1f (2464,4096) fires icer bullets (&13, 160 a hit) at random at a ship above the lip: the dash is re-picked by fork from the exact parent state (re-run if anything earlier changes); the shelter point; the grenade's place",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "no pans",
+    "waypoints 2309,4125 / 2362,4128 / 2396,4098 (enhanced golden track) and the shelter 2408,4106",
+    "dash grid: wait 0/3/6/9 x lip 4072/4080 x aim (0,-14) (-2,-18) (4,-14) (-6,-12) from the grenade x speed 16/30; soonest clean one",
+    "S on alternate loops from the pick-up; T at once; 10 loops, then R"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "s15_cavern",
+   "script": "seg/s15_cavern.mjs",
+   "parent": "s14_grenade2",
+   "start": 4862,
+   "end": 5086,
+   "keys": "seg/s15_cavern.keys.bin",
+   "intent": "fly back up the long shaft into the large cavern at about 2292,3392 (enhanced s4b)",
+   "route": "P climb with px held to 2305..2311 (Q/W); flyTo 2290,3400 (tol 6)",
+   "goal": "py at or above 3380 (out of the shaft); energy >= 200",
+   "sensitivity": "the shaft's x band (2305..2311)",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "shaft x band 2305..2311 (enhanced s4b's)",
+    "cavern point 2290,3400 (enhanced goto)"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "s16_terrace",
+   "script": "seg/s16_terrace.mjs",
+   "parent": "s15_cavern",
+   "start": 5086,
+   "end": 6386,
+   "keys": "seg/s16_terrace.keys.bin",
+   "intent": "down through the large cavern to the imps' terrace (enhanced s5a)",
+   "route": "no pan; energy-first greedy fork search (greedyE, seed 1, 24 x 20 per stage) until within 4 px of 2222,3830 and speed <= 2; no idle settle (idling falls 20 px in 30 loops)",
+   "goal": "within 5 px of 2222,3830 and nearly still",
+   "sensitivity": "the waypoints (enhanced golden track); the imps are not engaged",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "no pans",
+    "done = within 4 px and speed <= 2 (greedy stopped at the first stage within 6 px, moving fast: it overshot to 2247,3851 at speed 45)",
+    "terrace point 2222,3830 (enhanced s5a's last waypoint); greedy seed 1, 24 x 20, 40 stages"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "s17_platform",
+   "script": "seg/s17_platform.mjs",
+   "parent": "s16_terrace",
+   "start": 6386,
+   "end": 7580,
+   "keys": "seg/s17_platform.keys.bin",
+   "intent": "push down through the yellow platform into the diagonal passage; at the bee-room door (enhanced s5b)",
+   "route": "view UP x2 (birds); flyTo 2168,3820 (tol 3, max 400; the greedy search wandered off on this build); L with px 2161..2172 until py 3868; view DOWN x2; flyTo 2152,3905 / 2138,3942 / 2122,3964 / 2098,3962 / 2069,3960 / 2069,3880 / 2069,3822",
+   "goal": "the last waypoint 2069,3822 reached and nearly still; energy >= 200",
+   "sensitivity": "the platform's gap (x 2161..2172); the waypoints (enhanced golden track)",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "view UP x2 before the platform and DOWN x2 after it (birds)",
+    "platform point 2168,3820 and gap x 2161..2172, py 3868 (enhanced s5b's)",
+    "seven waypoints (enhanced s5b's goto list)",
+    "flyTo max 400 to the platform point (23 Nov build)"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "s18_flask",
+   "script": "seg/s18_flask.mjs",
+   "parent": "s17_platform",
+   "start": 7580,
+   "end": 7808,
+   "keys": "seg/s18_flask.keys.bin",
+   "intent": "pick up the flask in the bee room (enhanced s5d1)",
+   "route": "greedy (seed 1, 24 x 16, 40 stages) to 1994,3818; seeded fork search (seed 11, 24 x 12, COMMA among the moves) until held type 76",
+   "goal": "held type 76 (the flask); energy >= 200",
+   "sensitivity": "the flask's place (read from state); the bee room's floor; a direct chase pushes the flask away",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "approach point 1994,3818 (enhanced goto 1996,3810 nudged)",
+    "pick-up search seed 11, 24 x 12, score as s10 plus the flask distance"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "s19_throw",
+   "script": "seg/s19_throw.mjs",
+   "parent": "s18_flask",
+   "start": 7808,
+   "end": 7878,
+   "keys": "seg/s19_throw.keys.bin",
+   "intent": "dash to the bee-room door, throw the flask under it as it closes, follow it out, and pick it up in the shaft beyond (enhanced s5dash; replaces s19_dash and s20_catch, which left ship and flask shut in the room)",
+   "route": "W for N loops with py held at Y (P), FULLSTOP x2 at N; W until px >= 2062; then COMMA with x steered to the flask and vertical speed to the flask's; (N, Y) chosen by fork from 96 ({\"N\":23,\"Y\":3822})",
+   "goal": "held type 76 (the flask); ship east of the door (px >= 2050); energy >= 200",
+   "sensitivity": "the throw timing (N W loops) and hover height Y: the door (tile &80,&77) closes after the flask passes the switch at x 2030, 16 loops, 2 px a loop: the ship must be past it in time; with N=21, Y=3830 the ship was stopped at px 2032 on this build (energy to 63 by wasps) and the run was rejected; wasps",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "candidate grid N 17..25 x Y 3826..3832, soonest clean catch",
+    "ship past the door: px >= 2062 (or py >= 3850)",
+    "chase gains: x 1.5 (cap 16), y 0.8 (cap -10..40) on the flask's vy; flask offset 4 px"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "s21_carry",
+   "script": "seg/s21_carry.mjs",
+   "parent": "s19_throw",
+   "start": 7878,
+   "end": 8275,
+   "keys": "seg/s21_carry.keys.bin",
+   "intent": "carry the flask along the enhanced route from the ledge below the bee-room door, up through the yellow platform, into the alcove (enhanced s5j, s5l)",
+   "route": "flyTo (vmax 10, tol 4, still 6) 2069,3972 / 2098,3973 / 2124,3972 / 2138,3942 / 2152,3908 / 2165,3872; re-pick with COMMA if dropped; seeded fork search (seeds 1.., 8 at a time, 250 loops) for a hover-and-P run that passes the gap; flyTo 2140,3816",
+   "goal": "flask still held; in the alcove at 2140,3816 within 4 px; energy >= 200",
+   "sensitivity": "the gap: with the flask held the ship passes only facing east at px 2164 (xl 64..76), x speed 0, P alone; any other x or facing bounces at py 3842..3849",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "enhanced waypoints (s5j) and alcove 2140,3816 (s5l)",
+    "vmax 10 (speed cap), tol 4, still 6",
+    "re-pick: vmax 4, COMMA within 10 px",
+    "gap search: hover py 3874, x kept in 2158..2170, taps W/Q 0.3/0.3, runs of 3..12 loops, the winning seed (16 when built)"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "s22_pool",
+   "script": "seg/s22_pool.mjs",
+   "parent": "s21_carry",
+   "start": 8275,
+   "end": 8984,
+   "keys": "seg/s22_pool.keys.bin",
+   "intent": "carry the empty flask from the alcove up and west to the pool, drop it down the pool's shaft, where it fills (enhanced s6a and the first half of s6b)",
+   "route": "flyTo (vmax 12, still 6) 2186,3812 / 2188,3700 / 2132,3688 / 2076,3662 / 2040,3624 / 1962,3624; Q with py held at 3624 until the flask's x <= 1942, facing west; M; hold until the flask is full and at rest",
+   "goal": "a full flask (type 77) at rest below y 3690 (in the pool); ship not holding; energy >= 200",
+   "sensitivity": "the flask in hand at every waypoint; the drop x (any of 1936..1950 worked); carrying it down the shaft wedges (not used); the bird near the pool (not met when built)",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "the six waypoints and tolerances (enhanced s6a's goto list, less its last two)",
+    "vmax 12, still 6",
+    "drop: py 3624, flask x <= 1942, westward speed 6",
+    "rest: full, |vy| <= 2, y > 3690 for 10 loops"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "s23_remember",
+   "script": "seg/s23_remember.mjs",
+   "parent": "s22_pool",
+   "start": 8984,
+   "end": 9005,
+   "keys": "seg/s23_remember.keys.bin",
+   "intent": "remember the position above the pool, the full flask left in it (enhanced s6b)",
+   "route": "flyTo 1942,3630 (tol 5, vmax 10); R x2; idle 10",
+   "goal": "teleport_last advanced and the newest stored square is the ship's (x 121, y 113 +- 1); a full flask (type 77) in the object list; energy >= 200",
+   "sensitivity": "none seen",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "point 1942,3630 (enhanced s6b's)",
+    "R for 2 loops, 10 idle loops"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "s24_fire",
+   "script": "seg/s24_fire.mjs",
+   "parent": "s23_remember",
+   "start": 9005,
+   "end": 9439,
+   "keys": "seg/s24_fire.keys.bin",
+   "intent": "paused near the fire on the floating island (bird following); in the shaft above the island (enhanced 5061-5497)",
+   "route": "flyTo 1992,3624 (tol 5) / 2040,3540 (tol 6) / 2072,3448 (tol 4); 12 idle loops by the fire; flyTo 2069,3400 / 2069,3310 / 2069,3220 (tol 4)",
+   "goal": "at 2069,3220 (within 4), energy >= 200",
+   "sensitivity": "the fire and the floating island (their hazards are timed; the enhanced's mpc hover was 12 loops)",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "the enhanced's six waypoints",
+    "12 idle loops by the fire (enhanced's mpc hover)"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "s25_greenkey",
+   "script": "seg/s25_greenkey.mjs",
+   "parent": "s24_fire",
+   "start": 9439,
+   "end": 9893,
+   "keys": "seg/s25_greenkey.keys.bin",
+   "intent": "climb the shaft and down the passage to the pit bottom by the green key (enhanced 5497-5675)",
+   "route": "P climb px held 2066..2071 to py 2740; flyTo 2090,2696 / 2112,2730 / 2136,2772 / 2152,2800 (tol 4) / 2164,2842 (tol 6, still 6); 60 idle loops",
+   "goal": "at 2164,2842 (within 10: it settles at 2166,2850 with view UP x2), energy >= 200",
+   "sensitivity": "the shaft band px 2066..2071; a flying object (type 17) near 2159,2830 that hits the ship on the approach: a 32-loop wait at 2152,2800 was the clean one of 21 waits tried in forks (0-80)",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "view UP x2 at the shaft top, DOWN x2 at the pit bottom (the flying object)",
+    "shaft band 2066..2071 (enhanced source)",
+    "four waypoints (enhanced source) and 2164,2842",
+    "32 shelter loops at 2152,2800 (fork search 0-80 in steps of 4, with and without a 2156,2822 via point)",
+    "60 settle loops"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "s26_key",
+   "script": "seg/s26_key.mjs",
+   "parent": "s25_greenkey",
+   "start": 9893,
+   "end": 10045,
+   "keys": "seg/s26_key.keys.bin",
+   "intent": "green key collected; teleported back to the pool; remembered there (enhanced 5675-5772)",
+   "route": "Q x0 (slide west off the ledge onto the key); L+Q+COMMA until keys_collected[2] is set; T x2; wait for rest at the pool; R x2; idle 10",
+   "goal": "keys_collected[2] (type &53) non-zero; ship at rest at the pool (px < 2000); teleport_last advanced; energy >= 250",
+   "sensitivity": "wasp slot 6 (type &11) dives onto the ship 35 loops after s25's end (192 energy a touch; COMMA then picks the wasp up): the key must be collected and T pressed before that; no pan used; the Q lead is fork-picked (0..10), re-run if the parent changes",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "Q leads 0,1,2,3,4,6,8,10 (fork-picked, soonest clean)",
+    "at most 24 loops of L+Q+COMMA",
+    "rest: |v| <= 2 for 10 loops",
+    "R for 2 loops, 10 idle loops"
+   ],
+   "keys_collected_green": 255,
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "s27_water",
+   "script": "seg/s27_water.mjs",
+   "parent": "s26_key",
+   "start": 10045,
+   "end": 10765,
+   "keys": "seg/s27_water.keys.bin",
+   "intent": "pick up the full flask in the pool; carry the water, unspilled, east and down the hole at 2101 into the fire chamber, onto the fire door (enhanced 5772-6043)",
+   "route": "COMMA with [[[\"Q\"],60]] (fork-picked) until held; carry (vmax 7, still 6) 1942,3632 / 1990,3624 / 2040,3624 / 2078,3662 / 2101,3688 ; fork MPC to 2101,3808 (moves none, L, L+Q, L+W, Q, W, P; horizon 7, fork-picked from 6/14/8/12/10/7/9; 2 loops a step; spill = cost 500); 30 idle loops",
+   "goal": "full flask (type &4d, timer 0) in hand on the fire door (px 2092..2110, py >= 3800) after 30 idle loops; energy >= 250",
+   "sensitivity": "the flask must stay &4d (unspilled) throughout; the grab list and the MPC horizon are fork-picked: re-run if the parent changes. Replaces the first s27 (x 2188 shaft, end 10,196, seg/s27_water_shaft2188.mjs): that end is in the chamber's east part, and the water spills on every way from there to the fire door",
+   "regenerated": "session 10: replaced (was the x 2188 shaft, 10,196)",
+   "hand_tuned_constants": [
+    "the grab list (enhanced Game.grab's, plus P)",
+    "the waypoints and tolerances (enhanced s8a's)",
+    "vmax 7, still 6, carry gain 0.5, dead band 1",
+    "MPC move set (enhanced s8a's), horizons 6/14/8/12/10/7/9, 30 settle loops"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "s28_fire",
+   "script": "seg/s28_fire.mjs",
+   "parent": "s27_water",
+   "start": 10765,
+   "end": 11474,
+   "keys": "seg/s28_fire.keys.bin",
+   "intent": "leave the full flask on the fire door, remember there, fly up the hole and round to the alcove: the door opens, the water puts the fire out (enhanced 6043-6399)",
+   "route": "no pan (view at 0); fork MPC (horizon 10) at 2100,3810 for 30 loops; W tap to face east if the flask is west of 2101; MPC to 2103 until the flask is at x >= 2103; M x2, 20 idle; R x2, 10 idle; P up the hole (x held 2097..2103) to py 3686; flyTo (still 6) 2186,3700 / 2183,3812; flyTo 2140,3816; idle until the flask is empty (&4c), at rest 20 loops and no fire (&37) at 2098,3853; 40 more loops (no fire)",
+   "goal": "flask empty (&4c) below the door (py >= 3836), no fire object at 2098,3853, ship in the alcove, energy >= 240; remembered place = the fire door (2100,3810)",
+   "sensitivity": "the view's pan must be 0 (with the old run's UP pans the fire left the object list during the climb and the flask spilt on the floor: session 11); the flask must be dropped on the door's east half (x 2099..2111) unspilled; the door starts to open as the ship comes down the x 2188 shaft (on this line the water is on the fire by the shaft foot, loop 11,223, before the alcove); a creature (&2e) comes into the alcove and nudges the ship (no energy lost when built)",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "door point 2100,3810 and flask x >= 2103 (enhanced s8b's)",
+    "hole climb band 2097..2103, top py 3686 (enhanced s8b's)",
+    "waypoints 2186,3700 / 2183,3812 / 2140,3816 (enhanced s8b's)",
+    "end: flask &4c at rest 20 loops, 40 loops after emptying, 40 more with no fire"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "fire_out_loop": 11223,
+   "flask_at_fire_out": "flask t4d tm15 @2098,3842 v3,16"
+  },
+  {
+   "name": "s29_rcd",
+   "script": "seg/s29_rcd.mjs",
+   "parent": "s28_fire",
+   "start": 11474,
+   "end": 11556,
+   "keys": "seg/s29_rcd.keys.bin",
+   "intent": "teleport back into the fire chamber, pick up the remote control device where the fire was, pocket it, remember (enhanced 6399-6915 and the first line of the next)",
+   "route": "T x2, idle to rest; COMMA with [[[\"Q\"],8],[[\"CONTROL\"],60]] (fork-picked) until the RCD (&4e) is held; 6 idle; S on alternate loops until the hands are empty; R x2, 10 idle",
+   "goal": "RCD in a pocket (pockets_used + 1, hands empty), no fire, energy >= 240, remembered where the ship stands",
+   "sensitivity": "needs the fire out (s28) and the remembered place on the fire door; the grab list is fork-picked: re-run if the parent changes",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "the grab list (enhanced Game.grab's, plus P and L leads)",
+    "S on alternate loops; R for 2 loops, 10 idle"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "s30_small",
+   "script": "seg/s30_small.mjs",
+   "parent": "s29_rcd",
+   "start": 11556,
+   "end": 12688,
+   "keys": "seg/s30_small.keys.bin",
+   "intent": "enhanced 6915-7296 less the pistol: remember in the alcove; cycle the pockets to the RCD; fire it at the small craft's door (it opens, the robot wakes); cycle to a grenade; arm it in hand; drop it by the robot and teleport to the alcove; fly back, robot gone",
+   "route": "climb the x 2101 hole (mpc), P to 3686, flyTo 2186,3700 / 2183,3812 / 2140,3816; 40 idle, R x2; G (1 loop, 5 idle) until the RCD (&4e) is in hand; flyTo 2183,3812 / 2186,3700 / 2160,3655; SPACE once, 12 idle (door open); G until a grenade (&50) is in hand; hover [2160,3655], 12 idle, SPACE (arm), hover 72 loops, M, T, 140 idle; flyTo 2183,3812 / 2186,3700 / 2160,3655",
+   "goal": "door open, robot (&21) gone from the list, hands empty, pockets 3 (RCD + 2 grenades: one grenade used), energy >= 240, view pan 0",
+   "sensitivity": "the grenade run (hover point, wait, drop delay) is fork-picked from 16 candidates on the exact parent state: 2 of 16 are clean; the fuse runs from SPACE",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "waypoints 2186,3700 / 2183,3812 / 2140,3816 (alcove) / 2160,3655 (aim point)",
+    "the grenade grid: hover 2160,3655 / 2146,3662 x idle 0/12 x drop delay 74/82/88/92",
+    "140 idle after T"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "grenade_run": {
+    "H": [
+     2160,
+     3655
+    ],
+    "a": 12,
+    "d": 74
+   }
+  },
+  {
+   "name": "s31_pistol",
+   "script": "seg/s31_pistol.mjs",
+   "parent": "s30_small",
+   "start": 12688,
+   "end": 12868,
+   "keys": "seg/s31_pistol.keys.bin",
+   "intent": "enhanced 7584-7742: into the small craft through the open door; collect the pistol (a collectable: into the weapons tally)",
+   "route": "flyTo 2166,3660 / 2200,3655; then MPC by fork (9 moves, each with COMMA, horizon 6, 2 loops played) toward the pistol (its listed place, else 2207,3636) until the pistol is listed within 6,10 px; then COMMA with the fork-picked grab list [[[\"P\"],4],[[\"W\"],60]] until keys_collected+9 is &ff; 20 idle",
+   "goal": "keys_collected+9 (pistol) = &ff, no &5a in the list, hands empty, energy >= 240, view pan 0",
+   "sensitivity": "needs the craft's door open and the robot gone (s30); the pick-up is a touch with COMMA down",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "the grab list (s29's, fork-picked)",
+    "waypoints 2166,3660 / 2200,3655; pistol's place 2207,3636 (enhanced)"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "pistol_collected_loop": 12848
+  },
+  {
+   "name": "s32_shaft",
+   "script": "seg/s32_shaft.mjs",
+   "parent": "s31_pistol",
+   "start": 12868,
+   "end": 13449,
+   "keys": "seg/s32_shaft.keys.bin",
+   "intent": "enhanced 7742-8016 to its top-of-shaft checkpoint: out of the small craft and up the long shaft to the corridor junction",
+   "route": "flyTo (tol, still 6) [[2166,3662,4],[2132,3690,5],[2078,3660,5],[2040,3626,5],[2040,3540,6],[2070,3445,5],[2069,3330,3]]; then P (with Q east of 2071, W west of 2066) until py <= 2960; flyTo 2070,2700 (tol 4, to rest)",
+   "goal": "at rest at 2070,2700 (tol 4) at the shaft top, energy >= 240, view pan 0",
+   "sensitivity": "open flying; nothing touched the ship",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "the enhanced route's waypoints and shaft band 2066..2071"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "s33_firepot",
+   "script": "seg/s33_firepot.mjs",
+   "parent": "s32_shaft",
+   "start": 13449,
+   "end": 13595,
+   "keys": "seg/s33_firepot.keys.bin",
+   "intent": "enhanced 8016-8360 to its 'ready': remember at the shaft top; cross the fire pot in the corridor; select the pistol",
+   "route": "R x2, 6 idle; flyTo 2072,2694; hover 0 loops at 2072,2686; flyTo 2012,2686 (tol 4, still 2); key 1 x2, 30 idle",
+   "goal": "at 2012 (tol 4) west of the fire pot, energy 255 all the way, pockets 3, current_weapon 1, view pan 0",
+   "sensitivity": "the fire pot's fireball timing: the crossing (height, wait) is fork-picked from 16 on the exact parent state",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "crossing grid: Y 2694/2686 x wait 0/8/15/30/45/60/75/90",
+    "2072 and 2012 (the enhanced route's points)"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "crossing": {
+    "Y": 2686,
+    "w": 0
+   },
+   "clean_crossings": "7 of 16"
+  },
+  {
+   "name": "s34_birds",
+   "script": "seg/s34_birds.mjs",
+   "parent": "s33_firepot",
+   "start": 13595,
+   "end": 13979,
+   "keys": "seg/s34_birds.keys.bin",
+   "intent": "enhanced 8016-8360 after 'ready': both white birds of the corridor's bush shot dead with the pistol",
+   "route": "creep west (flyTo 1960,2696 vmax 6) until a &2f is listed (the bush's column enters the view at px 1965); then macros of 6 loops picked by seeded fork search until both birds are dead; 40 idle",
+   "goal": "two &2f killed (left the list from energy <= 14), none listed for 40 loops, ship energy >= 250, pockets 3, view pan 0",
+   "sensitivity": "the birds' flight (the game's RNG): every macro is fork-picked on the exact state",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "macro set (the enhanced s10d's, plus turn/brake with FUNC)",
+    "K 24 candidates of 3 macros, seed 1",
+    "station 1972..2030 (clear of the fire pot at 2050), bird-distance guard 26 px",
+    "kill = a bird leaving the list from energy <= 14"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "macros": "eastT fire3 east eastT eastT fire3 aimK fire west fire brakeW fire2 fire fire2 hop fire2 eastT fire2 eastT brakeW fire fire",
+   "min_energy": 255,
+   "search": {
+    "K": 24,
+    "SEED": 1
+   }
+  },
+  {
+   "name": "s35_corridor",
+   "script": "seg/s35_corridor.mjs",
+   "parent": "s34_birds",
+   "start": 13979,
+   "end": 14419,
+   "keys": "seg/s35_corridor.keys.bin",
+   "intent": "Enhanced 8360-8514: aim recentred (I), west along the corridor (through the bush's square, now empty of birds) to its west end at 1600.",
+   "route": "I x2, 2 idle; flyTo (tol, still 6) through 1930,2694(5) 1880,2694(5) 1830,2694(5) 1780,2694(5) 1730,2694(5) 1680,2694(5) 1640,2694(5) 1600,2694(5)",
+   "goal": "at the last waypoint; energy 255 at every loop; no &2f in the object list at any loop; pockets 3; view pan 0",
+   "sensitivity": "low: nothing on this leg touched the ship; the flight is reactive",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "the waypoints and tolerances (the enhanced route's)"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "view_rows": [
+    82.5,
+    86.5
+   ]
+  },
+  {
+   "name": "s36_cavern",
+   "script": "seg/s36_cavern.mjs",
+   "parent": "s35_corridor",
+   "start": 14419,
+   "end": 14880,
+   "keys": "seg/s36_cavern.keys.bin",
+   "intent": "Enhanced 8514-8831: the low corridor mouth, out of the west end into the western cavern, up to 1384,2552 and west under the surface to 1300,2580. The enhanced RIGHT x2 / LEFT x2 pans are not copied (nothing touched the ship without them).",
+   "route": "flyTo (tol, still 6) through 1548,2699(3) 1500,2699(6) 1450,2699(6) 1398,2699(8) 1385,2610(6) 1384,2552(4) 1362,2575(4) 1330,2580(5) 1300,2580(5)",
+   "goal": "at the last waypoint; energy 255 at every loop; no &2f in the object list at any loop; pockets 3; view pan 0",
+   "sensitivity": "low: nothing on this leg touched the ship; the flight is reactive",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "the waypoints and tolerances (the enhanced route's)"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "view_rows": [
+    78.25,
+    86.5
+   ]
+  },
+  {
+   "name": "s37_gap",
+   "script": "seg/s37_gap.mjs",
+   "parent": "s36_cavern",
+   "start": 14880,
+   "end": 15230,
+   "keys": "seg/s37_gap.keys.bin",
+   "intent": "Enhanced 8831-9161: under the surface to the gap beside the red key slab (1031,2572). The enhanced UP x2 pan (to keep the white-bird flock of square (&47,&59), 5 birds, from spawning) is NOT made: this view is 4 rows high and its bottom stays above row 89 (view_rows), so the flock square never enters it.",
+   "route": "flyTo (tol, still 6) through 1300,2670(6) 1200,2678(6) 1120,2640(6) 1060,2585(5) 1031,2572(3)",
+   "goal": "at the last waypoint; energy 255 at every loop; no &2f in the object list at any loop; pockets 3; view pan 0",
+   "sensitivity": "low: nothing on this leg touched the ship; the flight is reactive",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "the waypoints and tolerances (the enhanced route's)"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "view_rows": [
+    78.25,
+    85.75
+   ]
+  },
+  {
+   "name": "s38_redkey",
+   "script": "seg/s38_redkey.mjs",
+   "parent": "s37_gap",
+   "start": 15230,
+   "end": 15431,
+   "keys": "seg/s38_redkey.keys.bin",
+   "intent": "enhanced 9161-9711: up the gap into the wind, touch the placeholder, chase the red key east along the surface, collect it",
+   "route": "P (x kept 1027..1033) to py <= 2520; MPC with COMMA toward the placeholder/key (offset -3,-16), then toward the key (-4,-16) until collected; grab lists by fork if the chase ends without it; then a survival MPC (horizon 30, 2 loops played) until the ship is slow",
+   "goal": "keys_collected+1 = &ff (red key), energy >= 130 at the end (one wind knock of 128 accepted), ship at rest on the surface, pockets 3, view pan 0",
+   "sensitivity": "high: the wind's knocks and the key's flight; every loop's move is fork-picked on the exact state",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "MPC horizon 5, one loop played, energy weight 4 (the enhanced's)",
+    "the move sets and offsets (the enhanced's)",
+    "gap x band 1027..1033, top py 2520",
+    "survival horizon 30 (12 took two knocks)",
+    "end energy floor 130"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "red_key_collected_loop": 15371,
+   "min_energy": 255,
+   "grab_list": null,
+   "mpc": {
+    "HOR": 5,
+    "EW": 4
+   }
+  },
+  {
+   "name": "s39_surface",
+   "script": "seg/s39_surface.mjs",
+   "parent": "s38_redkey",
+   "start": 15431,
+   "end": 16327,
+   "keys": "seg/s39_surface.keys.bin",
+   "intent": "enhanced 9711-10583: east along the surface in the wind toward the Pericles, controlled (no turret near-death)",
+   "route": "waypoints [[2000,2506],[2400,2507],[2556,2282]]; survival MPC by fork (each move held SH=30 loops; cost = distance + 4 x energy lost + speed; 2 loops played)",
+   "goal": "reach the waypoints; energy >= FLOOR (100) throughout; view pan 0",
+   "sensitivity": "high: the wind and the turret; every loop's move is fork-picked on the exact state",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "MPC horizon SH=30",
+    "energy floor 100",
+    "moves: the nine constant key sets",
+    "2 loops played per decision"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "min_energy": 255,
+   "waypoints": [
+    [
+     2000,
+     2506
+    ],
+    [
+     2400,
+     2507
+    ],
+    [
+     2556,
+     2282
+    ]
+   ],
+   "mpc": {
+    "SH": 30,
+    "FLOOR": 100
+   }
+  },
+  {
+   "name": "s40_perseus",
+   "script": "seg/s40_perseus.mjs",
+   "parent": "s39_surface",
+   "start": 16327,
+   "end": 16523,
+   "keys": "seg/s40_perseus.keys.bin",
+   "intent": "north from the Pericles floor to the Perseus switch area (enhanced 11831 at 2502,1898), survival MPC",
+   "route": "waypoints [[2502,1898]]; survival MPC by fork (each move held SH=20 loops; cost = distance + 4 x energy lost + speed; 2 loops played)",
+   "goal": "reach the waypoints; energy >= FLOOR (100) throughout; view pan 0",
+   "sensitivity": "high: the wind and the turret; every loop's move is fork-picked on the exact state",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "MPC horizon SH=20",
+    "energy floor 100",
+    "moves: the nine constant key sets",
+    "2 loops played per decision"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "min_energy": 255,
+   "waypoints": [
+    [
+     2502,
+     1898
+    ]
+   ],
+   "mpc": {
+    "SH": 20,
+    "FLOOR": 100
+   }
+  },
+  {
+   "name": "s41_doors",
+   "script": "seg/s41_doors.mjs",
+   "parent": "s40_perseus",
+   "start": 16523,
+   "end": 16637,
+   "keys": "seg/s41_doors.keys.bin",
+   "intent": "enhanced 11831-12107 (its state, not its keys): out of the Perseus through both floor doors; the doors are unlocked on this run, so the switch is left alone",
+   "route": "hold x in 2498..2503 (Q/W on x + vx/4), no thrust up; the automatic doors open under the ship (door_timer 0); stop at py >= 2000",
+   "goal": "py >= 2000; switch data &0b (not toggled), both doors' data bit 0 (locked) clear; energy >= 200; pan 0",
+   "sensitivity": "low: closed loop on x; the doors' timing is the game's (door_timer)",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "x band 2498..2503 (s01's door x), lead vx/4"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "switch_data_at_end": 11,
+   "door_data_at_end": [
+    0,
+    6
+   ]
+  },
+  {
+   "name": "s42_hole",
+   "script": "seg/s42_hole.mjs",
+   "parent": "s41_doors",
+   "start": 16637,
+   "end": 16993,
+   "keys": "seg/s42_hole.keys.bin",
+   "intent": "enhanced 12107-12801: down through the Perseus floor door, then to the hole at 2384,2650 (past the turret), survival MPC",
+   "route": "waypoints [[2520,2100,12],[2600,2250,12],[2650,2380,12],[2655,2465,10],[2590,2485,10],[2500,2530,10],[2384,2650,5]]; survival MPC by fork (each move held SH=20 loops; cost = distance + 4 x energy lost + speed; 2 loops played)",
+   "goal": "reach the waypoints; energy >= FLOOR (100) throughout; view pan 0",
+   "sensitivity": "high: the wind and the turret; every loop's move is fork-picked on the exact state",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "MPC horizon SH=20",
+    "energy floor 100",
+    "moves: the nine constant key sets",
+    "2 loops played per decision"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "min_energy": 255,
+   "waypoints": [
+    [
+     2520,
+     2100,
+     12
+    ],
+    [
+     2600,
+     2250,
+     12
+    ],
+    [
+     2650,
+     2380,
+     12
+    ],
+    [
+     2655,
+     2465,
+     10
+    ],
+    [
+     2590,
+     2485,
+     10
+    ],
+    [
+     2500,
+     2530,
+     10
+    ],
+    [
+     2384,
+     2650,
+     5
+    ]
+   ],
+   "mpc": {
+    "SH": 20,
+    "FLOOR": 100
+   }
+  },
+  {
+   "name": "s43_red",
+   "script": "seg/s43_red.mjs",
+   "parent": "s42_hole",
+   "start": 16993,
+   "end": 17632,
+   "keys": "seg/s43_red.keys.bin",
+   "intent": "enhanced 12801-13427: down the turret's shaft into the passage, east to the hole, down to the shaft bottom beside the red door; RCD out of the pockets, fired at the door: unlocked; RCD pocketed",
+   "route": "waypoints [[2425,2650,6],[2437,2700,6],[2440,2740,6],[2484,2775,4]] (survival MPC by fork, SH=20, 2 loops a decision); 20 idle; G (+5 idle) until the RCD is held; ... see header; shot {\"x\":2446,\"y\":2940,\"n\":20,\"at\":[2445,2939,\"0\"],\"data\":22,\"unlocked\":true,\"en\":255,\"pk\":3}",
+   "goal": "red door (&3d at 2464,2945) data bit 0 clear (&11 -> &10 or open); RCD pocketed; energy >= 200; pan 0",
+   "sensitivity": "medium: the MPC dodges the turret's bullets by fork; the fire x is fork-picked",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "MPC horizon SH=20",
+    "waypoint 2470,2743/2470,2800: the hole is at x 2464..2476 (s43_probe2)",
+    "fire x candidates [2452,2446]"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "shot": {
+    "x": 2446,
+    "y": 2940,
+    "n": 20,
+    "at": [
+     2445,
+     2939,
+     "0"
+    ],
+    "data": 22,
+    "unlocked": true,
+    "en": 255,
+    "pk": 3
+   },
+   "waypoints": [
+    [
+     2425,
+     2650,
+     6
+    ],
+    [
+     2437,
+     2700,
+     6
+    ],
+    [
+     2440,
+     2740,
+     6
+    ],
+    [
+     2484,
+     2775,
+     4
+    ]
+   ],
+   "min_energy_in_flight": 255,
+   "door_data": [
+    17,
+    22
+   ]
+  },
+  {
+   "name": "s44_balls",
+   "script": "seg/s44_balls.mjs",
+   "parent": "s43_red",
+   "start": 17632,
+   "end": 17712,
+   "keys": "seg/s44_balls.keys.bin",
+   "intent": "enhanced 12801-13427 after the red door: the hover balls (&1a) that followed the ship up the shaft shot dead with the pistol",
+   "route": "seeded fork macro search (K candidates of 3 macros a stage, first macro played), until no ball is listed; 40 idle",
+   "goal": "no &1a listed for 40 loops, ship energy >= 150, pan 0",
+   "sensitivity": "the balls' chase (the game's RNG): every macro is fork-picked on the exact state",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "K 40 candidates of 3 macros, seed 1",
+    "macro set (s34's, with brake/hop)",
+    "gone = a ball leaving the list from energy <= 10"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "macros": "fire3 down west brakeW fire fire2 hop",
+   "min_energy": 211,
+   "search": {
+    "K": 40,
+    "SEED": 1
+   }
+  },
+  {
+   "name": "s45_robot",
+   "script": "seg/s45_robot.mjs",
+   "parent": "s44_balls",
+   "start": 17712,
+   "end": 18386,
+   "keys": "seg/s45_robot.keys.bin",
+   "intent": "enhanced 13427-13777: the pipe's fourth hover ball shot; remembered at the shaft bottom; grenade in hand; through the red door (it opens at the ship's touch): magenta robot wakes; back; grenade armed in hand, held, thrown down the passage; robot destroyed",
+   "route": "survival MPC 2463,2800 / 2452,2895 / 2446,2958; seeded fork macro search with the pistol until the ball is shot; flyTo 2442,2962; R x2; G until &50; MPC to 2484,2960 until &1c is listed; MPC back to 2442,2962 (the door shuts at the touch); W until the door opens again, 30 loops back to 2442,2962, face east; {\"d\":30,\"aim\":0,\"hx\":2442,\"after\":\"hold\",\"w\":0}: K taps, SPACE, hold d loops, W w loops, FULLSTOP x2, 150 loops hold/up, 60 loops back",
+   "goal": "no hover ball, no magenta robot (&1c) listed; hands empty, pockets 2 (RCD + one grenade); energy >= 200 throughout; pan 0",
+   "sensitivity": "the ball's chase, the robot's wake and walk, the fuse: every stage is fork-picked on the exact state",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "MPC horizon 20, 2 loops a decision",
+    "macro search K 24 seed 1 (s44's macro set)",
+    "shaft bottom 2446,2958 / 2442,2962; passage 2484,2960",
+    "throw grid: d 30..80 x K 0/1/2 x hold/up x W 0/2"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "throw": {
+    "d": 30,
+    "aim": 0,
+    "hx": 2442,
+    "after": "hold",
+    "w": 0
+   },
+   "min_energy": 231
+  },
+  {
+   "name": "s46_alcove",
+   "script": "seg/s46_alcove.mjs",
+   "parent": "s45_robot",
+   "start": 18386,
+   "end": 18592,
+   "keys": "seg/s46_alcove.keys.bin",
+   "intent": "enhanced 13777-13857: through the red door and along the passage to the piano alcove (no pan here)",
+   "route": "survival MPC by fork (SH 20, 2 loops a decision) through [[2474,2955,5],[2505,2972,5],[2562,2984,5],[2606,2975,5]]; 30 idle",
+   "goal": "ship at rest in the piano alcove (2606,2975), energy >= 200, pan 0",
+   "sensitivity": "medium: MPC on the exact state; anything listed in the passage",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "waypoints (the enhanced route's), tolerance 5",
+    "MPC horizon 20"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "waypoints": [
+    [
+     2474,
+     2955,
+     5
+    ],
+    [
+     2505,
+     2972,
+     5
+    ],
+    [
+     2562,
+     2984,
+     5
+    ],
+    [
+     2606,
+     2975,
+     5
+    ]
+   ],
+   "min_energy": 253
+  },
+  {
+   "name": "s47_piano",
+   "script": "seg/s47_piano.mjs",
+   "parent": "s46_alcove",
+   "start": 18592,
+   "end": 18734,
+   "keys": "seg/s47_piano.keys.bin",
+   "intent": "enhanced 13857-14001: pistol shots (ricochets) push the piano west, clear of the alcove's right corner",
+   "route": "seeded fork macro search (K candidates of 4 macros + 12 idle a stage, first macro played) until the piano's x <= 2594; 40 idle",
+   "goal": "piano (&43) x <= 2594, ship in the alcove (x >= 2585), energy >= 120, pan 0",
+   "sensitivity": "ricochets: every macro is fork-picked on the exact state",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "K 40 candidates of 4 macros, seed 1",
+    "macro set (the enhanced's O!/K!/OO/KK/I! with moves)",
+    "cost 8 x piano x + energy lost; target 2594"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "macros": "I! I! wait east KK k! o! fire2 O! K! fire2 up fire2 turn k! fire2 fire2",
+   "min_energy": 253,
+   "piano_x": 2574.9375,
+   "search": {
+    "K": 40,
+    "SEED": 1
+   }
+  },
+  {
+   "name": "s48_bowl",
+   "script": "seg/s48_bowl.mjs",
+   "parent": "s47_piano",
+   "start": 18734,
+   "end": 19001,
+   "keys": "seg/s48_bowl.keys.bin",
+   "intent": "enhanced 14001-14141: sank through the soft floor in the alcove's right corner; into the bowl chamber; up the column into the two-transporter room",
+   "route": "L+W until py > 3030; survival MPC by fork (SH 20, 2 loops a decision) through [[2655,3040,8],[2648,2990,8],[2648,2925,8],[2612,2916,6]]; 30 idle",
+   "goal": "ship at rest in the two-transporter room (2612,2916), energy >= 200, pan 0",
+   "sensitivity": "medium: MPC on the exact state; anything listed in the passage",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "waypoints (the enhanced route's), tolerance 5",
+    "MPC horizon 20"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "waypoints": [
+    [
+     2655,
+     3040,
+     8
+    ],
+    [
+     2648,
+     2990,
+     8
+    ],
+    [
+     2648,
+     2925,
+     8
+    ],
+    [
+     2612,
+     2916,
+     6
+    ]
+   ],
+   "min_energy": 253
+  },
+  {
+   "name": "s49_perch",
+   "script": "seg/s49_perch.mjs",
+   "parent": "s48_bowl",
+   "start": 19001,
+   "end": 19217,
+   "keys": "seg/s49_perch.keys.bin",
+   "intent": "enhanced 14141-14263: from the two-transporter room up to the perch at the room's top-left, above the left machine",
+   "route": "survival MPC by fork (SH 20, 2 loops a decision) through [[2560,2918,6],[2530,2914,6],[2502,2880,6],[2502,2838,6]]; 40 idle",
+   "goal": "ship at rest on the perch (2502,2838), energy >= 200, pan 0",
+   "sensitivity": "medium: MPC on the exact state",
+   "regenerated": "",
+   "hand_tuned_constants": [
+    "waypoints (the enhanced route's), tolerance 6",
+    "MPC horizon 20"
+   ],
+   "pan_offsets_at_end": {
+    "x": 0,
+    "y": 0
+   },
+   "waypoints": [
+    [
+     2560,
+     2918,
+     6
+    ],
+    [
+     2530,
+     2914,
+     6
+    ],
+    [
+     2502,
+     2880,
+     6
+    ],
+    [
+     2502,
+     2838,
+     6
+    ]
+   ],
+   "min_energy": 253
+  }
+ ],
+ "not_built": [
+  "s26 onward not built: the green key (enhanced 5675) is the stop; see README.md session 8. The enhanced route to victory is in stimulus/derivation/segments.json (from 9038 is enhanced sample ~5675)."
+ ],
+ "hand_tuned_constants": [
+  "s07_bridgegren: Q x40 after the first pocket (walks clear of the first grenade's place)",
+  "s07_bridgegren: 60-loop limit on each pick-up attempt",
+  "s08_outbridge: the five waypoints (from the enhanced s2b track; the roof hole's place from segment 5)",
+  "s08_outbridge: tol 6, 30 idle loops",
+  "s09_gear: SPOT 2566,2506 (the enhanced remembered spot)",
+  "s09_gear: 20 idle loops before R",
+  "s10_hull: hull floor = cannon rest y - 6",
+  "s10_hull: point beside the grenade = grenade - (8,12)",
+  "s10_hull: search: seed 7, 30 candidates x 24 loops, move set, done at score < 20",
+  "s10_hull: 20 idle loops after the landing",
+  "s11_greendoor: the hole's edge 2446,2540 and the hole's x 2440 (dive: L while vy < 50, px steered to 2440)",
+  "s11_greendoor: landing: py > 2640 and |vy| <= 4",
+  "s11_greendoor: 2 loops between M and T",
+  "s11_greendoor: search: idle 0..16 x speed 60/40/30, soonest back at the gear with energy 255",
+  "s11_greendoor: no view pans (they do not hide the turret on this build)",
+  "s12_throughdoor: the hole's edge 2446,2540, the hole's x 2438, dive speed up to 50 slowed toward the door's place (2740)",
+  "s12_throughdoor: the four waypoints (enhanced golden track, samples 2350-2450), tol 5-6, still 6",
+  "s12_throughdoor: search: idle 0..16 x speed 60/40/30, soonest at the last waypoint with energy 255",
+  "s13_shaft: fall speed cap 52 (64: strikes cost 104; 44: stops on the ledge at 3850; 36 also reaches the foot, 50 loops later)",
+  "s13_shaft: the five waypoints (enhanced golden track, samples 2475-2650)",
+  "s13_shaft: shaft x 2308 +- 3 (enhanced golden track)",
+  "s13_shaft: foot: py unchanged for 12 loops",
+  "s14_grenade2: no pans",
+  "s14_grenade2: waypoints 2309,4125 / 2362,4128 / 2396,4098 (enhanced golden track) and the shelter 2408,4106",
+  "s14_grenade2: dash grid: wait 0/3/6/9 x lip 4072/4080 x aim (0,-14) (-2,-18) (4,-14) (-6,-12) from the grenade x speed 16/30; soonest clean one",
+  "s14_grenade2: S on alternate loops from the pick-up; T at once; 10 loops, then R",
+  "s15_cavern: shaft x band 2305..2311 (enhanced s4b's)",
+  "s15_cavern: cavern point 2290,3400 (enhanced goto)",
+  "s16_terrace: no pans",
+  "s16_terrace: done = within 4 px and speed <= 2 (greedy stopped at the first stage within 6 px, moving fast: it overshot to 2247,3851 at speed 45)",
+  "s16_terrace: terrace point 2222,3830 (enhanced s5a's last waypoint); greedy seed 1, 24 x 20, 40 stages",
+  "s17_platform: view UP x2 before the platform and DOWN x2 after it (birds)",
+  "s17_platform: platform point 2168,3820 and gap x 2161..2172, py 3868 (enhanced s5b's)",
+  "s17_platform: seven waypoints (enhanced s5b's goto list)",
+  "s17_platform: flyTo max 400 to the platform point (23 Nov build)",
+  "s18_flask: approach point 1994,3818 (enhanced goto 1996,3810 nudged)",
+  "s18_flask: pick-up search seed 11, 24 x 12, score as s10 plus the flask distance",
+  "s19_throw: candidate grid N 17..25 x Y 3826..3832, soonest clean catch",
+  "s19_throw: ship past the door: px >= 2062 (or py >= 3850)",
+  "s19_throw: chase gains: x 1.5 (cap 16), y 0.8 (cap -10..40) on the flask's vy; flask offset 4 px",
+  "s21_carry: enhanced waypoints (s5j) and alcove 2140,3816 (s5l)",
+  "s21_carry: vmax 10 (speed cap), tol 4, still 6",
+  "s21_carry: re-pick: vmax 4, COMMA within 10 px",
+  "s21_carry: gap search: hover py 3874, x kept in 2158..2170, taps W/Q 0.3/0.3, runs of 3..12 loops, the winning seed (16 when built)",
+  "s22_pool: the six waypoints and tolerances (enhanced s6a's goto list, less its last two)",
+  "s22_pool: vmax 12, still 6",
+  "s22_pool: drop: py 3624, flask x <= 1942, westward speed 6",
+  "s22_pool: rest: full, |vy| <= 2, y > 3690 for 10 loops",
+  "s23_remember: point 1942,3630 (enhanced s6b's)",
+  "s23_remember: R for 2 loops, 10 idle loops",
+  "s24_fire: the enhanced's six waypoints",
+  "s24_fire: 12 idle loops by the fire (enhanced's mpc hover)",
+  "s25_greenkey: view UP x2 at the shaft top, DOWN x2 at the pit bottom (the flying object)",
+  "s25_greenkey: shaft band 2066..2071 (enhanced source)",
+  "s25_greenkey: four waypoints (enhanced source) and 2164,2842",
+  "s25_greenkey: 32 shelter loops at 2152,2800 (fork search 0-80 in steps of 4, with and without a 2156,2822 via point)",
+  "s25_greenkey: 60 settle loops",
+  "s26_key: Q leads 0,1,2,3,4,6,8,10 (fork-picked, soonest clean)",
+  "s26_key: at most 24 loops of L+Q+COMMA",
+  "s26_key: rest: |v| <= 2 for 10 loops",
+  "s26_key: R for 2 loops, 10 idle loops",
+  "s27_water: the grab list (enhanced Game.grab's, plus P)",
+  "s27_water: the waypoints and tolerances (enhanced s8a's)",
+  "s27_water: vmax 7, still 6, carry gain 0.5, dead band 1",
+  "s27_water: MPC move set (enhanced s8a's), horizons 6/14/8/12/10/7/9, 30 settle loops",
+  "s28_fire: door point 2100,3810 and flask x >= 2103 (enhanced s8b's)",
+  "s28_fire: hole climb band 2097..2103, top py 3686 (enhanced s8b's)",
+  "s28_fire: waypoints 2186,3700 / 2183,3812 / 2140,3816 (enhanced s8b's)",
+  "s28_fire: end: flask &4c at rest 20 loops, 40 loops after emptying, 40 more with no fire",
+  "s29_rcd: the grab list (enhanced Game.grab's, plus P and L leads)",
+  "s29_rcd: S on alternate loops; R for 2 loops, 10 idle",
+  "s30_small: waypoints 2186,3700 / 2183,3812 / 2140,3816 (alcove) / 2160,3655 (aim point)",
+  "s30_small: the grenade grid: hover 2160,3655 / 2146,3662 x idle 0/12 x drop delay 74/82/88/92",
+  "s30_small: 140 idle after T",
+  "s31_pistol: the grab list (s29's, fork-picked)",
+  "s31_pistol: waypoints 2166,3660 / 2200,3655; pistol's place 2207,3636 (enhanced)",
+  "s32_shaft: the enhanced route's waypoints and shaft band 2066..2071",
+  "s33_firepot: crossing grid: Y 2694/2686 x wait 0/8/15/30/45/60/75/90",
+  "s33_firepot: 2072 and 2012 (the enhanced route's points)",
+  "s34_birds: macro set (the enhanced s10d's, plus turn/brake with FUNC)",
+  "s34_birds: K 24 candidates of 3 macros, seed 1",
+  "s34_birds: station 1972..2030 (clear of the fire pot at 2050), bird-distance guard 26 px",
+  "s34_birds: kill = a bird leaving the list from energy <= 14",
+  "s35_corridor: the waypoints and tolerances (the enhanced route's)",
+  "s36_cavern: the waypoints and tolerances (the enhanced route's)",
+  "s37_gap: the waypoints and tolerances (the enhanced route's)",
+  "s38_redkey: MPC horizon 5, one loop played, energy weight 4 (the enhanced's)",
+  "s38_redkey: the move sets and offsets (the enhanced's)",
+  "s38_redkey: gap x band 1027..1033, top py 2520",
+  "s38_redkey: survival horizon 30 (12 took two knocks)",
+  "s38_redkey: end energy floor 130",
+  "s39_surface: MPC horizon SH=30",
+  "s39_surface: energy floor 100",
+  "s39_surface: moves: the nine constant key sets",
+  "s39_surface: 2 loops played per decision",
+  "s40_perseus: MPC horizon SH=20",
+  "s40_perseus: energy floor 100",
+  "s40_perseus: moves: the nine constant key sets",
+  "s40_perseus: 2 loops played per decision",
+  "s41_doors: x band 2498..2503 (s01's door x), lead vx/4",
+  "s42_hole: MPC horizon SH=20",
+  "s42_hole: energy floor 100",
+  "s42_hole: moves: the nine constant key sets",
+  "s42_hole: 2 loops played per decision",
+  "s43_red: MPC horizon SH=20",
+  "s43_red: waypoint 2470,2743/2470,2800: the hole is at x 2464..2476 (s43_probe2)",
+  "s43_red: fire x candidates [2452,2446]",
+  "s44_balls: K 40 candidates of 3 macros, seed 1",
+  "s44_balls: macro set (s34's, with brake/hop)",
+  "s44_balls: gone = a ball leaving the list from energy <= 10",
+  "s45_robot: MPC horizon 20, 2 loops a decision",
+  "s45_robot: macro search K 24 seed 1 (s44's macro set)",
+  "s45_robot: shaft bottom 2446,2958 / 2442,2962; passage 2484,2960",
+  "s45_robot: throw grid: d 30..80 x K 0/1/2 x hold/up x W 0/2",
+  "s46_alcove: waypoints (the enhanced route's), tolerance 5",
+  "s46_alcove: MPC horizon 20",
+  "s47_piano: K 40 candidates of 4 macros, seed 1",
+  "s47_piano: macro set (the enhanced's O!/K!/OO/KK/I! with moves)",
+  "s47_piano: cost 8 x piano x + energy lost; target 2594",
+  "s48_bowl: waypoints (the enhanced route's), tolerance 5",
+  "s48_bowl: MPC horizon 20",
+  "s49_perch: waypoints (the enhanced route's), tolerance 6",
+  "s49_perch: MPC horizon 20"
+ ]
+}

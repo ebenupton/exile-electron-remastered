@@ -1,0 +1,32 @@
+\ aux.6502 -- the fourth bank (wa: docs/minimal-port-plan.md section 47): the playfield bank's copy of Exile's map lookup
+\ (pf/mkpfmap.py's cut of determine_background and the palette code, with its tables), which the playfield's tail reaches
+\ through the thunk TH_MAP (pf/ipc.6502).  AUX_MAP (&8000): X, Y = the square; back: A = its palette, Y = its background
+\ sprite (&19: none), X = its mirrors (square_orientation).  Interrupts are off throughout (the tail's).
+INCLUDE "pf/ipc.6502"
+\ (AUXT=1: the tools' copy (pf/sim.py, sqcheck.py, memcheck.py: one bare 6502, no paging): the map lookup at &C000, its thunk not saved)
+IF AUXT = 0 : ORG AUX_MAP : ELSE : ORG &C000 : ENDIF
+
+.aux_start
+.aux_map
+    STX square_x
+    STY square_y
+    JSR determine_background
+    STA square_sprite
+    JMP setup_background_sprite_values_from_08_09   \ (the game's code ends in "JMP pf_plot": here)
+.pf_plot
+    LDX square_orientation
+    RTS
+.pfm_v      SKIP 11             \ the map code's variables (pf/mkpfmap.py: PFM_NV)
+ELK = 1 : STRIP = 1 : TESTBED = 1 : KQ = 0 : NARROW = 1 : PISO = 0 : SQVERIFY = 0   \ (the game's build switches, as tools/scroll/mkwmap.py sets them)
+INCLUDE "build/pf/pfmap.6502"
+ASSERT PFM_NV <= 11
+.aux_end
+IF AUXT = 0
+ASSERT P% <= TH_MAP
+ORG TH_MAP
+TH_MAPX
+SAVE "build/pf/AUX.bin", &8000, TH_MAP + 21
+PRINT "aux bank &8000 -", ~aux_end, "map lookup", aux_end - aux_start, "bytes; free to TH_MAP", TH_MAP - aux_end
+ELSE
+SAVE "build/pf/AUXT.bin", aux_start, aux_end
+ENDIF

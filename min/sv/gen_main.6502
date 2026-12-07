@@ -1,0 +1,1754 @@
+\ gen_main.6502 -- made by sv/tools/conv.py: the original Supervisor's blocks run in main memory
+\ ---- group at &1D9F (1 bytes) written
+.o_1d9f
+    EQUB &FF   \ sprite_foreground_or_background_mask 
+\ ---- group at &1E3F (178 bytes)
+.o_1e3f                LDX #&03                 \ consider_replotting_sprite #&03
+.o_1e41                ASL &55                  \ ; offscreen_flags                            # If top nibble set, supp
+.o_1e43                BCS o_1eae               \ calculate_sprite_variables_loop ; set_bit_in_offscreen_flags
+.o_1e45                CPX #&02                 \ #&02
+.o_1e47                BCC o_1e75               \ ; skip_calculating_sizes_and_flips         # For X = 3 and 2, calculat
+.o_1e49                LDY &5A,X                \ calculate_sprite_sizes_and_flips ; this_object_sprite - 2
+.o_1e4b                LDA o_54ee,Y             \ ; sprites_height_and_vertical_flip_table
+.o_1e4e                LSR A                    \ # Set carry if sprite is vertically flipped
+.o_1e4f                LDA o_5400,Y             \ ; sprites_width_and_horizontal_flip_table
+.o_1e52                ROR A                    \ # Set carry if sprite if horizontally flipped
+.o_1e53                AND #&80                 \ #&80
+.o_1e55                ROR A                    \ # Set &80 if horizontally flipped, &40 if vertically flipped
+.o_1e56                EOR &56,X                \ ; this_object_flip - 2
+.o_1e58                STA &48,X                \ ; this_object_sprite_x_flip - 2            # &80 set if horizontally f
+.o_1e5a                ASL A                    \ 
+.o_1e5b                STA &4A,X                \ ; this_object_sprite_y_flip - 2            # &80 set if vertically fli
+.o_1e5d                LDA o_5400,Y             \ ; sprites_width_and_horizontal_flip_table
+.o_1e60                AND #&F0                 \ #&f0                                             # 8421.... width of s
+.o_1e62                STA &30,X                \ ; this_object_sprite_width - 2
+.o_1e64                LDA o_54ee,Y             \ ; sprites_height_and_vertical_flip_table
+.o_1e67                AND #&F8                 \ #&f8                                             # 84218... height of 
+.o_1e69                STA &32,X                \ ; this_object_sprite_height - 2
+.o_1e6b                LDA o_55dc,Y             \ ; sprites_spritesheet_x_table
+.o_1e6e                STA &44,X                \ ; this_object_sprite_spritesheet_x - 2
+.o_1e70                LDA o_56ca,Y             \ ; sprites_spritesheet_y_table
+.o_1e73                STA &46,X                \ ; this_object_sprite_spritesheet_y - 2
+.o_1e75                LDA &36,X                \ skip_calculating_sizes_and_flips ; this_object_x_fraction
+.o_1e77                AND o_1db8,X             \ ; fraction_to_pixel_rounding_table       # Round down to the nearest p
+.o_1e7a                SEC                      \ 
+.o_1e7b                SBC &7E,X                \ ; screen_start_x_fraction
+.o_1e7d                STA &3E,X                \ ; this_object_screen_x_fraction            # Calculate object position
+.o_1e7f                LDA &3A,X                \ ; this_object_x
+.o_1e81                SBC &7F,X                \ ; screen_start_x
+.o_1e83                STA &42,X                \ ; this_object_screen_x
+.o_1e85                LDA &3E,X                \ ; this_object_screen_x_fraction
+.o_1e87                CLC                      \ 
+.o_1e88                ADC &32,X                \ ; this_object_sprite_width
+.o_1e8a                STA &1B                  \ ; right_or_bottom_fraction                   # then relative position 
+.o_1e8c                LDA &42,X                \ ; this_object_screen_x
+.o_1e8e                ADC #&00                 \ #&00
+.o_1e90                STA &1C                  \ ; right_or_bottom
+.o_1e92                BMI o_1ee9               \ ; is_offscreen                             # Branch if sprite is beyon
+.o_1e94                BCS o_1ed3               \ ; crop_sprite_to_left_or_top               # Branch if sprite partly b
+.o_1e96                LDA &1B                  \ ; right_or_bottom_fraction
+.o_1e98                SEC                      \ 
+.o_1e99                SBC o_1db0,X             \ ; screen_size_x_fraction
+.o_1e9c                STA &1B                  \ ; right_or_bottom_fraction
+.o_1e9e                LDA &1C                  \ ; right_or_bottom
+.o_1ea0                SBC o_1db4,X             \ ; screen_size_x
+.o_1ea3                STA &1C                  \ ; right_or_bottom
+.o_1ea5                BEQ o_1eb6               \ ; crop_sprite_to_right_or_bottom
+.o_1ea7                BPL o_1eae               \ ; beyond_right_or_bottom                   # Branch if sprite is beyon
+.o_1ea9                LDA &3E,X                \ is_onscreen ; this_object_screen_x_fraction
+.o_1eab                STA &3E,X                \ ; this_object_screen_x_fraction
+.o_1ead                CLC                      \ # Clear carry to indicate sprite onscreen in x or y
+.o_1eae                ROL &55                  \ beyond_right_or_bottom,set_bit_in_offscreen_flags ; offscreen_flags                            # Set a bit if sprite ent
+.o_1eb0                DEX                      \ 
+.o_1eb1                BMI o_1eec               \ ; check_if_object_needs_replotting
+.o_1eb3                JMP o_1e43               \ ; calculate_sprite_variables_loop
+.o_1eb6                LDA &1B                  \ crop_sprite_to_right_or_bottom ; right_or_bottom_fraction
+.o_1eb8                SBC &32,X                \ ; this_object_sprite_width
+.o_1eba                BCS o_1eae               \ ; set_bit_in_offscreen_flags               # Branch if sprite is beyon
+.o_1ebc                EOR o_1db8,X             \ ; fraction_to_pixel_rounding_table
+.o_1ebf                STA &32,X                \ ; this_object_sprite_width                 # Limit sprite size to acco
+.o_1ec1                LDA &4A,X                \ ; this_object_sprite_x_flip                # &80 set if flipped
+.o_1ec3                BPL o_1ea9               \ ; is_onscreen
+.o_1ec5                LDA &1B                  \ is_flipped ; right_or_bottom_fraction
+.o_1ec7                SEC                      \ 
+.o_1ec8                SBC o_1db8,X             \ ; fraction_to_pixel_rounding_table
+.o_1ecb                ADC &46,X                \ ; this_object_sprite_spritesheet_x
+.o_1ecd                ADC #&00                 \ #&00
+.o_1ecf                STA &46,X                \ ; this_object_sprite_spritesheet_x         # Fix start on spritesheet 
+.o_1ed1                BCC o_1ea9               \ ; is_onscreen                              # Always branches
+.o_1ed3                LDA &1B                  \ crop_sprite_to_left_or_top ; right_or_bottom_fraction
+.o_1ed5                STA &32,X                \ ; this_object_sprite_width                 # Limit sprite size to acco
+.o_1ed7                LDA &4A,X                \ ; this_object_sprite_x_flip                # &80 set if flipped
+.o_1ed9                BMI o_1ee3               \ ; skip_fixing_spritesheet
+.o_1edb                LDA &46,X                \ is_not_flipped ; this_object_sprite_spritesheet_x
+.o_1edd                SBC &3E,X                \ ; this_object_screen_x_fraction
+.o_1edf                ADC #&00                 \ #&00
+.o_1ee1                STA &46,X                \ ; this_object_sprite_spritesheet_x         # Fix start on spritesheet 
+.o_1ee3                LDA #&00                 \ #&00
+.o_1ee5                STA &42,X                \ ; this_object_screen_x                     # Set sprite to start at ed
+.o_1ee7                BEQ o_1eab               \ ; is_onscreen_using_A_as_x_fraction        # Always branches
+.o_1ee9                SEC                      \ is_offscreen # Set carry to indicate sprite is offscreen
+.o_1eea                BCS o_1eae               \ ; set_bit_in_offscreen_flags               # Always branches
+.o_1eec                LDA &55                  \ check_if_object_needs_replotting ; offscreen_flags
+.o_1eee                JMP o_1ef6               \ ; replot_sprite                        *** # Supervisor always plots s
+\ ---- group at &1EF1 (462 bytes) written
+.o_1ef1                AND #&05                 \ unused #&05
+.o_1ef3                BEQ o_1ef6               \ ; replot_sprite
+.o_1ef5                RTS                      \ 
+.o_1ef6                LDA #&02                 \ replot_sprite #&02
+.o_1ef8                STA &7C                  \ ; use_previous_variables                     # Will become 1 to use pr
+.o_1efa                LDA #&00                 \ #&00 ; KK
+.o_1efc                STA &00                  \ ; colour_0_pixel_value                       # Colour 0 is always blac
+.o_1efe                PHA                      \ ; value not used                                 # Reserve a byte on s
+.o_1eff                TSX                      \ 
+.o_1f00                STX &51                  \ ; stack_pointer_prior_to_pushing_sprite_data
+.o_1f02                DEC &7C                  \ replot_sprite_loop ; use_previous_variables
+.o_1f04                BPL o_1f08               \ ; plot_or_unplot_sprite                    # Unplot previous sprite, t
+.o_1f06                PLA                      \ ; value not used
+.o_1f07                RTS                      \ leave 
+.o_1f08                LDX &7C                  \ plot_or_unplot_sprite ; use_previous_variables                     # 0 if using current, 1 i
+.o_1f0a                LDA &55                  \ ; offscreen_flags
+.o_1f0c                AND o_1dbc,X             \ ; offscreen_flags_to_check_table         # Check if the sprite is offs
+.o_1f0f                BNE o_1f02               \ ; replot_sprite_loop                       # If so, skip unplotting or
+.o_1f11                LDA &46,X                \ ; this_object_sprite_spritesheet_x
+.o_1f13                ASL A                    \ 
+.o_1f14                ADC #&00                 \ #&00                                             # 8421.421 -> 421.421
+.o_1f16                ASL A                    \ 
+.o_1f17                ADC #&00                 \ #&00                                             #          -> 21.4218
+.o_1f19                AND #&1F                 \ #&1f                                             #          -> ...4218
+.o_1f1b                STA &0A                  \ ; sprite_data_offset_low                     # i.e. x byte offset of s
+.o_1f1d                LDA &5A,X                \ convert_palette_to_sixteen_colour_pixel_values ; this_object_palette
+.o_1f1f                LSR A                    \ # Top nibble of palette sets colour 3
+.o_1f20                LSR A                    \ 
+.o_1f21                LSR A                    \ 
+.o_1f22                LSR A                    \ 
+.o_1f23                TAY                      \ 
+.o_1f24                LDA o_2535,Y             \ ; colour_3_pixel_values_table
+.o_1f27                AND #&55                 \ #&55 ; right pixel
+.o_1f29                STA &11                  \ ; colour_3_right_pixel_value
+.o_1f2b                ASL A                    \ # Convert to left pixel
+.o_1f2c                STA &22                  \ ; colour_3_left_pixel_value
+.o_1f2e                LDA &5A,X                \ ; this_object_palette
+.o_1f30                AND #&0F                 \ #&0f                                             # Bottom nibble of pa
+.o_1f32                TAY                      \ 
+.o_1f33                LDA o_1da0,Y             \ ; colours_1_and_2_pixel_values_table
+.o_1f36                AND o_1d9f               \ ; sprite_foreground_or_background_mask
+.o_1f39                TAY                      \ ; colours_1_and_2_pixel_value
+.o_1f3a                AND #&55                 \ #&55 ; right pixel                               # Right pixel of tabl
+.o_1f3c                STA &01                  \ ; colour_1_right_pixel_value
+.o_1f3e                ASL A                    \ # Convert to left pixel
+.o_1f3f                STA &02                  \ ; colour_1_left_pixel_value
+.o_1f41                TYA                      \ ; colours_1_and_2_pixel_value
+.o_1f42                AND #&AA                 \ #&aa ; left pixel                                # Left pixel of table
+.o_1f44                STA &20                  \ ; colour_2_left_pixel_value
+.o_1f46                LSR A                    \ # Convert to right pixel
+.o_1f47                STA &10                  \ ; colour_2_right_pixel_value
+.o_1f49                LDA &4A,X                \ determine_pixel_order ; this_object_sprite_x_flip                # &80 set if flipping horiz
+.o_1f4b                STA &4C                  \ ; flip
+.o_1f4d                LSR A                    \ # 84...... -> ..84...
+.o_1f4e                LSR A                    \ # i.e. &10 set if flipping horizontally
+.o_1f4f                LSR A                    \ 
+.o_1f50                AND &32,X                \ ; this_object_sprite_width                 # &10 set if sprite is an o
+.o_1f52                EOR &3E,X                \ ; this_object_screen_x_fraction            # &10 set if sprite starts 
+.o_1f54                EOR &46,X                \ ; this_object_sprite_spritesheet_x         # &10 set if sprite starts 
+.o_1f56                AND #&10                 \ #&10
+.o_1f58                BEQ o_1f72               \ ; skip_swapping_pixel_values
+.o_1f5a                LDA &02                  \ swap_pixel_values ; colour_1_left_pixel_value
+.o_1f5c                LDY &01                  \ ; colour_1_right_pixel_value
+.o_1f5e                STA &01                  \ ; colour_1_right_pixel_value
+.o_1f60                STY &02                  \ ; colour_1_left_pixel_value
+.o_1f62                LDA &20                  \ ; colour_2_left_pixel_value
+.o_1f64                LDY &10                  \ ; colour_2_right_pixel_value
+.o_1f66                STA &10                  \ ; colour_2_right_pixel_value
+.o_1f68                STY &20                  \ ; colour_2_left_pixel_value
+.o_1f6a                LDA &22                  \ ; colour_3_left_pixel_value
+.o_1f6c                LDY &11                  \ ; colour_3_right_pixel_value
+.o_1f6e                STA &11                  \ ; colour_3_right_pixel_value
+.o_1f70                STY &22                  \ ; colour_3_left_pixel_value
+.o_1f72                LDA #&20                 \ skip_swapping_pixel_values #&20 ; &0020                                     # Move one row down s
+.o_1f74                LDY #&00                 \ #&00
+.o_1f76                BIT &4C                  \ ; flip                                       # &40 set if flipping ver
+.o_1f78                BVS o_1f7d               \ ; set_sprite_data_spritesheet_between_rows
+.o_1f7a                LDA #&E0                 \ not_flipping_vertically #&e0 ; &ffe0                                     # Move one row up spr
+.o_1f7c                DEY                      \ ; &ff
+.o_1f7d                STA o_209e+1             \ set_sprite_data_spritesheet_between_rows ; sprite_data_spritesheet_between_rows_low
+.o_1f80                STY o_20a6+1             \ ; sprite_data_spritesheet_between_rows_high
+.o_1f83                LDA &34,X                \ calculate_sprite_data_address ; this_object_sprite_height                # 84218... height of sprite
+.o_1f85                BVC o_1f89               \ ; not_vertically_flipped                   # &40 set if flipping verti
+.o_1f87                LDA #&00                 \ #&00                                             # Use top of sprite i
+.o_1f89                CLC                      \ not_vertically_flipped 
+.o_1f8a                ADC &48,X                \ ; this_object_sprite_spritesheet_y         # 84218.21
+.o_1f8c                ADC #&00                 \ #&00
+.o_1f8e                ASL A                    \ 
+.o_1f8f                ADC #&00                 \ #&00                                             # 84218.21 -> 4218.21
+.o_1f91                ASL A                    \ 
+.o_1f92                ADC #&00                 \ #&00                                             #          -> 218.218
+.o_1f94                STA &0B                  \ ; sprite_data_offset_high
+.o_1f96                AND #&E0                 \ #&e0                                             #          -> 218....
+.o_1f98                ORA &0A                  \ ; sprite_data_offset_low                     # Add column component to
+.o_1f9a                ADC #&E0                 \ #&e0 ; &45e0 = sprite_data
+.o_1f9c                STA o_2044+1             \ ; sprite_data_address_low
+.o_1f9f                LDA &0B                  \ ; sprite_data_offset_high
+.o_1fa1                AND #&0F                 \ #&0f                                             # 218.2184 -> ....218
+.o_1fa3                ADC #HI(o_45e0)
+.o_1fa5                STA o_2044+2             \ ; sprite_data_address_high
+.o_1fa8                LDA &3E,X                \ calculate_widths_for_row_plotting ; this_object_screen_x_fraction
+.o_1faa                AND #&10                 \ #&10 ; 1 pixel
+.o_1fac                ADC &32,X                \ ; this_object_sprite_width
+.o_1fae                STA &07                  \ ; last_pixel_oddness
+.o_1fb0                ROR A                    \ 
+.o_1fb1                AND #&F0                 \ #&f0                                             # Round down to numbe
+.o_1fb3                LSR A                    \ # Convert to number of sixteen colour bytes * 8
+.o_1fb4                STA &6E                  \ ; column_offset_for_initial_row_offset
+.o_1fb6                LDA &46,X                \ ; this_object_sprite_spritesheet_x
+.o_1fb8                AND #&30                 \ #&30                                             # Offset in pixels in
+.o_1fba                ADC &32,X                \ ; this_object_sprite_width
+.o_1fbc                ROR A                    \ # 8421.... -> C8421...
+.o_1fbd                LSR A                    \ #          -> .C8421..
+.o_1fbe                LSR A                    \ #          -> ..C8421.
+.o_1fbf                LSR A                    \ #          -> ...C8421
+.o_1fc0                TAY                      \ # Y = number of pixels needed
+.o_1fc1                LSR A                    \ #          -> ....C842
+.o_1fc2                LSR A                    \ #          -> .....C84
+.o_1fc3                STA &50                  \ ; sprite_bytes_per_row                       # i.e. number of four col
+.o_1fc5                LDA &32,X                \ ; this_object_sprite_width
+.o_1fc7                LSR A                    \ # 8421.... -> .8421...
+.o_1fc8                LSR A                    \ #          -> ..8421..
+.o_1fc9                LSR A                    \ #          -> ...8421.
+.o_1fca                LSR A                    \ #          -> ....8421
+.o_1fcb                STA &0B                  \ ; width_in_four_colour_bytes
+.o_1fcd                TYA                      \ # Y = number of pixels needed
+.o_1fce                AND #&03                 \ #&03
+.o_1fd0                CLC                      \ 
+.o_1fd1                ADC &51                  \ ; stack_pointer_prior_to_pushing_sprite_data
+.o_1fd3                SBC #&01                 \ #&01
+.o_1fd5                STA o_2073+1             \ ; stack_near_padding_address_low           # Set near end of stack pix
+.o_1fd8                TAX                      \ 
+.o_1fd9                INX                      \ 
+.o_1fda                SBC &0B                  \ ; width_in_four_colour_bytes
+.o_1fdc                SBC #&02                 \ #&02
+.o_1fde                STA o_2076+1             \ ; stack_far_padding_address_low            # Set far end of stack pixe
+.o_1fe1                LDY #&CA                 \ #&ca ; DEX
+.o_1fe3                BIT &4C                  \ ; flip                                       # &80 set if flipping hor
+.o_1fe5                BPL o_1feb               \ ; not_flipped_horizontally
+.o_1fe7                TAX                      \ 
+.o_1fe8                DEX                      \ 
+.o_1fe9                LDY #&E8                 \ #&e8 ; INX
+.o_1feb                LDA &07                  \ not_flipped_horizontally ; last_pixel_oddness
+.o_1fed                AND #&10                 \ #&10 ; 1 pixel                                   # Is the last pixel o
+.o_1fef                BEQ o_1ff5               \ ; set_initial_stack_offset_and_stack_direction
+.o_1ff1                STY o_1ff4               \ ; tweak_initial_stack_offset_for_row_opcode
+.o_1ff4                DEX                      \ tweak_initial_stack_offset_for_row_opcode # If not, add another byte to accommodate it
+.o_1ff5                STX &52                  \ ; initial_stack_offset_for_row
+.o_1ff7                STY o_207e               \ ; plot_row_of_sprite_from_stack_direction_opcode_one
+.o_1ffa                STY o_2082               \ ; plot_row_of_sprite_from_stack_direction_opcode_two
+.o_1ffd                LDX &7C                  \ ; use_previous_variables
+.o_1fff                LDA &34,X                \ ; this_object_sprite_height
+.o_2001                LSR A                    \ # 84218... -> .84218..
+.o_2002                LSR A                    \ #          -> ..84218.
+.o_2003                LSR A                    \ #          -> ...84218
+.o_2004                STA &53                  \ ; rows_remaining
+.o_2006                LDA &40,X                \ calculate_screen_address ; this_object_screen_y_fraction            # 84218...
+.o_2008                CLC                      \ 
+.o_2009                ADC &34,X                \ ; this_object_sprite_height                # 84218...
+.o_200b                STA &1B                  \ ; screen_address_low
+.o_200d                LDA &44,X                \ ; this_object_screen_y
+.o_200f                ADC #&00                 \ #&00
+.o_2011                STA &1C                  \ ; screen_address_high
+.o_2013                LDA &1B                  \ ; screen_address_low
+.o_2015                LSR &1C                  \ ; screen_address_high                        # 84218... -> h84218..
+.o_2017                ROR A                    \ 
+.o_2018                LSR &1C                  \ ; screen_address_high                        #          -> hh84218.
+.o_201a                ROR A                    \ 
+.o_201b                LSR &1C                  \ ; screen_address_high                        #          -> hhh84218
+.o_201d                ROR A                    \ 
+.o_201e                TAY                      \ 
+.o_201f                AND #&07                 \ #&07                                             #          -> .....21
+.o_2021                ORA &6E                  \ ; column_offset_for_initial_row_offset       # Add column component
+.o_2023                STA &6F                  \ ; initial_screen_offset_for_row              # Set offset for initial 
+.o_2025                ORA #&07                 \ #&07
+.o_2027                STA &6E                  \ ; second_screen_offset_for_row               # Set offset for first ro
+.o_2029                LDA &3E,X                \ ; this_object_screen_x_fraction
+.o_202b                AND #&E0                 \ #&e0                                             # Round x to &20 frac
+.o_202d                ADC #&00                 \ #&00; scaled_screen_start_offset_low             # &20 fraction = 8 by
+.o_202f                STA &1B                  \ ; screen_address_low                         # so divide by 4 (&20 / 8
+.o_2031                TYA                      \ 
+.o_2032                AND #&F8                 \ #&f8                                             # hhh84218 -> hhh84..
+.o_2034                EOR &42,X                \ ; this_object_screen_x                     # Add column component to g
+.o_2036                ADC #&00                 \ #&00; scaled_screen_start_offset_high
+.o_2038                ROR A                    \ # hhh84... -> Chhh84..
+.o_2039                ROR &1B                  \ ; screen_address_low
+.o_203b                LSR A                    \ #          -> .Chhh84.
+.o_203c                ROR &1B                  \ ; screen_address_low
+.o_203e                     \ (patched: &203E-&2041)
+    ADC #0                      \ (Electron) A = H = 2 x group + h: the BBC's address high byte less &58
+    STA ov_t1                   \ Electron address = SCR + group x 640 + h x 256 + low = SCR + H x 256 + group x 128 + low
+    LSR A
+    LSR A                       \ group / 2; C = the group's low bit
+    STA ov_t2
+    LDA #0
+    ROR A                       \ (the group's low bit x 128; C = 0)
+    ADC &1B
+    STA &1B
+    LDA ov_t1
+    ADC ov_t2
+    STA &1C
+    LDA &1B
+    CLC
+    ADC #LO(SCR)
+    STA &1B
+    LDA &1C
+    ADC #HI(SCR)
+    STA &1C
+.o_2042                LDY &50                  \ plot_sprite_row_loop ; sprite_bytes_per_row
+.o_2044                LDA o_5100+12,Y          \ plot_row_of_sprite_to_stack_loop 
+.o_2047                TAX                      \ 
+.o_2048                AND #&11                 \ #&11 ; 0003                                      # Get the first pixel
+.o_204a                STA o_204d+1             \ ; colour_translation_one
+.o_204d                LDA &00                  \ 
+.o_204f                PHA                      \ ; sixteen colour right pixel                     # Push to stack
+.o_2050                TXA                      \ 
+.o_2051                AND #&22                 \ #&22 ; 0030                                      # Get the first pixel
+.o_2053                STA o_2056+1             \ ; colour_translation_two
+.o_2056                LDA &22                  \ 
+.o_2058                PHA                      \ ; sixteen colour left pixel                      # Push to stack
+.o_2059                TXA                      \ 
+.o_205a                LSR A                    \ # 84218421 -> ..842184
+.o_205b                LSR A                    \ # i.e. move pixels three and four to one and two
+.o_205c                TAX                      \ 
+.o_205d                AND #&11                 \ #&11 ; 0003                                      # Get the third (now 
+.o_205f                STA o_2062+1             \ ; colour_translation_three
+.o_2062                LDA &00                  \ 
+.o_2064                PHA                      \ ; sixteen colour right pixel                     # Push to stack
+.o_2065                TXA                      \ 
+.o_2066                AND #&22                 \ #&22 ; 0030                                      # Get the fourth (now
+.o_2068                STA o_206b+1             \ ; colour_translation_four
+.o_206b                LDA &00                  \ 
+.o_206d                PHA                      \ ; sixteen colour left pixel                      # Push to stack
+.o_206e                DEY                      \ 
+.o_206f                BPL o_2044               \ ; plot_row_of_sprite_to_stack_loop         # i.e. push four bytes of s
+.o_2071                PHA                      \ # Reserve a byte on stack for far padding; this isn't
+.o_2072                INY                      \ ; 0
+.o_2073                EQUB &8C, &E8, &01       \ 
+.o_2076                EQUB &8C, &E2, &01       \ 
+.o_2079                SEC                      \ plot_row_of_sprite_from_stack 
+.o_207a                LDY &6F                  \ ; initial_screen_offset_for_row              # Starting from the right
+.o_207c                LDX &52                  \ ; initial_stack_offset_for_row
+.o_207e                DEX                      \ plot_row_of_sprite_from_stack_loop,plot_row_of_sprite_from_stack_direction_opcode_one 
+.o_207f                EQUB &BD, &00, &01       \ # Get byte from stack for right pixel
+.o_2082                DEX                      \ plot_row_of_sprite_from_stack_direction_opcode_two 
+.o_2083                EQUB &1D, &00, &01       \ # Merge with byte from stack for left pixel
+.o_2086                EOR (&1B),Y              \ plot_sprite_plotting_opcodes ; screen_address                         # If plotting background,
+.o_2088                BMI o_208c               \ ; skip_byte                                # don't plot background if 
+.o_208a                STA (&1B),Y              \ plot_byte ; screen_address                         # Plot combined left and righ
+.o_208c                TYA                      \ skip_byte 
+.o_208d                SBC #&08                 \ #&08                                             # Move left two pixel
+.o_208f                TAY                      \ 
+.o_2090                BCS o_207e               \ ; plot_row_of_sprite_from_stack_loop
+.o_2092                LDX &51                  \ to_handle_wraparound_row_opcode ; stack_pointer_prior_to_pushing_sprite_data
+.o_2094                TXS                      \ consider_next_row # Restore the stack position
+.o_2095                DEC &53                  \ ; rows_remaining
+.o_2097                BMI o_20bc               \ ; finished_plotting                        # If not finished,
+.o_2099                DEC &6F                  \ move_to_next_row ; screen_offset
+.o_209b                LDA o_2044+1             \ ; sprite_data_address_low
+.o_209e                ADC #&E0                 \ #&20                                             # Move to next row of
+.o_20a0                STA o_2044+1             \ ; sprite_data_address_low
+.o_20a3                LDA o_2044+2             \ ; sprite_data_address_high
+.o_20a6                ADC #&FF                 \ #&00
+.o_20a8                STA o_2044+2             \ ; sprite_data_address_high
+.o_20ab                CPY #&F9                 \ #&f9
+.o_20ad                BCS o_2042               \ ; plot_sprite_row_loop                     # Branch if not topmost row
+.o_20af                LDA &6E                  \ next_group ; second_screen_offset_for_row
+.o_20b1                STA &6F                  \ ; initial_screen_offset_for_row
+.o_20b3                     \ (patched: &20B3-&20B8)
+    LDA &1B                     \ (Electron) a group up: 640 bytes
+    SEC
+    SBC #&80
+    STA &1B
+    LDA &1C
+    SBC #2
+    STA &1C
+.o_20b9                JMP o_2042               \ ; plot_sprite_row_loop
+.o_20bc                JMP o_1f02               \ finished_plotting ; replot_sprite_loop                       # On first pass, X = 1, so 
+\ ---- group at &218C (1 bytes) written
+.o_218c
+    EQUB &00   \ f3_tile_xy 
+\ ---- group at &218D (1 bytes) written
+.o_218d
+    EQUB &00   \ f2_tile_xy 
+\ ---- group at &2206 (416 bytes)
+.o_2206                LDA &25                  \ get_tile ; tile_y                                     # Calculate a triangular 
+.o_2208                TAX                      \ 
+.o_2209                LSR A                    \ 
+.o_220a                EOR &23                  \ ; tile_x
+.o_220c                AND #&F8                 \ #&f8
+.o_220e                LSR A                    \ 
+.o_220f                ADC &23                  \ ; tile_x
+.o_2211                LSR A                    \ 
+.o_2212                ADC &25                  \ ; tile_y
+.o_2214                STA &0B                  \ ; f1_tile_xy
+.o_2216                TXA                      \ ; tile_y                                         # Use f1 and y to det
+.o_2217                CMP #&79                 \ #&79
+.o_2219                BCC o_2221               \ ; skip_subtraction
+.o_221b                CMP #&BF                 \ #&bf
+.o_221d                BCC o_2273               \ ; get_tile_from_algorithm_skipping_check
+.o_221f                SBC #&46                 \ #&46
+.o_2221                CMP #&48                 \ skip_subtraction #&48
+.o_2223                BCS o_222b               \ ; skip_addition
+.o_2225                CMP #&3E                 \ #&3e
+.o_2227                BCS o_2273               \ ; get_tile_from_algorithm_skipping_check
+.o_2229                ADC #&0A                 \ #&0a
+.o_222b                STA o_218d               \ skip_addition ; f2_tile_xy                               # Calculate three permuted 
+.o_222e                AND #&A8                 \ #&a8
+.o_2230                EOR #&6F                 \ #&6f
+.o_2232                LSR A                    \ 
+.o_2233                ADC &23                  \ ; tile_x
+.o_2235                EOR #&60                 \ #&60
+.o_2237                ADC #&28                 \ #&28
+.o_2239                STA o_218c               \ ; f3_tile_xy
+.o_223c                AND #&38                 \ #&38
+.o_223e                EOR #&A4                 \ #&a4
+.o_2240                ADC o_218d               \ ; f2_tile_xy
+.o_2243                STA o_218d               \ ; f2_tile_xy
+.o_2246                TAY                      \ 
+.o_2247                EOR #&2C                 \ #&2c
+.o_2249                ADC o_218c               \ ; f3_tile_xy                               # A = f4_tile_xy
+.o_224c                CPY #&20                 \ #&20
+.o_224e                BCS o_2273               \ ; get_tile_from_algorithm_skipping_check   # Use f3 to determine wheth
+.o_2250                CMP #&20                 \ #&20
+.o_2252                BCS o_226f               \ ; get_tile_from_algorithm
+.o_2254                TAY                      \ get_tile_from_map_data ; f4_tile_xy
+.o_2255                ASL A                    \ 
+.o_2256                ASL A                    \ 
+.o_2257                ASL A                    \ 
+.o_2258                EOR o_218d               \ ; f2_tile_xy
+.o_225b                STA &72                  \ ; map_data_address_low
+.o_225d                TYA                      \ ; f4_tile_xy
+.o_225e                AND #&03                 \ #&03
+.o_2260                ADC #HI(o_41e0)
+.o_2262                STA &73                  \ ; map_data_address_high
+.o_2264                LDY #&E0                 \ #&e0
+.o_2266                LDA (&72),Y              \ ; map_data_address                       # Get tile type and flip from
+.o_2268                RTS                      \ 
+.o_2269                JMP o_23b3               \ to_get_tile_for_surface ; get_tile_for_surface
+.o_226c                JMP o_2354               \ to_leave_with_empty_tile ; leave_with_empty_tile
+.o_226f                CMP #&3D                 \ get_tile_from_algorithm #&3d
+.o_2271                BCC o_226c               \ ; to_leave_with_empty_tile                 # Add irregular caverns nea
+.o_2273                CPX #&4E                 \ get_tile_from_algorithm_skipping_check #&4e                                             # If y < &4e, i.e. ab
+.o_2275                BCC o_226c               \ ; to_leave_with_empty_tile
+.o_2277                BEQ o_2269               \ ; to_get_tile_for_surface
+.o_2279                CPX #&4F                 \ #&4f
+.o_227b                BNE o_228b               \ ; is_below_surface
+.o_227d                LDA &23                  \ is_one_below_surface ; tile_x                                     # except where removed by
+.o_227f                CMP #&40                 \ #&40
+.o_2281                BEQ o_2288               \ ; leave_with_leaf
+.o_2283                LDY #&01                 \ #&01                                             # Use TILE_EARTH (ear
+.o_2285                JMP o_23a3               \ ; to_leave_with_tile_from_table
+.o_2288                LDA #&62                 \ leave_with_leaf #&62 ; TILE_LEAF | TILE_FLIP_VERTICAL            # Set (&40, &4f) to b
+.o_228a                RTS                      \ # ((&40, &4e) is set to TILE_LEAF by tertiary object &1b)
+.o_228b                LDY &0B                  \ is_below_surface ; f1_tile_xy
+.o_228d                LDA #&00                 \ #&00                                             # Use earth to fill i
+.o_228f                STA &0B                  \ ; f1_tile_xy
+.o_2291                LDA &23                  \ ; tile_x
+.o_2293                BIT &25                  \ ; tile_y
+.o_2295                BMI o_229e               \ ; is_bottom_half_of_world
+.o_2297                ADC #&1D                 \ is_top_half_of_world #&1d
+.o_2299                CMP #&5E                 \ #&5e                                             # Set x = &00 - &40 a
+.o_229b                JMP o_22a2               \ ; check_if_side_of_world
+.o_229e                ADC #&07                 \ is_bottom_half_of_world #&07
+.o_22a0                CMP #&2B                 \ #&2b                                             # Set x = &00 - &23 a
+.o_22a2                BCC o_22f9               \ check_if_side_of_world ; to_leave_with_earth_or_stone             # i.e. fill in different si
+.o_22a4                TYA                      \ ; f1_tile_xy
+.o_22a5                AND #&E8                 \ #&e8                                             # Using f1 to generat
+.o_22a7                CMP &25                  \ ; tile_y
+.o_22a9                BCC o_22f9               \ ; to_leave_with_earth_or_stone             # set the bottom and other 
+.o_22ab                STY &0B                  \ ; f1_tile_xy                                 # Otherwise, use f1 to de
+.o_22ad                TXA                      \ ; tile_y                                         # Calculate another f
+.o_22ae                ASL A                    \ 
+.o_22af                ADC &25                  \ ; tile_y
+.o_22b1                LSR A                    \ 
+.o_22b2                ADC &25                  \ ; tile_y
+.o_22b4                AND #&E0                 \ #&e0
+.o_22b6                ADC &23                  \ ; tile_x
+.o_22b8                AND #&E8                 \ #&e8
+.o_22ba                BNE o_22cf               \ ; consider_passages_and_caverns            # Use f5 to determine where
+.o_22bc                LDA &25                  \ is_square_cavern ; tile_y
+.o_22be                BPL o_226c               \ ; to_leave_with_empty_tile
+.o_22c0                LDA &23                  \ is_windy_square_cavern ; tile_x
+.o_22c2                LSR A                    \ 
+.o_22c3                LSR A                    \ 
+.o_22c4                LSR A                    \ 
+.o_22c5                TAX                      \ 
+.o_22c6                LDA #&0E                 \ #&0e ; TILE_VARIABLE_WIND
+.o_22c8                CPX #&0A                 \ #&0a                                             # Is this one of the 
+.o_22ca                BNE o_22ce               \ ; skip_flip                                # west stone door? If so, u
+.o_22cc                LDA #&8E                 \ #&8e ; TILE_VARIABLE_WIND | TILE_FLIP_HORIZONTAL
+.o_22ce                RTS                      \ skip_flip 
+.o_22cf                TYA                      \ consider_passages_and_caverns ; f1_tile_xy                                     # Calculate another p
+.o_22d0                LSR A                    \ 
+.o_22d1                LSR A                    \ 
+.o_22d2                AND #&30                 \ #&30
+.o_22d4                LSR A                    \ 
+.o_22d5                ADC &23                  \ ; tile_x
+.o_22d7                LSR A                    \ 
+.o_22d8                EOR &23                  \ ; tile_x
+.o_22da                LSR A                    \ 
+.o_22db                EOR &23                  \ ; tile_x
+.o_22dd                ADC &23                  \ ; tile_x
+.o_22df                AND #&FD                 \ #&fd
+.o_22e1                EOR &23                  \ ; tile_x
+.o_22e3                AND #&07                 \ #&07
+.o_22e5                BNE o_22f5               \ ; not_vertical_shaft                       # Use f6 to determine where
+.o_22e7                LDA &23                  \ ; tile_x
+.o_22e9                BMI o_22f2               \ ; leave_with_vertical_shaft
+.o_22eb                LSR A                    \ 
+.o_22ec                ADC &25                  \ ; tile_y
+.o_22ee                AND #&30                 \ #&30
+.o_22f0                BEQ o_22f5               \ ; not_vertical_shaft
+.o_22f2                LDA #&08                 \ leave_with_vertical_shaft #&08 ; TILE_CHECK_TERTIARY_OBJECT_RANGE_EIGHT
+.o_22f4                RTS                      \ 
+.o_22f5                CPX #&52                 \ not_vertical_shaft #&52                                             # Fill in a horizonta
+.o_22f7                BCS o_22fc               \ ; not_close_to_surface                     # appear close to the surfa
+.o_22f9                JMP o_2398               \ to_leave_with_earth_or_stone ; leave_with_earth_or_stone
+.o_22fc                TYA                      \ not_close_to_surface ; f1_tile_xy                                     # Calculate another p
+.o_22fd                AND #&68                 \ #&68
+.o_22ff                ADC &25                  \ ; tile_y
+.o_2301                LSR A                    \ 
+.o_2302                ADC &25                  \ ; tile_y
+.o_2304                LSR A                    \ 
+.o_2305                ADC &25                  \ ; tile_y
+.o_2307                AND #&FC                 \ #&fc
+.o_2309                EOR &25                  \ ; tile_y
+.o_230b                AND #&17                 \ #&17
+.o_230d                BNE o_235b               \ ; consider_sloping_passage                 # Use f7 to determine where
+.o_230f                TYA                      \ consider_horizontal_passage ; f1_tile_xy                                     # Calculate two permu
+.o_2310                ADC &23                  \ ; tile_x
+.o_2312                AND #&50                 \ #&50
+.o_2314                BEQ o_2354               \ ; leave_with_empty_tile                    # Use f8 to determine where
+.o_2316                AND &23                  \ ; tile_x
+.o_2318                LSR A                    \ 
+.o_2319                LSR A                    \ 
+.o_231a                ADC &25                  \ ; tile_y
+.o_231c                LSR A                    \ 
+.o_231d                LSR A                    \ 
+.o_231e                AND #&0F                 \ #&0f
+.o_2320                CMP #&08                 \ #&08
+.o_2322                BCC o_232c               \ ; is_horizontal_passage_type_one           # Use f9 to determine where
+.o_2324                BIT &0B                  \ is_horizontal_passage_type_two ; f1_tile_xy
+.o_2326                BVC o_233e               \ ; use_passage_feature
+.o_2328                ORA #&04                 \ #&04
+.o_232a                BNE o_233e               \ ; use_passage_feature                      # Always branches
+.o_232c                STA &0A                  \ is_horizontal_passage_type_one ; special_type
+.o_232e                EOR #&05                 \ #&05                                             # Use f9 to determine
+.o_2330                CMP #&06                 \ #&06
+.o_2332                LDA &0A                  \ ; special_type
+.o_2334                BCS o_233e               \ ; use_passage_feature
+.o_2336                TYA                      \ ; f1_tile_xy                                     # Calculate another p
+.o_2337                LSR A                    \ 
+.o_2338                ADC &25                  \ ; tile_y
+.o_233a                EOR &23                  \ ; tile_x
+.o_233c                AND #&07                 \ #&07                                             # Use f10 to determin
+.o_233e                CLC                      \ use_passage_feature 
+.o_233f                ADC #&1D                 \ #&1d ; horizontal_passage_feature_tiles_table - earth_tiles_rotation_t
+.o_2341                PHA                      \ ; tile offset
+.o_2342                JSR o_23c2               \ ; calculate_slope_function_for_tile_x_y    # Returns carry clear if pa
+.o_2345                PLA                      \ ; tile offset
+.o_2346                BCC o_2354               \ ; leave_with_empty_tile                    # Don't add features where 
+.o_2348                TAY                      \ 
+.o_2349                LDA o_2103-29,Y          \ ; horizontal_passage_feature_tiles_table - &1d
+.o_234c                LDY &25                  \ ; tile_y
+.o_234e                CPY #&E0                 \ #&e0
+.o_2350                BNE o_2354               \ ; skip_flip
+.o_2352                EOR #&40                 \ #&40 ; TILE_FLIP_VERTICAL                        # Flip mushrooms in f
+.o_2354                LDY #&00                 \ skip_flip,leave_with_empty_tile #&00                                             # Use TILE_SPACE (ear
+.o_2356                SEC                      \ leave_with_tile_from_table 
+.o_2357                LDA o_20e6,Y             \ ; earth_tiles_rotation_table
+.o_235a                RTS                      \ 
+.o_235b                JSR o_23c2               \ consider_sloping_passage ; calculate_slope_function_for_tile_x_y    # Returns carry clear if pa
+.o_235e                BCS o_2398               \ ; leave_with_earth_or_stone
+.o_2360                CPY #&00                 \ #&00                                             # Y = 0 if empty cent
+.o_2362                BEQ o_2356               \ ; leave_with_tile_from_table               # Leave with TILE_SPACE
+.o_2364                LDA &0B                  \ is_sloping_passage_edge ; f1_tile_xy                                 # Calculate another permu
+.o_2366                PHA                      \ ; f1_tile_xy
+.o_2367                STY &0A                  \ ; slope_type
+.o_2369                ROL A                    \ # 84218421 -> 8 4218421.
+.o_236a                ROL A                    \ #          -> 4 218421.8
+.o_236b                ROL A                    \ #          -> 2 18421.84
+.o_236c                AND #&01                 \ #&01                                             #          ->   .....
+.o_236e                ROL A                    \ #          ->   ......4.
+.o_236f                TAY                      \ # Y = 0 or 2, depending on &40 of f1
+.o_2370                PLA                      \ ; f1_tile_xy
+.o_2371                ADC &23                  \ ; tile_x
+.o_2373                ROL A                    \ 
+.o_2374                EOR &25                  \ ; tile_y
+.o_2376                AND #&1A                 \ #&1a
+.o_2378                BNE o_238f               \ ; use_slope                                # Use f11 to determine wher
+.o_237a                TYA                      \ use_sloping_passage_feature 
+.o_237b                LDY &0A                  \ ; slope_type
+.o_237d                EOR o_20ef-2,Y           \ ; tile_rotations_table - 2
+.o_2380                AND #&7F                 \ #&7f
+.o_2382                CMP #&40                 \ #&40                                             # Set carry if TILE_F
+.o_2384                ROL A                    \ # Set &01 if TILE_FLIP_VERTICAL
+.o_2385                AND #&07                 \ #&07
+.o_2387                TAX                      \ # X = (slope_type * 2) + (1 if TILE_FLIP_VERTICAL)
+.o_2388                LDA o_20f7,X             \ ; sloping_passage_feature_tiles_table
+.o_238b                EOR o_20ef-2,Y           \ ; tile_rotations_table - 2               # Apply rotation to slope
+.o_238e                RTS                      \ 
+.o_238f                LDA o_20f3,Y             \ use_slope ; slope_tiles_table
+.o_2392                LDY &0A                  \ ; slope_type
+.o_2394                EOR o_20ef-2,Y           \ ; tile_rotations_table - 2               # Apply rotation to slope
+.o_2397                RTS                      \ 
+.o_2398                LDA &0B                  \ leave_with_earth_or_stone ; f1_tile_xy                                 # Zero if filling sides o
+.o_239a                LSR A                    \ # 84218421 -> .8421842
+.o_239b                LSR A                    \ #          -> ..842184
+.o_239c                LSR A                    \ #          -> ...84218
+.o_239d                AND #&0E                 \ #&0e                                             #          -> ....421
+.o_239f                LSR A                    \ #          -> .....421
+.o_23a0                ADC #&01                 \ #&01                                             # i.e. convert f1 int
+.o_23a2                TAY                      \ 
+.o_23a3                JMP o_2356               \ to_leave_with_tile_from_table ; leave_with_tile_from_table
+\ ---- group at &23C2 (97 bytes) written
+.o_23c2                TXA                      \ calculate_slope_function_for_tile_x_y ; tile_y
+.o_23c3                LSR A                    \ 
+.o_23c4                EOR &25                  \ ; tile_y
+.o_23c6                AND #&06                 \ #&06
+.o_23c8                BNE o_23ed               \ ; skip_sloping_cavern
+.o_23ca                TYA                      \ consider_adding_sloping_cavern ; f1_tile_xy                                     # Use f1 to determine
+.o_23cb                LDY #&02                 \ #&02
+.o_23cd                AND #&20                 \ #&20                                             # 84218421 -> ..2....
+.o_23cf                ASL A                    \ #          -> .4.....
+.o_23d0                ASL A                    \ #          -> 8......
+.o_23d1                EOR #&E5                 \ #&e5 ; SBC                                       # i.e. either &65 (AD
+.o_23d3                STA o_23dd               \ ; sloping_cavern_function_opcode
+.o_23d6                BMI o_23da               \ ; skip_flip
+.o_23d8                LDY #&04                 \ #&04
+.o_23da                TXA                      \ skip_flip ; tile_y                                         # Use a function of X
+.o_23db                ADC #&16                 \ #&16
+.o_23dd                ADC &23                  \ sloping_cavern_function_opcode ; tile_x
+.o_23df                AND #&5F                 \ #&5f
+.o_23e1                TAX                      \ 
+.o_23e2                DEX                      \ 
+.o_23e3                CPX #&0C                 \ #&0c
+.o_23e5                BCC o_241f               \ ; leave_with_zero_Y                        # Leave with zero to indica
+.o_23e7                BEQ o_2421               \ ; leave_with_carry_clear                   # Leave with Y non-zero to 
+.o_23e9                INY                      \ 
+.o_23ea                INX                      \ 
+.o_23eb                BEQ o_2421               \ ; leave_with_carry_clear                   # Leave with Y non-zero to 
+.o_23ed                LDA &23                  \ skip_sloping_cavern ; tile_x
+.o_23ef                LSR A                    \ # 84218421 -> .8421842 1
+.o_23f0                LSR A                    \ #          -> ..842184 2
+.o_23f1                LSR A                    \ #          -> ...84218 4
+.o_23f2                LSR A                    \ #          -> ....8421 8
+.o_23f3                BCS o_241e               \ ; leave                                    # Break sloping passages ev
+.o_23f5                LDA #&01                 \ #&01                                             # Use a function of x
+.o_23f7                ADC &23                  \ ; tile_x
+.o_23f9                ADC &25                  \ ; tile_y
+.o_23fb                AND #&8F                 \ #&8f
+.o_23fd                CMP #&01                 \ #&01
+.o_23ff                BEQ o_241f               \ ; leave_with_zero_Y                        # Leave with Y zero to indi
+.o_2401                TAX                      \ # Use a function of x and y to determine where to add \ sloping passag
+.o_2402                SEC                      \ 
+.o_2403                LDA &25                  \ ; tile_y
+.o_2405                SBC &23                  \ ; tile_x
+.o_2407                AND #&2F                 \ #&2f
+.o_2409                CMP #&01                 \ #&01
+.o_240b                BEQ o_241f               \ ; leave_with_zero_Y                        # Leave with Y zero to indi
+.o_240d                LDY #&02                 \ #&02
+.o_240f                CMP #&02                 \ #&02
+.o_2411                BEQ o_2421               \ ; leave_with_carry_clear                   # Leave with Y non-zero to 
+.o_2413                INY                      \ ; 3
+.o_2414                BCC o_2421               \ ; leave_with_carry_clear                   # Leave with Y non-zero to 
+.o_2416                INY                      \ ; 4
+.o_2417                CPX #&02                 \ #&02
+.o_2419                BEQ o_2421               \ ; leave_with_carry_clear                   # Leave with Y non-zero to 
+.o_241b                INY                      \ ; 5
+.o_241c                BCC o_2421               \ ; leave_with_carry_clear                   # Leave with Y non-zero to 
+.o_241e                RTS                      \ leave 
+.o_241f                LDY #&00                 \ #&00                                             # Leave with zero to 
+.o_2421                CLC                      \ leave_with_carry_clear # Leave with carry clear to indicate empty or sloping tile
+.o_2422                RTS                      \ 
+\ ---- group at &2445 (239 bytes)
+.o_2445                LDX #&00                 \ update_objects #&00
+.o_2447                STX &78                  \ update_objects_loop ; this_object
+.o_2449                LDA &04BC,X              \ ; objects_y                              # Non-zero if object in slot
+.o_244c                BNE o_2451               \ ; update_object
+.o_244e                JMP o_252b               \ ; consider_next_object
+.o_2451                LDA &04BC,X              \ update_object ; objects_y                          *** # Unnecessary code
+.o_2454                STA &3C                  \ ; this_object_y
+.o_2456                STA &3D                  \ ; this_object_previous_y
+.o_2458                LDA &04CE,X              \ ; objects_flags
+.o_245b                STA &56                  \ ; this_object_flags
+.o_245d                STA &57                  \ ; this_object_previous_flags
+.o_245f                STA &27                  \ ; this_object_x_flip                         # Set &80 if object is ho
+.o_2461                ASL A                    \ 
+.o_2462                STA &29                  \ ; this_object_y_flip                         # Set &80 if object is ve
+.o_2464                LDA &0499,X              \ ; objects_x
+.o_2467                STA &3A                  \ ; this_object_x
+.o_2469                STA &3B                  \ ; this_object_previous_x
+.o_246b                LDA &0488,X              \ ; objects_x_fraction
+.o_246e                STA &36                  \ ; this_object_x_fraction
+.o_2470                STA &37                  \ ; this_object_previous_x_fraction
+.o_2472                LDA &04AB,X              \ ; objects_y_fraction
+.o_2475                STA &38                  \ ; this_object_y_fraction
+.o_2477                STA &39                  \ ; this_object_previous_y_fraction
+.o_2479                LDA &0478,X              \ ; objects_sprite
+.o_247c                STA &5C                  \ ; this_object_sprite
+.o_247e                STA &5D                  \ ; this_object_previous_sprite
+.o_2480                LDA &04DE,X              \ ; objects_palette
+.o_2483                STA &5A                  \ ; this_object_palette
+.o_2485                STA &5B                  \ ; this_object_previous_palette
+.o_2487                LDA &0468,X              \ ; objects_type
+.o_248a                STA &1F                  \ ; this_object_type
+.o_248c                LDA &056E,X              \ ; objects_tertiary_data_offset
+.o_248f                STA &2B                  \ ; this_object_tertiary_data_offset
+.o_2491                LDA &051E,X              \ ; objects_tx
+.o_2494                STA &2F                  \ ; this_object_tx
+.o_2496                LDA &053E,X              \ ; objects_ty
+.o_2499                STA &31                  \ ; this_object_ty
+.o_249b                LDA &057E,X              \ ; objects_state
+.o_249e                STA &28                  \ ; this_object_state
+.o_24a0                LDX &5C                  \ ; this_object_sprite
+.o_24a2                LDA o_5400,X             \ ; sprites_width_and_horizontal_flip_table
+.o_24a5                AND #&F0                 \ #&f0                                             # 8421.... width in p
+.o_24a7                STA &2A                  \ ; this_object_width
+.o_24a9                LDA o_54ee,X             \ ; sprites_height_and_vertical_flip_table
+.o_24ac                AND #&F8                 \ #&f8                                             # 84218... height in 
+.o_24ae                STA &2C                  \ ; this_object_height
+.o_24b0                LDX &2B                  \ ; this_object_tertiary_data_offset
+.o_24b2                LDA &058E,X              \ ; tertiary_objects_data
+.o_24b5                STA &03                  \ ; this_object_data
+.o_24b7                LDA &1F                  \ ; this_object_type
+.o_24b9                CLC                      \ 
+.o_24ba                ADC #&14                 \ #&14                                             # Object routines fol
+.o_24bc                LDY #&FF                 \ #&ff; this_object_touching
+.o_24be                JSR o_242b               \ ; call_object_update_routine               # Update object depending o
+.o_24c1                CLC                      \ # Clear carry to indicate object is visible in supervisor
+.o_24c2                LDA &57                  \ is_visible ; this_object_previous_flags
+.o_24c4                ROR A                    \ # 84218421 -> C8421842 1
+.o_24c5                ROR A                    \ #          -> 1C842184 2
+.o_24c6                AND #&C0                 \ #&c0                                             #          -> 1C.....
+.o_24c8                STA &0A                  \ ; invisibility_and_not_plotted
+.o_24ca                LSR A                    \ #          -> .1C.....
+.o_24cb                LSR A                    \ #          -> ..1C....
+.o_24cc                ORA &0A                  \ ; invisibility_and_not_plotted               #          -> 1C1C....
+.o_24ce                STA &55                  \ ; offscreen_flags                            # Flags will be rotated l
+.o_24d0                LDA &27                  \ ; this_object_x_flip
+.o_24d2                ASL A                    \ # Set what will become &80 if horizontally flipped
+.o_24d3                LDA &29                  \ ; this_object_y_flip
+.o_24d5                ROR A                    \ # Set what will become &40 if vertically flipped
+.o_24d6                AND #&C0                 \ #&c0
+.o_24d8                STA &58                  \ ; this_object_flip
+.o_24da                LDA &56                  \ ; this_object_flags
+.o_24dc                AND #&C0                 \ #&c0 ; OBJECT_FLAG_FLIP_HORIZONTAL | OBJECT_FLAG_FLIP_VERTICAL
+.o_24de                STA &59                  \ ; this_object_previous_flip
+.o_24e0                EOR &56                  \ ; this_object_flags
+.o_24e2                EOR &58                  \ ; this_object_flip
+.o_24e4                AND #&F7                 \ #&f7 ; !(OBJECT_FLAG_NEWLY_CREATED | OBJECT_FLAG_WAS_DAMAGED)
+.o_24e6                STA &56                  \ ; this_object_flags
+.o_24e8                LDX &78                  \ ; this_object                            ***
+.o_24ea                LDA &3C                  \ ; this_object_y
+.o_24ec                STA &04BC,X              \ ; objects_y
+.o_24ef                LDA &3A                  \ ; this_object_x
+.o_24f1                STA &0499,X              \ ; objects_x
+.o_24f4                LDA &36                  \ ; this_object_x_fraction
+.o_24f6                STA &0488,X              \ ; objects_x_fraction
+.o_24f9                LDA &56                  \ ; this_object_flags
+.o_24fb                STA &04CE,X              \ ; objects_flags
+.o_24fe                LDA &38                  \ ; this_object_y_fraction
+.o_2500                STA &04AB,X              \ ; objects_y_fraction
+.o_2503                LDA &5C                  \ ; this_object_sprite
+.o_2505                STA &0478,X              \ ; objects_sprite
+.o_2508                LDA &5A                  \ ; this_object_palette
+.o_250a                STA &04DE,X              \ ; objects_palette
+.o_250d                LDA &1F                  \ ; this_object_type
+.o_250f                STA &0468,X              \ ; objects_type
+.o_2512                LDA &2B                  \ ; this_object_tertiary_data_offset
+.o_2514                STA &056E,X              \ ; objects_tertiary_data_offset
+.o_2517                LDA &2F                  \ ; this_object_tx
+.o_2519                STA &051E,X              \ ; objects_tx
+.o_251c                LDA &31                  \ ; this_object_ty
+.o_251e                STA &053E,X              \ ; objects_ty
+.o_2521                LDA &28                  \ ; this_object_state
+.o_2523                STA &057E,X              \ ; objects_state
+.o_2526                JSR o_1e23               \ ; update_object_sprite
+.o_2529                LDX &78                  \ ; this_object
+.o_252b                INX                      \ consider_next_object 
+.o_252c                CPX #&10                 \ #&10
+.o_252e                BCS o_2533               \ ; leave
+.o_2530                JMP o_2447               \ ; update_objects_loop
+.o_2533                RTS                      \ leave 
+\ ---- group at &2534 (1 bytes) written
+.o_2534
+    EQUB &00   \ tile_processing_mode 
+\ ---- group at &2599 (1 bytes) written
+.o_2599
+    EQUB &00   \ stack_pointer_to_leave_to_if_unable_to_create_primary_object 
+\ ---- group at &259A (184 bytes) written
+.o_259a                JSR o_218e               \ get_tile_and_set_sprite_variables ; get_tile_and_check_for_tertiary_objects  # Returns A = tile type
+.o_259d                TAY                      \ set_sprite_variables_for_tile 
+.o_259e                LDA o_17c6,Y             \ calculate_palette_for_tile ; tiles_palette_table                    # Get entry in tile palette t
+.o_25a1                BNE o_25b0               \ ; not_stone
+.o_25a3                LDA &25                  \ is_stone ; tile_y
+.o_25a5                SEC                      \ 
+.o_25a6                SBC #&54                 \ #&54                                             # Stone doesn't appea
+.o_25a8                LSR A                    \ # 8421.... -> ....8421
+.o_25a9                LSR A                    \ 
+.o_25aa                LSR A                    \ 
+.o_25ab                LSR A                    \ 
+.o_25ac                TAX                      \ 
+.o_25ad                LDA o_211c,X             \ ; strata_palette_table                   # Colour of stones changes ev
+.o_25b0                CMP #&03                 \ not_stone #&03                                             # &01 or &02 to use s
+.o_25b2                BCS o_25bd               \ ; not_spacecraft_part
+.o_25b4                ADC #&B1                 \ is_spacecraft_part #&b1 ; &01 -> &b2 (rmy), &02 -> &b3 (rcy)        # Colour of spaceship
+.o_25b6                BIT &25                  \ ; tile_y
+.o_25b8                BPL o_260e               \ ; set_tile_palette                         # is different from
+.o_25ba                ASL A                    \ 
+.o_25bb                ADC #&90                 \ #&90 ; &01 -> &f5 (gyw), &02 -> &f7 (gmw)        # colour of Triax's m
+.o_25bd                CMP #&03                 \ not_spacecraft_part #&03                                             # &03 to use bush col
+.o_25bf                BNE o_25d2               \ ; not_bush
+.o_25c1                LDA &0F                  \ is_bush ; tile_flip
+.o_25c3                ROL A                    \ 
+.o_25c4                ROL A                    \ 
+.o_25c5                ROL A                    \ 
+.o_25c6                SBC &25                  \ ; tile_y
+.o_25c8                ROR A                    \ 
+.o_25c9                CLC                      \ 
+.o_25ca                ADC &23                  \ ; tile_x
+.o_25cc                AND #&03                 \ #&03
+.o_25ce                TAX                      \ 
+.o_25cf                LDA o_212c,X             \ ; bushes_palette_table                   # Colour of bushes depends on
+.o_25d2                CMP #&04                 \ not_bush #&04                                             # &04 to use stone co
+.o_25d4                BNE o_25e2               \ ; not_earth
+.o_25d6                LDA &25                  \ is_earth ; tile_y                                     # Earth doesn't appear ab
+.o_25d8                ROL A                    \ # 842..... -> .....842
+.o_25d9                ROL A                    \ 
+.o_25da                ROL A                    \ 
+.o_25db                ROL A                    \ 
+.o_25dc                AND #&07                 \ #&07
+.o_25de                TAX                      \ 
+.o_25df                LDA o_211c+7,X           \ ; strata_palette_table + 7               # Colour of earths changes ev
+.o_25e2                CMP #&05                 \ not_four #&05                                             # &05 to use leaf col
+.o_25e4                BNE o_2602               \ ; not_leaf
+.o_25e6                LDA &25                  \ is_leaf ; tile_y
+.o_25e8                ROR A                    \ # 84218421 -> 1 .8421842
+.o_25e9                ROR A                    \ #          -> 2 1.842184
+.o_25ea                EOR &25                  \ ; tile_y                                     #                        
+.o_25ec                ROR A                    \ #          -> 4 21.84218
+.o_25ed                BCC o_25f1               \ ; skip_removing_leaf
+.o_25ef                LDY #&19                 \ #&19 ; TILE_SPACE                                # Remove leaf if (y &
+.o_25f1                ROR A                    \ skip_removing_leaf #          -> 8 421.8421
+.o_25f2                SBC &25                  \ ; tile_y
+.o_25f4                AND #&40                 \ #&40 ; TILE_FLIP_VERTICAL                        # Flip some leaves ve
+.o_25f6                EOR &0F                  \ ; tile_flip
+.o_25f8                BIT &0F                  \ ; tile_flip                                  # &40 set if tile was pre
+.o_25fa                STA &0F                  \ ; tile_flip                                  # which depends on the te
+.o_25fc                LDA #&B1                 \ #&b1 ; rgy                                       # If not, leaves are 
+.o_25fe                BVC o_260e               \ ; set_tile_palette
+.o_2600                ADC #&0A                 \ #&0a ; &bb (cyy) or &bc (ywy)                    # Otherwise, leaves a
+.o_2602                CMP #&06                 \ not_leaf #&06                                             # &06 to use mushroom
+.o_2604                BNE o_260e               \ ; set_tile_palette                         # Otherwise use table entry
+.o_2606                LDA #&9C                 \ is_mushroom #&9c ; ywr                                       # Unflipped mushrooms
+.o_2608                BIT &0F                  \ ; tile_flip                                  # &40 set if flipped vert
+.o_260a                BVC o_260e               \ ; set_tile_palette                         # Colour of mushrooms depen
+.o_260c                LDA #&CF                 \ #&cf ; cwb                                       # Flipped mushrooms (
+.o_260e                STA &5A                  \ set_tile_palette ; this_object_palette
+.o_2610                STA &5B                  \ ; this_object_previous_palette
+.o_2612                LDA &0F                  \ ; tile_flip
+.o_2614                STA &58                  \ ; this_object_flip
+.o_2616                STA &59                  \ ; this_object_previous_flip
+.o_2618                LDA o_1746,Y             \ ; tiles_sprite_and_y_flip_table          # .4218421 sprite
+.o_261b                AND #&7F                 \ #&7f
+.o_261d                TAX                      \ 
+.o_261e                STA &5C                  \ ; this_object_sprite
+.o_2620                STA &5D                  \ ; this_object_previous_sprite
+.o_2622                LDA o_1786,Y             \ ; tiles_y_offset_and_pattern_table       # 8421.... start of tile from
+.o_2625                AND #&F0                 \ #&f0
+.o_2627                BIT &0F                  \ ; tile_flip                                  # &40 set if flipped vert
+.o_2629                BVC o_2632               \ ; not_flipped_vertically
+.o_262b                ADC o_54ee,X             \ ; sprites_height_and_vertical_flip_table
+.o_262e                ORA #&07                 \ #&07                                             # Round down to pixel
+.o_2630                EOR #&FF                 \ #&ff
+.o_2632                STA &38                  \ not_flipped_vertically ; this_object_y_fraction
+.o_2634                STA &39                  \ ; this_object_previous_y_fraction
+.o_2636                LDA #&00                 \ #&00
+.o_2638                BIT &0F                  \ ; tile_flip                                  # &80 set if flipped hori
+.o_263a                BPL o_2641               \ ; not_flipped_horizontally
+.o_263c                LDA #&F2                 \ #&f2                                             # &f0 + 1 for carry +
+.o_263e                SBC o_5400,X             \ ; sprites_width_and_horizontal_flip_table
+.o_2641                STA &36                  \ not_flipped_horizontally ; this_object_x_fraction
+.o_2643                STA &37                  \ ; this_object_previous_x_fraction
+.o_2645                LDA &23                  \ ; tile_x
+.o_2647                STA &3A                  \ ; this_object_x
+.o_2649                STA &3B                  \ ; this_object_previous_x
+.o_264b                LDA &25                  \ ; tile_y
+.o_264d                STA &3C                  \ ; this_object_y
+.o_264f                STA &3D                  \ ; this_object_previous_y
+.o_2651                RTS                      \ 
+\ ---- group at &26C8 (24 bytes) written
+.o_26c8
+    EQUB &00, &00, &00, &00   \ score_elements ; &00 : kills +
+.o_26cc
+    EQUB &00, &00, &00, &00   \  ; &04 : kills -
+.o_26d0
+    EQUB &00, &00, &00, &00   \  ; &08 : bonuses +
+.o_26d4
+    EQUB &00, &00, &00, &00   \ score_time_penalty ; &0c : time -
+.o_26d8
+    EQUB &00, &00, &00, &00   \ score_deaths_penalty ; &10 : deaths -
+.o_26dc
+    EQUB &00, &00, &00, &00   \ score_total ; &14 : total
+\ ---- group at &26ED (315 bytes)
+.o_26ed                JSR ov_state             \ calculate_score ; decrypt_temporary_copy_of_game_state
+.o_26f0                LDX #&18                 \ #&18
+.o_26f2                LDA #&00                 \ #&00
+.o_26f4                STA o_26c8-1,X           \ wipe_score_elements_loop ; score_elements - 1                     # Wipe &26c8 - &26df
+.o_26f7                DEX                      \ 
+.o_26f8                BNE o_26f4               \ ; wipe_score_elements_loop
+.o_26fa                LDY #&03                 \ #&03
+.o_26fc                LDA &040B-1,Y            \ copy_player_deaths_into_score_deaths_penalty_loop ; player_deaths - 1
+.o_26ff                STA o_26d8-1,Y           \ ; score_deaths_penalty - 1
+.o_2702                DEY                      \ 
+.o_2703                BNE o_26fc               \ ; copy_player_deaths_into_score_deaths_penalty_loop
+.o_2705                STY o_26d8+3             \ ; score_deaths_penalty + 3
+.o_2708                LDX #&02                 \ #&02
+.o_270a                LDY #&03                 \ multiply_player_deaths_by_one_hundred #&03
+.o_270c                LDA o_26d8,Y             \ push_score_deaths_penalty_to_stack_loop ; score_deaths_penalty
+.o_270f                PHA                      \ ; number byte
+.o_2710                DEY                      \ 
+.o_2711                BPL o_270c               \ ; push_score_deaths_penalty_to_stack_loop
+.o_2713                JSR o_26e0               \ ; multiply_score_deaths_penalty_by_two     # * 4
+.o_2716                JSR o_26e0               \ ; multiply_score_deaths_penalty_by_two
+.o_2719                CLC                      \ 
+.o_271a                LDY #&FC                 \ #&fc ; -4
+.o_271c                PLA                      \ add_to_score_deaths_penalty_loop ; number byte
+.o_271d                ADC o_26d8-252,Y         \ ; score_deaths_penalty - &fc
+.o_2720                STA o_26d8-252,Y         \ ; score_deaths_penalty - &fc
+.o_2723                INY                      \ 
+.o_2724                BNE o_271c               \ ; add_to_score_deaths_penalty_loop
+.o_2726                JSR o_26e0               \ ; multiply_score_deaths_penalty_by_two     # * 2, i.e. * 10
+.o_2729                DEX                      \ 
+.o_272a                BNE o_270a               \ ; multiply_player_deaths_by_one_hundred
+.o_272c                JSR o_2c08               \ ; use_game_time_as_number_after_dividing_by_fifty
+.o_272f                LDY #&04                 \ #&04                                             # Score -1 for each s
+.o_2731                EQUB &B9, &5D, &00       \ copy_game_time_divided_by_fifty_into_score_time_penalty_loop ; number - 1
+.o_2734                STA o_26d4-1,Y           \ ; score_time_penalty - 1
+.o_2737                DEY                      \ 
+.o_2738                BNE o_2731               \ ; copy_game_time_divided_by_fifty_into_score_time_penalty_loop
+.o_273a                LDX #&04                 \ check_clawed_robots #&04
+.o_273c                LDY #&00                 \ #&00
+.o_273e                DEX                      \ consider_next_clawed_robot 
+.o_273f                BMI o_275f               \ ; finished_checking_clawed_robots
+.o_2741                LDA &0447,X              \ ; clawed_robots_availability
+.o_2744                BEQ o_273e               \ ; consider_next_clawed_robot               # Zero if clawed robot has 
+.o_2746                BMI o_273e               \ ; consider_next_clawed_robot               # Negative if clawed robot 
+.o_2748                TYA                      \ # Otherwise clawed robot is primary or destroyed
+.o_2749                PHA                      \ ; tmp_y
+.o_274a                TXA                      \ 
+.o_274b                PHA                      \ ; tmp_x
+.o_274c                CLC                      \ 
+.o_274d                ADC #&22                 \ #&22 ; OBJECT_CLAWED_ROBOT_MAGENTA
+.o_274f                JSR o_2989               \ ; count_number_of_primary_objects_of_type_A
+.o_2752                STY &0B                  \ ; count
+.o_2754                PLA                      \ ; tmp_x
+.o_2755                TAX                      \ 
+.o_2756                PLA                      \ ; tmp_y
+.o_2757                TAY                      \ 
+.o_2758                LDA &0B                  \ ; count
+.o_275a                BNE o_273e               \ ; consider_next_clawed_robot               # Zero if clawed robot has 
+.o_275c                INY                      \ ; number of clawed robots destroyed
+.o_275d                BNE o_273e               \ ; consider_next_clawed_robot
+.o_275f                TYA                      \ finished_checking_clawed_robots ; number of clawed robots destroyed
+.o_2760                TAX                      \ 
+.o_2761                BEQ o_276d               \ ; skip_scoring_for_destroying_clawed_robots
+.o_2763                LDA #&88                 \ score_for_destroying_clawed_robots_loop #&88 ; 5000
+.o_2765                LDY #&13                 \ #&13
+.o_2767                JSR o_286e               \ ; add_AY_to_score_kills_bonus              # Score 5000 for each clawe
+.o_276a                DEX                      \ 
+.o_276b                BNE o_2763               \ ; score_for_destroying_clawed_robots_loop
+.o_276d                LDA &058E+131            \ skip_scoring_for_destroying_clawed_robots ; tertiary_objects_data + &83              # Tertiary object &8b, TILE
+.o_2770                AND #&08                 \ #&08 ; DOOR_FLAG_SLOW_OR_DESTROYED
+.o_2772                BEQ o_277b               \ ; skip_scoring_for_destroying_west_stone_door
+.o_2774                LDA #&28                 \ #&28 ; 9000
+.o_2776                LDY #&23                 \ #&23
+.o_2778                JSR o_287a               \ ; add_AY_to_score_bonuses_bonus            # Score 9000 for destroying
+.o_277b                LDA #&02                 \ skip_scoring_for_destroying_west_stone_door #&02 ; OBJECT_CREW_MEMBER
+.o_277d                JSR o_28c8               \ ; count_number_of_objects_of_type_A
+.o_2780                LDX o_28c7               \ ; object_count_in_top_spaceship
+.o_2783                BEQ o_278f               \ ; skip_scoring_for_rescuing_crew_members
+.o_2785                LDA #&20                 \ score_for_rescuing_crew_members_loop #&20 ; 20000
+.o_2787                LDY #&4E                 \ #&4e
+.o_2789                JSR o_287a               \ ; add_AY_to_score_bonuses_bonus            # Score 20000 for each crew
+.o_278c                DEX                      \ 
+.o_278d                BNE o_2785               \ ; score_for_rescuing_crew_members_loop
+.o_278f                LDA &058E+40             \ skip_counting ; tertiary_objects_data + &28              # Tertiary object &2a, TILE
+.o_2792                ROR A                    \ # &01 cleared if invisible switch at (&9b, &3b) triggered
+.o_2793                BCS o_279c               \ ; skip_scoring_for_returning_destinator    # i.e. if destinator has be
+.o_2795                LDA #&20                 \ #&20 ; 20000
+.o_2797                LDY #&4E                 \ #&4e
+.o_2799                JSR o_287a               \ ; add_AY_to_score_bonuses_bonus            # Score 20000 for returning
+.o_279c                LDA &043E+1              \ skip_scoring_for_returning_destinator ; waterline_x_ranges_desired_y + 1 (Triax's lab)
+.o_279f                BMI o_27a8               \ ; skip_scoring_for_flooding_world
+.o_27a1                LDA #&20                 \ #&20 ; 20000
+.o_27a3                LDY #&4E                 \ #&4e
+.o_27a5                JSR o_287a               \ ; add_AY_to_score_bonuses_bonus            # Score 20000 for flooding 
+.o_27a8                LDX #&00                 \ skip_scoring_for_flooding_world,score_for_objects #&00
+.o_27aa                TXA                      \ score_for_objects_loop 
+.o_27ab                PHA                      \ ; offset
+.o_27ac                LDA o_1626,X             \ ; objects_to_check_for_scoring_types
+.o_27af                JSR o_28c8               \ ; count_number_of_objects_of_type_A
+.o_27b2                PLA                      \ ; offset
+.o_27b3                TAX                      \ 
+.o_27b4                LDA o_15ca,X             \ ; objects_to_check_for_scoring_default_counts
+.o_27b7                SEC                      \ 
+.o_27b8                SBC o_28c6               \ ; object_count
+.o_27bb                BCC o_27fa               \ ; consider_next_object_type
+.o_27bd                STA &0B                  \ ; multiplier
+.o_27bf                LDA o_15f8,X             \ ; objects_to_check_for_scoring_scores
+.o_27c2                JSR o_284a               \ ; multiply_A_by_multiplier
+.o_27c5                LDY #&02                 \ #&02
+.o_27c7                LDA &1E                  \ multiply_result_by_twenty_five_loop ; result + 3
+.o_27c9                PHA                      \ 
+.o_27ca                LDA &1D                  \ ; result + 2
+.o_27cc                ASL &1D                  \ ; result + 2
+.o_27ce                ROL &1E                  \ ; result + 3
+.o_27d0                ASL &1D                  \ ; result + 2
+.o_27d2                ROL &1E                  \ ; result + 3
+.o_27d4                ADC &1D                  \ ; result + 2
+.o_27d6                STA &1D                  \ ; result + 2
+.o_27d8                PLA                      \ 
+.o_27d9                ADC &1E                  \ ; result + 3
+.o_27db                STA &1E                  \ ; result + 3
+.o_27dd                DEY                      \ 
+.o_27de                BNE o_27c7               \ ; multiply_result_by_twenty_five_loop
+.o_27e0                LDA o_1626,X             \ ; objects_to_check_for_scoring_types
+.o_27e3                STX &0B                  \ ; tmp_x                                      # Used at &28aa when leav
+.o_27e5                LDX #&00                 \ #&00 ; kills +                                   # Gain points for kil
+.o_27e7                CMP #&04                 \ #&04 ; OBJECT_FLUFFY + 1
+.o_27e9                BCS o_27ed               \ ; not_kills_minus
+.o_27eb                LDX #&04                 \ #&04 ; kills -                                   # Lose points for kil
+.o_27ed                CMP #&4A                 \ not_kills_minus #&4a ; OBJECT_DESTINATOR
+.o_27ef                BCC o_27f3               \ ; not_bonuses_plus
+.o_27f1                LDX #&08                 \ #&08 ; bonuses +                                 # Gain points for col
+.o_27f3                LDA &1D                  \ not_bonuses_plus ; bonus_low
+.o_27f5                LDY &1E                  \ ; bonus_high
+.o_27f7                JSR o_288c               \ ; add_AY_to_score_element_X
+.o_27fa                INX                      \ consider_next_object_type 
+.o_27fb                CPX #&2E                 \ #&2e
+.o_27fd                BNE o_27aa               \ ; score_for_objects_loop
+.o_27ff                LDX #&00                 \ #&00 ; kills +
+.o_2801                JSR o_2828               \ ; add_score_element_X_to_score_total
+.o_2804                LDX #&04                 \ #&04 ; kills -
+.o_2806                JSR o_2839               \ ; subtract_score_element_X_from_score_total
+.o_2809                LDX #&08                 \ #&08 ; bonuses +
+.o_280b                JSR o_2828               \ ; add_score_element_X_to_score_total
+.o_280e                LDX #&0C                 \ #&0c ; time -
+.o_2810                JSR o_2839               \ ; subtract_score_element_X_from_score_total
+.o_2813                LDX #&10                 \ #&10 ; deaths -
+.o_2815                JSR o_2839               \ ; subtract_score_element_X_from_score_total
+.o_2818                LDA o_26dc+3             \ ; score_total + 3
+.o_281b                BPL o_2827               \ ; leave                                    # If total score is negativ
+.o_281d                LDX #&04                 \ #&04
+.o_281f                LDA #&00                 \ #&00
+.o_2821                STA o_26d8+3,X           \ wipe_score_total_loop ; score_total
+.o_2824                DEX                      \ 
+.o_2825                BNE o_2821               \ ; wipe_score_total_loop
+.o_2827                RTS                      \ leave 
+\ ---- group at &28C5 (1 bytes) written
+.o_28c5
+    EQUB &63   \ object_type_to_check 
+\ ---- group at &28C6 (1 bytes) written
+.o_28c6
+    EQUB &01   \ object_count 
+\ ---- group at &28C7 (1 bytes) written
+.o_28c7
+    EQUB &00   \ object_count_in_top_spaceship 
+\ ---- group at &28E3 (139 bytes)
+.o_28e3                LDY #&00                 \ #&00
+.o_28e5                LDX o_1806,Y             \ ; tile_tertiary_object_ranges_table
+.o_28e8                TYA                      \ 
+.o_28e9                PHA                      \ ; tmp_y
+.o_28ea                TXA                      \ 
+.o_28eb                PHA                      \ ; tmp_x
+.o_28ec                CLC                      \ 
+.o_28ed                ADC o_1810,Y             \ ; tertiary_objects_data_offset
+.o_28f0                STA &04                  \ ; this_object_tertiary_data_offset
+.o_28f2                CLC                      \ 
+.o_28f3                ADC o_1819,Y             \ ; tertiary_objects_type_offset
+.o_28f6                STA &05                  \ ; this_object_tertiary_type_offset
+.o_28f8                LDA o_1921,X             \ ; tertiary_objects_tile_and_flip
+.o_28fb                AND #&3F                 \ #&3f
+.o_28fd                CMP #&09                 \ #&09 ; TILE_NEST
+.o_28ff                BEQ o_2926               \ ; count_number_of_tertiary_objects_in_nest_or_pipe
+.o_2901                CMP #&0A                 \ #&0a ; TILE_PIPE
+.o_2903                BEQ o_2926               \ ; count_number_of_tertiary_objects_in_nest_or_pipe
+.o_2905                CMP #&06                 \ #&06 ; TILE_SPACE_WITH_OBJECT_FROM_TYPE
+.o_2907                BEQ o_2943               \ ; count_number_of_tertiary_objects_in_tile_with_object_from_type
+.o_2909                CMP #&05                 \ #&05 ; TILE_STONE_HALF_WITH_OBJECT_FROM_TYPE
+.o_290b                BEQ o_2943               \ ; count_number_of_tertiary_objects_in_tile_with_object_from_type
+.o_290d                CMP #&07                 \ #&07 ; TILE_GREENERY_WITH_OBJECT_FROM_TYPE
+.o_290f                BEQ o_2943               \ ; count_number_of_tertiary_objects_in_tile_with_object_from_type
+.o_2911                CMP #&02                 \ #&02 ; TILE_SPACE_WITH_OBJECT_FROM_DATA
+.o_2913                BEQ o_295a               \ ; count_number_of_tertiary_objects_in_tile_with_object_from_data
+.o_2915                PLA                      \ consider_next_tertiary_object ; tmp_x
+.o_2916                TAX                      \ 
+.o_2917                PLA                      \ ; tmp_y
+.o_2918                TAY                      \ 
+.o_2919                INX                      \ 
+.o_291a                TXA                      \ 
+.o_291b                CMP o_1806+1,Y           \ ; tile_tertiary_object_ranges_table + 1
+.o_291e                BNE o_28e8               \ ; count_number_of_tertiary_objects_of_type_A_loop
+.o_2920                INY                      \ 
+.o_2921                CPY #&09                 \ #&09
+.o_2923                BNE o_28e8               \ ; count_number_of_tertiary_objects_of_type_A_loop
+.o_2925                RTS                      \ 
+.o_2926                LDX &05                  \ count_number_of_tertiary_objects_in_nest_or_pipe ; this_object_tertiary_type_offset
+.o_2928                LDA &0679,X              \ ; tertiary_objects_type
+.o_292b                CMP o_28c5               \ ; object_type_to_check
+.o_292e                BNE o_2915               \ ; consider_next_tertiary_object
+.o_2930                LDX &04                  \ ; this_object_tertiary_data_offset
+.o_2932                LDA &058E,X              \ ; tertiary_objects_data
+.o_2935                LSR A                    \ # .42184.. number of creatures in nest or pipe
+.o_2936                LSR A                    \ 
+.o_2937                AND #&1F                 \ #&1f
+.o_2939                CLC                      \ 
+.o_293a                ADC o_28c6               \ ; object_count
+.o_293d                STA o_28c6               \ ; object_count
+.o_2940                JMP o_2915               \ ; consider_next_tertiary_object
+.o_2943                LDX &05                  \ count_number_of_tertiary_objects_in_tile_with_object_from_type ; this_object_tertiary_type_offset
+.o_2945                LDA &0679,X              \ ; tertiary_objects_type
+.o_2948                CMP o_28c5               \ ; object_type_to_check
+.o_294b                BNE o_2915               \ ; consider_next_tertiary_object
+.o_294d                LDX &04                  \ ; this_object_tertiary_data_offset
+.o_294f                LDA &058E,X              \ ; tertiary_objects_data                  # 8....... if set, object nee
+.o_2952                BPL o_2915               \ ; consider_next_tertiary_object
+.o_2954                INC o_28c6               \ ; object_count
+.o_2957                JMP o_2915               \ ; consider_next_tertiary_object
+.o_295a                LDX &04                  \ count_number_of_tertiary_objects_in_tile_with_object_from_data ; this_object_tertiary_data_offset
+.o_295c                LDA &058E,X              \ ; tertiary_objects_data                  # 8....... if set, object is 
+.o_295f                BPL o_2915               \ ; consider_next_tertiary_object
+.o_2961                AND #&7F                 \ #&7f
+.o_2963                CMP o_28c5               \ ; object_type_to_check
+.o_2966                BNE o_2915               \ ; consider_next_tertiary_object
+.o_2968                INC o_28c6               \ ; object_count
+.o_296b                JMP o_2915               \ ; consider_next_tertiary_object
+\ ---- group at &2A63 (1 bytes) written
+.o_2a63
+    EQUB &00   \ player_teleports_remembered_for_see_position_screen 
+\ ---- group at &2A64 (1 bytes) written
+.o_2a64
+    EQUB &00   \ player_next_teleport_for_see_position_screen 
+\ ---- group at &2BA1 (103 bytes)
+.o_2ba1                JSR o_2c08               \ plot_game_time ; use_game_time_as_number_after_dividing_by_fifty
+.o_2ba4                LDA #&3C                 \ #&3c ; 60
+.o_2ba6                JSR o_2cc5               \ ; divide_number_by_A
+.o_2ba9                PHA                      \ ; seconds
+.o_2baa                LDA #&3C                 \ #&3c ; 60
+.o_2bac                JSR o_2cc5               \ ; divide_number_by_A
+.o_2baf                PHA                      \ ; minutes
+.o_2bb0                LDA #&18                 \ #&18 ; 24
+.o_2bb2                JSR o_2cc5               \ ; divide_number_by_A
+.o_2bb5                PHA                      \ ; hours
+.o_2bb6                LDA #&64                 \ #&64 ; 100
+.o_2bb8                JSR o_2cc5               \ ; divide_number_by_A
+.o_2bbb                PHA                      \ ; days
+.o_2bbc                LDA #&1B                 \ #&1b ; x
+.o_2bbe                JSR o_2c1c               \ ; prepare_time_part_header
+.o_2bc1                LDA #&83                 \ #&83 ; CHARACTER_DAYS
+.o_2bc3                JSR o_3001               \ ; OSWRCH                                   # Plot "days"
+.o_2bc6                JSR o_2c2c               \ ; prepare_time_part
+.o_2bc9                LDA &5E                  \ ; number
+.o_2bcb                CLC                      \ 
+.o_2bcc                ADC #&30                 \ #&30 ; "0"
+.o_2bce                JSR o_3001               \ ; OSWRCH                                   # Plot hundreds of days
+.o_2bd1                PLA                      \ ; days
+.o_2bd2                JSR o_2d34               \ ; write_A_as_two_digit_number_then_dot     # Plot tens and ones of day
+.o_2bd5                LDA #&30                 \ #&30 ; x
+.o_2bd7                JSR o_2c1c               \ ; prepare_time_part_header
+.o_2bda                LDA #&82                 \ #&82 ; CHARACTER_HOURS
+.o_2bdc                JSR o_3001               \ ; OSWRCH                                   # Plot "hrs"
+.o_2bdf                JSR o_2c2c               \ ; prepare_time_part
+.o_2be2                PLA                      \ ; hours
+.o_2be3                JSR o_2d34               \ ; write_A_as_two_digit_number_then_dot     # Plot number of hours
+.o_2be6                LDA #&3F                 \ #&3f ; x
+.o_2be8                JSR o_2c1c               \ ; prepare_time_part_header
+.o_2beb                LDA #&81                 \ #&81 ; CHARACTER_MINUTES
+.o_2bed                JSR o_3001               \ ; OSWRCH                                   # Plot "min"
+.o_2bf0                JSR o_2c2c               \ ; prepare_time_part
+.o_2bf3                PLA                      \ ; minutes
+.o_2bf4                JSR o_2d34               \ ; write_A_as_two_digit_number_then_dot     # Plot number of minutes
+.o_2bf7                LDA #&4E                 \ #&4e ; x
+.o_2bf9                JSR o_2c1c               \ ; prepare_time_part_header
+.o_2bfc                LDA #&80                 \ #&80 ; CHARACTER_SECONDS
+.o_2bfe                JSR o_3001               \ ; OSWRCH                                   # Plot "secs"
+.o_2c01                JSR o_2c2c               \ ; prepare_time_part
+.o_2c04                PLA                      \ ; seconds
+.o_2c05                JMP o_2d1b               \ ; write_A_as_two_digit_number              # Plot number of seconds
+\ ---- group at &2C3C (1 bytes) written
+.o_2c3c                BRK                      \ time_x 
+\ ---- group at &2CB9 (12 bytes) written
+.o_2cb9
+    EQUB &20, &20, &20, &20, &20, &20, &20, &20, &20, &20, &20, &20   \ score_value_string ; "            "
+\ ---- group at &2D3C (123 bytes)
+.o_2d3c                JSR ov_state             \ plot_competition_code ; decrypt_temporary_copy_of_game_state
+.o_2d3f                LDA #&02                 \ #&02 ; OBJECT_CREW_MEMBER
+.o_2d41                JSR o_28c8               \ ; count_number_of_objects_of_type_A
+.o_2d44                JSR o_2c08               \ ; use_game_time_as_number_after_dividing_by_fifty
+.o_2d47                CLC                      \ 
+.o_2d48                LDA #&37                 \ #&37
+.o_2d4a                JSR o_2dc5               \ ; permute_number
+.o_2d4d                JSR o_2dc5               \ ; permute_number
+.o_2d50                ADC &61                  \ ; number + 3
+.o_2d52                ADC o_26dc               \ ; score_total
+.o_2d55                STA &61                  \ ; number + 3
+.o_2d57                ADC &040E+3              \ ; player_keys_collected + 3 (OBJECT_YELLOW_WHITE_RED_KEY)
+.o_2d5a                CLC                      \ 
+.o_2d5b                ADC &60                  \ ; number + 2
+.o_2d5d                ADC o_26dc+1             \ ; score_total + 1
+.o_2d60                STA &60                  \ ; number + 2
+.o_2d62                ADC &5F                  \ ; number + 2
+.o_2d64                ADC o_26dc+2             \ ; score_total + 1
+.o_2d67                STA &5F                  \ ; number + 1
+.o_2d69                ADC &5E                  \ ; number
+.o_2d6b                ADC o_26dc+3             \ ; score_total + 3
+.o_2d6e                STA &5E                  \ ; number
+.o_2d70                ADC &040E+4              \ ; player_keys_collected + 4 (not collectable)
+.o_2d73                JSR o_2dc5               \ ; permute_number
+.o_2d76                LDA &058E+131            \ ; tertiary_objects_data + &83              # Tertiary object &8b, TILE
+.o_2d79                AND #&7F                 \ #&7f
+.o_2d7b                JSR o_2dc5               \ ; permute_number
+.o_2d7e                LDA &043E+1              \ ; waterline_x_ranges_desired_y + 1 (Triax's lab)
+.o_2d81                AND #&80                 \ #&80
+.o_2d83                JSR o_2dc5               \ ; permute_number
+.o_2d86                ADC o_28c7               \ ; object_count_in_top_spaceship            # Number of crew members re
+.o_2d89                JSR o_2dc5               \ ; permute_number
+.o_2d8c                LDA &058E+40             \ ; tertiary_objects_data + &28              # Tertiary object &2a, TILE
+.o_2d8f                AND #&7F                 \ #&7f
+.o_2d91                JSR o_2dc5               \ ; permute_number
+.o_2d94                LDA #&10                 \ #&10
+.o_2d96                JSR o_31a9               \ ; set_text_x
+.o_2d99                LDA #&38                 \ #&38
+.o_2d9b                JSR o_31c7               \ ; set_text_y
+.o_2d9e                LDX #LO(o_2db7)          \ #&b7 ; &2db7 = comp_string
+.o_2da0                LDY #HI(o_2db7)          \ #&2d
+.o_2da2                JSR o_32fa               \ ; write_string_at_XY                       # Plot "Comp. :  "
+.o_2da5                LDX #&04                 \ #&04
+.o_2da7                TXA                      \ plot_competition_code_loop 
+.o_2da8                PHA                      \ ; count
+.o_2da9                LDA #&61                 \ #&61 ; 97
+.o_2dab                JSR o_2cc5               \ ; divide_number_by_A
+.o_2dae                JSR o_2d1b               \ ; write_A_as_two_digit_number              # Plot competition code
+.o_2db1                PLA                      \ ; count
+.o_2db2                TAX                      \ 
+.o_2db3                DEX                      \ 
+.o_2db4                BNE o_2da7               \ ; plot_competition_code_loop
+.o_2db6                RTS                      \ 
+\ ---- group at &2FFF (1 bytes) written
+.o_2fff
+    EQUB &00   \ previous_character_to_plot 
+\ ---- group at &3000 (1 bytes) written
+.o_3000
+    EQUB &74   \ character_to_plot 
+\ ---- group at &3001 (197 bytes)
+.o_3001                PHA                      \ plot_character ; tmp_a
+.o_3002                STA o_3000               \ ; character_to_plot
+.o_3005                TYA                      \ 
+.o_3006                PHA                      \ ; tmp_y
+.o_3007                TXA                      \ 
+.o_3008                PHA                      \ ; tmp_x
+.o_3009                LDA o_2fff               \ ; previous_character_to_plot
+.o_300c                CMP #&11                 \ #&11                                             # &11 sets palette
+.o_300e                BNE o_301d               \ ; not_setting_palette
+.o_3010                LDA o_3000               \ set_text_palette ; character_to_plot
+.o_3013                STA &86                  \ ; text_palette
+.o_3015                LDA #&00                 \ #&00
+.o_3017                STA o_2fff               \ ; previous_character_to_plot               # Set to zero to use next c
+.o_301a                JMP o_30c6               \ ; leave_after_restoring_registers
+.o_301d                LDA o_3000               \ not_setting_palette ; character_to_plot
+.o_3020                CMP #&20                 \ #&20 ; " "
+.o_3022                BCS o_3066               \ ; not_control_code
+.o_3024                CMP #&0D                 \ #&0d ; CR
+.o_3026                BNE o_3033               \ ; not_cr
+.o_3028                LDA #&00                 \ is_cr #&00
+.o_302a                STA &82                  \ ; text_x_fraction
+.o_302c                LDA #&80                 \ #&80
+.o_302e                STA &83                  \ ; text_x
+.o_3030                JMP o_30c6               \ ; leave_after_restoring_registers
+.o_3033                CMP #&0A                 \ not_cr #&0a ; LF
+.o_3035                BNE o_305c               \ ; not_lf
+.o_3037                CLC                      \ 
+.o_3038                LDA &84                  \ ; text_y_fraction
+.o_303a                ADC #&50                 \ #&50 ; 10 * &08                                  # Move down ten pixel
+.o_303c                STA &84                  \ ; text_y_fraction
+.o_303e                LDA &85                  \ ; text_y
+.o_3040                ADC #&00                 \ #&00
+.o_3042                STA &85                  \ ; text_y
+.o_3044                CMP #&85                 \ #&85                                             # Is this the bottom 
+.o_3046                BCC o_3059               \ ; to_leave_after_restoring_registers
+.o_3048                LDX #&FF                 \ wait_for_shift_or_ctrl_release #&ff ; SHIFT
+.o_304a                JSR o_319f               \ ; check_for_keypress
+.o_304d                BPL o_3056               \ ; shift_not_pressed
+.o_304f                LDX #&FE                 \ #&fe ; CTRL
+.o_3051                JSR o_319f               \ ; check_for_keypress
+.o_3054                BMI o_3048               \ ; wait_for_shift_or_ctrl_release
+.o_3056                JSR ov_reset             \ shift_not_pressed ; reset_screen_and_text
+.o_3059                JMP o_30c6               \ to_leave_after_restoring_registers ; leave_after_restoring_registers
+.o_305c                CMP #&11                 \ not_lf #&11
+.o_305e                BNE o_3063               \ ; to_leave_after_restoring_registers
+.o_3060                STA o_2fff               \ ; previous_character_to_plot               # Set to &11 to use next ch
+.o_3063                JMP o_30c6               \ to_leave_after_restoring_registers ; leave_after_restoring_registers
+.o_3066                CMP #&7F                 \ not_control_code #&7f ; DELETE
+.o_3068                BEQ o_308b               \ ; is_delete
+.o_306a                CLC                      \ is_regular_character 
+.o_306b                ADC #&5D                 \ #&5d ; SPRITE_CHARACTER_20 - &20
+.o_306d                PHA                      \ ; sprite
+.o_306e                LDY o_315e               \ ; line_position
+.o_3071                STA o_315f,Y             \ ; line_characters                        # Store character for unplott
+.o_3074                LDA &86                  \ ; text_palette
+.o_3076                STA o_317f,Y             \ ; line_palettes
+.o_3079                INY                      \ 
+.o_307a                TYA                      \ 
+.o_307b                AND #&1F                 \ #&1f
+.o_307d                STA o_315e               \ ; line_position
+.o_3080                LDA &86                  \ ; text_palette
+.o_3082                STA &5A                  \ ; this_object_palette
+.o_3084                PLA                      \ ; sprite
+.o_3085                JSR o_30de               \ ; plot_sprite_at_text_position             # Plot character
+.o_3088                JMP o_30c6               \ ; leave_after_restoring_registers
+.o_308b                LDY o_315e               \ is_delete ; line_position
+.o_308e                DEY                      \ 
+.o_308f                TYA                      \ 
+.o_3090                AND #&1F                 \ #&1f
+.o_3092                TAY                      \ 
+.o_3093                STA o_315e               \ ; line_position
+.o_3096                LDX o_315f,Y             \ ; line_characters
+.o_3099                CLC                      \ 
+.o_309a                LDA o_5400,X             \ ; sprites_width_and_horizontal_flip_table
+.o_309d                AND #&F0                 \ #&f0
+.o_309f                ADC #&20                 \ #&20 ; 2 pixels                                  # One pixel gap betwe
+.o_30a1                STA &0B                  \ ; width
+.o_30a3                SEC                      \ 
+.o_30a4                LDA &82                  \ ; text_x_fraction
+.o_30a6                SBC &0B                  \ ; width
+.o_30a8                STA &82                  \ ; text_x_fraction
+.o_30aa                PHA                      \ ; text_x_fraction
+.o_30ab                LDA &83                  \ ; text_x
+.o_30ad                SBC #&00                 \ #&00
+.o_30af                STA &83                  \ ; text_x
+.o_30b1                PHA                      \ ; text_x
+.o_30b2                LDA o_317f,Y             \ ; line_palettes
+.o_30b5                STA &5A                  \ ; this_object_palette
+.o_30b7                LDA o_315f,Y             \ ; line_characters
+.o_30ba                JSR o_30de               \ ; plot_sprite_at_text_position             # Unplot character
+.o_30bd                PLA                      \ ; text_x
+.o_30be                STA &83                  \ ; text_x
+.o_30c0                PLA                      \ ; text_x_fraction
+.o_30c1                STA &82                  \ ; text_x_fraction
+.o_30c3                JMP o_30c6               \ ; leave_after_restoring_registers          # Unnecessary code
+\ ---- group at &30DD (1 bytes) written
+.o_30dd
+    EQUB &FF   \ allow_plotting_sprites 
+\ ---- group at &30DE (128 bytes)
+.o_30de                STA &5C                  \ plot_sprite_at_text_position ; this_object_sprite
+.o_30e0                BIT o_30dd               \ ; allow_plotting_sprites                   # Negative to plot sprite, 
+.o_30e3                BPL o_3141               \ ; skip_plotting_sprite
+.o_30e5                JSR o_30cc               \ ; use_text_position
+.o_30e8                LDX #&00                 \ #&00
+.o_30ea                LDA &5C                  \ ; this_object_sprite
+.o_30ec                SEC                      \ 
+.o_30ed                SBC #&BE                 \ #&be
+.o_30ef                CMP #&1A                 \ #&1a
+.o_30f1                BCS o_30f5               \ ; set_y_offset
+.o_30f3                LDX #&08                 \ #&08                                             # Offset sprites &be 
+.o_30f5                STX &0B                  \ set_y_offset ; y_offset
+.o_30f7                LDA #&80                 \ #&80                                             # Left of screen
+.o_30f9                STA &7F                  \ ; screen_start_x
+.o_30fb                LDA #&80                 \ #&80                                             # Top of screen
+.o_30fd                STA &81                  \ ; screen_start_y
+.o_30ff                LDA #&00                 \ #&00
+.o_3101                STA &7E                  \ ; screen_start_x_fraction
+.o_3103                STA &80                  \ ; screen_start_y_fraction
+.o_3105                LDX #&0F                 \ #&0f
+.o_3107                LDA #&00                 \ #&00
+.o_3109                STA &04BC,X              \ remove_objects_loop ; objects_y                              # Set to zero to indicate no 
+.o_310c                DEX                      \ 
+.o_310d                BPL o_3109               \ ; remove_objects_loop
+.o_310f                LDA &3A                  \ ; this_object_x                              # Use object slot 0 for s
+.o_3111                STA &0499                \ ; objects_x
+.o_3114                LDA &36                  \ ; this_object_x_fraction
+.o_3116                STA &0488                \ ; objects_x_fraction
+.o_3119                CLC                      \ 
+.o_311a                LDA &38                  \ ; this_object_y_fraction
+.o_311c                ADC &0B                  \ ; y_offset
+.o_311e                STA &04AB                \ ; objects_y_fraction
+.o_3121                LDA &3C                  \ ; this_object_y
+.o_3123                ADC #&00                 \ #&00
+.o_3125                STA &04BC                \ ; objects_y
+.o_3128                LDA &5A                  \ ; this_object_palette
+.o_312a                STA &04DE                \ ; objects_palette
+.o_312d                LDA #&01                 \ #&01 ; OBJECT_FLAG_NOT_PLOTTED
+.o_312f                STA &04CE                \ ; objects_flags
+.o_3132                LDA #&49                 \ #&49 ; OBJECT_PLACEHOLDER
+.o_3134                STA &0468                \ ; objects_type
+.o_3137                LDA &5C                  \ ; this_object_sprite
+.o_3139                STA &0478                \ ; objects_sprite
+.o_313c                PHA                      \ ; sprite
+.o_313d                JSR o_2445               \ ; update_objects                           # Plot the sprite
+.o_3140                PLA                      \ ; sprite
+.o_3141                TAX                      \ skip_plotting_sprite 
+.o_3142                SEC                      \ 
+.o_3143                SBC #&7D                 \ #&7d
+.o_3145                CMP #&5F                 \ #&5f                                             # Set carry for sprit
+.o_3147                LDA #&10                 \ #&10 ; 1 pixel                                   # Widths are minus on
+.o_3149                BCS o_314d               \ ; skip_padding
+.o_314b                LDA #&20                 \ #&20 ; 2 pixel                                   # Add one pixel gap b
+.o_314d                CLC                      \ skip_padding 
+.o_314e                ADC o_5400,X             \ ; sprites_width_and_horizontal_flip_table
+.o_3151                AND #&F0                 \ #&f0
+.o_3153                ADC &82                  \ ; text_x_fraction
+.o_3155                STA &82                  \ ; text_x_fraction
+.o_3157                LDA &83                  \ ; text_x
+.o_3159                ADC #&00                 \ #&00
+.o_315b                STA &83                  \ ; text_x
+.o_315d                RTS                      \ 
+\ ---- group at &315E (1 bytes) written
+.o_315e
+    EQUB &11   \ line_position 
+\ ---- group at &315F (32 bytes) written
+.o_315f
+    EQUB &D1, &7D, &CD, &CC, &D0, &C6, &D1, &C6, &CC, &CB, &A1, &C2, &C3, &BE, &D2, &C9   \ line_characters 
+.o_316f
+    EQUB &D1, &7D, &7D, &7D, &7D, &7D, &7D, &7D, &A3, &94, &A1, &C2, &C3, &BE, &D2, &C9   \  
+\ ---- group at &317F (32 bytes) written
+.o_317f
+    EQUB &31, &31, &31, &31, &31, &31, &31, &31, &31, &31, &17, &17, &17, &17, &17, &17   \ line_palettes 
+.o_318f
+    EQUB &17, &31, &31, &31, &31, &31, &31, &31, &31, &31, &31, &31, &31, &31, &31, &31   \  
+\ ---- group at &3381 (110 bytes)
+.o_3381                JSR ov_reset             \ see_position_screen ; reset_screen_and_text
+.o_3384                JSR ov_state             \ ; decrypt_temporary_copy_of_game_state
+.o_3387                LDA &0499                \ ; objects_x + 0 (player)
+.o_338a                STA o_397c               \ ; player_x
+.o_338d                LDA &04BC                \ ; objects_y + 0 (player)
+.o_3390                STA o_397d               \ ; player_y
+.o_3393                LDA &042A                \ ; player_teleports_remembered
+.o_3396                STA o_2a63               \ ; player_teleports_remembered_for_see_position_screen
+.o_3399                LDA &0429                \ ; player_next_teleport
+.o_339c                STA o_2a64               \ ; player_next_teleport_for_see_position_screen
+.o_339f                LDX #&FF                 \ #&ff
+.o_33a1                TXS                      \ 
+.o_33a2                LDX #LO(ov_menu)         \ #&85 ; &3785 = options_screen
+.o_33a4                LDY #HI(ov_menu)         \ #&37
+.o_33a6                JSR ov_rts               \ ; set_return_after_error_address
+.o_33a9                JSR ov_rts               \ ; set_return_after_escape_address
+.o_33ac                JSR ov_state             \ ; decrypt_temporary_copy_of_game_state
+.o_33af                JSR ov_wipe              \ ; set_all_objects_as_unplotted_and_wipe_screen
+.o_33b2                LDA o_397c               \ see_position_screen_position_loop ; player_x
+.o_33b5                STA &18                  \ ; screen_centre_x
+.o_33b7                LDA o_397d               \ ; player_y
+.o_33ba                STA &1A                  \ ; screen_centre_y
+.o_33bc                JSR o_2152               \ ; plot_screen                              # Plot tiles and tertiary o
+.o_33bf                JSR o_1dbe               \ ; to_consider_promoting_secondary_objects_to_primary_objects
+.o_33c2                JSR o_2445               \ ; update_objects                           # Plot primary objects
+.o_33c5                JSR ov_key               \ see_position_screen_loop ; get_keypress                             # Returns carry set if ESCA
+.o_33c8                BCS o_33c5               \ ; see_position_screen_loop
+.o_33ca                CMP #&20                 \ #&20 ; " "
+.o_33cc                BNE o_33d1               \ ; space_not_pressed
+.o_33ce                JMP ov_menu              \ ; options_screen
+.o_33d1                ORA #&20                 \ space_not_pressed #&20                                             # Convert to lower ca
+.o_33d3                CMP #&74                 \ #&74 ; "t"
+.o_33d5                BNE o_33c5               \ ; see_position_screen_loop
+.o_33d7                JSR ov_state             \ ; decrypt_temporary_copy_of_game_state
+.o_33da                JSR ov_wipe              \ ; set_all_objects_as_unplotted_and_wipe_screen
+.o_33dd                JSR o_2a25               \ ; use_next_teleport_position               # Move to next teleport pos
+.o_33e0                LDA &0499                \ ; objects_x + 0 (player)
+.o_33e3                STA o_397c               \ ; player_x
+.o_33e6                LDA &04BC                \ ; objects_y + 0 (player)
+.o_33e9                STA o_397d               \ ; player_y
+.o_33ec                JMP o_33b2               \ ; see_position_screen_position_loop
+\ ---- group at &33EF (158 bytes)
+.o_33ef                LDX #LO(ov_after)        \ score_breakdown_screen #&7a ; &377a = options_screen_after_keypress
+.o_33f1                LDY #HI(ov_after)        \ #&37
+.o_33f3                JSR ov_rts               \ ; set_return_after_error_address
+.o_33f6                LDX #LO(ov_menu)         \ #&85 ; &3785 = options_screen
+.o_33f8                LDY #HI(ov_menu)         \ #&37
+.o_33fa                JSR ov_rts               \ ; set_return_after_escape_address
+.o_33fd                JSR ov_reset             \ ; reset_screen_and_text
+.o_3400                JSR o_3868               \ ; plot_title_bar
+.o_3403                LDA #&1C                 \ #&1c
+.o_3405                JSR o_31c7               \ ; set_text_y
+.o_3408                LDA #&0F                 \ #&0f
+.o_340a                JSR o_31a9               \ ; set_text_x
+.o_340d                LDX #LO(o_348d)          \ #&8d ; &348d = score_breakdown_string
+.o_340f                LDY #HI(o_348d)          \ #&34
+.o_3411                JSR o_32fa               \ ; write_string_at_XY                       # Plot "Score Breakdown:"
+.o_3414                LDA #&32                 \ #&32
+.o_3416                STA o_36e5               \ ; score_y
+.o_3419                LDA #&00                 \ #&00
+.o_341b                STA o_36e6               \ ; score_offset
+.o_341e                LDA o_36e5               \ plot_scores_loop ; score_y
+.o_3421                JSR o_31c7               \ ; set_text_y
+.o_3424                LDA o_36e6               \ ; score_offset
+.o_3427                ASL A                    \ 
+.o_3428                TAY                      \ 
+.o_3429                LDA o_34a0,Y             \ ; score_string_addresses_table
+.o_342c                PHA                      \ ; string_address_low
+.o_342d                TAX                      \ 
+.o_342e                LDA o_34a0+1,Y           \ ; score_string_addresses_table + 1
+.o_3431                PHA                      \ ; string_address_high
+.o_3432                TAY                      \ 
+.o_3433                JSR o_330b               \ ; move_to_right_of_string_at_XY            # Get width of string
+.o_3436                LDA #&CE                 \ #&ce
+.o_3438                SBC &82                  \ ; text_x_fraction
+.o_343a                STA &82                  \ ; text_x_fraction
+.o_343c                LDA #&83                 \ #&83
+.o_343e                SBC &83                  \ ; text_x
+.o_3440                STA &83                  \ ; text_x
+.o_3442                PLA                      \ ; string_address_high
+.o_3443                TAY                      \ 
+.o_3444                PLA                      \ ; string_address_low
+.o_3445                TAX                      \ 
+.o_3446                JSR o_32fa               \ ; write_string_at_XY                       # Plot score description, r
+.o_3449                LDA #&00                 \ #&00
+.o_344b                STA &82                  \ ; text_x_fraction
+.o_344d                STA &83                  \ ; text_x
+.o_344f                LDA o_36e6               \ ; score_offset
+.o_3452                ASL A                    \ 
+.o_3453                ASL A                    \ 
+.o_3454                TAX                      \ 
+.o_3455                LDY #&FC                 \ #&fc ; -4
+.o_3457                LDA o_26c8,X             \ copy_score_element_into_number_loop ; score_elements
+.o_345a                EQUB &99, &62, &FF       \ ; number - &fc
+.o_345d                INX                      \ 
+.o_345e                INY                      \ 
+.o_345f                BNE o_3457               \ ; copy_score_element_into_number_loop
+.o_3461                JSR o_2c79               \ ; convert_score_to_string
+.o_3464                LDA #&C8                 \ #&c8
+.o_3466                SBC &82                  \ ; text_x_fraction
+.o_3468                STA &82                  \ ; text_x_fraction
+.o_346a                LDA #&86                 \ #&86
+.o_346c                SBC &83                  \ ; text_x
+.o_346e                STA &83                  \ ; text_x
+.o_3470                LDX #LO(o_2cb9)          \ #&b9 ; &2cb9 = score_value_string
+.o_3472                LDY #HI(o_2cb9)          \ #&2c
+.o_3474                JSR o_32fa               \ ; write_string_at_XY                       # Plot score value, right a
+.o_3477                LDA o_36e5               \ ; score_y
+.o_347a                CLC                      \ 
+.o_347b                ADC #&0C                 \ #&0c                                             # Move down 12 pixels
+.o_347d                STA o_36e5               \ ; score_y
+.o_3480                INC o_36e6               \ ; score_offset
+.o_3483                LDA o_36e6               \ ; score_offset
+.o_3486                CMP #&06                 \ #&06
+.o_3488                BNE o_341e               \ ; plot_scores_loop
+.o_348a                JMP ov_after             \ ; options_screen_after_keypress
+\ ---- group at &34F2 (420 bytes)
+.o_34f2                LDX #LO(ov_menu)         \ status_screen #&85 ; &3785 = options_screen
+.o_34f4                LDY #HI(ov_menu)         \ #&37
+.o_34f6                JSR ov_rts               \ ; set_return_after_error_address
+.o_34f9                JSR ov_rts               \ ; set_return_after_escape_address
+.o_34fc                JSR ov_state             \ ; decrypt_temporary_copy_of_game_state
+.o_34ff                JSR ov_reset             \ ; reset_screen_and_text
+.o_3502                JSR o_3868               \ ; plot_title_bar
+.o_3505                JSR o_2ba1               \ ; plot_game_time
+.o_3508                JSR o_2c3d               \ ; plot_score
+.o_350b                JSR o_2d3c               \ ; plot_competition_code
+.o_350e                LDA #&04                 \ #&04
+.o_3510                JSR o_31a9               \ ; set_text_x
+.o_3513                LDA #&48                 \ #&48
+.o_3515                JSR o_31c7               \ ; set_text_y
+.o_3518                LDX #LO(o_3697)          \ #&97 ; &3697 = fuel_string
+.o_351a                LDY #HI(o_3697)          \ #&36
+.o_351c                JSR o_32fa               \ ; write_string_at_XY                       # Plot "Fuel"
+.o_351f                LDA #&1A                 \ #&1a
+.o_3521                JSR o_31a9               \ ; set_text_x
+.o_3524                LDA #&45                 \ #&45
+.o_3526                STA o_36e5               \ ; weapon_y
+.o_3529                JSR o_31c7               \ ; set_text_y
+.o_352c                LDA #&21                 \ #&21 ; rgG                                       # Green bar, red bord
+.o_352e                STA o_36e7               \ ; energy_bar_palette
+.o_3531                LDA &045C                \ ; player_weapons_energy_high
+.o_3534                JSR o_36eb               \ ; plot_energy_bar                          # Plot energy bar for jetpa
+.o_3537                LDA #&00                 \ #&00
+.o_3539                STA o_36e6               \ ; weapon_offset
+.o_353c                LDA o_36e5               \ plot_weapons_loop ; weapon_y
+.o_353f                CLC                      \ 
+.o_3540                ADC #&0F                 \ #&0f                                             # Move down 15 pixels
+.o_3542                STA o_36e5               \ ; weapon_y
+.o_3545                INC o_36e6               \ ; weapon_offset
+.o_3548                LDX o_36e6               \ ; weapon_offset
+.o_354b                CPX #&06                 \ #&06
+.o_354d                BEQ o_35b9               \ ; finished_plotting_weapons
+.o_354f                LDA &0416,X              \ ; player_weapons_collected               # Negative if weapon has been
+.o_3552                PHP                      \ ; weapon collected
+.o_3553                LDA #&00                 \ #&00
+.o_3555                PLP                      \ ; weapon collected
+.o_3556                BPL o_35a6               \ ; skip_plotting_weapon
+.o_3558                TXA                      \ 
+.o_3559                CLC                      \ 
+.o_355a                ADC #&59                 \ #&59 ; OBJECT_JETPACK_BOOSTER
+.o_355c                TAX                      \ 
+.o_355d                LDA o_1565,X             \ ; object_types_palette_and_pickup_table
+.o_3560                AND #&7F                 \ #&7f
+.o_3562                STA &5A                  \ ; this_object_palette
+.o_3564                LDA o_1500,X             \ ; object_types_sprite_table
+.o_3567                PHA                      \ ; weapon sprite
+.o_3568                TAY                      \ 
+.o_3569                LDA o_54ee,Y             \ ; sprites_height_and_vertical_flip_table
+.o_356c                LSR A                    \ 
+.o_356d                LSR A                    \ 
+.o_356e                LSR A                    \ 
+.o_356f                LSR A                    \ 
+.o_3570                EOR #&FF                 \ #&ff
+.o_3572                ADC #&04                 \ #&04                                             # Centre weapon sprit
+.o_3574                ADC o_36e5               \ ; weapon_y
+.o_3577                JSR o_31c7               \ ; set_text_y
+.o_357a                LDA #&11                 \ #&11
+.o_357c                JSR o_31a9               \ ; set_text_x
+.o_357f                LDA o_36e6               \ ; weapon_offset
+.o_3582                CMP #&05                 \ #&05
+.o_3584                BNE o_358b               \ ; not_protection_suit
+.o_3586                LDA #&09                 \ #&09                                             # Offset protection s
+.o_3588                JSR o_31a9               \ ; set_text_x
+.o_358b                PLA                      \ not_protection_suit ; weapon sprite
+.o_358c                JSR o_30de               \ ; plot_sprite_at_text_position             # Plot sprite for weapon
+.o_358f                LDA #&1A                 \ #&1a
+.o_3591                JSR o_31a9               \ ; set_text_x
+.o_3594                LDA o_36e5               \ ; weapon_y
+.o_3597                JSR o_31c7               \ ; set_text_y
+.o_359a                LDX o_36e6               \ ; weapon_offset
+.o_359d                LDA o_36df,X             \ ; weapons_energy_bar_palette_table
+.o_35a0                STA o_36e7               \ ; energy_bar_palette
+.o_35a3                LDA &045C,X              \ ; player_weapons_energy_high
+.o_35a6                PHA                      \ skip_plotting_weapon ; weapon energy
+.o_35a7                LDA #&1A                 \ #&1a
+.o_35a9                JSR o_31a9               \ ; set_text_x
+.o_35ac                LDA o_36e5               \ ; weapon_y
+.o_35af                JSR o_31c7               \ ; set_text_y
+.o_35b2                PLA                      \ ; weapon energy
+.o_35b3                JSR o_36eb               \ ; plot_energy_bar                          # Plot energy bar for weapo
+.o_35b6                JMP o_353c               \ ; plot_weapons_loop
+.o_35b9                LDA #&4E                 \ finished_plotting_weapons #&4e
+.o_35bb                JSR o_31a9               \ ; set_text_x
+.o_35be                LDA #&49                 \ #&49
+.o_35c0                JSR o_31c7               \ ; set_text_y
+.o_35c3                LDX #LO(o_369e)          \ #&9e ; &369e = pockets_string
+.o_35c5                LDY #HI(o_369e)          \ #&36
+.o_35c7                JSR o_32fa               \ ; write_string_at_XY                       # Plot "Pockets"
+.o_35ca                LDA #&49                 \ #&49
+.o_35cc                JSR o_31a9               \ ; set_text_x
+.o_35cf                LDA #&54                 \ #&54
+.o_35d1                JSR o_31c7               \ ; set_text_y
+.o_35d4                LDX #LO(o_36be)          \ #&be ; &36be = pocket_bar_string
+.o_35d6                LDY #HI(o_36be)          \ #&36
+.o_35d8                JSR o_32fa               \ ; write_string_at_XY                       # Plot pocket bar
+.o_35db                LDA #&51                 \ #&51
+.o_35dd                STA o_36de               \ ; pocket_x
+.o_35e0                LDX &044F                \ plot_pockets_loop ; player_pockets_used
+.o_35e3                BEQ o_3637               \ ; finished_plotting_pockets
+.o_35e5                LDA &0450-1,X            \ ; player_pockets - 1
+.o_35e8                TAX                      \ 
+.o_35e9                LDA o_1565,X             \ ; object_types_palette_and_pickup_table
+.o_35ec                AND #&7F                 \ #&7f
+.o_35ee                STA &5A                  \ ; this_object_palette
+.o_35f0                LDA o_1500,X             \ ; object_types_sprite_table
+.o_35f3                PHA                      \ ; pocket sprite
+.o_35f4                TAY                      \ 
+.o_35f5                LDA o_36de               \ ; pocket_x
+.o_35f8                JSR o_31a9               \ ; set_text_x
+.o_35fb                LDA o_5400,Y             \ ; sprites_width_and_horizontal_flip_table
+.o_35fe                LSR A                    \ 
+.o_35ff                ADC #&08                 \ #&08
+.o_3601                STA &0B                  \ ; x_offset
+.o_3603                LDA &82                  \ ; text_x_fraction
+.o_3605                SBC &0B                  \ ; x_offset
+.o_3607                STA &82                  \ ; text_x_fraction
+.o_3609                BCS o_360d               \ ; skip_underflow_x
+.o_360b                DEC &83                  \ ; text_x
+.o_360d                LDA #&5B                 \ skip_underflow_x #&5b
+.o_360f                JSR o_31c7               \ ; set_text_y
+.o_3612                LDA o_54ee,Y             \ ; sprites_height_and_vertical_flip_table
+.o_3615                LSR A                    \ 
+.o_3616                ADC #&04                 \ #&04
+.o_3618                STA &0B                  \ ; y_offset
+.o_361a                LDA &84                  \ ; text_y_fraction
+.o_361c                SBC &0B                  \ ; y_offset
+.o_361e                STA &84                  \ ; text_y_fraction
+.o_3620                BCS o_3624               \ ; skip_underflow_y
+.o_3622                DEC &85                  \ ; text_y
+.o_3624                PLA                      \ skip_underflow_y ; pocket sprite
+.o_3625                JSR o_30de               \ ; plot_sprite_at_text_position             # Plot content of pocket
+.o_3628                CLC                      \ 
+.o_3629                LDA o_36de               \ ; pocket_x
+.o_362c                ADC #&0B                 \ #&0b                                             # Move right 11 pixel
+.o_362e                STA o_36de               \ ; pocket_x
+.o_3631                DEC &044F                \ ; player_pockets_used
+.o_3634                JMP o_35e0               \ ; plot_pockets_loop
+.o_3637                LDA #&55                 \ finished_plotting_pockets #&55
+.o_3639                JSR o_31a9               \ ; set_text_x
+.o_363c                LDA #&76                 \ #&76
+.o_363e                JSR o_31c7               \ ; set_text_y
+.o_3641                LDX #LO(o_36a8)          \ #&a8 ; &36a8 = keys_string
+.o_3643                LDY #HI(o_36a8)          \ #&36
+.o_3645                JSR o_32fa               \ ; write_string_at_XY                       # Plot "Keys"
+.o_3648                LDA #&49                 \ #&49
+.o_364a                JSR o_31a9               \ ; set_text_x
+.o_364d                LDA #&81                 \ #&81
+.o_364f                JSR o_31c7               \ ; set_text_y
+.o_3652                LDX #LO(o_36af)          \ #&af ; &36af = key_bar_string
+.o_3654                LDY #HI(o_36af)          \ #&36
+.o_3656                JSR o_32fa               \ ; write_string_at_XY                       # Plot key bar
+.o_3659                LDA #&4D                 \ #&4d
+.o_365b                JSR o_31a9               \ ; set_text_x
+.o_365e                LDA #&84                 \ #&84
+.o_3660                JSR o_31c7               \ ; set_text_y
+.o_3663                LDA #&FF                 \ #&ff
+.o_3665                STA o_3696               \ ; key_offset
+.o_3668                INC o_3696               \ plot_keys_loop ; key_offset
+.o_366b                LDX o_3696               \ ; key_offset
+.o_366e                CPX #&08                 \ #&08
+.o_3670                BEQ o_3693               \ ; to_options_screen_after_keypress
+.o_3672                LDA &040E,X              \ ; player_keys_collected                  # Negative if key has been co
+.o_3675                BPL o_3668               \ ; plot_keys_loop
+.o_3677                LDA o_1565+81,X          \ ; object_types_palette_and_pickup_table + &51 (OBJECT_FIRST_KEY)
+.o_367a                AND #&7F                 \ #&7f
+.o_367c                STA &5A                  \ ; this_object_palette
+.o_367e                LDA #&4D                 \ #&4d ; SPRITE_KEY
+.o_3680                JSR o_30de               \ ; plot_sprite_at_text_position             # Plot key
+.o_3683                CLC                      \ 
+.o_3684                LDA &82                  \ ; text_x_fraction
+.o_3686                ADC #&10                 \ #&10                                             # Move right 16 pixel
+.o_3688                STA &82                  \ ; text_x_fraction
+.o_368a                LDA &83                  \ ; text_x
+.o_368c                ADC #&00                 \ #&00
+.o_368e                STA &83                  \ ; text_x
+.o_3690                JMP o_3668               \ ; plot_keys_loop
+.o_3693                JMP ov_after             \ to_options_screen_after_keypress ; options_screen_after_keypress
+\ ---- group at &3696 (1 bytes) written
+.o_3696
+    EQUB &00   \ key_offset 
+\ ---- group at &36DE (1 bytes) written
+.o_36de
+    EQUB &00   \ pocket_x 
+\ ---- group at &36E5 (1 bytes) written
+.o_36e5
+    EQUB &00   \ score_y,weapon_y 
+\ ---- group at &36E6 (1 bytes) written
+.o_36e6
+    EQUB &00   \ score_offset,weapon_offset 
+\ ---- group at &36E7 (1 bytes) written
+.o_36e7
+    EQUB &00   \ energy_bar_palette 
+\ ---- group at &36E8 (1 bytes) written
+.o_36e8
+    EQUB &00   \ energy_to_plot 
+\ ---- group at &36E9 (1 bytes) written
+.o_36e9
+    EQUB &00   \ empty_energy_to_plot 
+\ ---- group at &36EA (1 bytes) written
+.o_36ea
+    EQUB &00   \ energy_remaining_to_plot 
+\ ---- group at &397C (1 bytes) written
+.o_397c
+    EQUB &9C   \ player_x 
+\ ---- group at &397D (1 bytes) written
+.o_397d
+    EQUB &3B   \ player_y 

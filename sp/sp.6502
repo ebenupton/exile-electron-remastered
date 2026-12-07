@@ -1,0 +1,597 @@
+\ sp.6502 -- the sprite bank: one 16K sideways RAM image that draws sprites and particles on the playfield bank's
+\ window (pf/pf.6502).  No main memory but the screen, the stack, the particles' requests and the plotter's views
+\ (pf/ipc.6502's PQ_*, E_GEN).  docs/minimal-port-plan.md sections 10 (particles) and 13 (the plotter) are what is built.
+\
+\ Sprites: Exile's own plotter (sp/plot.6502: plot_sprite and all under it, the foreground's), on images kept as
+\ plain rectangles (sp/mksp.py), by exclusive-or (drawn again, it is gone); a screen byte with its top bit set is
+\ the background's and is left alone.  sp_field (the interrupt, once a field) keeps the window's place and the
+\ clip (section 53: the game's plots clip to its own view, not to anything published here).  The interrupt's fixed-time slots (sp_slot, through
+\ the inter-bank area) are the particles': sp/part.6502.
+\
+\ Entries (the caller pages this bank in):
+\   &8000 sp_init      A = this bank's number, X = the playfield bank's; sp_p+1, sp_p+2 = the window's first square
+\   &8003 sp_po        plot_object's plot (by the thunk TH_SPDRAW): X = the slot; the object in the game's zero page (sp/po.6502)
+\   &8009 sp_field     once a field, after the playfield's frame, with what it returned in X and Y.  The interrupt's
+\ The image: &8000 the entries, the arrays and small tables (a page); &8100 the particles' kept pixels, with the
+\ single variables in its gaps (sp/mkvars.py); &8200 the particles; &8300 the colour tables; &8400 the images
+\ (sp/mksp.py); then the sprites' tables and the code that is not timed; and, ending at the inter-bank area, the
+\ timed code (KP_TB: sp/part.6502), at the same addresses however many hot images are kept.
+INCLUDE "src/espad.6502"
+IF BG8
+INCLUDE "sp/costs.6502"
+ELSE
+INCLUDE "sp/costs-bg0.6502"     \ (section 50: BG8=0, the pads as before it: slot 6's KP_S6 48 cycles more, the water's pf_haw shorter)
+ENDIF
+INCLUDE "build/sp/data.6502"    \ (SP_NHOT, SP_DATA: sp/mksp.py)
+INCLUDE "build/sp/vars.6502"    \ (the single variables: sp/mkvars.py)
+INCLUDE "pf/ipc.6502"          \ (the inter-bank area: IPC, the thunks; the views; the particles' requests)
+sp_p = SP_P                     \ sp_init's parameters
+SP_W    = 56                    \ the window: byte columns, lines
+SP_H    = 128
+BEDC = 0
+IF BEDC
+bd_cur = &2EEF
+bd_done = &2EF0
+bd_q = &2ECF
+bd_r = &2EDF
+bd_k = &2ECE
+ENDIF
+xb = &FB                        \ (pm, plan section 65) the tail's time left, 64-cycle units: zero page, so that the stub zeroes it in a
+                                \ field that is only its frame (min/snd.6502 pm_nst); sp_exec charges the sound tick to it (sp/dx.6502)
+snd_n = &E2                     \ (pm) the sound driver's charge of its tick (min/sndz.6502: the same address and SND_C0)
+SND_C0 = 8
+TELEPORT = 1                    \ 1: teleporting objects are drawn (sp/plot.6502)
+KP_TB   = &B6FF                 \ the timed code's first address
+ORG &8000
+GUARD IPC
+.sp_start
+    JMP sp_init
+    JMP sp_po                   \ (TH_SPDRAW's: plot_object's plot: sp/po.6502, Exile's plotter: sp/plot.6502)
+    JMP sp_exec                 \ (s46: the tail's drawing: sp/dx.6502)
+    JMP sp_field
+.q_wx                           \ (the plotter's name for it, for the harnesses' logs: sp/plot.6502 reads the window here)
+.w_x        EQUW 0              \ the window as this bank keeps it: first byte column (0-2047), top line (0-8191),
+.w_y        EQUW 0              \ the ring address of its first cell
+.w_pa       EQUW 0
+.ct_a       SKIP 16             \ the colour tables: each one's across (&FF: none); palette: ct_p (after the loops)
+.r576l      FOR r, -6, 25 : EQUB LO(576 * r) : NEXT             \ 576 x (rows from the window's top one), for -6 to 25
+.r576h      FOR r, -6, 25 : EQUB HI(576 * r) : NEXT
+.kp_gadd                        \ the step's, by Y = (type bits 3 and 4) + (below the waterline), interleaved (each at
+kp_uw7 = kp_gadd + 2            \ Y = 0, 1, 8, 9, &10, &11, &18, &19): a particle's gravity (type bit 4): down; under
+kp_cyc = kp_gadd + 4            \ water, up; the colour bits that are replaced under water; the colour's step (bit 3)
+            EQUB 0, 0, 0, 0, 0, 0, 0, 0
+            EQUB 0, 0, 0, 0, 1, 1, 0, 0
+            EQUB 1, &FD, 0, 7, 0, 0, 0, 0
+            EQUB 1, &FD, 0, 7, 1, 1
+.kp_ptx                         \ a colour's left pixel (x low's bit 4 clear) or its right (set), by colour + that bit
+            FOR c, 0, 7 : EQUB (((c AND 1) * 3) + ((c AND 2) * 6) + ((c AND 4) * 12)) AND &AA : NEXT
+.kc_amod    EQUB &3F, &00, &40, &7F, &C0, &FF, &BF, &80         \ (in its gap: angle_modification_table, by (y negative, x negative, swapped))
+            FOR c, 0, 7 : EQUB (((c AND 1) * 3) + ((c AND 2) * 6) + ((c AND 4) * 12)) AND &55 : NEXT
+.sp_x       EQUB &00, &02, &20, &22, &04, &06, &24, &26, &40, &42, &60, &62, &44, &46, &64, &66   \ two pixels (left's two bits, right's) at bits 6 2, 5 1: a colour table's index
+.sp_ptv     SKIP 16             \ primary colour -> a pixel pair of it; pair -> its two colours (sp/mksp.py)
+.sp_pvv     SKIP 16
+.sp_bank    EQUB 0
+\ the views Exile's plotter clips to (sp/po.6502 gfx_view works them out; sp/plot.6502 reads them), in the game's
+\ units (a square and its 256ths), by the plotter's own index: 0 across, the new image; 1 across, the old; 2 down, the
+\ new; 3 down, the old
+.P_VL       SKIP 4              \ first column / line
+.P_VH       SKIP 4
+.P_AL       SKIP 4              \ size
+.P_AH       EQUB 7, 0, 4, 0     \ (clip: the new views' sizes, 7 and 4 squares, never written; P_AL's, P_LL's and P_LH's 0 and 2 are 0)
+.P_LL       SKIP 4              \ the old view's first column / line from the new one's (0 for the new)
+.P_LH       SKIP 4
+.q_op       EQUB &4A, &EA, &0A  \ (the sheet loop's q_hf by the pair's place in its stored byte, 1 to 3: LSR A, NOP, ASL A)
+.pz         SKIP 16             \ (s48: sp/plot.6502's own sixteen bytes, here: m_dx, m_dy, iq went to the inter-bank area's spare bytes)
+            SKIP &80F6 - P%     \ (spare)
+.sp_rw      EQUW qd_ld, qu_ld, q_eor + 3, q_st, q_cd            \ for low's lw_iq (min/mkbanks.py reads them here): the
+                                \ hot loops' restarts, up-down and upright (each one's BMI and STA 8 and 10 on); the
+                                \ sheet loop's BMI, STA, restart
+ASSERT P% = &8100
+\ the particles' kept pixels: each one's screen address and bits (0: none), at eight times its number; and, in the
+\ five bytes after each, the single variables.  The particles: velocity across, down; x low, y low; x, y
+\ (squares); life; type (bits 0-2 colour, 3 it cycles, 4 gravity, 5 it survives background)
+.kp_c                           \ (pt: the particles' random numbers start as the previous version's, src/kq.6502's "EXIL": all 0, KRND's
+FOR a, KP_C, KP_C + 255         \ sum stays 0 for ever, and every particle had its kind's least life and speed and no spread)
+    IF (a AND 7) = 1
+        EQUB &30
+    ELIF a = cr_rng
+        EQUB &45
+    ELIF a = cr_rng + 1
+        EQUB &58
+    ELIF a = cr_rng + 2
+        EQUB &49
+    ELIF a = cr_rng + 3
+        EQUB &4C
+    ELSE
+        EQUB 0
+    ENDIF
+NEXT
+ASSERT kp_c = KP_C
+.kp_s       SKIP 256
+.sp_ct      SKIP 256            \ the colour tables: sixteen of sixteen
+INCLUDE "sp/loops.6502"
+.ct_p       SKIP 16             \ the colour tables: each one's palette
+\ (s48: sp/dx.6502's slot arrays and its last single variables, in the spare before x8)
+.D_c        SKIP 16             \ not 0: queued, the executor's to draw
+.D_b        SKIP 16             \ the drawn record: 2k + D_b
+.D_lp       SKIP 16             \ each slot's place in D_l, + 1 (0: not in it)
+.xl_sv      SKIP 1
+.xm_o       SKIP 1
+.xm_y       SKIP 1
+.x_kc       SKIP 1
+.x_be       SKIP 1
+.xr_pre     SKIP 1
+.xr_lc      SKIP 1
+.xr_nw      SKIP 1
+.pm_n       SKIP 1              \ (pm, plan section 65) the tails the player's op has waited (sp/dx.6502 XB_PWN)
+ASSERT P% <= &8600
+            SKIP &8600 - P%     \ (spare)
+.x8         FOR k, 0, 31 : EQUB 8 * k : NEXT        \ 8 x a particle's number (its offset in kp_s, kp_c)
+.kx         SKIP 32             \ each particle's keys, by its number (set by its step, sp/part.6502): its byte column's (x's
+.ky         SKIP 32             \ low five bits, x low's top three), 8 x its half row + its class; kp_forget compares them
+.sp_data    SKIP SP_DATA        \ the images: every one a plain rectangle (sp/mksp.py): the hot ones, then the sheet's
+.sp_dend
+.sprite_width_lookup  SKIP &7D  \ the game's own two tables (copies: sp/mksp.py): each sprite's pixels across and rows, less
+.sprite_height_lookup SKIP &7D  \ one, in the top four and five bits; bit 0: its mirror flag is inverted
+.sp_sl      SKIP &7D            \ each sprite's sheet rectangle (one, for both alignments: section 34)
+.sp_sh      SKIP &7D
+.sp_xt      EQUB &00, &01, &08, &09, &10, &11, &18, &19, &80, &81, &88, &89, &90, &91, &98, &99   \ a colour table's number at bits 7, 4, 3, 0
+.sp_hx      SKIP &7D            \ each sprite's first hot image in the list (&FF: none); a sprite's images are together
+.sp_hs      SKIP SP_NHOT + 1    \ (s48) the hot images: sprite + &80 across (&FF after the last), palette; each one's two rectangles
+.sp_hp      SKIP SP_NHOT        \ (by alignment)
+.sp_hl      SKIP 2 * SP_NHOT
+.sp_hh      SKIP 2 * SP_NHOT
+MACRO WRAPA                     \ a ring address's high byte in A, back into &30-&7F
+    CMP #&80
+    BCC w1
+    SBC #&50
+.w1
+    CMP #&30
+    BCS w2
+    ADC #&50
+.w2
+ENDMACRO
+\ ==== the foreground's: Exile's plotter (plot_sprite and all under it), on the rectangles ==================
+INCLUDE "sp/plot.6502"
+INCLUDE "sp/po.6502"
+INCLUDE "sp/dx.6502"
+
+\ ==== the interrupt's: sp_field =========================================================================
+\ sp_field: X = the next slot's move; Y = the vertical step the playfield has just made (both show with the next
+\ window).  The window's place; where sprites may be drawn
+
+\ sp_init: A = this bank, X = the playfield bank; sp_p+1, sp_p+2 = the window's first square
+\ (s47: sp_init is in main memory: at the end, SPLOW)
+\ (sp_field for the playfield's frame: Y kept for the playfield's caller.  s48: sp_field, sf_step and xl_mk in line here)
+.ss_f
+    STY ss_y + 1
+.sp_field
+    LDA iq_x                    \ (s47: the step the last sp_field prepared, made by the long slot since: the L job, xl_mk)
+    STA xl_px
+    STY xm_y                    \ (s47: the tail's work, for the tail's time)
+    STX iq_x
+    LDA m_dy,X                  \ (s46: the lines of the step the next long slot makes: the executor's rows held now)
+    STA LW_XD
+    TYA
+    AND #&7F
+    STA iq_y
+    TAY
+\ sf_step (s48: in line): iq_x, iq_y (X, Y) = the moves: the window's place and the clip.  C = 1 if it stepped
+.sf_step
+    CLC
+    LDA m_dy,X
+    ADC m_dy,Y
+    STA iq + 1                  \ lines
+    LDA m_dx,X
+    STA iq                      \ columns
+    ORA iq + 1
+    BNE sn_1
+    CLC
+    JMP sf_x
+.sn_1
+    JSR kp_forget               \ (the particles' kept pixels in the cells this step takes: forgotten)
+    LDA #1
+    STA mv_code
+    LDA cl_rn                   \ the top line's cell row before (section 29, worklist item 40: kept, not shifted out again)
+    STA iq + 2
+    LDX #0                      \ the first column, round the world
+    LDA iq
+    BPL sn_2
+    DEX
+.sn_2
+    STX iq + 5                  \ (the columns' sign)
+    CLC
+    ADC w_x
+    STA w_x
+    TXA
+    ADC w_x + 1
+    AND #7
+    STA w_x + 1
+    LDX #0                      \ the top line
+    LDA iq + 1
+    BPL sn_3
+    DEX
+.sn_3
+    CLC
+    ADC w_y
+    STA w_y
+    TXA
+    ADC w_y + 1
+    AND #&1F
+    STA w_y + 1
+    STA iq + 4
+    LDA w_y
+    LSR iq + 4
+    ROR A
+    LSR iq + 4
+    ROR A
+    LSR iq + 4
+    ROR A
+    STA cl_rn                   \ (kept: w_y / 8's low byte, for fi_4, sf_pub and the next step)
+    SEC
+    SBC iq + 2                  \ its cell row's change: -1, 0, 1
+    CLC
+    ADC #6
+    TAY
+    LDA iq                      \ the first cell: 8 bytes a column, 576 a cell row, round the ring
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC w_pa
+    STA w_pa
+    LDA iq + 5
+    ADC w_pa + 1
+    STA w_pa + 1
+    CLC
+    LDA w_pa
+    ADC r576l,Y
+    STA w_pa
+    LDA w_pa + 1
+    ADC r576h,Y
+    WRAPA
+    STA w_pa + 1
+    LDX #SP_W                   \ what both windows hold
+    LDY w_x
+    LDA iq
+    BEQ sn_5
+    BPL sn_4
+    INY
+.sn_4
+    DEX
+.sn_5
+    STY cl_x
+    STX cl_w
+    SEC
+.sf_x
+\ xl_mk (s48: in line; sp_field, after sf_step; C kept): the L job, from the steps made since the last sp_field (xl_px: the one the long
+\ slot made; iq_y: the tail's own vertical step), and the tail's time (xb) by what the playfield's tail did (Y: its vertical
+\ step, bit 7 a map square) and the step prepared (iq_x).  In 8-bit world terms: the window's column and line after each step
+.xl_mk
+    PHP
+    LDA #1
+    STA xr_nw
+    LDA #XB_ID                  \ the time: by what the tail did
+    LDX iq_x
+    BEQ P% + 4
+    LDA #XB_ST
+    BIT xm_y
+    BPL P% + 4
+    LDA #XB_SQ
+    LDY iq_y
+    BEQ P% + 4
+    LDA #XB_TV
+    STA xb
+    LDA xl_px
+    ORA iq_y
+    BNE P% + 5
+    JMP xm_x
+    LDA w_y                     \ x_ol's low byte (as xe_run works it out)
+    AND #&F8
+    SEC
+    SBC #48
+    STA xm_o
+    SEC                         \ the window now: before the prepared step
+    LDA w_y
+    SBC m_dy,X
+    STA xm_y                    \ (line 2: after the tail's step)
+    SEC
+    LDA w_x
+    SBC m_dx,X
+    TAY                         \ (column 1 = column 2)
+    LDA #&FF
+    STA xl_k1
+    STA xl_k2
+    LDX xl_px                   \ the long slot's step: a column ...
+    LDA m_dx,X
+    STA xl_cd
+    BEQ xm_1
+    BPL xm_r
+    STY xl_c                    \ (left: the window's first column in)
+    BMI xm_3                    \ (always)
+.xm_r
+    TYA                         \ (right: its last column)
+    CLC
+    ADC #SP_W - 1
+    STA xl_c
+    JMP xm_3
+.xm_1
+    TYA                         \ (no column brought in: one never in cl)
+    EOR #&80
+    STA xl_c
+    LDA m_dy,X                  \ ... or rows: from line 0 to line 1
+    BEQ xm_3
+    STA xe_t + 1
+    LDY iq_y
+    SEC
+    LDA xm_y
+    SBC m_dy,Y
+    SEC
+    SBC xe_t + 1
+    JSR xm_st
+    STX xl_k1
+    STA xl_s1
+    CLC
+    ADC xm_o
+    STA xl_w1
+.xm_3
+    LDY iq_y                    \ the tail's own step: rows, from line 1 to line 2
+    LDA m_dy,Y
+    BEQ xm_4
+    STA xe_t + 1
+    SEC
+    LDA xm_y
+    SBC xe_t + 1
+    JSR xm_st
+    STA xl_s2
+    CLC
+    ADC xm_o
+    STA xl_w2
+    CPX xl_k1                   \ (the same class moved back: the long slot's rows have gone again)
+    BNE P% + 7
+    LDA #&FF
+    STA xl_k1
+    STX xl_k2
+.xm_4
+    LDA D_ln                    \ (no drawn record: no job)
+    BEQ xm_x
+    STA xl_f
+.xm_x
+    PLP
+    BCS fi_4
+    LDA mv_code
+    BEQ fi_5
+    LDA #0                      \ (a step now shown: all the window's columns again)
+    STA mv_code
+    LDA w_x
+    STA cl_x
+    LDA #SP_W
+    STA cl_w
+.fi_4
+    LDA cl_rn                   \ the cell rows the next window touches: from its top line's (kept: sn_3, sp_init), to its last line's
+    STA cl_r
+    LDA w_y
+    AND #7
+    CLC
+    ADC #SP_H + 7
+    LSR A
+    LSR A
+    LSR A
+    STA cl_n
+    JSR kp_clpa                 \ (the particles': the clip's first cell, and the step's forms of the clip.  s48: the
+.fi_5                           \ foreground's rows fc_r, fc_n, which nothing read, no longer made)
+    INC fl_seq
+.ss_y
+    LDY #0
+    RTS
+INCLUDE "sp/partf.6502"
+.sp_end
+PRINT "OVER", P% - KP_TB
+ASSERT P% <= KP_TB
+CLEAR KP_TB, IPC
+ORG KP_TB
+INCLUDE "sp/part.6502"
+.sp_tend
+ASSERT P% <= GATE6
+CLEAR GATE6, &C000
+ORG GATE6
+\ the inter-bank area (pf/ipc.6502).  The gates: this bank's copy (the playfield's: LDA #this bank : STA &FE05)
+\ (this bank's copies of the playfield's bytes are never run: two of them hold kp_kbd's tables (sp/part.6502): by (column AND 6), even
+\ places: column 3's bits (bit 1: P, keys 36 and 35 -> &60; bit 2: key 21 -> &02), odd: column 4's (bit 1: key 20 -> &01; bit 2: key
+\ 37 -> &80); kb_t2: column 11's (bit 1: key 34 -> &10; bit 2: key 31 -> &04), odd: column 12's (bit 1: key 33 -> &08))
+.used_in_redraw_0ba1            \ (s48: sp/plot.6502's, sp/po.6502's small tables, in the playfield's gates' bytes that this
+    EQUB &F0, &F0, &F8, &F8, 0  \ bank's copy never runs)
+    JMP ss_6
+.kb_tk
+    EQUB &00, &00, &60, &01, &02, &80, &62, &81 : JMP ss_7
+.eb_b
+    EQUB &0E, 0, &0B, 0, 0 : JMP ss_7s
+.eb_d
+    EQUB 0, 0, 3, 0, 0 : JMP ss_8
+.kb_t2
+    EQUB &00, &00, &10, &08, &04, &00, &14
+.iq         SKIP 6              \ (scratch: the interrupt's)
+    JMP ss_lq
+.m_dx       EQUB 0, 1, &FF, 0, 0                                \ a move (none, right, left, down, up): columns, lines
+    JMP ss_lf
+.m_dy       EQUB 0, 0, 0, 2, &FE
+    JMP ss_mv
+ASSERT P% = IPC
+\ The interrupt's thunk: this bank's copy
+    EQUB &8D, &05, &FE          \ (there: STA &FE05)
+    JSR ss_f
+.ipc_back
+    LDA #&FF                    \ (sp_init: the playfield bank's number)
+    STA &FE05
+    EQUB &60                    \ (there: RTS)
+TH_FG                           \ the foreground's thunks
+SAVE "build/sp/SP.bin", &8000, &C000
+ORG SPLOW_ORG                   \ (s47: main memory, the game's low image: min/layout.6502)
+.sp_init
+    STA sp_bank
+    STX ipc_back + 1
+    LDA #0
+    STA mv_code
+    STA fl_seq
+    STA W_w                     \ (s46: nothing drawn, nothing queued: every record empty; ret: no work for the tail)
+    STA q_wr
+    STA q_rd
+    LDX #31
+.si_r
+    STA R_n,X
+    STA R_cs,X
+    DEX
+    BPL si_r
+    LDX #NSLOT - 1
+.si_d
+    STA D_c,X
+    STA D_b,X
+    STA D_lp,X
+    DEX
+    BPL si_d
+    STA D_ln
+    STA xl_f
+    STA xr_nw
+    INC xr_nw
+    STA xl_m
+    STA iq_x
+    STA w_x + 1
+    LDA #&FF
+    STA W_own
+    STA q_ks                    \ (the plotter: no image is the last one's)
+    LDX #15
+.si_c
+    STA ct_a,X
+    DEX
+    BPL si_c
+    LDA sp_p + 1                \ 8 columns a square, 32 lines
+    ASL A
+    ROL w_x + 1
+    ASL A
+    ROL w_x + 1
+    ASL A
+    ROL w_x + 1
+    STA w_x
+    STA cl_x
+    LDA sp_p + 2
+    STA w_y + 1
+    LDA #0
+    LSR w_y + 1
+    ROR A
+    LSR w_y + 1
+    ROR A
+    LSR w_y + 1
+    ROR A
+    STA w_y
+    LDA #0
+    STA w_pa
+    LDA #&58
+    STA w_pa + 1
+    LDA #SP_W
+    STA cl_w
+    LDA sp_p + 2                \ (a square is four cell rows)
+    ASL A
+    ASL A
+    STA cl_r
+    STA cl_rn
+    LDA #SP_H / 8
+    STA cl_n
+.po_init                        \ (plot_object's: the views worked out afresh at the next plot.  s48: po_init and kp_init in line)
+    LDA E_GEN
+    EOR #&80                    \ (win: was EOR #1: a count moved by exactly one before the next plot (the game's refocus, vw_make)
+    STA ev_g                    \ then left the views as they were: now it takes 128)
+.kp_init                        \ (no particles, no requests)
+    LDA #&FF
+    STA kp_n
+    LDA PQ_HEAD
+    STA PQ_TAIL
+    LDA PQ_LOOP
+    STA kp_seen
+    LDX #0
+    STX kp_left
+    STX cr_n
+    STX cr_ph
+    STX p_hold
+.ki_1
+    LDA #0
+    STA kp_c+2,X
+    TXA
+    CLC
+    ADC #8
+    TAX
+    BNE ki_1
+    JMP kp_clpa
+\ (s48) the L job's draw (sp/dx.6502's xl_run) and the drawn list's removal (dl_rm): rare, the executor's, with this bank paged
+.xl_run
+    LDA #0
+    STA xl_f
+    LDA x_as                    \ (no image whole: each column by column, cut to the job: xe_cut)
+    STA xl_sv
+    LDA #&FF
+    STA x_as
+    STA xl_m
+    LDX xl_hn                   \ each record xe_run's scan found: drawn where the job is (xe_cut cuts each column to it).  (clip: no
+.xl_1                           \ record is dropped: a record is not empty only while its object's last plot had it in the game's
+    DEX                         \ view, and is then the object's whole image, wherever the window has been since)
+    BMI xl_e
+    STX xl_i
+    LDA xl_h,X
+    TAX
+    JSR xe_img
+    LDX xl_i
+    BPL xl_1                    \ (always)
+.xl_e
+    LDA xl_sv
+    STA x_as
+    LDA #0
+    STA xl_m
+    RTS
+\ dl_rm: X = a slot: out of the drawn list (if it is in it), the last one into its place.  X kept
+.dl_rm
+    LDY D_lp,X
+    BEQ dr_x
+    STX xe_t + 1
+    LDX D_ln
+    DEC D_ln
+    LDA D_l - 1,X
+    STA D_l - 1,Y
+    LSR A
+    TAX
+    TYA
+    STA D_lp,X
+    LDX xe_t + 1
+    LDA #0
+    STA D_lp,X
+.dr_x
+    RTS
+\ (s48) object_needs_redrawing's strip (sp/dx.6502): the full clip set up, then Exile's strip's width, the game's
+SAVE "build/sp/SPLOW.bin", SPLOW_ORG, P%
+ASSERT P% <= LOW2_ORG
+\ (s48) more rare code in main memory, after low's (min/layout.6502): xe_img's two rare cuts (sp/dx.6502), and ct_used
+ORG SPLOW2_ORG
+.splow2
+\ ---- ct_used (the foreground's ct_get, sp/plot.6502: a colour table to be made anew in place X): C = 1 if a record
+\ that may yet be drawn or taken off uses it (a sheet image's record in any entry that is not empty).  X kept
+.ct_used
+    LDA sp_xt,X
+    STA q_t + 1
+    LDY #31
+.cu_1
+    LDA R_ct,Y
+    CMP q_t + 1
+    BEQ cu_3
+.cu_2
+    DEY
+    BPL cu_1
+    CLC
+    RTS
+.cu_3
+    LDA R_n,Y
+    BEQ cu_2
+    LDA R_f,Y
+    BMI cu_2
+    SEC
+    RTS
+SAVE "build/sp/SPLOW2.bin", SPLOW2_ORG, P%
+ASSERT P% <= &0518              \ (min/layout.6502's COLD_ORG)
+PRINT "sprite bank", ~sp_start, "-", ~sp_end, " free", KP_TB - sp_end, "and", GATE6 - 121 - kp_tend, "; timed code", ~kp_tbeg, "-", ~kp_tend

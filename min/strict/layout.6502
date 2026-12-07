@@ -1,0 +1,43 @@
+\ layout.6502 -- the minimal port's Electron build (min/build.sh): the game in one sideways RAM bank, `low` in
+\ page &04, and the `cold` area
+\ (rarely run code and rarely read data, permanently in main RAM, which is 1 MHz) from &0500.  The streams: common, low
+\ and hot are the bank (min/streams.py's names); lowhot is cold (the source's lowhot tags and min/cold.txt's blocks).
+INCLUDE "build/min/e/exile-config.6502"
+INCLUDE "build/min/e/banks.6502"
+INCLUDE "min/defs.6502"
+LOW_ORG  = &0400
+COLD_ORG = &0500
+INCLUDE "pf/ipc.6502"            \ (the inter-bank area: this bank holds the same thunks at its top)
+ORG LOW_ORG
+INCLUDE "min/low.6502"
+ASSERT P% <= COLD_ORG
+ORG COLD_ORG
+GUARD &3000
+.cold_start
+INCLUDE "build/min/e/exile-lowhot.6502"
+INCLUDE "min/part.6502"          \ (the particles' requests: the game's side)
+.cold_end
+ASSERT P% <= PQ_HEAD
+ORG &8000
+IF NOGUARD=0
+GUARD TH_SPDRAW                    \ (NOGUARD=1 min/build.sh: to see how far over an overflowing bank is)
+ENDIF
+.game_start
+INCLUDE "build/min/e/exile-common.6502"     \ (wall_base_y_lookup first: its users keep its page and a low byte)
+ASSERT LO(wall_base_y_lookup) = 0
+.game_entry
+    JMP min_start
+INCLUDE "build/min/e/exile-low.6502"        \ the original's tables and game state (its &0206-&0B78 ...), in its order
+ASSERT sprite_and - game_time = &0B78 - &07FF AND game_time - particle_tables = &07FF - &0206
+INCLUDE "build/min/e/exile-hot.6502"
+INCLUDE "min/gfx.6502"
+.game_end
+ASSERT P% <= TH_SPDRAW          \ (the interrupt's thunk, IPC, is never run with this bank paged: its place is free here)
+CLEAR TH_SPDRAW, &C000
+ORG TH_SPDRAW
+TH_FG                           \ the foreground's thunks (pf/ipc.6502)
+SAVE "build/min/e/THUNKS.bin", TH_SPDRAW, &C000
+SAVE "build/min/e/LOW.bin", low_start, cold_end
+INCLUDE "min/loader.6502"
+SAVE "build/min/e/GAME.bin", game_start, game_end
+PRINT "low", ~low_start, "-", ~low_end, " cold", ~cold_start, "-", ~cold_end, " game", ~game_start, "-", ~game_end

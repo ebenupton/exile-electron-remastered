@@ -1,0 +1,5 @@
+bar.rle   the BBC Micro Supervisor's title bar (its options screen's first 24 lines, 3 x 512 bytes of its 128-pixel MODE 2), run-length
+          coded (0 n: n zeros), from build/min/stage/ui/bbc/menu.bin (beebjit, disc/Exile.ssd, the options screen: savemem &3000-&7FFF).
+title.bin the original's loading screen, MODE 5 &5800-&7FFF as the BBC Micro shows it (build/min/stage/ui/bbc/title.bin, the same run).
+font.bin, font-c1.bin: the original Supervisor's sprite font (sprites &7D-&DB of its sheet, characters &20-&7E) and its colour-1
+table, taken from a beebjit RAM dump of the original at its options screen by build/min/stage/ui/font/tools/mkfont.py (section 54).

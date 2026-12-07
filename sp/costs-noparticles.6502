@@ -1,0 +1,35 @@
+\ costs.6502 -- the sprite bank's timing constants (found on the emulated Electron: sp/sim.py, harness/spspan.mjs)
+SP_S6    = 542                  \ the three slots above the window: what the playfield gives them (microseconds)
+SP_S7    = 393
+SP_S8    = 574
+SP_SB    = 3305                 \ the slot below the window, the playfield not having stepped in it
+SP_OVH   = 62                   \ a slot's own time: one above the window; the long one; the short one
+SP_OVB   = 66
+SP_OVA   = 23
+SP_PM    = 8                    \ (cycles: the slot after a move, made as long as the playfield's own burn of it)
+SP_CHU   = 200                  \ the long slot's top-up (units), and its own time (microseconds, even)
+SP_CK    = 28
+SP_KG    = 7                    \ units a slot must have to look at a record; a record skipped; one looked at and not begun
+SP_KS    = 6
+SP_KT    = 6
+SP_RH    = 66                   \ a hot run's time besides its bytes' (microseconds)
+SP_PS    = 10                   \ (pads, in cycles, that make each way through a whole number of units)
+SP_PB    = 7
+SP_PX    = 13
+SP_PK    = 0
+SP_PT    = 12
+SP_PC    = 0
+SP_PE    = 17
+SP_PH    = 6
+SP_PA    = 0
+SP_UU1 = 15 : SP_UU2 = 17 : SP_UU3 = 20 : SP_UU4 = 22 : SP_UU5 = 24 : SP_UU6 = 26 : SP_UU7 = 28 : SP_UU8 = 30     \ an up-down run's units, by its bytes (13 us a byte, 76 a run)
+SP_UP1 = 1 : SP_UP2 = 0 : SP_UP3 = 5 : SP_UP4 = 4 : SP_UP5 = 3 : SP_UP6 = 2 : SP_UP7 = 1 : SP_UP8 = 0             \ and the NOPs that make it so
+SP_PU    = 8                    \ (cycles an up-down run takes to find the slot has not its time, beyond a plain one)
+SP_CU1 = 17 : SP_CU2 = 20 : SP_CU3 = 23 : SP_CU4 = 26 : SP_CU5 = 29 : SP_CU6 = 31 : SP_CU7 = 34 : SP_CU8 = 37     \ a sheet run's units, by its bytes (17 us a byte, 84 a run)
+SP_CP1 = 1 : SP_CP2 = 2 : SP_CP3 = 3 : SP_CP4 = 4 : SP_CP5 = 5 : SP_CP6 = 0 : SP_CP7 = 1 : SP_CP8 = 2             \ and the NOPs that make it so
+SP_FU1 = 18 : SP_FU2 = 21 : SP_FU3 = 24 : SP_FU4 = 28 : SP_FU5 = 31 : SP_FU6 = 34 : SP_FU7 = 38 : SP_FU8 = 41     \ (mirrored up-down: 20 us a byte)
+SP_FP1 = 4 : SP_FP2 = 2 : SP_FP3 = 0 : SP_FP4 = 4 : SP_FP5 = 2 : SP_FP6 = 0 : SP_FP7 = 4 : SP_FP8 = 2
+SP_PZU   = 3                    \ (cycles: a sheet run's time made even)
+SP_PZF   = 3
+SP_KTC   = 7                    \ a sheet run looked at and not begun: units, and the pad (cycles) that makes it so
+SP_PTC   = 6
