@@ -26,7 +26,7 @@ select { max-width: 100%; }
 .info { color: var(--dim); font-size: 12px; white-space: pre-wrap; }
 .info .warn { color: #ff8a65; }
 .mono { font-family: ui-monospace, Menlo, monospace; }
-.who { font-weight: bold; padding: 6px 14px; border-radius: 4px; font-size: 15px; letter-spacing: .05em; min-width: 220px; text-align: center; }
+.who { font-weight: bold; padding: 6px 14px; border-radius: 4px; font-size: 15px; letter-spacing: .05em; min-width: 300px; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .who.idle { background: #333; color: #bbb; }
 .who.live { background: var(--live); color: #062; color: #03200f; }
 .who.play { background: var(--accent); color: #2a1d00; }
@@ -38,3 +38,6 @@ select { max-width: 100%; }
 .help th { color: var(--ink); }
 
 .fpl { margin-left: auto; margin-right: 12px; padding: 6px 10px; border: 1px solid #444; border-radius: 6px; color: #ddd; font-size: 14px; }
+
+.fpl, .info, #stats { font-variant-numeric: tabular-nums; }
+.fpl { min-width: 170px; white-space: nowrap; }
