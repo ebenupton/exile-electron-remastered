@@ -135,14 +135,14 @@ export class Session {
   // the boot as a player would: SHIFT+BREAK, the title skipped with SPACE, the Supervisor's F0 (its key, 0); stepAuto()
   // after every field (runField does).  The ULA's mode as the OS keeps it (&0282) tells the stages apart: &A8 the title
   // (MODE 5), &90 the options (MODE 2)
-  autoBoot() { this.bootDisc(); this.auto = { phase: "load", n: 0, total: 0 }; }
+  autoBoot(menuWait = 100) { this.bootDisc(); this.auto = { phase: "load", n: 0, total: 0, menuWait }; }
   stepAuto() {
     const a = this.auto; if (!a) return; const ula = this.elk.ramView()[0x282]; a.n++; a.total++;
-    if (a.total > 6000) { this.auto = null; this.autoFailed = true; return; }
+    if (a.total > 8000 + (a.menuWait || 0)) { this.auto = null; this.autoFailed = true; return; }
     if (a.phase === "load" && this.gmb >= 0 && ula === 0xa8) { a.phase = "title"; a.n = 0; }
-    else if (a.phase === "title" && a.n === 150) { this.elk.type(this.elk.str(" ")); a.phase = "menu"; a.n = 0; }
+    else if (a.phase === "title" && ula === 0x90) { a.phase = "menu"; a.n = 0; }   // the title runs its own course (a key or 8 s)
     else if (a.phase === "menu" && ula !== 0x90) a.n = 0;
-    else if (a.phase === "menu" && a.n === 100) { this.elk.type(this.elk.str("0")); a.phase = "go"; a.n = 0; }
+    else if (a.phase === "menu" && a.n === (a.menuWait || 100)) { this.elk.type(this.elk.str("0")); a.phase = "go"; a.n = 0; }
     else if (a.phase === "go" && this.games > 0) this.auto = null;
   }
   cancelAuto() { this.auto = null; }

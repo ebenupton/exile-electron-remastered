@@ -134,6 +134,10 @@ function describeLog() {
 $("logsel").addEventListener("change", describeLog);
 for (const L of logsIndex) { try { await addLog(L.name, await fetchBytes(`logs/${L.file}`), false); } catch (e) { console.warn(e); } }
 if (logs.length) { $("logsel").value = "0"; describeLog(); }
+// on load: play the first log automatically, from the disc boot, waiting MENU_WAIT fields (10 s) on the Supervisor's menu so the
+// player can take over there (any key) before the stimulus starts
+const MENU_WAIT = 500;
+if (logs.length && new URLSearchParams(location.search).get("autoplay") !== "0") setTimeout(() => playSelected(), 0);
 const loadFile = async (f) => addLog(f.name, new Uint8Array(await f.arrayBuffer()), true);
 $("file").addEventListener("change", (e) => { if (e.target.files[0]) loadFile(e.target.files[0]); e.target.value = ""; });
 const drop = $("drop");
@@ -161,7 +165,7 @@ function playSelected() {
   const L = logs[+$("logsel").value]; if (!L) return; const log = L.log; let start = $("startsel").value; if (start === "auto") start = log.h.start || "boot";
   checkOk = checkBad = 0; firstBad = -1; checkMap = new Map((log.h.checks || []).map((c) => [c.loop, c.logic]));
   S.ended = false; S.log = null; S.mode = "play";
-  if (start === "ld_go") S.startHarness(log.h.banks || build.harness.banks); else { if (!build.disc) { alert("This build has no disc: use the harness start"); return; } S.autoBoot(); autoTurbo = true; }
+  if (start === "ld_go") S.startHarness(log.h.banks || build.harness.banks); else { if (!build.disc) { alert("This build has no disc: use the harness start"); return; } S.autoBoot(MENU_WAIT); }
   S.play(log); paused = false; hideOverlay(); startAudio(); refreshButtons();
 }
 $("b-play").onclick = playSelected;
@@ -188,7 +192,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(now - last, 250); last = now; let n = 0; const t0 = performance.now();
   if (!paused && S.kind) {
-    if (turbo || autoTurbo) { while (performance.now() - t0 < 14) { stepField(); n++; if (autoTurbo && !S.auto) { autoTurbo = false; break; } } acc = 0; }
+    if (turbo || autoTurbo) { while (performance.now() - t0 < 14) { stepField(); n++; if (autoTurbo && (!S.auto || S.auto.phase === "menu")) { autoTurbo = false; break; } } acc = 0; }
     else { acc += dt; while (acc >= 20 && n < 6) { stepField(); acc -= 20; n++; } if (acc > 100) acc = 0; }
     if (n) { draw(); pumpAudio(turbo || autoTurbo); }
   }
