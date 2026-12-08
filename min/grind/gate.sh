@@ -22,7 +22,10 @@
 #   4b. (win, plan section 67) min/h/elkrun.mjs N on the build itself (VWM=0): the picture every PIC loops, 0 wrong; its state
 #      is not compared (it plays another game, by design, from wherever the window lags beyond the margin).
 #   5. (pt, plan section 66) min/h/pfid.mjs: the particle fidelity check, the port's particles in two scenes against
-#      the BBC original's (min/h/pfid-ref.json), unless PFID=0.
+#      the BBC original's (min/h/pfid-ref.json), unless PFID=0.  (Plan section 77: on the build made with SUBSQ=1, the
+#      removal test's sub-square term kept, everything else as built: the build itself plays another game from loop 128 of
+#      the recording, and its player is not in the wind scene at loop 4,800; the particles' code is the same in both.)
+#   (Plan section 77: VWM=1 implies SUBSQ=1 in min/build.sh: step 4's build is the original's logic, the term kept.)
 # Prints the steps and one last line: GATE PASS|FAIL <step>; fields a loop; the bank's free bytes.  Exit 0 on PASS.
 #   env: KB=1 (the keyboard test too: needed for any change to scan_keys, kb_back or low's kb_read), ROOT (the port
 #        directory: default this one), WORK (default ROOT/build/min/grind/gate; give each parallel
@@ -44,6 +47,9 @@ if [ $? -ne 0 ] || grep -qiE "error|assert" "$WORK/oracle-build.log" || [ ! -s "
 ( cd "$T" && VWM=1 sh min/build.sh && rm -rf build/min/ev && cp -a build/min/e build/min/ev ) > "$WORK/elk-build-vwm.log" 2>&1
 if [ $? -ne 0 ] || grep -qiE "error|assert" "$WORK/elk-build-vwm.log" || [ ! -s "$T/build/min/ev/GAME.rom" ]; then
   grep -iE -B2 -A4 "error|assert" "$WORK/elk-build-vwm.log" | head -12 | cut -c1-200; fail "Electron build, VWM=1 ($WORK/elk-build-vwm.log)"; fi
+( cd "$T" && SUBSQ=1 sh min/build.sh && rm -rf build/min/es && cp -a build/min/e build/min/es ) > "$WORK/elk-build-subsq.log" 2>&1
+if [ $? -ne 0 ] || grep -qiE "error|assert" "$WORK/elk-build-subsq.log" || [ ! -s "$T/build/min/es/GAME.rom" ]; then
+  grep -iE -B2 -A4 "error|assert" "$WORK/elk-build-subsq.log" | head -12 | cut -c1-200; fail "Electron build, SUBSQ=1 ($WORK/elk-build-subsq.log)"; fi
 ( cd "$T" && sh min/build.sh ) > "$WORK/elk-build.log" 2>&1
 if [ $? -ne 0 ] || grep -qiE "error|assert" "$WORK/elk-build.log" || [ ! -s "$T/build/min/e/GAME.rom" ]; then
   grep -iE -B2 -A4 "error|assert" "$WORK/elk-build.log" | head -12 | cut -c1-200; fail "Electron build ($WORK/elk-build.log)"; fi
@@ -86,7 +92,7 @@ if [ $RC -eq 0 ] && echo "$R" | grep -q "^elkrun: $N loops; against the oracle's
   # 5. (pt, plan section 66) the particle fidelity check: the port's particles in two scenes against the BBC original's
   #    (min/h/pfid.mjs, its reference min/h/pfid-ref.json); PFID=0 leaves it out
   if [ "${PFID:-1}" != 0 ]; then
-    ( cd "$ROOT" && BUILD="$T/build/min/e" PICTMP="$WORK" node min/h/pfid.mjs ) > "$WORK/pfid.log" 2>&1; PRC=$?
+    ( cd "$ROOT" && BUILD="$T/build/min/es" PICTMP="$WORK" node min/h/pfid.mjs ) > "$WORK/pfid.log" 2>&1; PRC=$?
     grep -E "^pfid: " "$WORK/pfid.log" | cut -c1-200
     [ $PRC -eq 0 ] || { grep FAIL "$WORK/pfid.log" | head -8 | cut -c1-200; echo "$SIZES"; fail "particle fidelity ($WORK/pfid.log)"; }
   fi

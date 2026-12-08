@@ -4039,12 +4039,19 @@ ENDIF
     CLC
     SBC zp_various_9b ; radius                                        ; is (screen_offset - object - radius) > 0
     BPL object_is_offscreen                         ; if so, object is offscreen
+IF SUBSQ                        ; (section 77: SUBSQ=1, the measuring build, keeps the original's sub-square term; VWM=1 implies it)
     LDA screen_offset_x_low+2
     CMP #$40                        ; C = carry of (low + &C0)
     LDA #VH-1
     ADC zp_various_9d
     CLC
     ADC zp_various_9b ; radius                                        ; is (screen_size + screen_offset - object + radius) < 0
+ELSE                            ; (section 77: whole squares only, as the 1988 Electron original: no carry from the view's sub-square
+    TYA                         ; part; (VH-1) + d + (R+2) = d + R + VH+1, the same byte; C = 0 after the ADC #: R + VH+1 < 256)
+    CLC
+    ADC #VH+1
+    ADC zp_various_9d
+ENDIF
     BMI object_is_offscreen                         ; if so, object is offscreen
     STY zp_various_9b ; radius (= Y: the +2 and the -2 cancel; Y is still the entry radius)
     LDA screen_offset_x+0
@@ -4054,12 +4061,19 @@ ENDIF
     CLC
     SBC zp_various_9b ; radius                                        ; is (screen_offset - object - radius) > 0
     BPL object_is_offscreen                         ; if so, object is offscreen
+IF SUBSQ
     LDA screen_offset_x_low+0
     CMP #$20                        ; C = carry of (low + &E0)
     LDA #VW-1
     ADC zp_various_9d
     CLC
     ADC zp_various_9b ; radius                                        ; is (screen_size + screen_offset - object + radius) < 0
+ELSE                            ; (section 77: whole squares: (VW-1) + d + R)
+    TYA
+    CLC
+    ADC #VW-1
+    ADC zp_various_9d
+ENDIF
     BMI object_is_offscreen                         ; if so, object is offscreen
     TYA                                                               ; (9b = Y here: the first block's value)
     SEC
@@ -6751,7 +6765,17 @@ ENDIF
     LDA wall_collision_angle
     SBC player_angle
     SBC #$40
+IF MIN                          ; (section 77: make_positive in line at this hot site: the JSR/RTS gone)
+    {
+    CLC
+    BPL mp_p
+    EOR #$FF
+    ADC #$01
+.mp_p
+    }
+ELSE
     JSR make_positive
+ENDIF
     LSR A
     LSR A
     ADC #$C0
@@ -7407,8 +7431,17 @@ ENDIF
 .L1E18
     JMP process_events          ; was RTS (the main loop's next call, tail-chained)
 .p_plot_player
+IF MIN                          ; (section 77: plot_background_strip_from_cache's and scroll_screen's MIN bodies in line here, their
+    LDX #&FF                    ; hottest site (a loop each): the JSR/RTS pairs gone; A, X, flags left as the calls left them)
+    STX strip_length
+    LDA can_we_scroll_screen
+    BNE pp_nss                  ; (scroll_screen's guard: A and the flags as its early RTS left them)
+    DEC can_we_scroll_screen    ; don't scroll again until we've redrawn objects (set_screen_start_address: nothing in MIN)
+.pp_nss
+ELSE
     JSR plot_background_strip_from_cache            ; if so, process some other things too
     JSR scroll_screen
+ENDIF
                                 ; Port (PISO, the reference): no particles at all: nothing of theirs can reach the game's
                                 ; logic.  The Electron's are its own affair (src/kq.6502), and are to leave no more trace.
 IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a step each: the loop counted, the waterline given; all kept: min/part.6502)
@@ -8388,7 +8421,25 @@ ENDIF
 ;;  takes &b4 velocity_x, &b6 velocity_y
 ;;  returns &b5 angle
 .calculate_angle_from_velocities
+IF MIN                          ; (section 77: get_opposite_velocities in line, its only caller: 3.4 a loop, the JSR/RTS gone)
+    SEC ; is the velocity negative?  (y direction first); C = 1 = positive, kept; negating leaves C = 0
+    LDA velocity_x+2 ; &b6 velocity_y
+    BPL gov_y
+    EOR #$FF ; C = 1 here, so ADC #$00 adds the +1 of the negation (same result and carry as CLC, ADC #$01)
+    ADC #$00
+.gov_y
+    ROL velocity_signs_OR_pixel_colour
+    STA some_kind_of_velocity
+    SEC ; is the velocity negative?  (x direction)
+    LDA velocity_x ; &b4 velocity_x
+    BPL gov_x
+    EOR #$FF ; if not, make it negative
+    ADC #$00
+.gov_x
+    ROL velocity_signs_OR_pixel_colour ; velocity_signs                                ; note this in velocity_signs
+ELSE
     JSR get_opposite_velocities     ; a = x_vel &b7 = y_vel
+ENDIF
 ;;  takes A = velocity_x, &b7 = velocity_y
 ;;  returns &b5 angle
 .calculate_angle
@@ -8473,6 +8524,7 @@ ENDIF
 ; Area: hot
 ;;  returns &b7 as y_vel, A as x_vel
 .get_opposite_velocities
+IF MIN=0                        ; (section 77, MIN: in line at its only caller, calculate_angle_from_velocities)
     SEC ; is the velocity negative?  (y direction first); C = 1 = positive, kept; negating leaves C = 0
     LDA velocity_x+2 ; &b6 velocity_y
     BPL L2354_y
@@ -8490,6 +8542,7 @@ ENDIF
 .L2354
     ROL velocity_signs_OR_pixel_colour ; velocity_signs                                ; note this in velocity_signs
     RTS
+ENDIF
 ;;  A = magnitude, &b5 = angle
 .determine_velocities_from_angle
     STA velocity_x
@@ -11041,7 +11094,21 @@ ENDIF
 .mn_s1
     LDY #$FF                    ; N=1 for the callee, A unchanged
 .mn_j
+IF MIN                          ; (section 77: move_object_in_one_direction_with_given_velocity in line at its hottest site, 1.4 a loop)
+    BPL mn_ip                   ; (N as passed: Y's load above)
+    DEC this_object_x,X
+.mn_ip
+    CLC
+    ADC this_object_x_low,X
+    STA this_object_x_low,X
+    BCC mn_ic
+    INC this_object_x,X
+.mn_ic
+    DEX
+    DEX
+ELSE
     JSR move_object_in_one_direction_with_given_velocity
+ENDIF
     JSR calculate_object_maxes
     JSR calculate_angle_from_this_object_velocities
     STA wall_collision_post_angle
@@ -12801,7 +12868,17 @@ ENDIF
     CMP #$02
     BNE L394B
     LDA this_object_vel_x
+IF MIN                          ; (section 77: make_positive in line at this hot site: the JSR/RTS gone)
+    {
+    CLC
+    BPL mp_p
+    EOR #$FF
+    ADC #$01
+.mp_p
+    }
+ELSE
     JSR make_positive
+ENDIF
     LSR A
     BEQ L3948
     LDA this_object_extra

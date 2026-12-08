@@ -53,6 +53,7 @@ AREAS = ('low', 'hot', 'cold', 'common', 'none', 'kern', 'lowhot', 'hot0', 'elkh
 KERN = os.environ.get('KERN', '0') == '1'
 AREAMAP = dict(x.split('=') for x in os.environ.get('AREAMAP', '').split(',') if x)   # (min: areas folded together)
 OVERFLOW = set(open(os.environ['OVERFLOW']).read().split()) if os.environ.get('OVERFLOW') and os.path.exists(os.environ['OVERFLOW']) else set()
+BANKED = set(open(os.environ['BANKED']).read().split()) if os.environ.get('BANKED') and os.path.exists(os.environ['BANKED']) else set()   # (min, section 77)
 SHARED_CK = {'sprite_data', 'sprite_data_align'}   # cold data the kernel bank holds a copy of, at the same address
 BRANCH = {'BCC', 'BCS', 'BEQ', 'BNE', 'BMI', 'BPL', 'BVC', 'BVS', 'BRA'}
 WRITE = {'STA', 'STX', 'STY', 'STZ', 'INC', 'DEC', 'ASL', 'LSR', 'ROL', 'ROR', 'TSB', 'TRB'}
@@ -239,10 +240,12 @@ def build(src, out, glue=()):
             kernlo.add(len(area))
         cur_area = AREAMAP.get(cur_area, cur_area)
         this_area = cur_area
-        if OVERFLOW:                # (min: blocks named in the OVERFLOW file go to lowhot: the minimal port's cold area, in main RAM)
+        if OVERFLOW or BANKED:      # (min: blocks named in the OVERFLOW file go to lowhot: the minimal port's cold area, in main RAM)
             nm0 = next((x.label for i in range(s, e) for x in stmts[i] if x.label and not LMLABEL.match(x.label) and scope_of[i] == 0), None)
             if nm0 in OVERFLOW and cur_area != 'none':
                 cur_area = 'lowhot'
+            elif nm0 in BANKED and cur_area == 'lowhot':   # (min, plan section 77: blocks the source tags lowhot, named in the BANKED file, go to the bank)
+                cur_area = 'hot'
         area.append('cold' if cur_area in ('kern', 'kernlo') and not KERN else 'kern' if cur_area == 'kernlo' else 'hot' if cur_area == 'hot0' and not KERN else ('hot' if KERN else 'low') if cur_area == 'elkhot' else 'cold' if cur_area == 'lowcold' and not KERN else cur_area)
         cur_area = this_area
     blk_of = [None] * n

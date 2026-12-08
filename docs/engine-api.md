@@ -79,6 +79,17 @@ and eviction, the redraw's water); their motion (`VW_DV`, `vm_ds`) gives the plo
 Images after it: `GAME.rom` `0f9a37d011e1c585f80970b90c5485d6`, `sp/SP.bin` `043b4bfa2605473067a267f515f2b110`, `LOWIMG` `1c64065fb5b77a26ff4c09d4f89a0421`,
 `exile-min.ssd` `3a4345c5f39ee3218bf8012ff84302f6`; the playfield bank and AUX as before.
 
+**The removal test in whole squares; code placement for the playthrough (plan sections 77, 78, "place", installed 2026-12-08 by
+`build/min/stage/place/install.sh`)**: `is_object_offscreen` compares whole squares, as the 1988 Electron original does: no carry from the
+view's sub-square place (the radii as before: 1, 12, 4); kept region 2R + 7 squares across, 2R + 8 down (4.7).  The game changes
+from loop 128 of the recording.  `SUBSQ=1` (`min/build.sh`) keeps the term, the original's code byte for byte: **the measuring build**,
+section 76's game; `VWM=1` implies it, so the equivalence with the original stays the `VWM=1` build's.  The game bank and the cold area
+picked again from the playthrough's profile (`min/grind/repick.py`, `min/cold.txt`, and new `min/banked.txt`: blocks the source tags
+`lowhot` that go to the bank); six hot JSR sites in line (3.2, 4.5).  **References since these sections**: the timing-neutral reference
+is `build/min/stage/place/ref/tn.trace` (`ref/gt.bin`); section 76's game is the `SUBSQ=1` build's; `min/grind/gate.sh`'s particle check
+runs on a `SUBSQ=1` build.  Images after it: `GAME.rom` `976ec87b8a40bf315a7990c5dd933c3e`, `LOWIMG` `ad0354a4b3b014c6c54d9f09a6be1420`,
+`exile-min.ssd` `73d0ba2b1c6e263be239815469517b7a`; the sprite and playfield banks and AUX as section 76's.
+
 **The particles' reserve dropped from the jobs' room (plan section 74, installed 2026-12-08 by `build/min/stage/fpl/install-r.sh`)**: `xe_run`
 (`sp/dx.6502`) no longer takes the particles' due work out of `jq_g` (2.4); the hot set refitted.  The wind's particles 0.90 steps a loop
 (gate 0.85); the playthrough 3.762 -> 3.725 fields a loop.  The earlier text: `build/min/stage/fpl/install-before-r/docs/engine-api.md`.
@@ -1258,7 +1269,10 @@ game's flag, about 21 cycles a loop.
      the sprite bank's `sp_rw` restart addresses (`SP_QK`, `SP_QD`, `SP_QE`, `SP_QS`, `SP_QC`) out of the images and symbols into
      `banks.6502` (`:57`);
    - it patches the game's copy of the playfield image (`pf_frame`'s closing JMP → RTS, `:47`);
-   - `min/streams.py` splits `min/exile.6502` into common/low/hot (bank) and lowhot (cold area, by `min/cold.txt`);
+   - `min/streams.py` splits `min/exile.6502` into common/low/hot (bank) and lowhot (cold area, by `min/cold.txt`); (plan section 78)
+     `min/banked.txt` (`BANKED`) names blocks the source tags `lowhot` that go to the bank instead.  Both lists are chosen by
+     `min/grind/repick.py TREE PCPROF[:WEIGHT[:LOOPS]],... OUT` from profiles of the build (the playthrough's p4 keys: plan 78.2);
+   - (plan section 77) `SUBSQ` (default `VWM`'s value; the oracle 1): 1 keeps `is_object_offscreen`'s sub-square term (the measuring build);
    - beebasm `min/layout.6502` assembles low, `SPLOW2` (INCBIN), cold, `SPLOW` (INCBIN), low2, memo, then the bank and `TH_FG` at its top;
    - `min/mkgame.py` pads to 16K, checks the thunks equal the other banks' (`:12-13`), lays in the first game state, and writes
      `GAME.rom`, `LOWIMG`, the disc;
@@ -1425,6 +1439,7 @@ by design (plan section 2).
 | thunk bank numbers as immediates | `pf/ipc.6502:102-122`, `min/loader.6502:137-150` | 34 |
 | `gfx_sync` early out; far target deferred a loop | `min/gfx.6502:109-125`, `228-237` | 28 item 38; 27 item 34 (picture side) |
 | sprite-bank-only edits (the plotter's zero page in the bank, kept low byte, sheet kept once, set-up trims) | `sp/plot.6502:22-41`, `sp/mksp.py` | 26, 34, 35/38, 44 (s48: Exile's strip set up from the full clip with only its width summed; the view's constants; rare code to main memory) |
+| (plan section 78) the bank and the cold area picked from the playthrough's profile (nine groups in, seven out); `get_opposite_velocities`, `plot_background_strip_from_cache`, `scroll_screen`, `make_positive` (two sites), `move_object_in_one_direction_with_given_velocity` in line at their hottest sites | `min/cold.txt`, `min/banked.txt`; `calculate_angle_from_velocities`, `p_plot_player`, `dws_ret`, `L3915`, `mn_j` | 78 |
 
 Inherited from `src/exile.6502`: about 150 routines of inlining, unrolling, SMC and fast paths, shared with the oracle
 (`build/min/stage/api/summ.txt`).  They were gated against the oracle by the grind (`docs/grind.md:16-19`).
@@ -1460,6 +1475,9 @@ Inherited from `src/exile.6502`: about 150 routines of inlining, unrolling, SMC 
 - **Handler dispatch** by absolute tables and SMC (M:6223-6362).
 - **Layout-independence fixes**: `port_orig_3962_code` (M:16972-16986); bullet colour (M:15137-15139).
 - **Layout**: the bank and cold area (`min/layout.6502`).
+- **The removal test in whole squares** (plan section 77): `is_object_offscreen` drops the original's carry from the view's sub-square
+  place (`screen_offset_x_low`), as the 1988 Electron original does (its `&11D6`); the radii as before.  A deliberate change to the
+  game (from loop 128 of the recording); `SUBSQ=1` (and every `VWM=1` build) keeps the original's code.
 
 ---
 

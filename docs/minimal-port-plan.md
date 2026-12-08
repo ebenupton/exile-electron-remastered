@@ -8743,3 +8743,210 @@ updated (`cam/docpatch76.py`: the header, 2.0.2, 2.0.4, 2.1, `gfx_sync`, 5.1, 5.
 | `build/min/e/exile-min.ssd` | 3a4345c5f39ee3218bf8012ff84302f6 |
 | `build/sp/SPLOW.bin` | 684ebd488d64a5ada675e8fa8c78b453 |
 | `build/sp/SPLOW2.bin` | 2856ede17f6eecce41c575c856b64e03 |
+
+## 77. The removal test in whole squares, as the 1988 Electron original (2026-12-08)
+
+The user's ruling: "don't trim the radius; take the sub-square term".  Exile keeps an off-screen object simulated while it is within a
+radius of the view (`is_object_offscreen`: 1, 12 or 4 squares by the object's gravity flags, `funny_table_19a7`; 4 for promotion from
+the secondary stack).  The BBC Micro's test also adds a carry c from the view's sub-square position (its far edge reaching into the
+next square), so the kept region is 2R + 8 + c squares (BBC tape `&111D`, sizes `E0 EA C0 07 EA 03` at `&1117`).  The 1988 Electron
+original (`&11D6` in its RAM, sizes `07 EA 05` at `&11D3`) drops c entirely and adds R + 1 in y where the BBC adds R + 2 (its view is
+two rows taller): whole-square comparisons only.  This section does the same in the port, the radii unchanged.  Work area
+`build/min/stage/place/` (`RESUME.md`; `tree-w2` the build, with section 78's placement; the research scratch on the original:
+`ram.bin`, `align2.py`, `dis.sh`, not kept).
+
+### 77.1 What was built
+
+- **`is_object_offscreen`** (`min/exile.6502`), per axis: test 1 (`screen_offset - object - radius - 1 >= 0`: off before the view) as
+  before; test 2 (`size + c + screen_offset - object + radius < 0`: off past it) without the low byte's read and compare: the same byte
+  is made as `R + const + d` (`TYA` / `CLC` / `ADC #VH+1` / `ADC d` in y, where the radius there is R + 2; `ADC #VW-1` in x).  Same N
+  flag, same A, as the original's with c = 0; 8 cycles and 6 bytes less an axis.  The scratch `zp_various_9b`, `9d` as before.
+- **The kept region** (view 7 x 4 squares, `VW` 7, `VH` = `NVH` 4): across off - R .. off + R + 6, **2R + 7 squares** (31 at R = 12;
+  before: 2R + 7 + c, so 31 or 32); down off - R - 2 .. off + R + 5, **2R + 8** (32; before 32 or 33).  The Electron original's view is
+  8 squares across, so its region is 32 x 32; ours is a square narrower because the view is (making it 32 would need the comparison
+  constant `VW` instead of `VW - 1`: a one-byte change, not made: the ruling is to drop the term, and the region as the original's
+  formula gives it for our view).
+- **`SUBSQ`** (`min/build.sh`, `-D SUBSQ`): 1 keeps the sub-square term, the original's code byte for byte: **the measuring build**.
+  Its default is `VWM`'s value, so every `VWM=1` build (the equivalence with the original, plan 67.10) keeps the term; the oracle
+  (`ORACLE=1`) defines it 1.  `SUBSQ=1` with `VWM=0` is section 76's game: its timing-neutral trace must be section 76's reference.
+- **`min/grind/gate.sh`** step 5 (`pfid`) runs on a `SUBSQ=1` build (`build/min/es`, made in step 1): the build itself plays another
+  game from loop 128 of the recording and its player is elsewhere at loop 4,800 (153, 60) instead of in the wind west of the ships
+  (132, 50), so the wind scene has no particles to follow; the particles' code is the same in both builds.
+
+### 77.2 The divergence
+
+The timing-neutral run (the whole recording, 115,570 loops) parts from section 76's game at **loop 128**: an object of type &50 at
+square (&98, &4D) is moved to the secondary stack (slot 26) where section 76 keeps it in primary slot 9.  The spawning view is at
+y &3B.80 (4 squares down: its last, partial square &3F); for R = 12 the limit down is off + R + 5 + c = &4C + c, and the view's low byte
+&80 >= &40 gives c = 1 in section 76: the object at &4D is just inside; whole squares put it just outside.  From the next loop the
+number of objects processed differs, the random numbers (&D9-&DC) part at loop 129, `game_time` at 137, and it is another game: the
+player's square first differs at loop 1,637 (and in 106,722 loops of 115,570), and at loop 4,800 the player is at (153, 60), not (132, 50).
+
+### 77.3 Measured
+
+| measure | section 76 (term kept) | whole squares |
+|---|---|---|
+| p4 like for like: 63 windows of 150 loops forked every 200 loops from the term-kept build, the term's reads patched out in the fork (`place/tools/ssq.mjs`) | 3.728 | **3.682 (-1.24%)** |
+| ... the 60 windows in which the player keeps the recorded path for all 150 loops | 3.654 | 3.625 (-0.78%) |
+| ... the 16 slow windows (above 4.5 fields a loop) | | -1.96% |
+| p4 whole replay of the build (`rp.mjs`): the same path to loop 623 | 2.878 | 2.827 (-1.78%) over loops 0-623; the player leaves the recorded path at loop 624 |
+| the routine itself (p4, cycles a loop: test 2 run 1.75 times a loop in y, 1.45 in x, 8 cycles less each) | | about -26 |
+| timing-neutral, whole recording (another game from loop 128): `free_cycles` | 3,174,866,301 | 3,171,701,117 (-0.10%) |
+
+(The patched fork runs `CLC` x 5 in place of the read and compare, 4 cycles slower an axis than the real code, which is 8 faster: the
+real build is about 40 cycles a loop, 0.1%, better than the like-for-like column.)  The gain is in the busy scenes: fewer moving
+objects kept at the edge of the 12-square radius.  The whole recording, mostly one player on the surface, is nearly flat.
+
+### 77.4 The references
+
+- **The timing-neutral reference** is now this build's own (sections 77 and 78 together): `build/min/stage/place/ref/tn.trace` (md5
+  `c58a59a52846ca32acf0a58a573fc69e`), `ref/gt.bin` (`91041a7d44052dd33570736aac283e0c`), `ref/symbols.txt`.
+- **Section 76's game** is the `SUBSQ=1` build's: its timing-neutral trace (`place/tn-w2k`) is identical to section 76's reference
+  (`cam/ref/tn.trace`, `gt.bin`) at all 115,570 loops, trace and `game_time`.
+- **The original's** is the `VWM=1` build's (the term kept by `VWM`): identical to `clip/tn-c12/tn.trace`, `game_time` to
+  `pm/tn-f5/gt.bin`, and the oracle variant `eq/otrace-eq.bin` (`place/tn-w2v`).
+
+## 78. Code placement for the playthrough: the bank and the cold area picked again, hot leaves in line (2026-12-08)
+
+The user's ruling: "optimise code placement based on current stimulus".  `min/cold.txt` (what lives in main memory at 1 MHz rather than
+in the game bank) was picked from the 8k regression recording, which never goes underground; in the playthrough's slow scenes cold
+code pays about 50% (`build/min/stage/logic/REPORT.md`, ranked fix 2).  This section profiles the playthrough (the p4 keys, fpl's
+frozen 12,861 loops) on section 76's build, picks the bank against the cold area again to minimise cycles over the whole playthrough
+(every loop counted as it falls, the slow stretches included), and takes the other placement items the profile shows.  Logic
+identical: the build with section 77's term kept (`SUBSQ=1`) is section 76's game, trace for trace.  Work area
+`build/min/stage/place/`.
+
+### 78.1 The profile and the price of a place
+
+- p4 on section 76's build: 3.725 fields a loop; game logic 33,582 cycles a loop.  The cold area's movable code costs 670 cycles a loop
+  of 1 MHz penalty (1.4%); the rest of main memory's time is the interrupt's stub and low (fixed there).
+- The price of an instruction's place, from the profile itself: in the cold area every cycle is a 1 MHz cycle (2 x base: `LDA zp` 6.01,
+  `CLC` 4.01); in the bank only data in main memory is (`LDA zp` 4.39, `STA zp` 4.11, `LDA abs` of bank data 4.0).  The delta an
+  execution, by opcode, where both places have more than 2,000 executions (`STA zp` 1.90, `LDA zp` 1.62, implied 2.00, `LDA abx` 3.84,
+  `JSR` 1.91, `RTS` 1.48, ...), else the instruction's program-stream bus cycles; a branch half its cold time.
+- **Groups** as `min/pickcold.py` makes them (blocks joined by a branch, a fall-through, or a conditional spanning them).  Movable: code
+  only, all blocks hot or cold, no key function, nothing in `min/hot.txt`.  141 groups, 12,886 bytes (6,471 in the bank).
+- **The source's own `lowhot` tags** (102 blocks, from the BBC staging build's room): `min/cold.txt` cannot bring them into the bank.
+  New: **`min/banked.txt`** (read by `min/streams.py` as `BANKED`, beside `OVERFLOW`): blocks the source tags `lowhot` that go to the
+  bank.  (Found the hard way: `switch_effects` and `get_object_velocities` are in both the tags and `min/cold.txt`; taking them off the
+  list did nothing, and the first pick's sums were 65 bytes out.)
+
+### 78.2 What moved (the knapsack: `min/grind/repick.py`)
+
+`min/grind/repick.py TREE PROFS [OUT]` (new; `op6502.py` beside it): the groups' costs in each place from one or more pcprof dumps
+(weighted), a 0/1 knapsack over exact byte sums with the bank's room as the upper bound and the cold area's as the lower; `SRCLOW=1`
+lets source-tagged blocks move; writes the new `cold.txt` and `banked.txt`.  The bank's room was the limit (15 bytes free, the cold area
+9): the gain is in the exchange.  Chosen on p4 (cycles a loop of 1 MHz penalty saved; in brackets the 8k profile's):
+
+| into the bank | bytes | p4 (8k) |  | into the cold area | bytes | p4 (8k) |
+|---|---|---|---|---|---|---|
+| `switch_effects` (source-tagged) | 54 | 43.9 (0) | | `handle_turret` (+ robots, 5 blocks) | 64 | 16.8 (14.6) |
+| `get_sprite_from_velocity` | 30 | 37.0 (3.0) | | `something_motion_related` | 56 | 16.8 (8.1) |
+| `get_angle_between_objects` (source-tagged) | 44 | 18.2 (3.2) | | `speed_up` (11 blocks) | 57 | 15.5 (14.3) |
+| `get_object_centre` | 29 | 17.9 (3.5) | | `find_a_target_and_fire_at_it` | 34 | 9.4 (6.3) |
+| `process_collision_velocities` | 47 | 13.5 (3.3) | | `process_screen_background_flash` | 35 | 7.0 (7.0) |
+| `move_towards_target` (+ `_with_probability_x`, source-tagged) | 30 | 10.4 (0) | | `handle_cannon` | 19 | 3.4 (4.6) |
+| `give_minimum_energy` | 18 | 10.1 (1.5) | | `store_object_x_y_in_stack` | 11 | 3.1 (4.1) |
+| `compare_this_object_x_y_tx_ty` | 11 | 6.9 (0) | | | | |
+| `add_particle_to_stack` | 5 | 4.8 (6.0) | | | | |
+| **total** | 268 | **163 (20)** | | **total** | 276 | **72 (59)** |
+
+Net estimate -91 cycles a loop on p4, +39 on the 8k profile (the turrets and `speed_up` are surface code).  A weighting of the 8k profile
+(0.25 to 1.0) changes the choice by a few cycles either way; p4 alone was kept.  The rest of the warm cold code (`handlers_start` 133 bytes
+42 cycles, `set_targetting_flags` 301 / 59, `handle_plasma_ball` 307 / 54, `handle_imp` 293 / 36, `npc_fast_absorb` 170 / 35,
+`handle_nest_dweller` 199 / 29, `handle_teleport_beam` 167 / 26: about 0.12-0.3 cycles a byte) would need room the bank does not have:
+its coolest movable code is already at 0.18-0.3 a byte.
+
+### 78.3 Hot leaves in line (REPORT.md fix 4)
+
+The JSR sites by executions a loop and the callee's size (`place/tools/sites.py`: straight-line callees to one RTS, no stack tricks; a
+JSR/RTS pair is 19.2 cycles in the bank, the stack being main memory).  In line, the original kept for the oracle (`IF MIN`):
+
+| site | callee | a loop | cycles a loop | bytes |
+|---|---|---|---|---|
+| `calculate_angle_from_velocities` (its only caller) | `get_opposite_velocities` (removed from the MIN build) | 3.44 | -66 | -4 |
+| `p_plot_player` | `plot_background_strip_from_cache` (MIN body: `LDX #&FF` / `STX strip_length`) | 1.02 | -20 | +1 |
+| `p_plot_player` | `scroll_screen` (MIN body: the guard and `DEC can_we_scroll_screen`) | 1.02 | -20 | +5 |
+| `dws_ret` | `make_positive` | 1.02 | -20 | +4 |
+| `L3915` | `make_positive` | 0.80 | -15 | +4 |
+| `mn_j` | `move_object_in_one_direction_with_given_velocity` | 1.42 | -27 | +12 |
+
+About -168 cycles a loop for +22 bytes.  Considered and left: `pq_tick` (`elkrun.mjs` counts ticks at its address and the drivers call
+it), `make_positive` at `L355B` (twice, 10 cycles each: the 8 bytes went to the measuring build's room, below), `calculate_object_maxes`
+at `mn_j` (27 cycles for 37 bytes), `handle_background_object` (`TSX`: its handlers unwind to the saved stack pointer), `process_objects`
+(already tail-chained).
+
+### 78.4 Page crossings and zero page
+
+- **Taken branches that cross a page** (game bank, p4; estimated as a branch's executions less its next instruction's): 172 cycles a loop
+  on section 76's layout, 102 of them the support search's loop (`consider_next_support` .. `L2A8C`, `&ACFA`-`&AD1x`: its backward
+  branches straddled &AD00).  On this layout the loop sits in one page: **80 cycles a loop** left (the sound tick's `st_nx`, `st_lp`;
+  `p_acy_xi`, `hco_typed_jsr`, each under 11).  The layout decides this: any later change that moves the support loop should be checked
+  (`place/tools/cross.py TREE PCPROF`).
+- **Indexed reads that cross**: 181 cycles a loop, 150 of them the same loop's object-stack reads: it counts Y from &F0 to &FF (so that
+  `INY` / `BEQ` ends it), and table - &F0 + Y crosses a page for any table not at &xxF0.  Counting Y from 0 costs a `CPY` a turn (2
+  cycles, more than the 1 it saves on the first read; the found path's `TYA` / `ADC #$10` and the exit's Y would change too): left.
+- **Zero page**: in the bank a zero-page access costs 4.1-4.4 cycles, an absolute access to the bank's own data 4.0 (a read-modify-write
+  8.0 against 6.0), but moving a game variable out of zero page changes the traced state and costs a byte an instruction: not done.
+
+### 78.5 Room
+
+Bank: section 76 15 bytes free (to `TH_SPDRAW`), section 77 frees 12, the inlines take 22, the exchange 8: **13 free**; the measuring
+build (`SUBSQ=1`, the original's 12 bytes) **1 free**.  Cold area 9 -> **1 free**.  (The first pick, before the measuring build was made,
+filled the bank; the `L355B` inlines were given up for its room.)
+
+### 78.6 Measured (the `SUBSQ=1` build: section 76's game; the build itself adds section 77)
+
+| measure | section 76 | **section 78 (`SUBSQ=1`)** |
+|---|---|---|
+| the playthrough (p4, 12,861 loops) | 3.725 | **3.694 (-0.83%)**; the same game at every loop |
+| ... loops above 5 fields (1,675) | 7.567 | 7.356 (-2.8%) |
+| ... 4802-5371 / 10468-10577 / 8843-9213 / 4100-4204 | 6.260 / 7.514 / 6.846 / 5.577 | 6.186 / 7.450 / 6.757 / 5.529 |
+| game logic (p4, cycles a loop) | 33,582 | 33,224 (-358) |
+| 8k profile (real time) | 3.021 | 3.009 (-0.4%) |
+| timing-neutral `free_cycles` (whole recording, `VWM=0` / `VWM=1`; the same game) | 3,193,097,533 / 3,197,024,317 | 3,174,866,301 / 3,178,502,813 (-0.57% / -0.58%) |
+
+With section 77 (the build as installed), p4 like for like (77.3's 63 windows): section 76 3.728, section 78 alone 3.697 (-0.85%),
+**both 3.651 (-2.08%)**.  The bed (`plcw2` against section 76's `camc`, 12 runs, 50,000 fields a main seed): no late frames, background
+errors or lit borders in any run; wrong frames, S, SL, ST and throughput as section 76's within 1% (the bed drives the game bank's
+`gfx_sync` and `plot_object` only).
+
+### 78.7 The gate (sections 77 and 78 together: `place/tree-w2`; logs `place/gate-w2/`, `full-w2/`, `p2-w2/`, `proof-w2-*/`,
+`etlogs/`, `uf-w2-sd/`, `tn-w2k/`, `tn-w2v/`, `ref/`; bed `plcw2`)
+
+- Timing-neutral: the build's own (section 77's divergence, 77.2) is the new reference, `place/ref/`; the `SUBSQ=1` build (`tn-w2k`)
+  **identical to section 76's reference** `cam/ref/tn.trace` and `gt.bin` at all 115,570 loops; the `VWM=1` build (`tn-w2v`) identical to
+  `clip/tn-c12`, `game_time` to `pm/tn-f5`, and `eq/otrace-eq.bin`.
+- The whole recording in real time (`full-w2`, another game from loop 128): 16,417 pictures **0 wrong**, 0 gap bytes, 0 stores into low's
+  or the cold area's code; span lengths section 76's set exactly (6,815-6,823; 1,171; 1,273; 1,235; 316/444); every locked field 158/8
+  but the same four start and jump fields as section 76's run; interrupts-off span at most 9,820 (section 76: 9,820).
+- `gate.sh w2`: `pslot_t` 1,040 slots 0 not of their length; `pcal` every particle way 500; `pstep_t`, `pmake_t`, `kbtest`, `kftest`,
+  `ebtest`, `lwtest`, `tcheck` 0 wrong; `pf/sim.py` x4; `sqcheck` 0 wrong, `memcheck`; `pftb` 8 runs 0 ring errors, 0 wrong, every field
+  158/8; the oracle's images as `min/grind/oracle.md5`; strict PASS (run alone: the gate's own step fails on `PFSYM` as before).
+- The edge test, seeds 301-360 (section 76's tail fix in), each 6,000 fields with particles: **0 border-lit fields, 0 display-mismatched fields, G and g 0 in all 60** (`place/etsweep.sh`, logs `etlogs/`; each run loaded this tree's own images: its `ROOT` checked).
+- `p2b.sh w2`: `min/grind/gate.sh` (the tree's, 77.1) **GATE PASS** 3.27, step 4 (`VWM=1`) 3,000 loops identical, step 4b 55 pictures 0
+  wrong, `pfid` PASS on the `SUBSQ=1` build (thrust 166 followed, wind 56; wind steps 0.92); forced water, flash, earthquake (`fxt` A,
+  B, C) 0 wrong; uiflow PASS on both machines; ElkSD128 latch emulator uiflow PASS (`ufsd.py`); firstloop EQUAL; the title's wait 400;
+  worldtb 19,700 of 19,700 standard, 0 wrong.
+- Save and restore at 3,000, 20,000, 60,000 and 100,000 to the recording's end: **PROOF PASS** at all four (restore = save-and-continue,
+  trace and `game_time`).  Against the run never saved: 100,000 identical but the map lookup's scratch; 3,000, 20,000, 60,000 part
+  (window lag after the restart, plan 67.7).
+
+### 78.8 Installed
+
+Installed 2026-12-08 by `build/min/stage/place/install.sh` (`INSTALL.lock`; section 76's images checked against `cam/installed.md5`;
+the sources replaced checked against section 76's; before-copies in `place/install-before/`; the installed sources rebuilt afresh to the
+same images byte for byte).  Sources: `min/exile.6502`, `min/streams.py`, `min/build.sh`, `min/cold.txt`, `min/grind/gate.sh`; new
+`min/banked.txt`, `min/grind/repick.py`, `min/grind/op6502.py`.  Images: `GAME.rom` `976ec87b8a40bf315a7990c5dd933c3e`, `LOWIMG`
+`ad0354a4b3b014c6c54d9f09a6be1420`, `LOADER.bin` `fdeabeae285a5e1c9af0c3e0617375a3`, `AUXUI.bin` `2e145c8f22818c7c23231d14197be62a`,
+`exile-min.ssd` `73d0ba2b1c6e263be239815469517b7a`; the sprite and playfield banks, AUX and SUPER as section 76's.  `min/grind/gate.sh` on
+the installed port (`place/ggate-inst.out`): oracle binaries unchanged, the oracle trace right, step 4 identical, step 4b 0 wrong pictures, `pfid` PASS: **GATE PASS** (3.27 fields a loop).  `docs/engine-api.md` updated (`place/docpatch77.py`).
+
+### 78.9 Next
+
+- The support search's loop: its object-stack reads cross a page by construction (Y from &F0), about 150 cycles a loop on p4; a rewrite
+  with Y from 0 and the found path's `TYA` / `ADC #$10` changed would need the exit's Y kept (a grind item, not placement).
+- More of the warm cold code (`handlers_start`, `set_targetting_flags`, `handle_plasma_ball`, `handle_imp`: 0.12-0.3 cycles a byte) needs
+  bank room: grind bytes first.  The measuring build's 12 bytes (`SUBSQ=1`) are the bank's only slack.
+- After any change that moves code in the bank, run `place/tools/cross.py` on a p4 profile: the support loop straddling a page again
+  costs about 100 cycles a loop.
