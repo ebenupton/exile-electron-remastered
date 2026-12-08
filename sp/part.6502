@@ -133,6 +133,9 @@ ENDMACRO
 KJ_SCR = &3000
 KJ_IMG = sp_data
 KJ_N = 4
+KMV_N = 45                      \ (fpl, plan section 73) a particles' unit in a stepped long slot's burn: 12 x KMV_N cycles of it
+KMV_F = 8                       \ ... the first unit's pad (sets the parity of its main-memory read)
+KMV_P = 9                       \ ... each unit's pad
 MACRO KJLOOP
     JMP P% + 3
 ENDMACRO
@@ -361,30 +364,112 @@ ENDMACRO
     ORA kb_p
     STA KB_SO
     KBOXJ KP_S7K
-\ #BLOCK out
-.kb_out
-.st_rm                          \ the particle Y has gone (its pixel is off): the last takes its place, its keys with it
-    LDX kp_n
-    LDA kx,X
-    STA kx,Y
-    LDA ky,X
-    STA ky,Y
-    LDA x8,Y
-    TAY
-    LDA x8,X
+\ #BLOCK make
+.kb_make
+.kp_make
+    LDA kp_n                    \ its place: the next, or (the table full) another's at random
+    CMP #&1F
+    BEQ km_full
+    CLC
+    ADC #1
+    STA kp_n
+    ASL A
+    ASL A
+    ASL A
+    JMP km_slot
+.km_full
+    LDA cr_rng+1
+    AND #&F8
+    KD 10
+.km_slot
     TAX
-    FOR k, 0, 7
-        LDA kp_s+k,X
-        STA kp_s+k,Y
-    NEXT
-    FOR k, 0, 2
-        LDA kp_c+k,X
-        STA kp_c+k,Y
-    NEXT
-    LDA #0                      \ (the place left has no pixel)
+    LDA kp_c+0,X                \ what was there has its pixel off (nothing: the kept bits are 0)
+    STA km_e+1
+    STA km_w+1
+    LDA kp_c+1,X
+    STA km_e+2
+    STA km_w+2
+    LDA kp_c+2,X
+.km_e
+    EOR &FFFF
+.km_w
+    STA &FFFF
+    LDY cr_ty
+    LDA cr_rng+1                \ colour (and the kind's other bits)
+    AND kp_tab+5,Y
+    EOR kp_tab+4,Y
+    STA kp_s+7,X
+    KRND                        \ life (pt: one more than the original's: the first step does the original's move at the making, and its
+    AND kp_tab+0,Y              \ pixel is the original's first)
+    SEC
+    ADC kp_tab+1,Y
+    STA kp_s+6,X
+    KRND                        \ velocity across: the angle's, and the kind's randomness either way
+    LSR A
+    AND kp_tab+9,Y
+    STA cr_w
+    LDA #0
+    SBC #0
+    EOR #&FF
+    EOR cr_w
+    ADC cr_vx
+    KSAT
+    STA kp_s+0,X
+    LDA cr_rng+1                \ place across
+    AND kp_tab+7,Y
+    CLC
+    ADC cr_p+0
+    STA kp_s+2,X
+    LDA cr_p+2
+    ADC #0
+    STA kp_s+4,X
+    KRND                        \ ... and down
+    LSR A
+    AND kp_tab+10,Y
+    STA cr_w
+    LDA #0
+    SBC #0
+    EOR #&FF
+    EOR cr_w
+    ADC cr_vy
+    KSAT
+    STA kp_s+1,X
+    LDA cr_rng+1
+    AND kp_tab+8,Y
+    CLC
+    ADC cr_p+1
+    STA kp_s+3,X
+    LDA cr_p+3
+    ADC #0
+    STA kp_s+5,X
+    LDA kp_tab+6,Y              \ the object's velocity added for the kinds whose flags' bit 0 is set (the original's: &01; it was by bit 7)
+    LSR A                       \ (pt: no step on here: the first step makes the original's move at the making; less gravity's once
+    LDA #0                      \ (type bit 4), which that step adds, so that its velocity after it is the original's)
+    SBC #0
+    EOR #&FF
+    STA cr_w
+    LDA kp_tab+4,Y
+    AND #&10
+    EOR #&10
+    CMP #1                      \ (C = 1: no gravity)
+    LDA cr_ovy
+    AND cr_w
+    SBC #0
+    CLC
+    ADC kp_s+1,X
+    KSAT
+    STA kp_s+1,X
+    LDA cr_ovx
+    AND cr_w
+    CLC
+    ADC kp_s+0,X
+    KSAT
+    STA kp_s+0,X
+    LDA #0                      \ no pixel yet
     STA kp_c+2,X
-    DEC kp_n
-    RTS
+    DEC cr_n
+    JMP kt_make
+
 \ #BLOCK job
 .kb_job
 \ ---- (fj, plan section 72) a line-loop job: one byte column of one cell row of a hot image, the queue's head (jq_*: the tail's qg_u, qg_d
@@ -489,105 +574,30 @@ ENDIF
     KBOX KJ_P
 .kj_pt
     FOR m, 0, 7 : EQUB KJ_N * (7 - m) + 1 : NEXT
-\ #BLOCK open1
-.kb_open1
-\ ---- the making of particles: as the original makes them, but in fixed time and with their own random numbers
-\   kp_open1, kp_open2  a request: the angle (the caller's, or the reverse of the object's motion), the speeds
-\            along it, where (the object's size added, by the kind);
-\   kp_make  one particle of it: a place in the table (when it is full, a particle at random is displaced, its
-\            pixel taken off), colour, life, velocity and place with the kind's randomness, moved a step on, the
-\            object's velocity added for the kinds that take it.  Its first step puts its pixel on.
-.kp_open1
-    LDX PQ_TAIL
-    LDA PQ_Q+0,X
-    STA cr_ty
+\ #BLOCK out
+.kb_out
+.st_rm                          \ the particle Y has gone (its pixel is off): the last takes its place, its keys with it
+    LDX kp_n
+    LDA kx,X
+    STA kx,Y
+    LDA ky,X
+    STA ky,Y
+    LDA x8,Y
     TAY
-    LDA PQ_Q+2,X
-    STA cr_p+0
-    LDA PQ_Q+3,X
-    STA cr_p+1
-    LDA PQ_Q+4,X
-    STA cr_p+2
-    LDA PQ_Q+5,X
-    STA cr_p+3
-    LDA PQ_Q+7,X                \ the motion: the object's acceleration (flag bit 6) or its velocity
-    STA cr_mx
-    LDA PQ_Q+8,X
-    STA cr_my
-    LDA PQ_Q+9,X
-    STA cr_ovx
-    LDA PQ_Q+10,X
-    STA cr_ovy
-    LDA PQ_Q+15,X               \ the kind's flags as the game had them (pt: the request's: the enhanced game rewrites the jetpack's,
-    STA cr_fl                   \ &ED or &EB, by the player's sprite)
-    ASL A                       \ (bit 7: the angle is the motion's; cr_m all ones then)
-    LDA #0
-    SBC #0
-    EOR #&FF
-    STA cr_m
-    BIT cr_fl
-    BVS ko_acc
-    LDA cr_ovx
-    STA cr_mx
-    LDA cr_ovy
-    STA cr_my
-    JMP ko_mot
-.ko_acc
-    KD 18
-.ko_mot                         \ (pt: the object's velocity is masked by kp_make, by the flags' bit 0, as the original adds it)
-    LDA #0
-    STA cr_s
-    STA cr_an
-    LDA cr_my                   \ calculate_angle: the smaller of the two sizes over the larger, five bits
-    KABS
-    ROL cr_s
-    STA cr_d
-    LDA cr_mx
-    KABS
-    ROL cr_s
-    CMP cr_d
-    BCC ko_ns
-    TAY
-    LDA cr_d
-    STY cr_d
-    JMP ko_sj
-.ko_ns
-    NOP
-    NOP
-    NOP
-    NOP
-    NOP
-    NOP
-.ko_sj
-    ROL cr_s
-    FOR b, 1, 5
-        ASL A
-        CMP cr_d
-        BCC P% + 8
-        SBC cr_d
-        JMP P% + 6
-        NOP
-        NOP
-        NOP
-        ROL cr_an
+    LDA x8,X
+    TAX
+    FOR k, 0, 7
+        LDA kp_s+k,X
+        STA kp_s+k,Y
     NEXT
-    LDY cr_s
-    LDA cr_an
-    EOR kc_amod,Y
-    EOR #&80                    \ (the reverse of the motion)
-    EOR PQ_Q+6,X                \ ... or the caller's angle
-    AND cr_m
-    EOR PQ_Q+6,X
-    STA cr_t
-    LDY cr_ty                   \ a speed of the kind's
-    KRND
-    AND kp_tab+2,Y
-    CLC
-    ADC kp_tab+3,Y
-    STA cr_vx
-    LDA #1
-    STA cr_ph
-    JMP kt_o1
+    FOR k, 0, 2
+        LDA kp_c+k,X
+        STA kp_c+k,Y
+    NEXT
+    LDA #0                      \ (the place left has no pixel)
+    STA kp_c+2,X
+    DEC kp_n
+    RTS
 \ #BLOCK unit
 .kb_unit
 \ ---- a unit: what is due: a particle of the pass in hand; else a particle of the request that is open; else a
@@ -799,112 +809,105 @@ ENDIF
 .st_yout
     JSR st_rm
     JMP kt_yout
-\ #BLOCK make
-.kb_make
-.kp_make
-    LDA kp_n                    \ its place: the next, or (the table full) another's at random
-    CMP #&1F
-    BEQ km_full
-    CLC
-    ADC #1
-    STA kp_n
-    ASL A
-    ASL A
-    ASL A
-    JMP km_slot
-.km_full
-    LDA cr_rng+1
-    AND #&F8
-    KD 10
-.km_slot
-    TAX
-    LDA kp_c+0,X                \ what was there has its pixel off (nothing: the kept bits are 0)
-    STA km_e+1
-    STA km_w+1
-    LDA kp_c+1,X
-    STA km_e+2
-    STA km_w+2
-    LDA kp_c+2,X
-.km_e
-    EOR &FFFF
-.km_w
-    STA &FFFF
-    LDY cr_ty
-    LDA cr_rng+1                \ colour (and the kind's other bits)
-    AND kp_tab+5,Y
-    EOR kp_tab+4,Y
-    STA kp_s+7,X
-    KRND                        \ life (pt: one more than the original's: the first step does the original's move at the making, and its
-    AND kp_tab+0,Y              \ pixel is the original's first)
-    SEC
-    ADC kp_tab+1,Y
-    STA kp_s+6,X
-    KRND                        \ velocity across: the angle's, and the kind's randomness either way
-    LSR A
-    AND kp_tab+9,Y
-    STA cr_w
+\ #BLOCK open1
+.kb_open1
+\ ---- the making of particles: as the original makes them, but in fixed time and with their own random numbers
+\   kp_open1, kp_open2  a request: the angle (the caller's, or the reverse of the object's motion), the speeds
+\            along it, where (the object's size added, by the kind);
+\   kp_make  one particle of it: a place in the table (when it is full, a particle at random is displaced, its
+\            pixel taken off), colour, life, velocity and place with the kind's randomness, moved a step on, the
+\            object's velocity added for the kinds that take it.  Its first step puts its pixel on.
+.kp_open1
+    LDX PQ_TAIL
+    LDA PQ_Q+0,X
+    STA cr_ty
+    TAY
+    LDA PQ_Q+2,X
+    STA cr_p+0
+    LDA PQ_Q+3,X
+    STA cr_p+1
+    LDA PQ_Q+4,X
+    STA cr_p+2
+    LDA PQ_Q+5,X
+    STA cr_p+3
+    LDA PQ_Q+7,X                \ the motion: the object's acceleration (flag bit 6) or its velocity
+    STA cr_mx
+    LDA PQ_Q+8,X
+    STA cr_my
+    LDA PQ_Q+9,X
+    STA cr_ovx
+    LDA PQ_Q+10,X
+    STA cr_ovy
+    LDA PQ_Q+15,X               \ the kind's flags as the game had them (pt: the request's: the enhanced game rewrites the jetpack's,
+    STA cr_fl                   \ &ED or &EB, by the player's sprite)
+    ASL A                       \ (bit 7: the angle is the motion's; cr_m all ones then)
     LDA #0
     SBC #0
     EOR #&FF
-    EOR cr_w
-    ADC cr_vx
-    KSAT
-    STA kp_s+0,X
-    LDA cr_rng+1                \ place across
-    AND kp_tab+7,Y
-    CLC
-    ADC cr_p+0
-    STA kp_s+2,X
-    LDA cr_p+2
-    ADC #0
-    STA kp_s+4,X
-    KRND                        \ ... and down
-    LSR A
-    AND kp_tab+10,Y
-    STA cr_w
-    LDA #0
-    SBC #0
-    EOR #&FF
-    EOR cr_w
-    ADC cr_vy
-    KSAT
-    STA kp_s+1,X
-    LDA cr_rng+1
-    AND kp_tab+8,Y
-    CLC
-    ADC cr_p+1
-    STA kp_s+3,X
-    LDA cr_p+3
-    ADC #0
-    STA kp_s+5,X
-    LDA kp_tab+6,Y              \ the object's velocity added for the kinds whose flags' bit 0 is set (the original's: &01; it was by bit 7)
-    LSR A                       \ (pt: no step on here: the first step makes the original's move at the making; less gravity's once
-    LDA #0                      \ (type bit 4), which that step adds, so that its velocity after it is the original's)
-    SBC #0
-    EOR #&FF
-    STA cr_w
-    LDA kp_tab+4,Y
-    AND #&10
-    EOR #&10
-    CMP #1                      \ (C = 1: no gravity)
-    LDA cr_ovy
-    AND cr_w
-    SBC #0
-    CLC
-    ADC kp_s+1,X
-    KSAT
-    STA kp_s+1,X
+    STA cr_m
+    BIT cr_fl
+    BVS ko_acc
     LDA cr_ovx
-    AND cr_w
+    STA cr_mx
+    LDA cr_ovy
+    STA cr_my
+    JMP ko_mot
+.ko_acc
+    KD 18
+.ko_mot                         \ (pt: the object's velocity is masked by kp_make, by the flags' bit 0, as the original adds it)
+    LDA #0
+    STA cr_s
+    STA cr_an
+    LDA cr_my                   \ calculate_angle: the smaller of the two sizes over the larger, five bits
+    KABS
+    ROL cr_s
+    STA cr_d
+    LDA cr_mx
+    KABS
+    ROL cr_s
+    CMP cr_d
+    BCC ko_ns
+    TAY
+    LDA cr_d
+    STY cr_d
+    JMP ko_sj
+.ko_ns
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+.ko_sj
+    ROL cr_s
+    FOR b, 1, 5
+        ASL A
+        CMP cr_d
+        BCC P% + 8
+        SBC cr_d
+        JMP P% + 6
+        NOP
+        NOP
+        NOP
+        ROL cr_an
+    NEXT
+    LDY cr_s
+    LDA cr_an
+    EOR kc_amod,Y
+    EOR #&80                    \ (the reverse of the motion)
+    EOR PQ_Q+6,X                \ ... or the caller's angle
+    AND cr_m
+    EOR PQ_Q+6,X
+    STA cr_t
+    LDY cr_ty                   \ a speed of the kind's
+    KRND
+    AND kp_tab+2,Y
     CLC
-    ADC kp_s+0,X
-    KSAT
-    STA kp_s+0,X
-    LDA #0                      \ no pixel yet
-    STA kp_c+2,X
-    DEC cr_n
-    JMP kt_make
-
+    ADC kp_tab+3,Y
+    STA cr_vx
+    LDA #1
+    STA cr_ph
+    JMP kt_o1
 \ #BLOCK slot
 .kb_slot
 \ The playfield's fixed-time slots (section 32: each has its own gate in the inter-bank area, pf/ipc.6502, which pages this bank
@@ -913,14 +916,34 @@ ENDIF
 \ again (KP_LQ cycles of it there); ss_mv when it has stepped, X = the units of 12 cycles it has left (more, the more blank
 \ cells it met).  Each is exactly as long as the engine's frame wants, from the engine's JSR to its return (elkx espan:
 \ min/h/pslot_t.mjs, min/h/pcal.mjs; min/h/elkrun.mjs with ESPAN)
-.ss_mv
-    INX
-.sm_1
-    DEX
-    BEQ sm_2
-    NOP
+.ss_mv                          \ (fpl, plan section 73) while the step left more than KMV_N units of 12 cycles, a particles' unit in them
+    CPX #KMV_N + 1              \ (kp_unit: no job here, the jobs' room is the tail's count), then the burn as before.  The way with no unit
+    BCS sm_u0                   \ is as long as it was: the compare and its untaken branch (4 cycles) are the old INX and KP_MV's pad; the burn
+.sm_1                           \ counts X + 1 turns by DEX / BMI (X is under KMV_N + 1 there).  A unit's way: a main-memory read (BIT TH_HOME)
+    DEX                         \ first sets the 1 MHz clock's phase, so each unit is entered at the slots' phase and is as long as there; the
+    BMI sm_2                    \ first way's pad KMV_F puts that read at the parity the old burn's end had, KMV_P makes each way of a unit
+    NOP                         \ 12 x KMV_N cycles (measured: build/min/stage/fpl/scal, elkx espan by entry and X)
     JMP P% + 3
     JMP sm_1
+.sm_u0                          \ (the first unit takes one 12-cycle unit more: its way's own cycles are more than a repeat's)
+    DEX
+    KDS KMV_F
+.sm_u
+    TXA
+    SBC #KMV_N                  \ (C = 1)
+    STA sl_n
+    BIT TH_HOME
+    JSR kp_unit
+    LDX sl_n
+    KDS KMV_P
+    CPX #KMV_N + 1
+    BCS sm_u
+.sm_3
+    DEX
+    BMI sm_2
+    NOP
+    JMP P% + 3
+    JMP sm_3
 .ss_lq
     KD KP_LQ
 .ss_lf                          \ (pt: the burn is KP_LN particle units: with every particle given its life, the five or six units of
@@ -937,7 +960,7 @@ ENDIF
 \ ---- the pads (sp/costs.6502), last: what comes before them is where it is whatever they are
     KBOXJ KP_LP
 .sm_2
-    KBOXJ KP_MV
+    JMP ipc_back                \ (fpl, plan section 73: KP_MV's pad is in the compare's time)
 .kt_none
     KBOX KP_NONE
 .kt_new

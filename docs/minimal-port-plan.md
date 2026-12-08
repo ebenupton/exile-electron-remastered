@@ -8259,3 +8259,139 @@ Images: `SP.bin` `9833323fb554bdcf5cda6b3507e1de0f`, `LOWIMG` `8156cecf5924d5aa1
 - Priced and dropped tonight: a long-slot burner with exact accounting (about 13-14 columns where 11 units take 11: not worth its
   bytes); one entry an image with the cell-row step in the unit (~+200 bytes for ~0.5%); one pass for an op's old and new image (the same
   place only 124 times in ~4,000 player ops); the sheet in AUX (no room in AUX in play: `AUX_OS`, the position, `SVA`).
+
+## 73. The sound tick's last 1 MHz code into the game bank; particles' units in a stepped long slot's burn (2026-12-08)
+
+The user, away overnight: "be very autonomous and creative in your frame rate investigations; remember, any idle time in the
+tail/foreground section between the bottom of the window and vsync is a sign you're doing something very badly wrong".  Frame rate
+(fields a loop on the playthrough's keys) first.  Work area `build/min/stage/fpl/` (`RESUME.md`; `tree-t` the build installed, `tree-tv` its
+`VWM=1` build; `tree-s` the sound change alone; `tree-x` the credit experiment, dropped).
+
+### 73.1 Where the tail's time still goes, and what the idle units could take
+
+The p4 profile of section 72's install (`prof-U`, 12,861 loops, 3.784 fields a loop), cycles a loop:
+
+| | cycles a loop |
+|---|---|
+| foreground: game logic | 33,464 |
+| tail: sprite ops | 6,202 |
+| foreground: `sp_po` | 2,262 |
+| **tail: the sound tick** | **1,988** |
+| tail: `pf_tail`, `sp_field` | 956, 667 |
+| interrupt idle: empty units (long slot / slots 6-8) | 10,148 / 7,495 |
+| interrupt: the long slot's step / its burn after a step | 4,732 / 710 |
+
+The sound tick, by code (`fpl/tools` address sums over the profile): the scan in the game bank 673 and `snd_proc` 371 (2 MHz), but
+`st_div` and `snd_out` in page 1 **623** and the way in and out (`snd_rx` in page 4, `snd_run` in page 2) about 310: almost half of the
+tick was 1 MHz main-memory code, run every field.
+
+What could use the idle units, priced again:
+- **The tick itself in the idle long slot** (constant time, ~1,650 cycles; about 7 empty units in an idle long slot on average).  The
+  ordering problem (the divider written once a field, by `snd_w1`, whether the tick ran in the slot or the tail) has a clean answer: the
+  tick's result is published at the start of the next frame's long slot (before its units, interrupt time), whichever ran it, and the
+  tail runs it (variable time, as now) only when the frame's units did not; then exactly one tick lies between two publications, and
+  the units take only units that would otherwise be empty (the test "nothing due" is `ku_idle`'s, balanced), so particles and jobs lose
+  nothing.  Worth about 1,100 cycles a loop (~2.4%: the stepped long slots, about a quarter of the fields, leave it to the tail).  **Not
+  built: it needs about 300 bytes where the game bank's sound tables can be read** (the game bank had 38 free, the cold area 66, main
+  memory none); see 73.6.
+- The queued rows' credit (72.10's first item): built and measured, 73.3.
+- More of the line loops, the sheet's in particular: the sheet's 8-row column (~540 cycles) does not fit a 506-cycle unit; the room is
+  per frame and the player's op (18-24 columns) is bigger than any frame's room.  Not built.
+
+### 73.2 What was built (installed)
+
+- `min/sndg.6502`: `st_div` (the divider: the pseudo-random byte, the pitch's divider or the noise's two) and `snd_out` (the tick's
+  end: `snd_s1`, `snd_wx`, the owed ticks) moved from page 1 (main memory, 1 MHz) into the game bank after the scan (2 MHz); the scan's
+  last `DEX : BPL st_lp` falls into it (no `JMP`).  `snd_nr` stays in the cold area; `pm_nst` and `snd_w2` stay in page 1.
+- The room (98 bytes; 38 were free): two of the bank's coolest groups on the p4 profile into the cold area (`min/cold.txt`):
+  `handle_switch` (with `switch_not_pressed`, 40 bytes) and `compare_wall_collision_angle_with_3962` (21), about 15 cycles a loop at 1 MHz.
+  Bank 1 byte free, the cold area 5.  (`min/pickcold.py` is stale: its `gr_v` is gone; `gf_w` ends the hot stream now.)
+- `min/sndl.6502` `snd_rx`: `snd_run`'s work in line: the game bank paged with I set (with `cur_bank`), `INC snd_q`, `CLI`, `JSR
+  snd_tick_g` directly; `snd_run` itself is now only the stub's (a field that is only its frame).  Four 1 MHz instructions and a
+  `JSR`/`RTS` fewer a field.
+- **Particles' units in a stepped long slot's burn** (`sp/part.6502` `ss_mv`/`sm_u`).  The sound change alone (`tree-s`) failed the
+  grind gate's particle check: `min/h/pfid.mjs`'s wind scene stepped its particles 0.84 times a loop (gate 0.85; section 72's install
+  0.86): a faster loop has fewer fields, and a stepped field gave the particles only slots 6-8's five units.  (`JQ_P` 6, more of the
+  reserve, did not help: 0.83.)  Now, after a step, while X (the step's units of 12 cycles left) is above `KMV_N` (45), the burn runs a
+  particles' unit (`kp_unit`, 500 cycles; no job: the jobs' room is the tail's count) for each 45 of them (540 cycles), and burns the
+  rest as before.  The way with no unit is as long as it was: the compare and its untaken branch (4 cycles) are the old `INX` and
+  `KP_MV`'s pad, and the burn counts X + 1 turns by `DEX : BMI` (X is under 46 there).  A unit's way: `TXA : SBC #45 : STA sl_n :
+  BIT TH_HOME : JSR kp_unit : LDX sl_n`, a pad (`KMV_P` 9), the compare again.  The `BIT` of main memory comes first because the
+  1 MHz clock's phase after a step is not the slots': without it the unit took 509-510 cycles by the phase it met (its first
+  main-memory access, which differs by the unit's way, absorbed it).  After the `BIT` each unit is entered at the slots' phase
+  (`kp_unit`'s fetch at h AND 15 = 8, as in slots 6-8 and the idle long slot), so it is the slots' 500 cycles whatever its way; and
+  because the slot's own end is a 1 MHz access (`ipc_back`'s `STA &FE05`), the slot's end is the old one exactly when the `BIT`'s
+  read falls at the parity the old end had and the rest is a whole number of 2 MHz cycles: the first unit's way is entered by its
+  own path (`sm_u0`: `DEX`, so it takes 46 units, and `KMV_F` 8 cycles of pad), the others repeat `sm_u`.
+- **The calibration tool** (`build/min/stage/fpl/scal/`): a private elkx (`mk.sh`: `min/h/mkelkx.sh`'s source and three commands)
+  forces X at `ss_mv` inside the long slot (kept every third time, else random in 0..X) in a real-time run of the recording, and logs
+  each stepped slot's length (elkx espan, from the engine's JSR to its return) with its entry offset, X and the playfield's job, and
+  `kp_unit`'s 1 MHz phase in and out of the burn (`scal.sh`); `an.py` checks that, at each entry offset and job, the length less 12 X
+  is one value whatever X, and the installed build's (`tree-u`, the same run).  Section 72's design shows: the entry offset at `ss_mv`
+  has one parity always; the playfield leaves 40-226 units after a column step, 110-119 after most vertical ones (0-5 units of 45).
+  Results: before the fix, candidate less installed = 6 + 2 k cycles for k units; after: 0 for every one of 1,939 stepped slots with
+  0-5 units (4,000 loops, seed 7), and 811 more (1,500 loops).
+- The wind's particles: **0.96 steps a loop** (BBC 0.98; gate 0.85); the thrust's 1.00.  The timed code from `KP_TB` &B609; the hot
+  set 3,186 bytes (was 3,266; `fpl/fitj.sh`).
+- The playfield bank, AUX are byte for byte section 72's.
+
+### 73.3 Measured
+
+| measure | section 72 | queued-row credit (`tree-x`, dropped) | the sound change alone (`tree-s`, fails pfid) | **installed now (`tree-t`)** |
+|---|---|---|---|---|
+| the playthrough (p4 keys, 12,861 loops) | 3.784 | 3.795 (+0.3%) | 3.761 (-0.61%) | **3.762 (-0.60%)**; the same game at every loop |
+| ... `st_div`/`snd_out` at 2 MHz alone | | | 3.765 (-0.50%) | |
+| ... 4802-5371 / 8843-9213 / 4100-4204 / 10468-10577 | 6.497 / 7.076 / 5.702 / 7.761 | 6.506 / 7.081 / 5.731 / 7.771 | 6.464 / 7.030 / 5.654 / 7.688 | 6.459 / 7.038 / 5.663 / 7.697 |
+| `min/h/pfid.mjs`: the wind's particles, steps a loop (gate 0.85) | 0.86 | | 0.84 (FAIL) | 0.96 |
+| 8k profile (real time) | 3.028 | | 3.016 | 3.014 |
+| whole recording, real time (`VWM=1`, the same game) | 328,639 | | 326,974 | 327,050 (-0.48%) |
+| timing-neutral `free_cycles` (`VWM=0` / `VWM=1`) | 3,347,655,439 / 3,135,994,351 | | 3,343,323,805 / 3,131,824,253 | 3,344,621,629 / 3,132,665,341 |
+
+The burn's units cost a little of the sound change's gain: the hot set is 80 bytes smaller (3,186) for the burn code and its placing.
+
+The credit (`qg_c`: `xb` given back the queued row's columns x lines / 2 less one) lets a tail take more ops, which queue little more
+(the room is the limit) and draw the rest themselves; with 28 bytes less hot set it is slower.  Dropped.
+
+### 73.4 The gate (`tree-t`; logs `fpl/gate-t/`, `full-t/`, `full-tv/`, `tn-t/`, `tn-tv/`, `p2-t/`, `scal/`, bed `fplt`)
+
+- The stepped slot (`scal/an.py t4.x u2.x`): 1,939 stepped long slots with X forced, 0-5 units: every one exactly as long as section
+  72's at the same entry and X.  The whole recording (`full-t`): span 0's lengths are section 72's set exactly (6,821 idle; 6,815/6,821
+  after a column step, 6,817-6,823 after a vertical one), slots 6-8 1,171/1,273/1,235, the stub's 316/444; every locked field 158/8;
+  14,496 pictures 0 wrong, 0 gap bytes, 0 stores into low's or the cold area's code; interrupts-off span at most 11,152 (`full-tv` 11,176).
+- Timing-neutral (`tncmp.sh t`): `tn-t` identical to `win/ref` (trace and game_time, 115,570 loops); `tn-tv` identical to `clip/tn-c12`,
+  game_time to `pm/tn-f5`, and the oracle-equivalence trace.  The logic is unchanged.
+- `gate.sh t`: `pslot_t` 1,040 slots 0 wrong; `pcal` every way 500, slots 1,171/1,273/1,235/6,821; `pstep_t`, `pmake_t`, `kbtest`,
+  `kftest`, `ebtest`, `lwtest`, `tcheck` 0 wrong; the edge test (seeds 305-307) 0 border-lit, 0 display mismatched, G/g 0; `pf/sim.py` x4;
+  `sqcheck`, `memcheck`; `pftb` 8 runs 0 ring errors, 0 wrong, all 158/8; the oracle's images as `min/grind/oracle.md5`; strict PASS
+  (run alone).  `jcal` 0 wrong.
+- `p2b.sh t`: `min/grind/gate.sh` GATE PASS 3.16 with pfid PASS (thrust 1.00, wind 0.96); fxt A/B/C 0 wrong; uiflow PASS on both
+  machines, and on the ElkSD128 latch emulator (`ufsd.py`); firstloop EQUAL; the title's wait 400; worldtb 19,700 of 19,700 standard,
+  0 wrong.  Save/restore proofs at 3,000, 20,000, 60,000, 100,000 to the recording's end: PROOF PASS at all four (the restore is save-and-continue, trace and game_time).
+- The bed (`fplt` against section 72's `fplu`, 12 runs, 50,000 fields a main seed; `fpl/docs/bed-t.md`): no late frames, no
+  background errors, no lit borders in any run; throughput up in 8 of 9 (load16 1.358 -> 1.381, load8 1.204 -> 1.222), wrong
+  frames within 2% either way (vert +1.9%, osc +1.6%: the drawing-under-way class S).
+
+### 73.5 Installed
+
+Installed 2026-12-08 by `build/min/stage/fpl/install-s.sh` (`TREE=tree-t`: `INSTALL.lock`, section 72's images checked against
+`installed-j.md5`, before-copies in `fpl/install-before-s/` and `sp/SP-before-f73.bin`, the installed sources rebuilt afresh to the same
+images byte for byte).  Sources: `min/sndg.6502`, `min/snd.6502`, `min/sndl.6502`, `min/cold.txt`, `sp/part.6502`, `sp/sp.6502`,
+`sp/mksp.py`, `sp/SP.bin`.  Images: `SP.bin` `56d6ed2d9f7c15d5532995c18eca1ef1`, `GAME.rom` `0599f1f526b1f7c4ca913c3857d1cccf`, `LOWIMG` `45a20a85055370252ced44584ebe2b74`, `LOADER.bin` `0e6fcc3cfa537f79340139794d3db69a`, `exile-min.ssd` `225125e698fd2f9154cdf6723987a306`; the
+playfield bank, AUX, `SUPER.bin`, `AUXUI.bin`, `SPLOW*.bin` as section 72's.  `docs/engine-api.md` updated (`fpl/docpatch73.py`).
+
+### 73.6 Next
+
+- **The particles' reserve** (section 72's `xe_run`, `JQ_P`) is no longer needed with the burn's units: without it the playthrough
+  is 3.725 (-0.98% on this section) with the wind's particles at 0.90 (gate 0.85): section 74.
+- **The stepped long slot's burn is big**: after a step the playfield leaves 117 units of 12 cycles on average (1,410 cycles; 40-226
+  after a column step, mostly 110-119 after a vertical one); the burn's particle units take about two of the 540-cycle slices, and
+  about 300 cycles are still burnt.  The jobs never run there because the tail counts its room before it knows the step's size; a
+  floor (a column step leaves at least 40 units: no whole unit) gives nothing, so it would need the step's size made known earlier
+  (the playfield's `pf_tail` prepares the step: its blank cells could be counted there).
+- **The tick in the idle long slot's empty units** (73.1: ~2.4%), with publication at the frame's start.  Bytes are the obstacle: a
+  constant-time tick (scan, `process_sound` twice a channel, the divider) is about 300 bytes and must run where the game bank's
+  sound tables are paged.  The game bank has 6 bytes free and the cold area 5; a sprite-bank tick would need the sound state (about
+  52 bytes) in main memory and the table copied into the sprite bank (the hot set pays about 0.2% a hundred bytes).
+- `snd_w2` (page 1, from the stub after the tail: 150 cycles a loop of the foreground's time) as a fixed-length write in a slot's pad is
+  possible only if the noise's second divider may come earlier in the field.
+- From 72.10 still: the hot set (3,186 bytes now; section 72 gave 702 to the jobs), a cheaper particle step.

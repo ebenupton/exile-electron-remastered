@@ -29,11 +29,15 @@ ORG SND_RX
 \ bank the one a display end restores (cur_bank), interrupts on, the field's tick (snd_run), then the sprite bank paged and current
 \ again; back with interrupts on (sp_exec goes on to its drawing).  A display end meanwhile is a frame only (pf_hold is raised): its
 \ stub's tick is owed to this one if it came during it (min/snd.6502 snd_run)
-.snd_rx
-    LDA lw_gm
+.snd_rx                         \ (fpl2: snd_run's work in line, the game bank paged here with I set and the tick entered directly: fewer 1 MHz
+    LDA lw_gm                   \ instructions a field; snd_run itself is the stub's, for a field that is only its frame)
     STA cur_bank
+    STA ROMSEL
+    INC snd_q                   \ (&FF -> 0: none under way, this one runs; else owed to the one under way)
     CLI
-    JSR snd_run
+    BNE rx_r
+    JSR snd_tick_g
+.rx_r
     LDA lw_sp
     STA cur_bank
     STA ROMSEL

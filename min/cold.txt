@@ -46,6 +46,7 @@ collision_velocity_flags_y
 compare_extra_with_1_and_f
 compare_extra_with_a_and_f
 compare_this_object_x_y_tx_ty
+compare_wall_collision_angle_with_3962
 consider_mushrooms_and_player
 convert_object_to_range
 convert_object_to_range_a
@@ -187,6 +188,7 @@ handle_red_slime
 handle_remote_control
 handle_sucker
 handle_sucker_deadly
+handle_switch
 handle_teleport_beam
 handle_tracer_bullet
 handle_triax
@@ -350,6 +352,7 @@ support_granularity_y_and
 support_granularity_y_or
 swap_direction
 switch_effects
+switch_not_pressed
 take_damage
 target_processing
 target_too_far
