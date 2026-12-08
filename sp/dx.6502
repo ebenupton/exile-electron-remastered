@@ -93,6 +93,35 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     CLI
 \ xe_run: every queued slot, in order, up to the one the foreground owns (if any: it and those after wait for the next tail)
 .xe_run
+    LDA kp_n                    \ (fj, plan section 72: the jobs this tail may queue, as it begins: less the particles' work the next frame's
+    CLC                         \ units may find first when JQ_P particles or more are alive (the units take a job before it: so that the
+    ADC #1                      \ particles keep their pass a loop, min/h/pfid.mjs): the pass's steps left and a new pass; and always the
+    CMP #JQ_P                   \ particles still to make and two a request waiting)
+    BCS P% + 6
+    LDA #0
+    BEQ P% + 6
+    CLC
+    ADC kp_left
+    CLC
+    ADC cr_n
+    STA xe_t
+    LDA PQ_HEAD
+    SEC
+    SBC PQ_TAIL
+    AND #&7F
+    LSR A
+    LSR A
+    LSR A
+    CLC
+    ADC xe_t
+    STA xe_t
+    LDA jq_g
+    SEC
+    SBC xe_t
+    BCS P% + 4
+    LDA #0
+    STA jq_g
+    STA jq_g0
     LDA xl_f                    \ (s47) an L job: the drawn records that meet it (the column brought in among their columns, or
     BEQ xr_q                    \ their lines a strip's, by xl_rt's low bytes) listed in xl_h; no job if none; and nothing to do at
     LDA #0                      \ all without one and with the queue empty
@@ -265,7 +294,8 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     LDY q_rd
 .xr_1
     CPY q_wr
-    BEQ xr_x
+    BNE P% + 5
+    JMP xr_x
     LDX D_q,Y
 .xr_g0
     CPX W_own
@@ -275,6 +305,14 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     ASL A
     ORA D_b,X
     STA xe_d
+    JSR xr_jc                   \ (fj, plan section 72: C = 1: the op waits for the jobs' room)
+    BCC xr_jk
+    LDA xe_k
+    BNE P% + 5
+    JMP xr_pw                   \ (the player's: the ring goes on)
+    JMP xr_w
+.xr_jk
+    LDX xe_k
     LDA xb
     CMP #XB_SAFE
     BCC xr_5
@@ -318,6 +356,20 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     LDA #XB_NT                  \ (s47: a tail with no sp_field has the most time)
 .xr_xk
     STA xb
+    LDA #JQ_G                   \ (fj, plan section 72: a tail with no sp_field has a long slot before it that does not step: sp_field says
+    STA jq_g                    \ otherwise when there is one.  The tails running that left an op for lack of room: jw_n)
+    LDA jw_f
+    BEQ xr_jz
+    LDA #JW_MAX                 \ (+ 1 while it is JW_MAX or less)
+    CMP jw_n
+    LDA jw_n
+    ADC #0
+    STA jw_n
+    LDA #0
+    STA jw_f
+    JMP LW_EP
+.xr_jz
+    STA jw_n
     JMP LW_EP
 .xr_o
     STA xr_lc
@@ -398,6 +450,68 @@ ENDIF
     STA q_rd
     TAY
     JMP xr_1
+\ qg_u, qg_d (fj, plan section 72): a cell row of a hot image, its line loop's operands set (sp/loops.6502 qu_cell, qd_cell; sp/plot.6502
+\ qu_nx): queued as a job for the next long slot's units (sp/part.6502 kj_go: a byte column a unit) if it has at least JQ_M + 1 lines and
+\ this tail may still queue its columns (jq_g); else drawn now.  Either way the image's next cell row after it (qh_nc).  A job is only ever
+\ queued for a long slot that does not step (jq_g is 0 otherwise), whose units take jobs before anything else, so every job is drawn
+\ before the next window is shown and before any step: the screen's bytes are where they were, and exclusive-or with the image (which
+\ never has bits 6 and 7: the background test is the byte's own) leaves the same picture in any order
+.qg_u
+    LDA qu_y + 1
+    CMP #JQ_M
+    BCC qg_ud
+    LDA jq_g
+    SBC x_nc                    \ (C = 1)
+    BCC qg_ud
+    STA jq_g
+    LDY jq_wr
+    LDA qu_y + 1
+    STA jq_m,Y
+    LDA qu_eor + 1
+    STA jq_sl,Y
+    LDA qu_eor + 2
+    STA jq_sh,Y
+    LDA qu_ld + 1
+    STA jq_il,Y
+    LDA qu_ld + 2
+    STA jq_ih,Y
+    LDA qu_h + 1
+.qg_c
+    STA jq_h,Y
+    LDA x_nc
+    STA jq_c,Y
+    INY
+    TYA
+    AND #JQN - 1
+    STA jq_wr
+    INC jq_n                    \ (the entry whole before it is counted: a display end now may take it)
+    JMP qh_nc
+.qg_ud
+    JMP qu_y
+.qg_d
+    LDA qd_y + 1
+    CMP #JQ_M
+    BCC qg_dd
+    LDA jq_g
+    SBC x_nc                    \ (C = 1)
+    BCC qg_dd
+    STA jq_g
+    LDY jq_wr
+    LDA qd_y + 1
+    ORA #&80
+    STA jq_m,Y
+    LDA qd_eor + 1
+    STA jq_sl,Y
+    LDA qd_eor + 2
+    STA jq_sh,Y
+    LDA qd_ld + 1
+    STA jq_il,Y
+    LDA qd_ld + 2
+    STA jq_ih,Y
+    LDA qd_h + 1
+    JMP qg_c
+.qg_dd
+    JMP qd_y
 \ pm_mg: A = the player's op's cost by the model: with its margin (XB_PMC if either image is drawn column by column, else XB_PM), at most &FF;
 \ the model + XB_PMC if that fits the time left (then how the images are drawn does not matter)
 .pm_mg
@@ -485,6 +599,100 @@ ENDIF
     RTS
 .pc_0
     CLC
+    RTS
+\ xr_jc (fj, plan section 72): C = 1 if the op xe_d (slot xe_k) waits for a later tail, its hot cell rows not all finding room in the jobs this
+\ tail may still queue: in a tail before a step (jq_g0 four) any op; else one after something is queued, and never the player's (what does
+\ not fit is drawn).  Not when JW_MAX tails running have left an op so (jw_n): then taken whatever its room.  jw_f: this tail left one
+.xr_jc
+    LDA jw_n
+    CMP #JW_MAX
+    BCS jc_n
+    LDA jq_g0
+    CMP #JQ_G
+    BCC jc_t
+    LDA xe_k
+    BEQ jc_n
+    LDA jq_g
+    CMP jq_g0
+    BCS jc_n
+.jc_t
+    JSR jd_op
+    CMP jq_g
+    BEQ jc_n
+    BCC jc_n
+    STA jw_f
+    RTS
+.jc_n
+    CLC
+    RTS
+\ jd_op (fj, plan section 72): A = the jobs the op xe_d would queue at most (its two records' jd_rec), at most &FF.  jd_rec: X = a record: a
+\ hot image's byte columns x its cell rows of JQ_M + 1 lines or more (where the image begins in its cell, its lines); 0 if it is empty or
+\ the sheet's (drawn, not queued).  A bound: the clip may draw fewer
+.jd_op
+    LDX xe_d
+    JSR jd_rec
+    STA xe_t + 1
+    LDA xe_d
+    EOR #1
+    TAX
+    JSR jd_rec
+    CLC
+    ADC xe_t + 1
+    BCC P% + 4
+    LDA #&FF
+    RTS
+.jd_rec
+    LDA R_n,X
+    BEQ jd_x
+    LDA R_f,X
+    BPL jd_0
+    LDA R_wl,X                  \ its first cell row's lines: 8 less where it begins
+    AND #7
+    EOR #7
+    STA xe_t
+    INC xe_t
+    LDA R_hc,X
+    CMP xe_t
+    BEQ jd_1
+    BCC jd_1
+    SBC xe_t                    \ (C = 1) the lines after the first cell row: its whole rows, and the last's lines
+    TAY
+    LSR A
+    LSR A
+    LSR A
+    STA jd_t
+    TYA
+    AND #7
+    CMP #JQ_M + 1
+    LDA jd_t
+    ADC #0
+    LDY xe_t
+    CPY #JQ_M + 1
+    ADC #0
+    JMP jd_m
+.jd_1
+    CMP #JQ_M + 1               \ (one cell row)
+    LDA #0
+    ADC #0
+.jd_m
+    TAY                         \ x its columns
+    BEQ jd_x
+    LDA #0
+    STY jd_t
+    LDY R_n,X
+    CLC
+.jd_2
+    ADC jd_t
+    BCS jd_f
+    DEY
+    BNE jd_2
+.jd_x
+    RTS
+.jd_0
+    LDA #0
+    RTS
+.jd_f
+    LDA #&FF
     RTS
 \ xr_ci: X = a record: its cost (measured on the bed: an image 500 cycles and 26.5 a byte hot; 600, 62 a column and 52.5 a
 \ byte from the sheet): hot 8 + columns x (lines / 2 - lines / 16); sheet 10 + columns x (lines - lines / 8 - lines / 16 + 1); 0 if

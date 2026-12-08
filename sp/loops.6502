@@ -216,7 +216,7 @@ ENDIF
     LDA x_cp + 1
     ADC #0
     STA qu_ld + 2
-    JMP qu_y
+    JMP qg_u                    \ (fj, plan section 72: queued for the next long slot, or drawn)
 .qd_cell
     TAY                         \ (A = the first line's place in its cell)
     ORA x_a
@@ -248,5 +248,5 @@ ENDIF
     LDA x_cp + 1
     ADC #0
     STA qd_ld + 2
-    JMP qd_y
+    JMP qg_d                    \ (fj)
 ASSERT HI(qu_ld) = HI(q_st + 2) AND HI(qu_ld) = HI(qd_ld) AND HI(qu_ld) = HI(q_cd)  \ (low's lw_iq: one page)

@@ -128,6 +128,14 @@ MACRO KBOXJ n                   \ a slot's end: its pad, and back to the playfie
     JMP ipc_back
 ENDMACRO
 
+\ (fj, plan section 72) the line-loop jobs' constants: the queue's length; the operands' first values (a cell and an image: tcheck's bases); a
+\ row's pad: KJ_N turns of KJLOOP and DEY / BNE, KJ_R cycles (measured: a row of the job's loop)
+KJ_SCR = &3000
+KJ_IMG = sp_data
+KJ_N = 4
+MACRO KJLOOP
+    JMP P% + 3
+ENDMACRO
 \ ==== fixed time ===========================================================================================
 .kp_tbeg                        \ (sp/tcheck.py: from here to kp_tend no branch may cross a page; the blocks, marked #BLOCK, are in the
                                 \ order sp/place.py found to make that so: any order is right)
@@ -164,15 +172,14 @@ ENDMACRO
     NEXT
     LSR cr_t
     BCC ko_5
+    EOR #&FF                    \ (fj, plan section 72: cr_vx - A in cr_vx, A the old cr_vx, as before by LDY, STA, TYA, SBC, STA, TYA; six
+    ADC cr_vx                   \ cycles fewer, so that a unit is 500 and every slot takes the job test: C = 1 here, and C and V are SBC's)
     LDY cr_vx
-    STA cr_vx
-    TYA
-    SBC cr_vx
     STA cr_vx
     TYA
     JMP ko_5j
 .ko_5
-    KD 22
+    KD 18
 .ko_5j
     LSR cr_t
     BCC ko_6
@@ -292,13 +299,13 @@ ENDMACRO
 \ 21 ;, 20 O: bit 7 to 0; P is two of the game's keys); KB_PKH, those held: down in this read and the one before (KB_PK as it
 \ was).  One way through, no branch: the slot stays one length (832 from the inter-bank area's JSR: min/h/pslot_t.mjs)
 .ss_7su
-    JSR kp_unit
-    JSR kp_unit
+    JSR kj_first
+    JSR kj_first
     KBOXJ KP_S7S
 .ss_7s                          \ (section 32: slot 7 of a field whose window has not moved: the strip was built in the slot below the
     LDA KB_REQ                  \ window, and its 399 cycles are this slot's: a second unit; or a unit and the keyboard's read, which
     BEQ ss_7su                  \ fits with four cycles over: so here, and falling into kp_kbd)
-    JSR kp_unit
+    JSR kj_first
 .kp_kbc                         \ (the keyboard's way of both kinds of field from here: ss_7k jumps in)
     LDA #0                      \ the game's request answered
     STA KB_REQ
@@ -378,6 +385,110 @@ ENDMACRO
     STA kp_c+2,X
     DEC kp_n
     RTS
+\ #BLOCK job
+.kb_job
+\ ---- (fj, plan section 72) a line-loop job: one byte column of one cell row of a hot image, the queue's head (jq_*: the tail's qg_u, qg_d
+\ put it there with the line loop's own operands): every row the screen's byte exclusive-or the image's, stored if the result is the
+\ sprites' (BG8: bit 7 set) else stored back as it was (both ways store at the same cycle: the same 1 MHz accesses); the rows the
+\ cell row does not have padded (KJ_R a row); then the entry's next column (8 bytes on, round the ring's end; the image's rows on),
+\ and the entry taken off the queue after its last.  No branch on the data is unbalanced; no indexed access crosses a page (the
+\ screen's: within a cell; the image's: sp/mksp.py keeps no hot column across a page)
+.kj_go
+    LDX jq_rd
+    LDA jq_il,X
+    STA kj_l1 + 1
+    STA kj_l2 + 1
+    LDA jq_ih,X
+    STA kj_l1 + 2
+    STA kj_l2 + 2
+    LDA jq_sl,X
+    STA kj_e + 1
+    STA kj_s + 1
+    LDA jq_sh,X
+    STA kj_e + 2
+    STA kj_s + 2
+    LDA jq_m,X                  \ (the cell row's lines less one; bit 7: up-down)
+    AND #7
+    TAY
+    LDA jq_m,X
+    ASL A
+    LDA #0
+    SBC #0                      \ (&FF upright, 0 up-down)
+    STA kj_u
+    AND #&CA EOR &E8            \ (DEX upright, INX up-down)
+    EOR #&E8
+    STA kj_d
+    TYA                         \ (X: the image's row: Y's upright, from 0 up-down)
+    AND kj_u
+    TAX
+.kj_r
+.kj_l1
+    LDA KJ_IMG,X
+.kj_e
+    EOR KJ_SCR,Y
+IF BG8
+    BMI kj_b
+ELSE
+    BPL kj_b
+ENDIF
+.kj_l2
+    EOR KJ_IMG,X                \ (the background's: the byte as it was)
+    JMP kj_s
+.kj_b
+    NOP
+    NOP
+    NOP
+.kj_s
+    STA KJ_SCR,Y
+.kj_d
+    DEX
+    DEY
+    BPL kj_r
+    LDX jq_rd                   \ the rows it does not have: KJ_R cycles each
+    LDA jq_m,X
+    AND #7
+    TAY
+    LDA kj_pt,Y
+    TAY
+.kj_pd
+    KJLOOP
+    DEY
+    BNE kj_pd
+    CLC                         \ the next column: 8 bytes on, round the ring's end
+    LDA jq_sl,X
+    ADC #8
+    STA jq_sl,X
+    LDA jq_sh,X
+    ADC #0
+    CMP #&80
+    BCC kj_w
+    LDA #&30
+    BCS kj_w2
+.kj_w
+    NOP
+    NOP
+.kj_w2
+    STA jq_sh,X
+    CLC                         \ the image's next stored column
+    LDA jq_il,X
+    ADC jq_h,X
+    STA jq_il,X
+    LDA jq_ih,X
+    ADC #0
+    STA jq_ih,X
+    DEC jq_c,X                  \ the entry's last column: off the queue
+    BNE kj_more
+    INX
+    TXA
+    AND #JQN - 1
+    STA jq_rd
+    DEC jq_n
+    KBOX KJ_P
+.kj_more
+    KD 15
+    KBOX KJ_P
+.kj_pt
+    FOR m, 0, 7 : EQUB KJ_N * (7 - m) + 1 : NEXT
 \ #BLOCK open1
 .kb_open1
 \ ---- the making of particles: as the original makes them, but in fixed time and with their own random numbers
@@ -502,9 +613,17 @@ ENDMACRO
     JMP kp_open2
 .ku_nj
     JMP ku_new
+.kj_t
+    JMP kj_go
 \ ---- a particle's step (section 23: ground down; its keys kx, ky stored here, where its place changes)
 .st_nov
     JMP st_gc
+\ (fj, plan section 72) kj_first: every unit: a line-loop job queued by the tail (sp/dx.6502 qg_u, qg_d) is done in it, else what the particles'
+\ unit would do; as long either way (the job's way padded to a unit and this test: KJ_P).  The particles' unit is six cycles shorter for it
+\ (500: pcal.mjs UNIT=500), so that every slot is as long as before
+.kj_first
+    LDA jq_n
+    BNE kj_t
 .kp_unit
     LDY kp_left                 \ a particle of this pass
     BEQ ku_idle
@@ -808,7 +927,8 @@ ENDIF
     LDA #KP_LN                  \ the slots above the window could not step them all once a loop)
     STA sl_n
 .sl_1
-    JSR kp_unit
+    JSR kj_first                \ (fj, plan section 72: the tail's queued line-loop jobs first, here only: the next long slot is the one the tail
+                                \ counted on, sp/dx.6502 jq_g; the particles' unit when none is queued)
     KD KP_LI
     DEC sl_n
     BNE sl_1
@@ -835,23 +955,23 @@ ENDIF
 .kt_make
     KBOX KP_MAKE
 .ss_6
-    JSR kp_unit
-    JSR kp_unit
+    JSR kj_first
+    JSR kj_first
     KBOXJ KP_S6
 .ss_7                           \ (a field whose window has moved: the playfield's gate has called the strip build first)
     JSR SND_W1                  \ (st, plan section 58: the sound driver's divider written, out of this slot's pads, KP_S7 and KP_S7KE; in a
                                 \ field whose window has not moved, at the end of the slot below the window)
     LDA KB_REQ                  \ the game has begun a loop: the keyboard's matrix read (low's lw_kbd: main memory; back
     BNE ss_7k                   \ in this bank when it returns), in place of this slot's unit; the slot as long either way
-    JSR kp_unit
+    JSR kj_first
 .ss_7r
     KBOXJ KP_S7
 .ss_7k
     KD KP_S7KE                  \ (the keyboard's way has one pad at its end, kp_kbd's, for both kinds of field: what this kind has more)
     JMP kp_kbc                  \ (the request answered, the columns' copy, the read, the summary and the packed keys: kp_kbd ends the slot)
 .ss_8
-    JSR kp_unit
-    JSR kp_unit
+    JSR kj_first
+    JSR kj_first
     KBOXJ KP_S8
 .kp_tend
 ASSERT P% <= GATE6 - 121

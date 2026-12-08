@@ -23,7 +23,7 @@ import ast, json, os, re, sys, collections
 here = os.path.dirname(os.path.abspath(__file__)); R = os.path.join(here, '..'); B = f'{R}/build/sp'
 sys.path.insert(0, f'{R}/tools/sprites'); import spdata as D
 NHOT = 38                           # hot images kept (sprite, palette, way round across: each at both alignments)
-HOTBYTES = 3968                     # ret (section 60): the player first: 4221 -> 4200 (the fit); ret (section 59): LW_DQ gone, W_w in: 4214 -> 4221; clip (section 53): the views' machinery out, the edge cut in: 3982 -> 4214; s48 (section 44): the byte grind, 3092 -> 3982, at 6 bytes of tables an image; section 38: 70 to the keyboard columns' copy in slot 7, 198 to sp_eb's dry plot (5440 in section 34: the sheet kept once freed 2,380; 3060 before)                  # the hot set by bytes (SP_HOTB below; 0: by NHOT): section 26, the set-up trim took 210 (3270 in section 24, slot 7's kp_kbd took 124; 3394 in section 23, 3330 in section 22, 3490 in section 20 before kp_forget's keys took 160; 3095 in section 17; 4080 in section 16)
+HOTBYTES = 3266                     # ret (section 60): the player first: 4221 -> 4200 (the fit); ret (section 59): LW_DQ gone, W_w in: 4214 -> 4221; clip (section 53): the views' machinery out, the edge cut in: 3982 -> 4214; s48 (section 44): the byte grind, 3092 -> 3982, at 6 bytes of tables an image; section 38: 70 to the keyboard columns' copy in slot 7, 198 to sp_eb's dry plot (5440 in section 34: the sheet kept once freed 2,380; 3060 before)                  # the hot set by bytes (SP_HOTB below; 0: by NHOT): section 26, the set-up trim took 210 (3270 in section 24, slot 7's kp_kbd took 124; 3394 in section 23, 3330 in section 22, 3490 in section 20 before kp_forget's keys took 160; 3095 in section 17; 4080 in section 16)
 sprs = json.load(open(f'{R}/build/sprite-combos.json'))['sprites']; NSPR = 0x7D
 def full(s):
     """The sprite's pixel values, rows of W, the game's own number of rows (rows beyond the sheet's end are empty)."""
@@ -58,6 +58,7 @@ def use():
         for ac in ((0, 1) if p['both_ways'] else (0,)): out.append((p['sprite'], p['palette'], ac, 0))
     return out
 U = use(); hot = U[:int(os.environ.get('SP_NHOT') or NHOT)]
+DATA_AT = 0x86D0                    # (fj, plan section 72) sp_data's address (sp/sp.6502): the hot rectangles are placed by page from it
 HOTB = int(os.environ.get('SP_HOTB') or HOTBYTES)   # (0: by NHOT.  Else the hot set is the best images, by rank, whose stored
 if HOTB:                                            # bytes and tables (s48: 6 bytes an image) fit in HOTB: greedy, so a small
     hot, used = [], 0                               # image further down may fill what a big one leaves)
@@ -67,9 +68,23 @@ if HOTB:                                            # bytes and tables (s48: 6 b
 pairs = sorted({(s, p) for s, p, ac, _ in hot})
 imgs = sorted((s, p, ac) for s, p, ac, _ in hot); assert len(imgs) < 128     # (s48: the tables by image: sprite + 128 x across, palette, two rectangles)
 def build(base):
-    blob = bytearray(); where = {}
-    for s, p, ac, _ in hot:
-        for odd in (0, 1): where[('hot', s, p, ac, odd)] = base + len(blob); blob += hotrect(s, p, ac, odd)
+    """(fj, plan section 72) The hot rectangles each within a page (the line-loop jobs read a column indexed and must not cross one: sp/part.6502
+    kj_go): placed largest first, each in the first room left in a page that holds it; then the sheet's after the last."""
+    blob = bytearray(); where = {}; free = []                 # (rooms: [start, end) in one page, relative to base)
+    rs = sorted(((len(r), k, r) for k, r in (((s, p, ac, odd), hotrect(s, p, ac, odd)) for s, p, ac, _ in hot for odd in (0, 1))), key=lambda q: (-q[0], q[1]))
+    top = 0
+    for n, k, r in rs:
+        assert n <= 256
+        for f in free:
+            if f[1] - f[0] >= n: at = f[0]; f[0] += n; break
+        else:                                               # (a new page's room: from the top to its page's end; the next page if it does not hold it)
+            pe = ((base + top) | 255) + 1 - base
+            if pe - top < n: free.append([top, pe]); top = pe; pe = top + 256
+            at = top; free.append([top + n, pe]); top = pe
+        where[('hot',) + k] = base + at
+        if len(blob) < at + n: blob += bytes(at + n - len(blob))
+        blob[at:at + n] = r
+    for (_, *k), a in where.items(): assert (a >> 8) == ((a + len(hotrect(*k)) - 1) >> 8)
     hs = len(blob)
     for s in coldorder(): where[('cold', s)] = base + len(blob); blob += coldrect(s)
     for s in sprs:                                      # (the column after an image's last: its first pixel's bits empty for the image's rows)
@@ -85,13 +100,14 @@ if cmd == 'report':
     print(f'hot: {len(hot)} images (sprite, palette, way round) of {len(pairs)} pairs, at both alignments: {hs} bytes; cold: {len(sprs)} sprites, each once: {len(blob) - hs} bytes; tables {2 * NSPR + NSPR + 6 * len(imgs) + 1 + 2 * NSPR}')
     if tot: print(f'the recorded game plots {tot} bytes of rectangles; the hot set covers {got} ({100 * got / tot:.1f}%)')
     for s, p, ac, n in U[:70]: print(f"  {'*' if (s, p, ac, n) in hot else ' '} sprite &{s:02X} palette &{p:02X} {'across' if ac else 'as it is'}: {n} bytes plotted, {hotsize(s)} stored ({n / hotsize(s):.0f} a byte)")
-elif cmd == 'prep':
-    os.makedirs(B, exist_ok=True); blob, where, hs = build(0x8000)
+elif cmd == 'prep':                                  # (fj: the data's size at its address, DATA_AT: the hot rectangles' rooms depend on it; image checks it)
+    os.makedirs(B, exist_ok=True); blob, where, hs = build(DATA_AT)
     open(f'{B}/data.6502', 'w').write(f'SP_NHOT = {len(imgs)}\nSP_DATA = {len(blob)}\n')
     print(f'mksp: {len(hot)} hot images of {len(pairs)} pairs ({hs} bytes); data {len(blob)} bytes')
 elif cmd == 'image':
     Y = ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open(f'{B}/symbols.txt').read()))[0]; X = bytearray(open(f'{B}/SP.bin', 'rb').read())
     def put(a, data): X[a - 0x8000:a - 0x8000 + len(data)] = data
+    assert Y['sp_data'] == DATA_AT, f"sp_data is &{Y['sp_data']:04X}: DATA_AT (sp/mksp.py) must be it"
     blob, where, hs = build(Y['sp_data']); assert Y['sp_data'] + len(blob) <= Y['sp_dend'], 'the data does not fit'; put(Y['sp_data'], blob)
     put(Y['sp_hs'], bytes(s | ac << 7 for s, p, ac in imgs) + b'\xff'); put(Y['sp_hp'], bytes(p for s, p, ac in imgs))
     hx = bytearray(b'\xff' * NSPR)

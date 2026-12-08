@@ -35,6 +35,9 @@ if 'kb_tk' in Y: OKBASE[Y['kb_tk']] = 6; OKBASE[Y['kb_tk'] + 1] = 6; OKBASE[Y['k
 PQ_Q = 0x2F80
 for k in range(16): OKBASE[PQ_Q + k] = 0x70   # (pt: sixteen bytes a request: the kind's flags last)
 OKBASE[0x2F74] = 1; OKBASE[0x2F76] = 1
+if 'kj_go' in Y:                                # (fj, plan section 72: the line-loop jobs' queue, by entry; the job's operands' first values: a cell, an
+    for k in ('jq_sl', 'jq_sh', 'jq_il', 'jq_ih', 'jq_m', 'jq_h', 'jq_c'): OKBASE[Y[k]] = 15     # image (the data: a cell's 8 bytes, a hot column
+    OKBASE[0x3000] = 7; OKBASE[Y['sp_data']] = 7; OKBASE[Y['kj_pt']] = 7                          # in a page, sp/mksp.py); the pad's table by lines)
 branches = []; seen = set(); todo = [Y[k] for k in ('ss_6', 'ss_7', 'ss_7s', 'ss_8', 'ss_lq', 'ss_lf', 'ss_mv', 'kp_unit') if k in Y]; bad = []; nbr = 0; nidx = 0
 while todo:
     a = todo.pop()

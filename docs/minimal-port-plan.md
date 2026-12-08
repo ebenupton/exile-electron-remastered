@@ -8097,3 +8097,165 @@ fix's `min/low2.6502`, `min/lowsd.6502` untouched).  The installed sources rebui
 The large lever is 71.3's third row: the tail's line loops as fixed-length jobs in the empty particle units, the idle time the frame
 already burns (design in `build/min/stage/fpl/RESUME.md`).  Hard rule from section 70 kept throughout: &FE05 is written with a plain
 bank number, never with interrupt-clear bits.
+
+## 72. The line-loop jobs: the tail's hot cell rows drawn in the idle particle units (2026-12-08)
+
+The user, away overnight: "very autonomous and creative frame-rate work", frame rate first over sprite latency, tidiness, scroll lag and
+bytes.  Section 71.3 priced the biggest lever that keeps the frame as it is: the tail's sprite line loops run as fixed-length jobs in the
+particle units the interrupt burns empty (about 22,000 cycles a loop in `kt_none`'s 454-cycle box), "-9%".  This section builds it.
+Work area `build/min/stage/fpl/` (`RESUME.md`; `src-j` the sources, `tree-j` the build, `tree-jv` its `VWM=1` build; tools in
+`fpl/tools/`: `jcal.mjs`, `prp.mjs`, `cmpf.py`, `pcd.py`, `pcat.py`, `plq.mjs`, `plo.mjs`; scripts `fitj.sh`, `pj.sh`, `tncmp.sh`,
+`bedbj.sh`, `ufsd.py`).
+
+### 72.1 What the two earlier attempts taught, and what this design does about it
+
+| lesson (`docs/irq-sprites-design.md` 14, S2, and 20, D2) | here |
+|---|---|
+| **Bytes**: their code and tables pushed images out of the hot set (S2 +1,740 bytes, D2 +2,100: half the ops lost the slot because an image was cold) | about 735 bytes: the unit's job, its test and the particles' trims 204 (timed area, `KP_TB` &B6FF -> &B633), the producer, the wait rule, the particles' reserve and the room's settings about 420, the queue 112 (and six single variables in `kp_c`'s gaps); the hot rectangles' page packing costs about 20 more.  The hot set falls 3,968 -> 3,266 bytes (37 -> 33 images; the recording's plotted bytes 92.5% -> 89.7% covered).  AUX has no room in play (`AUX_OS`, the position, the default position fill it; `SVA` overlays the rest while the Supervisor runs), and the job must read the sprite bank's images, so the code is in the sprite bank. |
+| **Per-op overhead** three times the estimate: a fixed-time look at a whole op carries every test | the unit's job is one byte column of one cell row, already worked out by the tail: the queue entry is the line loop's own operands (screen, image, lines, the image's rows, columns left); the unit loads them, runs the rows, pads the missing rows from a table, steps to the next column.  Nothing is decided in the unit but "is a job queued". |
+| **Exactness**: S2 left two-cycle errors at screen-page crossings and the 1 MHz phase | both ways of a row store at the same cycle with the same accesses (the result, or the byte as it was: `EOR` with the image again), so the 1 MHz accesses are the same on every way; the screen operand stays inside a cell; `sp/mksp.py` now places every hot rectangle inside one page, so no image column crosses one; every way checked on elkx against the model (`jcal.mjs`): 506 cycles, and the screen bytes as the model says. |
+| **Ordering** with the tail and the retained executor | an image never has bits 6 and 7 (`spdata.colours` masks them), so the background test is the screen byte's own bit 7 and exclusive-or commutes: a record drawn half by units and half by the tail, in any interleaving, leaves the same bytes; each byte's read-modify-write is whole (a unit runs inside the interrupt; the tail's loops are rewound by `lw_iq` as before).  Jobs are queued only for the next long slot when it does not step, or for slots 6 and 8, and every unit takes a job first: the tail never queues more than the next frame's units do, so every job is drawn before the next window and before any step the tail did not prepare (the screen's bytes are where they were: the records are world-fixed and the jobs are clipped as the tail's drawing is).  `pf_hold` frames (a display end during the tail) run their units as any: what they take was queued whole. |
+
+### 72.2 What was built
+
+- **The queue** (`sp/sp.6502`): 16 entries (`JQN`), seven arrays (`jq_sl`, `jq_sh` the screen operand, the cell + its first line;
+  `jq_il`, `jq_ih` the image operand; `jq_m` the lines less one; `jq_h` the image's rows; `jq_c` the byte columns left); `jq_n` the count,
+  `jq_rd` (the units'), `jq_wr` (the tail's), `jq_g` what this tail may still queue, all four after `D_lp`, so that `sp_init`'s
+  `si_d` loop clears them (no byte more in main memory).
+- **The producer** (`sp/dx.6502` `qg_u`): the three places a hot cell row starts its line loop upright (`sp/loops.6502` `qu_cell`,
+  `sp/plot.6502` `qu_nx`) jump to `qg_u`, which queues the row (the loop's own operands copied, `jq_n` counted last) when it has at least
+  `JQ_M` + 1 (4) lines and its columns fit `jq_g`; else draws it.  Either way it goes on with the image's next cell row (`qh_nc`).
+  Up-down rows (rare) are queued too (`qg_d`); sheet images and band-cut spans (`x_span`) are drawn as before.
+- **`jq_g`**: `sp_field` sets 16 (`JQ_G`: the long slot's 11 units, slot 6's 2, slot 7's at least 1, slot 8's 2) when the next long
+  slot does not step, else 4 (`JQ_GS`: slots 6 and 8); every tail's end sets 16 (a tail with no `sp_field` follows a slot that does not
+  step).
+- **The wait rule** (`xr_jc`, `jd_op`): an op whose hot cell rows (`jd_rec`: columns x cell rows of 4 lines or more, a bound) would not
+  all find room waits for a later tail, whose room is fresh: in a tail before a step (room 4) any op; otherwise one after something is
+  queued, never the player's.  At most `JW_MAX` (3) tails running (`jw_n`), then taken whatever the room.  The player's op is drawn first
+  as before; it waits for the room only before a step, where its pm margin rule already lets it wait.
+- **The particles' reserve** (`xe_run`'s start): a unit takes a job before the particles' work, and with jobs every frame the wind scene
+  of `min/h/pfid.mjs` fell to 0.67 steps a particle a loop (the gate wants 0.85; the BBC 0.98).  So `jq_g` is less what the next frame's
+  units may find first: when `JQ_P` (8) particles or more are alive, the pass's steps left and a new pass (`kp_left` + `kp_n` + 1); always
+  the particles still to make (`cr_n`) and two a request waiting.  (Tried: the reserve always, -0.72%; a new pass only when one is due,
+  wind 0.849; only when the pass is behind, 0.84; slots 6-8 particles first and room 11 / 0, 0.77; `JQ_P` 12, -1.39% and 0.849.)
+- **The unit** (`sp/part.6502`): every unit is entered at `kj_first` (`LDA jq_n : BNE`), six cycles, then the particles' unit as before.
+  The particles' unit is six cycles shorter for it (500: `ko_5`'s subtraction made six cycles shorter, the pads by `pcal.mjs UNIT=500`),
+  so every slot is as long as before.  The job's way (`kj_go`): the entry's operands into the row loop, the rows (`kj_r`: 32 cycles a
+  row), the missing rows padded (`kj_pd`, 32 a row), the next column (8 bytes on, round the ring's end; the image's rows on), the entry
+  off the queue after its last; padded to 506 (`KJ_P`).
+- **Bytes**: the timed code from `KP_TB` &B633 (was &B6FF); the hot set `HOTBYTES` 3,266 (`fitj.sh`: the most
+  that builds once `sp/place.py` has placed the timed code).  `sp/mksp.py`'s `DATA_AT` is `sp_data`'s address (the page packing depends on
+  it; the image step asserts it).  `sp/costs-bg0.6502` (BG8=0) is not recalibrated for the 500-cycle unit.
+
+### 72.3 Exactness
+
+| check | result |
+|---|---|
+| `fpl/tools/jcal.mjs` (random queues before a field's interrupt: cells anywhere in the ring, any first line, 1-4 columns, upright and up-down, images anywhere, up to 16 columns, all line counts) | every unit 506 cycles by every way (job, entry not done, no job: each particle way); every slot its length (espan 6,821 / 1,171 / 1,273 / 1,235); every screen byte as the model; the queue emptied |
+| `pcal.mjs` | every way through the particles' unit 500 cycles; slots 1,171 / 1,273 / 1,235, the long slot 6,821 |
+| `pslot_t` | 1,040 slots, 0 not of their length |
+| `pmake_t`, `pstep_t` (the particles' models; `ko_5` changed) | 0 wrong |
+| `tcheck` | 994 instructions, 0 wrong (the queue's bases and the operands' first values registered) |
+
+### 72.4 Measured
+
+`tree-u` is the build installed; `tree-j` is the same without the particles' reserve (not installed: `pfid` fails), for the record.
+
+| measure | installed (section 71) | without the reserve (`tree-j`) | **installed now (`tree-u`)** |
+|---|---|---|---|
+| the playthrough (p4 keys, 12,861 loops) | 3.829 | 3.744 (-2.21%) | **3.784 (-1.17%)**; the player where the installed build has him at every loop: the recorded logs replay as they are |
+| ... loops above 5 fields (1,827) | 7.505 | 7.320 | 7.444 (-0.8%) |
+| ... 4802-5371 / 8843-9213 / 4100-4204 | 6.476 / 6.995 / 5.721 | 6.399 / 6.916 / 5.644 | 6.497 / 7.076 / 5.702 (+0.3% / +1.2% / -0.3%) |
+| ... 10468-10577 (firing in the blue corridor) | 7.431 | 7.587 | 7.761 (+4.4%: the hot set lost sprite &17 palette &10, and the firing's particles hold the jobs off) |
+| 8k profile (the recording, loops 0-7,999, real time) | 3.103 | 3.011 | **3.028** (-2.4%) |
+| whole recording, real time, the same game (`VWM=1`) | 331,632 fields (2.870) | 326,457 (-1.56%) | **328,639** (2.844, -0.90%) |
+| timing-neutral `free_cycles` (`VWM=0` / `VWM=1`) | 3,371,691,119 / 3,163,201,807 | 3,322,712,431 / 3,110,000,687 | 3,347,655,439 / 3,135,994,351 (-0.71% / -0.86%) |
+| tail sprite ops (p4, cycles a loop) | 6,778 | 5,740 | 6,202 |
+| interrupt time idle (p4, cycles a loop: empty units, pads, burns) | 25,478 | 21,107 + 4,158 in job units | 22,321 + 3,148 in job units (6.3 a loop) |
+| `pfid` wind steps a loop (gate >= 0.85; BBC 0.98) | 0.91 | 0.67 (FAIL) | 0.86 |
+
+Where the cell rows went (p4, `tree-u`): 3.73 a loop offered to `qg_u`, 2.89 with 4 lines or more, **1.75 queued**.  The rest: rows the
+room could not take (the player's op is 18-24 columns against 16; before a step, 4; less the particles' reserve), and the short top and
+bottom rows.  `JQ_M` 1 / 3 / 5 / 7 (on `tree-j`): -1.95% / -2.21% / -2.32% / -1.98%; 3 kept.
+
+### 72.5 Why not the -9% that section 71.3 priced
+- The particles: a unit is either a job or the particles', and the particles need their pass a loop; in busy scenes (the jetpack, the wind,
+  firing) the reserve gives them the units back, and those are where the slow stretches are.
+
+- The price took all the line loops (5,534 cycles a loop); a third of them are the sheet's (1,777), which a unit's 506 cycles cannot hold
+  (colour table, pair shifts, the two-read head: about 540 for eight rows before the overheads).
+- The room is per frame and the drawing comes in bursts: one op a loop, mostly the player's (10,024 of 16,034 ops), 18-24 cell columns,
+  against 16 a frame (4 before a step).  The interrupt still burns 17,000 cycles a loop in empty units; the jobs use 4,158.
+- A unit does one column (rows 32 cycles each with both 1 MHz accesses, ~180 of fixed work): a long-slot "burner" with exact accounting
+  (sketched, `fpl/RESUME.md`) would take about 13-14 columns where 11 units take 11.
+- Every byte of code is a byte of hot set (about 0.2% a hundred bytes, measured: the wait rule's 150 bytes cost about what it gains).
+
+### 72.6 The gate (`tree-u`; logs `fpl/gate-u/`, `full-u/`, `full-uv/`, `tn-u/`, `tn-uv/`, `p2-u/`)
+
+| check | result |
+|---|---|
+| timing-neutral whole recording (s43's TN emulator) | the build's trace **identical** to `win/ref/tn.trace` at all 115,570 loops, `game_time` identical to `win/ref/gt.bin`; the `VWM=1` build identical to `clip/tn-c12/tn.trace`, `game_time` to `pm/tn-f5/gt.bin`, and to `eq/otrace-eq.bin` |
+| whole recording in real time (`full.sh`: PIC=5, ESPAN, LSPAN, RINGDIG, irqpos) | 14,440 pictures (`VWM=1`: 15,158) **0 wrong** (6,437 checks put off a loop: jobs queued or a slot dirty), 0 gap bytes; every locked field `pal 29/712 exit 158/8`; slot spans as installed (idle 6,821; steps 6,815-6,823; 1,171 / 1,273 / 1,235; 316 / 444); interrupts-off span at most 11,100 (`VWM=1` 11,210; installed 11,300); 0 stores into low's or the cold area's code |
+| calibration | `jcal.mjs` every way 506, every slot its length, 0 screen bytes off the model; `pcal` every particle way 500, the long slot 6,821; `pslot_t` 1,040 slots 0 not of their length; `pstep_t`, `pmake_t`, `kftest`, `ebtest`, `lwtest`, `kbtest`, `tcheck` 0 wrong |
+| edge test (305-307) | 0 border-lit, 0 display-mismatched, G and g 0 |
+| `pftb` (eight 20,000-field runs) | 0 ring errors, 0 wrong, every field 158/8 (the playfield bank is section 71's byte for byte) |
+| `sim` four ways, `sqcheck`, `memcheck`; oracle images | as before; as `min/grind/oracle.md5` |
+| strict gate (run alone) | PASS |
+| forced water / flash / earthquake (`fxt`, the tree's own harness) | A 1,023 / 3,662, B 575 / 824, C 339 / 1,526 pictures (map / displayed): 0 wrong |
+| uiflow (both machines), the ElkSD128 model (`rhw/elkx-sd`, `ELKSD128=1`), firstloop, the title | PASS, PASS, PASS; EQUAL; 400 fields |
+| `world/worldtb.mjs` | 19,700 / 19,700 standard, 0 wrong |
+| `min/grind/gate.sh` (with `SPSYM` the candidate's: the port's `build/sp/symbols.txt` is the old bank's until the install) | **GATE PASS**, 3.17 fields a loop; `pfid` PASS (wind 0.86, thrust 1.00) |
+| save and restore (`proof.sh`, timing-neutral, to the end) | restore = save-and-continue, trace and `game_time`, **identical** at 3,000 / 20,000 / 60,000 / 100,000; against the run never saved as section 67 (935 / 305 loops, then another game; 151 loops of flags; 1 loop) |
+
+### 72.7 The bed (12 runs, 50,000 fields a main seed, J=3; section 71's install (`fpls3`) against this batch (`fplu`; `fplj` without the reserve))
+
+| run (installed -> jobs) | wrong frames | throughput | N1 / BG / lit |
+|---|---|---|---|
+| main (4 seeds) | 35,492 -> 35,600 | 0.704 -> 0.690 | 0 / 0 / 0 |
+| osc | 5,865 -> 5,845 | 0.738 -> 0.719 | 0 / 0 / 0 |
+| hfast | 8,620 -> 8,603 | 0.448 -> 0.445 | 0 / 0 / 0 |
+| vert | 9,315 -> 9,303 | 0.679 -> 0.666 | 0 / 0 / 0 |
+| part | 3,863 -> 4,066 | 0.684 -> 0.657 | 0 / 0 / 0 |
+| follow | 4,209 -> 4,346 | 0.764 -> 0.736 | 0 / 0 / 0 |
+| load16 | 2,274 -> 2,326 | 1.417 -> 1.358 | 0 / 0 / 0 |
+| load8 | 1,527 -> 1,645 | 1.248 -> 1.204 | 0 / 0 / 0 |
+| still | 2,468 -> 2,582 | 0.721 -> 0.710 | 0 / 0 / 0 |
+
+N1, BG and lit stay 0 everywhere.  Throughput (requests a field) is 0.7-4% lower: an op that cannot find room waits a tail, and the time
+rule still charges a queued row as if the tail drew it, so a tail takes no more ops than before.  Wrong frames are within +-1% except part,
+follow, load8 and still (+3-8%: S frames, ops shown a tail later).  (`fplj`, without the reserve: much the same, load16 1.363.)
+
+### 72.8 Trade-offs
+
+- Sprite latency: an op that cannot find room waits a tail (at most `JW_MAX` running); the queued part of an op is drawn by the next
+  frame's units, before that window (no later than the tail's own drawing would have shown it).
+- The firing stretch is slower (+4.4%): the hot set lost 702 bytes (three images, among them sprite &17 palette &10 both ways), and its
+  particles hold the jobs off.
+- Particles: a unit with a job queued does the job first; with fewer than 8 particles alive the reserve is only the making and the requests,
+  so a pass may finish a field or two later in a loop than before (the whole recording's loops with no pass of their own: 2.3% -> 2.9%; `VWM=1` 1.9% -> 2.3%);
+  `pfid` wind 0.91 -> 0.86 (gate 0.85), thrust 1.00; `kftest`, `pstep_t`, `pmake_t` pass.
+- The picture checks treat "jobs queued" as busy (`min/h/elkrun.mjs`): 3,353 of the whole recording's picture checks put off a loop.
+
+### 72.9 Installed
+
+`fpl/install-j.sh` (under `build/min/stage/INSTALL.lock`; it refused unless the installed images were section 71's and the sources it replaces
+were as fpl copied them; before-copies in `fpl/install-before-j/`, the old bank as `sp/SP-before-fj.bin`): `tree-u`.  The installed sources
+rebuilt afresh give the images byte for byte.  Files: `sp/part.6502`, `sp/sp.6502`, `sp/costs.6502`, `sp/costs-bg0.6502`, `sp/dx.6502`,
+`sp/loops.6502`, `sp/plot.6502`, `sp/mkvars.py`, `sp/mksp.py`, `sp/tcheck.py`, `sp/SP.bin`, `min/h/elkrun.mjs`; new `min/h/jcal.mjs`.
+Images: `SP.bin` `9833323fb554bdcf5cda6b3507e1de0f`, `LOWIMG` `8156cecf5924d5aa17a73542d4219079` (`SPLOW`'s `sp_init`), `exile-min.ssd`
+`87d160cbad04f6fd5214edcbef3a9e98`, `SPLOW.bin` `57a79f7d91874bea21e856b22073fdeb`, `SPLOW2.bin` `0c7433d0bfd26d56c4f06a6cdc7cabd7`; `GAME.rom`,
+`LOADER.bin`, the playfield bank, AUX, `SUPER.bin`, `AUXUI.bin` as section 71's.  `min/grind/gate.sh` on the installed port: GATE PASS, 3.17 fields a loop (installed before: 3.23).
+
+### 72.10 Next
+
+- **Credit the time rule for queued rows** (`xr_ci`/`xb`): a queued cell row costs the tail ~170 cycles, not ~650; charging it in full
+  is what keeps the bed's throughput down and makes some ops wait a tail for time they would not use.
+- **Win the hot set back** (702 bytes lost; ~0.2% a hundred bytes): up-down jobs out (~60 bytes: measured with `JQ_M` 5 and a refit,
+  -2.24% against -2.21% on `tree-j`, the hot set's choice noise as big), the wait rule in fewer bytes, a hot set chosen by the slow
+  stretches' use rather than the recording's whole.
+- **The particles**: the reserve is where the slow stretches lose most of the gain (-2.21% -> -1.17%); a cheaper particle step, or two
+  steps in a unit, would let jobs and particles share the units.
+- **The sound tick in the idle long slot** (constant time, ~1,200 cycles a loop, section 71.3): needs ~150 bytes in the game bank (43 free).
+- Priced and dropped tonight: a long-slot burner with exact accounting (about 13-14 columns where 11 units take 11: not worth its
+  bytes); one entry an image with the cell-row step in the unit (~+200 bytes for ~0.5%); one pass for an op's old and new image (the same
+  place only 124 times in ~4,000 player ops); the sheet in AUX (no room in AUX in play: `AUX_OS`, the position, `SVA`).

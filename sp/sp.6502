@@ -41,7 +41,14 @@ xb = &FB                        \ (pm, plan section 65) the tail's time left, 64
 snd_n = &E2                     \ (pm) the sound driver's charge of its tick (min/sndz.6502: the same address and SND_C0)
 SND_C0 = 8
 TELEPORT = 1                    \ 1: teleporting objects are drawn (sp/plot.6502)
-KP_TB   = &B6FF                 \ the timed code's first address
+KP_TB   = &B633                 \ the timed code's first address
+JQN     = 16                    \ (fj, plan section 72) the line-loop jobs' queue: entries (sp/dx.6502 qg_u; sp/part.6502 kj_go), a power of 2,
+                                \ at least JQ_G (an entry is a byte column or more: never more queued than that)
+JQ_G    = 16                    \ the jobs a tail may queue when the next long slot does not step: its units (KP_LN) and slots 6-8's (two, at least
+JQ_GS   = 4                     \ one, two); when it steps, slots 6 and 8's (sp/part.6502: every unit takes a job first)
+JW_MAX  = 3                     \ the tails running an op may wait for the jobs' room (sp/dx.6502 xr_jw), then taken whatever it is
+JQ_P    = 8                     \ (fj) particles alive from which the tail leaves the next frame's units their pass (sp/dx.6502 xe_run)
+JQ_M    = 3                     \ a cell row of fewer lines than this + 1 is drawn, not queued (its loop is cheaper than the queuing)
 ORG &8000
 GUARD IPC
 .sp_start
@@ -115,6 +122,10 @@ INCLUDE "sp/loops.6502"
 .D_c        SKIP 16             \ not 0: queued, the executor's to draw
 .D_b        SKIP 16             \ the drawn record: 2k + D_b
 .D_lp       SKIP 16             \ each slot's place in D_l, + 1 (0: not in it)
+.jq_n       SKIP 1              \ (fj, plan section 72) the line-loop jobs queued (the tail's qg_u adds, the long slot's units take: kj_go); the
+.jq_rd      SKIP 1              \ units' end of the queue, the tail's; what this tail may still queue (sp_field, and every tail's end: JQ_G if
+.jq_wr      SKIP 1              \ the next long slot does not step, else 0).  All four just after D_lp: sp_init's si_d clears them
+.jq_g       SKIP 1
 .xl_sv      SKIP 1
 .xm_o       SKIP 1
 .xm_y       SKIP 1
@@ -129,6 +140,16 @@ ASSERT P% <= &8600
 .x8         FOR k, 0, 31 : EQUB 8 * k : NEXT        \ 8 x a particle's number (its offset in kp_s, kp_c)
 .kx         SKIP 32             \ each particle's keys, by its number (set by its step, sp/part.6502): its byte column's (x's
 .ky         SKIP 32             \ low five bits, x low's top three), 8 x its half row + its class; kp_forget compares them
+ASSERT jq_n = D_lp + NSLOT AND D_b = D_c + NSLOT AND D_lp = D_b + NSLOT
+.jq_sl      SKIP JQN            \ (fj, plan section 72) the line-loop jobs, an entry each a cell row of a hot image (the line loop's operands,
+.jq_sh      SKIP JQN            \ sp/loops.6502): its screen operand (the cell + its first line), image operand, lines less one (bit 7: up-down),
+.jq_il      SKIP JQN            \ the image's rows, its byte columns still to do
+.jq_ih      SKIP JQN
+.jq_m       SKIP JQN
+.jq_h       SKIP JQN
+.jq_c       SKIP JQN
+FOR a, jq_sl, jq_c, JQN : ASSERT HI(a) = HI(a + JQN - 1) : NEXT
+ASSERT JQN >= JQ_G AND (JQN AND (JQN - 1)) = 0
 .sp_data    SKIP SP_DATA        \ the images: every one a plain rectangle (sp/mksp.py): the hot ones, then the sheet's
 .sp_dend
 .sprite_width_lookup  SKIP &7D  \ the game's own two tables (copies: sp/mksp.py): each sprite's pixels across and rows, less
@@ -271,6 +292,11 @@ INCLUDE "sp/dx.6502"
     PHP
     LDA #1
     STA xr_nw
+    LDA #JQ_G                   \ (fj, plan section 72: the line-loop jobs this tail may queue: slots 6 and 8's only if the next long slot steps)
+    LDX iq_x
+    BEQ P% + 4
+    LDA #JQ_GS
+    STA jq_g
     LDA #XB_ID                  \ the time: by what the tail did
     LDX iq_x
     BEQ P% + 4
@@ -442,7 +468,7 @@ ORG SPLOW_ORG                   \ (s47: main memory, the game's low image: min/l
     STA R_cs,X
     DEX
     BPL si_r
-    LDX #NSLOT - 1
+    LDX #NSLOT + 3              \ (fj: and jq_n, jq_rd, jq_wr, jq_g after D_lp: no job queued; none may be until the next tail's end or sp_field)
 .si_d
     STA D_c,X
     STA D_b,X

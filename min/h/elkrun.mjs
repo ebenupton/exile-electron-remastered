@@ -309,6 +309,7 @@ for (; loop < N; loop++) {
       // written, no slot to check after a region change; the loops it waited are counted)
       let busy = false;
       if (SPV.D_c !== undefined) { const dc = await hex(`romm ${SPB} ${h(SPV.D_c)} 10`); busy = dc.some((v) => v !== 0); }   // (s46: a slot queued, not yet drawn)
+      if (!busy && SPV.jq_n !== undefined) { const jn = await hex(`romm ${SPB} ${h(SPV.jq_n)} 1`); if (jn[0]) { busy = true; globalThis.jobwait = (globalThis.jobwait || 0) + 1; } }   // (fj, plan section 72: line-loop jobs queued for the next long slot)
       else if (SPV.R_pub !== undefined) { const NA = (SPV.R_hot - SPV.R_v) >> 1, pb = await hex(`romm ${SPB} ${h(SPV.R_pub)} ${h(2 * NA)}`), dn = await hex(`romm ${SPB} ${h(SPV.R_dn)} ${h(2 * NA)}`), el = (await hex(`romm ${SPB} ${h(SPV.ex_last)} 1`))[0];
         busy = false; for (let a = 0; a < NA; a++) if (pb[2 * a] && pb[2 * a] !== dn[2 * a] && pb[2 * a] !== el) busy = true; }   // (s44: an op published and not yet drawn, in area 0 or the ring)
       else if (SPV.dr_wr !== undefined) { const q = await hex(`romm ${SPB} ${h(SPV.dr_wr)} 1`); busy = q[0] !== 0; }

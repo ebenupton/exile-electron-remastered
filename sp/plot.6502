@@ -584,7 +584,7 @@ ENDIF
     LDA x_cp + 1
     ADC #0
     STA qu_ld + 2
-    JMP qu_y
+    JMP qg_u                    \ (fj, plan section 72)
 .x_span                         \ (s46: a span of a record: sp/dx.6502 sets x_*)
     LDA x_l0
     LSR A

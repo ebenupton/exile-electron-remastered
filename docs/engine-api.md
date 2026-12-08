@@ -206,7 +206,7 @@ The clean division of section 5.5 is built (plan section 53), with the logic aga
 | &2F70-&2FFF | game / sprite bank, one writer a byte | `PQ_*` ring and control; `E_GEN` (&2F7A: the game's count of its view's changes; &2F7B-&2F7F free since clip) | `pf/ipc.6502:55-69` |
 | &3000-&7FFF | playfield and sprite banks | the ring: 2,560 eight-byte cells, 72 a row (56 window + 16 gap) | `docs/playfield.md` "How the picture is kept" |
 | &8000-&BFFF, bank 6 | playfield bank | elkgame's engine &8000-&8CAC with gaps PF_G1-G4 used; pf code from PF_ORG; the water's code and tables (`pf/water.6502`, to &BBE0 since BG8); the engine's sixteen line tails `pf_tails` &BC00-&BCBF and a dummy &BCC0-&BCCB (BG8: `PF_TAILB`, elkgame `WTAILB`); step page `WPAGE` &BD00-&BEFF (wa); (fx, plan section 55) `pf_fl` &BCCC-&BCD6 after the tails' page's dummy (the flash's pickup; section 51's `pf_qk` and its tables at &BF00 gone) | `pf/pf.6502:1-23,88-121,306` |
-| &8000-&BFFF, bank 5 | sprite bank | entries, records, images, plotter, executor, particles, timed code at `KP_TB` &B6C5 | `sp/sp.6502:36-481` |
+| &8000-&BFFF, bank 5 | sprite bank | entries, records, (plan section 72) the line-loop jobs' queue `jq_*` (16 entries, before the images; `jq_n`, `jq_rd`, `jq_wr`, `jq_g` after `D_lp`), images (each hot rectangle inside one page: `sp/mksp.py`, `DATA_AT`), plotter, executor, particles, timed code at `KP_TB` &B633 (the units' line-loop jobs with it) | `sp/sp.6502:36-481` |
 | &8000-&BFFF, bank 4 | game bank | common, low tables and state, hot code, `min/gfx.6502`, `min/part.6502` | `min/layout.6502:35-49` |
 | &8000-&BFFF, bank 7 | AUX bank (wa) | the map lookup `aux_map` (`pfmap`, 2,662 bytes, &8000-&8A66); about 13.5K free | `pf/aux.6502` |
 | &8A67-&AFFF, bank 7, while the Supervisor runs (sv, 2.13) | sv | `SVA`, the overlay's constant tables, map data, sprite sheet and pure code (over `AUX_OS`, free then), loaded when its checksum fails | `min/sv.6502` |
@@ -644,6 +644,18 @@ line in it), IRQ, I set.
   (`docs/irq-sprites-design.md` 28); 893 as installed in section 60, with 224 held steps (2.4.1).
 - **Concurrency**: runs nested over the foreground (never the reverse); is never re-entered (`pf_hold` stops the nested field's
   tail).
+- **The line-loop jobs** (plan section 72).  A hot image's cell row drawn upright with at least `JQ_M` + 1 (4) lines is not drawn by
+  the tail when the next frame's units have room: `qg_u` (`sp/dx.6502`; reached from `qu_cell` and `qu_nx` where the line loop would
+  start) copies the loop's operands into the queue (`jq_sl`/`jq_sh` the screen operand, `jq_il`/`jq_ih` the image's, `jq_m` the lines
+  less one, `jq_h` the image's rows, `jq_c` the byte columns), counts it (`jq_n`, last) and goes on with the next cell row; each unit of
+  the next frame draws one byte column of it (2.8).  The room, `jq_g` in byte columns: 16 when the next long slot does not step (its 11
+  units, slots 6-8's 5 at least), 4 when it does (slots 6 and 8): set by `sp_field` from the move it prepared, and to 16 at every tail's
+  end; so every job is drawn before the next window and before any step the tail did not prepare.  An op whose hot cell rows would not
+  all fit (`jd_op`, a bound) waits for a later tail (`xr_jc`): before a step any op, else one after something is queued, never the
+  player's; at most `JW_MAX` (3) tails running.  Order does not matter: an image has no bits 6 or 7, so the background test is the
+  screen byte's own and exclusive-or commutes; a unit's read-modify-write is inside the interrupt, the tail's loops are rewound by
+  `lw_iq` as before.  `sp_init` empties the queue (`si_d` clears the four bytes after `D_lp`).  The picture checks
+  (`min/h/elkrun.mjs`) count a queued job as drawing under way.
 
 #### 2.4.1 The tail's time, measured (plan section 61; installed in part by plan section 65)
 
@@ -765,6 +777,10 @@ Note `min/low.6502:16` names `SP_INIT = &8000`.  The bank's `&8000` is `JMP sp_i
     which the object has also moved by the time the step comes: the same place against it);
   - a pass (one step of every particle) a game loop, as the original: the idle long slot runs eleven units as well as the five or
     six above the window (17 a still field, 5 a stepped one);
+  - (plan section 72) every unit is entered at `kj_first`: a line-loop job queued by the tail (2.4) is done first (`kj_go`: one byte
+    column of one cell row, its missing rows padded, the entry's next column; 506 cycles, `KJ_P`); else the particles' unit, six cycles
+    shorter for the test (500: `pcal.mjs UNIT=500`), so every slot keeps its length.  `fpl/tools/jcal.mjs` checks every way on elkx
+    (the unit's length, the slots', the screen bytes against a model);
   - not kept: a double-height particle (type bit 6) is drawn one pixel high; the clip is the Electron's window (7 x 4 squares), not
     the enhanced game's 8 x 8; the colour under water is by life and place, not random.
   - `min/h/pfid.mjs` (in `min/grind/gate.sh`, step 5): lifetimes, the life's spread, steps a loop, spawn places and spreads and the
@@ -1147,6 +1163,7 @@ game's flag, about 21 cycles a loop.
 | the acts `dw_show`, `dw_hide`, `dw_ensure`, the mark `dw_mark` (was the commit), `ct_used` | `sp/plot.6502:284-516`, `sp/sp.6502:718-737` | sprite |
 | `sp_exec`, `xe_run`, `xe_slot`, `xe_img`, `xe_cut`, L job, time rule | `sp/dx.6502:59-748` | sprite |
 | line loops | `sp/loops.6502` (at &8400), `x_span`/`qu_nx`/`qs_*` in `sp/plot.6502:517-732` | sprite |
+| (plan section 72) the line-loop jobs: queue `jq_*`, the producer `qg_u`/`qg_d`, the room's wait `xr_jc`/`jd_op`; the units' `kj_first`, `kj_go` | `sp/sp.6502`, `sp/dx.6502`, `sp/part.6502` (timed) | sprite |
 | `sp_field` (with `sf_step`, `xl_mk`) | `sp/sp.6502:149-441` | sprite |
 | particles, slots, keyboard summary | `sp/part.6502` (timed), `sp/partf.6502` | sprite |
 | `sp_init`, `po_init`, `kp_init`; `xl_run`, `dl_rm` | `sp/sp.6502:484-681` (`SPLOW`) | main memory &2800 |

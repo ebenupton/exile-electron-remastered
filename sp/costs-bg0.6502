@@ -20,3 +20,4 @@ KP_LN = 11
 KP_LQ = 50
 KP_LI = 500
 KP_LP = 431
+KJ_P = 33                       \ (fj, plan section 72: BG8=0 is not recalibrated for kj_first, UNIT=500: pcal.mjs UNIT=500 WRITE=1 on a BG8=0 build first)

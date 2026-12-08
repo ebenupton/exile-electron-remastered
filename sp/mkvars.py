@@ -133,6 +133,11 @@ xl_w2 1
 xl_px 1
 xl_i 1
 xl_hn 1
+kj_u 1      (fj) the job's way up: &FF upright, 0 up-down (sp/part.6502 kj_go)
+jq_g0 1     (fj) jq_g as the tail began (sp/dx.6502 xe_run)
+jd_t 1      (fj) jd_rec's scratch
+jw_n 1      (fj) the tails running that left an op for the jobs' room; jw_f: this one did
+jw_f 1
 q_puts =q_t   (s48: no longer counted; the name for the harnesses)
 gf_g =ev_g   (clip: gone; the name for the harnesses)
 q_cl =q_t   (s48: gone; the name for the harnesses)
