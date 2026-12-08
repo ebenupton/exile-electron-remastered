@@ -8395,3 +8395,67 @@ playfield bank, AUX, `SUPER.bin`, `AUXUI.bin`, `SPLOW*.bin` as section 72's.  `d
 - `snd_w2` (page 1, from the stub after the tail: 150 cycles a loop of the foreground's time) as a fixed-length write in a slot's pad is
   possible only if the noise's second divider may come earlier in the field.
 - From 72.10 still: the hot set (3,186 bytes now; section 72 gave 702 to the jobs), a cheaper particle step.
+
+## 74. The particles' reserve dropped from the jobs' room (2026-12-08)
+
+Section 72 gave the tail's line-loop jobs a room (`jq_g`, byte columns the next frame's units may draw) and then took a reserve out of it
+(`sp/dx.6502` `xe_run`): when `JQ_P` (8) particles or more were alive, their pass's steps left and a new pass (`kp_left` + `kp_n` + 1);
+always the particles still to make (`cr_n`) and two a request waiting.  It was there for `min/h/pfid.mjs`: with the jobs first, the
+wind scene's particles got 0.67 steps a loop (gate 0.85); the reserve brought them to 0.86 and cost about half of the jobs' gain
+(72.7).  Section 73 gave the particles a stepped long slot's burn (about two units a stepped field), which the jobs never use; with it
+the reserve is not needed.
+
+### 74.1 What was built (installed)
+
+- `sp/dx.6502` `xe_run`: `jq_g0` = `jq_g` as `sp_field` set it; the reserve's code gone; `JQ_P` gone from `sp/sp.6502`.
+- The hot set refitted (`fpl/fitj.sh`): 3,226 bytes (section 73: 3,186; 3,272 fits too but plays 3.724, no better).
+- Nothing else: the timed code, the playfield bank, the game bank, AUX are section 73's (the timed code at the same place).
+
+### 74.2 Measured
+
+| measure | section 72 | section 73 | `JQ_P` 16 (`tree-q`) | `JQ_P` 33: no reserve for the alive (`tree-q`) | **installed now: no reserve (`tree-r`)** |
+|---|---|---|---|---|---|
+| the playthrough (p4 keys, 12,861 loops) | 3.784 | 3.762 | 3.752 | 3.746 | **3.725 (-1.56% on section 72, -0.98% on 73)**; the same game |
+| ... 4802-5371 / 8843-9213 / 4100-4204 / 10468-10577 | 6.497 / 7.076 / 5.702 / 7.761 | 6.459 / 7.038 / 5.663 / 7.697 | 6.415 / 6.984 / 5.644 / 7.688 | 6.402 / 6.922 / 5.644 / 7.642 | 6.362 / 6.881 / 5.606 / 7.596 |
+| `pfid`: the wind's particles, steps a loop (gate 0.85) / the thrust's (0.9) | 0.86 / 1.00 | 0.96 / 1.00 | 0.95 / 0.99 | 0.95 / 0.98 | 0.90 / 0.99 |
+| 8k profile (real time) | 3.028 | 3.014 | | | 2.993 |
+| whole recording, real time (`VWM=1`) | 328,639 | 327,050 | | | 324,955 (-1.12% on section 72; -0.64% on 73) |
+| timing-neutral `free_cycles` (`VWM=0` / `VWM=1`) | 3,347,655,439 / 3,135,994,351 | 3,344,621,629 / 3,132,665,341 | | | 3,320,198,717 / 3,107,576,061 |
+
+### 74.3 The gate (`tree-r`; logs `fpl/gate-r/`, `full-r/`, `full-rv/`, `tn-r/`, `tn-rv/`, `p2-r/`, bed `fplr`)
+
+- Timing-neutral (`tncmp.sh r`): `tn-r` identical to `win/ref` (trace and game_time); `tn-rv` identical to `clip/tn-c12`, game_time to
+  `pm/tn-f5`, and the oracle-equivalence trace.
+- The whole recording (`full-r`): 15,211 pictures 0 wrong, 0 gap bytes, 0 stores into low's or the cold area's code; span lengths section
+  72's set exactly; every locked field 158/8; interrupts-off span at most 11,134 (`full-rv`: 15,615 pictures 0 wrong, 11,164).
+- `gate.sh r`: all 0 wrong as in 73.4 (`pslot_t` 1,040, `pcal`, `pstep_t`, `pmake_t`, `kbtest`, `kftest`, `ebtest`, `lwtest`, `tcheck`,
+  edge test 305-307 0 border-lit, `sim` x4, `sqcheck`, `memcheck`, `pftb` 8 runs 0 wrong all 158/8, the oracle's images); strict PASS.
+- `p2b.sh r`: `min/grind/gate.sh` GATE PASS 3.14, pfid PASS (thrust 0.99, wind 0.90); fxt A/B/C 0 wrong; uiflow PASS on both machines
+  and the ElkSD128 latch emulator; firstloop EQUAL; the title's wait 400; worldtb 19,700 standard, 0 wrong; save/restore proofs at
+  3,000, 20,000, 60,000, 100,000 to the recording's end: PROOF PASS at all four.
+- The bed (`fplr` against section 72's `fplu`; `fpl/docs/bed-r.md`): no late frames, background errors or lit borders; throughput up in
+  all 9 (load16 1.358 -> 1.386, part 0.657 -> 0.685); wrong frames -4% (part) to +2.6% (vert).
+
+### 74.4 Installed
+
+Installed 2026-12-08 by `build/min/stage/fpl/install-r.sh` (`INSTALL.lock`; section 73's images checked against `installed-s.md5`;
+before-copies in `fpl/install-before-r/` and `sp/SP-before-f74.bin`; the installed sources rebuilt afresh to the same images byte for
+byte).  Sources: `sp/dx.6502`, `sp/sp.6502`, `sp/mksp.py`, `sp/SP.bin`.  Images: `SP.bin` `da4538b8a8b24b72ebb7296c430b5fe3`, `LOWIMG` `5256e4fd089757245df0cafaf8eb69fb` (`SPLOW.bin`, `SPLOW2.bin`:
+the sprite bank's variables placed anew), `exile-min.ssd` `4dd7bc3e1eec877d2fbf1abbe1a73a33`; `GAME.rom`, the playfield bank, AUX as section 73's.  `docs/engine-api.md`
+updated (`fpl/docpatch74.py`).
+
+### 74.5 Next: more sprite work into the units (the user's follow-on)
+
+The idle units still burn about 17,000 cycles a loop (`prof-R0`: 9,789 in the idle long slot, 7,298 in slots 6-8), and the jobs take
+about 8 byte columns a loop of the 60 or so units.  Priced on this build (the playthrough, fields a loop; `fpl/qtry.sh`):
+- **The room is not the limit.**  Jobs in the stepped burn's units (`JSR kj_first` there: `scal` exact with `KMV_F` 8, `KMV_P` 3) with
+  the before-a-step room raised to 6 (unsafe: an upper bound) gives 3.721 against 3.725; the 16-column cap is likewise never reached in
+  most fields.  Item 2 and item 3 of the follow-on are worth 0.1% at most until there is more work to queue.
+- **Short rows** as one-entry jobs: `JQ_M` 2 3.728, `JQ_M` 1 3.734 (worse): an entry costs the tail about what a short loop costs.
+- **What is left in the tail** (5,763 cycles a loop, `pcd` by label): the hot loops of rows not queued about 740; the sheet's (cold
+  images') loop `q_cd` .. `q_bp` about 1,000 and its column and cell steps (`qs_*`) about 450; the rest is per-op set-up, clipping and
+  the executor (`xi_*`, `xr_*`, `q_*` set-up, `sp_exec`), which is not column work.
+- So the next build is **sheet jobs**: a byte column of a cell row of a sheet image as a unit's job.  Its row is longer than a hot
+  row's (the stored byte read, the pair's shift, the colour table: about 42 cycles; the two-read head's about 55), so a unit takes a
+  one-read column of up to 8 rows, and a two-read column (one in four) as two half-columns; the no-colour test can go if the colour
+  table's entry for no pixels is 0 (the exclusive-or then leaves the byte).  Expected about 1% net of the queuing.

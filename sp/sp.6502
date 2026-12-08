@@ -47,7 +47,6 @@ JQN     = 16                    \ (fj, plan section 72) the line-loop jobs' queu
 JQ_G    = 16                    \ the jobs a tail may queue when the next long slot does not step: its units (KP_LN) and slots 6-8's (two, at least
 JQ_GS   = 4                     \ one, two); when it steps, slots 6 and 8's (sp/part.6502: every unit takes a job first)
 JW_MAX  = 3                     \ the tails running an op may wait for the jobs' room (sp/dx.6502 xr_jw), then taken whatever it is
-JQ_P    = 8                     \ (fj) particles alive from which the tail leaves the next frame's units their pass (sp/dx.6502 xe_run)
 JQ_M    = 3                     \ a cell row of fewer lines than this + 1 is drawn, not queued (its loop is cheaper than the queuing)
 ORG &8000
 GUARD IPC

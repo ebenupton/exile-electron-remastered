@@ -61,6 +61,11 @@ forced to E), whose timing-neutral trace must be identical to `clip/tn-c12/tn.tr
 longer the timing-neutral one, and a restored game is no longer the game never saved (the proof is restore = save-and-continue).  The
 earlier text: `build/min/stage/win/install-before/docs/engine-api.md`.  Images after it: `sp/SP.bin` `50ad8cb6268cdca762628bad98382356`, `pf/PF.bin` `2dc4bc0fc72f2f9bad1e5b09b6128dc6`, `build/min/e/PF.bin` `ae22bfd3cb9590127658e134c3de8104`, `GAME.rom` `c47d1ada6e0d2ac1057880d309141a68`, `LOWIMG` `234262f01959099243518aee0b198817`, `LOADER.bin` `ec41304ecffdacb4bcbed2c3a244c2e6`, `exile-min.ssd` `328839993d51d736de7e7754caaed1ea`, `SPLOW.bin` `bca70a768c10cc8408ae547a95352d4b`, `AUXUI.bin` `64556cd72f44e62bc75e330e9dff4c0b` (the low addresses it holds); AUX, `SUPER.bin`, `SPLOW2.bin` byte for byte as before.
 
+**The particles' reserve dropped from the jobs' room (plan section 74, installed 2026-12-08 by `build/min/stage/fpl/install-r.sh`)**: `xe_run`
+(`sp/dx.6502`) no longer takes the particles' due work out of `jq_g` (2.4); the hot set refitted.  The wind's particles 0.90 steps a loop
+(gate 0.85); the playthrough 3.762 -> 3.725 fields a loop.  The earlier text: `build/min/stage/fpl/install-before-r/docs/engine-api.md`.
+Images after it: `SP.bin` `da4538b8a8b24b72ebb7296c430b5fe3`, `LOWIMG` `5256e4fd089757245df0cafaf8eb69fb` (the sprite bank's low parts `SPLOW.bin`, `SPLOW2.bin`), `exile-min.ssd` `4dd7bc3e1eec877d2fbf1abbe1a73a33`; `GAME.rom` and the rest as section 73's.
+
 **The sound tick's last 1 MHz code into the game bank (plan section 73, installed 2026-12-08 by `build/min/stage/fpl/install-s.sh`)**: `st_div`
 and `snd_out` moved from page 1 into `min/sndg.6502` after the scan (2 MHz); the room from two of the bank's coolest groups moved to the cold
 area (`handle_switch`, `compare_wall_collision_angle_with_3962`: `min/cold.txt`); `snd_rx` pages the game bank and enters `snd_tick_g` itself
@@ -656,7 +661,8 @@ line in it), IRQ, I set.
   less one, `jq_h` the image's rows, `jq_c` the byte columns), counts it (`jq_n`, last) and goes on with the next cell row; each unit of
   the next frame draws one byte column of it (2.8).  The room, `jq_g` in byte columns: 16 when the next long slot does not step (its 11
   units, slots 6-8's 5 at least), 4 when it does (slots 6 and 8): set by `sp_field` from the move it prepared, and to 16 at every tail's
-  end; so every job is drawn before the next window and before any step the tail did not prepare.  An op whose hot cell rows would not
+  end, all of it the tail's (plan section 74: section 72's install held back the particles' due work from it, `JQ_P`; no longer,
+  since a stepped long slot's burn runs particles' units, plan section 73); so every job is drawn before the next window and before any step the tail did not prepare.  An op whose hot cell rows would not
   all fit (`jd_op`, a bound) waits for a later tail (`xr_jc`): before a step any op, else one after something is queued, never the
   player's; at most `JW_MAX` (3) tails running.  Order does not matter: an image has no bits 6 or 7, so the background test is the
   screen byte's own and exclusive-or commutes; a unit's read-modify-write is inside the interrupt, the tail's loops are rewound by

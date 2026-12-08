@@ -93,35 +93,9 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     CLI
 \ xe_run: every queued slot, in order, up to the one the foreground owns (if any: it and those after wait for the next tail)
 .xe_run
-    LDA kp_n                    \ (fj, plan section 72: the jobs this tail may queue, as it begins: less the particles' work the next frame's
-    CLC                         \ units may find first when JQ_P particles or more are alive (the units take a job before it: so that the
-    ADC #1                      \ particles keep their pass a loop, min/h/pfid.mjs): the pass's steps left and a new pass; and always the
-    CMP #JQ_P                   \ particles still to make and two a request waiting)
-    BCS P% + 6
-    LDA #0
-    BEQ P% + 6
-    CLC
-    ADC kp_left
-    CLC
-    ADC cr_n
-    STA xe_t
-    LDA PQ_HEAD
-    SEC
-    SBC PQ_TAIL
-    AND #&7F
-    LSR A
-    LSR A
-    LSR A
-    CLC
-    ADC xe_t
-    STA xe_t
-    LDA jq_g
-    SEC
-    SBC xe_t
-    BCS P% + 4
-    LDA #0
-    STA jq_g
-    STA jq_g0
+    LDA jq_g                    \ (fj, plan section 72: the jobs this tail may queue, as it begins; fpl, plan section 73: no reserve for the
+    STA jq_g0                   \ particles any more (section 72 left them kp_left + kp_n + 1 when JQ_P were alive, cr_n and two a request): a
+                                \ stepped long slot's burn runs their units now, min/h/pfid.mjs's wind 0.90 steps a loop without it)
     LDA xl_f                    \ (s47) an L job: the drawn records that meet it (the column brought in among their columns, or
     BEQ xr_q                    \ their lines a strip's, by xl_rt's low bytes) listed in xl_h; no job if none; and nothing to do at
     LDA #0                      \ all without one and with the queue empty
