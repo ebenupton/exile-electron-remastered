@@ -10,6 +10,7 @@ memo's tables), GAME-bed.rom (game_entry -> dr_init; pon_cpx an RTS), copies of 
 Nothing installed is written."""
 import argparse, hashlib, json, os, re, shutil, subprocess, sys
 ROOT = '/Users/ebenupton/exile/port'; W1 = f'{ROOT}/build/min/stage/w1/bed'
+SRC = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # (cam: the sources this script is in: a tree's own exile.6502 and driver)
 ap = argparse.ArgumentParser()
 ap.add_argument('--img', default=f'{ROOT}/build/min/e'); ap.add_argument('--spsym', default=f'{ROOT}/build/sp/symbols.txt')
 ap.add_argument('--pfeng', default=f'{ROOT}/build/pf/engine.6502'); ap.add_argument('--draw', default='fg', choices=['fg', 'irq']); ap.add_argument('--tag', default=None)
@@ -23,7 +24,7 @@ md5 = lambda f: hashlib.md5(open(f, 'rb').read()).hexdigest()
 spbin = os.path.join(os.path.dirname(a.spsym), 'SP.bin')
 if os.path.exists(spbin): assert md5(f'{E}/SP.bin') == md5(spbin), f'{a.spsym} is not the image set\'s SP.bin\'s'
 zp = {}
-for l in open(f'{ROOT}/min/exile.6502'):
+for l in open(f'{SRC}/min/exile.6502'):
     m = re.match(r'^(\w+)=&([0-9A-Fa-f]+)', l)
     if m: zp[m[1]] = int(m[2], 16)
 banks = {m[1]: int(m[2], 16) for m in re.finditer(r'^(\w+) = &(\w+)', open(f'{E}/banks.6502').read(), re.M)}
@@ -34,8 +35,8 @@ need_g = ['lw_gm', 'lw_sp', 'cur_bank', 'lw_pf', 'lw_b30', 'lw_irq', 'lw_bk', 'l
 need_zp = ['current_object', 'skip_sprite_calculation_flags', 'this_object_flags', 'this_object_flags_old', 'this_object_flipping_flags',
            'this_object_flipping_flags_old', 'this_object_x', 'this_object_x_old', 'this_object_x_low', 'this_object_x_low_old', 'this_object_y',
            'this_object_y_old', 'this_object_y_low', 'this_object_y_low_old', 'this_object_sprite', 'this_object_sprite_old', 'this_object_palette',
-           'this_object_palette_old', 'this_object_timer', 'this_object_timer_old', 'screen_start_square_x', 'screen_start_square_x_low',
-           'screen_start_square_y', 'screen_start_square_y_low', 'angle', 'acceleration_x', 'acceleration_y', 'this_object_vel_x', 'this_object_vel_y',
+           'this_object_palette_old', 'this_object_timer', 'this_object_timer_old', 'target_square_x', 'target_square_x_low',
+           'target_square_y', 'target_square_y_low', 'angle', 'acceleration_x', 'acceleration_y', 'this_object_vel_x', 'this_object_vel_y',
            'this_object_angle', 'this_object_flags_lefted', 'this_object_width', 'this_object_height']
 with open(f'{W1}/gsyms.6502', 'w') as f:
     for n in need_g: f.write(f'{n} = &{G[n]:04X}\n')
@@ -45,9 +46,9 @@ with open(f'{W1}/gsyms.6502', 'w') as f:
     f.write(f'BEDLOOPEND = &{G[a.loopend]:04X}\n' if a.loopend else 'BEDLOOPEND = 0\n')
     f.write(f'BEDPOST = &{S[a.post]:04X}\n' if a.post else 'BEDPOST = 0\n')
     f.write(f'BEDMM = {1 if a.mm else 0}\n')
-r = subprocess.run([f'{ROOT}/tools/beebasm', '-i', f'{ROOT}/world/bed/driver.6502', '-v'], cwd=ROOT, capture_output=True, text=True)
+r = subprocess.run([f'{ROOT}/tools/beebasm', '-i', f'{SRC}/world/bed/driver.6502', '-v'], cwd=ROOT, capture_output=True, text=True)
 if r.returncode: print(r.stdout[-3000:], r.stderr[-3000:]); sys.exit(1)
-d = subprocess.run([f'{ROOT}/tools/beebasm', '-i', f'{ROOT}/world/bed/driver.6502', '-d'], cwd=ROOT, capture_output=True, text=True).stdout
+d = subprocess.run([f'{ROOT}/tools/beebasm', '-i', f'{SRC}/world/bed/driver.6502', '-d'], cwd=ROOT, capture_output=True, text=True).stdout
 D = {m[0]: int(m[1]) for m in re.findall(r"'(\w+)':(\d+)", d)}
 D['bd_cur'] = G['cold_end'] - 17; D['bd_done'] = G['cold_end'] - 16
 shutil.move(f'{W1}/DRIVER.bin', f'{O}/DRIVER.bin')

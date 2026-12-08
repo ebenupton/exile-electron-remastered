@@ -8561,3 +8561,185 @@ byte).  Sources: `sp/part.6502`, `sp/plot.6502`, `sp/loops.6502`, `sp/sp.6502`, 
   burn's units (74.5's item 2, whose floor is the obstacle: the step's size is known only after the tail) or units that do more than
   one column (a hot cell row of up to 4 lines fits two columns in a unit).
 - Two-read halves (`fpl/part-c2.6502`, `fpl/plot-c2.6502`) are kept for when the room grows.
+
+## 76. The camera publishes the target; the true screen drives everything (2026-12-08)
+
+The user's ruling: "Game publishes target (does all lookahead and pan math). True screen drives everything."  The game keeps its
+camera maths (`refocus_on_player`, the pan `scroll_offset_*`, the lookahead and the scroll decision `do_someting_in_one_direction_scrolls`,
+`L158E`, `can_we_scroll_screen`); the result is published only as the window's target T (`gfx_sync`).  The game has no view of its own:
+every use of Exile's view E (table 67.1's V1-V5, G3-G6, the plotter's old view) reads the screen the engine shows, as published
+(`WP_X`, `WP_Y`, `WP_SEQ`, section 67).  Work area `build/min/stage/cam/` (`RESUME.md`; `tree-c` the installed sources, `tree-b75`
+section 75 rebuilt, `pop/` the pop check, `tt/` the tail's checkpoint emulator).
+
+### 76.1 The design
+
+- **The target.**  `screen_start_square_*` is renamed `target_square_*` in `min/exile.6502`; the old name is defined only for the BBC
+  oracle (`IF MIN=0`), so no Electron code can read the target by its old name.  Readers: the scroll maths, `gfx_sync`, `gs_jump`
+  (`min/snd.6502`: `pf_start` at the target's square) and `vw_make`.  The sprite bank no longer imports it, nor the scroll's velocities
+  (`sp/build.sh`).
+- **Two views of the screen** (`vw_make`, `min/gfx.6502`, at every refocus).  Per axis, with W the published window and d = T - W: a
+  view is W + d with d limited to a lead, so T itself while the window is within the lead (the window only ever moves toward T: the view
+  is where the screen will be when what the game does now is drawn, as far as the lead reaches).  Both 7 x 4 squares.
+  - **S_v, visibility** (`VW_XL` .. `VW_Y`, zero page), lead 5 columns / 20 lines (section 67's): the plotter's views and its old view
+    (from S_v's motion `VW_DV`, &2F7C: `e_view`), the off-screen reject, `sp_eb`, the particles' cull, and through the plots the
+    on-screen flag and `reserve_objects`' choice.
+  - **S_s, spawning** (`screen_offset_*`, the original's own copy of its view), lead one square, 8 columns / 32 lines (76.3): the
+    squares that enter (`redraw_screen`'s handlers: doors, switches, nests, turrets, transporters), simulation membership
+    (`is_object_offscreen`: promotion, demotion, the background object's mark), sound distance and eviction (`L355B`), the redraw's water.
+- **The redraw from the screen's motion** (`rd_b`, page 2; `rd_go`, `rd_gen`, `min/redraw.6502`, the cold area).  When S_s moved as T
+  did (`vm_fz`: S_s was T at the last refocus and is now, or the screen is forced onto T) the original's rule, instruction for
+  instruction: the leading strip of the axis that moved, its handlers if that axis's low byte was 0 before; no motion, the original's
+  pass.  Otherwise (the window beyond the lead: S_s moves a column and 2-4 lines a field, several squares a loop) every square of S_s
+  that was not in S_s less its motion, each with its handlers.  So while the window keeps within the leads the game is the original's.
+- **Jumps, starts, restores, a far target, the view re-centred** (`VW_F`: `gs_jump`, `gs_far`, `narrow_clear_screen`): both views are
+  T, their motion the target's, until the window is within S_v's lead: the window is put onto the target first, then the screen
+  drives.  `p_es_forget` sets `VW_DV` from the zero-page velocities at every jump, so that a restored game and one that went on from its
+  save see the same old view before their first refocus.
+- **Equivalence.**  `VWM=1` (measuring) forces both views to T always: that build is the original's game (76.6).
+- **Room.**  Game bank: the dead particle wrappers (`p_rnd`, `p_pt_enter`, `p_pt_leave`) and their page-2 save area removed (`IF
+  MIN=0`); the original's `particle_stack` (256 bytes of cold, never used in MIN) `IF MIN=0`; the strip cache's stores and refocus's
+  handler flag (read by nothing in MIN) `IF MIN=0`; `gfx_sync`'s early-out by the velocities (and `VW_F`, `vm_ec`) instead of a copy of
+  the view; `pull_objects_in_from_tertiary_stack` to the cold area (27 cycles a loop at 2 MHz); `vw_make`'s rare variables, its leads and
+  `rd_b` in page 2.  Bank 15 bytes free, cold 9, page 2 0.
+
+### 76.2 The playfield tail's worst case (a latent fault, fixed at the source)
+
+Section 75's edge test seed 305 on this build showed one late field (2,648: the window's exit at line 159, 38 border pixels lit, 5,427
+displayed pixels wrong).  The interrupts-off span (the window's exit `lw_de+9` to `sp_exec`'s CLI, `snd_rx+12`) was 12,630 cycles.  A
+checkpoint emulator (`cam/tt/elkx-et-tt`: every fetch of the tail's checkpoints logged with its time in the field) took it apart:
+
+| piece (2 MHz cycles) | measured worst | bound |
+|---|---|---|
+| window exit to `pf_tail` (the stub, `lw_clr`, `lw_pp`, `pt_qe`) | 232 | fixed |
+| `pt_bnd` (`pf_want`, `pf_trim`) | 495 | |
+| `pf_fill` twice: up to two map squares (`pf_sq` 247-1,387 over all 65,536 squares, `sqcheck`) | 2,220 | 2 x (1,387 + 100) |
+| `pt_re` + the vertical try (`pf_try`) | 133 + 282 | |
+| **the tail's own vertical step `vj_do`** (a half tile row drawn by kernels: constant) | **6,296** | 6,296 |
+| `pt_bnd` after it, `pt_re`, the column try | 496 + 133 + 282 | |
+| to `sp_field`, then `sp_field` to the CLI | 111 + 2,146 | |
+
+`pf_tail` makes its own vertical step (two lines more, four a field) when a column step is wanted too, or when the window is more than
+`PF_TV` lines behind.  Before this section nothing stopped it doing that in a tail that had already made two map squares: 232 + 495 +
+2,974 + 415 + 6,296 + 911 + 2,257 = about 13,600 cycles, past the next display end (about 12,500 cycles after the window's exit: a span
+of 12,486 was on time, 12,532 late).  **The installed build has the fault**: on 60 edge seeds (301-360) section 75's images give 3 late
+fields (seeds 325, 328, 353; spans to 12,748), and 17 seeds over 12,000.
+
+The fix (`pf/pf.6502`, `pt_tvb` in the bank's free gap, the tail's test `LDA pf_tv` made `JSR pt_tvb`: three bytes changed, no timed code
+moved): the tail makes its own step only if it has made neither a step nor a map square (`pf_busy`).  Otherwise the slot makes the step
+in the next field (two lines that field).  Worst case now the larger of 232 + 495 + 2,974 + 415 + 282 + 2,257 (squares, no step) and
+232 + 495 + 415 + 6,296 + 911 + 2,257 (step, no squares) = **about 10,600 cycles**; measured: 60 seeds on this build 0 late, the span at
+most **10,590** (section 75's sources + the fix alone: 0 late, at most 10,434), the whole recording in real time at most 9,820 (section 75: 11,204).
+Margin to display end about 1,900 cycles (15%).  The fix costs nothing measurable (p4 3.701 with it on section 75's sources).
+
+### 76.3 Spawning: the latency, the lead, and the pops
+
+The pop check (`cam/pop/`: an emulator logging every field's displayed window and each slot's drawn and pending records, every loop's
+object stack, every handler call): a spawn is an object that appears in a slot the loop after one of `redraw_screen`'s handler calls
+for its square.  A **logic pop**: its rectangle shown before the logic had plotted it; an **engine pop**: plotted in time, drawn by the
+tail after it was shown.  Latency: from the handler call to the object's plot p50 8-10 fields (the object is created during the player's
+turn and plotted at its own); from capture to drawing (67.2) p50 5.
+
+The lead on the spawning edge, whole recording in real time (scrolling pops; one lead for both views unless stated):
+
+| lead (columns / lines) | spawned after its square showed | outside the visibility view at its plot |
+|---|---|---|
+| 0 / 0 (40,000 loops) | 25 | 22 |
+| 2 / 8 | 18 | 55 |
+| 5 / 20 | 5 | 7 |
+| **8 / 32** | **0** | **3** |
+| 16 / 64 | 1 | 5 |
+| installed (section 74: spawning at the target's edge) | 2 | 13 |
+
+So the spawning lead is one square (8 / 32), the visibility lead stays 5 / 20.  Final binary against section 75's, whole recording:
+
+| | section 75 | this section |
+|---|---|---|
+| spawned after shown | 9 (5 pistol bullets, 2 doors, a switch, a bird) | 5 (3 pistol bullets; 2 doors at a teleport's seek, below) |
+| outside the visibility view at its plot | 19 | 12 |
+| engine pops while scrolling (the tail's backlog in fast vertical scrolls, up to 25 fields) | 10 | 9 |
+| at jumps (the window cuts to the new place before the loop's plots are drawn) | 17 + 13 | 22 + 24 |
+
+Remaining, and the engine's: (1) a jump shows the new place before any object of that loop is drawn, and the window, started at the
+target's square, seeks the rest of the way showing squares above or left of the target, which the forced views do not hold; (2) the
+tail's backlog in fast vertical scrolls; (3) a 7 x 4 visibility view shifted toward T loses the window's trailing edge and, in a long
+loop, its leading one (the span from the window to the target would close both: not built, the user's decision).
+
+### 76.4 Measured
+
+- **The playthrough (p4 keys, 12,861 loops)**: section 75 3.701, this section **3.725 (+0.65%)**, the player's path identical at every loop.
+  By label (`prof-c` against `prof-b75`): the view code +242 cycles a loop (`vw_make` and its clamps, `rd_gen`, `rd_b`, `gfx_sync`'s new test,
+  less section 67's `p_eg`, `gs_sv`, the strip cache's stores), the game itself +141 (it plays slightly differently), the interrupt's per-field
+  work +880 (more fields).  The first measurement on section 74 (+0.16%) had the same view code cost; that game happened to do about 200
+  cycles a loop less.  Claws: the second clamp skipped while S_v is within its lead, `vw_make` skipped when both views are T and the target
+  is still, `vm_cl`'s calling convention: 3.733 -> 3.725.
+- **Removal radius (not installed; 12 kept)**, priced like for like by forking the p4 replay at 31 points, 150 loops each: 8 -3.4%, 6 -3.9%,
+  4 -5.8% fields a loop; the player's path kept in 30, 31, 29 of the 31 windows.  On the whole p4 run the player leaves the playthrough for
+  good at loop 588 (radius 8) or 624 (6, 4); to there -4.8 / -6.0 / -6.9%.
+- Timing-neutral `free_cycles`: this build 3,193,097,533, `VWM=1` 3,197,024,317.
+
+### 76.5 The gate (`tree-c`; logs `cam/gate-c`, `full-c`, `tn-c`, `tn-cv`, `p2-c`, `uf-c-sd`, bed `camc`)
+
+| check | result |
+|---|---|
+| `VWM=1` (both views forced to T) timing-neutral, whole recording | **identical** to `clip/tn-c12/tn.trace` at all 115,570 loops; game_time identical to `pm/tn-f5`; the oracle variant `eq/otrace-eq.bin` identical |
+| this build timing-neutral | the new reference (76.6); parts from `win/ref` at loop 1,305 |
+| the whole recording in real time (`full-c`) | 16,817 pictures, **0 wrong**, 0 gap bytes, 0 stores into low's or the cold area's code; every locked field 158/8; span lengths section 75's set (6815-6823); interrupts-off span at most **9,820** (section 75: 11,204) |
+| `gate.sh c` | `pslot_t` 1,040 slots 0 off; `pcal` units 500, every slot its length; `pstep_t`, `pmake_t`, `kbtest`, `kftest`, `ebtest` 20,000, `lwtest`, `tcheck` 0 wrong; `sim` x4; `sqcheck` 65,536 0 wrong; `memcheck` as before; `pftb` 8 runs 0 ring errors, 0 wrong, all 158/8; the oracle's images as `min/grind/oracle.md5`; strict gate (run alone) PASS |
+| edge test | seeds 305-307: 0 border-lit, 0 mismatched; **60 seeds (301-360): 0 late fields, span at most 10,590** (section 75's images: 3 late, at most 12,748) |
+| forced water, flash, earthquake (`fxt A B C`) | 0 wrong |
+| save and restore at 3,000, 20,000, 60,000, 100,000, to the recording's end | **PROOF PASS** at all four (restore = save-and-continue, trace and game_time) |
+| uiflow (both machines, and the ElkSD128 latch model), firstloop, the title's wait | PASS, PASS, PASS; EQUAL; 400 fields |
+| `world/worldtb.mjs` 20,000 fields | 19,909 checked, 0 wrong |
+| `min/grind/gate.sh` (SPSYM the build's) | GATE PASS 3.15, `pfid` PASS |
+| the bed (`camc` against section 75's `fplc`) | no late frames, background errors or lit borders in any run; throughput up in 8 of 9 (load8 1.208 -> 1.456); wrong frames within -2% .. +11% (vert +7%, load8 +11%; main, follow, osc lower) |
+| the playthrough (p4) | 3.701 -> 3.725 fields a loop (+0.65%), the player's path identical at every loop |
+
+### 76.6 References (for later agents)
+
+- **The timing-neutral reference is this build's own**: `build/min/stage/cam/ref/tn.trace` (md5 `f580185385a40ad221e37f36ae1292ec`), `ref/gt.bin` (`3c6d7c468f5863c50076597d35a226e5`),
+  `ref/symbols.txt`.  It parts from section 67's `win/ref` at loop 1,305 (the window, and so the screen's views, beyond their leads).  A
+  later change that moves the window's timing in the timing-neutral emulator moves the game wherever the window lags beyond a lead: judge it
+  on its `VWM=1` build and its pictures, and make the reference again.
+- **The equivalence with the original** is the `VWM=1` build's: identical to `clip/tn-c12/tn.trace`, game_time to `pm/tn-f5/gt.bin`, and
+  the oracle variant `eq/otrace-eq.bin`.
+- `min/grind/gate.sh` unchanged (step 4 on the `VWM=1` build).  `min/edgetest` and `world/bed`'s drivers set the target and say so by
+  `vm_ec` (`gfx_sync` would otherwise skip them); `world/bed/mkbed.py` reads its own tree's `exile.6502` and driver.
+- Trees copied from trees keep the edge test's `ROOT` (`min/edgetest/*.py`): set it to the tree itself before an edge run (76.7).
+
+### 76.7 Incidents in the work (no installed file affected)
+
+- My first gate run of `p2b.sh` still had fpl's `R=$S/fpl`: for about five minutes it ran on `fpl/tree-c` (section 75's installed sources)
+  and wrote into `fpl/p2-c`, `fpl/fxt-c*` and `fpl/proof-c-*` before I killed it by PID.  fpl's `proof.txt` results (all PASS) were not
+  touched; `fpl/p2-c` and `fpl/fxt-c*` were made again by fpl's own commands on the same tree (the same results); `fpl/p2-c/proof-*.out`
+  (console logs) are partial.
+- Copied trees kept another tree's edge-test `ROOT`, so some early edge runs loaded another tree's images; every edge figure above was
+  made again with each tree's own.
+- The 180-run edge sweep's episode logs (about 14 MB a run) filled the disk for some minutes; they were deleted, and the sweep's script
+  now deletes each run's after it.
+
+### 76.8 Installed
+
+Installed 2026-12-08 by `build/min/stage/cam/install.sh` (`INSTALL.lock`; section 75's images checked against `fpl/installed-c.md5`;
+before-copies in `cam/install-before/`; the installed sources rebuilt afresh to the same images byte for byte).  Sources: `pf/pf.6502`,
+`pf/ipc.6502`, `pf/PF.bin`, `min/build.sh`, `min/cold.txt`, `min/exile.6502`, `min/gfx.6502`, `min/layout.6502`, `min/snd.6502`,
+`min/redraw.6502` (new), `min/edgetest/driver.6502`, `min/edgetest/mkdrv.py`, `sp/build.sh`, `sp/ebtest.py`, `sp/po.6502`, `sp/SP.bin`,
+`world/bed/driver.6502`, `world/bed/mkbed.py`.  `min/grind/gate.sh` on the installed port: GATE PASS 3.15, `pfid` PASS.  `docs/engine-api.md`
+updated (`cam/docpatch76.py`: the header, 2.0.2, 2.0.4, 2.1, `gfx_sync`, 5.1, 5.7, 5.8).
+
+| file | md5 |
+|---|---|
+| `sp/SP.bin` | 043b4bfa2605473067a267f515f2b110 |
+| `build/sp/SP.bin` | 043b4bfa2605473067a267f515f2b110 |
+| `build/min/e/SP.bin` | 043b4bfa2605473067a267f515f2b110 |
+| `pf/PF.bin` | 2812bec4c95ed95ee208cca0d59cbe8e |
+| `build/pf/PF.bin` | 2812bec4c95ed95ee208cca0d59cbe8e |
+| `build/min/e/PF.bin` | 3961c7583c15a7511f67b7a3656704fb |
+| `build/min/e/GAME.rom` | 0f9a37d011e1c585f80970b90c5485d6 |
+| `build/min/e/LOWIMG` | 1c64065fb5b77a26ff4c09d4f89a0421 |
+| `build/min/e/LOADER.bin` | 595d42f3134dbc8145f5b11d72cd10c6 |
+| `build/min/e/AUX.bin` | 43ff1d1e4896a2d34a06883147e4248e |
+| `build/min/e/SUPER.bin` | 45c99f8b5f2ca8488bdee8c097d365df |
+| `build/min/e/AUXUI.bin` | 1108e99615ee15a605f33100e8d07029 |
+| `build/min/e/exile-min.ssd` | 3a4345c5f39ee3218bf8012ff84302f6 |
+| `build/sp/SPLOW.bin` | 684ebd488d64a5ada675e8fa8c78b453 |
+| `build/sp/SPLOW2.bin` | 2856ede17f6eecce41c575c856b64e03 |

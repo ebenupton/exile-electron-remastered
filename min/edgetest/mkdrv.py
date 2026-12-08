@@ -23,8 +23,8 @@ need_g = ['lw_gm', 'cur_bank', 'lw_pf', 'lw_b30', 'lw_irq', 'lw_bk', 'lw_iq', 'g
 need_zp = ['current_object', 'skip_sprite_calculation_flags', 'this_object_flags', 'this_object_flags_old', 'this_object_flipping_flags',
            'this_object_flipping_flags_old', 'this_object_x', 'this_object_x_old', 'this_object_x_low', 'this_object_x_low_old', 'this_object_y',
            'this_object_y_old', 'this_object_y_low', 'this_object_y_low_old', 'this_object_sprite', 'this_object_sprite_old', 'this_object_palette',
-           'this_object_palette_old', 'this_object_timer', 'this_object_timer_old', 'screen_start_square_x', 'screen_start_square_x_low',
-           'screen_start_square_y', 'screen_start_square_y_low', 'angle', 'acceleration_x', 'acceleration_y', 'this_object_vel_x', 'this_object_vel_y',
+           'this_object_palette_old', 'this_object_timer', 'this_object_timer_old', 'target_square_x', 'target_square_x_low',
+           'target_square_y', 'target_square_y_low', 'angle', 'acceleration_x', 'acceleration_y', 'this_object_vel_x', 'this_object_vel_y',
            'this_object_angle', 'this_object_flags_lefted', 'this_object_width', 'this_object_height']
 with open(f'{O}/gsyms.6502', 'w') as f:
     for n in need_g: f.write(f'{n} = &{G[n]:04X}\n')

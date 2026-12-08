@@ -231,10 +231,16 @@ loop_counter_every_10=&C3
 loop_counter_every_08=&C4
 loop_counter_every_04=&C5
 loop_counter_every_02=&C6
+target_square_x_low=&C7         ; (cam, plan section 76: the camera's TARGET, the original's screen_start_square_*: in the
+target_square_x=&C8             ; Electron build only the scroll maths, gfx_sync and vw_make read it; everything that read the view reads
+target_square_y_low=&C9         ; the screen, VW_XL .. VW_Y: min/gfx.6502)
+target_square_y=&CA
+IF MIN=0
 screen_start_square_x_low=&C7
 screen_start_square_x=&C8
 screen_start_square_y_low=&C9
 screen_start_square_y=&CA
+ENDIF
 scroll_square_x_velocity_low=&CB
 scroll_square_x_velocity_high=&CC
 scroll_square_y_velocity_low=&CD
@@ -2748,7 +2754,7 @@ IF MIN
     ; is known without the plot when, along each axis, the object's square is either clear of the view whatever the
     ; low bytes are (far: dx = x - view x in 8..&FE, dy in 6..&FE: the same eight-bit differences plot_sprite takes)
     ; or inside it clear of both edges (dx in 1..4, dy in 1..2), and it is far along one at least.  The view is the
-    ; game's own (screen_start_square_x, _y: clip section, as the original's plotter clips to it).  The skip flags &F0
+    ; screen's (VW_X, VW_Y: plan section 76; the original's plotter clips to its view).  The skip flags &F0
     ; (neither image to be worked out) need no view: plot_sprite only rotates them to &0F.  (The slot has no image drawn:
     ; its last plot left the new image off, and the sprite bank emptied its record then.)  Anything else: the real plotter
     LDA skip_sprite_calculation_flags
@@ -5020,12 +5026,12 @@ ENDIF
     BCC L1558
     BEQ L154E
     LDY #$04
-    LDA screen_start_square_x_low
+    LDA target_square_x_low
     AND #$7F
     BEQ L1557
 .L154E
     LDY #$02
-    LDA screen_start_square_x_low
+    LDA target_square_x_low
     AND #$20
     BEQ L1557
     DEY
@@ -5059,7 +5065,7 @@ ENDIF
     TYA
     BCC L1582
     LDA #$01
-    BIT screen_start_square_y_low
+    BIT target_square_y_low
     BVS L157D
     LDA #$02
 .L157D
@@ -5077,30 +5083,34 @@ ENDIF
 .L158E
     JSR narrow_clear_screen     ; Port (NARROW): the redraw below clears only the rows that leave
     LDA #$80
-    STA screen_start_square_x_low
-    STA screen_start_square_y_low
+    STA target_square_x_low
+    STA target_square_y_low
     LDA this_object_y_centre_OR_particle_y
     SEC
     SBC #VH DIV 2-1             ; Port: (3; 1 in the standard version)
-    STA screen_start_square_y
+    STA target_square_y
     LDA this_object_x_centre_OR_particle_x
     SBC #VW DIV 2               ; Port: (4)
-    STA screen_start_square_x
+    STA target_square_x
     LDA #$FE
     STA scroll_y_direction
     LDA #$00
     STA scroll_x_direction
     JSR refocus_on_player
     JSR set_screen_start_address
-    LDA screen_start_square_y
+    LDA target_square_y
     CLC
     ADC #VH                     ; Port: (8; 4 in the standard version)
-    STA screen_start_square_y
+    STA target_square_y
     LDX #VH*2                   ; Port: (16; 8)
 .L15B8
     STX other_object_minus_10_OR_this_object_width_divided_32
     JSR refocus_on_player
+IF MIN
+    JSR rd_b                    ; (cam: redraw_screen's: min/gfx.6502, min/redraw.6502)
+ELSE
     JSR redraw_screen
+ENDIF
     JSR plot_background_strip_from_cache
     LDX other_object_minus_10_OR_this_object_width_divided_32
     DEX
@@ -5125,7 +5135,7 @@ ENDIF
 ; Area: kern
 .ship_not_moving
     LDA this_object_x_centre_low_OR_particle_x_low,X ; this_object_centre_x_low
-    CMP screen_start_square_x_low,X
+    CMP target_square_x_low,X
     LDA #$00                    ; Port: the borrow in Y, not on the stack: C -> 0/1 (A is dead here)
     ROL A
     TAY
@@ -5160,7 +5170,7 @@ ENDIF
     CLC
     ADC this_object_x_centre_OR_particle_x,X ; this_object_centre_x
     CPY #$01                    ; Port: C = the compare's carry (Y = 0/1)
-    SBC screen_start_square_x,X
+    SBC target_square_x,X
     SEC
     SBC something_scrolly_x,X
     CMP scroll_x_direction,X
@@ -5320,6 +5330,7 @@ ENDIF
 ; Area: cold
 ; Area: kern
 .refocus_on_player
+IF MIN=0                        ; (cam, plan section 76: redraw_screen works out its handlers from the screen's own motion)
     LDY #$00
     LDA scroll_y_direction ; first the y direction, then the x direction
     BEQ L1623
@@ -5334,6 +5345,7 @@ ENDIF
     DEY ; if so, we need to call object handlers
 .L162C
     STY call_object_handlers_when_redrawing_screen  ; note whether background object handlers are needed
+ENDIF
     LDA scroll_x_direction+2                          ; y direction (was X = 2): use the scroll direction to:
     CMP #$80                                          ; C = bit 7, as the ASL A gave
     LDY #$00
@@ -5346,12 +5358,12 @@ ENDIF
     AND #$C0
     STA scroll_square_x_velocity_low+2                ; calculate scroll square velocities
     CLC
-    ADC screen_start_square_x_low+2
-    STA screen_start_square_x_low+2                   ; and new screen start square positions
+    ADC target_square_x_low+2
+    STA target_square_x_low+2                   ; and new screen start square positions
     TYA
     STA scroll_square_x_velocity_high+2
-    ADC screen_start_square_x+2
-    STA screen_start_square_x+2
+    ADC target_square_x+2
+    STA target_square_x+2
     LDA scroll_x_direction                            ; x direction (was X = 0)
     ASL A
     LDY #$00
@@ -5366,15 +5378,15 @@ ENDIF
     ASL A
     STA scroll_square_x_velocity_low
     CLC
-    ADC screen_start_square_x_low
-    STA screen_start_square_x_low
+    ADC target_square_x_low
+    STA target_square_x_low
 IF MIN=0
     TAX
 ENDIF                           ; (section 20: dead / C already 0 on the Electron build, the analyser's finding)
     TYA
     STA scroll_square_x_velocity_high
-    ADC screen_start_square_x
-    STA screen_start_square_x
+    ADC target_square_x
+    STA target_square_x
 IF MIN=0                        ; (MIN, section 14: the original plotter's screen address of the view's corner -- an eight-step
                                 ; division -- and its offsets for the old image: nothing here reads them.  Kept: the view's corner
                                 ; for is_object_offscreen (screen_offset_x), the scroll's velocities, and Y for redraw_screen)
@@ -5417,35 +5429,16 @@ ENDIF
 ; Area: kern
 .elk_soff_done
 IF MIN
-    LDA scroll_square_x_velocity_low    ; (clip) the views' count, for the sprite bank's plot and the skip of unchanged objects: a
-    ORA scroll_square_x_velocity_high   ; refocus that scrolls (its velocities give the old view) or the first after one that did
-    ORA scroll_square_y_velocity_low    ; (the old view the whole view again).  A jump forgets both sides' (gs_jump, sp_init)
-    ORA scroll_square_y_velocity_high
-    BNE p_eg_i
-    LDA E_VL                    ; port: ok (MIN only: main memory, pf/ipc.6502)
-    BEQ p_eg_x
-    LDA #0
-.p_eg_i
-    STA E_VL                    ; port: ok (MIN only: main memory, pf/ipc.6502)
-    INC E_GEN                   ; port: ok (MIN only: main memory, pf/ipc.6502)
-    INC vm_ec                   ; (win: the view moved, for vw_make: min/gfx.6502)
-.p_eg_x
-    JSR vw_make                 ; (win: the logic's visibility view, from the window the playfield bank published and this view:
-                                ; min/gfx.6502; X is get_water_level_for_x's below, A and Y written before read)
-    LDA screen_start_square_x_low+2
-    STA screen_offset_x_low+2
-    LDA screen_start_square_x+2
-    STA screen_offset_x+2
-    LDA screen_start_square_x_low
-    STA screen_offset_x_low
-    LDA screen_start_square_x
-    STA screen_offset_x
-    JSR get_water_level_for_x   ; (water_level, water_level_low for the view's column, as the original leaves them)
+    JSR vw_make                 ; (cam, plan section 76: the game has no view: the screen's two views, the visibility view VW_XL .. VW_Y
+                                ; and the spawning view screen_offset_*, from the window the playfield bank published and the target
+                                ; this refocus made (screen_start_square_*), their motion, E_GEN: min/gfx.6502)
+    LDA screen_offset_x         ; (water_level, water_level_low for the spawning view's column, as the original leaves them for its view)
+    JSR get_water_level_for_x
     LDY #$01                    ; Y for redraw_screen, as the original's: 0 if the water is VH squares or more below the view's top
     LDA water_level_low
-    SBC screen_start_square_y_low
+    SBC screen_offset_y_low
     LDA water_level
-    SBC screen_start_square_y
+    SBC screen_offset_y
     BCC p_rf_x
     CMP #VH
     BCC p_rf_x
@@ -7390,7 +7383,11 @@ ENDIF
     BNE L1DFA
     JSR focus_on_player_maybe
     JSR refocus_on_player
+IF MIN
+    JSR rd_b                    ; (cam: redraw_screen's: min/gfx.6502, min/redraw.6502)
+ELSE
     JSR redraw_screen
+ENDIF
     LDX #$00
     STX can_we_scroll_screen
 .L1DFA
@@ -9618,6 +9615,7 @@ ENDIF
 
 ; Area: cold
 .particle_stack                 ; a page, so that no indexed read of it crosses one)
+IF MIN=0                        ; (cam, plan section 76: the original's particles never run in MIN: its main memory freed)
     equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
     equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
     equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
@@ -9643,6 +9641,7 @@ particle_stack_x=particle_stack+4
 particle_stack_y=particle_stack+5
 particle_stack_ttl=particle_stack+6
 particle_stack_type=particle_stack+7
+ENDIF
 ; Area: low
 
 ; Area: hot
@@ -12049,12 +12048,20 @@ ENDIF
     SEC
     LDA object_stack_x,Y  ; port: ok
     SBC #$04
+IF MIN
+    SBC screen_offset_x                               ; (cam, plan section 76: the spawning view S_s, not the target)
+ELSE
     SBC screen_start_square_x                         ; object_x - 4 - screen_x
+ENDIF
     JSR make_positive
     STA zp_various_9d ; tmp
     LDA object_stack_y,Y  ; port: ok
     SBC #$01
+IF MIN
+    SBC screen_offset_y                               ; (cam)
+ELSE
     SBC screen_start_square_y                         ; object_y - 1 - screen_y
+ENDIF
     JSR make_positive
     ADC zp_various_9d ; tmp
     ROR A ; average the two
@@ -12279,6 +12286,9 @@ ENDIF
 ; Area: kern
 .redraw_screen
 .p_redraw_go
+IF MIN
+    ; (cam, plan section 76: not called in the Electron build: its callers call rd_go, min/redraw.6502)
+ELSE
     LDA scroll_x_direction
     BEQ not_scrolling_x
 
@@ -12353,16 +12363,21 @@ IF MIN=0                        ; (MIN: the leaving edge is the playfield bank's
     BNE L36C9 ; repeat until we've cleared the edge
 ENDIF
 ENDIF
+    ; (the x path's tail: .elk_cleared_column)
+ENDIF
 ; Area: cold
 ; Area: kern
 .elk_cleared_column
+IF MIN=0                        ; (cam: MIN's redraw_screen enters L375B itself)
     LDY #VH ; strip length (Port: 8; 4 in the standard version)
     LDA #square_y ; when redrawing strip, increase &97 square_y
     LDX #$02 ; scroll in X
     JMP L375B ; done_scrolling (A=square_y is never 0, so the old BNE was always taken)
+ENDIF
 ; Area: cold
 ; Area: kern
 .not_scrolling_x
+IF MIN=0                        ; (cam)
     LDX scroll_y_direction
     BEQ L375B
 
@@ -12443,17 +12458,24 @@ ELSE
     BNE L3719
 ENDIF
 ENDIF
+ENDIF                           ; (cam)
 ; Area: cold
 ; Area: kern
 .elk_cleared_rows
+IF MIN=0                        ; (cam)
     LDA #$95 ; when redrawing strip, increase &95 square_x
     LDY #VW ; strip length = 8 squares (Port: VW)
     LDX #$00
+ENDIF
 ;;  done_scrolling                                                                ; X = 0 for y scrolling, X = 2 for x scrolling
 .L375B
     STA strip_axis              ; Port: (was STA L10EB+1: the strip plotter is in the other bank now)
     STA L378A+1 ; self modifying code                   ; use square_[x|y] variable depending on direction
+IF MIN
+    LDA screen_offset_x_low,X   ; (cam: the spawning view's: X = 2 its y low, X = 0 its x low)
+ELSE
     LDA screen_start_square_x_low,X ; X = 2, &c9 screen_start_square_y_low; X = 0, &c7 screen_start_square_x_low
+ENDIF
     BEQ L3767
     INY ; add one extra square to strip if needed
 .L3767
@@ -12463,7 +12485,11 @@ ENDIF
     PHA
     TXA
     PHA
+IF MIN
+    LDA rd_flag                 ; (cam: redraw_screen's: the strip entered the screen)
+ELSE
     LDA call_object_handlers_when_redrawing_screen  ; should we call background object handlers?
+ENDIF
     AND #$80
     STA background_processing_flag                    ; note this in background_processing_flag
     DEY                         ; Port: plotter_x = strip_length-1 from Y, not a main-RAM DEC (STY leaves N)
@@ -12473,9 +12499,11 @@ ENDIF
 .L3779
     JSR determine_background                    ; this actually plots for movement and teleporting
     LDX plotter_x ; strip_length_two
+IF MIN=0                        ; (cam, plan section 76: nothing reads the strip's cache in MIN: the playfield bank draws the map)
     STA background_strip_cache_sprite,X            ; cache the background
     LDA square_orientation
     STA background_strip_cache_orientation,X
+ENDIF
 .L378A
     INC square_x ; actually &95|&97 square_[x|y], modified by &375e
     DEX ; Port: the loop rotated (test at the bottom): X = plotter_x from the LDX above; DEX/STX beats a main-RAM DEC
@@ -16931,6 +16959,7 @@ IF MIN=0                        ; (MIN: not assembled, with p_add_particles_body
 ENDIF
 .p_rnd_0                        ; (a label, so that the IF below is this area's)
 .p_rnd                          ; Port (PISO): increment_timers, on the particles' own state (particle_rng: the wrappers
+IF MIN=0                        ; (cam, plan section 76: the original's particles never run in MIN: p_rnd and the wrappers are dead)
     ADC particle_rng+3          ; used to exchange it with timer_1..4 on the way in and out)
     ADC particle_rng+0
     STA particle_rng+0
@@ -16983,6 +17012,7 @@ ENDIF
     LDA p_pt_a
     PLP
     RTS
+ENDIF
 ; Area: hot
 .port_deferred_helpers_end
 .scan_keys                      ; the IRQ's full 39-key scan, done here

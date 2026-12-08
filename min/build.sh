@@ -9,7 +9,7 @@ if [ "${ORACLE:-0}" = 1 ]; then
   D="$D -D MIN=0"
   B=build/min/o
   mkdir -p $B
-  SRAM=0 KERN=0 python3 min/streams.py min/exile.6502 $B src/glue.6502 src/glue-common.6502 src/kernels.6502 src/fused.6502 min/low.6502 min/gfx.6502 min/part.6502 min/memo.6502 pf/ipc.6502 min/uilow.6502 min/uilow2.6502
+  SRAM=0 KERN=0 python3 min/streams.py min/exile.6502 $B src/glue.6502 src/glue-common.6502 src/kernels.6502 src/fused.6502 min/low.6502 min/gfx.6502 min/part.6502 min/memo.6502 pf/ipc.6502 min/uilow.6502 min/uilow2.6502 min/redraw.6502 min/snd.6502
   sed -e "s#build/EXMC#$B/EXMC#" src/loader.6502 > $B/loader.6502
   sed -e "s#build/exile-#$B/exile-#g" -e "s#\"build/EX#\"$B/EX#g" -e "s#src/loader.6502#$B/loader.6502#" src/layout.6502 > $B/layout.6502
   $BEEBASM $D -D ELK=0 -i $B/layout.6502 -v > $B/compile.txt 2>&1 || { grep -B3 -A6 -i "error" $B/compile.txt | head -30; exit 1; }
@@ -25,11 +25,11 @@ fi
 B=build/min/e
 mkdir -p $B
 python3 min/mkbanks.py ${PFBIN:-pf/PF.bin} ${SPBIN:-sp/SP.bin} $B ${PFSYM:-build/pf/symbols.txt}
-SRAM=0 KERN=0 OVERFLOW=${COLD-min/cold.txt} AREAMAP=cold=hot,kern=hot,kernlo=hot,hot0=hot,lowcold=hot python3 min/streams.py min/exile.6502 $B min/low.6502 min/gfx.6502 min/defs.6502 min/part.6502 min/memo.6502 pf/ipc.6502 min/uilow.6502 min/uilow2.6502 min/snd.6502 > $B/streams.log 2>&1 || true
+SRAM=0 KERN=0 OVERFLOW=${COLD-min/cold.txt} AREAMAP=cold=hot,kern=hot,kernlo=hot,hot0=hot,lowcold=hot python3 min/streams.py min/exile.6502 $B min/low.6502 min/gfx.6502 min/defs.6502 min/part.6502 min/memo.6502 pf/ipc.6502 min/uilow.6502 min/uilow2.6502 min/snd.6502 min/redraw.6502 > $B/streams.log 2>&1 || true
 grep -v "^  .*port: ok" $B/streams.log | head -40
 ! grep -q "^streams: [0-9]* errors" $B/streams.log || { echo "min/build.sh: streams errors (above): not built"; exit 1; }   # (section 20: a fall-through across areas once built silently)
-$BEEBASM $D -D MIN=1 -D ELK=0 -D NOGUARD=${NOGUARD:-0} -D VWMX=${VWMX:-5} -D VWMY=${VWMY:-20} -D VWM=${VWM:-0} -D VWDBG=${VWDBG:-0} -i min/layout.6502 -v > $B/compile.txt 2>&1 || { grep -B3 -A6 -i "error" $B/compile.txt | head -30; exit 1; }
-$BEEBASM $D -D MIN=1 -D ELK=0 -D NOGUARD=${NOGUARD:-0} -D VWMX=${VWMX:-5} -D VWMY=${VWMY:-20} -D VWM=${VWM:-0} -D VWDBG=${VWDBG:-0} -i min/layout.6502 -d 2>/dev/null | grep "^\[{" > $B/symbols.txt
+$BEEBASM $D -D MIN=1 -D ELK=0 -D NOGUARD=${NOGUARD:-0} -D VWMX=${VWMX:-5} -D VWMY=${VWMY:-20} -D VWSX=${VWSX:-8} -D VWSY=${VWSY:-32} -D VWM=${VWM:-0} -D VWDBG=${VWDBG:-0} -i min/layout.6502 -v > $B/compile.txt 2>&1 || { grep -B3 -A6 -i "error" $B/compile.txt | head -30; exit 1; }
+$BEEBASM $D -D MIN=1 -D ELK=0 -D NOGUARD=${NOGUARD:-0} -D VWMX=${VWMX:-5} -D VWMY=${VWMY:-20} -D VWSX=${VWSX:-8} -D VWSY=${VWSY:-32} -D VWM=${VWM:-0} -D VWDBG=${VWDBG:-0} -i min/layout.6502 -d 2>/dev/null | grep "^\[{" > $B/symbols.txt
 grep -E "^low" $B/compile.txt
 python3 min/sizes.py $B
 if [ -f min/sv.6502 ]; then   # (sv, plan section 56: the Supervisor's F1, F2, F6 overlay, SV and SVA)

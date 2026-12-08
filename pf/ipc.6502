@@ -96,7 +96,9 @@ VW_XL   = &57                   \ (win) the logic's visibility view V, in the ga
 VW_X    = &58                   \ section 17 moved it into the sprite bank, and left out of every trace comparison): x low, x, y low, y,
 VW_YL   = &59                   \ as screen_start_square_*; written only by vw_make (sp/po.6502); read by the game's off-screen reject
 VW_Y    = &5A                   \ (min/exile.6502 plot_object), the particles' cull (min/part.6502) and the plotter's views (e_view)
-E_VL    = &2F7B                 \ (clip) the game's: the last refocus's velocities ORed (0: it did not scroll): elk_soff_done
+E_VL    = &2F7B                 \ (clip) the game's: (cam, plan section 76) not 0: the visibility view moved at the last refocus (vw_make)
+VW_DV   = &2F7C                 \ (cam, plan section 76) the visibility view's motion at the last refocus, dS_v (x low, x, y low, y: as the
+                                \ velocities scroll_square_*_velocity_*): vw_make (min/gfx.6502) writes it, e_view (sp/po.6502) reads it for the old view
 PQ_Q    = &2F80                 \ the ring: eight requests of sixteen bytes: kind, how many, x low,
                                 \ y low, x, y, angle, acceleration x, y, velocity x, y, the object's angle, its flags,
                                 \ width, height, and (pt) the kind's flags as the game's table has them (the jetpack's are rewritten)

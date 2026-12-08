@@ -38,10 +38,10 @@
 .ev_l
     LDA #0                      \ its first from the new one's: the velocity's negative, if it is negative; else 0
     SEC
-    SBC scroll_square_x_velocity_low,X
+    SBC VW_DV,X
     TAY
     LDA #0
-    SBC scroll_square_x_velocity_high,X
+    SBC VW_DV+1,X
     BPL ev_1
     LDA #0
     TAY
@@ -49,8 +49,8 @@
     STA P_LH+1,X
     TYA
     STA P_LL+1,X
-    LDA scroll_square_x_velocity_low,X      \ its size: the view's less the velocity's size
-    LDY scroll_square_x_velocity_high,X
+    LDA VW_DV,X                 \ its size: the view's less the motion's size
+    LDY VW_DV+1,X
     CLC
     BMI ev_2
     EOR #&FF

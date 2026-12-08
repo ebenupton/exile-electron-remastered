@@ -10,7 +10,6 @@ GF_FAR_Y = 33                   \ ... or this many lines
 
 .gf_w       EQUW 0, 0           \ the window's target as last given: byte column, line
 .gf_up      EQUB 0              \ 0: no window yet, or the last loop's target was far (gs_far): this loop jumps
-.gs_raw     EQUD 0              \ the view's four bytes (screen_start_square_x_low .. _y) at the last loop that made a target
 .gf_t       EQUB 0
 .gf_loops   EQUW 0              \ (counts: loops, jumps: for the harness)
 .gf_jumps   EQUW 0
@@ -34,43 +33,35 @@ GF_FAR_Y = 33                   \ ... or this many lines
 .gs_t
     \ (section 28, worklist item 38: the view's four bytes as they were at the last loop that came this far, and no jump put
     \ off (gf_up): the target would be the last one, and nothing below would be done but making it: 63% of loops)
+    \ (cam, plan section 76: the target moves only at a refocus, by its velocities, or at a jump: gf_up 0, or VW_F set by the view
+    \ re-centred; so velocities of 0 at the last refocus are the target as it was.  The drivers, world/bed and min/edgetest, which set
+    \ the target themselves, say so by vm_ec)
     LDA gf_up
     BEQ gs_go
-    LDA screen_start_square_x_low
-    CMP gs_raw
-    BNE gs_go
-    LDA screen_start_square_x
-    CMP gs_raw+1
-    BNE gs_go
-    LDA screen_start_square_y_low
-    CMP gs_raw+2
-    BNE gs_go
-    LDA screen_start_square_y
-    CMP gs_raw+3
+    LDA scroll_square_x_velocity_low
+    ORA scroll_square_x_velocity_high
+    ORA scroll_square_y_velocity_low
+    ORA scroll_square_y_velocity_high
+    ORA VW_F
+    ORA vm_ec
     BNE gs_go
     RTS
 .gs_go
-    LDX #3
-.gs_sv
-    LDA screen_start_square_x_low,X
-    STA gs_raw,X
-    DEX
-    BPL gs_sv
-    \ the target: column = screen_start_square_x * 8 + screen_start_square_x_low >> 5; line =
-    \ screen_start_square_y * 32 + screen_start_square_y_low >> 3 (even)
-    LDA screen_start_square_x
+    \ the target: column = target_square_x * 8 + target_square_x_low >> 5; line =
+    \ target_square_y * 32 + target_square_y_low >> 3 (even)
+    LDA target_square_x
     LSR A
     LSR A
     LSR A
     LSR A
     LSR A
     STA lw_tg+1
-    LDA screen_start_square_x
+    LDA target_square_x
     ASL A
     ASL A
     ASL A
     STA gf_t
-    LDA screen_start_square_x_low
+    LDA target_square_x_low
     LSR A
     LSR A
     LSR A
@@ -78,19 +69,19 @@ GF_FAR_Y = 33                   \ ... or this many lines
     LSR A
     ORA gf_t
     STA lw_tg
-    LDA screen_start_square_y
+    LDA target_square_y
     ASL A
     ASL A
     ASL A
     ASL A
     ASL A
     STA lw_tg+3                 \ (lw_tg+3 is the low byte's top bits for now)
-    LDA screen_start_square_y
+    LDA target_square_y
     LSR A
     LSR A
     LSR A
     TAY
-    LDA screen_start_square_y_low
+    LDA target_square_y_low
     LSR A
     LSR A
     LSR A
@@ -169,24 +160,55 @@ GF_FAR_Y = 33                   \ ... or this many lines
 \ slot's record: its next plot is not preceded by an unplot); then the rest of the way (within the square) by
 \ seeking
 \ (fpl: gs_jump is in main memory, page 2: min/snd.6502)
-\ ---- vw_make (win): from elk_soff_done (min/exile.6502), every refocus: the logic's visibility view V (zero page VW_XL .. VW_Y), from the window the playfield bank last published
-\ (WP_X, WP_Y: read whole by its count WP_SEQ) and the game's own view E (screen_start_square_*).  Per axis, d = E - W in the game's
-\ units (a square and 256ths): within the margin (VWMX columns, VWMY lines) V is E itself, exactly; beyond it V is the window moved
-\ the margin toward E (the window's place when what is plotted now is drawn: a loop and the drawing's latency on).  V is 7 x 4
-\ squares always, as E.  VW_F bit 7 (a jump, a start, a restore, a far target): V is E until both axes are within the margin.  A
-\ changed V counts E_GEN (the plotter's views and the game's skip of unchanged objects are worked out again).  Nothing done when
-\ neither the window nor the game's view (vm_ec, from elk_soff_done) has moved since the last time and VW_F is clear.  A, X, Y lost (the caller sets them after)
-VW_MX = VWMX * 32               \ (the margins in 256ths of a square)
+\ ---- vw_make (cam, plan section 76; win, section 67): from elk_soff_done (min/exile.6502), every refocus.  The game has no view of its
+\ own.  Its camera state, target_square_* (the TARGET T: read only by the scroll maths, gfx_sync and here), is published as the
+\ window's target; everything that used Exile's view reads the true screen S instead: the window the playfield bank last published
+\ (WP_X, WP_Y, read whole by WP_SEQ), W, carried forward to when what the game does now is drawn.  The window only ever moves toward T,
+\ so per axis, with d = T - W in the game's units (a square and 256ths): S = W + d with d limited to the lead m (VWMX columns, VWMY
+\ lines): T itself while the window is within m of it.  S is 7 x 4 squares, in VW_XL .. VW_Y (zero page), read by the plotter's views,
+\ the off-screen reject, the particles' cull, is_object_offscreen (simulation membership), L355B (sound distance, eviction),
+\ redraw_screen (the squares that enter) and the redraw's water; its motion since the last refocus, dS, is in VW_DV (the plotter's old
+\ view, redraw_screen).  (The original's copy of its view, screen_offset_*, is no longer written: nothing reads it.)
+\ vm_fz bit 7: S moved as the target did (S was T at the last refocus and is now, or forced): redraw_screen then follows the original's
+\ rule to the instruction.  VW_F bit 7 (a jump, a start, a restore, a far target, the view re-centred: the window is put onto the
+\ target first): S is T, its motion the target's (the refocus's velocities), until the window is within m of T on both axes.  VWM=1
+\ (measuring): S is T always.  E_GEN counted when S moves or moved at the last refocus (the old view becomes the whole view), and
+\ at every forced refocus.  Nothing worked out again when neither the window (WP_SEQ) nor the target (the velocities, vm_ec) moved and
+\ nothing is forced.  A, X, Y lost (the caller sets them after)
+VW_MX = VWMX * 32               \ (the leads in 256ths of a square: S_v's, S_s's)
 VW_MY = VWMY * 8
-.vm_ml      EQUB LO(VW_MX), HI(VW_MX), LO(VW_MY), HI(VW_MY)
+VS_MX = VWSX * 32
+VS_MY = VWSY * 8
 .vw_make
-    LDA vm_ec                   \ (the game's view moved, or the visibility view is forced)
+    LDA vm_ec                   \ (a driver's: worked out again)
     ORA VW_F
+    ORA scroll_square_x_velocity_low    \ (the target moved: the refocus's velocities)
+    ORA scroll_square_x_velocity_high
+    ORA scroll_square_y_velocity_low
+    ORA scroll_square_y_velocity_high
     BNE vm_go
+    LDA vm_b                    \ (both views T at the last work and the target still: the window only nears T, so they stay T)
+    BEQ vm_sl
     LDA WP_SEQ                  \ (the window moved)
     CMP vm_s
     BNE vm_rd
-    RTS
+.vm_sl
+    LDA E_VL                    \ nothing moved: S_v and S_s as they were, their motion 0 (already, if it was at the last refocus)
+    ORA vm_sm
+    BEQ vm_q
+    LDA #0
+    STA E_VL
+    STA vm_sm
+    LDX #3
+.vm_z
+    STA VW_DV,X
+    STA vm_ds,X
+    DEX
+    BPL vm_z
+    INC E_GEN                   \ (the old view is the whole view again)
+.vm_q
+    LDA vm_pb                   \ (S_s is T if it was)
+    JMP vm_s2
 .vm_go
     LDA #0
     STA vm_ec
@@ -235,114 +257,176 @@ VW_MY = VWMY * 8
     ASL A
     ASL A
     STA vm_e
-    LDY #0                      \ (Y: the axes beyond the margin)
+    LDA #0                      \ vm_b bit 7: S_v beyond its lead on an axis; bit 6: S_s
+    STA vm_b
     LDX #2
 .vm_l
-    SEC                         \ d = E - W
-    LDA screen_start_square_x_low,X
+    SEC                         \ d = T - W
+    LDA target_square_x_low,X
     SBC vm_e,X
     STA vm_d
-    LDA screen_start_square_x,X
+    LDA target_square_x,X
     SBC vm_e+1,X
     STA vm_d+1
 IF VWDBG
     STA VW_D+1,X
     LDA vm_d
     STA VW_D,X
-    LDA vm_d+1
 ENDIF
-    BMI vm_ng
-    LDA vm_ml,X                 \ d >= 0: beyond if d > m
-    CMP vm_d
-    LDA vm_ml+1,X
-    SBC vm_d+1
-    BCS vm_in
-    CLC                         \ V = W + m
-    LDA vm_e,X
-    ADC vm_ml,X
-    STA vm_n,X
-    LDA vm_e+1,X
-    ADC vm_ml+1,X
-    JMP vm_out
-.vm_ng
-    CLC                         \ d < 0: beyond if d + m < 0
-    LDA vm_d
-    ADC vm_ml,X
-    LDA vm_d+1
-    ADC vm_ml+1,X
-    BPL vm_in
-    SEC                         \ V = W - m
-    LDA vm_e,X
-    SBC vm_ml,X
-    STA vm_n,X
-    LDA vm_e+1,X
-    SBC vm_ml+1,X
-.vm_out
+    TXA                         \ S_v (Y: its lead's place)
+    TAY
+    LDA #&80
+    JSR vm_cl
     STA vm_n+1,X
-    INY
-    BNE vm_nx                   \ (always)
-.vm_in
-    LDA screen_start_square_x_low,X
+    STA vm_m+1,X
+    LDA vm_t
     STA vm_n,X
-    LDA screen_start_square_x,X
-    STA vm_n+1,X
-.vm_nx
+    STA vm_m,X
+    BIT vm_b                    \ (S_v within its lead on this axis and those before: S_s, with the larger lead, is T as S_v is)
+    BPL vm_x
+    TXA                         \ S_s
+    ORA #8
+    TAY
+    LDA #&40
+    JSR vm_cl
+    STA vm_m+1,X
+    LDA vm_t
+    STA vm_m,X
+.vm_x
     DEX
     DEX
     BPL vm_l
 IF VWDBG
-    TYA
+    LDA vm_b
     ORA VW_F
     STA VW_D+4
 ENDIF
-    BIT VW_F                    \ forced: V is E; ended once both axes are within the margin
-    BPL vm_c
-    TYA
-    BNE P% + 5
-    STA VW_F
 IF VWM = 0
-    LDX #3
-.vm_fe
-    LDA screen_start_square_x_low,X
-    STA vm_n,X
-    DEX
-    BPL vm_fe
+    BIT VW_F                    \ forced: both views T until S_v is within its lead on both axes (S_s's is the larger)
+    BPL vm_nf
+    BIT vm_b
+    BMI vm_fc
+    LDA #0
+    STA VW_F
 ENDIF
-.vm_c
-IF VWM
-    LDX #3                      \ (VWM: measured only: V is E)
-.vm_me
-    LDA screen_start_square_x_low,X
-    STA vm_n,X
-    DEX
-    BPL vm_me
-ENDIF
-    LDX #3                      \ a changed V: stored, counted
-.vm_cl
+.vm_fc
+    JMP vm_fc_c                 \ (forced: min/redraw.6502, the cold area: rare)
+.vm_nf
+IF VWM = 0
+    LDX #2                      \ each view's motion: it less itself at the last refocus
+.vm_dl
+    SEC
     LDA vm_n,X
-    CMP VW_XL,X
-    BNE vm_ch
+    SBC VW_XL,X
+    STA VW_DV,X
+    LDA vm_n+1,X
+    SBC VW_XL+1,X
+    STA VW_DV+1,X
+    SEC
+    LDA vm_m,X
+    SBC screen_offset_x_low,X
+    STA vm_ds,X
+    LDA vm_m+1,X
+    SBC screen_offset_x,X
+    STA vm_ds+1,X
     DEX
-    BPL vm_cl
-    BMI vm_g0                   \ (always)
-.vm_ch
-    LDX #3
+    DEX
+    BPL vm_dl
+    LDA vm_b
+    AND #&40
+ENDIF
 .vm_st
+    TAY                         \ (A = S_s beyond its lead (bit 6), 0 forced)
+    ORA vm_pb
+    STY vm_pb
+    STA vm_pb+1                 \ (now OR the last: for vm_fz)
+    LDX #2                      \ the views stored
+.vm_c1
     LDA vm_n,X
     STA VW_XL,X
+    LDA vm_n+1,X
+    STA VW_XL+1,X
+    LDA vm_m,X
+    STA screen_offset_x_low,X
+    LDA vm_m+1,X
+    STA screen_offset_x,X
     DEX
-    BPL vm_st
+    DEX
+    BPL vm_c1
+    LDA vm_ds                   \ vm_sm: S_s moved
+    ORA vm_ds+1
+    ORA vm_ds+2
+    ORA vm_ds+3
+    STA vm_sm
+    LDA VW_DV                   \ E_GEN: S_v moved, or moved at the last refocus (forced: counted above); E_VL: S_v moved
+    ORA VW_DV+1
+    ORA VW_DV+2
+    ORA VW_DV+3
+    TAY
+    ORA E_VL
+    BEQ vm_cs
     INC E_GEN
-.vm_g0
+.vm_cs
+    STY E_VL
+    LDA vm_pb+1                 \ (S_s is T if it was beyond neither now nor then)
+.vm_s2
+    CMP #1                      \ vm_fz: S_s is T now and was at the last refocus (A = 0)
+    LDA #0
+    ROR A
+    EOR #&80
+    STA vm_fz
+    RTS
+\ vm_cl: X = the axis (0 across, 2 down), Y = the lead's place in vm_ml plus X (0 S_v's, 8 S_s's), A = its bit in vm_b: the view on that
+\ axis, W + d with d (vm_d, kept) limited to the lead, to vm_t (low) and A (high)
+.vm_cl
+    STA vm_k
+    LDA vm_d
+    STA vm_c
+    LDA vm_d+1
+    STA vm_c+1
+    BPL vc_p
+    INY
+    INY
+    INY
+    INY
+    LDA vm_c                    \ d < 0: within if d >= -m
+    CMP vm_ml,Y
+    LDA vm_c+1
+    SBC vm_ml+1,Y
+    BCS vc_ad
+    BCC vc_cp                   \ (always)
+.vc_p
+    LDA vm_ml,Y                 \ d >= 0: within if m >= d
+    CMP vm_c
+    LDA vm_ml+1,Y
+    SBC vm_c+1
+    BCS vc_ad
+.vc_cp
+    LDA vm_ml,Y                 \ beyond: d = the lead
+    STA vm_c
+    LDA vm_ml+1,Y
+    STA vm_c+1
+    LDA vm_b
+    ORA vm_k
+    STA vm_b
+.vc_ad
+    CLC                         \ W + d
+    LDA vm_e,X
+    ADC vm_c
+    STA vm_t
+    LDA vm_e+1,X
+    ADC vm_c+1
     RTS
 
 .vm_e       EQUD 0              \ (win) the published window in the game's units (x low, x, y low, y)
-.vm_n       EQUD 0              \ (win) the visibility view worked out
-.vm_d       EQUW 0              \ (win) d = E - W, one axis
-.vm_s       EQUB 0              \ (win) WP_SEQ at the last work
-.vm_ec      EQUB 0              \ (win) not 0: the game's view moved (elk_soff_done counted E_GEN) since vw_make's last work
-.VW_F       EQUB 0              \ (win) bit 7: the visibility view is the game's own until the window is within the margin of it (a jump, a
-                                \ start, a restore: gs_jump; a far target: gs_far; a view re-centred: narrow_clear_screen); vw_make clears it
+.vm_n       EQUD 0              \ (cam) S_v worked out (the same layout)
+.vm_m       EQUD 0              \ (cam) S_s worked out (the same layout)
+.vm_ds      EQUD 0              \ (cam) S_s's motion at this refocus (x low, x, y low, y), for redraw_screen
+.vm_d       EQUW 0              \ (win) d = T - W, one axis
+.vm_c       EQUW 0              \ (cam) d limited to a lead
+.vm_t       EQUB 0              \ (cam) a view's low byte, one axis (vm_cl)
+.vm_k       EQUB 0              \ (cam) the view's bit in vm_b (vm_cl)
+.vm_b       EQUB 0              \ (cam) bit 7: S_v beyond its lead on an axis; bit 6: S_s (not T)
 \ ---- p_es_forget: plot_object's skip of unchanged objects (min/exile.6502) forgets every slot's last plot (a jump,
 \ a redraw).  A, X used
 .p_es_forget
@@ -352,6 +436,12 @@ ENDIF
     STA p_es_st,X
     DEX
     BPL pef_1
+    LDX #3                      \ (cam: a jump, a start, a restore, a re-centred view: until the next refocus the screen's motion is the
+.pef_2                          \ target's, from zero page, which a saved position carries: the plots before it see the same old view
+    LDA scroll_square_x_velocity_low,X   \ whether the game was restored or went on from its save)
+    STA VW_DV,X
+    DEX
+    BPL pef_2
     RTS
 \ ---- the particles do not run in this version (docs/minimal-port-plan.md section 2); what is kept of theirs
 \ needs these names.  particle_rng: four bytes of the particle tables' unused row, as in the oracle (its &027F)

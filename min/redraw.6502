@@ -1,0 +1,158 @@
+\ redraw.6502 (cam, plan section 76): redraw_screen's work in the Electron build, in the cold area (main memory: min/layout.6502):
+\ the squares that enter the screen, from the spawning view S_s (the screen led by a square: screen_offset_*) and its motion (vm_ds), both vw_make's (min/gfx.6502);
+\ the strips by the original's own loop (min/exile.6502 L375B, L3767: the bank).  Its variables are the bank's (min/gfx.6502 rg_*, rd_*)
+.rd_go
+ASSERT scroll_square_offset_x = scroll_square_offset_x_low + 2 AND scroll_square_offset_y_low = scroll_square_offset_x_low + 4 AND scroll_square_offset_y = scroll_square_offset_x_low + 6 AND square_y = square_x + 2
+{
+    \ (cam, plan section 76) the squares that enter the screen: driven by the spawning view S_s (screen_offset_*) and its motion (vm_ds),
+    \ both vw_make's (min/gfx.6502), never by the target.  When S moved as the target did (vm_fz: S was the target at the last refocus
+    \ and is now, or S is forced onto it), the original's rule, to the instruction: the leading strip of the axis that moved (across
+    \ first), its handlers if that axis's low byte was 0 before; no motion: the original's pass with Y (elk_soff_done's water).  Else
+    \ every square that entered S, with its handlers: rd_gen (the cold area: rare)
+    \ (from rd_b, min/gfx.6502: rd_y stored, S moved)
+    BIT vm_fz
+    BMI orig
+    JMP rd_gen
+.orig
+    LDX #0                      \ the axis that moved: X = 0 across, 2 down
+    LDA vm_ds
+    ORA vm_ds+1
+    BNE mv
+    LDX #2
+    LDA vm_ds+2
+    ORA vm_ds+3
+    BNE mv
+    LDA #0                      \ none: A = 0, X = 0, Y the water's, no handlers
+    STA rd_flag
+    TAX
+    LDY rd_y
+    JMP L375B
+.mv
+    LDY #0                      \ the handlers if the low byte was 0 before (now, less the motion)
+    LDA screen_offset_x_low,X
+    CMP vm_ds,X
+    BNE f
+    LDY #$80
+.f
+    STY rd_flag
+    LDY vm_ds+1,X
+    INY                         \ Y = &00 back, &01 on (velocities' high bytes are &FF or 0)
+    TXA
+    BEQ ac
+    INY                         \ (down: scroll_square_offset_y_low, 4 on)
+    INY
+    INY
+    INY
+.ac
+    LDA scroll_square_offset_x_low,Y
+    CLC
+    ADC screen_offset_x_low,X
+    LDA scroll_square_offset_x_low+2,Y
+    ADC screen_offset_x,X
+    STA square_x,X              \ the edge: square_x across, square_y down
+    TXA                         \ X: the other axis
+    EOR #2
+    TAX
+    LDA screen_offset_x,X
+    STA square_x,X
+    LDY rg_tl,X                 \ the strip: VH squares across's, VW down's; A its axis's variable
+    TXA
+    CLC
+    ADC #square_x
+    JMP L375B
+}
+.rd_gen
+{
+    \ (cam, plan section 76) redraw_screen's squares when S did not move as the target did (the window lags beyond the lead): every
+    \ square of S that was not in S less its motion dS (vm_ds), each with its handlers.  Per axis (X = 0 across, 2 down) S's squares
+    \ are lo .. lo + w (w = its size less one, one more if its low byte is not 0); before, those of S - dS.  Rare: in main memory
+    LDA vm_sm
+    BNE go
+    RTS
+.go
+    LDX #2
+.ax
+    LDA screen_offset_x_low,X   \ now
+    CMP #1
+    LDA screen_offset_x,X
+    STA rg_ln,X
+    LDA rg_sz,X
+    ADC #0
+    STA rg_wn,X
+    SEC                         \ before
+    LDA screen_offset_x_low,X
+    SBC vm_ds,X
+    TAY
+    LDA screen_offset_x,X
+    SBC vm_ds+1,X
+    STA rg_lp,X
+    CPY #1
+    LDA rg_sz,X
+    ADC #0
+    STA rg_wp,X
+    DEX
+    DEX
+    BPL ax
+    LDA rg_ln+2                    \ every square of S, down then across
+    STA rg_sy
+    LDA rg_wn+2
+    STA rg_cj
+.rl
+    LDA rg_ln
+    STA rg_sx
+    LDA rg_wn
+    STA rg_ci
+.cl
+    LDA rg_sx                      \ in S before: (x - lo) <= w both ways
+    SEC
+    SBC rg_lp
+    CMP rg_wp
+    BEQ P% + 4
+    BCS new
+    LDA rg_sy
+    SEC
+    SBC rg_lp+2
+    CMP rg_wp+2
+    BEQ nx
+    BCC nx
+.new
+    LDA rg_sx                      \ entered: its handlers (a strip of one)
+    STA square_x
+    LDA rg_sy
+    STA square_y
+    LDA #$80
+    STA rd_flag
+    LDA #square_x
+    STA strip_axis
+    STA L378A+1                
+    LDY #1
+    JSR L3767
+.nx
+    INC rg_sx
+    DEC rg_ci
+    BPL cl
+    INC rg_sy
+    DEC rg_cj
+    BPL rl
+.done
+    RTS
+}
+\ vm_fc_c (cam): vw_make's forced refocus (min/gfx.6502: a jump, a start, a restore, a re-centred view, until the window is within S_v's
+\ lead; VWM=1 always): both views T, their motion the target's (the refocus's velocities); E_GEN counted; back to vw_make's vm_st, A = 0
+.vm_fc_c
+    LDX #3
+.vf_l
+    LDA target_square_x_low,X
+    STA vm_n,X
+    STA vm_m,X
+    LDA scroll_square_x_velocity_low,X
+    STA VW_DV,X
+    STA vm_ds,X
+    DEX
+    BPL vf_l
+IF VWM = 0
+    INC E_GEN
+ENDIF
+    LDA #0
+    STA vm_pb
+    JMP vm_st

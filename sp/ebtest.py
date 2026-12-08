@@ -3,7 +3,7 @@
 6502 (py65), two machines with build/sp/SP.bin: one as built, one with p_po_body's BEQ sp_eb made to fall through.  N random
 plots (default 20000) of an object with no old image (the skip flags &A0) that is far along one axis at least (its square
 clear of the view: dy = y - the view's y in 6..&FE, or dx in 8..&FE) and anywhere along the other, most of them at the view's
-edges; any sprite, any low bytes, any view (the game's own: screen_start_square_*, any velocities: clip section), a third of them teleporting with any timer.  After
+edges; any sprite, any low bytes, any view (the screen S, VW_XL .. VW_Y, and any motion dS, VW_DV: plan section 76), a third of them teleporting with any timer.  After
 each the game's zero page must be the same on both machines, but for the bytes min/h/tracecmp.mjs leaves out (the plotter's
 own, written before they are read in every plot), and nothing may have been stored on the screen."""
 import sys, os, random, re, ast, json
@@ -13,7 +13,7 @@ N = int(sys.argv[1]) if len(sys.argv) > 1 else 20000
 S = ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open(f'{R}/build/sp/symbols.txt').read()))[0]
 Z = {m[1]: int(m[2], 16) for m in re.finditer(r'^(\w+)=&(\w+)', open(f'{R}/build/sp/gzp.6502').read(), re.M)}
 ipc = open(f'{R}/pf/ipc.6502').read(); eq = lambda n: int(re.search(rf'^{n}\s*=\s*&(\w+)', ipc, re.M).group(1), 16)
-E_GEN = eq('E_GEN')
+E_GEN = eq('E_GEN'); VW_DV = eq('VW_DV')
 IGN = {0x26, 0x6a, 0x6b, 0x67, 0x68, 0x8f, 0x90, 0x9b, 0x9c, 0x4c, 0x4d, 0x4e, 0x57, 0x5e, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5f, 0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66}
 sprs = json.load(open(f'{R}/build/sprite-combos.json'))['sprites']
 class M:
@@ -46,12 +46,10 @@ for case in range(N):
     zp[Z['this_object_x_low']] = rng.choice([0, 0xF0, 0xFF, rng.randrange(256)]); zp[Z['this_object_y_low']] = rng.choice([0, 0xF8, 0xFF, rng.randrange(256)])
     zp[Z['this_object_sprite']] = spr; zp[Z['this_object_flags']] = (rng.randrange(256) & 0xEF) | (0x10 if tp else 0)
     zp[Z['skip_sprite_calculation_flags']] = 0xA0
-    zp[Z['screen_start_square_x']] = vx; zp[Z['screen_start_square_y']] = vy
-    zp[Z['screen_start_square_x_low']] = rng.choice([0, 0x10, 0xF0, rng.randrange(16) * 0x10]); zp[Z['screen_start_square_y_low']] = rng.choice([0, 0x80, 0xC0, rng.randrange(256)])
-    zp[0x57:0x5B] = bytes(zp[Z['screen_start_square_x_low']:Z['screen_start_square_x_low'] + 4])   # (win: the visibility view V, VW_XL .. VW_Y, the game's own here)
-    for n in ('scroll_square_x_velocity_low', 'scroll_square_y_velocity_low'): zp[Z[n]] = rng.choice([0, 0x10, 0xF0, 0x40, 0xC0, 0x80, rng.randrange(256)])
-    for n in ('scroll_square_x_velocity_high', 'scroll_square_y_velocity_high'): zp[Z[n]] = rng.choice([0, 0xFF])
+    zp[0x58] = vx; zp[0x5A] = vy   # (cam, plan section 76: the screen S, VW_XL .. VW_Y, and its motion dS, VW_DV: the plotter's views)
+    zp[0x57] = rng.choice([0, 0x10, 0xF0, rng.randrange(16) * 0x10]); zp[0x59] = rng.choice([0, 0x80, 0xC0, rng.randrange(256)])
     main = {E_GEN: rng.randrange(256)}
+    for o in (0, 2): main[VW_DV + o] = rng.choice([0, 0x10, 0xF0, 0x40, 0xC0, 0x80, rng.randrange(256)]); main[VW_DV + o + 1] = rng.choice([0, 0xFF])
     scr = bytes(rng.randrange(256) for _ in range(64))
     for m in (A, B):
         m.mem[0:256] = zp

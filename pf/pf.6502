@@ -257,6 +257,13 @@ IF BG8
 .pw_ti      EQUB 0              \ (win: these two here from pf/water.6502, for pf_fl's room)
 .pw_tq      EQUB 0
 ENDIF
+\ pt_tvb (cam, plan section 76): may this tail make a vertical step of its own (pt_h)?  Not if it has made one (pf_tv), nor if it
+\ has made a map square (pf_busy): the step (vj_do, about 6,800 cycles) and two squares (pf_fill's pf_sq, up to 1,387 each) in one tail,
+\ with interrupts off, could reach past the next display end.  Then the slot makes the step: two lines a field for that field.  Z set: it may
+.pt_tvb
+    LDA pf_tv
+    ORA pf_busy
+    RTS
 .pf_g1free  SKIP PF_TARGET - P%  \ (free: pf_target is at a fixed address)
 
 \ pf_target (through its thunk, pf/ipc.6502: TH_PFTARGET): the window's target, whole: the four bytes at TH_TG in main memory (byte
@@ -1479,7 +1486,7 @@ NEXT
 .pt_h
     LDX pf_t+3
     BEQ pt_h5
-    LDA pf_tv
+    JSR pt_tvb                  \ (cam, plan section 76: not after a vertical step of its own, nor in a tail that made a map square)
     BNE pt_h5
     LDA pf_req
     AND #3

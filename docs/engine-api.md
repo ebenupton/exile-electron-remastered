@@ -66,6 +66,19 @@ cell row is queued as a unit's job (`qs_q`, `ks_go`; 2.4, 2.8); hot rows queued 
 The playthrough 3.725 -> 3.701 fields a loop.  The earlier text: `build/min/stage/fpl/install-before-c/docs/engine-api.md`.
 Images after it: `SP.bin` `467342eec86f5a5d98f24e74908c9aa4`, `LOWIMG` `83da36bc88ee32bcdca8a973a1d5fd34` (the sprite bank's low parts), `exile-min.ssd` `a9966d0891d22f7a927956a5a9392061`; `GAME.rom` and the rest as section 74's.
 
+**The camera publishes the target; the true screen drives (plan section 76, "cam", installed 2026-12-08 by `build/min/stage/cam/install.sh`)**:
+the game keeps the camera maths (the scroll decision, `refocus_on_player`, the pan, `L158E`) and its state, renamed `target_square_*`
+(the original's `screen_start_square_*`, which the Electron build no longer defines), read only by the scroll maths, `gfx_sync` (the
+target T it publishes), `gs_jump` and `vw_make`.  Everything else reads the screen: at every refocus `vw_make` makes, from the window the
+playfield published (W) and T, two views of 7 x 4 squares, each W moved toward T by at most a lead: the visibility view S_v (`VW_XL` ..
+`VW_Y`, lead 5 columns / 20 lines: the plotter's views, the off-screen reject, the particles' cull) and the spawning view S_s
+(`screen_offset_*`, lead 8 columns / 32 lines: `redraw_screen`'s entering squares and their handlers, `is_object_offscreen`, sound distance
+and eviction, the redraw's water); their motion (`VW_DV`, `vm_ds`) gives the plotter's old view and the redraw's squares (2.0.2, 2.0.4,
+2.1, gfx_sync, 5.1, 5.7, 5.8).  **References since this section**: the timing-neutral reference is `build/min/stage/cam/ref/tn.trace`
+(`ref/gt.bin`); the equivalence with the original is the `VWM=1` build's (both views forced to T), identical to `clip/tn-c12/tn.trace`.
+Images after it: `GAME.rom` `0f9a37d011e1c585f80970b90c5485d6`, `sp/SP.bin` `043b4bfa2605473067a267f515f2b110`, `LOWIMG` `1c64065fb5b77a26ff4c09d4f89a0421`,
+`exile-min.ssd` `3a4345c5f39ee3218bf8012ff84302f6`; the playfield bank and AUX as before.
+
 **The particles' reserve dropped from the jobs' room (plan section 74, installed 2026-12-08 by `build/min/stage/fpl/install-r.sh`)**: `xe_run`
 (`sp/dx.6502`) no longer takes the particles' due work out of `jq_g` (2.4); the hot set refitted.  The wind's particles 0.90 steps a loop
 (gate 0.85); the playthrough 3.762 -> 3.725 fields a loop.  The earlier text: `build/min/stage/fpl/install-before-r/docs/engine-api.md`.
@@ -464,30 +477,40 @@ target) is not drawn, as on the BBC.
 | water levels | `WL_L`, `WL_H` (4 each), `WL_SEQ` &2F08-&2F10; the game | the water loop (the low byte each loop the original writes it); `wl_pubh` on a high byte's change | `INC WL_SEQ`, both bytes, `INC WL_SEQ`; a reader finding it odd keeps the last pair | `pf_water`, every field |
 | flash | `FL_W` &2F11; the game | `process_screen_background_flash` (16 white, 0) | one byte; the stub takes and clears it in one go with I set | the stub (`pf_fl`), for the next window |
 | earthquake | `QK_EQ` &2F12; the game (the tail takes it) | &80 each shuddering loop (with `lw_nq` set), &10 or 0 each other loop | one byte; the engine shakes the window while it is &80/&40 and settles on the target after (2.14) | the playfield's tail entry (`pt_qe`) |
-| view count | `E_GEN` &2F7A; the game | `elk_soff_done`, `min_start`; (plan section 67) `vw_make` when V changes | foreground only | `sp_po`, `plot_object` |
+| view count | `E_GEN` &2F7A; the game | `min_start`; (plan section 76) `vw_make` when the visibility view moves, moved at the last refocus, or is forced | foreground only | `sp_po`, `plot_object` |
+| the visibility view's motion (plan section 76) | `VW_DV` &2F7C-&2F7F (x low, x, y low, y); the game | `vw_make` at every refocus; `p_es_forget` (a jump: the target's velocities) | foreground only | `e_view` (the old view) |
 | window (plan section 67) | `WP_X`, `WP_Y`, `WP_SEQ` &2F30-&2F34; the playfield | the stub after the window: `pf_fl` returns Z clear when the field's slot moved the window or the last tail stepped it, then `lw_pp`; `pf_start` (`lw_plk`) | the four bytes, then `INC WP_SEQ`: written in the interrupt, so whole between two foreground instructions; the reader reads the count, the bytes and the count again, again if it moved | the game's `vw_make`, at every refocus |
 
-#### 2.0.4 The visibility view (plan section 67)
+#### 2.0.4 The screen's two views (plan sections 67, 76)
 
-- **What it is.**  V = `VW_XL` .. `VW_Y` (zero page &57-&5A, in `screen_start_square_*`'s form), 7 x 4 squares.  Per axis, with W the
-  published window in the game's units (x = column / 8, x low = column x 32; y = line / 32, y low = line x 8) and d = E - W: V = E
-  exactly when |d| <= m (`VWMX` x 32, `VWMY` x 8 256ths of a square), else V = W + m toward E.
-- **Forced.**  `VW_F` (game bank) bit 7: V = E until both axes are within the margin.  Set by `gs_jump` (every jump, the start, every
-  restore), `gs_far` (the far target's loop) and `narrow_clear_screen` (the view re-centred).
-- **When.**  `vw_make` (`min/gfx.6502`), from `elk_soff_done` at every refocus, after its `E_GEN` count; it does nothing unless the
-  window was published since its last work (`WP_SEQ`), the game's view moved (`vm_ec`, counted beside `E_GEN`) or V is forced.  A
-  changed V counts `E_GEN`.
-- **Who reads it.**  The plotter's views (`e_view`), the game's off-screen reject (`p_rj_*`), `sp_eb` (through the views), the
-  particles' cull (`pq_push`); through the plots, the on-screen flag (`object_stack_flags` bit 0) and so `reserve_objects`.
-- **Who does not.**  The scroll decision, `refocus_on_player`, the pan, `can_we_scroll_screen`, `gfx_sync`'s target,
-  `redraw_screen`'s handlers, `is_object_offscreen` (`screen_offset_*`), `get_object_distance_from_screen_centre`: Exile's view E.
+- **What they are.**  Per axis, with W the published window in the game's units (x = column / 8, x low = column x 32; y = line / 32,
+  y low = line x 8) and d = T - W (T the target, `target_square_*`): a view is W + d with d limited to its lead: T itself while the window
+  is within the lead of it.  Both 7 x 4 squares.  The window only ever moves toward T, so a view is where the screen will be when what the
+  game does now is drawn, as far as the lead reaches.
+  - **S_v, visibility**: `VW_XL` .. `VW_Y` (zero page &57-&5A), lead `VWMX` 5 columns, `VWMY` 20 lines; its motion `VW_DV` (2.0.2).
+  - **S_s, spawning**: `screen_offset_x_low` .. `_y` (the original's copy of its view, game bank), lead `VWSX` 8 columns, `VWSY` 32 lines
+    (one square: the smallest lead measured with no object spawned after its square was displayed, plan 76.3); its motion `vm_ds`.
+- **Forced.**  `VW_F` (page 2) bit 7: both views are T, their motion the target's velocities, until S_v is within its lead on both axes.
+  Set by `gs_jump` (every jump, the start, every restore: the window is put onto the target first), `gs_far` and `narrow_clear_screen`.
+  `VWM=1` builds (measuring): always.
+- **When.**  `vw_make` (`min/gfx.6502`), from `elk_soff_done` at every refocus; nothing worked out again unless the window was published
+  since (`WP_SEQ`), the target moved (its velocities), a driver asked (`vm_ec`) or it is forced.
+- **Who reads S_v.**  The plotter's views (`e_view`, its old view from `VW_DV`), the off-screen reject (`p_rj_*`), `sp_eb`, the
+  particles' cull (`pq_push`); through the plots, the on-screen flag and so `reserve_objects`' choice of an off-screen slot.
+- **Who reads S_s.**  `redraw_screen` (`rd_b`, `min/gfx.6502`; `rd_go`, `rd_gen`, `min/redraw.6502`): when S_s moved as T did (`vm_fz`: S_s
+  was T at the last refocus and is now, or forced) the original's rule exactly (the leading strip of the axis that moved, its handlers if
+  that axis's low byte was 0 before); else every square of S_s not in S_s less its motion, each with its handlers.  `is_object_offscreen`
+  (promotion, demotion, the background object's mark), `get_object_distance_from_screen_centre` (`L355B`: sound distance, eviction), the
+  redraw's water (`elk_soff_done`).
+- **Who reads T.**  The scroll decision, `refocus_on_player`, the pan, `L158E`, `can_we_scroll_screen`, `gfx_sync`, `gs_jump`, `vw_make`.
+  Nothing else: the sprite bank does not import it.
 
 #### 2.0.3 How Exile's source uses it
 
 - `main_loop` → `gfx_sync` (`min/gfx.6502`): the camera target, or the jump.
 - `process_object` → `plot_object` (`min/exile.6502`): the off-screen reject and its dry plot, the skip of unchanged objects, else
-  `JSR TH_SPDRAW` → `sp_po`: the logic outputs (skip flags, `this_sprite_width`, `plotter_x`, the teleport shrink, against E and
-  E_old), then one act (show, hide, ensure) on the slot's descriptor; back in `plot_object`, the on-screen flag from the skip flags.
+  `JSR TH_SPDRAW` → `sp_po`: the logic outputs (skip flags, `this_sprite_width`, `plotter_x`, the teleport shrink, against S_v and
+  its old view), then one act (show, hide, ensure) on the slot's descriptor; back in `plot_object`, the on-screen flag from the skip flags.
 - The water loop: `WL_L`/`WL_H` and `wl_pubh`.  `process_screen_background_flash`: `FL_W`.  The earthquake: `QK_EQ` (2.14).
 - `add_particles` → `pq_push` and `pq_tick`: the particles' request ring (2.8), not part of the descriptor table (particles are the
   engine's own, made from requests).
@@ -507,8 +530,8 @@ target) is not drawn, as on the BBC.
   - the game's zero page for the object: `this_object_{x,y}{,_low}{,_old}`, `_sprite{,_old}`, `_palette{,_old}`,
     `_flipping_flags{,_old}`, `_flags{,_old}`, `_timer{,_old}`, `skip_sprite_calculation_flags` (bit 7: no old image; bit 5:
     off-screen at last plot; set by `process_object`);
-  - (plan section 67) the visibility view V, `VW_XL` .. `VW_Y` (zero page &57-&5A: 2.0.4; it was the game's view
-    `screen_start_square_*`), and `scroll_square_{x,y}_velocity_{low,high}` (zero page); `E_GEN` (main memory): the views are worked
+  - (plan sections 67, 76) the visibility view S_v, `VW_XL` .. `VW_Y` (zero page &57-&5A: 2.0.4), and its motion `VW_DV` (&2F7C:
+    the old view; it was the scroll's velocities); `E_GEN` (main memory): the views are worked
     out again when it has moved (`e_view`; `po_init` marks them stale by `E_GEN EOR &80`, since section 67: `EOR 1` left them stale
     when the count moved by exactly one before the next plot).
 - **Outputs** (the logic outputs, in game zero page):
@@ -545,11 +568,11 @@ target) is not drawn, as on the BBC.
 
 - **Binding**: game-bank routine, `JSR gfx_sync` at the top of the main loop (`min/exile.6502:6140`).
 - **What it does** (`min/gfx.6502:104-259`):
-  - converts `screen_start_square_{x,y}{,_low}` to a byte column and line in `lw_tg`;
+  - converts the target, `target_square_{x,y}{,_low}` (plan section 76), to a byte column and line in `lw_tg`;
   - gives the target if it moved less than 9 columns and 33 lines (`GF_FAR_X`, `GF_FAR_Y`);
   - otherwise waits a loop, then jumps: `SEI`, `pf_start` (`min/low.6502:91-112`: `sp_init`, `pf_init`, `pf_link`), display
     end enabled, `CLI`, `p_es_forget`.
-- **Early out**: when the view's four bytes equal the last loop's (`:111-125`; 63% of loops).
+- **Early out**: (plan section 76) when the last refocus's velocities are 0 and nothing is forced: the target has not moved.
 - **Cost**: [P22] 207 cycles a loop exclusive, 1.03 calls a loop.  A jump costs about 27 fields of game time
   (`docs/playfield.md` "What the host supplies").
 
@@ -1450,10 +1473,11 @@ of the ring, `SP_V*`) is in the before-copy `build/min/stage/clip/install-before
 | frame | definition | who sets it | cite |
 |---|---|---|---|
 | **W** world | byte column 0-2047 (8 a square), line 0-8191 (32 a square); Exile's units are square + 256ths | — | `pf/pf.6502` `pf_x`, `pf_y` |
-| **E** Exile's view | `screen_start_square_{x,y}{,_low}` (zero page &C7-&CA): 7 × 4 squares (56 columns × 128 lines) | the game's scroll logic (`refocus_on_player`) | M:24-27, M:5000-5121 |
+| **T** the target (plan section 76; was Exile's view E) | `target_square_{x,y}{,_low}` (zero page &C7-&CA): 7 × 4 squares (56 columns × 128 lines) | the game's scroll logic (`refocus_on_player`) | `min/exile.6502` |
 | **E_old** the old image's view, per axis | what E still has of the view before the last scroll: it began at E less the velocity (`scroll_square_*_velocity_*`, &CB-&CE); first `E + max(0, -v)`, size `E's - |v|` | the original's sums, made in the sprite bank (`e_view`) | `sp/po.6502` `e_view`; the original's copy M (after `L169F`) |
-| **V** visibility view (plan section 67) | E while the window is within 5 columns / 20 lines of it, else the published window moved that far toward E; 7 x 4 squares | `vw_make` | `min/gfx.6502` |
-| **T** window target | E converted to byte column and line | `gfx_sync` | `min/gfx.6502` |
+| **S_v** visibility view (plan sections 67, 76) | T while the window is within 5 columns / 20 lines of it, else the published window moved that far toward T; 7 x 4 squares | `vw_make` | `min/gfx.6502` |
+| **S_s** spawning view (plan section 76) | the same with 8 columns / 32 lines: membership, spawning, sound | `vw_make` | `min/gfx.6502` |
+| **T'** window target | T converted to byte column and line | `gfx_sync` | `min/gfx.6502` |
 | **D** displayed window | `pf_x`, `pf_y`: 56 columns × 128 lines, lagging T by up to a step a field | playfield bank | `pf/pf.6502` |
 | **R** ring held cells | every window column holds 20 cell rows, from row 2H if its class < k, else from 2H−2 (H = top line's half row, k = phase, class = square column & 7); gap cells zero | playfield bank | `docs/playfield.md` |
 | **C** executor cut | columns `cl_x`..`cl_x+cl_w` (D and D after the prepared step: 56, or 55 with a column step in hand); rows per class, held both now and after the prepared vertical step | `sf_step`, `xe_run` | `sp/sp.6502` `sf_step`, `sp/dx.6502` `xe_run` |
@@ -1571,11 +1595,15 @@ about −220, `sf_pub` −138 (interrupt time), the per-image prologue and the e
   game (plan section 53.1).  **No longer since plan section 67**: the visibility view follows the window where it lags beyond the
   margin; the timing-neutral trace is the reference's only for the `VWM=1` build, the installed build's own is `win/ref/tn.trace`, and
   real time parts from timing-neutral (at loop 1,236 on the recording).
+- **Since plan section 76** the logic has no view of its own: the visibility view S_v and the spawning view S_s are both the screen's
+  (2.0.4); the target is read only by the camera's own maths.  When the window keeps within the leads both are T, and the game is the
+  original's to the instruction (the `VWM=1` build, both forced to T, is identical to `clip/tn-c12`); the installed build's own
+  timing-neutral reference is `build/min/stage/cam/ref/tn.trace`.
 
 ### 5.8 Answer in short
 
-- **Sprites**: one clip each.  The logic's (foreground, E) makes only the logic outputs; the engine's (tail, C) makes the picture
+- **Sprites**: one clip each.  The logic's (foreground, the visibility view S_v: plan section 76) makes only the logic outputs; the engine's (tail, C) makes the picture
   from whole-image records.  No view is published.
-- **Particles**: clipped once by the engine; the game pre-culls requests against E.
+- **Particles**: clipped once by the engine; the game pre-culls requests against S_v.
 - **The map**: clipped once by the engine.
 - **The game's logic is the original's** in what it sees of sprites: against E, independent of the window.

@@ -386,3 +386,5 @@ weight_when_held
 whistle_sound
 zero_memory_and_loop_endlessly
 zero_velocities
+pull_objects_in_from_tertiary_stack
+pull_objects_in_from_tertiary_stack_alt

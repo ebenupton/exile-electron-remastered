@@ -67,29 +67,29 @@ GUARD cold_end
     BNE P% + 5
     INC dr_loop + 1
     LDA MBOX + 0                \ (clip: the game's view's count, as the game's refocus keeps it: a moved camera is a changed view)
-    CMP screen_start_square_x_low
+    CMP target_square_x_low
     BNE dr_mv
     LDA MBOX + 1
-    CMP screen_start_square_x
+    CMP target_square_x
     BNE dr_mv
     LDA MBOX + 2
-    CMP screen_start_square_y_low
+    CMP target_square_y_low
     BNE dr_mv
     LDA MBOX + 3
-    CMP screen_start_square_y
+    CMP target_square_y
     BEQ dr_st
 .dr_mv
     INC E_GEN
     INC vm_ec                   \ (win: and for the visibility view: min/gfx.6502 vw_make)
 .dr_st
     LDA MBOX + 0
-    STA screen_start_square_x_low
+    STA target_square_x_low
     LDA MBOX + 1
-    STA screen_start_square_x
+    STA target_square_x
     LDA MBOX + 2
-    STA screen_start_square_y_low
+    STA target_square_y_low
     LDA MBOX + 3
-    STA screen_start_square_y
+    STA target_square_y
     LDA MBOX + 5
     AND #1
     BEQ dt_1
