@@ -675,6 +675,17 @@ ENDIF
     BEQ qs_px
     LDA q_op - 1,X
     STA q_hf
+    LDA jq_g                    \ (fpl, plan section 75: queued as a sheet job if this tail may still queue a column, it is upright, of
+    BEQ qs_dw                   \ JS_M + 1 lines or more, and its stored column's rows are in one page)
+    LDA x_ud
+    BNE qs_dw
+    LDA qc_y + 1
+    CMP #JS_M
+    BCC qs_dw
+    ADC x_cw                    \ (C = 1)
+    BCS qs_dw
+    JMP qs_q
+.qs_dw
     LDA #&BD                    \ (LDA abs,X)
     STA q_cd
     LDA x_cw
@@ -699,6 +710,31 @@ ENDIF
     SBC #0
     STA q_xp + 2
     JMP qc_y
+\ qs_q (fpl, plan section 75): the column as a sheet job (sp/part.6502 ks_go), one entry; then the cell row's next column (sp/loops.6502 q_nx)
+.qs_q
+    DEC jq_g
+    LDY jq_wr
+    LDA qc_y + 1
+    ORA #&40
+    STA jq_m,Y
+    LDA q_eor + 1
+    STA jq_sl,Y
+    LDA q_eor + 2
+    STA jq_sh,Y
+    LDA x_cw
+    STA jq_il,Y
+    LDA x_cw + 1
+    STA jq_ih,Y
+    LDA q_ct + 1
+    STA jq_h,Y
+    LDA q_hf
+    STA jq_c,Y
+    INY
+    TYA
+    AND #JQN - 1
+    STA jq_wr
+    INC jq_n                    \ (the entry whole before it is counted)
+    JMP q_nx
 \ qs_col: the sheet's next byte column in the cell row (sp/loops.6502 qs_cs): its pair two pixels on (across: back);
 \ a new stored column when the pair's place has gone round
 .qs_col
@@ -846,6 +882,19 @@ ENDIF
 .cg_j                           \ recording, cg_n's runs less cg_j's: none.  docs/minimal-port-plan.md section 44)
     JSR ct_used
     BCS cg_n
+    LDY #JQN - 1                \ (fpl, plan section 75: nor one a sheet job queued still needs: its record may be rewritten before the
+.cq_1                           \ units draw it.  ct_used left the table's number in q_t + 1)
+    LDA jq_h,Y
+    CMP q_t + 1
+    BNE cq_2
+    LDA jq_m,Y
+    AND #&40
+    BEQ cq_2
+    LDA jq_c,Y
+    BNE cg_n
+.cq_2
+    DEY
+    BPL cq_1
 .cg_u
     LDA q_ka
     STA ct_a,X

@@ -61,6 +61,11 @@ forced to E), whose timing-neutral trace must be identical to `clip/tn-c12/tn.tr
 longer the timing-neutral one, and a restored game is no longer the game never saved (the proof is restore = save-and-continue).  The
 earlier text: `build/min/stage/win/install-before/docs/engine-api.md`.  Images after it: `sp/SP.bin` `50ad8cb6268cdca762628bad98382356`, `pf/PF.bin` `2dc4bc0fc72f2f9bad1e5b09b6128dc6`, `build/min/e/PF.bin` `ae22bfd3cb9590127658e134c3de8104`, `GAME.rom` `c47d1ada6e0d2ac1057880d309141a68`, `LOWIMG` `234262f01959099243518aee0b198817`, `LOADER.bin` `ec41304ecffdacb4bcbed2c3a244c2e6`, `exile-min.ssd` `328839993d51d736de7e7754caaed1ea`, `SPLOW.bin` `bca70a768c10cc8408ae547a95352d4b`, `AUXUI.bin` `64556cd72f44e62bc75e330e9dff4c0b` (the low addresses it holds); AUX, `SUPER.bin`, `SPLOW2.bin` byte for byte as before.
 
+**Sheet jobs (plan section 75, installed 2026-12-08 by `build/min/stage/fpl/install-c.sh`)**: a one-read byte column of a sheet image's
+cell row is queued as a unit's job (`qs_q`, `ks_go`; 2.4, 2.8); hot rows queued from 6 lines; the hot set refitted (3,020 bytes).
+The playthrough 3.725 -> 3.701 fields a loop.  The earlier text: `build/min/stage/fpl/install-before-c/docs/engine-api.md`.
+Images after it: `SP.bin` `467342eec86f5a5d98f24e74908c9aa4`, `LOWIMG` `83da36bc88ee32bcdca8a973a1d5fd34` (the sprite bank's low parts), `exile-min.ssd` `a9966d0891d22f7a927956a5a9392061`; `GAME.rom` and the rest as section 74's.
+
 **The particles' reserve dropped from the jobs' room (plan section 74, installed 2026-12-08 by `build/min/stage/fpl/install-r.sh`)**: `xe_run`
 (`sp/dx.6502`) no longer takes the particles' due work out of `jq_g` (2.4); the hot set refitted.  The wind's particles 0.90 steps a loop
 (gate 0.85); the playthrough 3.762 -> 3.725 fields a loop.  The earlier text: `build/min/stage/fpl/install-before-r/docs/engine-api.md`.
@@ -217,7 +222,7 @@ The clean division of section 5.5 is built (plan section 53), with the logic aga
 | &2F70-&2FFF | game / sprite bank, one writer a byte | `PQ_*` ring and control; `E_GEN` (&2F7A: the game's count of its view's changes; &2F7B-&2F7F free since clip) | `pf/ipc.6502:55-69` |
 | &3000-&7FFF | playfield and sprite banks | the ring: 2,560 eight-byte cells, 72 a row (56 window + 16 gap) | `docs/playfield.md` "How the picture is kept" |
 | &8000-&BFFF, bank 6 | playfield bank | elkgame's engine &8000-&8CAC with gaps PF_G1-G4 used; pf code from PF_ORG; the water's code and tables (`pf/water.6502`, to &BBE0 since BG8); the engine's sixteen line tails `pf_tails` &BC00-&BCBF and a dummy &BCC0-&BCCB (BG8: `PF_TAILB`, elkgame `WTAILB`); step page `WPAGE` &BD00-&BEFF (wa); (fx, plan section 55) `pf_fl` &BCCC-&BCD6 after the tails' page's dummy (the flash's pickup; section 51's `pf_qk` and its tables at &BF00 gone) | `pf/pf.6502:1-23,88-121,306` |
-| &8000-&BFFF, bank 5 | sprite bank | entries, records, (plan section 72) the line-loop jobs' queue `jq_*` (16 entries, before the images; `jq_n`, `jq_rd`, `jq_wr`, `jq_g` after `D_lp`), images (each hot rectangle inside one page: `sp/mksp.py`, `DATA_AT`), plotter, executor, particles, timed code at `KP_TB` &B633 (the units' line-loop jobs with it) | `sp/sp.6502:36-481` |
+| &8000-&BFFF, bank 5 | sprite bank | entries, records, (plan section 72) the line-loop jobs' queue `jq_*` (16 entries, before the images; `jq_n`, `jq_rd`, `jq_wr`, `jq_g` after `D_lp`), images (each hot rectangle inside one page: `sp/mksp.py`, `DATA_AT`), plotter, executor, particles, timed code at `KP_TB` (the units' line-loop and sheet jobs with it; `sp/sp.6502`) | `sp/sp.6502:36-481` |
 | &8000-&BFFF, bank 4 | game bank | common, low tables and state, hot code, `min/gfx.6502`, `min/part.6502` | `min/layout.6502:35-49` |
 | &8000-&BFFF, bank 7 | AUX bank (wa) | the map lookup `aux_map` (`pfmap`, 2,662 bytes, &8000-&8A66); about 13.5K free | `pf/aux.6502` |
 | &8A67-&AFFF, bank 7, while the Supervisor runs (sv, 2.13) | sv | `SVA`, the overlay's constant tables, map data, sprite sheet and pure code (over `AUX_OS`, free then), loaded when its checksum fails | `min/sv.6502` |
@@ -668,6 +673,15 @@ line in it), IRQ, I set.
   screen byte's own and exclusive-or commutes; a unit's read-modify-write is inside the interrupt, the tail's loops are rewound by
   `lw_iq` as before.  `sp_init` empties the queue (`si_d` clears the four bytes after `D_lp`).  The picture checks
   (`min/h/elkrun.mjs`) count a queued job as drawing under way.
+- **Sheet jobs** (plan section 75).  A byte column of a sheet (cold) image's cell row whose pair is inside one stored byte (pair 1-3:
+  one read), drawn upright, of at least `JS_M` + 1 (4) lines, whose stored column's rows are in one page, is queued by `qs_q`
+  (`sp/plot.6502`, from the sheet loop's head `qs_ph`) while the room has a column: one entry a column, `jq_m` the lines less one
+  + &40 (bit 6: a sheet entry), `jq_il`/`jq_ih` the stored column at the cell's first line, `jq_sl`/`jq_sh` the screen operand,
+  `jq_h` the colour table (`q_ct`'s operand), `jq_c` the pair's shift (`q_hf`'s opcode; the unit zeroes it when done).  The tail then
+  goes on with the next column (`sp/loops.6502` `q_nx`).  Two-read columns (pair 0), up-down images and page-crossing columns are drawn
+  as before.  Hot rows are queued from `JQ_M` + 1 = 6 lines now (was 4: the room is shared).  The foreground's `ct_get` does not
+  remake a colour table that a live sheet entry names (`cq_1`: `jq_c` not 0, bit 6, `jq_h` the table), since the game may rewrite
+  an erased record's entry before the units draw it.
 
 #### 2.4.1 The tail's time, measured (plan section 61; installed in part by plan section 65)
 
@@ -791,8 +805,11 @@ Note `min/low.6502:16` names `SP_INIT = &8000`.  The bank's `&8000` is `JMP sp_i
     six above the window (17 a still field, 5 a stepped one; plan section 73: a stepped long slot's burn runs a particles' unit for each
     540 cycles the step left, `ss_mv`/`sm_u`, `KMV_N` 45 units of 12 cycles: up to 5 more a stepped field, about 2 on average);
   - (plan section 72) every unit is entered at `kj_first`: a line-loop job queued by the tail (2.4) is done first (`kj_go`: one byte
-    column of one cell row, its missing rows padded, the entry's next column; 506 cycles, `KJ_P`); else the particles' unit, six cycles
-    shorter for the test (500: `pcal.mjs UNIT=500`), so every slot keeps its length.  `fpl/tools/jcal.mjs` checks every way on elkx
+    column of one cell row, its missing rows padded, the entry's next column; 506 cycles, `KJ_P`; plan section 75: a sheet entry,
+    `jq_m` bit 6, is `ks_go`'s: each row the two pixels' colours from the colour table, whose no-pixel entry is 0, so no test, then
+    as a hot row; 42 cycles a row, missing rows `KS_N` turns of 7; `KS_P`); else the particles' unit, six cycles
+    shorter for the test (500: `pcal.mjs UNIT=500`), so every slot keeps its length.  `min/h/jcal.mjs` checks every way on elkx
+    (sheet entries with random colour tables too; cells in the window's rows)
     (the unit's length, the slots', the screen bytes against a model);
   - not kept: a double-height particle (type bit 6) is drawn one pixel high; the clip is the Electron's window (7 x 4 squares), not
     the enhanced game's 8 x 8; the colour under water is by life and place, not random.
@@ -1176,7 +1193,7 @@ game's flag, about 21 cycles a loop.
 | the acts `dw_show`, `dw_hide`, `dw_ensure`, the mark `dw_mark` (was the commit), `ct_used` | `sp/plot.6502:284-516`, `sp/sp.6502:718-737` | sprite |
 | `sp_exec`, `xe_run`, `xe_slot`, `xe_img`, `xe_cut`, L job, time rule | `sp/dx.6502:59-748` | sprite |
 | line loops | `sp/loops.6502` (at &8400), `x_span`/`qu_nx`/`qs_*` in `sp/plot.6502:517-732` | sprite |
-| (plan section 72) the line-loop jobs: queue `jq_*`, the producer `qg_u`/`qg_d`, the room's wait `xr_jc`/`jd_op`; the units' `kj_first`, `kj_go` | `sp/sp.6502`, `sp/dx.6502`, `sp/part.6502` (timed) | sprite |
+| (plan section 72) the line-loop jobs: queue `jq_*`, the producer `qg_u`/`qg_d`, the room's wait `xr_jc`/`jd_op`; the units' `kj_first`, `kj_go`; (plan section 75) sheet jobs: producer `qs_q`, unit `ks_go`, `ct_get`'s `cq_1` | `sp/sp.6502`, `sp/dx.6502`, `sp/part.6502` (timed) | sprite |
 | `sp_field` (with `sf_step`, `xl_mk`) | `sp/sp.6502:149-441` | sprite |
 | particles, slots, keyboard summary | `sp/part.6502` (timed), `sp/partf.6502` | sprite |
 | `sp_init`, `po_init`, `kp_init`; `xl_run`, `dl_rm` | `sp/sp.6502:484-681` (`SPLOW`) | main memory &2800 |

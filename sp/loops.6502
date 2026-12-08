@@ -158,6 +158,7 @@ ENDIF
     DEY
 .q_bp
     BPL q_cd
+.q_nx                           \ (fpl, plan section 75: sp/plot.6502's qs_q comes here, a column queued)
     DEC x_cc
     BEQ qs_nc
     CLC                         \ the next column: 8 bytes on (round the ring's end)

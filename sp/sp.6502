@@ -41,13 +41,14 @@ xb = &FB                        \ (pm, plan section 65) the tail's time left, 64
 snd_n = &E2                     \ (pm) the sound driver's charge of its tick (min/sndz.6502: the same address and SND_C0)
 SND_C0 = 8
 TELEPORT = 1                    \ 1: teleporting objects are drawn (sp/plot.6502)
-KP_TB   = &B609                 \ the timed code's first address
+KP_TB   = &B58D                 \ the timed code's first address
 JQN     = 16                    \ (fj, plan section 72) the line-loop jobs' queue: entries (sp/dx.6502 qg_u; sp/part.6502 kj_go), a power of 2,
                                 \ at least JQ_G (an entry is a byte column or more: never more queued than that)
 JQ_G    = 16                    \ the jobs a tail may queue when the next long slot does not step: its units (KP_LN) and slots 6-8's (two, at least
 JQ_GS   = 4                     \ one, two); when it steps, slots 6 and 8's (sp/part.6502: every unit takes a job first)
 JW_MAX  = 3                     \ the tails running an op may wait for the jobs' room (sp/dx.6502 xr_jw), then taken whatever it is
-JQ_M    = 3                     \ a cell row of fewer lines than this + 1 is drawn, not queued (its loop is cheaper than the queuing)
+JQ_M    = 5                     \ a cell row of fewer lines than this + 1 is drawn, not queued (its loop is cheaper than the queuing)
+JS_M    = 3                     \ (fpl, plan section 75) a sheet column of fewer lines than this + 1 is drawn, not queued
 ORG &8000
 GUARD IPC
 .sp_start

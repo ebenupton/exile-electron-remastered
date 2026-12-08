@@ -8459,3 +8459,105 @@ about 8 byte columns a loop of the 60 or so units.  Priced on this build (the pl
   row's (the stored byte read, the pair's shift, the colour table: about 42 cycles; the two-read head's about 55), so a unit takes a
   one-read column of up to 8 rows, and a two-read column (one in four) as two half-columns; the no-colour test can go if the colour
   table's entry for no pixels is 0 (the exclusive-or then leaves the byte).  Expected about 1% net of the queuing.
+
+## 75. Sheet jobs: the cold images' one-read columns drawn in the units (2026-12-08)
+
+The user approved moving more sprite work into the fixed-length 506-cycle units (74.5).  Of the follow-on's three items, item 1 was
+left: the tail spent about 1,450 of its 5,763 cycles a loop on the sheet (cold-image) loop and its column steps, about 4.1 byte
+columns a loop, 1.2 of them the slower two-read kind.  This section builds sheet column jobs as 74.5 designed, one-read columns first.
+Work area `build/min/stage/fpl/` (`RESUME.md`; `tree-c` the build installed, `tree-cv` its `VWM=1` build).
+
+### 75.1 What was built (installed)
+
+- **The producer** (`sp/plot.6502` `qs_ph`, `qs_q`): at the sheet loop's head for a byte column whose pair is inside one stored byte
+  (pair 1-3), the column is queued instead of drawn when the room `jq_g` has a column, the image is upright (`x_ud` 0), the cell row has
+  at least `JS_M` + 1 (4) lines, and the stored column's rows are in one page (so the unit's indexed read never takes the page-crossing
+  cycle).  One entry a column: `jq_m` the lines less one + &40 (bit 6: a sheet entry), `jq_il`/`jq_ih` the stored column at the cell's
+  first line (`x_cw`), `jq_sl`/`jq_sh` the screen operand (`q_eor`'s), `jq_h` the colour table (`q_ct`'s operand), `jq_c` the pair's
+  shift (`q_hf`'s opcode: `LSR A`, `NOP`, `ASL A`).  The tail goes on with the next column (`sp/loops.6502` `q_nx`, the loop's own column
+  step).  No new arrays: the hot entries' seven are reused.
+- **The unit** (`sp/part.6502` `ks_go`): `kj_go` tests `jq_m` bit 6 first (the hot way 9 cycles longer: `KJ_P` 33 -> 22, its end
+  `kj_dq` shared).  Each row: `LDA img,Y` / the shift / `AND #&66` / `ORA #ct` / `TAX` / `LDA sp_ct,X` / `EOR scr,Y` / `BMI` / the
+  balanced store (the result, or the byte as it was by `EOR sp_ct,X` again), 42 cycles with both 1 MHz accesses.  Y indexes both the
+  image and the screen, as the sheet loop's upright X and Y do.  **No no-colour test**: the colour table's entry for no pixels is 0
+  (`ct_get` never writes `q_pal`'s colour 0), so the exclusive-or leaves the byte.  The missing rows are padded (`KS_N` 6 turns of
+  `NOP`/`DEY`/`BNE`, 7 cycles); `jq_c` zeroed; `KS_P` 21.  An image has no bits 6 or 7 and the colour tables' values none either,
+  so the background test is the screen byte's own and the jobs commute with the tail's drawing as the hot ones do (72.1).
+- **The colour tables** (`ct_get`, `cq_1`): the foreground's `ct_get` does not remake a table that a live sheet entry names (`jq_c`
+  not 0, bit 6, `jq_h` the table).  Without it a queued erase could be drawn with a remade table: the game may rewrite the erased
+  record's entry (the record that kept the table "used" for `ct_used`) before the next frame's units run.
+- **Hot rows from 6 lines** (`JQ_M` 3 -> 5): the room is shared now, and a sheet column saves the tail about twice what a hot
+  column does.
+- The hot set refitted (`fpl/fitj.sh`): 3,020 bytes (section 74: 3,226).  Timed code from `KP_TB` &B58D.  `sp/tcheck.py` knows
+  `ks_pt` and `sp_ct` (a page).  The playfield bank, the game bank and AUX are section 74's byte for byte.
+- `min/h/jcal.mjs`: sheet entries (`SHEET`: 1 mixed, 2 only, 0 none) with random colour tables and shifts, and cells in the window's 16
+  cell rows (`WIN=0` the old way: anywhere in the ring, where the field's own strip may rewrite a cell: a few bytes off the model a run,
+  on section 74's build as well).
+
+### 75.2 What was tried and dropped
+
+| build (p4 fields a loop; section 74 3.725) | result |
+|---|---|
+| one-read sheet jobs, `JS_M` 0, `JQ_M` 3 (C1) | 3.706 |
+| + **two-read columns** as two half-column jobs (`kx_go`: four rows each, the column before `jq_c` back; 60-cycle rows; jcal exact) | 3.706, `pfid` wind 0.86: **no gain**.  The room (16 columns a frame) is now the limit: the halves take room the hot rows had |
+| ... two-read only while 8 columns of room are left | 3.708 |
+| one-read, `JS_M` 3 | 3.705 |
+| **one-read, `JS_M` 3, `JQ_M` 5 (installed)** | **3.701** |
+| one-read, `JS_M` 3, `JQ_M` 7 | 3.714 |
+| one-read, `JS_M` 5, `JQ_M` 5 | 3.705 |
+| the hot set's price: C1 with `HOTBYTES` 2,810 instead of 3,010 | 3.710 (+0.1% for 200 bytes: bytes are cheap at this size) |
+
+Where the sheet's columns went (p4, the installed build, a loop): 3.09 one-read, of which 1.71 queued and 1.38 drawn (room 0.36, up-down
+0.39, short or page-crossing the rest); 1.17 two-read, drawn.
+
+### 75.3 Measured
+
+| measure | section 74 | **installed now (`tree-c`)** |
+|---|---|---|
+| the playthrough (p4 keys, 12,861 loops) | 3.725 | **3.701 (-0.64%)**; the same game at every loop |
+| ... loops above 5 fields (1,723) | 7.571 | 7.345 (-3.0%) |
+| ... 4802-5371 / 8843-9213 / 4100-4204 / 10468-10577 | 6.362 / 6.881 / 5.606 / 7.596 | 6.241 / 6.819 / 5.548 / 7.514 |
+| tail sprite ops (p4, cycles a loop) | 5,763 | 5,477 |
+| `pfid`: the wind's particles / the thrust's (gate 0.85 / 0.9) | 0.90 / 0.99 | 0.90 / 0.99 |
+| 8k profile (real time) | 2.993 | 2.990 |
+| whole recording, real time (`VWM=1`, the same game) | 324,955 | 324,925 (flat) |
+| timing-neutral `free_cycles` (`VWM=0` / `VWM=1`) | 3,320,198,717 / 3,107,576,061 | 3,320,078,653 / 3,108,115,549 |
+
+The gain is in the busy stretches (several sheet images on the screen); the whole recording, mostly one moving player (hot), is flat.
+
+### 75.4 The gate (`tree-c`; logs `fpl/gate-c/`, `full-c/`, `full-cv/`, `tn-c/`, `tn-cv/`, `p2-c/`, `scal/c1.x`, bed `fplc`)
+
+- `jcal.mjs` (400 mixed, 200 sheet only, 200 hot only): every unit 506 by every way, every slot its length, 0 screen bytes off the model,
+  the queue emptied and every sheet entry's `jq_c` 0.
+- `scal` (`scal.sh tree-c c1 4000 7`, `an.py c1.x u2.x`): 1,923 stepped long slots with X forced, 0-5 units: every one as long as
+  section 72's at the same entry and X.
+- Timing-neutral (`tncmp.sh c`): `tn-c` identical to `win/ref` (trace and game_time, 115,570 loops); `tn-cv` identical to
+  `clip/tn-c12`, game_time to `pm/tn-f5`, and the oracle-equivalence trace.
+- The whole recording (`full-c`): 15,196 pictures 0 wrong, 0 gap bytes, 0 stores into low's or the cold area's code; span lengths
+  section 74's set exactly; every locked field 158/8; interrupts-off span at most 11,152 (`full-cv`: 15,824 pictures 0 wrong, 11,252).
+- `gate.sh c`: `pslot_t` 1,040 slots 0 not of their length; `pcal` every particle way 500, slots 1,171 / 1,273 / 1,235, the long slot
+  6,821; `pstep_t`, `pmake_t`, `kbtest`, `kftest`, `ebtest`, `lwtest`, `tcheck` 0 wrong; edge test 305-307 0 border-lit, 0 display
+  mismatched, G/g 0; `pf/sim.py` x4; `sqcheck`, `memcheck`; `pftb` 8 runs 0 ring errors, 0 wrong, all 158/8; the oracle's images as
+  `min/grind/oracle.md5`; strict PASS (run alone).
+- ElkSD128 latch emulator uiflow PASS (`ufsd.py`).
+- `p2b.sh c`: `min/grind/gate.sh` GATE PASS 3.13, pfid PASS (thrust 0.99, wind 0.90); fxt A/B/C (forced water, flash, earthquake) 0 wrong;
+  uiflow PASS on both machines; firstloop EQUAL; the title's wait 400; worldtb 19,700 of 19,700 standard, 0 wrong; save/restore proofs at
+  3,000, 20,000, 60,000, 100,000 to the recording's end: PROOF PASS at all four.
+- The bed (`fplc` against section 74's `fplr`, 12 runs, 50,000 fields a main seed, J=3; `fpl/docs/bed-c.md`): no late frames, background
+  errors or lit borders in any run; throughput within 1.5% either way (up in 6 of 9; load8 -1.5%); wrong frames -3.5% (still) to +1.3% (load8).
+
+### 75.5 Installed
+
+Installed 2026-12-08 by `build/min/stage/fpl/install-c.sh` (`INSTALL.lock`; section 74's images checked against `installed-r.md5`;
+before-copies in `fpl/install-before-c/` and `sp/SP-before-f75.bin`; the installed sources rebuilt afresh to the same images byte for
+byte).  Sources: `sp/part.6502`, `sp/plot.6502`, `sp/loops.6502`, `sp/sp.6502`, `sp/mksp.py`, `sp/costs.6502`, `sp/costs-bg0.6502`,
+`sp/tcheck.py`, `min/h/jcal.mjs`, `sp/SP.bin`.  Images: `SP.bin` `467342eec86f5a5d98f24e74908c9aa4`, `LOWIMG` `83da36bc88ee32bcdca8a973a1d5fd34`, `exile-min.ssd`
+`a9966d0891d22f7a927956a5a9392061`; `GAME.rom`, the playfield bank, AUX as section 74's.  `docs/engine-api.md` updated (`fpl/docpatch75.py`).
+
+### 75.6 Next
+
+- **The room is the limit now** (16 byte columns a frame: the long slot's 11 units and slots 6-8's 5).  More kinds of work (two-read
+  columns, up-down sheet columns: built or sketched here) only move the room around.  The next gains need more room: the stepped
+  burn's units (74.5's item 2, whose floor is the obstacle: the step's size is known only after the tail) or units that do more than
+  one column (a hot cell row of up to 4 lines fits two columns in a unit).
+- Two-read halves (`fpl/part-c2.6502`, `fpl/plot-c2.6502`) are kept for when the room grows.
