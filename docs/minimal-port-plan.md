@@ -7841,3 +7841,85 @@ variables' new addresses) and the disc as section 68's.  The web page's data mad
 
 Not changed: `min/strict/pf-r1` (the strict gate's frozen image keeps its `ENG_SCHED` label: it is section 31's bank), the stage
 directories' copies of the harnesses, `docs/elkgame-*.diff` (history).
+
+
+## 70. The real machine: the ElkSD128 pages only on a plain write to &FE05 (2026-12-08)
+
+The user's report: on the real Electron (an ElkSD128: SD card, 128K of sideways RAM in slots 0-6, MMFS in slot 7), the disc boots, the
+loader shows "RAM banks: 4 5 6 0 1 2 3", the title and the Supervisor run, and **F0 gives a black screen and a hang**.  Work area
+`build/min/stage/rhw/`.
+
+### 70.1 The cause
+
+MAME's driver for the card (`src/devices/bus/electron/elksd128.cpp`) has the card's own latch of the paged slot:
+
+    if ((offset == 0xfe05) && !(data & 0xf0)) m_romsel = data & 0x0f;
+
+**A write to &FE05 with any of bits 4-7 set does not page the card's banks.**  The ULA honours such a write (it clears the interrupts
+named in bits 4-6 and takes the low nibble), and so does Clock Signal, which keeps one paged slot for both: so every emulator run paged.
+The port's display-end stub paged the playfield bank with exactly such a write: `lw_de`, `LDA lw_b30 : STA ROMSEL`, `lw_b30` the
+playfield's number OR &30 (display end and RTC cleared in the same write, section 16's design).  On the card the foreground's bank stays
+paged and `JSR PF_FIRQ` runs whatever that bank holds at the engine's frame address: the first display end after `gfx_sync` enables the
+interrupt kills the machine, with `pf_init`'s black palette on the screen.
+
+MMFS itself is not the cause.  Its footprint (`~/elkgame/roms/mmfs_swram.rom`, the Electron SWRAM build: a 6522 at &FCB0 for the SD card,
+its interrupts written off (IER &1C), its workspace in its own bank, PAGE &0E00) and the loader's use of it are as the DFS's: nothing of
+ours touches &FCxx, and nothing asks the filing system for anything after `ld_go`.  The card also write-protects slot 7 (and slot 6 below
+&B600 if `&FC82` bit 6 is set); the loader's write test found slot 6 writable, as the banks shown say.
+
+### 70.2 Reproduced
+
+A private elkx (`rhw/elkx-sd`: today's core, Clock Signal 32e9aa9f9, with `Machines/Acorn/Electron/Electron.cpp` copied to `rhw/clkov/` and
+given the card's latch: with `ELKSD128=1` the slots 0-7 and 12-15 are paged by a second latch that only plain writes set; with
+`ELKSDLOG=1` every write the card would ignore that names another bank is logged with its PC):
+
+| run | result |
+|---|---|
+| the installed disc, `uiflow` on `elkx-sd` with `ELKSD128=1` | **FAIL**: F0 never reaches the game |
+| the diagnostic disc (70.3), the same | stops at **stage H**: the first interrupt entered, no frame finished |
+| `ELKSDLOG`, boot to 30 s of play, the installed disc | the only such write of ours: **&29F1** (`lw_de`), 1,248 times.  The rest are the MOS's own interrupt clears (&DBC5: &10, &20 alone), which the card rightly ignores |
+| the same, the fixed disc | none of ours |
+
+### 70.3 The diagnostic disc
+
+`rhw/exile-diag.ssd` (title EXILEDIAG; `rhw/tree-diag`, `DIAG=1 min/build.sh`): the product with markers that survive a hang.  F0 shows
+a screen of facts (photograph it, then any key): the four banks; each bank's 16-bit sum against the disc's (PF, SP, GAME whole, AUX to
+&8A67); a tag written to and read back from each bank; IRQ1V, IRQ2V, EVNTV, &F4, the OS's &FE07 copy and interrupt mask, PAGE, HIMEM;
+page 2 &0200-&023F.  Then the stage screen: "Stage A B C D E F G H I J", each letter repeated beneath as it is reached, and a panel of
+counters (interrupts, interrupts with no display end pending, &FE00 at the last, frames finished, loops).  From stage E the panel is drawn
+(code in the AUX bank, `min/diagaux.6502`) and MODE 6's display forced (screen &6000, white on black) at each new stage, at every
+interrupt until the first frame is done, and at any interrupt without display end: a hang shows how far the game got.  A GO loaded and
+the banks checked; B LOW loaded; C the position in the game bank; D the OS's memory kept in AUX; E the game entered; F the main loop; G
+the banks started and the interrupt enabled; H the first interrupt; I the first frame done (lock and window); J the second loop.
+`REPORT` (on the disc) prints the same record after a BREAK, but on a machine that has run the game the filing system does not come
+back after BREAK (in elkx too), so the screen is the report.  On the card's emulation it stops at H, as the cause says it must.
+
+### 70.4 The fix
+
+`min/low2.6502` `lw_de` pages the playfield by a plain write, `LDA lw_pf : STA ROMSEL` (the same bytes and cycles as before: the timed
+path to the engine's frame is unchanged).  Display end and RTC are cleared after the window by `lw_clr` (new `min/lowsd.6502`, 9 bytes in
+the free main memory after `f9_save`, &293B): `LDA lw_b30 : STA ROMSEL : JMP PF_FL`, which the stub calls where it called `PF_FL`.  On
+any machine that write is the playfield's number again, already paged; the card ignores it, the ULA clears the flags.  Interrupts are
+still off there and nothing enables them before it.  11 cycles (22 in 2 MHz units: main memory) after the window, in the time before the
+tail.  The other writes of the kind are harmless on the card: `pf_init`'s and the engine's `boot_sync`'s (the bank already paged),
+`pf_start`'s (a plain write follows), SHIFT+f9's `af_aux` (AUX already paged).  Only `LOWIMG` and the disc change.
+
+### 70.5 Checks (`rhw/tree-fix`)
+
+| check | result |
+|---|---|
+| `uiflow` on the card's emulation (`elkx-sd`, `ELKSD128=1`) | **PASS** (20 checks: F0, SHIFT+f9, F5, F7, F4, F3, F1, F2, F6, F0 again); the installed build FAILs it |
+| `min/grind/gate.sh` | **GATE PASS**: oracle binaries unchanged, oracle trace md5 right; step 4 (`VWM=1`) 3,000 loops identical throughout, 56 pictures 0 wrong; step 4b 0 wrong (parting at 2,396 as installed); `pfid` PASS; 3.27 fields a loop |
+| timing-neutral whole recording (s43's TN emulator) against `win/ref/tn.trace`, `gt.bin` | **IDENTICAL at all 115,570 loops**, `game_time` included |
+| uiflow (ElkSD layout; Plus 3 + Plus 1, `ELKFS=4 ELKRAM=0123`), firstloop, the title | PASS, PASS (20 checks each); EQUAL; 400 fields |
+| save/restore proof (`win/proof.sh`'s, at 3,000 for 3,000 loops and 20,000 for 1,000) | **PROOF PASS** both: restore = save-and-continue (trace and `game_time`); against the run never saved, parting at 935 and 305 loops, as section 67.10 records |
+| whole recording in real time (`full.sh`: PIC=5, ESPAN, LSPAN, RINGDIG, irqpos) | 16,297 pictures **0 wrong**; every locked field pal 29/712 exit 158/8; the lock read's marker h 168-360 as installed.  Its trace parts from the installed build's real-time run (made again here: 348,667 fields, as section 69's) at loop 4,835 (a by-product flag), the visibility flags at 14,150, and the real-time game then takes another course (335,682 fields, 2.90 a loop): section 67's design, the logic's view following the window, makes the real-time game depend on a few cycles |
+| `VWM=1` build, timing-neutral, s43's emulator | identical to the installed build's `VWM=1` run at every loop, `game_time` included (both differ from `clip/tn-c12` only in `s+0`, 95 loops from 92,156, as installed; `game_time` identical to `pm/tn-f5/gt.bin`) |
+
+### 70.6 Installed
+
+`rhw/install.sh` (under `build/min/stage/INSTALL.lock`; it refused unless the installed images were section 69's, rebuilt as `rhw/tree-base`;
+before-copies in `rhw/install-before/`; the installed sources rebuilt afresh give the images byte for byte).  Sources: `min/low2.6502`,
+`min/layout.6502`, new `min/lowsd.6502`.  `build/min/e/LOWIMG` `4a89f14219398b15c3f1ee68602afea9`, `build/min/e/exile-min.ssd`
+`10d68dd58d597c3f4e4a71af58c5e2dd`; every other image as section 69's.  The diagnostic build's sources (`min/diag*.6502`, the `DIAG`
+switches) stay in `rhw/tree-diag`, not installed.

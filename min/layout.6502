@@ -38,6 +38,7 @@ ORG SPLOW_ORG                   \ (s47: the sprite bank's code that runs only at
 INCBIN "build/sp/SPLOW.bin"
 INCLUDE "min/lowfx.6502"         \ (fx; pan, section 55: now empty)
 INCLUDE "min/uilow.6502"         \ (ui: SHIFT+f9's f9_save)
+INCLUDE "min/lowsd.6502"         \ (rhw, section 70: the display end cleared apart from the playfield's paging, for the ElkSD128)
 ASSERT P% <= LOW2_ORG
 IF LOW2_ORG > P%                \ (ui: as above; the Supervisor's font section, s54, reaches here)
 FOR n, 1, LOW2_ORG - P%

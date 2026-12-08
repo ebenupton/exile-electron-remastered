@@ -35,10 +35,10 @@ ASSERT lw_rx + 1 = LW_RXI AND lw_ry + 1 = LW_RYI AND lw_ep = LW_EP
     STX lw_rx + 1               \ (section 27, worklist item 36: X and Y kept in the exit's immediates, not on the stack)
     STY lw_ry + 1
 .lw_de
-    LDA lw_b30                  \ display end (and RTC) cleared; the playfield paged
-    STA ROMSEL
+    LDA lw_pf                   \ the playfield paged, by a plain write (section 70: the ElkSD128 ignores a write to &FE05 with any of
+    STA ROMSEL                  \ bits 4-7 set); display end and RTC are cleared after the window (lw_clr, min/lowsd.6502)
     JSR PF_FIRQ                 \ the engine's frame: the slot, the window; back at the window's exit
-    JSR PF_FL                   \ (fx) the flash for the next window: the playfield bank's pf_fl (pan, section 55: the shudder is the tail's)
+    JSR lw_clr                  \ (section 70: display end and RTC cleared, min/lowsd.6502, then) (fx) the flash for the next window: the playfield bank's pf_fl (pan, section 55: the shudder is the tail's)
     BEQ P% + 5                  \ (win: the window moved, by its slot or the last tail's own step: published, min/wpub.6502)
     JSR lw_pp
                                 \ (st, plan section 58: the sound driver's tick is no longer here, in the time with I set before the tail:
