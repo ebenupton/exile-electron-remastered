@@ -55,69 +55,75 @@ GUARD &0300
     INC snd_q                   \ (&FF -> 0: none under way, this one runs; else owed)
     BNE sr_x
 .snd_tick
-    LDA lw_gm                   \ the game's bank: the original's tables
+    LDA lw_gm                   \ (fpl) the game's bank: the tick itself is there now (min/sndg.6502: 2 MHz code)
     STA ROMSEL
-    BIT game_paused             \ (fx) the game clock, as the original's interrupt keeps it (O:3206-3209): a field more, unless the
-    BPL st_t                    \ game is paused (game_paused bit 7 clear)
-    INC game_time
-    BNE st_t
-    LDX #1
-    JSR increment_game_time_X   \ (the carry into the next bytes: the game's own routine)
-.st_t
-    LDA #SND_THR - 1
-    STA snd_bv
-    LDA #&FF
-    STA snd_bx
-    LDX sound_max_channels
-.st_lp
-    LDA sound_duration_low,X    \ a channel at rest (amplitude envelope done, amplitude under 2) is passed over: its level
-    BNE st_go                   \ is 0 and nothing of it changes (the original's tick would leave it as it is)
-    LDA sound_duration,X
-    CMP #2
-    BCC st_nx
-.st_go
-    LDA snd_n                   \ (tb) each channel ticked: its share of the next tail's charge (C either way: SND_CC or one more)
-    ADC #SND_CC
-    STA snd_n
-    JSR snd_proc                \ the amplitude envelope
-    BCS st_h2
-    LDA sound_duration,X        \ (ended: it falls by 2 a field, C = 0)
-    SBC #1
-    BCC st_lv
-    STA sound_duration,X
-.st_h2
-    INX
-    INX
-    INX
-    INX
-    JSR snd_proc                \ the pitch envelope: C as the original's volume write had it
-    DEX
-    DEX
-    DEX
-    DEX
-.st_lv
-    LDA sound_duration,X        \ the level: amplitude less distance, AND volume
-    SBC sound_channel_distances,X
-    BCS P% + 4
+    JMP snd_tick_g
+\ (fpl, plan section 71) run only at a start, a restore or a jump: from the game bank (min/gfx.6502), to make room there for the tick
+.min_start
+    SEI
+    CLD
+    LDX #&FF
+    TXS
+    INC E_GEN                   \ (clip: a start, or a restored position's, is a changed view: the sprite bank's views and the
+    STX E_VL                    \ skip of unchanged objects worked out afresh; and the first refocus counts it again, whatever
+                                \ the position restored: a restore carries the velocities, not E_VL: pf/ipc.6502)
+    LDA lw_gm
+    STA cur_bank
+    LDA lw_pf
+    ORA #&30
+    STA lw_b30
+    LDA #LO(lw_irq)
+    STA &0204
+    LDA #HI(lw_irq)
+    STA &0205
     LDA #0
-    AND volume
-    CPX #0
-    BNE st_cmp
-    CMP #SND_NTHR               \ (the noise channel's bonus, for a noise that is heard at all)
-    BCC st_nx
-    ADC #SND_NB - 1
-    BCC st_cmp
-    LDA #&FF
-.st_cmp
-    CMP snd_bv
-    BCC st_nx
-    BEQ st_nx
-    STA snd_bv
-    STX snd_bx
-.st_nx
+    STA gf_up
+    STA kb_fire
+    STA FL_W                    \ (fx: no flash; eq: no earthquake flag: pf/ipc.6502)
+    STA QK_EQ
+    LDX #15                     \ (no key down until the keyboard has been read; 14, 15: KB_SO, KB_PK and KB_PKH, pf/ipc.6502)
+.ms_k
+    STA KB_BUF,X
+    STA KB_PREV,X
     DEX
-    BPL st_lp
-\ the divider
+    BPL ms_k
+    LDA #1                      \ (the first read is asked for: section 14)
+    STA KB_REQ
+    JSR pq_init                 \ (the particles' requests: none)
+    JMP main_loop               \ (its gfx_sync starts the banks and enables the interrupt)
+
+.gs_jump
+    LDA #&80                    \ (win: a jump, a start, a restore: the visibility view is the game's until the window is within its margin)
+    STA VW_F
+    INC gf_jumps
+    BNE gj_1
+    INC gf_jumps+1
+.gj_1
+    SEI
+    LDX screen_start_square_x
+    LDY screen_start_square_y
+    JSR pf_start
+    LDA #1                      \ (the playfield's tail has everything to do: min/low.6502's lw_tail)
+    STA lw_nq
+    LDA #&04                    \ the display-end interrupt only
+    STA &FE00
+    CLI
+    JSR p_es_forget             \ (none is as it was: plot_object's skip, section 20)
+    LDA #1                      \ (no slot has an old view: the sprite bank's sp_init, sp/po.6502)
+    STA gf_up
+    JSR TH_PFTARGET
+    JMP gs_keep
+\ (fpl) the particle wrappers' save area (never used in this version: min/exile.6502 p_pt_enter), from the game bank
+.p_pt_a     EQUB 0
+.p_pt_x     EQUB 0
+.p_pt_y     EQUB 0
+.p_pt_p     EQUB 0
+.p_pt_w     EQUW 0
+.p_pt_zp    SKIP PPT_HI-PPT_LO+1
+.snd_a_end
+ORG SND_B
+.snd_b_start
+.st_div                         \ (fpl) from the bank's tick (min/sndg.6502): the divider
     LDA snd_rnd                 \ (the pseudo-random byte steps every field: 8-bit LFSR)
     ASL A
     BCC P% + 4
@@ -161,10 +167,6 @@ GUARD &0300
     JSR snd_nr
     TAY
 .st_out
-    JMP snd_out                 \ (page 1)
-.snd_a_end
-ORG SND_B
-.snd_b_start
 \ ---- snd_out (st): the tick's end.  Y = the divider: kept for the next snd_w1 (snd_s1), with whether it must be written
 \ (snd_wx: it is not the last written, or a write is due because the last snd_w1 found the driver suspended); then the
 \ owed ticks, if any (a display end nested into this one), each as a whole tick
@@ -182,7 +184,7 @@ ORG SND_B
     STA snd_wx
     DEC snd_q                   \ (one done: &FF, none owed; else another tick, now)
     BMI so_x
-    JMP snd_tick
+    JMP snd_tick_g
 .so_x
     RTS
 \ ---- pm_nst (pm, plan section 65): from the stub in a field that is only its frame (lw_nst, I set): the display end counted (LW_PRE)
@@ -206,47 +208,6 @@ ORG SND_B
     STA snd_last
     STA &FE06
 .sw_x
-    RTS
-\ ---- snd_proc: the original's process_sound (min/exile.6502, IF MIN=0), on its tables, X = a channel's half; out C =
-\ it advanced, A = its value
-.snd_proc
-    CLC
-    LDA sound_duration_low,X
-    BEQ sp_out
-    LDY sound_channel_table_indexes,X
-    LDA sound_channel_counters,X
-    BNE sp_add
-    LDA sound_data_11c4,X
-    BNE sp_nx
-    DEC sound_duration_low,X
-    BEQ sp_out
-.sp_nx
-    INY
-    LDA sound_data_big_lookup_table,Y
-    BPL sp_st
-    DEC sound_data_11c4,X
-    BPL sp_rp
-    AND #&7F
-    STA sound_data_11c4,X
-    INY
-    TYA
-    STA sound_data_11d4,X
-.sp_rp
-    LDY sound_data_11d4,X
-    LDA sound_data_big_lookup_table,Y
-.sp_st
-    STA sound_channel_counters,X
-    INY
-    TYA
-    STA sound_channel_table_indexes,X
-.sp_add
-    LDA sound_duration,X
-    STA snd_used
-    ADC sound_data_big_lookup_table,Y
-    STA sound_duration,X
-    DEC sound_channel_counters,X
-    SEC
-.sp_out
     RTS
 .snd_b_end
 \ ---- snd_nr: in the cold area's last free bytes (sndc.6502); snd_w1, snd_rx: page 4 (sndl.6502)

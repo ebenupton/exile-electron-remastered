@@ -1,0 +1,105 @@
+\ sndg.6502 -- (fpl) the sound driver's tick in the game bank (2 MHz code: plan section 71), moved from main memory's page 2 and
+\ the stack page's foot (min/snd.6502 keeps snd_run's entry there, which pages this bank and jumps here).  The code as it was.
+.snd_tick_g
+    BIT game_paused             \ (fx) the game clock, as the original's interrupt keeps it (O:3206-3209): a field more, unless the
+    BPL st_t                    \ game is paused (game_paused bit 7 clear)
+    INC game_time
+    BNE st_t
+    LDX #1
+    JSR increment_game_time_X   \ (the carry into the next bytes: the game's own routine)
+.st_t
+    LDA #SND_THR - 1
+    STA snd_bv
+    LDA #&FF
+    STA snd_bx
+    LDX sound_max_channels
+.st_lp
+    LDA sound_duration_low,X    \ a channel at rest (amplitude envelope done, amplitude under 2) is passed over: its level
+    BNE st_go                   \ is 0 and nothing of it changes (the original's tick would leave it as it is)
+    LDA sound_duration,X
+    CMP #2
+    BCC st_nx
+.st_go
+    LDA snd_n                   \ (tb) each channel ticked: its share of the next tail's charge (C either way: SND_CC or one more)
+    ADC #SND_CC
+    STA snd_n
+    JSR snd_proc                \ the amplitude envelope
+    BCS st_h2
+    LDA sound_duration,X        \ (ended: it falls by 2 a field, C = 0)
+    SBC #1
+    BCC st_lv
+    STA sound_duration,X
+.st_h2
+    INX
+    INX
+    INX
+    INX
+    JSR snd_proc                \ the pitch envelope: C as the original's volume write had it
+    DEX
+    DEX
+    DEX
+    DEX
+.st_lv
+    LDA sound_duration,X        \ the level: amplitude less distance, AND volume
+    SBC sound_channel_distances,X
+    BCS P% + 4
+    LDA #0
+    AND volume
+    CPX #0
+    BNE st_cmp
+    CMP #SND_NTHR               \ (the noise channel's bonus, for a noise that is heard at all)
+    BCC st_nx
+    ADC #SND_NB - 1
+    BCC st_cmp
+    LDA #&FF
+.st_cmp
+    CMP snd_bv
+    BCC st_nx
+    BEQ st_nx
+    STA snd_bv
+    STX snd_bx
+.st_nx
+    DEX
+    BPL st_lp
+    JMP st_div                  \ (fpl) the divider and the tick's end: main memory, page 1 (min/snd.6502)
+\ ---- snd_proc: the original's process_sound (min/exile.6502, IF MIN=0), on its tables, X = a channel's half; out C =
+\ it advanced, A = its value
+.snd_proc
+    CLC
+    LDA sound_duration_low,X
+    BEQ sp_out
+    LDY sound_channel_table_indexes,X
+    LDA sound_channel_counters,X
+    BNE sp_add
+    LDA sound_data_11c4,X
+    BNE sp_nx
+    DEC sound_duration_low,X
+    BEQ sp_out
+.sp_nx
+    INY
+    LDA sound_data_big_lookup_table,Y
+    BPL sp_st
+    DEC sound_data_11c4,X
+    BPL sp_rp
+    AND #&7F
+    STA sound_data_11c4,X
+    INY
+    TYA
+    STA sound_data_11d4,X
+.sp_rp
+    LDY sound_data_11d4,X
+    LDA sound_data_big_lookup_table,Y
+.sp_st
+    STA sound_channel_counters,X
+    INY
+    TYA
+    STA sound_channel_table_indexes,X
+.sp_add
+    LDA sound_duration,X
+    STA snd_used
+    ADC sound_data_big_lookup_table,Y
+    STA sound_duration,X
+    DEC sound_channel_counters,X
+    SEC
+.sp_out
+    RTS

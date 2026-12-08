@@ -61,6 +61,14 @@ forced to E), whose timing-neutral trace must be identical to `clip/tn-c12/tn.tr
 longer the timing-neutral one, and a restored game is no longer the game never saved (the proof is restore = save-and-continue).  The
 earlier text: `build/min/stage/win/install-before/docs/engine-api.md`.  Images after it: `sp/SP.bin` `50ad8cb6268cdca762628bad98382356`, `pf/PF.bin` `2dc4bc0fc72f2f9bad1e5b09b6128dc6`, `build/min/e/PF.bin` `ae22bfd3cb9590127658e134c3de8104`, `GAME.rom` `c47d1ada6e0d2ac1057880d309141a68`, `LOWIMG` `234262f01959099243518aee0b198817`, `LOADER.bin` `ec41304ecffdacb4bcbed2c3a244c2e6`, `exile-min.ssd` `328839993d51d736de7e7754caaed1ea`, `SPLOW.bin` `bca70a768c10cc8408ae547a95352d4b`, `AUXUI.bin` `64556cd72f44e62bc75e330e9dff4c0b` (the low addresses it holds); AUX, `SUPER.bin`, `SPLOW2.bin` byte for byte as before.
 
+**The sound tick at 2 MHz (plan section 71, "fpl", installed 2026-12-08 by `build/min/stage/fpl/install.sh s3`)**: the tick's channel
+scan and `process_sound` (`snd_proc`) run from the game bank (`min/sndg.6502`: `snd_tick_g`), not main memory's page 2 and the stack
+page's foot (1 MHz); `snd_run`/`snd_tick` in page 2 is its trampoline (pages the game bank, `JMP snd_tick_g`); the divider and the tick's
+end (`st_div`, `snd_out`) stay in page 1; the room in the bank comes from `min_start`, `gs_jump` and the dead particle wrappers' save
+area `p_pt_*`, moved to page 2 (run only at a start, a restore or a jump).  The tick's results and the clock are as before (the
+timing-neutral traces identical); it takes ~27% less of the tail's time (2.10, 1.1, 3.1).  The earlier text:
+`build/min/stage/fpl/install-before/docs/engine-api.md`.  Images after it: `GAME.rom` `60c738cc597e0deb6c670436a69db9f7`, `LOWIMG` `0a0b92f1a800b3f444b5013489058fee`, `LOADER.bin` `4330a33a6d8ddbbe4a1dd2700a864b34`, `exile-min.ssd` `75132047822767f3d47c69f53f42e7e1`; the banks, AUX, `SUPER.bin`, `AUXUI.bin`, `SPLOW*.bin` byte for byte as section 70's.
+
 **Section 50 (BG8, installed 2026-12-05 by `build/min/stage/sw/install.sh g3`): the window's background is logical colour 8, colour 0
 is black always.**  The colour convention and the clears are in section 1.4; the water's side in 2.11.  Where this document gives
 the water's or a clear's older form, 1.4 and 2.11 rule.
@@ -176,10 +184,10 @@ The clean division of section 5.5 is built (plan section 53), with the logic aga
 | zero page &FB | sprite bank (tail) / stub | (plan section 65) `xb`, the tail's time left in 64-cycle units: set by `sp_field` (the class) and at each tail's end (`XB_NT`), charged by `sp_exec` (the tick), the L job and each op, zeroed by `pm_nst` | `sp/sp.6502`, `min/snd.6502` |
 | zero page &E2 | sound driver / sprite bank | (plan section 65) `snd_n`: the tick's charge, `SND_C0` + `SND_CC` (or one more) each channel ticked (`st_go`); `sp_exec` takes it from `xb` and begins it again | `min/sndz.6502`, `min/snd.6502` |
 | zero page &E0-&E1, &E3-&E7, &E9-&F3, &F5-&F8 | sound driver | `snd_susp` (&E0, the sample player's), `snd_sync`, `snd_rnd`, `snd_used`, `snd_bv`, `snd_bx`, `snd_s2`; the noise bands `snd_nm`/`snd_nl` (&E9-&F0); (plan section 58) `snd_s1` &F1, `snd_wx` &F2, `snd_q` &F3, `snd_ls` &F5-&F8 (`snd_last` = &F7); set by `ld_go` (&E2 free since section 58; &E8 is the game's `strip_axis`; &F4 the MOS's) | `min/sndz.6502`, `min/loader.6502` |
-| &0100-&017E | sound driver | (section 58) `snd_out` (the tick's end), `snd_w2`, `pm_nst` (plan section 65: a frame-only field's count and zeroing of `xb`), `snd_proc` (the stack page's foot: the deepest stack over the whole recording is &01D8) | `min/snd.6502` |
+| &0100-&017C | sound driver | (plan section 71) `st_div` (the divider) and `snd_out` (the tick's end), `snd_w2`, `pm_nst` (plan section 65: a frame-only field's count and zeroing of `xb`) (the stack page's foot: the deepest stack over the whole recording is &01D8) | `min/snd.6502` |
 | &0100-&01FF | shared | stack; the interrupt's frames nest on the foreground's | — |
 | &0204-&0205 | game (written once) | IRQ1V → `lw_irq` | `min/gfx.6502:30-33` |
-| &0236-&02F4 | sound driver | `snd_run` and `snd_tick` (since fx with the game clock at its head: section 2.12) (the OS's workspace, unused once loaded); copied down by `ld_go` from LOWIMG's tail | `min/snd.6502`, `min/layout.6502` |
+| &0236-&02EF | sound driver; start-up | (plan section 71) `snd_run`/`snd_tick`: the trampoline into the game bank's `snd_tick_g` (`min/sndg.6502`); `min_start`, `gs_jump` and the dead `p_pt_*` save area, moved from the game bank (the OS's workspace, unused once loaded); copied down by `ld_go` from LOWIMG's tail | `min/snd.6502`, `min/layout.6502` |
 | &0400-&040B | low (game's main memory) | `lw_gm` (TH_HOME), `cur_bank` (TH_CUR), `lw_pf` (TH_PFB), `lw_sp` (TH_SPB), `lw_b30`, `lw_fld`, `lw_arr`, `lw_tg` (TH_TG, 4), `lw_nq` | `min/low.6502:18-27`, `pf/ipc.6502:47-51` |
 | &040C-&04AC | low | `lw_kbd` (fixed-length keyboard read), `pf_start` | `min/low.6502:36-112` |
 | &04AD-&0517 | sprite bank's code in main memory (`SPLOW2`, s48) | `ct_used` (clip: `xi_pm` is in the bank again; SPLOW2 &04AD-&04CD); &04CE-&04D8 SHIFT+f9's `f9_arm` (ui, 2.12, `min/uilow2.6502`); (plan section 58) the sound driver's `snd_w1` at `SND_W1` &04DC and `snd_rx` at `SND_RX` &04F8 (to &050B; `min/sndl.6502`); 15 bytes free | `sp/sp.6502:682-739`, `min/layout.6502:13-16`, `pf/ipc.6502:85` |

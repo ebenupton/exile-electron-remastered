@@ -7923,3 +7923,177 @@ before-copies in `rhw/install-before/`; the installed sources rebuilt afresh giv
 `min/layout.6502`, new `min/lowsd.6502`.  `build/min/e/LOWIMG` `4a89f14219398b15c3f1ee68602afea9`, `build/min/e/exile-min.ssd`
 `10d68dd58d597c3f4e4a71af58c5e2dd`; every other image as section 69's.  The diagnostic build's sources (`min/diag*.6502`, the `DIAG`
 switches) stay in `rhw/tree-diag`, not installed.
+
+## 71. Fields a loop: where the time goes, the idle time, and the sound tick at 2 MHz (2026-12-08)
+
+The user: "Look at places in the playthrough that have unusually high (say >5) fields-per-loop count and understand why; aggressively
+prioritise frame rate over other metrics, trying to eliminate idle cycles"; then (via the coordinator) "any idle time in the
+tail/foreground section between the bottom of the window and vsync is a sign you're doing something very badly wrong".  Work area
+`build/min/stage/fpl/` (`RESUME.md`; tools in `fpl/tools/`).  Phase 1 was measured on the frozen pin `autoplay/pin2` (section 67's
+build); batch 1 was built on section 69's install.
+
+### 71.1 Where the time goes, and why some stretches run above 5 fields a loop (phase 1, on `autoplay/pin2`)
+
+**Method.**  The playthrough's key log (`autoplay/runs-pin2/p4/run.keys.bin`, 12,861 loops, copied as `fpl/p4.keys.bin`) replayed in
+real time on the frozen pin (`fpl/tools/rp.mjs`, `prp.mjs`: elkx `pmark` contexts read and reset every loop, folded into the categories
+below; `pcprof` dumps at stretch boundaries, attributed with the pin's symbols and the engine's `elk.lbl`: `fpl/tools/pcd.py`).  The
+replay is the pin's own game: 50,102 fields, **3.896 fields a loop**.
+
+**The frame is the limit.**  The display-end interrupt holds the processor from line 256 to the window's exit at line 158: the long slot,
+the lock, slots 6-8 and the 128 lines of the window, about 27,400 cycles of every 39,936.  The foreground and the tail (which runs nested
+over the foreground, interrupts on, from the window's exit) share the other ~12,500: measured 12,350 a field.  **The foreground never waits
+in play**: `gfx_sync` gives the target and returns (no wait for the window or the ring, since section 8/27), `p_kb_read`'s spin is only
+the pause's, and no thunk spins.  So fields a loop = (foreground + tail work a loop) / ~12,350.  The idle time is all in the interrupt:
+
+| cycles a loop | whole run (12,861 loops) | loops at 5 fields or fewer | loops above 5 (2,010; 27.6% of fields) | 4802-5371 (570) | 10468-10577 (110) | 8843-9213 (371) |
+|---|---|---|---|---|---|---|
+| **foreground: game logic** (game bank + cold + the plotter's set-up it calls) | 33,469 | 28,646 | **54,840** | 55,641 | 60,704 | 60,330 |
+| **tail: sprite ops** (sp_exec; 75% line loops, ~1.9 ops a loop at 3,500-7,000 cycles an op) | 6,796 | 5,303 | **14,209** | 14,092 | 16,408 | 14,125 |
+| **tail: sound tick** (1 MHz code, interrupts on) | 2,879 | 2,172 | 6,003 | 3,678 | 9,138 | 5,257 |
+| foreground: `sp_po` thunk (plot logic) | 2,262 | 1,724 | 4,759 | 4,445 | 7,192 | 5,312 |
+| tail: `pf_tail` (target, squares, own vertical step) | 918 | 856 | 1,237 | 883 | 0 | 417 |
+| tail: `sp_field` | 662 | 594 | 1,009 | 829 | 0 | 468 |
+| foreground: `pf_init` (teleports' jumps) | 597 | 0 | 414 | 0 | 0 | 2,358 |
+| foreground: `pq_push`, `vw_make`, `gfx_sync`, `pf_target` | 678 | 621 | 887 | 836 | 331 | 702 |
+| tail: L job, `lw_pp`, frame-only tick | 131 | 76 | 419 | 226 | 352 | 149 |
+| *interrupt, fixed: window and frame* | 69,723 | 58,052 | 123,266 | 117,444 | 136,392 | 126,018 |
+| *interrupt, working: particle units* | 6,715 | 5,851 | 10,610 | 8,902 | 17,632 | 12,716 |
+| *interrupt, working: playfield step / idle job, keyboard* | 5,080 | 4,516 | 7,760 | 6,721 | 3,738 | 5,279 |
+| ***interrupt, idle: empty particle units*** (`kt_none`'s 454-cycle box) | **21,803** | 17,463 | **41,691** | 41,646 | 46,209 | 43,859 |
+| ***interrupt, idle: slot pads, long-slot burns*** | **4,235** | 3,632 | **6,988** | 6,688 | 7,275 | 7,034 |
+| fields a loop | **3.896** | 3.229 | **6.878** | 6.546 | 7.627 | 7.094 |
+
+(The 8 "loops" of 105-256 fields are teleports: the game runs many main-loop passes without `process_keys` while the player
+teleports, plus `pf_init`'s ~20 fields; 2.5% of all fields.)
+
+**What makes a stretch slow.**  Not waiting: the high stretches do more work.  Against the loops at 5 or fewer, a loop above 5 has
++26,000 cycles of game logic (more objects simulated: the label profile is flat, `process_object`, collisions, `L1D61`, handlers), +8,900
+of sprite drawing (more and bigger ops), +3,800 of sound (several channels: 10468-10577 is the player firing in a corridor, sound 9,100 a
+loop), +3,000 of plot logic.  On screen: 4802-5371 (6.55) the player climbing past the brick pillars and a bush (`fpl/shots/l5000.png`),
+few objects visible but many simulated nearby; 10468-10577 (7.63) standing in the blue corridor firing (`l10500.png`: bullets, a
+pillar); 8843-9213 (7.09) near the purple wedge with a teleport in it (`l9000.png`); 4100-4204 (5.79) climbing the diagonal shaft
+(`l4160.png`).
+
+**Idle.**  ~6,500-7,000 cycles a field are burnt in the interrupt (empty particle units, pads, the long slot's burn after a step): more
+than half of what the foreground gets.  The frame's timed code can use it only for work of fixed length (no timer; the lock absorbs ~25
+cycles), and the hard limits fix the frame (pal 29, exit 158, the slots' lengths).
+
+### 71.2 pin2 (section 67) against the old pin (section 36 era): like with like
+
+The same keys on both pins play the same game until the window's lag parts them (positions equal at every loop):
+- the playthrough's p4 keys, loops 0-2,269: old pin **3.025**, pin2 **3.219** fields a loop (+6.4%);
+- the old route's keys (`autoplay/runs/p6`), 6,567 loops until they part: old pin **3.678**, pin2 **3.979** (+8.2%).
+By context (loops 0-2,269, `fpl/tools/prm.mjs`): game logic identical (28,299 / 28,319 cycles a loop); the sprite path 6,980 (old: drawn
+in the foreground) against 7,915 now (plot logic 1,875 + tail ops 5,305 + `sp_field` 693 + L job 42); the **sound tick, new since
+section 47, 1,746**; the playfield tail ~250 more.  So the like-for-like gap is the features added since the old pin (sound effects,
+interrupt-time drawing with its dispatch and budget, the visibility view's ~1%), not the window-view change alone.
+The rest of "3.1 against 3.9" is the route: the old route itself on the old pin runs **4.26** over its first 12,861 loops and **3.79** over
+all 21,010 (its first 3,000: 2.96); the p4 route on the old pin runs 2.90 only while the two games are the same (to loop 2,270), then
+another game.  The pin2 route's first 12,861 loops (3.90) are lighter than the old route's.
+
+**Idle between the window's bottom and display end: none, measured.**  `fpl/tools/spins.py` lists every tight backward loop (a branch
+or `JMP` to within 12 bytes before it) by time over the whole run's profile: the only burn loops are the timed slots' (`kt_none`'s
+pad, 21,563 cycles a loop; `sm_1`, `sl_1`, `kt_new`, the slot pads); every foreground tight loop is work (`consider_next_support`'s
+search, 3,200 cycles a loop, the largest).  Per field the foreground and the tail take 12,350 of the 12,544 cycles from the window's
+exit (line 158) to display end; the other ~190 are the interrupt's entry and exit (the MOS's, `lw_de`, `lw_ep`'s `RTI`).  No wait for
+the ring, the window, the next field or a fresh keyboard read happens in play.  The tail's time rule never leaves the processor idle:
+an op that does not fit waits for the next tail and the foreground runs at once.  So the defect is not idle in that stretch but the
+6,500-7,000 cycles a field burnt inside the timed slots, and the work the tail does in the foreground's time.
+
+### 71.3 What could use the idle time, priced (phase 2's options)
+
+The hard limits fix the frame (palette line 29, exit 158, the slots' lengths), so the ~6,500-7,000 idle cycles a field are inside
+exactly timed code: only work of a known, fixed length can go there.  Priced on the whole run (fields a loop 3.896; foreground + tail
+~48,000 cycles a loop):
+
+| option | cycles a loop out of the foreground's time | fields | cost, risk |
+|---|---|---|---|
+| **sound tick at 2 MHz** (its scan and `process_sound` in the game bank; batch 1, built) | ~500-750 | **-1.2% to -3%** | 185 bank bytes, made by moving start-up / jump code and a dead save area to page 2; no timing-exact code |
+| the tick in the idle long slot (constant-time, in place of three empty units; the tail's tick only in stepped fields) | ~1,200 more | ~-2.5% | a constant-time tick (~300 more bank bytes, none free); particle capacity in idle fields 11 -> 8 units |
+| sprite line loops as fixed-length jobs in the empty particle units (`kt_none`'s 454-cycle box: a cell column a box) | up to ~4,400 (of 5,534) | ~-9% (hot stretches ~-10%) | constant-time XOR loops for hot and sheet images, a job queue, the tail draining it first, no jobs across a step or a frame-only field, the picture checks taught "jobs pending"; ~300-400 sprite-bank bytes (hot set -300 bytes: section 61.5's +83 cycles a loop) |
+| more hot images (sheet images drawn from copies in AUX: 51 -> 26 cycles a byte) | ~1,100 | ~-2.3% | line loops duplicated in AUX at &8400, a main-memory thunk, `lw_iq`'s rewind and `cur_bank` taught AUX |
+| tail's own vertical step less often (`PF_TV`) | <~600 | <~-1.3% | more vertical lag; playfield checks |
+| the frame started by the RTC interrupt, the window moved down (`docs/later-interrupt.md`: 2.4x on the staging build) | ~8,000 a field | ~-30% | **excluded by the hard limits** (it moves the window and every slot) |
+
+### 71.4 Batch 1: the sound tick at 2 MHz (built, gated, installed)
+
+Since section 58 the tick runs at the head of every tail, interrupts on: its time is the foreground's.  It was main-memory code (page 2
+and the stack page's foot), so every instruction fetch was at 1 MHz; the tables it walks are the game bank's.  Now:
+- `min/sndg.6502` (new, in the game bank after `min/part.6502`): `snd_tick_g` (the clock, the channel scan, the level and the choice)
+  and `snd_proc` (`process_sound`, verbatim), as they were;
+- `min/snd.6502`: page 2's `snd_run`/`snd_tick` is a trampoline (`INC snd_q`/owed test as before; `LDA lw_gm : STA ROMSEL : JMP
+  snd_tick_g`); the scan ends `JMP st_div`: the divider, the noise's dividers (`snd_nr`, cold area as before) and `snd_out` stay in
+  page 1 (1 MHz; ~520 cycles a loop of the tick's ~2,900);
+- room in the bank (185 bytes; 62 were free): `min_start` (71) and `gs_jump` (59: a start, a restore, a jump only) moved from
+  `min/gfx.6502` to page 2 (`gs_far`'s `BEQ gs_jump` became `BNE`/`JMP`), and the dead particle wrappers' save area `p_pt_a` ..
+  `p_pt_zp` (55, written only by `p_pt_enter`, never called since section 67) to page 2; `min/build.sh`'s streams pass also reads
+  `min/snd.6502` (for those names).  Bank 43 bytes free (was 62); page 2 &0236-&02EF; page 1 &0100-&017C.
+- Nothing timed changes (the tick runs with interrupts on in the tail; the frame-only field's tick from the stub, I set, as before);
+  every image but `GAME.rom`, `LOWIMG`, `LOADER.bin` and the disc is byte for byte section 69's.
+
+**Measured** (fields a loop; before -> after):
+
+| measure | before | after | |
+|---|---|---|---|
+| the playthrough (p4 keys, 12,861 loops; before = `pin2`) | 3.896 | **3.822** | -1.9%; the replay stays the same game at every loop (positions equal) |
+| ... loops above 5 fields (2,010, by pin2's count) | 6.878 | 6.593 | |
+| ... stretch 4802-5371 / 10468-10577 / 8843-9213 | 6.546 / 7.627 / 7.094 | 6.463 / 7.382 / 6.970 | -1.3% / -3.2% / -1.7% (10468: the firing stretch, sound-heavy) |
+| 8k profile (the recording, loops 0-7,999) | 3.134 | **3.097** | -1.2% |
+| whole recording, real time, the same game (`VWM=1` builds: their real-time traces identical to each other) | 335,878 fields (2.906) | **331,632** (2.870) | -1.26% |
+| the tick in the tail (playthrough loops 0-2,999) | 1,861 cycles a loop | 1,354 | -27% |
+| `min/grind/gate.sh` 3,000 loops | 3.27 | 3.22 | |
+
+(The whole recording's own real-time runs play another game whenever the timing changes, section 67: 348,667 fields for section 69,
+330,821 for this batch on it, 364,002 for this batch on the ElkSD fix, 335,682 for the fix alone: not comparable.)
+
+**Gate** (section 69's base, and again rebased on the ElkSD fix, `tree-s3`):
+- timing-neutral: the build's trace **identical** to `win/ref/tn.trace` at all 115,570 loops, `game_time` identical to `ref/gt.bin`;
+  the `VWM=1` build identical to `clip/tn-c12/tn.trace`, `game_time` to `pm/tn-f5/gt.bin`, and to `eq/otrace-eq.bin` (both bases);
+- whole recording in real time: 16,285 (15,623 on the fix) pictures, **0 wrong**, 0 gap bytes, 0 stores into low's or the cold area's
+  code; every locked field 158/8; slot spans 6,815-6,823 / 1,171 / 1,273 / 1,235 / 316-444 as installed; interrupts-off span at most
+  11,192 (11,300 on the fix; section 69: 11,318); display end entered as before;
+- calibration: `pslot_t` 1,040 slots, 0 not of their length; `pcal` every unit way 506, the long slot 6,821; `pstep_t`, `pmake_t`,
+  `kbtest`, `kftest`, `ebtest`, `lwtest`, `tcheck` 0 wrong; strict gate PASS (run alone, as section 69 notes); edge test 305-307 0
+  border-lit, 0 display-mismatched, G and g 0; `sim` four ways, `sqcheck`, `memcheck` as before; `pftb` eight 20,000-field runs 0 ring
+  errors, 0 wrong, all 158/8 (the playfield bank is byte for byte section 69's); oracle images as `oracle.md5`;
+- forced water / flash / earthquake (`fxt`): A 1,100 / 3,679, B 500 / 885, C 419 / 1,584: 0 wrong;
+- save and restore (`proof.sh`, timing-neutral, to the end): restore = save-and-continue, trace and `game_time`, **identical** at 3,000 /
+  20,000 / 60,000 / 100,000; against the run never saved as section 67 (935 / 305 loops, then another game; 151 loops of flags; 1 loop);
+- uiflow both machines PASS; firstloop EQUAL; the title 400 fields; `world/worldtb.mjs` 19,700/19,700 standard, 0 wrong;
+  `min/grind/gate.sh` GATE PASS (pfid PASS); ElkSD128 (`rhw/elkx-sd`, `ELKSD128=1`) uiflow PASS on the rebased build;
+- the bed (12 runs; section 69's install against this batch):
+| run (base -> s2) | wrong frames | S | SL | ST | throughput | N1/BG/lit |
+|---|---|---|---|---|---|---|
+| main | 35,271 -> 35,635 | 17,571 -> 18,019 | 4,908 -> 4,938 | 14,062 -> 13,963 | 0.699 -> 0.705 | 0/0/0 |
+| osc | 5,837 -> 5,936 | 2,001 -> 2,134 | 1,810 -> 1,821 | 2,293 -> 2,258 | 0.730 -> 0.738 | 0/0/0 |
+| hfast | 8,559 -> 8,651 | 1,485 -> 1,510 | 1,488 -> 1,497 | 5,981 -> 6,018 | 0.445 -> 0.449 | 0/0/0 |
+| vert | 9,330 -> 9,381 | 6,450 -> 6,510 | 281 -> 277 | 2,734 -> 2,724 | 0.679 -> 0.680 | 0/0/0 |
+| part | 3,854 -> 3,968 | 1,706 -> 1,815 | 671 -> 683 | 1,608 -> 1,604 | 0.680 -> 0.686 | 0/0/0 |
+| follow | 4,192 -> 4,259 | 1,836 -> 1,948 | 159 -> 167 | 2,231 -> 2,180 | 0.758 -> 0.759 | 0/0/0 |
+| load16 | 2,232 -> 2,211 | 517 -> 506 | 434 -> 440 | 1,374 -> 1,352 | 1.406 -> 1.417 | 0/0/0 |
+| load8 | 1,489 -> 1,517 | 359 -> 358 | 432 -> 448 | 759 -> 763 | 1.250 -> 1.245 | 0/0/0 |
+| still | 2,534 -> 2,485 | 0 -> 0 | 2 -> 2 | 2,532 -> 2,483 | 0.714 -> 0.722 | 0/0/0 |
+(frames, as bedreport counts them: wrong frames total; S, SL, ST frames.  50,000 fields a main seed, 12 runs, J=4; base = section 69's
+install, s2 = batch 1; reports w1/bed/runs/fplb-report-*, fpls2-report-*.)
+  Throughput up in 8 of 9 runs (+0.1% to +1.1%; load8 -0.4%), N1, BG, lit 0 everywhere; S frames +1% to +6% in most runs (the tails
+  come sooner and finish more requests in their frames).
+
+**Replaying the playthrough.**  Since section 67 a faster build plays the game differently wherever the window lags beyond the
+visibility margin.  On the p4 keys this batch happens not to part: every one of the 12,861 loops has the player where `pin2` had him,
+so the route scripts' recorded logs replay as they are on this build.  (A later, bigger change will part them; the routes are
+closed-loop and are re-derived.)
+
+### 71.5 Installed
+
+`fpl/install.sh s3` (under `build/min/stage/INSTALL.lock`; it refused unless the installed images were section 70's and the sources it
+replaces were as fpl copied them; before-copies in `fpl/install-before/`): batch 1 rebased on section 70's ElkSD fix (`tree-s3`; the
+fix's `min/low2.6502`, `min/lowsd.6502` untouched).  The installed sources rebuilt afresh give the images byte for byte.  Files changed:
+`min/build.sh`, `min/gfx.6502`, `min/layout.6502`, `min/snd.6502`; new `min/sndg.6502`.  Images: `GAME.rom` `60c738cc597e0deb6c670436a69db9f7`,
+`LOWIMG` `0a0b92f1a800b3f444b5013489058fee`, `LOADER.bin` `4330a33a6d8ddbbe4a1dd2700a864b34`, `exile-min.ssd`
+`75132047822767f3d47c69f53f42e7e1`; the sprite and playfield banks, AUX, `SUPER.bin`, `AUXUI.bin`, `SPLOW*.bin` byte for byte as section 70's.
+
+### 71.6 Next (for a later batch)
+
+The large lever is 71.3's third row: the tail's line loops as fixed-length jobs in the empty particle units, the idle time the frame
+already burns (design in `build/min/stage/fpl/RESUME.md`).  Hard rule from section 70 kept throughout: &FE05 is written with a plain
+bank number, never with interrupt-clear bits.

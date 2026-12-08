@@ -75,6 +75,7 @@ ASSERT sprite_and - game_time = &0B78 - &07FF AND game_time - particle_tables = 
 INCLUDE "build/min/e/exile-hot.6502"
 INCLUDE "min/gfx.6502"
 INCLUDE "min/part.6502"          \ (the particles' requests, the game's side: pq_push, in the bank since section 13)
+INCLUDE "min/sndg.6502"          \ (fpl, plan section 71: the sound driver's tick, 2 MHz)
 .game_end
 ASSERT P% <= TH_SPDRAW          \ (the interrupt's thunk, IPC, is never run with this bank paged: its place is free here)
 CLEAR TH_SPDRAW, &C000
