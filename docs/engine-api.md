@@ -90,6 +90,12 @@ is `build/min/stage/place/ref/tn.trace` (`ref/gt.bin`); section 76's game is the
 runs on a `SUBSQ=1` build.  Images after it: `GAME.rom` `976ec87b8a40bf315a7990c5dd933c3e`, `LOWIMG` `ad0354a4b3b014c6c54d9f09a6be1420`,
 `exile-min.ssd` `73d0ba2b1c6e263be239815469517b7a`; the sprite and playfield banks and AUX as section 76's.
 
+**No op waits for the jobs' room (plan section 80, "v5", installed 2026-12-14 by `build/min/stage/v5/install.sh`)**: the tail no longer
+holds an op back for want of room in the line-loop and sheet jobs (section 72's `xr_jc`, `jd_op`, `JW_MAX`, `jw_n` gone); a row that does
+not fit the room is drawn by the tail as it always was (2.4).  The jobs themselves are unchanged.  Images after it: `sp/SP.bin`
+`88b95a714891ef671ce15160076d5e44`, `LOWIMG` `359531d09a3e9bf96032b7506fa02f45`, `exile-min.ssd` `84b6dada168ed9a060a52901f4a477a9`, `SPLOW.bin`
+`53208a006a2ee899c63fcd996aae0a2a`; `GAME.rom`, the playfield bank, AUX, `LOADER.bin` and `SUPER.bin` as section 78's.
+
 **The particles' reserve dropped from the jobs' room (plan section 74, installed 2026-12-08 by `build/min/stage/fpl/install-r.sh`)**: `xe_run`
 (`sp/dx.6502`) no longer takes the particles' due work out of `jq_g` (2.4); the hot set refitted.  The wind's particles 0.90 steps a loop
 (gate 0.85); the playthrough 3.762 -> 3.725 fields a loop.  The earlier text: `build/min/stage/fpl/install-before-r/docs/engine-api.md`.
@@ -701,9 +707,11 @@ line in it), IRQ, I set.
   the next frame draws one byte column of it (2.8).  The room, `jq_g` in byte columns: 16 when the next long slot does not step (its 11
   units, slots 6-8's 5 at least), 4 when it does (slots 6 and 8): set by `sp_field` from the move it prepared, and to 16 at every tail's
   end, all of it the tail's (plan section 74: section 72's install held back the particles' due work from it, `JQ_P`; no longer,
-  since a stepped long slot's burn runs particles' units, plan section 73); so every job is drawn before the next window and before any step the tail did not prepare.  An op whose hot cell rows would not
-  all fit (`jd_op`, a bound) waits for a later tail (`xr_jc`): before a step any op, else one after something is queued, never the
-  player's; at most `JW_MAX` (3) tails running.  Order does not matter: an image has no bits 6 or 7, so the background test is the
+  since a stepped long slot's burn runs particles' units, plan section 73); so every job is drawn before the next window and before any step the tail did not prepare.  **No op
+  waits for the room** (plan section 80): the tail takes each op as the time rule (`xb`, `pm_dc`) allows, queues what fits the room
+  and draws the rest of its rows itself.  (Sections 72-78 held an op whose hot cell rows would not all fit, `jd_op`'s bound, for a later
+  tail, `xr_jc`, at most `JW_MAX` (3) tails running; measured on the playthrough it cost the worst loops more than it saved and held the
+  player's op before a step, section 80.)  Order does not matter: an image has no bits 6 or 7, so the background test is the
   screen byte's own and exclusive-or commutes; a unit's read-modify-write is inside the interrupt, the tail's loops are rewound by
   `lw_iq` as before.  `sp_init` empties the queue (`si_d` clears the four bytes after `D_lp`).  The picture checks
   (`min/h/elkrun.mjs`) count a queued job as drawing under way.
@@ -1227,7 +1235,7 @@ game's flag, about 21 cycles a loop.
 | the acts `dw_show`, `dw_hide`, `dw_ensure`, the mark `dw_mark` (was the commit), `ct_used` | `sp/plot.6502:284-516`, `sp/sp.6502:718-737` | sprite |
 | `sp_exec`, `xe_run`, `xe_slot`, `xe_img`, `xe_cut`, L job, time rule | `sp/dx.6502:59-748` | sprite |
 | line loops | `sp/loops.6502` (at &8400), `x_span`/`qu_nx`/`qs_*` in `sp/plot.6502:517-732` | sprite |
-| (plan section 72) the line-loop jobs: queue `jq_*`, the producer `qg_u`/`qg_d`, the room's wait `xr_jc`/`jd_op`; the units' `kj_first`, `kj_go`; (plan section 75) sheet jobs: producer `qs_q`, unit `ks_go`, `ct_get`'s `cq_1` | `sp/sp.6502`, `sp/dx.6502`, `sp/part.6502` (timed) | sprite |
+| (plan section 72) the line-loop jobs: queue `jq_*`, the producer `qg_u`/`qg_d`, (section 80: the room's wait `xr_jc`/`jd_op` gone); the units' `kj_first`, `kj_go`; (plan section 75) sheet jobs: producer `qs_q`, unit `ks_go`, `ct_get`'s `cq_1` | `sp/sp.6502`, `sp/dx.6502`, `sp/part.6502` (timed) | sprite |
 | `sp_field` (with `sf_step`, `xl_mk`) | `sp/sp.6502:149-441` | sprite |
 | particles, slots, keyboard summary | `sp/part.6502` (timed), `sp/partf.6502` | sprite |
 | `sp_init`, `po_init`, `kp_init`; `xl_run`, `dl_rm` | `sp/sp.6502:484-681` (`SPLOW`) | main memory &2800 |

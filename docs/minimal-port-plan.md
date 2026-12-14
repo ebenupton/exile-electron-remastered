@@ -8950,3 +8950,98 @@ the installed port (`place/ggate-inst.out`): oracle binaries unchanged, the orac
   bank room: grind bytes first.  The measuring build's 12 bytes (`SUBSQ=1`) are the bank's only slack.
 - After any change that moves code in the bank, run `place/tools/cross.py` on a p4 profile: the support loop straddling a page again
   costs about 100 cycles a loop.
+
+## 80. No op waits for the jobs' room (2026-12-14)
+
+The user's go-ahead for "V5" of `build/min/stage/worst/REPORT.md`: keep the line-loop and sheet jobs (sections 72, 75) but drop the
+room wait (`xr_jc`), so no op ever waits for the jobs' room.  The worst-loop study measured it with the bytes poked into the bank (-2.5%
+at the worst 1%, -2.3% at the worst 0.1%, +0.2% at the mean, fewer positions never shown).  It supersedes plag's tree-a (section 79's
+draft, not installed), which exempted only the player's op.  Work area `build/min/stage/v5/` (`src` the sources, `tree-v5` the build,
+`tree-v5v` its `VWM=1` build, `tree-base`/`tree-basev` the installed sources rebuilt; tools in `v5/tools/`).
+
+### 80.1 What was built (installed)
+
+- `sp/dx.6502`: the call `JSR xr_jc` and its branch at `xr_g0` gone (the op goes straight on to the time rule, `xr_jk`'s code);
+  `xr_jc`, `jd_op`, `jd_rec` gone; the tail's end sets `jq_g` and goes to `LW_EP` (the `jw_f`/`jw_n` count gone); `xe_run` no
+  longer copies `jq_g` to `jq_g0`.
+- `sp/sp.6502`: `JW_MAX` gone.  `sp/mkvars.py`: `jq_g0`, `jd_t`, `jw_n`, `jw_f` gone.
+- The jobs, the room (`jq_g`: 16, 4 before a step), the producers (`qg_u`, `qg_d`, `qs_q`) and the units are as before: a row that does
+  not fit the room is drawn by the tail, as it always was.
+- **Bytes**: 217 bytes of the sprite bank's code (`&8000-&B583` -> `&B4AA`: free below the timed code 10 -> 227), 4 bytes of the
+  gaps' variables (6 -> 10 left).  The hot set, the data (`&86D0-&9C63`), the timed code (`&B58D-&BF10`) and every gap variable's
+  address are as installed; `SPLOW` moves two code addresses (`LOWIMG` 4 bytes).  The 227 free bytes are not yet used (a refit of the
+  hot set, `fitj.sh`, would take them; the bed's own refit gives 3,060 against the installed bed's 2,980).
+- `GAME.rom`, `LOADER.bin`, the playfield bank, AUX, `SUPER.bin`, `AUXUI.bin` byte for byte as section 78's.
+
+### 80.2 Measured on the playthrough (`autoplay/runs-pin3/p20/run.keys.bin`, 87,520 loops, a copy in `v5/keys/`)
+
+Two ways, both in real time on pin3's emulator with worst's loggers (`v5/tools/run5.mjs`, `win5.mjs`, `an5.py`, `winan5.py`):
+
+- **Like-for-like windows** (`winan5.py`; worst's method): pin3 replayed to each window's start and forked; in the fork the sprite bank
+  gets worst's V5 bytes (`xr_jc` = `CLC`/`RTS`, `worst/patches/V5.txt`).  108 windows, 16,430 loops: the 68 windows round all 874 of
+  the playthrough's worst-1% loops (9 fields or more) and 40 random windows of 150 loops.  The man is where the installed build has
+  him in every loop of every window.
+- **The source build itself, whole runs** (`an5.py`): the installed build and `tree-v5` from loop 0 on the same keys.  The real-time
+  game parts at loop 13,643 (another window timing; the man where pin3 has him to there), so they are compared on loops 1-13,642
+  (13,633 used, the jumps out).  The poked build (`whole-v5p`) and the source build play the same game to loop 48,466, and match on
+  the shared stretch (+0.40% / +0.16% at the mean; -2.35% / -2.80% at the base's worst 1%): the poke stands for the source build in
+  the windows.  (A transplant of the source build's bank into a fork was tried and dropped: the bank keeps code addresses in its state.)
+
+| measure | installed | V5 (windows) | | installed | V5 source (whole, loops 1-13,642) | |
+|---|---|---|---|---|---|---|
+| fields a loop, mean | 3.590 (random windows) | 3.592 | +0.07% | 3.540 | 3.545 | +0.16% |
+| the worst 1% loops (the installed build's), mean | 10.714 (874) | 10.447 | **-2.49%** | 9.713 (136) | 9.441 | -2.80% |
+| the worst 0.1% loops, mean | 14.345 (87) | 14.034 | **-2.16%** | 11.429 (14) | 11.071 | -3.12% |
+| each build's own worst 1% / 0.1% | 10.714 / 14.345 | 10.654 / 14.241 | -0.56% / -0.72% | 9.713 / 11.429 | 9.684 / 11.286 | -0.30% / -1.25% |
+| positions never shown, all ops | 9.67% | 8.96% | | 7.19% | 2.76% | |
+| the man's positions never shown | 28.88% | 26.47% | | 12.77% | 4.79% | |
+| ops half drawn (a display end during the op), all | 5.41% | 5.31% | | 2.66% | 2.49% | |
+| the man's ops half drawn | 4.68% | 4.30% | | 0.00% | 0.00% | |
+| the man's latency (his publish to its op's end), mean | 1.87 fields | 1.68 | | 1.35 | 1.12 | |
+| ... 3 fields or more / p99 / most | 18.0% / 10 / 29 | 12.9% / 10 / 27 | | 8.9% / 5 / 17 | 2.6% / 5 / 17 | |
+
+The windows over-represent the damaged-player endgame and the fights (their loops average 5.1 fields).  The worst loops gain about
+2.5% (the held op's rows were drawn a tail later, on top of that tail's own); the mean is flat; fewer positions are dropped and the
+man's op waits less.  Each build's own worst loops move less (-0.6%): the slowest loops are mostly logic (REPORT.md section 1).
+
+### 80.3 The gate (`tree-v5`; logs `v5/gate-v5.out`, `full-v5/`, `full-v5v/`, `full-basev/`, `tn-v5/`, `tn-v5v/`, `p2-v5/`, `etlogs/`, `uf-v5-sd/`, bed `v5bed`)
+
+- **Timing-neutral** (`tncmp.sh v5`): `tn-v5` identical to section 78's reference `place/ref` (trace and `game_time`, 115,570 loops);
+  `tn-v5v` identical to `clip/tn-c12`, `game_time` to `pm/tn-f5`, and the oracle variant `eq/otrace-eq.bin`.  `free_cycles` (`VWM=1`)
+  3,178,502,813 -> 3,187,020,733 (+0.27%).
+- **The whole recording in real time** (`full.sh`, `LSPAN_OFS=12`): `full-v5` 15,914 pictures 0 wrong, 0 gap bytes, 0 stores into
+  low's or the cold area's code; span lengths section 78's set exactly (6,815-6,823; 1,171; 1,273; 1,235; 316/444); every locked field
+  158/8 but the same four start fields; interrupts-off span at most 10,008 (section 78: 9,820; the budget, window exit to display end,
+  12,522).  The `VWM=1` pair (the same game): installed 332,900 fields, 15,783 pictures 0 wrong, span at most 9,772; V5 333,222
+  (+0.10%), 15,772 pictures 0 wrong, at most 10,142.
+- **Edge test** seeds 301-360 (6,000 fields each, particles 0.5): 0 late fields, 0 border-lit, 0 display-mismatched, G and g 0 in all 60.
+- `gate.sh v5`: `pslot_t` 1,040 slots 0 off; `pcal`; `pstep_t`, `pmake_t`, `kbtest`, `kftest`, `ebtest`, `lwtest`, `tcheck` 0 wrong;
+  `pf/sim.py` x4; `sqcheck` 0 wrong, `memcheck`; `pftb` 8 runs 0 ring errors, 0 wrong, every field 158/8; the oracle's images as
+  `min/grind/oracle.md5`; strict PASS (run alone; in the gate the same `pf_x` assertion as section 78's own gate); `simx` the same
+  BG8 assertion as section 78's (the harness).
+- `p2b.sh v5`: `min/grind/gate.sh` GATE PASS 3.28, step 4 (`VWM=1`) identical, `pfid` PASS; uiflow PASS on both machines and on the
+  ElkSD128 latch emulator; firstloop EQUAL; the title's wait 400; worldtb 19,700 of 19,700 standard; forced water, flash, earthquake as below; save and restore at 3,000, 20,000, 60,000 and
+  100,000 to the recording's end: **PROOF PASS** at all four (restore = save-and-continue, trace and `game_time`).
+- **Forced effects** (`fxt`): A and C 0 wrong; B 1 of 981 displayed pictures flagged (loop 2,222, a field under water): the picture is
+  the ring exactly at the window's place two lines up (`tools/fxoff.mjs` on the dumped field: 0 lines wrong at dy -2, 60 at dy 0): the
+  field was shown before a vertical step that had completed, both views agreeing, by the time the check read them, so the harness's
+  "moving" test let it through.  A whole, consistent picture; the installed build's run (another timing) has no such field.
+- **The bed** (`v5bed` against section 78's `plcw2`, 12 runs, 50,000 fields a main seed, J=3; each with its own bed refit of the hot set):
+  no late frames, background errors or lit borders in any run; throughput up in all 9 (main 0.716 -> 0.722, load16 1.406 -> 1.442,
+  load8 1.445 -> 1.477, follow 0.760 -> 0.781); wrong frames down or equal in 8 of 9 (load8 -8%, main -0.9%; osc +0.6%).
+
+### 80.4 Installed
+
+Installed 2026-12-14 by `build/min/stage/v5/install.sh` (`INSTALL.lock`; section 78's images checked against `place/installed.md5`;
+the sources replaced checked against section 78's; before-copies in `v5/install-before/` and `sp/SP-before-f80.bin`; the installed
+sources rebuilt afresh to the same images byte for byte).  Sources: `sp/dx.6502`, `sp/sp.6502`, `sp/mkvars.py`, `sp/SP.bin`.  Images:
+`SP.bin` `88b95a714891ef671ce15160076d5e44`, `LOWIMG` `359531d09a3e9bf96032b7506fa02f45`, `exile-min.ssd` `84b6dada168ed9a060a52901f4a477a9`,
+`SPLOW.bin` `53208a006a2ee899c63fcd996aae0a2a`; `GAME.rom`, the playfield bank, AUX, `LOADER.bin`, `SUPER.bin`, `AUXUI.bin`, `SPLOW2.bin` as
+section 78's.  `min/grind/gate.sh` on the installed port (`v5/ggate-inst.out`): **GATE PASS** 3.28 fields a loop, `pfid` PASS.
+`docs/engine-api.md` updated (`v5/docpatch80.py`: the header, 2.4's jobs paragraph, 3.1).  autoplay's pin3 is unchanged (the
+playthrough keeps its own build).
+
+### 80.5 Next
+
+- The 227 free bytes: a hot-set refit (`fitj.sh`; about 0.2% a hundred bytes, plan 72.5) or other bank work.
+- The worst loops are mostly logic (REPORT.md section 1: 62%); the idle units are the variance lever (REPORT.md 6.6).
