@@ -189,3 +189,31 @@ in the timing-neutral run: `sh min/h/mkelkx-tn.sh` (once), then for each build
 itself stops writing, each with its reason).  Its `free_cycles` is the foreground's bus cycles on the same game:
 the like-for-like cost of a change.  A table read past its end makes the state depend on the layout and shows up
 here as a difference at the same loop in every build (section 14's `sprite_height_lookup`).
+
+## The byte grind (2026-12-14): bytes freed in the game bank so more cold code can move in
+
+The user's directive: grind the code's SIZE so more of the cold area (object handlers above all) fits in the game bank.
+Outputs in `build/min/grind/bytes/`; nothing here touches `min/` or `build/min/{e,o}`.
+
+    python3 min/grind/analyse.py --out build/min/grind/bytes/an          # ~90 s: the static analysis of the build as it is
+    python3 min/grind/bwindows.py --pcprof PCPROF [--loops N]            # 4 s: 64-byte windows at a 32-byte stride
+          # -> bytes/bwindows/b_NNNN.txt, windows.json, windows.md, windows.txt (PCPROF: an elkx pcprof dump of THIS build,
+          #    e.g. a copy of build/min/stage/place2/prof/pc.N.bin, the whole recording's first N loops; --loops from its name)
+    # review: one Sonnet reviewer a window; its whole prompt is  min/grind/BRIEF-bytes.md + bytes/bwindows/b_NNNN.txt;
+    #         its answer (a JSON list) saved as build/min/grind/bytes/proposals/b_NNNN.json
+    python3 min/grind/bapply.py --chunk 25 --jobs 3 build/min/grind/bytes/proposals/*.json
+          # chunks gated in parallel private trees (apply.py --gate 3000: ~3.5 min a gate), then the union gated once in
+          # bytes/apply/final; its last gate line gives the bank's and the cold area's free bytes (baseline: bank 18)
+
+Every proposal of one batch must come from windows cut from the same sources: after a batch is installed in `min/`, run
+`analyse.py` and `bwindows.py` again before the next.  The windows cover min/exile.6502 (MIN side), gfx, part, sndg,
+redraw, wpub, sndc (bank and cold); not low, low2 (the stub), the loader or the UI.  Each window carries the analysis,
+the profile's cycles and executions a loop, the labels and who enters them, other references to them (data reads,
+address taken, label+N, SMC), labels named by the harness and the placement lists, the analyser's mechanical findings
+(df/findings.py's and, sharper, ones read from the range states), and the transfer targets with their annotations.
+
+Changes made for it: `mkbuild.sh` passes min/build.sh's VWM/SUBSQ/VW* defines (the patched assembly failed without them);
+`df/model.py` models only the game's own images (the UI overlays AUXUI, SUPER, BOOT, assembled after GAME over the same
+addresses, had broken 7,520 records) and merges images that share a segment (SND, SND1, LOW); `apply.py` edits part,
+sndg, redraw, wpub, sndc too (plainly) and matches lines ignoring trailing white space.  After a batch that moves code,
+check the support search's loop still sits in one page (plan 78.4, `build/min/stage/place/tools/cross.py`).

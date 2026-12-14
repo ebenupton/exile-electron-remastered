@@ -9045,3 +9045,387 @@ playthrough keeps its own build).
 
 - The 227 free bytes: a hot-set refit (`fitj.sh`; about 0.2% a hundred bytes, plan 72.5) or other bank work.
 - The worst loops are mostly logic (REPORT.md section 1: 62%); the idle units are the variance lever (REPORT.md 6.6).
+
+## 81. Every object handler in the game bank? Tables to main memory, AUX, and a pick for the worst loops (2026-12-14)
+
+The user's ruling (2026-12-14): "assume that all object handlers are hot unless you can absolutely prove otherwise"; place2
+(`build/min/stage/place2/REPORT.md`) found 77 of the 82 handlers in the cold area and no handler that can be proved dead, so
+pinning all of them in the bank needs about 5,214 bytes more bank room.  The user: "try them all; the 'swap rarely used tables
+to main ram' trade feels good and quick to quantify".  Three levers, in that order; then a build of the combination.  Work area
+`build/min/stage/hot/` (private trees `tree-*`, tools in `hot/tools/`); nothing installed, nothing in `min/` or `build/min/e`
+written.  Base: the live `min/` of 2026-12-14 18:50 (`hot/base-sources.md5`; `GAME.rom` 976ec87b, `LOWIMG` 359531d0, i.e.
+section 80 as installed), unchanged when this was written.
+
+Units: cycles a loop of movable code (the knapsack's objective: the code and data that can change place, priced in each
+place), on three profiles: **bb** = place2's BBC-derived whole playthrough (`seg/bbfull.bin`, 119,417 loops, 68-100%
+underground), **rand** and **worst** = new Electron profiles of the installed build on the playthrough itself
+(`hot/prof-rand.bin`: pin3's 40 random 150-loop windows of the p20 keys, 5,880 loops; `hot/prof-worst.bin`: the 68 windows
+round all 874 of the playthrough's worst-1% loops, 10,245 loops; section 81.5 says how they were made).  Today's movable
+code costs about 34,700 (bb), 19,700 (rand) and 32,300 (worst) cycles a loop.
+
+### 81.1 Lever 1: tables to main memory (the first number the user asked for)
+
+What the bank holds that is not code: about 4.9K.  Every data block was priced by its accesses a loop on each profile
+(`hot/tools/tables.py`: every instruction whose operand falls in it, by address, so `table+N` reads are charged to the table
+they land in; the (map_address),Y and sound pointer reads added by hand) times what main memory costs bank code (calibrated
+on the Electron profile: a read +2.0 cycles, `STA abs` +2, `STA abs,X` +3, `INC abs` +3.5).  Then the hazards, one by one:
+
+| kept in the bank | bytes | why |
+|---|---|---|
+| the state block `background_strip_cache_sprite` .. `sprite_and` | 899 | the save format, the loader's restore, the trace's comparison by offset |
+| the six PX bytes (`scroll_offset_x` ..`retrieve_object_marker`) | 6 | the loader writes them after LOW; the save reads them |
+| `sprite_width_lookup`, `sprite_height_lookup`, `sprite_offset_a_lookup`, `sprite_offset_b_lookup` | 381 | the harness reads the first two from the bank; `sprite_height_lookup` is read past its end into the other two (plan 14) |
+| `background_objects_handler_lookup` and `background_strip_cache_orientation` | 264 | read past their end into the state block (`+179,Y`, `+214,Y`, Y to &FF) |
+| `object_times_17`, `background_objects_range`, `object_type_ranges` | 35 | reached from the block before them (`L19A6,X`, `..._minus_one,Y`, `object_collision_with_other_object_sides+1,Y`) |
+| every block under 8 bytes, the sound channels' tables | about 200 | interleaved and indexed across: moving `screen_offset_x_old` etc. made `vw_make`'s `STA screen_offset_x,X` (X = 2) write `sound_max_channels` and the sound tick hung the game in its first loop (found by bisection, 81.4) |
+| `function_table`, `function_table_h` | 78 | `min/h/kbtest.mjs` patches `pk_down` to store into `function_table` |
+| `wall_base_y_lookup` | 168 | page-aligned, 80 reads a loop through its pointers |
+
+What can move (`hot/data5.txt`), each priced on bb / rand / worst:
+
+| table(s) | bytes | cycles a loop in main memory (bb / rand / worst) |
+|---|---|---|
+| `map_data` (read only through (map_address),Y: 6.7 a loop on the BBC, 0.5 on the Electron, the square memo) | 1,024 | 13.3 / 0.9 / 1.0 |
+| the original's object tables, moved as one run (`particle_tables` .. `object_handler_table_h`: `object_sprite_lookup+101,Y` reads on to 255 bytes past) | 677 | 48.0 / 19.4 / 40.2 |
+| the original's background tables, one run (`background_sprite_lookup` .. `background_objects_x_lookup_low`: `background_wall_y_start_lookup,Y` reads 64 into a 40-byte table) | 579 | 112.6 / 38.3 / 70.0 |
+| `sound_data_big_lookup_table` (the tick reads it every field) | 208 | 4.4 / 21.5 / 43.9 |
+| `switch_effects_table`, `energy_by_range` | 79 | 5.4 / 7.5 / 8.1 |
+| dead in this build: `keys_to_check`, `palette_value_to_pixel_lookup`, `pixel_table` | 71 | 0 |
+| **all** | **2,638** | **184 / 88 / 163** |
+
+Of the 2,638 bytes, 853 are dead in the Electron build (no instruction of the bank, low or the cold area refers to them:
+`object_handler_table` 121, `background_palette_lookup` 64, `background_objects_x_lookup_low` 255, the three 9-byte offset tables,
+`keys_to_check`, the two pixel tables); they move with their runs, not on their own, because the runs are read across.
+**Lever 1: 2,638 bytes of bank room for 184 / 88 / 163 cycles a loop** (an estimate a byte of 0.07 / 0.03 / 0.06), against
+the cold handler code's 5,231 bytes, which is worth 796 (bb) a loop in all.  The bank's coolest code costs 0.37 cycles a
+byte and more to evict (place2 3), so data goes first.
+
+Mechanics: a data block goes to the cold area by naming it in `min/cold.txt`, like code.  Two build changes make that legal:
+`min/streams.py` `FLAT=1` (set by `min/build.sh` for the Electron build only: the BBC staging build's rule that low and common
+code may not refer to the cold area does not apply where both are always addressable; data only, code references still checked)
+and `min/layout.6502`'s assertion kept for the state block only (the original's &0206-&07FF tables before it may leave).  No
+change to `min/exile.6502`.  `map_data` leaving the bank moves `map_address`'s page (zero page &A5): `min/h/tracecmp.mjs`
+follows it by the symbols already; `min/h/elkrun.mjs`'s check against a port's trace needs the trace's own symbols
+(`TRACESYM`, 81.6).
+
+### 81.2 Lever 2: the AUX bank
+
+What is free in AUX at game time and survives a trip to the Supervisor (`AUXD.bin` scanned, `min/ui.6502`'s map): &B0F7-&B1FF
+(265), &B25A-&B3FF (422), &B8E0-&B9FF (288), &BEE0-&BF1F (64), &BF35-&BFFF (203): about 1,240 bytes in five pieces;
+&AEB9-&AFFF (327) too if SVA is held to &AEB8.  &8A67-&8BFF and &A900-&AEB8 (1,830) are free while the game runs but SVA is
+loaded over them for F1/F2/F6, so code there would need `ld_run` to put it back each time.
+
+What could live there: code that touches nothing of the game bank (AUX and the game bank are never paged together).
+- Rare code in the bank is scattered: 1,231 bytes run less than once in 100 loops on every profile, but in pieces of 12-70
+  bytes (the key functions, `process_keys`' per-key tails, `wl_pubx`'s rare arm): taking one out costs a JMP each way.
+- The sound tick (`min/sndg.6502`, 286 bytes) increments `game_time` (in the state block): it cannot leave.
+- **`vw_make` and its helpers** (`min/gfx.6502` &BBC2-&BDBF, 510 bytes with its variables): once a loop, reads zero page and main
+  memory (WP_*, E_GEN) and the `screen_offset_*` bytes; its own `vm_*` variables could live in AUX with it (`vm_ds`, read by
+  `redraw_screen`, and the page-2 ones are main memory already).  A thunk (cur_bank set to AUX, a plain write of AUX's number
+  to &FE05, JSR, the game bank back, the same bytes in both banks) costs about 40 cycles a call.  It fits &B25A-&B3FF only
+  without its variables (about 470 bytes), or in &A900- with `ld_run` reinstalling it.
+- Priced through the knapsack (81.3): **+470 bank bytes are worth 60 / 30 / 120 cycles a loop to the unpinned pick, and
+  3,500 / 1,200 / 2,100 to the all-handlers pick.**  Not built (81.7).
+
+### 81.3 Lever 3: the knapsack with every handler pinned, weighted to the worst loops
+
+`hot/tools/repick3.py` = place2's `repick2.py` (min/grind/repick.py + `PIN`, `EXTRA`) + `DATA` (lever 1's tables as movable items,
+priced a profile each; a run of tables `a+b+c` moves whole) + per-profile weights; groups with an empty block in the MIN build
+(`plot_background_strip_from_cache`: `plot_background_square` is an empty label falling into the next block; `add_particle_to_stack`)
+and `is_object_offscreen` (the measuring build's 12 bytes) are kept where they are.  The objective weights bb 0.5 and worst 0.5
+("mw"); rand reported.  Today's room exactly (FREEB 13: the `SUBSQ=1` and `VWM=1` builds must still fit).
+
+| pick | into the bank | out to the cold area | bb | rand | worst |
+|---|---|---|---|---|---|
+| today's placement re-picked, no data (place2's bb0) | | | -223 | | |
+| **BEST** (`knap/BESTmw`): unpinned, data movable | 35 groups, 2,637 B (21 of them hold handler code) | all 2,638 B of 81.1's data; no code | **-845** | **-408** | **-1,053** |
+| **ALL** (`knap/ALLmw`): every handler group pinned, data movable | 64 groups, 5,232 B (every cold handler group) | the 2,638 B of data and 23 groups, 2,595 B, of warm code (`is_object_close_enough_80` 234 B, `process_events` 480 B, `bob_up_and_down` 348 B, `main_loop`'s group, `dbg_post`, ...) | **+7,019** | **+2,766** | **+4,381** |
+
+The same picks with more bank room (the knapsack's `EXTRA`; the grind's round 1 is +117):
+
+| extra bank bytes | ALL bb / rand / worst | BEST bb / rand / worst |
+|---|---|---|
+| 117 (the grind's round 1) | +4,972 / +2,363 / +3,531 | -864 / -449 / -1,092 |
+| 470 (`vw_make` in AUX) | +2,644 / +1,422 / +1,968 | -910 / -480 / -1,172 |
+| 587 (both) | +2,225 / +1,237 / +1,273 | -927 / -489 / -1,191 |
+| 1,000 | +934 / +674 / +366 | -1,008 / -515 / -1,239 |
+| 2,000 | -235 / -43 / -544 | -1,128 / -597 / -1,386 |
+
+(These EXTRA rows are from the run before `is_object_offscreen` was kept; with it kept ALL is about 500-800 worse, BEST the same.)
+
+Why ALL costs so much: the handler code that BEST leaves cold (45 groups, 3,371 bytes) is worth 0.003-0.18 cycles a byte on
+every profile (`handle_plasma_ball` 307 B: 37 / 27 / 44; `handle_nest_dweller` 199 B: 21 / 12 / 52; ... `handle_mysterious_weapon`
+114 B: 0); to make room for it the knapsack must evict code worth 1-4 cycles a byte (`is_object_close_enough_80` 3.5,
+`process_events` 1.1).  All handlers in the bank breaks even only with about 1,900 more bank bytes than lever 1 gives.
+
+### 81.4 What broke on the way (the hazards the tools missed)
+
+- Moving the 1-byte variables after `sprite_and` (`screen_offset_*_old`, `plot_sprite_*`): the game hung in its first loop.  The
+  sound tick ran 14 times a field with X up to &29: `vw_make`'s `STA screen_offset_x,X` with X = 2 is `screen_offset_y` only while
+  the bytes between them are there; without them it wrote `sound_max_channels`.  Found by bisecting the data (`hot/knap/dbg/`).
+- `sprite_offset_a_lookup` / `_b` (dead by every operand): read through `sprite_height_lookup`'s end (plan 14's note says so).
+- `plot_background_strip_from_cache`'s group: its last label, `plot_background_square`, is empty in MIN and is the next block's
+  address; moving the group would move the label away from the code it stands for.  `repick3.py` now keeps such groups.
+- The static check (`hot/tools/tables.py` with the analysis' index ranges) flags every table that an indexed read with a known
+  range runs past; 372 indexed instructions have no known range, so the runs and exclusions above are what the gates proved.
+
+### 81.5 How the playthrough was run on the Electron (positions)
+
+The regression recording never goes underground (place2 0); the p20 keys played from loop 0 on the Electron are another game
+from loop 13,643 in real time and from the first hundred loops in the timing-neutral run (whose man stays on the surface, y 43-78,
+all 87,520 loops: `hot/tn-base`).  So: **positions**.  `hot/tools/harvest.mjs` replays pin3 (autoplay, read only: its game bank is
+the installed one, 976ec87b) on the p20 keys and, at 152 chosen loops (the 108 V5 windows' starts and every 2,000th), forks and
+takes the loop's keys to the next `main_loop` (the save's place), dumping the state block, zero page and the six PX bytes
+(`hot/pos/L.pos`).  `hot/tools/mkpos.py` writes a build's `GAME.rom` and `LOWIMG` as the loader's restore leaves them; elkrun
+(a private copy, `hot/base/h/elkrun.mjs`: a restored start runs its loader before the screen watch; `FIELDSOUT`, `PCPROF0`,
+`TRACESYM`) then plays the p20 keys from pin3's loop L+1.  Underground every time (position 4031: the man at y 119-126); the
+runs are deterministic.  70 of the 82 handlers run in the windows (35 in the whole regression recording).
+
+### 81.6 The gate (both builds: `hot/fin-bestmw`, `hot/fin-allmw`)
+
+Both builds (`hot/fin-bestmw`: `GAME.rom` ed53cdfe, `LOWIMG` dab316a8, `LOADER.bin` 4ac5e715; `hot/fin-allmw`: 93fe138d, 2519716b,
+82d47e98; the playfield, sprite, AUX images and SUPER as installed) build in all three forms (`SUBSQ=1` 7 bytes free, `VWM=1`).
+
+- **Timing-neutral from the playthrough's positions** (`hot/poscmp.sh`): 112 positions (the 68 worst windows' starts, up to 600
+  loops each, and every 2,000th loop, 300 each), 34,382 loops underground in the main: each build against the installed build
+  (`runs/base-tn`), state and `game_time`: **identical at every loop, all 112 positions, both builds.**
+- **Timing-neutral, the whole regression recording** (`tn-lk-*` against section 78's reference `place/ref`, which V5 matched):
+  **identical at all 115,570 loops**, trace and `game_time`, both builds.  `free_cycles` 3,183,504,797 (V5) -> BEST
+  3,182,880,541 (-0.02%), ALL 3,184,631,805 (+0.04%): the surface recording hardly runs the handlers.
+- `min/grind/gate.sh 3000` on each tree: oracle binaries unchanged, the oracle's trace right, then step 4 stops on zero page &A5
+  only, at every loop (`map_address`'s page: `map_data` is in the cold area now; elkrun takes the page move from the oracle's
+  symbols, but step 4's reference is a port's trace).  Step 4 run again by hand with the trace's own symbols (`TRACESYM`), over the
+  whole recording, then step 4b and `pfid` as the gate runs them: **step 4 identical throughout, all 115,570 loops**, 2,017 / 2,018 pictures 0 wrong
+  (BEST / ALL); step 4b 3,000 loops, 56 / 55 pictures 0 wrong; `pfid` PASS for both.  Logs `hot/gate-*/`.
+- Real time from the 108 window positions (81.7): the man in the same place as the installed build's at 16,104 of the
+  16,125 compared loops for both builds (the rest are loops over 60 fields, left out); no hang, no crash.
+- Not run (the state block, the save format and the loader are untouched): save and restore proofs, the bed, the edge test.
+
+### 81.7 Measured (real time, like for like)
+
+Like V5's windows, but started from the positions (pin3's state at each window's start, through the loader's restore) rather than
+forked, because a placement change moves code addresses that the state holds: each build runs the window in real time on
+`build/min/elkx` with the p20 keys; compared: loops from the fourth on (the start's redraw left out), the man in the same place
+in both, under 60 fields (teleports and jumps left out).  108 windows: V5's 68 round all 874 of the playthrough's worst-1% loops
+and its 40 random 150-loop windows.  (`hot/tools/winan.py`; the installed build's random-window mean, 3.590, is V5's 3.590.)
+
+| fields a loop | installed | BEST | | ALL | |
+|---|---|---|---|---|---|
+| mean, random windows (5,873 loops) | 3.590 | 3.555 | **-0.99%** | 3.806 | **+6.02%** |
+| mean, the worst windows (10,231 loops) | 5.784 | 5.698 | -1.49% | 6.130 | +5.97% |
+| the installed build's worst 1% (161 loops, 12 fields or more) | 13.342 | 12.988 | **-2.65%** | 14.422 | **+8.10%** |
+| the installed build's worst 0.1% (16 loops, 16 or more) | 17.125 | 16.812 | **-1.82%** | 18.500 | **+8.03%** |
+| each build's own worst 1% / 0.1% | 13.342 / 17.125 | 13.286 / 17.188 | -0.42% / +0.36% | 14.776 / 18.938 | +10.75% / +10.58% |
+
+**All handlers in the bank, at today's room, is 6-8% slower everywhere, worst loops included.**  The unpinned pick with the
+tables moved is about 1% faster at the mean and 2-3% faster on the installed build's worst loops (16 loops make the 0.1% row:
+coarse).
+
+### 81.8 What to merge, and next
+
+- **Recommended: BEST** (`hot/diff-bestmw.patch` against the live `min/`: `min/cold.txt`, `min/banked.txt` new lists;
+  `min/streams.py` `FLAT`; `min/build.sh` passes `FLAT=1`; `min/layout.6502` the assertion; no `min/exile.6502` change).  It merges
+  with the byte grind only by re-picking: the lists name blocks whose sizes the grind changes.  After the grind's round is in:
+  re-run `hot/tools/repick3.py` (`FREEB=13 FREEC=0 SRCLOW=1 DATA=hot/data5.txt EXCL=plot_background_strip_from_cache,add_particle_to_stack`,
+  profiles bb 0.5 / worst 0.5) on the new tree and gate again.  Harness: `min/h/elkrun.mjs`'s `TRACESYM` and `gate.sh` passing
+  `TRACESYM=build/min/stage/clip/tree-c12/build/min/e/symbols.txt` with `GATETRACE`, else step 4 fails on &A5 whenever
+  `map_data` leaves the bank (`hot/base/h/elkrun.mjs` has the change, with the position start, `FIELDSOUT` and `PCPROF0`).
+- **ALL is not recommended at today's room.**  It needs about 1,900 more bank bytes than lever 1 gives to break even; candidates:
+  `vw_make` in AUX (470), the grind (117 so far), the state block's cold tables (`background_objects_type` 129, the secondary
+  stack's four 32-byte tables, about 0.8-40 cycles a loop, but the save format, the loader and the trace comparison all follow the
+  block), `process_keys` rolled up again (about 700 bytes, some hundreds of cycles).  The handler groups BEST leaves cold, by
+  value a byte: `handle_plasma_ball`, `handle_nest_dweller`, `handle_maggot`, `suck_or_blow_all_objects`, `handle_bird_red` lead
+  (0.10-0.18 cycles a byte); 12 of the 45 are under 0.02 (`handle_mysterious_weapon`, `toggle_door_locked_state`,
+  `accelerate_object`, `unused_object_handler`, ...).
+- Lever 2 (`vw_make` into AUX) is worth building only for ALL; for BEST, 60-120 cycles a loop.
+- 12 handlers never ran in the windows (the destinator, the triax, the maggot machine, coronium crystal, crew member, ...): the
+  positions do not reach the endgame; the whole p20 run stops before it.
+
+(Section 81 was hot's draft; its recommendation, BEST, was picked again on the byte grind's code and installed by section 82.)
+
+## 82. The byte grind's round 1 and section 81's BEST, installed together (2026-12-14)
+
+The user's go-ahead, "BEST now, grow": install section 81's recommended placement (the rarely read tables to main memory, the
+knapsack free to pick) together with the byte grind's first round, the placement picked again on the grind's code.  Work area
+`build/min/stage/g82/` (`src-base` the live sources at the start, `src-g` with the grind's round, `src-gb` with BEST's lists too;
+`tree-g`, `tree-gb` their builds, `tree-gbv` / `tree-gbk` the `VWM=1` / `SUBSQ=1` builds; `knap/` the pick; `runs/` the
+playthrough's windows; `bis/` the bisection below; tools in `g82/tools/`).
+
+### 82.1 The byte grind, round 1
+
+`min/grind/BRIEF-bytes.md` (the reviewer's brief), `min/grind/bwindows.py` (576 windows of 64 bytes at a 32-byte stride over the bank
+and cold code, each with the static analysis, the profile and the references), one Sonnet reviewer a window, `min/grind/bapply.py`
+(chunks of 25 gated in parallel, then the union): 166 proposals, 106 accepted in the chunks, **105 applied** (1 refused: its original
+occurs twice and neither at its stated line).  99 are wins (bytes and cycles, or bytes at no cost), 7 trade cycles for bytes under the
+brief's cap (0.1 cycles a loop a byte).  **119 bytes of bank code, 65 of cold**: `min/exile.6502` (98 edits, every one on its `MIN`
+side: the oracle's images byte for byte), `min/gfx.6502` 2, `min/part.6502` 3, `min/redraw.6502` 2, `min/sndg.6502` 1.  Bank free 18
+-> 134, cold area 1 -> 65.  The reviewers claimed 27.4 cycles a loop.
+
+**A defect the 3,000-loop gate could not see.**  Two applied proposals (74 and 75 in `applied.json`'s order) were the same edit (two reviewers, overlapping windows):
+`make_positive` in line, `CLC` / `BPL` / `EOR #$FF` / `ADC #$01` -> `BPL` / `EOR #$FF` / `ADC #$00`, sound where C is known set (after
+`L3915`'s `CMP #$02` / `BNE`, 13067).  `apply.py` applied the first there and, finding the same four lines once more, the second at
+the other in-line `make_positive` (the player's wall friction after `SBC #$40`, 6816), where C is not known: there a negative value
+came out one short (~A, not -A).  The whole recording's gate (`fullgate-r1`) never ran: it was started with a relative `TREE`, and
+`min/grind/oracle.mjs` starts beebjit in `build/bjd`, where the relative disc path does not exist; beebjit exits, node waits on its pipe
+for ever (the oracle step, still hung when this was written).  The timing-neutral run found it: the state left section 78's reference
+at loop 51,080 (`VWM=1`: the player took 1 damage, not 2: `energy_per_shot+5`, `object_stack_energy`; the grind alone, `tree-gv`, the same).  An eight-way
+split of the 105 (each eighth alone, `VWM=1` against `clip/tn-c12` to loop 51,100: `g82/bis/mk.sh`) put it in edits 66-78; a check that
+every changed line lies inside some proposal's stated lines found exactly one hunk outside, the second site.  Fixed by putting that site
+back (`g82/grind-fixed.diff`; 1 bank byte).  For the next round: `apply.py` must refuse a proposal whose original, after the edits
+already made, occurs only away from its stated lines (and bapply should drop exact duplicates); and the gate must be run over the
+whole recording with absolute paths.
+
+The grind alone (fixed), real time from the 108 window positions like for like with the installed build (82.4's method): mean
+-0.18% (random windows), -0.19% (worst windows); the installed build's worst 1% -2.14%, each build's own worst 1% -0.05%, worst 0.1%
+-1.82% / -1.46%.  Its worth is the room: the pick below uses it.
+
+### 82.2 BEST picked again on the grind's code
+
+Section 81.8's recipe (`hot/tools/repick3.py`, `FREEB=13 FREEC=0 SRCLOW=1 DATA=hot/data5.txt
+EXCL=plot_background_strip_from_cache,add_particle_to_stack`, weights bb 0.5 / worst 0.5) on `tree-g`.  The profiles are the grind
+build's own: **worst** and **rand** from `tree-g` run in real time from the 108 window positions with `PCPROF` (`runs/g-rt`, summed
+`prof - prof0` as hot's were); **bb** (place2's BBC-derived playthrough, 119,417 loops) carried onto the grind's addresses by
+`g82/tools/remap.py` (labels both builds have as anchors, the instruction streams aligned by opcode between them; an unchanged span
+copied by offset, an unmatched instruction given the count of the one before it and its opcode's mean time).  Checked: the identity
+remap is exact in the bank and the cold area; the installed build's worst profile carried onto `tree-g` keeps 98% of the exile code's
+executions and its cycles within 1.5% of `tree-g`'s measured profile (the misses are in `gfx` and the UI's cold code, neither movable).
+
+| | into the bank | out to the cold area | bb | rand | worst |
+|---|---|---|---|---|---|
+| hot's BEST (section 81, on the installed code) | 35 groups, 2,637 B | 2,638 B of data | -845 | -408 | -1,053 |
+| **this pick** (`knap/G1`, on the grind's code) | **39 groups, 2,743 B** | **2,628 B of data** (all of 81.1's but `energy_by_range`) | **-817** | **-463** | **-1,098** |
+
+Against hot's: in also `handle_teleport_beam`, `suck_or_blow_all_objects`, `process_screen_background_flash`, `handle_cannon`,
+`set_object_x_y_tx_ty_to_square_x_y`, `handle_explosion_type_80`; not `handle_big_fish` (its group is 437 bytes now: a grind edit turned
+a `JMP` into a branch that joins it to its neighbours' group) nor `pull_objects_in_from_tertiary_stack`.  Room: **bank 19 bytes free**
+(the `SUBSQ=1` build 7, `VWM=1` 69), **cold area 180 free**.  The 20 source-`lowhot` blocks picked go to `min/banked.txt`.
+
+### 82.3 The handlers: which stay cold, and the bytes still needed
+
+Counting a handler as in the bank when its entry label is (the 82 distinct routines of `object_handler_lo`, place2's
+`handler_entries.txt`): installed 3, hot's BEST 27, **this install 25**; 57 stay cold, in 26 of the knapsack's groups, 2,708 bytes,
+worth 206 cycles a loop together (weighted bb/worst).  The pick leaves a group cold when its value a byte is below what the bank's
+coolest kept code earns: the coolest kept groups are worth 0.13-0.17 cycles a byte (`handle_cannon` 0.13, `suck_or_blow_all_objects`
+0.17, `handle_background_stone_door` 0.18).  By value a byte (bb / rand / worst cycles a loop), `g82/handlers-cold-table.txt`:
+
+| group (first block) | bytes | cycles a loop (weighted) | a byte | bb / rand / worst | handler entries |
+|---|---|---|---|---|---|
+| `handle_maggot` | 134 | 20.5 | 0.153 | 28.7 / 9.3 / 12.4 | `handle_maggot` |
+| `handle_nest_dweller` | 197 | 30.1 | 0.153 | 8.4 / 12.3 / 51.9 | `handle_nest_dweller`, `handle_explosion` |
+| `handle_plasma_ball` | 307 | 38.0 | 0.124 | 32.3 / 27.0 / 43.8 | `handle_plasma_ball`, `handle_fireball`, `handle_moving_fireball`, `handle_placeholder`, `handle_collectable`, `handle_bush` |
+| `handle_big_fish` | 437 | 53.6 | 0.123 | 69.7 / 12.2 / 37.4 | `handle_big_fish`, `handle_sucker`, `handle_engine_fire`, `handle_red_drop`, `handle_hovering_robot`, `handle_clawed_robot`, `handle_chatter_inactive`, `handle_chatter_active` |
+| `handle_switch` | 40 | 4.5 | 0.113 | 5.1 / 2.5 / 4.0 | `handle_switch` |
+| `handle_explosion_type_00` | 38 | 4.3 | 0.112 | 5.9 / 2.1 / 2.6 | `handle_explosion_type_00` |
+| `handle_bird_red` | 149 | 15.3 | 0.103 | 9.2 / 9.3 / 21.5 | `handle_bird_red`, `handle_bird_invisible`, `handle_bird`, `handle_mushroom_ball` |
+| `handle_remote_control` | 88 | 7.0 | 0.080 | 10.7 / 3.4 / 3.4 | `handle_remote_control`, `handle_energy_capsule`, `handle_destinator`, `handle_giant_wall` |
+| `handle_frogman_red` | 140 | 10.0 | 0.071 | 14.8 / 2.4 / 5.1 | `handle_frogman_red`, `handle_frogman_cyan`, `handle_frogman_green` |
+| `handle_flask` | 64 | 4.5 | 0.071 | 4.2 / 7.0 / 4.9 | `handle_flask`, `handle_flask_full` |
+| `handle_worm` | 12 | 0.6 | 0.047 | 0.3 / 0.6 / 0.8 | `handle_worm` |
+| `handle_hover_ball` | 52 | 2.0 | 0.038 | 1.0 / 0.2 / 2.9 | `handle_hover_ball`, `handle_hover_ball_invisible` |
+| `handle_maggot_machine` | 107 | 3.6 | 0.033 | 3.6 / 5.5 / 3.6 | `handle_maggot_machine`, `handle_coronium_crystal`, `handle_coronium_boulder` |
+| `handle_fluffy` | 194 | 5.2 | 0.027 | 4.6 / 4.6 / 5.8 | `handle_fluffy`, `handle_active_grenade`, `handle_cannonball`, `handle_death_ball_blue` |
+| `handle_engine_thruster` | 110 | 2.3 | 0.021 | 2.7 / 0.9 / 2.0 | `handle_engine_thruster` |
+| `handle_nest` | 100 | 1.9 | 0.019 | 1.7 / 1.0 / 2.0 | `handle_nest` |
+| `handle_explosion_type_40` | 44 | 0.7 | 0.016 | 0.4 / 0.2 / 1.0 | `handle_explosion_type_40`, `handle_explosion_type_c0` |
+| `handle_red_bullet` | 7 | 0.1 | 0.012 | 0.0 / 0.0 / 0.1 | `handle_red_bullet` |
+| `handle_gargoyle` | 27 | 0.3 | 0.011 | 0.4 / 0.0 / 0.2 | `handle_gargoyle` |
+| `handle_background_object_from_data` | 14 | 0.2 | 0.011 | 0.1 / 0.1 / 0.3 | `handle_background_object_from_data` |
+| `handle_tracer_bullet` | 13 | 0.1 | 0.008 | 0.0 / 0.0 / 0.2 | `handle_tracer_bullet` |
+| `handle_triax` | 91 | 0.5 | 0.005 | 0.9 / 0.0 / 0.0 | `handle_triax` |
+| `handle_crew_member` | 85 | 0.4 | 0.004 | 0.7 / 0.0 / 0.0 | `handle_crew_member` |
+| `handle_red_slime` | 57 | 0.2 | 0.003 | 0.0 / 0.3 / 0.3 | `handle_red_slime` |
+| `unused_object_handler` | 87 | 0.2 | 0.002 | 0.3 / 0.0 / 0.0 | `unused_object_handler` |
+| `handle_mysterious_weapon` | 114 | 0.0 | 0.000 | 0.0 / 0.0 / 0.0 | `handle_mysterious_weapon`, `handle_green_slime`, `handle_yellow_ball` |
+| **26 groups** | **2,708** | **205.9** | | | **57 entries** |
+
+**Bytes still needed for all of them** (the ALL pin of 81.3 on the grind's code: every handler-only group pinned, 75 groups, 6,865
+bytes of which 5,193 cold; `EXTRA` the bank bytes beyond today's): at `EXTRA` 0 the objective is +4,239 a loop (slower than today);
+it breaks even with the grind tree's own placement at **about 1,500 bytes** (1,500: -13; 1,800: -307), and matches this install's pick
+(-958) only at **about 2,750** (2,500: -839; 3,000: -1,064).  Section 81's estimate was 1,900 on the installed code; the grind's 117 bytes
+and its smaller groups bring the break-even down.  Candidates as 81.8 lists them (`vw_make` in AUX 470, the state block's cold tables,
+`process_keys` rolled up again, further grind rounds).
+
+### 82.4 Measured (real time, like for like)
+
+Section 81.7's method (`hot/tools/winan.py`, here `g82/tools/winan.py`): each build started from pin3's state at each of the 108
+windows of the playthrough (V5's 68 round all 874 of its worst-1% loops, its 40 random 150-loop windows) through the loader's restore,
+run in real time on `build/min/elkx` with the p20 keys; compared: loops from the fourth on, the man in the same place in both builds,
+under 60 fields.  (16,104 of 16,125 loops compared.)
+
+| fields a loop | installed (section 80) | grind alone | **installed here (82)** | | hot's BEST alone (81.7) |
+|---|---|---|---|---|---|
+| mean, random windows (5,873 loops) | 3.590 | 3.584 (-0.18%) | **3.547** | **-1.20%** | 3.555 (-0.99%) |
+| mean, the worst windows (10,231 loops) | 5.784 | 5.773 (-0.19%) | **5.686** | **-1.69%** | 5.698 (-1.49%) |
+| the installed build's worst 1% (161 loops, 12 fields or more) | 13.342 | 13.056 (-2.14%) | **13.012** | **-2.47%** | 12.988 (-2.65%) |
+| the installed build's worst 0.1% (16 loops, 16 or more) | 17.125 | 16.812 (-1.82%) | **16.938** | **-1.09%** | 16.812 (-1.82%) |
+| each build's own worst 1% / 0.1% | 13.342 / 17.125 | 13.335 / 16.875 | **13.242 / 17.125** | **-0.74% / 0.00%** | 13.286 / 17.188 |
+
+The mean and the worst windows' mean gain most (-1.2%, -1.7%); the worst-1% rows are within the noise of 161 and 16 loops (the
+installed build's worst loops are partly its own bad luck: every variant gains on them, the grind alone too).  Timing-neutral, the
+whole regression recording (the surface: the handlers hardly run): `free_cycles` 3,183,504,797 -> **3,178,630,717 (-0.15%)**; `VWM=1`
+3,187,020,733 -> 3,181,737,277 (-0.17%).
+
+### 82.5 Page crossings (`place/tools/cross.py`, the worst windows' profile of each build)
+
+The support search's loop (`consider_next_support` .. `L2A8C`) does not straddle a page: its taken crossing branches cost 7.2 cycles a
+loop (`csr_a6`), the installed build's 16.1 (`consider_next_support`, `csr_done`, `sup_j0`); the grind alone, before the pick, had moved
+it onto a page boundary (19.7: `L2A8C+39`, `csr_99`, `L2A8C+55`, `sup_j2`).  All taken crossing branches 107.9 a loop (installed
+107.1; the sound tick's `st_nx`, `st_lp` as before); indexed reads of bank data paying a crossing 262.4 (installed 277.2: the same loop's
+object-stack reads, Y from &F0, 78.4).
+
+### 82.6 The gate (`tree-gb`; logs `g82/gate-gb.out`, `ggate-whole/`, `ggate-kb/`, `tn-gb/`, `tn-gbv/`, `runs/gb-tn/`, `full-gb/`,
+`p2-gb/`, `proof-gb-*/`, `etlogs/`, `uf-gb-sd/`, bed `g82bed`; the defective first build's in `*-old`)
+
+- **Timing-neutral, the whole regression recording** (`tncmp.sh gb`): `tn-gb` identical to section 78's reference `place/ref` at all
+  115,570 loops, trace and `game_time` (`map_data`'s page followed by the symbols); `tn-gbv` (`VWM=1`) identical to `clip/tn-c12`,
+  `game_time` to `pm/tn-f5`, and the oracle variant `eq/otrace-eq.bin`.
+- **Underground, from the playthrough's positions** (section 81.6's gate, `g82/poscmp.sh`): 112 positions (hot's `gate-list.txt`: the 68
+  worst windows' starts, up to 600 loops, and every 2,000th loop), 34,382 loops, timing-neutral against the installed build
+  (`hot/runs/base-tn`): **state and `game_time` identical at every loop, all 112.**
+- **`min/grind/gate.sh` over the whole recording** (with `TRACESYM`, the tree's own gate): oracle binaries unchanged, the oracle's trace
+  right; step 4 (`VWM=1`) **identical throughout, 115,570 loops**, 2,014 pictures 0 wrong; step 4b 115,570 loops, 2,019 pictures 0 wrong;
+  `pfid` PASS: **GATE PASS**.  With `KB=1` (the grind touched `pk_down` and `process_keys`' tails), 3,000 loops: `kbtest` 80 tests 0
+  wrong, **GATE PASS** 3.25 fields a loop.
+- **The whole recording in real time** (`full.sh`, `LSPAN_OFS=12`): `full-gb` 16,014 pictures 0 wrong, 0 gap bytes, 0 stores into low's
+  or the cold area's code; span lengths section 80's set exactly (6,815-6,823; 1,171; 1,273; 1,235; 316/444); every locked field 158/8
+  but the start's; interrupts-off span at most 9,720 (section 80: 10,008).  (It plays another game from loop 128, as section 77 says;
+  2.67 fields a loop against section 80's 2.70.)
+- **Edge test** seeds 301-360 (6,000 fields each, particles 0.5): 0 border-lit, 0 display-mismatched, G and g 0 in all 60.
+- `gate.sh gb`: `pslot_t` 1,040 slots 0 off; `pcal`; `pstep_t`, `pmake_t`, `kbtest`, `kftest`, `ebtest`, `lwtest`, `tcheck` 0 wrong;
+  `pf/sim.py` x4; `sqcheck` 0 wrong, `memcheck`; `pftb` 8 runs 0 ring errors, 0 wrong, every field 158/8; the oracle's images as
+  `min/grind/oracle.md5`; strict PASS (run alone; in the battery the same `pf_x` assertion as sections 78 and 80); `simx` the same BG8
+  assertion as before (the harness).
+- `p2b.sh gb`: `min/grind/gate.sh` (3,000) GATE PASS 3.25, `pfid` PASS; forced water, flash, earthquake (`fxt` A, B, C) 0 wrong;
+  uiflow PASS on both machines and on the ElkSD128 latch emulator (`ufsd.py`); firstloop EQUAL; the title's wait 400; worldtb 19,700 of
+  19,700 standard, 0 wrong.
+- **Save and restore** at 3,000, 20,000, 60,000 and 100,000 to the recording's end: **PROOF PASS** at all four (restore = save-and-continue, trace and
+  `game_time`).  Against the run never saved: 100,000 identical but the map lookup's scratch; 3,000, 20,000, 60,000 part (window lag
+  after the restart, plan 67.7), as sections 78 and 80.
+- **The bed** (`g82bed` against section 80's `v5bed`, 12 runs, 50,000 fields a main seed, J=3, its own refit: HOTBYTES 3,060): no late
+  frames, background errors or lit borders in any run; throughput within 1% everywhere (follow 0.781 -> 0.787, main 0.722 both, load8
+  1.477 -> 1.467); wrong frames within 3% (load8 -2.8%, follow +2.3%, main -0.2%).  The bed drives `gfx_sync` and `plot_object` only.
+- Page crossings: 82.5.
+
+### 82.7 Installed
+
+Installed 2026-12-14 by `build/min/stage/g82/install.sh` (`INSTALL.lock`; section 80's images checked against `v5/installed.md5`; the
+sources replaced checked against `g82/src-base`; before-copies in `g82/install-before/`; the installed sources rebuilt afresh to the same
+images byte for byte).  Sources: `min/exile.6502`, `min/gfx.6502`, `min/part.6502`, `min/sndg.6502`, `min/redraw.6502`, `min/cold.txt`,
+`min/banked.txt`, `min/streams.py`, `min/build.sh`, `min/layout.6502`, `min/h/elkrun.mjs` (`TRACESYM`, a restored start, `FIELDSOUT`,
+`PCPROF0`: hot's), `min/grind/gate.sh` (`TRACESYM`, default `clip/tree-c12`'s symbols); new `min/grind/repick3.py` (hot's),
+`min/grind/remap.py`; the grind's tools (`min/grind/BRIEF-bytes.md`, `bwindows.py`, `bapply.py`, and `apply.py`, `mkbuild.sh`,
+`df/model.py`, `README.md` as the grind changed them).  Images: `GAME.rom` `55509fb756ea0b4a6168008bd1848f74`, `LOWIMG`
+`f5e66d255cd603a2ae595df0317e0f59`, `LOADER.bin` `f44a218b8bf28df79dfc3b3264fb8c0e`, `AUXUI.bin` `01963433630a79db825b79da616761bf`,
+`exile-min.ssd` `f48001d4903f092de45ba1aae0503ce8`; the sprite and playfield banks, AUX, `SUPER.bin`, `SPLOW*.bin` as section 80's.
+`min/grind/gate.sh` on the installed port (`g82/ggate-inst.out`): oracle binaries unchanged, the oracle's trace right, step 4 identical,
+step 4b 0 wrong pictures, `pfid` PASS: **GATE PASS** (3.25 fields a loop; section 80: 3.28).  **Room after it: the game bank 19 bytes
+free, the cold area 180.**  `docs/engine-api.md` updated (`g82/docpatch82.py`: the header, the memory map's bank and cold area, the
+build's `FLAT`, the table of changes).  autoplay's pin3 is unchanged (the playthrough keeps its own build).
+
+### 82.8 Next
+
+- The grind's round 2 from the new sources (`analyse.py`, `bwindows.py` again), with `apply.py` refusing a proposal that lands away from
+  its stated lines and the whole recording gated (timing-neutral) before the union is offered for install.
+- All handlers in the bank needs about 1,500 more bank bytes to break even (82.3): AUX for `vw_make` (470) and grind rounds are the
+  candidates; the handler groups worth most a byte left cold are `handle_maggot`, `handle_nest_dweller` (0.15), `handle_plasma_ball`,
+  `handle_big_fish` (0.12).

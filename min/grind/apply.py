@@ -15,7 +15,8 @@ replacement goes in as
 so the oracle's side is the code that was there (--both: plain replacement, for a change meant for both; gate
 with BOTH=1).  A proposal whose original lies in the oracle's side of a conditional (IF MIN=0, or the ELSE of
 IF MIN) is refused; one wholly inside a MIN side is replaced plainly.  min/gfx.6502 is the Electron's only: plain.
-min/low.6502 likewise (gate it with KB=1 in the environment: the keyboard test).  Anything else: refused.
+min/low.6502 likewise (gate it with KB=1 in the environment: the keyboard test); and (the byte grind) min/part.6502,
+min/sndg.6502, min/redraw.6502, min/wpub.6502, min/sndc.6502.  Anything else: refused.
 
 --gate N: all proposals applied and gated (TREE=..., N loops); if that fails, halves are tried (a proposal is
 dropped only when it fails on top of everything already accepted).  The tree is left with the accepted set
@@ -25,6 +26,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ap = argparse.ArgumentParser(); ap.add_argument('--root', required=True); ap.add_argument('--gate', type=int, default=0)
 ap.add_argument('--both', action='store_true'); ap.add_argument('files', nargs='+'); A = ap.parse_args()
 ALLOWED = {'min/exile.6502': True, 'min/gfx.6502': False, 'min/low.6502': False}        # file -> wrap in IF MIN (low: gate with KB=1)
+# (2026-12-14, the byte grind: the other game-time sources of the bank and the cold area, Electron only: plain)
+ALLOWED.update({f: False for f in ('min/part.6502', 'min/sndg.6502', 'min/redraw.6502', 'min/wpub.6502', 'min/sndc.6502')})
 props = []
 for f in A.files:
     for k, p in enumerate(json.load(open(f))):
@@ -68,7 +71,15 @@ def apply(sel):
             if len(occ) != 1:
                 p['_st'] = "refused: original occurs more than once and none starts at the stated `lines`"; continue
         elif not occ:
-            p['_st'] = "refused: original not found as whole lines (already changed by an earlier proposal, or not verbatim)"; continue
+            # (2026-12-14) the windows show lines without trailing white space: match whole lines ignoring it
+            tl = t.split('\n'); ol = [x.rstrip() for x in o.split('\n')]; tr = [x.rstrip() for x in tl]
+            hits = [i for i in range(len(tl) - len(ol) + 1) if tr[i:i + len(ol)] == ol]
+            if len(hits) > 1:
+                hits = [i for i in hits if exp is not None and i + 1 == exp]
+            if len(hits) != 1:
+                p['_st'] = ("refused: original occurs more than once and none starts at the stated `lines`" if hits else
+                            "refused: original not found as whole lines (already changed by an earlier proposal, or not verbatim)"); continue
+            i = hits[0]; k = sum(len(x) + 1 for x in tl[:i]); o = '\n'.join(tl[i:i + len(ol)]); occ = [k]
         at = occ[0]
         sd = side(t, at) if ALLOWED[f] else 'min'
         if sd == 'oracle':

@@ -50,13 +50,14 @@ GF_FAR_Y = 33                   \ ... or this many lines
     \ the target: column = target_square_x * 8 + target_square_x_low >> 5; line =
     \ target_square_y * 32 + target_square_y_low >> 3 (even)
     LDA target_square_x
+    TAY
     LSR A
     LSR A
     LSR A
     LSR A
     LSR A
     STA lw_tg+1
-    LDA target_square_x
+    TYA
     ASL A
     ASL A
     ASL A
@@ -70,13 +71,14 @@ GF_FAR_Y = 33                   \ ... or this many lines
     ORA gf_t
     STA lw_tg
     LDA target_square_y
+    TAY
     ASL A
     ASL A
     ASL A
     ASL A
     ASL A
     STA lw_tg+3                 \ (lw_tg+3 is the low byte's top bits for now)
-    LDA target_square_y
+    TYA
     LSR A
     LSR A
     LSR A

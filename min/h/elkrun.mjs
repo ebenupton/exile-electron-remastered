@@ -20,7 +20,7 @@ const RINGDIG = process.env.RINGDIG ? fs.openSync(process.env.RINGDIG, "w") : nu
 const ROOT = "/Users/ebenupton/exile/port", R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
 const LOOPS = +(process.argv[2] || 1e9), PIC = +(process.env.PIC ?? 5), MAXBAD = +(process.env.MAXBAD || 3), FROM = +(process.env.FROM || 0);
 const symf = (f) => Object.fromEntries([...fs.readFileSync(f, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]]));
-const P = symf(`${B}/symbols.txt`), O = symf(`${R}/o/symbols.txt`); const h = (n) => n.toString(16), h2 = (n) => n.toString(16).padStart(2, "0");
+const P = symf(`${B}/symbols.txt`), O = symf(process.env.TRACESYM || `${R}/o/symbols.txt`); const h = (n) => n.toString(16), h2 = (n) => n.toString(16).padStart(2, "0");   // (hot: TRACESYM, the reference trace's own build's symbols, for the pointers' pages (DELTA) when the reference is a port's trace)
 let PFB = 6, SPB = 5, GMB = 4, AXB = 7; P.PF_X = parseInt(/PF_X = &(\w+)/.exec(fs.readFileSync(`${B}/banks.6502`, "utf8"))[1], 16);
 // (section 50, BG8: the window's background is colour 8 (the byte &C0), colour 0 black always: the playfield's symbols say which (pf_bg8);
 // PFSYM, or the tree's build/pf/symbols.txt beside BUILD)
@@ -87,6 +87,7 @@ const DELTA = new Map([
 ]);
 const T = fs.openSync(process.env.TRACE || `${R}/otrace.bin`, "r"), K = fs.readFileSync(process.env.KEYS || `${R}/loopkeys.bin`), REC = 0x459;
 const N = Math.min(LOOPS, Math.floor(fs.fstatSync(T).size / REC) - +(process.env.KEYOFF || 0), K.length / 39 - +(process.env.KEYOFF || 0));
+const FOUT = process.env.FIELDSOUT ? fs.openSync(process.env.FIELDSOUT, "w") : null;
 const tout = process.env.TRACEOUT ? fs.openSync(process.env.TRACEOUT, "w") : null;
 const GTOUT = process.env.GTOUT ? fs.openSync(process.env.GTOUT, "w") : null;   // (fx: game_time's four bytes at each process_keys, beside TRACEOUT)
 const FORCEPAN = process.env.FORCEPAN ? process.env.FORCEPAN.split(",").map(Number) : null;   // ("x,y": the pan (scroll_offset_x, _y) held there every loop)
@@ -196,6 +197,7 @@ const KEYOFF = +(process.env.KEYOFF || 0); let contjust = false;   // (ui: a res
 if (!KEYOFF) { const r0 = Buffer.alloc(REC); fs.readSync(T, r0, 0, REC, 0); const want = r0[0xc0];
   for (let k = 0; ; k++) { const r = await cmd("run 600"); if (!r.startsWith("@hit") || k > 300) { console.log(`the game did not reach the trace's first process_keys (${r}, ${k} loops): ${JSON.stringify(await regs())}`); process.exit(2); }
     if ((await hex("snap c0 1"))[0] === ((want - 1) & 255)) break; } }
+else if (!BOOTDISC) { const r = await cmd("run 600"); if (!r.startsWith("@hit")) { console.log(`the restored game did not reach its first process_keys (${r})`); process.exit(2); } }   // (hot: a position started by its images (stage/hot/tools/mkpos.py): the loader runs first, then the watch on screen memory)
 // XHITS=sym,sym...: more places counted (the sprite bank's symbols, or game:sym for the game bank's), printed at the end
 const XH = (process.env.XHITS || "").split(",").filter(Boolean).map((n) => n.startsWith("game:") ? [n, P[n.slice(5)] + GMB * 65536] : [n, SPV[n] + SPB * 65536]); for (const q of XH) HITS.push(q);
 // PLOG=prefix: every image the plotter draws (elkx plog at q_all, sp/plot.6502): prefix.log: sprite, palette, across, hot, byte columns, rows, up-down,
@@ -372,10 +374,12 @@ for (; loop < N; loop++) {
   { let kr = K.subarray(39 * (loop + KEYOFF), 39 * (loop + KEYOFF) + 39); if (FORCEPAN) { kr = Buffer.from(kr); kr.fill(0, 15, 19); await cmd(`rput ${GMB} ${h(P.scroll_offset_x)} ${h2(FORCEPAN[0] & 255)}`); await cmd(`rput ${GMB} ${h(P.scroll_offset_y)} ${h2(FORCEPAN[1] & 255)}`); }
     for (const q of keycmds(P, GMB, kr)) await cmd(q); }   // (the loop's recorded keys, by the build's kind: min/h/keys.mjs; FORCEPAN: the pan held, the cursor keys not given)
   if (STORM) await storm();
+  if (process.env.PCPROF0 && loop === +(process.env.PCPROF0AT || 3)) await cmd(`pcprof ${process.env.PCPROF0}`);   // (hot: the profile so far, to be taken off the end's: the start's redraw left out)
   const r = await cmd("run 3000");
   if ((BOOTDISC && process.env.KEYOFF && loop === 0) || contjust) { await cmd("wild 2f70 7fff 99"); contjust = false; }
   { const g = await regs(); if (!r.startsWith("@hit") || (g.pc >= 0x2f70 && g.pc < 0x8000)) { console.log(`loop ${loop}: the game did not reach process_keys (${r}): pc ${h(g.pc)} slot ${g.slot}${g.pc >= 0x2f70 && g.pc < 0x8000 ? ": RUNNING IN THE SCREEN'S MEMORY" : ""}`); crashed = true; break; } }
-  fields += pf + +r.slice(5); if (loop === 100) { f0 = fields; l0 = loop; }
+  fields += pf + +r.slice(5); if (FOUT) { const fb = Buffer.alloc(2); fb.writeUInt16LE(Math.min(65535, pf + +r.slice(5))); fs.writeSync(FOUT, fb); }   // (hot: FIELDSOUT, each loop's fields)
+  if (loop === 100) { f0 = fields; l0 = loop; }
   const z = await hex("snap 0 e0"), t = await hex(`snapr ${h(P.game_time + 1)} 379`);
   if (tout) { fs.writeSync(tout, z); fs.writeSync(tout, t); }
   if (GTOUT) fs.writeSync(GTOUT, await hex(`snapr ${h(P.game_time)} 4`));   // (fx: the game clock, game_time's four bytes, a loop: min/h/tracecmp.mjs GTA/GTB)

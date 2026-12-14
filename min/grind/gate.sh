@@ -30,7 +30,7 @@
 #   env: KB=1 (the keyboard test too: needed for any change to scan_keys, kb_back or low's kb_read), ROOT (the port
 #        directory: default this one), WORK (default ROOT/build/min/grind/gate; give each parallel
 #        gate its own), BOTH, BLESS, PIC, TREE (an existing snap.sh tree to gate as it is, not a new copy),
-#        GATETRACE (step 4's reference trace)
+#        GATETRACE (step 4's reference trace), TRACESYM (its build's symbols: default clip/tree-c12's, the default trace's)
 HERE=$(cd "$(dirname "$0")" && pwd); N=${1:-3000}
 ROOT=${ROOT:-$(cd "$HERE/../.." && pwd)}; WORK=${WORK:-$ROOT/build/min/grind/gate}
 MD5=8933636da00d3bebad8efc6400885b22
@@ -74,7 +74,11 @@ if [ "$KB" = 1 ]; then
   case "$K" in *"0 wrong: PASS"*) ;; *) echo "$SIZES"; fail "keyboard test ($WORK/kbtest.log)";; esac
 fi
 GT=${GATETRACE:-$ROOT/build/min/stage/clip/tn-c12/tn.trace}; [ -f "$GT" ] || fail "step 4's reference trace $GT is missing"
-( cd "$ROOT" && TRACE="$GT" BUILD="$T/build/min/ev" PICTMP="$WORK" PIC=${PIC:-50} node min/h/elkrun.mjs "$N" ) > "$WORK/elkrun.log" 2> "$WORK/elkrun.err"; RC=$?
+# (hot, plan section 81: the reference is a port's trace, whose pointers' pages (zero page &7D, &81, &A5: wall_base_y_lookup's and
+# map_data's) follow that port's placement, not the oracle's: elkrun takes them from TRACESYM, the reference build's symbols; default
+# the default reference's own build)
+GTS=${TRACESYM:-$ROOT/build/min/stage/clip/tree-c12/build/min/e/symbols.txt}; [ -f "$GTS" ] || fail "step 4's reference symbols $GTS are missing"
+( cd "$ROOT" && TRACE="$GT" TRACESYM="$GTS" BUILD="$T/build/min/ev" PICTMP="$WORK" PIC=${PIC:-50} node min/h/elkrun.mjs "$N" ) > "$WORK/elkrun.log" 2> "$WORK/elkrun.err"; RC=$?
 echo "(step 4: the VWM=1 build against the reference)"
 grep -E "^loop [0-9]+: " "$WORK/elkrun.log" | head -4 | cut -c1-240
 R=$(grep "^elkrun:" "$WORK/elkrun.log" | cut -c1-260); echo "${R:-elkrun: no result (see $WORK/elkrun.log, elkrun.err)}"
@@ -84,7 +88,7 @@ if [ $RC -eq 0 ] && echo "$R" | grep -q "^elkrun: $N loops; against the oracle's
   if [ "$BOTH" = 1 ] && ! cmp -s "$WORK/oracle.md5" "$HERE/oracle.md5"; then
     if [ "$BLESS" = 1 ]; then cp "$WORK/oracle.md5" "$HERE/oracle.md5"; echo "min/grind/oracle.md5 rewritten"; else echo "(BLESS=1 to record the new oracle binaries in min/grind/oracle.md5)"; fi; fi
   # 4b. (win, plan section 67) the build itself: its pictures (its state is another game's, by design)
-  ( cd "$ROOT" && TRACE="$GT" BUILD="$T/build/min/e" PICTMP="$WORK" PIC=${PIC:-50} node min/h/elkrun.mjs "$N" ) > "$WORK/elkrun-v.log" 2> "$WORK/elkrun-v.err"; VRC=$?
+  ( cd "$ROOT" && TRACE="$GT" TRACESYM="$GTS" BUILD="$T/build/min/e" PICTMP="$WORK" PIC=${PIC:-50} node min/h/elkrun.mjs "$N" ) > "$WORK/elkrun-v.log" 2> "$WORK/elkrun-v.err"; VRC=$?
   RV=$(grep "^elkrun:" "$WORK/elkrun-v.log" | cut -c1-300); echo "(step 4b: the build itself) ${RV:-elkrun: no result (see $WORK/elkrun-v.log)}"
   grep -E "picture:" "$WORK/elkrun-v.log" | sed 's/^ *//' | cut -c1-200
   echo "$RV" | grep -q "^elkrun: $N loops" && grep -qE "picture: [0-9]+ checked against the map[^,]*, 0 with something wrong" "$WORK/elkrun-v.log" || { echo "$SIZES"; fail "the build's own pictures ($WORK/elkrun-v.log)"; }

@@ -52,6 +52,7 @@ import sys
 AREAS = ('low', 'hot', 'cold', 'common', 'none', 'kern', 'lowhot', 'hot0', 'elkhot', 'lowcold', 'kernlo')
 KERN = os.environ.get('KERN', '0') == '1'
 AREAMAP = dict(x.split('=') for x in os.environ.get('AREAMAP', '').split(',') if x)   # (min: areas folded together)
+FLAT = os.environ.get('FLAT') == '1'   # (min, hot: the Electron's bank and main memory are both always addressable: low and common code may refer to the cold area's data)
 OVERFLOW = set(open(os.environ['OVERFLOW']).read().split()) if os.environ.get('OVERFLOW') and os.path.exists(os.environ['OVERFLOW']) else set()
 BANKED = set(open(os.environ['BANKED']).read().split()) if os.environ.get('BANKED') and os.path.exists(os.environ['BANKED']) else set()   # (min, section 77)
 SHARED_CK = {'sprite_data', 'sprite_data_align'}   # cold data the kernel bank holds a copy of, at the same address
@@ -407,10 +408,10 @@ def build(src, out, glue=()):
             if fa == 'common' and ta != 'common' and ta != 'low':
                 errors.append(where)
             continue
-        if fa == 'common':
+        if fa == 'common' and not (FLAT and not tcode):
             errors.append(where + ': common code may refer only to common and low')
             continue
-        if fa == 'low' and is_code[fb] and not ok:
+        if fa == 'low' and is_code[fb] and not ok and not (FLAT and not tcode):
             errors.append(where + ': low code refers to banked code or data')
             continue
         # hot side <-> cold

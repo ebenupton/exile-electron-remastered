@@ -96,6 +96,20 @@ not fit the room is drawn by the tail as it always was (2.4).  The jobs themselv
 `88b95a714891ef671ce15160076d5e44`, `LOWIMG` `359531d09a3e9bf96032b7506fa02f45`, `exile-min.ssd` `84b6dada168ed9a060a52901f4a477a9`, `SPLOW.bin`
 `53208a006a2ee899c63fcd996aae0a2a`; `GAME.rom`, the playfield bank, AUX, `LOADER.bin` and `SUPER.bin` as section 78's.
 
+**The byte grind's round 1; tables to main memory and the placement picked again (plan sections 81, 82, "g82", installed 2026-12-14 by
+`build/min/stage/g82/install.sh`)**: 105 byte-saving edits to the game's code (`min/exile.6502` on its `MIN` side only, `min/gfx.6502`,
+`min/part.6502`, `min/sndg.6502`, `min/redraw.6502`: 119 bytes of bank code, 65 of cold; the oracle byte for byte), then the bank and the
+cold area picked again with the game bank's rarely read tables movable (section 81's lever 1): `map_data`, the original's object and
+background tables (`particle_tables` .. `object_handler_table_h`, `background_sprite_lookup` .. `background_objects_x_lookup_low`, each
+moved as one run), `sound_data_big_lookup_table`, `switch_effects_table` and three dead tables (2,628 bytes) are in the cold area now, and
+39 groups of warm code (2,743 bytes, 25 of the 82 object handlers' entries) in the bank.  `min/streams.py` `FLAT=1` (the Electron build
+only: low and common code may refer to the cold area's data); `min/layout.6502` asserts only the state block's shape.  **Zero page &A5**
+(`map_address`'s page) now holds a main-memory page; harnesses comparing with a port's trace take that trace's own symbols
+(`min/h/elkrun.mjs` `TRACESYM`, `min/grind/gate.sh`).  The state block, the save format and the loader are unchanged.  Images after it:
+`GAME.rom` `55509fb756ea0b4a6168008bd1848f74`, `LOWIMG` `f5e66d255cd603a2ae595df0317e0f59`, `LOADER.bin` `f44a218b8bf28df79dfc3b3264fb8c0e`,
+`AUXUI.bin` `01963433630a79db825b79da616761bf`, `exile-min.ssd` `f48001d4903f092de45ba1aae0503ce8`; the sprite and playfield banks, AUX,
+`SUPER.bin` as section 80's.
+
 **The particles' reserve dropped from the jobs' room (plan section 74, installed 2026-12-08 by `build/min/stage/fpl/install-r.sh`)**: `xe_run`
 (`sp/dx.6502`) no longer takes the particles' due work out of `jq_g` (2.4); the hot set refitted.  The wind's particles 0.90 steps a loop
 (gate 0.85); the playthrough 3.762 -> 3.725 fields a loop.  The earlier text: `build/min/stage/fpl/install-before-r/docs/engine-api.md`.
@@ -237,7 +251,7 @@ The clean division of section 5.5 is built (plan section 53), with the logic aga
 | &0400-&040B | low (game's main memory) | `lw_gm` (TH_HOME), `cur_bank` (TH_CUR), `lw_pf` (TH_PFB), `lw_sp` (TH_SPB), `lw_b30`, `lw_fld`, `lw_arr`, `lw_tg` (TH_TG, 4), `lw_nq` | `min/low.6502:18-27`, `pf/ipc.6502:47-51` |
 | &040C-&04AC | low | `lw_kbd` (fixed-length keyboard read), `pf_start` | `min/low.6502:36-112` |
 | &04AD-&0517 | sprite bank's code in main memory (`SPLOW2`, s48) | `ct_used` (clip: `xi_pm` is in the bank again; SPLOW2 &04AD-&04CD); &04CE-&04D8 SHIFT+f9's `f9_arm` (ui, 2.12, `min/uilow2.6502`); (plan section 58) the sound driver's `snd_w1` at `SND_W1` &04DC and `snd_rx` at `SND_RX` &04F8 (to &050B; `min/sndl.6502`); 15 bytes free | `sp/sp.6502:682-739`, `min/layout.6502:13-16`, `pf/ipc.6502:85` |
-| &0518-&27FF | game (cold area) | rarely run game code and data, 1 MHz; (plan section 58) its last free bytes &27F1-&27FE the sound driver's `snd_nr` (`min/sndc.6502`) | `min/layout.6502:9-21` |
+| &0518-&27FF | game (cold area) | rarely run game code and data, 1 MHz; (plan section 82) also the game bank's rarely read tables (`map_data`, the original's object and background tables, `sound_data_big_lookup_table`, `switch_effects_table`: `min/cold.txt`); 180 bytes free; (plan section 58) its last free bytes &27F1-&27FE the sound driver's `snd_nr` (`min/sndc.6502`) | `min/layout.6502:9-21` |
 | &2800-&29C5 | sprite bank's code in main memory (`SPLOW`) | `sp_init` (with `po_init`, `kp_init` in line), and since s48 `xl_run`, `dl_rm` (rare executor code; clip: `on_st` gone); (section 51's `lw_fx` gone since section 54); &29AF-&29BC SHIFT+f9's `f9_save` (ui, 2.12); &29BD-&29C5 free; (plan section 70) `lw_clr` at &293B (`min/lowsd.6502`: the display end and RTC cleared after the window, apart from the playfield's paging: the ElkSD128 pages only on a write to &FE05 with bits 4-7 clear, so `lw_de` pages by a plain write) | `sp/sp.6502:484-681`, `min/layout.6502:24-25`, `min/lowfx.6502`, `min/uilow.6502` |
 | &29C6-&2A7F | low2 | the interrupt stub (from &29C6 since s48: `lw_hold`, unused, gone) | `min/low2.6502`, `pf/ipc.6502:80-83` |
 | &2A80-&2EFF | game | square memo tables | `min/memo.6502`, `min/layout.6502:29-32` |
@@ -253,7 +267,7 @@ The clean division of section 5.5 is built (plan section 53), with the logic aga
 | &3000-&7FFF | playfield and sprite banks | the ring: 2,560 eight-byte cells, 72 a row (56 window + 16 gap) | `docs/playfield.md` "How the picture is kept" |
 | &8000-&BFFF, bank 6 | playfield bank | elkgame's engine &8000-&8CAC with gaps PF_G1-G4 used; pf code from PF_ORG; the water's code and tables (`pf/water.6502`, to &BBE0 since BG8); the engine's sixteen line tails `pf_tails` &BC00-&BCBF and a dummy &BCC0-&BCCB (BG8: `PF_TAILB`, elkgame `WTAILB`); step page `WPAGE` &BD00-&BEFF (wa); (fx, plan section 55) `pf_fl` &BCCC-&BCD6 after the tails' page's dummy (the flash's pickup; section 51's `pf_qk` and its tables at &BF00 gone) | `pf/pf.6502:1-23,88-121,306` |
 | &8000-&BFFF, bank 5 | sprite bank | entries, records, (plan section 72) the line-loop jobs' queue `jq_*` (16 entries, before the images; `jq_n`, `jq_rd`, `jq_wr`, `jq_g` after `D_lp`), images (each hot rectangle inside one page: `sp/mksp.py`, `DATA_AT`), plotter, executor, particles, timed code at `KP_TB` (the units' line-loop and sheet jobs with it; `sp/sp.6502`) | `sp/sp.6502:36-481` |
-| &8000-&BFFF, bank 4 | game bank | common, low tables and state, hot code, `min/gfx.6502`, `min/part.6502` | `min/layout.6502:35-49` |
+| &8000-&BFFF, bank 4 | game bank | common, low tables and state, hot code, `min/gfx.6502`, `min/part.6502`; (plan section 82) 19 bytes free (to `TH_SPDRAW`; the `SUBSQ=1` build 7, `VWM=1` 69) | `min/layout.6502:35-49` |
 | &8000-&BFFF, bank 7 | AUX bank (wa) | the map lookup `aux_map` (`pfmap`, 2,662 bytes, &8000-&8A66); about 13.5K free | `pf/aux.6502` |
 | &8A67-&AFFF, bank 7, while the Supervisor runs (sv, 2.13) | sv | `SVA`, the overlay's constant tables, map data, sprite sheet and pure code (over `AUX_OS`, free then), loaded when its checksum fails | `min/sv.6502` |
 | &8C00-&BEDF, bank 7 (the disc's AUX only) | ui (2.12) | `AUX_OS` &8C00-&A8FF (the OS's &0000-&1CFF kept at the game's start), `AUX_CTL` &B000-&B01F (the position's kind and state, the game bank dirty, entered from the game, the file's name), `AUX_F9` &B040- (the way out of the game) and its copier at &B200, `AUX_P` &B400-&B8DF (the position: the block, zero page at +&400), `AUX_D` &BA00-&BEDF (the default position) | `min/ui.6502`, `min/uiaux.6502`, `min/mkgame.py` |
@@ -1277,7 +1291,8 @@ game's flag, about 21 cycles a loop.
      the sprite bank's `sp_rw` restart addresses (`SP_QK`, `SP_QD`, `SP_QE`, `SP_QS`, `SP_QC`) out of the images and symbols into
      `banks.6502` (`:57`);
    - it patches the game's copy of the playfield image (`pf_frame`'s closing JMP → RTS, `:47`);
-   - `min/streams.py` splits `min/exile.6502` into common/low/hot (bank) and lowhot (cold area, by `min/cold.txt`); (plan section 78)
+   - `min/streams.py` splits `min/exile.6502` into common/low/hot (bank) and lowhot (cold area, by `min/cold.txt`, which since plan
+     section 82 names data blocks too: `FLAT=1`, set for the Electron build, lets low and common code read the cold area's data); (plan section 78)
      `min/banked.txt` (`BANKED`) names blocks the source tags `lowhot` that go to the bank instead.  Both lists are chosen by
      `min/grind/repick.py TREE PCPROF[:WEIGHT[:LOOPS]],... OUT` from profiles of the build (the playthrough's p4 keys: plan 78.2);
    - (plan section 77) `SUBSQ` (default `VWM`'s value; the oracle 1): 1 keeps `is_object_offscreen`'s sub-square term (the measuring build);
@@ -1448,6 +1463,7 @@ by design (plan section 2).
 | `gfx_sync` early out; far target deferred a loop | `min/gfx.6502:109-125`, `228-237` | 28 item 38; 27 item 34 (picture side) |
 | sprite-bank-only edits (the plotter's zero page in the bank, kept low byte, sheet kept once, set-up trims) | `sp/plot.6502:22-41`, `sp/mksp.py` | 26, 34, 35/38, 44 (s48: Exile's strip set up from the full clip with only its width summed; the view's constants; rare code to main memory) |
 | (plan section 78) the bank and the cold area picked from the playthrough's profile (nine groups in, seven out); `get_opposite_velocities`, `plot_background_strip_from_cache`, `scroll_screen`, `make_positive` (two sites), `move_object_in_one_direction_with_given_velocity` in line at their hottest sites | `min/cold.txt`, `min/banked.txt`; `calculate_angle_from_velocities`, `p_plot_player`, `dws_ret`, `L3915`, `mn_j` | 78 |
+| (plan sections 81, 82) the byte grind's round 1 (105 edits, 119 bank and 65 cold bytes, the `MIN` side only); the bank and the cold area picked again with the rarely read tables movable (`map_data`, the original's object and background tables, `sound_data_big_lookup_table`, `switch_effects_table` to the cold area; 39 groups, 25 handler entries, to the bank) | `min/exile.6502`, `min/gfx.6502`, `min/part.6502`, `min/sndg.6502`, `min/redraw.6502`, `min/cold.txt`, `min/banked.txt`, `min/streams.py` (`FLAT`), `min/layout.6502` | 82 |
 
 Inherited from `src/exile.6502`: about 150 routines of inlining, unrolling, SMC and fast paths, shared with the oracle
 (`build/min/stage/api/summ.txt`).  They were gated against the oracle by the grind (`docs/grind.md:16-19`).

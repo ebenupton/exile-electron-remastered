@@ -119,8 +119,7 @@
     CMP #1                      \ (C: it differs)
     LDA snd_sync
     AND #1
-    ADC #0                      \ (0, 1 or 2)
-    CMP #1
+    ADC #$FF                    \ carry out = (sync&1) OR C
     LDA #0
     ROL A
     STA snd_wx

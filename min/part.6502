@@ -94,16 +94,16 @@
     INC PQ_DROP
     BNE pqp_out
     INC PQ_DROP+1
-    JMP pqp_out
+    BCS pqp_out
 \ pq_init: the start (min_start): no request, the waterline below everything
 .pq_init
-    LDA #0
+    TYA
     STA PQ_HEAD
     STA PQ_TAIL
     STA PQ_WSEL
     STA PQ_DROP
     STA PQ_DROP+1
-    LDA #&FF
+    TXA
     STA PQ_WL
     STA PQ_WL+2
     STA PQ_LOOP                 \ (the first loop's tick gives the waterline: pq_tick, every eighth)

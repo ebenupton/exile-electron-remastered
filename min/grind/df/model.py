@@ -126,6 +126,7 @@ SIDEWAYS = ('bank',)
 COMMON_END = [0]                # (no common area shared between banks here)
 EXT_PREFIXES = ('PF_', 'SP_', 'GW')     # (GW: the gateway at &BFEC, pf/ipc.6502; GW_HOME / GW_CUR are main RAM: not sideways, not ENG)
 IMGDIR = 'build/min/e'
+GAME_SAVES = ('SND', 'SND1', 'THUNKS', 'LOW', 'LOADER', 'GAME')     # the images of the game as it runs (min/layout.6502)
 STREAM = re.compile(r'^build/min/e/exile-\w+\.6502$')     # a stream file: line N is min/exile.6502's line N
 SRCFILE = 'min/exile.6502'
 # (first label, bytes): bank bytes that are variables
@@ -248,6 +249,21 @@ class Program:
                     copies.append((int(f[1]), int(f[2]), int(f[3]), epoch))
                 elif k == 'E':
                     equs.append((f[1], int(float(f[2])), f[3], int(f[4])))
+        # (2026-12-14) the UI overlays (min/uiaux.6502's AUXUI at &B000 in the AUX bank, min/super.6502's SUPER over the
+        # cold area at &1D00, min/boot.6502's BOOT over the loader) are assembled after the game's images, each after a
+        # CLEAR: their records share addresses with the game's and the image picker took the last save of each segment
+        # (7,520 records failed to decode).  Only the game's own images, and the records and labels assembled up to the
+        # last of them, are the program run at game time.
+        keep = [sv for sv in saves if sv[0] in GAME_SAVES]
+        if keep:
+            last = max(sv[3] for sv in keep)
+            later = sorted({sv[0] for sv in saves if sv[3] > last})
+            dropped = sum(1 for r in recs if r[-1] > last)
+            recs = [r for r in recs if r[-1] <= last]
+            labels = [l for l in labels if l[-1] <= last]
+            saves = keep
+            self.notes.append(f"images: {', '.join(sv[0] for sv in keep)}; {dropped} records of what is assembled after them "
+                              f"({', '.join(later)}) left out")
         self.grecs, self.glabels, self.gsaves, self.gcopies = recs, labels, saves, copies
         self.gequs = equs
 
@@ -284,14 +300,13 @@ class Program:
             except OSError:
                 self.notes.append(f'image {p} unreadable'); continue
             for seg in {segof(s), segof(e - 1)}:
-                imgs[seg] = (s, b)
+                imgs.setdefault(seg, []).append((s, b))     # (several images may share a segment: SND, SND1, LOW)
         for seg, (lo, hi) in ext.items():
             data = None
             if seg in imgs:
-                s0, b = imgs[seg]
                 data = bytearray(hi - lo)
-                for a in range(lo, hi):
-                    if 0 <= a - s0 < len(b):
+                for s0, b in imgs[seg]:
+                    for a in range(max(lo, s0), min(hi, s0 + len(b))):
                         data[a - lo] = b[a - s0]
             self.segs[seg] = dict(name=seg, start=lo, size=hi - lo,
                                   data=bytes(data) if data is not None and seg != 'RAM' else None,

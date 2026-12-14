@@ -11,8 +11,7 @@ ASSERT scroll_square_offset_x = scroll_square_offset_x_low + 2 AND scroll_square
     \ every square that entered S, with its handlers: rd_gen (the cold area: rare)
     \ (from rd_b, min/gfx.6502: rd_y stored, S moved)
     BIT vm_fz
-    BMI orig
-    JMP rd_gen
+    BPL rd_gen
 .orig
     LDX #0                      \ the axis that moved: X = 0 across, 2 down
     LDA vm_ds
@@ -22,7 +21,7 @@ ASSERT scroll_square_offset_x = scroll_square_offset_x_low + 2 AND scroll_square
     LDA vm_ds+2
     ORA vm_ds+3
     BNE mv
-    LDA #0                      \ none: A = 0, X = 0, Y the water's, no handlers
+
     STA rd_flag
     TAX
     LDY rd_y

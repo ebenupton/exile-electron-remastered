@@ -72,7 +72,7 @@ ASSERT LO(wall_base_y_lookup) = 0
 .game_entry
     JMP min_start
 INCLUDE "build/min/e/exile-low.6502"        \ the original's tables and game state (its &0206-&0B78 ...), in its order
-ASSERT sprite_and - game_time = &0B78 - &07FF AND game_time - particle_tables = &07FF - &0206
+ASSERT sprite_and - game_time = &0B78 - &07FF  \ (hot: the state block as the original's; the &0206-&07FF tables before it may be in the cold area: cold.txt)
 INCLUDE "build/min/e/exile-hot.6502"
 INCLUDE "min/gfx.6502"
 INCLUDE "min/part.6502"          \ (the particles' requests, the game's side: pq_push, in the bank since section 13)

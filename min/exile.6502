@@ -358,7 +358,7 @@ IF MIN
     JSR pk_dn8
     LDA pk_t
 .pk_y33
-    CLV
+
     ASL A
     BCC pk_y31
 .pk_d31
@@ -366,7 +366,7 @@ IF MIN
     JSR pk_dn8
     LDA pk_t
 .pk_y31
-    CLV
+
     ASL A
     BCC pk_y21
 .pk_d21
@@ -439,7 +439,6 @@ IF MIN
     JSR pk_dn8
     LDA pk_t
 .pk_z31
-    CLV
     STA pk_t
     LDA KB_BUF+5                ; key 30 (COMMA)
     AND #8
@@ -495,8 +494,8 @@ IF MIN
     AND #2
     BEQ pk_x25
     LDA KB_PREV+6
-    AND #2
-    CMP #1                      ; C: held
+    LSR A
+    LSR A                       ; C: held (bit 1)
 .pk_d25
     LDX #25
     JSR pk_down
@@ -505,8 +504,8 @@ IF MIN
     AND #2
     BEQ pk_x24
     LDA KB_PREV+7
-    AND #2
-    CMP #1                      ; C: held
+    LSR A
+    LSR A                       ; C: held (bit 1)
 .pk_d24
     LDX #24
     JSR pk_down
@@ -515,8 +514,8 @@ IF MIN
     AND #2
     BEQ pk_x23
     LDA KB_PREV+13
-    AND #2
-    CMP #1                      ; C: held
+    LSR A
+    LSR A                       ; C: held (bit 1)
 .pk_d23
     LDX #23
     JSR pk_down
@@ -545,7 +544,7 @@ IF MIN
     LDX #20
     JSR pk_dn8
 .pk_z20
-    CLV
+
 .pk_t19
     LDA KB_BUF+5                ; key 19 (K)
     AND #4
@@ -581,8 +580,7 @@ IF MIN
     AND #1
     BEQ pk_x16
     LDA KB_PREV+0
-    AND #1
-    CMP #1                      ; C: held
+    LSR A                       ; C: held
 .pk_d16
     LDX #16
     JSR pk_down
@@ -591,8 +589,7 @@ IF MIN
     AND #1
     BEQ pk_x15
     LDA KB_PREV+1
-    AND #1
-    CMP #1                      ; C: held
+    LSR A                       ; C: held
 .pk_d15
     LDX #15
     JSR pk_down
@@ -601,8 +598,8 @@ IF MIN
     AND #2
     BEQ pk_x14
     LDA KB_PREV+5
-    AND #2
-    CMP #1                      ; C: held
+    LSR A
+    LSR A                       ; C: held
 .pk_d14
     LDX #14
     JSR pk_down
@@ -618,8 +615,9 @@ IF MIN
     AND #4
     BEQ pk_x12
     LDA KB_PREV+8
-    AND #4
-    CMP #1                      ; C: held
+    LSR A
+    LSR A
+    LSR A                       ; C: held
 .pk_d12
     LDX #12
     JSR pk_down
@@ -628,8 +626,7 @@ IF MIN
     AND #1
     BEQ pk_x11
     LDA KB_PREV+4
-    AND #1
-    CMP #1                      ; C: held
+    LSR A                       ; C: held (bit 0)
 .pk_d11
     LDX #11
     JSR pk_down
@@ -638,8 +635,7 @@ IF MIN
     AND #1
     BEQ pk_x10
     LDA KB_PREV+4
-    AND #1
-    CMP #1                      ; C: held
+    LSR A                       ; C: held (bit 0)
 .pk_d10
     LDX #10
     JSR pk_down
@@ -648,8 +644,7 @@ IF MIN
     AND #1
     BEQ pk_x9
     LDA KB_PREV+5
-    AND #1
-    CMP #1                      ; C: held
+    LSR A                       ; C: held (bit 0)
 .pk_d9
     LDX #9
     JSR pk_down
@@ -678,8 +673,7 @@ IF MIN
     AND #1
     BEQ pk_x6
     LDA KB_PREV+8
-    AND #1
-    CMP #1                      ; C: held
+    LSR A                       ; C: held (bit 0)
 .pk_d6
     LDX #6
     JSR pk_down
@@ -688,8 +682,7 @@ IF MIN
     AND #1
     BEQ pk_x5
     LDA KB_PREV+9
-    AND #1
-    CMP #1                      ; C: held
+    LSR A                       ; C: held (bit 0)
 .pk_d5
     LDX #5
     JSR pk_down
@@ -698,8 +691,7 @@ IF MIN
     AND #1
     BEQ pk_x4
     LDA KB_PREV+10
-    AND #1
-    CMP #1                      ; C: held
+    LSR A                       ; C: held (bit 0)
 .pk_d4
     LDX #4
     JSR pk_down
@@ -708,8 +700,7 @@ IF MIN
     AND #1
     BEQ pk_x3
     LDA KB_PREV+11
-    AND #1
-    CMP #1                      ; C: held
+    LSR A                       ; C: held (bit 0)
 .pk_d3
     LDX #3
     JSR pk_down
@@ -728,8 +719,7 @@ IF MIN
     AND #1
     BEQ pk_x1
     LDA KB_PREV+3
-    AND #1
-    CMP #1                      ; C: held
+    LSR A                       ; C: held (bit 0)
 .pk_d1
     LDX #1
     JSR pk_down
@@ -738,8 +728,8 @@ IF MIN
     AND #2
     BEQ pk_x0
     LDA KB_PREV+0
-    AND #2
-    CMP #1                      ; C: held
+    LSR A
+    LSR A                       ; C: held (bit 1)
 .pk_d0
     LDX #0
     JSR pk_down
@@ -1046,6 +1036,19 @@ ENDIF
     ROR A                       ; put held flag into bit 7; put table
                                 ; flag into C
     BPL L01BF                   ; branch taken if newly pressed
+IF MIN
+    BCS key_just_rts            ; if held, and table flag set, skip it
+.L01BF
+    ORA #$80                    ; Port: was AND #$7F before L01BF; the targets are in the hot
+                                ; bank (&8000-&BFFF), whose addresses' top bit the table drops
+    STA cf_jmp+2                ; SMC: operand high byte (the hot-bank address's high byte, A on entry)
+    LDA function_table,X
+    STA cf_jmp+1                ; SMC: operand low byte (the tables now hold the routine's address, not address-1)
+.cf_jmp
+    JMP &8000                   ; SMC: operand patched above; tail call, the routine's RTS returns to pk_down's caller (call_function inlined)
+.key_just_rts                   ; Port: the unused keys' function, in the hot bank (just_rts is
+    RTS                         ; in main RAM, and the table needs a hot address); also pk_ret's RTS
+ELSE
     BCS pk_ret                  ; if held, and table flag set, skip it
 .L01BF
     ORA #$80                    ; Port: was AND #$7F before L01BF; the targets are in the hot
@@ -1059,6 +1062,7 @@ ENDIF
     RTS
 .key_just_rts                   ; Port: the unused keys' function, in the hot bank (just_rts is
     RTS                         ; in main RAM, and the table needs a hot address)
+ENDIF
 IF MIN                          ; (MIN: function_table_h keeps seven bits of a function's high byte and pk_down
                                 ; ORs in the eighth: a key's function must be in the bank.  So the tables name these
                                 ; stubs, and the functions themselves, run only when a key goes down, may be cold)
@@ -2525,8 +2529,12 @@ JMP push_near_objects_from_secondary_to_primary_stack
 LDA this_object_vel_y           ; get_biggest_velocity inlined (Y is dead here)
 BPL gbi1_py
 EOR #$FF
+IF MIN
+ADC #$00
+ELSE
 CLC
 ADC #$01
+ENDIF
 .gbi1_py
 TAY
 LDA this_object_vel_x
@@ -2767,7 +2775,7 @@ IF MIN
     BNE p_rj_fin                ; (always)
 .p_rj_a0                        ; (section 36: a teleporting object takes the same test: its shrunk rectangle is inside its whole one)
 .p_rj_r
-    SEC                         ; dy - 6
+    ; dy - 6 (carry already set on every entry)
     LDA this_object_y
     SBC VW_Y                    ; (win: the logic's visibility view, min/gfx.6502 vw_make)
     SEC
@@ -2937,7 +2945,7 @@ IF MIN
     STA p_es_w,X
     LDA #1
     STA p_es_st,X
-    JMP p_po_set
+    BNE p_po_set
 ENDIF
 }
 IF MIN
@@ -5081,7 +5089,11 @@ ENDIF
     LDA #$01
     BIT target_square_y_low
     BVS L157D
+IF MIN
+    TXA
+ELSE
     LDA #$02
+ENDIF
 .L157D
     CPY #$00
     JSR make_positive
@@ -5099,9 +5111,14 @@ ENDIF
     LDA #$80
     STA target_square_x_low
     STA target_square_y_low
+IF MIN
+    LDA this_object_y_centre_OR_particle_y
+    SBC #VH DIV 2-1             ; Port: (3; 1 in the standard version)
+ELSE
     LDA this_object_y_centre_OR_particle_y
     SEC
     SBC #VH DIV 2-1             ; Port: (3; 1 in the standard version)
+ENDIF
     STA target_square_y
     LDA this_object_x_centre_OR_particle_x
     SBC #VW DIV 2               ; Port: (4)
@@ -5223,7 +5240,6 @@ IF MIN                          ; (MIN: a view jump: every object is to be worke
 ENDIF
 IF MIN                          ; (MIN: no screen memory of the game's: the registers and the pointer as the clear left them)
     LDA #0
-    TAY
     LDX #&80
     STA screen_address
     STX screen_address+1
@@ -5642,7 +5658,7 @@ IF MIN
     BEQ bg_search
     EOR #$FF
     TAX
-    JMP bg_have
+    BCC bg_have
 .bg_search
 ENDIF
     LDA square_x         
@@ -5833,8 +5849,12 @@ ENDIF
 .L17EC
     JMP L1937
 .via_return_background_empty
+IF MIN
+    LDA background_lookup
+ELSE
     LDY #$00
     LDA background_lookup
+ENDIF
     JMP dbg_post
     
 ;  If not mapped data, are we on or above the surface?
@@ -5872,7 +5892,11 @@ ENDIF
     ADC square_x
     AND #$E8
     BNE no_mushrooms
+IF MIN
+    TXA
+ELSE
     LDA square_y
+ENDIF
     BPL via_return_background_empty                     ; no mushrooms if square_y < &80
     LDA square_x
     LSR A
@@ -5894,8 +5918,12 @@ ENDIF
     LDA square_x                ; if square_y = &4f, do surface
     CMP #$40
     BEQ return_background_grass_frond ; force (&40, &4f) to be a grass frond
+IF MIN
+    LDA #$2D
+ELSE
     LDY #$01
     LDA background_lookup,Y
+ENDIF
     JMP dbg_post                                    ; otherwise, return wall
 .return_background_grass_frond
     LDA #$62 ; &62 = grass frond
@@ -5992,7 +6020,11 @@ ENDIF
 .return_background_empty
     LDY #$00
 .background_is_114f_lookup_with_y
+IF MIN
+
+ELSE
     SEC
+ENDIF
     LDA background_lookup,Y
     JMP dbg_post
 .L18DF
@@ -6052,8 +6084,12 @@ ENDIF
     TAY
     LDA background_lookup,Y
     JMP dbg_post
+IF MIN
+.L1937
+ELSE
 .L1937
     LDY #$19
+ENDIF
     LDA square_x
     LSR A
     ADC square_x
@@ -6226,9 +6262,13 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     DEX
     DEX
     BEQ p_dwm_loop
+IF MIN
+    JMP add_particle
+ELSE
     JMP add_particle
 .p_dwm_out
     RTS
+ENDIF
 .handle_background_object
     TSX
     STX copy_of_stack_pointer
@@ -6680,7 +6720,11 @@ ENDIF
     BCC *+4
     INC this_object_x
 .no_move_static
+IF MIN
+    TYA                         ; (Y = current_object, set by LDY above and untouched since) is this the player?
+ELSE
     CPY #$00                    ; (Y = current_object, set by LDY above and untouched since) is this the player?
+ENDIF
     BNE not_player
     LDX object_held             ; if so, are we holding something?  (Y stays 0 = current_object)
     BMI not_player
@@ -6695,9 +6739,14 @@ ENDIF
     CPY object_held             ; (Y = current_object on every path here; X is dead from here)
     BNE not_held_object ; is this object being held? if so, put next to us
     LDX object_stack_sprite     ; player sprite
+IF MIN
+    LDA sprite_height_lookup,X
+    SBC this_object_height    ; half player height minus object height
+ELSE
     LDA sprite_height_lookup,X
     SEC
     SBC this_object_height    ; half player height minus object height
+ENDIF
     PHP
     ROR A
     EOR #$80
@@ -6806,11 +6855,19 @@ ENDIF
 .p_nhy_c                            ; out of line: carry out of the y_max_low add (A = this_object_y)
     ADC #$00
     SEC
+IF MIN
+    BCS p_nhy_b
+ELSE
     JMP p_nhy_b
+ENDIF
 .p_nhx_c                            ; the same for x
     ADC #$00
     SEC
+IF MIN
+    BCS p_nhx_b
+ELSE
     JMP p_nhx_b
+ENDIF
 .L1B98
     TXA                             ; (the any_collision_top_bottom the BMI skipped)
     ORA wall_collision_bottom_minus_top
@@ -6865,7 +6922,11 @@ ENDIF                           ; (section 20: dead / C already 0 on the Electro
     LDA any_collision_top_bottom
     BPL L1BDB
     INX
+IF MIN
+    BCC L1BDB
+ELSE
     JMP L1BDB
+ENDIF
 .gbi2_out
     STY zp_various_9d               ; the smaller (Y) goes to zp_various_9d (the compare no longer stores it)
     CMP #$05
@@ -6939,7 +7000,11 @@ ENDIF                           ; (section 20: dead / C already 0 on the Electro
     AND #$EF
     STA this_object_flags
     JSR gain_one_energy_point
+IF MIN
+    BNE not_teleporting
+ELSE
     JMP not_teleporting
+ENDIF
 .p_nw_go
     LDX #$00                                          ; A still = this_object_y (from the CMP #$4F test)
     STX velocity_x
@@ -6950,7 +7015,11 @@ ENDIF                           ; (section 20: dead / C already 0 on the Electro
     CMP #$1E
     BCC wind_h1
     LDX #$02
+IF MIN
+    BCS wind_cold
+ELSE
     JMP wind_cold
+ENDIF
 .wind_h1
     LDA this_object_x                                 ; consider wind for (x - &9b) next (C = 0: the BCC was taken)
     SBC #$9B
@@ -7095,9 +7164,15 @@ ENDIF
     STY hco_typed_jsr+1                             ; SMC: the JSR's operand low
     LDY object_handler_hi+$14,X
     STY hco_typed_jsr+2                             ; SMC: operand high byte
+IF MIN
+    TAX                                             ; A still = this_object_data (just stored): X = this_object_data as hco_tail loaded it
+    LDY this_object_supporting                      ; sets N, Z of Y
+    SEC                                             ; C = 1, as hco_tail left it
+ELSE
     LDY this_object_supporting
     TAX                                             ; A still = this_object_data (just stored): X = this_object_data as hco_tail loaded it
     CPY #$00                                        ; N, Z of Y and C = 1, as hco_tail left them
+ENDIF
 .hco_typed_jsr
     JSR &FFFF                                       ; SMC: call object handler (X = this_object_data, A = this_object_data, Y = supporting)
     LDX current_object
@@ -7234,7 +7309,11 @@ ENDIF
 .p_acy_36i
     STY this_object_vel_x+2
     CLC                                 ; C = 0 for the x axis (the hot fall-through arrives with C = 0 already)
+IF MIN
+    BCC p_acy_xi
+ELSE
     JMP p_acy_xi
+ENDIF
 .p_acy_ovfi                             ; Port: prevent_overflow moved off the hot path (CMP keeps V from the ADC below)
     BVC p_acy_pbigi                     ; no overflow: A is &40..&FF, the rare tail as before
     LDA #$7F                            ; positive overflow (carry out is 0): saturate; &7F >= &40 so the tail is taken as before
@@ -7251,8 +7330,12 @@ ENDIF
     BPL p_acx_posi                     ; acceleration >= 0: the hot path
     ADC this_object_vel_x+0
     BVC p_acx_n1i                      ; inline prevent_overflow
+IF MIN
+    LDA #$80
+ELSE
     LDA #$7F
     ADC #$00
+ENDIF
 .p_acx_n1i
     TAY
     CLC                                 ; inline make_positive, negating
@@ -7493,20 +7576,37 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
     RTS
 .ssp_rare1
     ROR object_stack_supporting,X                   ; stop supporting object
+IF MIN
+    BNE L1E33
+ELSE
     JMP L1E33
+ENDIF
 .ssp_rare1b
     ROR object_stack_supporting-1,X                 ; stop supporting object
+IF MIN
+    BNE ssp_t2
+ELSE
     JMP ssp_t2
+ENDIF
 .ssp_rare2
     TXA
     STA object_stack_target,X                       ; stop targetting object A too
+IF MIN
+    BNE ssp_lda
+ELSE
     JMP ssp_lda
+ENDIF
 .ssp_rare2b
     DEX
     TXA
     STA object_stack_target,X                       ; stop targetting object A too (object X-1)
+IF MIN
+    INX
+    BNE ssp_lda2
+ELSE
     INX
     JMP ssp_lda2
+ENDIF
 ; Area: hot
 .water_orientation_lookup
     equb $00,$80,$07,$70
@@ -7624,10 +7724,15 @@ equb $FF                        ; 11111111 15 15
     CPY #$10                    ; sixteen objects (a read past slot 15 is judged at ro_done / here: Y >= 16 is the end)
     BCC L1EB7
 .ro_fail
+IF MIN
+    LDA object_stack_y+15       ; leave as the original scan did: A = slot 15's y, Y = 16, C set
+    JMP L1EFE                   ; no free slots, leave with C set
+ELSE
     LDA object_stack_y+15       ; leave as the original scan did: A = slot 15's y, Y = 16, C set, Z set
     LDY #$10
     CPY #$10
     JMP L1EFE                   ; no free slots, leave with C set
+ENDIF
 .ro_done
     CPY #$10                    ; a 'free' read at slot >= 16 is the end, not a slot
     BCS ro_fail
@@ -7769,7 +7874,11 @@ equb $FF                        ; 11111111 15 15
     STA this_object_vel_x+0
     TAY                                 ; (Y = the new velocity at exit, as before)
 .p_acx_end
+IF MIN
+                                        ; (X, N and Z: dead at exit, no LDX #$FE needed)
+ELSE
     LDX #$FE                            ; (X, N and Z as the loop's last DEX left them)
+ENDIF
 .p_rts_1f                       ; (Port: for the branches that borrowed L1F91's RTS, now in the other bank)
     RTS
 ; Area: cold
@@ -7835,8 +7944,12 @@ equb $FF                        ; 11111111 15 15
 .scroll_screen
 {
     LDA can_we_scroll_screen
+IF MIN
+    BNE L1F91                   ; if not, leave (the RTS just after the DEC below)
+ELSE
     BEQ ss_go
     RTS                         ; if not, leave (a local RTS: the branch to L1F91 was out of reach of the cold copy)
+ENDIF
 .ss_go
     DEC can_we_scroll_screen                        ; don't scroll again until we've redrawn objects
 IF MIN=0                        ; (MIN: no wait for the field: the picture is the banks', at the loop's end: gfx_sync)
@@ -7901,10 +8014,8 @@ ENDIF
     STA palette_register_data                           ; and store it in the palette register table
     INC palette_register_data_updated           ; force it to be refreshed
 IF MIN                          ; (fx: the flash for the window: FL_W = 16 when colour 0 is to be white (A = 0), else 0; the stub
-    CMP #1                      ; takes it (min/lowfx.6502) for the next field, whose window then shows colour 8 white (pf/water.6502):
-    LDA #0                      ; the original's push of the palette at its next vsync, for one field)
-    SBC #0
-    AND #16
+    SBC #1                      ; takes it (min/lowfx.6502) for the next field, whose window then shows colour 8 white (pf/water.6502):
+    AND #16                     ; A = 0 -> $FF/$FE -> 16; A = 7 -> 6/5 -> 0 (either carry)
     STA FL_W
 ENDIF
 .p_rts_flash
@@ -9066,12 +9177,19 @@ ENDIF
 .is_damaged_a
     LDA #$00                                        ; SMC: operand = A on entry (restore A; N and Z as PLA left them)
     RTS
+IF MIN
+.gain_one_energy_point
+    INC this_object_energy
+    BNE L254D
+    DEC this_object_energy
+ELSE
 .L2545
     DEC this_object_energy
     BNE L254D
 .gain_one_energy_point
     INC this_object_energy
     BEQ L2545
+ENDIF
 .L254D
     RTS
 .gain_one_energy_point_if_not_immortal
@@ -9254,7 +9372,7 @@ ENDIF
     BCS L2659                                     ; carry: DEC then INC would cancel
     DEC water_level_by_x_range,X
 IF MIN
-    JMP wl_pubh                                   ; (wa) the high byte changed: kept in main memory too, for the playfield's water split
+    BCC wl_pubh                                   ; (wa) the high byte changed: kept in main memory too, for the playfield's water split (C=0: DEC leaves it, BCS above not taken)
 ELSE
     BCC L2659                                     ; always (DEC leaves C=0)
 ENDIF
@@ -9372,7 +9490,11 @@ ENDIF
     JSR reserve_object_low_priority                     ; otherwise, find a slot for him
     BCC setup_triax                             ; and if we find one, set him up
 .no_triax
+IF MIN
+
+ELSE
     JSR null_function                           ; odd null function call?
+ENDIF
 .no_triax2
     BIT loop_counter_every_08                         ; every 8 cycles,
     BPL no_clawed_robots
@@ -9953,7 +10075,11 @@ ENDIF
     SEC                                 ; C1 = 1 on this path (what PLP restored)
     SBC this_object_x_max+2
     BPL consider_next_support
+IF MIN
+    BMI sup_c2
+ELSE
     JMP sup_c2
+ENDIF
 .sup_b2                                 ; C1 = 0 path: same as above with CLC in place of SEC (falls into sup_c2: the common path)
     AND #$F8
 IF MIN=0
@@ -9982,10 +10108,18 @@ ENDIF                           ; (section 20: dead / C already 0 on the Electro
     ADC #$00 ; is (this_y_max - support_y) > (this_size + support_size)?
 .sup_j2
     BPL p_lb1                ; (Port: BMI consider_next_support: out of a branch's reach)
+IF MIN
+    BMI consider_next_support
+ELSE
     JMP consider_next_support
+ENDIF
 .sup_c0
     ORA #$07                            ; c0 = 1: high byte = ptr+2 + c1 + 1 (ADC #1 adds c1 and the 1)
+IF MIN
+
+ELSE
     SEC
+ENDIF
     ADC support_delta_x_low+2
     STA support_overlap_x_low_OR_wall_sprite+2
     LDA support_delta_x_OR_wall_y_start_lookup_pointer+2
@@ -10027,7 +10161,11 @@ ENDIF
     ADC this_object_width+0
     BCC sup_a0                          ; C = c0 (carry of the add above), no PHP/PLP
     ORA #$0F                            ; c0 = 1: high byte = ptr+0 + c1 + 1 (ADC #1 adds c1 and the 1)
+IF MIN
+
+ELSE
     SEC
+ENDIF
     ADC support_delta_x_low+0
     STA support_overlap_x_low_OR_wall_sprite+0
     LDA support_delta_x_OR_wall_y_start_lookup_pointer+0
@@ -10368,9 +10506,14 @@ ENDIF
     BCS wl_clc
     RTS
 .wl_range3
+IF MIN
+    INX                                            ; X = 3 (A >= &A0)
+    BNE wl_clc                                     ; always (X=3, Z0): wl_clc's CLC : BCC L2CC4
+ELSE
     INX                                            ; X = 3 (A >= &A0)
     CLC                                            ; (wl_clc's CLC: BCC L2CC4, inline)
     BCC L2CC4                                      ; always
+ENDIF
 .wl_below_74
     DEX                                            ; X = 1
     CMP #$54
@@ -10764,7 +10907,11 @@ ENDIF
     STA zp_various_a2
     BIT object_spans_two_squares_y                  ; A = this_object_height already: skip the reload
     BPL csl1_nosecond
+IF MIN
+    BCS csl1_sec2
+ELSE
     JMP csl1_sec2
+ENDIF
 IF MIN
 .p_csl1_ff
     LDA #$FF
@@ -11000,7 +11147,11 @@ ELSE
     RTS
 ENDIF
 .csr_fdw
+IF MIN
+    BNE from_do_wall_collision
+ELSE
     JMP from_do_wall_collision
+ENDIF
 .csr_dwj
     JMP do_wall_collision
 .csr_d7
@@ -11104,8 +11255,6 @@ IF MIN                          ; (section 77: move_object_in_one_direction_with
     BCC mn_ic
     INC this_object_x,X
 .mn_ic
-    DEX
-    DEX
 ELSE
     JSR move_object_in_one_direction_with_given_velocity
 ENDIF
@@ -11192,7 +11341,11 @@ ENDIF
 .gp_pos
     CMP #$3F
     BCC gp_ok                                       ; C=0 from the CMP, so the CLC below is not needed
+IF MIN
+    TYA
+ELSE
     LDA #$3F
+ENDIF
 .gp_done
     CLC
 .gp_ok
@@ -11226,11 +11379,15 @@ ENDIF
     equb $00; (unused)
 
 ;;  unused code
+IF MIN
+
+ELSE
     LDA switch_effects_table,Y
     JSR shift_right_two_while_keeping_sign
     AND #$15
     ADC switch_effects_table,Y
     RTS
+ENDIF
 ; Area: hot
     
 ;;        0  1  2  3  4  5  6  7  8  9  a  b  c  d  e  f
@@ -11415,7 +11572,11 @@ ENDIF
     EOR #$FF
     ADC #$01
     CLC
+IF MIN
+    BCC su_pok
+ELSE
     JMP su_pok
+ENDIF
 .speed_limit
     BVC spl_nv                        ; inline prevent_overflow
     LDA #$7F
@@ -11451,8 +11612,12 @@ ENDIF
     ADC #$01
     CLC
     RTS
+IF MIN
+    \ unused dampen entrances removed (6 bytes)
+ELSE
     JSR L3222 ; dampen_this_object_vel_xy                   ; this entrance unused
     JSR L3222 ; dampen_this_object_vel_xy
+ENDIF
 ;;  dampen_this_object_vel_xy_twice                                             ; this_object_vel_[x|y] *= 49/64
 .L321F
     JSR L3222 ; dampen_this_object_vel_xy
@@ -11524,8 +11689,12 @@ ENDIF
 ; Area: cold
 ; Area: kern
 .se_neg
+IF MIN
+    EOR #$FF
+ELSE
     EOR #$FF
     SEC
+ENDIF
     ADC #$07 ; ~v + 8 = |v| + 7
     LSR A
     LSR A
@@ -11581,10 +11750,16 @@ ENDIF
     BCC L326F
     TYA
     BIT zp_various_9d
+IF MIN
+    BPL keep_within_range_rts
+    EOR #$FF
+    ADC #$00
+ELSE
     CLC
     BPL keep_within_range_rts
     EOR #$FF
     ADC #$01
+ENDIF
 ; Area: cold
 ; Area: hot
 ; Area: cold
@@ -12107,7 +12282,11 @@ ENDIF
     TAY
     LDA zp_various_9d
     STY zp_various_9d
+IF MIN
+    BCC gmf_store
+ELSE
     JMP gmf_store
+ENDIF
 ; Area: low
 .get_object_distance_from_screen_centre
     LDY current_object
@@ -12588,14 +12767,26 @@ ENDIF
 ; Area: hot
 .dps_daze                                       ; Port: the rare sides of three every-loop tests, out of line so the common case falls through
     STA player_immobility_daze                        ; ie, we can't move when severely hurt
+IF MIN
+    BCS L37B4
+ELSE
     JMP L37B4
+ENDIF
 .dps_hurt
     LSR player_can_move
+IF MIN
+    BPL L37BD
+ELSE
     JMP L37BD
+ENDIF
 .dps_nothrust
     DEC player_nothrust_daze
     LSR player_can_move
+IF MIN
+    BPL L37C6
+ELSE
     JMP L37C6
+ENDIF
 .do_player_stuff
     ASL acceleration_x                                ; Port: double_acceleration inlined (hot, every loop)
     ASL acceleration_y
@@ -12606,7 +12797,11 @@ ENDIF
     BCS L37A4 ; avoiding overflow
     STA this_object_energy
 .L37A4
+IF MIN
+    ; X = 0 = jetpack (already $00 here)
+ELSE
     LDX #$00 ; 0 = jetpack
+ENDIF
     JSR make_firing_erratic_at_low_energy
     ROR player_can_move                             ; make the jetpack erratic when energy low
 .L37AC
@@ -12870,10 +13065,9 @@ ENDIF
     LDA this_object_vel_x
 IF MIN                          ; (section 77: make_positive in line at this hot site: the JSR/RTS gone)
     {
-    CLC
     BPL mp_p
     EOR #$FF
-    ADC #$01
+    ADC #$00
 .mp_p
     }
 ELSE
@@ -13114,7 +13308,11 @@ ENDIF
     BCS L3B0B
     STX acceleration_x
 .L3ADC
+IF MIN
+    BCC L3B0B
+ELSE
     JMP L3B0B
+ENDIF
 .L3A9C
     JSR compare_extra_with_a_and_f
     BCC L3ABD
@@ -13144,7 +13342,11 @@ ENDIF
     DEY
     BPL L3AC0
     ADC #$01
+IF MIN
+    BCC L3AC5
+ELSE
     JMP L3AC5
+ENDIF
 ;;  commenting this out stops slime from moving
 ;;  turret x = &04 a = &18
 ;;  slime  x = &03 a = &0c
@@ -13220,7 +13422,11 @@ ENDIF
     ASL A
     LDA something_x_acc
     BNE L3B3E
+IF MIN
+    TAY
+ELSE
     LDY #$00
+ENDIF
 .L3B3E
     LDA #$10
     BCC L3B44
@@ -13279,7 +13485,7 @@ IF MIN
     AND #4
     BEQ p_bp_n
     LDA #$F0
-    BNE L3BA3
+    EQUB &2C
 .p_bp_n
     LDA #$F6
 ELSE
@@ -13725,8 +13931,12 @@ ENDIF
     LDA square_y
     STA this_object_ty
 .L3E0D
+IF MIN
+    RTS
+ELSE
     RTS
     RTS
+ENDIF
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -14068,7 +14278,11 @@ ENDIF
 ;;  Y = &bd new_object_data_pointer; CPY #&00
 .handle_background_switch
     LDA #$42 ; &42 = switch
+IF MIN
+    BNE pull_objects_in_from_tertiary_stack
+ELSE
     JMP pull_objects_in_from_tertiary_stack
+ENDIF
 ;;  called with:
 ;;  A, X = &bc this_object_data
 ;;  Y = &bd new_object_data_pointer; CPY #&00
@@ -14186,7 +14400,11 @@ ENDIF
     LDA background_objects_data,X                    ; mark the object as being onscreen
     AND #$7F
     STA background_objects_data,X
+IF MIN
+
+ELSE
     CLC
+ENDIF
     RTS
 ; Area: low
 ;; Port: restore_stack_pointer is in main RAM and pages the hot bank back in.  The
@@ -14242,8 +14460,12 @@ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
     LSR A
     LSR A
     ADC #$03
+IF MIN
+
+ELSE
     BPL explode_object
     LDA this_object_energy
+ENDIF
 ; Area: hot
 ;;  A = damage
 ; Area: lowhot
@@ -15223,7 +15445,11 @@ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
     JSR target_processing
     LDY #$08 ; maximum speed = &08
     LDA #$40 ; velocity magnitude = &40
+IF MIN
+    TAX ; probability = &40
+ELSE
     LDX #$40 ; probability = &40
+ENDIF
     JSR move_towards_target_with_probability_x
     DEC acceleration_y
 .L4688
@@ -15320,12 +15546,20 @@ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
     STY zp_various_9e
     BIT zp_various_9e
     BMI crew_pal_neg
+IF MIN
+                                            ; A=$C0: LSRx5,ADC #0 = 6, C=0; N=0: EOR #7,ADC #1 = 2 (Y no longer set: dead)
+ELSE
     LDY #$02                                ; A=$C0: LSRx5,ADC #0 = 6, C=0; N=0: EOR #7,ADC #1 = 2
+ENDIF
     CLV                                     ; V as left by that ADC #1 (1+1+0)
     LDA #$00                                ; angle: 2 AND 4 = 0, CMP #4 gives C=0, ROR = 0
     BEQ crew_pal_set
 .crew_pal_neg
+IF MIN
+                                            ; A=6 kept (BMI taken): 6 AND 4 = 4, CMP #4 gives C=1, ROR = $82; V as BIT left it (Y no longer set: dead)
+ELSE
     LDY #$06                                ; A=6 kept (BMI taken): 6 AND 4 = 4, CMP #4 gives C=1, ROR = $82; V as BIT left it
+ENDIF
     LDA #$82
 .crew_pal_set
     STA this_object_angle
@@ -15537,7 +15771,11 @@ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
     ADC #$1C
     TAY
     STA this_object_sprite
+IF MIN
+    ; (X = 0 not needed: dead)
+ELSE
     LDX #$00 ; X = 0, x direction
+ENDIF
     JMP change_object_width
 ; Area: hot
     
@@ -15577,8 +15815,12 @@ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
     AND #$F8
     LSR A
     STA clawed_robot_energy_when_last_used-first_clawed_robot_type,X
+IF MIN
+    CMP #$46
+ELSE
     ASL A
     CMP #$8C
+ENDIF
     BCC L4843
     LDA this_object_target
     AND #$C0
@@ -15588,7 +15830,11 @@ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
     LDA this_object_extra
     BNE L484D
     STA clawed_robot_availability-first_clawed_robot_type,X ; actually clawed_robot_availability
+IF MIN
+    BEQ teleport_away
+ELSE
     JMP teleport_away
+ENDIF
 .L484D
     LDY #$46
     JSR teleport_object_near_player
@@ -15761,7 +16007,11 @@ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
     STA this_object_target
 .L4954
     JMP thrust_towards_player
+IF MIN
+    ; (unreachable RTS after JMP removed)
+ELSE
     RTS
+ENDIF
 ; Area: hot
 ; Area: common
 .switch_effects_table
@@ -16145,11 +16395,19 @@ ENDIF
     LSR A
     STA this_object_extra                             ; this_object_extra = child type
     JSR absorb_object                               ; absorb children if they're near
+IF MIN
+    JSR give_minimum_energy                         ; nest minimum energy = &46
+ELSE
     LDA #$46
     JSR give_minimum_energy                         ; nest minimum energy = &46
+ENDIF
     BIT loop_counter_every_04
+IF MIN
+    BPL L4C14 ; every 4 cycles
+ELSE
     BMI p_lb5                ; (Port: BPL L4C14: out of a branch's reach)
     JMP L4C14 ; every 4 cycles
+ENDIF
 .p_lb5
     LDA this_object_data
     AND #$03 ; is the nest active?
@@ -16165,8 +16423,12 @@ ENDIF
     LDA #$0E ; &0e = big fish
     LDY #$86 ; &86 = object range 6 (flying enemies)
     JSR find_nearest_object                         ; are there nest enemies around?
+IF MIN
+    BPL L4C14 ; if so, leave
+ELSE
     BMI p_lb6                ; (Port: BPL L4C14: out of a branch's reach)
     JMP L4C14 ; if so, leave
+ENDIF
 .p_lb6
     JSR play_sound
     equb $33,$F3,$4F,$35; sound data
@@ -16290,12 +16552,20 @@ ENDIF
     BCS L4CA8 ; has it been hit by the rcd beam?
     LDA #$40
     JSR toggle_door_locked_state                    ; if so, toggle its lock
+IF MIN
+.L4CA8
+    LDA door_data_pointer_store
+.L4CA8h
+    ROR A                           ; A = the data pointer, C = 1: the store's ROR done in the register
+    STA door_data_pointer_store
+ELSE
 .L4CA8
     ROR door_data_pointer_store
     JMP L4CA8d
 .L4CA8h
     ROR A                           ; A = the data pointer, C = 1: the store's ROR done in the register
     STA door_data_pointer_store
+ENDIF
 .L4CA8d
     LDA this_object_data
     ORA #$04
@@ -16484,6 +16754,14 @@ ENDIF
     LDY this_object_type
     LDA object_sprite_lookup+101,Y ; object_palette_lookup
     AND #$7F ; use the object's default palette
+IF MIN
+    BCS p_gfp_st
+.flash_palette_eor
+    EOR #$30 ; eor &30 if carry is set
+.p_gfp_st
+    STA this_object_palette
+    RTS
+ELSE
     BCC flash_palette_eor
     STA this_object_palette
     RTS
@@ -16491,6 +16769,7 @@ ENDIF
     EOR #$30 ; eor &30 if carry is set
     STA this_object_palette
     RTS
+ENDIF
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
@@ -16692,7 +16971,11 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
     BMI L4F31
     LDA #$04
     STA acceleration_y                                ; acceleration for pirahna
+IF MIN
+
+ELSE
     LDA #$04
+ENDIF
 .L4F31
     DEC acceleration_y                                ; wasp float somewhat
     BIT timer_3                                       ; sometimes find targets, sometimes not
