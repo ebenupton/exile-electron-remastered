@@ -9929,3 +9929,133 @@ rest as section 85's.**  `docs/engine-api.md` (`g86/docpatch86.py`: the header's
 
 pin3 still has the defect (its own bank); the view guard (`ctl/viewguard.mjs`) is what kept the destinator there.  On a build with
 this section's bank the guard has nothing to do; p20.44-p20.46 would play differently from p20.42 on (68.8's note).
+
+## 87. Two fidelity defects from v2's M2: the bullet colour fix's carry, and L3A8F's `npc_speed` (2026-12-15)
+
+Found by v2's M2 work (`port2/docs/m2-report.md` 3.1 and 3.2, read only).  Both are in the game's logic, shared by the Electron build
+and the oracle (`min/exile.6502` outside `IF MIN`), so the port's own oracle had them too and its gate could not see them.  Work area
+`build/min/stage/g87/` (`src-base` the installed sources; `src-fix`/`tree-fix` the fixes; `tree-base` the installed sources built
+afresh, every image byte for byte the installed one; `tree-c` the colour fix alone; `tree-oqb`/`tree-oq` the oracle variant
+before and after; `fix.py` the edits; `refswap.sh`, `refs.md5`, `refs-gbtn.md5`, `old-refs/` the references).  autoplay, pin3 and
+port2 only read.
+
+### 87.1 The defects
+
+**(a) The bullet colour fix cleared the carry.**  Section 1's validation against the genuine standard Model B (fix 3,
+`min/v/fixes.py` BULLETCOL) made `create_bullet_particle_trail`'s read of `bullet_particle_colour_table` explicit for type &44 (a bullet
+`move_bullet` has just exploded, which reads &40, &31 bytes past the table, in the original): `LDA #$40 : CPX #$44 : BEQ set : LDA
+table,X`.  The `CPX` leaves C = 0 (C = 1 for &44), where the original's `LDA table,X` leaves the caller's carry.  The routine ends in
+`JMP add_particle`, which in the port hands the carry straight back (the oracle's `add_particles` is an RTS; the Electron's `pq_push`
+is `PHP` ... `PLP`), and `target_processing`'s `ADC timer_4` after `JSR increment_timers` reads it: the bullet's random step, then the
+RNG, then objects part (v2's instruction traces: B2 74905's first loop).  The genuine game could not show it: its `add_particle` makes
+particles and always leaves a carry of its own (`CLC` before the place test), so the genuine comparison passed with the defect, and
+the defect exists only where particles are isolated from the logic (PISO: the oracle and the Electron build).
+
+**(b) L3A8F's `npc_speed`.**  The original (the man's movement helper, `exile_disassembly/exile.6502`) starts `LDA #&1F : STA
+npc_speed` and stores 0 only on L3AC5's way when `acceleration_x` is 0; the ground source's rewrite (a grind: the Y-negative loop
+folded to `LDA #$09`) stored &1F only on L3AC5's way, so L3A9C's way out through the L3AA7 loop left `npc_speed` (&04) stale.  Confirmed
+against the disassembly: a departure of the port's, not of the original's.  In the genuine comparison it never showed at a loop's
+end (the recording and its tours), as in v2's B1; in 11 of the 112 underground positions it shows in &04 alone.
+
+### 87.2 The fixes (`min/exile.6502`; the same two in `min/strict/exile.6502`, and in `min/v/fixes.py` for the genuine comparison)
+
+```
+    LDX this_object_type
+    TXA                         ; bit 6 is set only in &44 of the types that come here (&13-&17, &44): A = &40
+    AND #$40
+    BNE p_bullet_col_set
+    LDA bullet_particle_colour_table-first_bullet_type,X
+.p_bullet_col_set
+    STA particle_colour_table+particles_icer
+```
+
+`TXA`, `AND`, `BNE` leave C and V as the original's `LDA` does (N and Z are the next `LDY #`'s); the read is the same (&40 for &44, the
+table for &13-&17, the &20 after it for &17); 8 bytes (9 before), the same cycles (10 the table's way, 7 &44's).  L3A8F is the
+original's again: `LDA #$1F : STA npc_speed` first, L3AC5's `BNE L3AD0 : STY npc_speed : LDA #$01` (the `L3AC5nz` block gone): 2
+bytes fewer, 5 cycles more a call on L3A9C's ways and 3-5 fewer on L3AC5's.  In the strict tool's source (a frozen build, its
+`cold.txt` names `L3AC5nz`) only the first store was added.  Game bank 20 -> 23 bytes free; the cold area as before (its bytes
+change only by the bank addresses that moved).  Timing-neutral free cycles over the recording 3,181,366,461 -> 3,181,280,349
+(-0.003%).
+
+### 87.3 Validation against the genuine standard Model B (`min/v/runall.sh`, `build/stdb`)
+
+`min/v/fixes.py`: BULLETCOL is the carry-neutral form; NPCSPEED (new) puts the original's first store in L3A8F.  The ground source
+built as the unmodified standard Model B game (SRAM=0, full view, particles, sound, keys by interrupt) against the genuine ExileB
+(disc/Exile.ssd, N to sideways RAM), the whole recording and the eight tour/ship runs: **all nine PASS, 115,570 loops each, the same
+results as section 1's** (base identical throughout; z99's soft loops 1/1/2/4 in tour1000, tour500, ship, shiptour).  As 87.1 says,
+the genuine game cannot referee (a) (its `add_particle` sets the carry itself) and the recording never shows (b) at a loop's end: the
+comparison shows that neither fix changes the genuine-configuration game; the referees for the logic are the original's code (87.1)
+and v2 (87.4).
+
+### 87.4 Effect, and the regenerated references
+
+- **Whole regression recording: no change in any compared byte.**  The oracle (`ORACLE=1`) before and after, the oracle variant
+  (`eq/tree-oq`) before and after, the build's timing-neutral run (`tn-fix`) against `place/ref`, the `VWM=1` build (`tn-fixv`) against
+  `clip/tn-c12` and against the new oracle variant: identical at all 115,570 loops (`game_time` too).  The raw traces differ only in
+  &9B (`play_sound2`'s return address: the code moved; tracecmp leaves it out).  The oracle's first 300 loops keep md5
+  `8933636da00d3bebad8efc6400885b22` (gate step 3 unchanged).  The rebuilt variant before the fix reproduced `eq/otrace-eq.bin` to the
+  md5 (`3ae92d3e...`), so the pipeline is the one that made it; and the installed oracle's whole trace equals `build/min/otrace.bin`
+  (section 1's, 22 November) in every compared byte.
+- **Underground, the 112 positions** (34,382 loops, timing-neutral, against `g82/runs/gb-tn`): 98 identical; **3 part in play**
+  (33,000 from loop 236, 47,437 from 132, 74,905 from 0: each identical to the build with the colour fix alone, `tree-c`, so all three
+  are (a)); **11 differ in &04 alone** (39,000, 40,303, 55,950, 58,304, 58,812, 59,000, 59,056, 63,000, 66,139, 67,000, 67,896: (b),
+  &1F where the installed build left 0, &10 or &18), as v2's report counts.  (v2 lists 21,477 for (a) and not 33,000: its B2 runs use
+  its own key file, `ref/p20-full.keys.bin`, so they are not these runs; not compared further.)
+- **References regenerated in place** (old copies gzipped in `g87/old-refs/`; `g87/refs.md5`, per-position `g87/refs-gbtn.md5`):
+
+| reference | old md5 | new md5 |
+|---|---|---|
+| `build/min/otrace.bin` (the oracle, `tree-fix/build/min/o`) | `25f14bcf81728ee818c224458cb50974` | `720a568127ba3d9a46c4be410701769a` |
+| `eq/otrace-eq.bin` (oracle variant, `eq/tree-oq` = `g87/tree-oq`: source and images replaced) | `3ae92d3e905f4fab618b78ae883813f5` | `9c36d8952261935156cffb5341d2bc00` |
+| `place/ref/tn.trace` (`tn-fix`) | `c58a59a52846ca32acf0a58a573fc69e` | `d626a8bcfdd666fcdfa3216acc963d30` |
+| `place/ref/gt.bin` | `91041a7d44052dd33570736aac283e0c` | unchanged |
+| `place/ref/symbols.txt` | `4db8d87a04c29511755f3ff4f088a516` | `43d4e2649bbba76ca13d019764d8429d` |
+| `clip/tn-c12/tn.trace` (`tn-fixv`, `VWM=1`) | `7234a20fb5a1cf08ef2f1f3fcf20ac16` | `122c6e53d4799efccfad7a999a0e4e62` |
+| `clip/tree-c12/build/min/e/symbols.txt` (the trace's symbols, `TRACESYM` default) | `0fb402927bcbd76e28fcc1ad8eead551` | `bc2cdb77e1a460582b58768c88d88607` |
+| `pm/tn-f5/gt.bin` | `fa74e4d2c5470a03346adcc645cae4b1` | unchanged |
+| `g82/runs/gb-tn` (112 traces concatenated) | `da6d35192101dfd3c101bdd149e61e79` | `37585062b494ba91fe847464b43630bc` |
+| `g82/tree-gb/build/min/e/symbols.txt`, `GAME.rom` (`POSREFSYM`, bfinal's check) | `67072568...`, `55509fb7...` | `43d4e264...`, `dfbd68e8...` (the installed build's) |
+
+  The symbols files go with their traces (tracecmp takes the pointer pages from them: `map_data`'s page is &20 in today's build, &8F
+  in section 53's).  `min/grind/oracle.md5` holds the oracle's new images (EXL `468ca05f...`, EXH `8b474bed...`; EXC, EXMC as before).
+
+### 87.5 The gate (`tree-fix`; logs in `g87/`)
+
+- `bfinal.sh` (`bfinal-fix/`): the whole recording timing-neutral identical to the (new) reference at all 115,570 loops, trace and
+  `game_time`; the 112 underground positions identical, all 34,382 loops: **BFINAL PASS** (a reproducibility check: the references
+  are this tree's; the comparison with the old ones is 87.4).
+- `min/grind/gate.sh` over the whole recording, `KB=1`, `TRACESYM` default (`ggate-fix-whole.out`): oracle binaries as the new
+  `oracle.md5`, its 300-loop trace right; `kbtest` 80 tests 0 wrong (505 calls, 761 loops 0 wrong); step 4 (`VWM=1`) **identical
+  throughout, 115,570 loops**, 2,011 pictures 0 wrong; step 4b 2,002 pictures 0 wrong; `pfid` PASS: **GATE PASS**.
+- **The strict tool** (`min/strict/gate.sh`) over the whole recording against the new `otrace.bin`: **STRICT GATE PASS**, all 115,570
+  loops identical, 2,312 pictures 0 wrong.
+- `min/h/eqstick.sh`: **EQSTICK PASS** real time (6 columns, 10 lines) and timing-neutral (6, 16), pictures 0 wrong: section 86's.
+- **Save and restore** at 3,000, 20,000, 60,000, 100,000 to the end: **PROOF PASS** at all four; against the run never saved as
+  sections 78-86 (100,000 identical but the map lookup's scratch; the others part: window lag after the restart).
+- **Edge test** seeds 301-360: 0 border-lit, 0 display-mismatched, G and g 0 in all 60.
+- `gate.sh fix base` (`gate-fix/`): `lwtest`, `tcheck`, `ebtest`, `kftest`, `pslot_t` (1,040 slots 0 off), `pstep_t`, `pmake_t`,
+  `kbtest`, `pcal`; `pf/sim.py` x4 (tail 226-7,598, mean 1,808); `sqcheck` 0 wrong, `memcheck`; `pftb` 8 runs 0 ring errors, 3,999
+  pictures each 0 wrong, lock 158/8; the oracle's images as `oracle.md5`; edge seeds 305-307 0; strict (run alone: PASS, above; in the
+  battery the `pf_x` assertion of sections 78-86); `simx` the same BG8 assertion as before.
+- `p2b.sh fix`: forced water, flash, earthquake (`fxt` A, B, C) **0 wrong** (A 3,676 displayed pictures; B 849, 128 in a shudder; C
+  1,615, 291 in a shudder; every protocol sequence 0 wrong); uiflow PASS on both machines; firstloop EQUAL; the title's wait 400;
+  worldtb exit 0; `gate.sh` 3,000 **GATE PASS 3.25** fields a loop (section 86's).
+- **The bed** (`g87bed`, 12 runs, J=3, HOTBYTES 3,060 as section 86's) against `g86bed`: late frames (N1) 0, background errors (BG) 0, D/T/L 0, lit borders 0 in every run, as section 86's.  Unlike
+  section 86's (byte-for-byte the same game bank) the reports are not identical: the bank's code moved by 2-3 bytes from &ADA0, so the
+  game's real-time pace in the bed shifts (load8 3,329 -> 3,348 loops in 10,000 fields); wrong frames (the S/SL/ST classes of a
+  moving picture) within 1.5% either way (main 17,835 -> 17,852 per 100,000, vert 40,469 -> 40,216, load8 16,418 -> 16,661).
+- Not run: `full.sh` (the real-time whole recording; the logic change is the gate's above, the engine and interrupt unchanged).
+
+### 87.6 Installed
+
+Installed 2026-12-15 by `build/min/stage/g87/install.sh` (`INSTALL.lock`; section 86's images checked against `g86/installed.md5`;
+sources against `g87/src-base`; before-copies in `g87/install-before/`; rebuilt afresh to the same images byte for byte; the port's
+oracle rebuilt to `oracle.md5`).  Sources: `min/exile.6502`, `min/strict/exile.6502`, `min/grind/oracle.md5`, `min/v/fixes.py`.
+Images: `GAME.rom` `dfbd68e872aa17a37e36a24a1eeda3d1`, `LOWIMG` `4b4b510f53df81c3749963c00c70ccfa`, `exile-min.ssd`
+`87629760c938590afd4b2efd22db5816`; the sprite and playfield banks, AUX, `LOADER.bin`, `SUPER.bin`, `AUXUI.bin`, `SPLOW*.bin` as section
+86's.  `docs/engine-api.md`: the header's note, the changes to Exile (layout-independence fixes), the oracle variant's md5.
+
+### 87.7 For the playthrough
+
+autoplay's pin3 is on an older build and is not affected.  A later playthrough on this build plays (a)'s bullets as the original
+logic does; where an exploding bullet's carry fed `target_processing` it parts from a run on section 86's build (as 74,905 does).

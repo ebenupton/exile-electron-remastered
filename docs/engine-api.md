@@ -147,6 +147,8 @@ the sprite and playfield banks, AUX, `SUPER.bin` as section 84's.
 
 **The earthquake's stale rectangle of squares mended (plan section 86, "g86", installed 2026-12-15 by `build/min/stage/g86/install.sh`)**: found by the Electron playthrough (pin3, `docs/playthrough-plan.md` 68.3) and present in section 85's build: with the shake's offset out, a step of the game's could take the unshaken window across a square's edge unseen by `pt_bnd` (its test is on the window itself), the rectangle of squares wanted went stale, and at the next edge the window waited for ever for squares the grid would never make: the true screen stopped following the camera's target.  The earthquake's tail (`pt_qe`) now enters `pf_tail` through `pq_t` (`PF_G1`, 14 bytes), which works the rectangle out again (`pf_want`, `pf_trim`) first whenever `eq_m` is not 0 (2.14).  No cost outside an earthquake.  Regression test `min/h/eqstick.sh` (new).  The earlier text: `build/min/stage/g86/install-before/docs/engine-api.md`.  Images after it: `pf/PF.bin` `7cce104217af1dc0df37b64efdde0da3`, `build/min/e/PF.bin` `dc9479829d85e9061ab52a5552f136e7`, `exile-min.ssd` `921601c684567526ee635287d65462c9`; `GAME.rom`, `LOWIMG`, `LOADER.bin`, `AUXUI.bin`, the sprite bank, AUX, `SUPER.bin` as section 85's.
 
+**Two fidelity fixes in the game's logic (plan section 87, "g87", installed 2026-12-15 by `build/min/stage/g87/install.sh`)**: found by v2's M2 (`port2/docs/m2-report.md` 3.1, 3.2).  The bullet colour fix (type &44) no longer clears the carry (`TXA : AND #$40 : BNE` in place of `LDA #$40 : CPX #$44 : BEQ`): the port's `add_particle` (the oracle's RTS, the Electron's `pq_push`) hands the caller's carry back, and `target_processing` reads it.  L3A8F stores `npc_speed` = &1F first as the original does.  Both in `min/exile.6502` outside `IF MIN` (the Electron build and the oracle) and the strict tool's source; the regression recording is unchanged in every compared byte; the references were regenerated (plan 87.4).  No engine or API change.  The earlier text: `build/min/stage/g87/install-before/docs/engine-api.md`.  Images after it: `GAME.rom` `dfbd68e872aa17a37e36a24a1eeda3d1`, `LOWIMG` `4b4b510f53df81c3749963c00c70ccfa`, `exile-min.ssd` `87629760c938590afd4b2efd22db5816`; the banks, AUX, `LOADER.bin`, `SUPER.bin`, `AUXUI.bin` as section 86's.
+
 **The particles' reserve dropped from the jobs' room (plan section 74, installed 2026-12-08 by `build/min/stage/fpl/install-r.sh`)**: `xe_run`
 (`sp/dx.6502`) no longer takes the particles' due work out of `jq_g` (2.4); the hot set refitted.  The wind's particles 0.90 steps a loop
 (gate 0.85); the playthrough 3.762 -> 3.725 fields a loop.  The earlier text: `build/min/stage/fpl/install-before-r/docs/engine-api.md`.
@@ -1240,7 +1242,8 @@ more and brings the window back.  The game's stores keep A, X, Y and its traced 
 (`increment_timers AND 1 OR &5A`) and the R2 write are **gone** (the user's ruling of 2026-12-07: the RNG may diverge), on the oracle's
 side of `IF MIN` too.  **The comparison reference is therefore the oracle variant with the same change**: `build/min/stage/eq/tree-oq`
 (section 53's `clip/tree-op3` plus this change), its timing-neutral trace **`build/min/stage/eq/otrace-eq.bin`** (md5
-`3ae92d3e905f4fab618b78ae883813f5`, 115,570 loops).  It differs from `clip/otrace-p1b.bin` only in &9B, which tracecmp leaves out (a
+`3ae92d3e905f4fab618b78ae883813f5`, 115,570 loops).  (Plan section 87: regenerated with that section's two logic fixes on the variant's side too, `eq/tree-oq` = `g87/tree-oq`: md5
+`9c36d8952261935156cffb5341d2bc00`, identical to the old in every compared byte on the recording.)  It differs from `clip/otrace-p1b.bin` only in &9B, which tracecmp leaves out (a
 return address's low byte that play_sound2 keeps: the oracle's code moved); the recording has no earthquake, so the game is the same
 at every loop.  (Correction, 2026-12-07, `docs/recording-check.md`: the recording does **not** complete the game on the oracle or the port; the narrow-view oracle parts from the enhanced run the keys were recorded on by loop 250 and never delivers the destinator.  114,348 is the enhanced run's sample mark.)  Later agents (until plan section 67): compare the timing-neutral trace with `clip/tn-c12/tn.trace` (unchanged:
 identical); **since section 67: the build's own `build/min/stage/win/ref/tn.trace` (and `ref/gt.bin`), and the `VWM=1` build's
@@ -1535,7 +1538,11 @@ Inherited from `src/exile.6502`: about 150 routines of inlining, unrolling, SMC 
 - **F9 save** (section 52): SHIFT+f9 (`f9_pressed`, cold) jumps to `f9_arm` (main memory, `min/uilow.6502`): the next loop's boundary leaves for
   the Supervisor with the position (2.12).  The trace is unchanged (GAME.rom byte for byte; the cold area's only change is the jump's operand).
 - **Handler dispatch** by absolute tables and SMC (M:6223-6362).
-- **Layout-independence fixes**: `port_orig_3962_code` (M:16972-16986); bullet colour (M:15137-15139).
+- **Layout-independence fixes**: `port_orig_3962_code` (M:16972-16986); bullet colour (`create_bullet_particle_trail`: type &44
+  reads &40; since plan section 87 by `TXA : AND #$40 : BNE`, which keeps the caller's carry as the original's `LDA` does: the
+  port's `add_particle` hands it back to `target_processing`).
+- **L3A8F** (the man's movement helper): a grind's rewrite of the original; since plan section 87 it stores `npc_speed` = &1F first,
+  as the original does, so every way out but L3AC5's zero leaves &1F.
 - **Layout**: the bank and cold area (`min/layout.6502`).
 - **The removal test in whole squares** (plan section 77): `is_object_offscreen` drops the original's carry from the view's sub-square
   place (`screen_offset_x_low`), as the 1988 Electron original does (its `&11D6`); the radii as before.  A deliberate change to the

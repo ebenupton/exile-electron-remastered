@@ -11935,6 +11935,8 @@ ENDIF
     STA this_object_extra
     RTS
 .L3A8F
+    LDA #$1F                    ; (plan 87: the original's npc_speed = &1F on every way out, L3AA7's too)
+    STA npc_speed
     LDA current_object_rotator_low
     CMP #$02
     LDA this_object_weight
@@ -14127,9 +14129,9 @@ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
     EOR #$80 ; 180 degrees
     STA angle                                         ; away from bullet's direction of travel
     LDX this_object_type
-    LDA #$40                    ; (fix: a bullet that has just become an explosion, type &44, reads past the 4-byte
-    CPX #$44                    ; table: the original's byte there is &40; made explicit, so no layout changes it)
-    BEQ p_bullet_col_set
+    TXA                         ; (fix: a bullet that has just become an explosion, type &44, reads past the 4-byte
+    AND #$40                    ; table: the original's byte there is &40; made explicit; plan 87: TXA, AND, BNE keep the
+    BNE p_bullet_col_set        ; caller's carry, as the original's LDA does)
     LDA bullet_particle_colour_table-first_bullet_type,X
 .p_bullet_col_set
     STA particle_colour_table+particles_icer ; set the particle colour to match bullet

@@ -13413,6 +13413,8 @@ ENDIF
     STA this_object_extra
     RTS
 .L3A8F
+    LDA #$1F                    ; (plan 87: the original's npc_speed = &1F on every way out, L3AA7's too; 0 only when acceleration_x is)
+    STA npc_speed
     LDA current_object_rotator_low
     CMP #$02
     LDA this_object_weight
@@ -13423,13 +13425,9 @@ ENDIF
 .L3AC5
     LDY acceleration_x
     STY something_x_acc
-    BNE L3AC5nz
+    BNE L3AD0
     STY npc_speed
     LDA #$01
-    BNE L3AD0
-.L3AC5nz
-    LDX #$1F
-    STX npc_speed
 .L3AD0
     STA unknown_lookup_3969
     LDX #$00
@@ -15939,11 +15937,11 @@ ENDIF
     EOR #$80 ; 180 degrees
     STA angle                                         ; away from bullet's direction of travel
     LDX this_object_type
-    LDA #$40                    ; (fix: a bullet that has just become an explosion, type &44, reads past the 4-byte
-    CPX #$44                    ; table: the original's byte there is &40; made explicit, so no layout changes it)
-    BEQ p_bullet_col_set
-    LDA bullet_particle_colour_table-first_bullet_type,X
-.p_bullet_col_set
+    TXA                         ; (fix: a bullet that has just become an explosion, type &44, reads past the 4-byte
+    AND #$40                    ; table: the original's byte there is &40; made explicit, so no layout changes it.  Bit 6
+    BNE p_bullet_col_set        ; is set only in &44 of the types that come here (&13-&17, &44): A = &40.  TXA, AND and BNE
+    LDA bullet_particle_colour_table-first_bullet_type,X   ; leave C and V as the original's LDA does: add_particle (an RTS, or
+.p_bullet_col_set               ; pq_push, which PHP/PLPs) hands the caller's carry back, which target_processing's ADC reads; plan 87)
     STA particle_colour_table+particles_icer ; set the particle colour to match bullet
     LDY #particles_icer                      ; &2c = bullet particles
     JMP add_particle                         ; create particle
