@@ -128,6 +128,8 @@ KB_SO   = &2F5E                 \ the slot's summary of the columns it read (sp/
                                 \ bits the OR of the columns that hold no movement key (0-2, 5-10; 13 AND 6), low four the movement columns' (3, 4, 11, 12) AND 9
 KB_PK   = &2F5F                 \ ... the down bits of keys 37, 36, 35, 34, 33, 31, 21, 20 (bit 7 to 0; 36 and 35 are one key, P)
 KB_PKH  = &2F2E                 \ ... those of them held: KB_PK AND the KB_PK before (the game makes it KB_PK when it ages the columns itself)
+PK_F    = &2F6C                 \ (plan section 85) the game's process_keys: its every-key way's copy of the fire key's history (kb_fire), in reach of
+PK_FH   = &2F6D                 \ KB_PREV + X as the columns are; and the history shifted left (bit 6, held, into bit 7); only it reads them
 SP_P    = &2F60                 \ sp_init's parameters: SP_P+1, SP_P+2 = the window's first square
 P_EP    = &2F4A                 \ (unused since section 20: the game's plot_object forgets its unchanged objects itself)
 \ The foreground's thunks (a bank's source: its own IPC bytes at IPC, then `TH_FG`)

@@ -4,6 +4,7 @@ convert_to_coronium_boulder
 create_bullet_particle_trail
 damage_object
 deactivate_chatter
+do_we_have_a_target
 explosion_loop_x
 explosion_loop_y
 explosion_remove_object

@@ -41,11 +41,16 @@ if (bycolumn(P)) {
   // (and the carry each call is given, the game's "held", is kept: pk_down is PHP : PLA : STA function_table,X : RTS -- the table is not
   // read with pk_down replaced -- and checked against KB_PREV's bit, the fire key's against kb_fire: section 24)
   const FT = P.function_table; await cmd(`romput ${GMB} ${h(P.pk_down)} 08689d${h(FT & 255).padStart(2, "0")}${h(FT >> 8)}60`); let cn = 0, cbad = 0;   // (no key's function is run: pk_down returns at once -- the test before kept them from running by zeroing keys_pressed --: a pause or a stop would end the test)
-  const KD = [...Array(38).keys()].map((k) => P[`pk_d${k}`]); if (KD.some((a) => a === undefined)) { console.log("kbtest: this build has no pk_d labels"); process.exit(2); }
+  // (plan section 85: a build whose every-key way is a loop, pk_call its one call, has pk_d labels only on the few-keys way: there every call is
+  // counted in pk_down itself, which also adds one to function_table_h's byte for the key -- the table is not read with pk_down replaced --
+  // zeroed after each loop's count is read)
+  const ROLL = P.pk_call !== undefined || !!process.env.KBROLL, FTH = P.function_table_h; if (ROLL) await cmd(`romput ${GMB} ${h(P.pk_down)} 08689d${h(FT & 255).padStart(2, "0")}${h(FT >> 8)}fe${h(FTH & 255).padStart(2, "0")}${h(FTH >> 8)}60`);
+  const zc = async () => { if (ROLL) await cmd(`romput ${GMB} ${h(FTH)} ${"00".repeat(38)}`); };
+  const KD = ROLL ? [] : [...Array(38).keys()].map((k) => P[`pk_d${k}`]); if (KD.some((a) => a === undefined)) { console.log("kbtest: this build has no pk_d labels"); process.exit(2); }
   const col = (k) => EK[GAME[k]] >> 4, bit = (k) => EK[GAME[k]] & 15;
   const run = async (a) => { await cmd(`bp ${h(a)} ${GMB}`); const r = await cmd("run 3000"); if (!r.startsWith("@hit")) { console.log(`kbtest: the game did not reach &${h(a)} (${r})`); process.exit(2); } };
   // (section 24: the eight keys of the few-keys way have a second call, pk_aK, on the every-key way: a key's calls are the two summed)
-  const KA = [...Array(38).keys()].map((k) => P[`pk_a${k}`]), KAL = KA.map((a, k) => a === undefined ? -1 : k).filter((k) => k >= 0);
+  const KA = [...Array(38).keys()].map((k) => ROLL ? undefined : P[`pk_a${k}`]), KAL = KA.map((a, k) => a === undefined ? -1 : k).filter((k) => k >= 0);
   const hitsOn = () => cmd(`hits ${[...KD, ...KAL.map((k) => KA[k]), P.pk_srv - 6].map((a) => h(a + GMB * 65536)).join(" ")}`);   // (last: pk_srv - 6, the fallback's own copy of KB_PK, LDA KB_PK : STA KB_PKH -- in a build before section 24, pk_age's DEX or near: only counted)
   let nfb = 0;
   const PK = KB_SO !== null && P.pk_dn8 !== undefined; let pkn = 0, pkbad = 0;   // (section 24: KB_SO, KB_PK, KB_PKH at pk_srv as the columns there say)
@@ -59,10 +64,10 @@ if (bycolumn(P)) {
   // pk_exit itself) is nearer pk_srv than that; the columns are still read at pk_srv, where the press is made, as before)
   const img = fs.readFileSync(`${B}/GAME.rom`); let PKRET = -1;
   for (let a = 0; a + 2 < img.length; a++) if (img[a] === 0x20 && img[a + 1] === (P.process_keys & 255) && img[a + 2] === P.process_keys >> 8) { if (PKRET >= 0) { console.log("kbtest: two calls of process_keys"); process.exit(2); } PKRET = 0x8000 + a + 3; }
-  await run(PKRET); await hitsOn(); await run(P.pk_srv); let cur = await snapshot();
-  const loopk = async (force) => { const st = cur; await run(PKRET); const r0 = (await cmd("hitlog")).slice(2).trim().split(" ").map((q) => +q.split(":")[1]), r = r0.slice(0, 38); KAL.forEach((k, i) => { r[k] += r0[38 + i]; }); nfb += r0[38 + KAL.length] ? 1 : 0; const fr = await hex(`romm ${GMB} ${h(FT)} 26`);
+  await run(PKRET); await hitsOn(); await zc(); await run(P.pk_srv); let cur = await snapshot();
+  const loopk = async (force) => { const st = cur; await run(PKRET); const r0 = (await cmd("hitlog")).slice(2).trim().split(" ").map((q) => +q.split(":")[1]), r = ROLL ? [...await hex(`romm ${GMB} ${h(FTH)} 26`)] : r0.slice(0, 38); const o0 = ROLL ? 0 : 38; KAL.forEach((k, i) => { r[k] += r0[o0 + i]; }); nfb += r0[o0 + KAL.length] ? 1 : 0; const fr = await hex(`romm ${GMB} ${h(FT)} 26`);
     for (let k = 0; k < 38; k++) if (r[k]) { cn++; const want = k === 13 ? (st.fire & 0xc0) === 0xc0 : !!(st.prev[col(k)] & bit(k)); if (!!(fr[k] & 1) !== want) { if (cbad++ < 5) console.log(`kbtest: key ${k} (${GAME[k]}) called with C = ${fr[k] & 1}, held is ${+want}`); } }
-    await hitsOn(); if (force) { await cmd(`put ${h(0x2f6b)} 01`); await run(P.process_keys); } await run(P.pk_srv); cur = await snapshot();   // (force: the next loop finds KB_REQ (pf/ipc.6502) still set, as after a loop shorter than a field, and ages the columns itself)
+    await hitsOn(); await zc(); if (force) { await cmd(`put ${h(0x2f6b)} 01`); await run(P.process_keys); } await run(P.pk_srv); cur = await snapshot();   // (force: the next loop finds KB_REQ (pf/ipc.6502) still set, as after a loop shorter than a field, and ages the columns itself)
     return { ...st, down: r.map((n, k) => n ? k : -1).filter((k) => k >= 0), calls: r }; };
   for (let k = 0; k < 40; k++) await loopk();
   let bad = 0, n = 0; const lat = {};

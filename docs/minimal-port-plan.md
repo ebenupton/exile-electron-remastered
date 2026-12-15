@@ -9668,3 +9668,130 @@ free, cold area 38.**  `docs/engine-api.md` (`g84/docpatch84.py`).  autoplay's p
   39.5, `handle_bird_red`, `enemy_fire_velocity_calculation`, `handle_frogman_red`, ...).  `vw_make` to AUX (470 bytes) remains the one
   lever of that size; more outlining at a lower threshold (runs of 8-11 bytes, or 0.05-0.1 a loop) is the next cheapest.
 - The support search's loop should be kept in one page by the placement itself (repick3 knows nothing of pages).
+
+## 85. process_keys' every-key way rolled into a table-driven loop, the placement picked again (2026-12-15)
+
+Section 84 kept the column keys' unrolled tests (9 cycles each) and rejected rolling the every-key way (`pk_all`) up, against zero.  This
+section builds the roll-up and judges it at the exchange rate (repick3's bank room, about 0.14 weighted cycles a loop per byte) and on the
+worst loops.  Work area `build/min/stage/g85/` (`src-base` the installed sources, 7c92027; `edits/roll.py` the edit; `src-r`/`tree-r` the
+roll-up on section 84's lists; `src-p`/`tree-p` with the knapsack's own pick R0; `src-q`/`tree-q` with the handler pick R2, installed;
+`tools/winan85.py` the windows with the every-key way's frequency by loop class; `runs/{r,p,q}-rt` the 108 windows; `prof/`, `knap/`).
+
+### 85.1 The roll-up (`g85/edits/roll.py`; `min/exile.6502` MIN side only, the oracle's images byte for byte)
+
+`pk_all` (37 down to 0, every key) is one loop, two keys a pass (odd keys in its first half, even in its second; 17.5 cycles a key):
+`LDX pk_dc,Y : LDA KB_PREV,X : AND pk_m,Y : BNE pk_hit`.  `pk_dc` (38 bytes, bank) is each key's down byte as an offset from `KB_PREV`:
+`KB_BUF` + its column, `KB_PK` for the eight packed keys (as the unrolled code read them), and for key 13 `PK_F` (&2F6C, new in
+`pf/ipc.6502`: `kb_fire` copied there at `pk_all`'s start, in reach of `KB_PREV,X`; `PK_FH` &2F6D the history shifted left, bit 6 into bit
+7; no key function writes `kb_fire`); `pk_m` (38, bank) its bit; `pk_hc` (38, the cold area, read only for a key down; replaces `pk_kc`)
+its held byte: the column of `KB_PREV`, `KB_PKH`, `PK_FH`.  The edit reads the tables off the unrolled code (asserted); they agree with
+`min/h/keys.mjs`'s map.  Y (the key functions read it) is kept in `pk_y` round the loop; X = the key, C = held; nothing in the loop
+touches V.  `pk_col`, `pk_col1` and the every-key way's `pk_dK`/`pk_aK` labels go; it has one call, `pk_call`.  The few-keys way is as it was.
+
+`min/h/kbtest.mjs`: a build with `pk_call` (or `KBROLL=1`) counts every call in the patched `pk_down` itself (`PHP : PLA : STA
+function_table,X : INC function_table_h,X : RTS`, the counts zeroed after each loop's read) instead of by the per-key labels.  On the
+installed build of section 84 `KBROLL=1` gives the label count's result exactly (505 calls, 0 wrong, latencies {"1":97,"2":4}).
+
+**Bytes: the bank 18 -> 329 free (311 bytes), the cold area +5 (`pk_hc` 38 for `pk_kc` 33).**  (Section 84's "about 480" was counted
+against section 83's 607-byte `pk_all`, before 84.2a's shared held test took 141.)
+
+### 85.2 What it costs: how often the every-key way runs, and its time
+
+`pk_all` a loop, worked out per loop from the recording's keys (`pk_srv`'s test on what the harness gives: `KB_SO` >= &10, `kb_fire` bit 7,
+`KB_SO`'s low four bits), checked against elkx's count of `pk_all` (XHITS: the same to within a window's last loop, all 108 windows):
+
+| loops | `pk_all` a loop |
+|---|---|
+| random windows (5,873 compared loops) | 0.085 |
+| worst windows (10,231) | 0.181 |
+| the worst 1% (161 loops, the installed build's) | 0.199 (32) |
+| the worst 0.1% (16 loops) | 0.312 (5) |
+
+It does run more in the busy loops: twice the random rate in the worst windows, 3.7 times in the worst 0.1%.  The keys that send a loop
+there: 30 (COMMA, pick up) in 389 of the random windows' 522 and 734 of the worst windows' 1,884; then 13 (SPACE) and 22 (CONTROL, 454
+in the worst windows).
+
+Its time (PCPROF in elkx's 1/16 us, / 8; `process_keys` to `pk_down`, the same windows): 177 (random) / 208 (worst windows) cycles a loop
+installed, 216 / 288 rolled: **+39 (random), +80 (worst windows) cycles a loop; about +440 cycles a `pk_all`** (the way itself 389 -> 852
+cycles; two key calls a `pk_all` on average).  Section 84's +290 assumed the eight packed keys stayed ASL tests: rolled, each of the 38
+keys costs 17.5 cycles where a column key's test cost 9 and a packed key's 5.  Timing-neutral, the whole (surface) recording: `free_cycles`
+3,178,561,405 -> 3,181,366,461 (+0.09%, about 24 a loop).
+
+### 85.3 The pick (`g85/pick.sh`: `min/grind/repick3.py` on `tree-r`; worst and rand from `runs/r-rt` (PCPROF), bb section 84's `bb2-s` by
+`remap2.py` onto `tree-r` (100.00% kept); `align.py` 99.91 / 99.92 / 100.00%; weights bb 0.5, worst 0.5)
+
+- **R0** (the knapsack's own; with section 84's pins the same): in `background_sprite_lookup` (579 B of tables, 91.3) and
+  `handle_explosion_type_80`; out `take_damage`, `handle_switch`, `handle_flask`, `handle_explosion_type_00`, `handle_cannon`,
+  `handle_background_object_from_type`, `set_object_x_y_tx_ty_to_square_x_y`, `energy_by_range`, `compare_extra_with_1_and_f` (271 B).
+  Objective -50 weighted (bb -59, worst -40, rand -13).
+- **R2** (section 84's pins and `handle_plasma_ball`), **installed**: in `handle_plasma_ball` (274 B, 37.9; 13 blocks), `do_we_have_a_target`,
+  `mark_this_object_for_removal`, `count_objects_of_type_a_in_stack` (309 B); nothing out.  Objective -42 (bb -33, worst -50, rand -30).
+  **Handler entries in the bank 38 -> 39.**  Room: bank 20 bytes free, cold area 342.
+
+By the profiles neither pick pays for the roll in the worst windows (-40 / -50 against +80): a predicted loss of 30-40 cycles a loop there
+(0.015% of a worst-window loop), and about +9 a loop in the random windows for R2.
+
+### 85.4 Measured (real time, the 108 windows, like for like against section 84's `g84/runs/p5-rt`; `g85/tools/winan85.py`)
+
+| fields a loop | installed (84) | `tree-r` (no pick) | R0 | **R2 (installed)** |
+|---|---|---|---|---|
+| mean, random windows (5,873 loops) | 3.546 | 3.546 (+0.00%) | 3.550 (+0.12%) | **3.544 (-0.04%)** |
+| mean, worst windows (10,231 loops) | 5.680 | 5.683 (+0.05%) | 5.686 (+0.11%) | **5.679 (-0.01%)** |
+| the installed build's worst 1% (161 loops) | 13.193 | 12.932 (-1.98%) | 12.888 (-2.31%) | **12.963 (-1.74%)** |
+| each build's own worst 1% | 13.193 | 13.230 (+0.28%) | 13.211 (+0.14%) | **13.193 (+0.00%)** |
+| the installed build's worst 0.1% (16 loops) | 17.000 | 16.938 (-0.37%) | 16.812 (-1.10%) | **16.625 (-2.21%)** |
+| each build's own worst 0.1% | 17.000 | 17.125 (+0.74%) | 17.125 (+0.74%) | **16.875 (-0.74%)** |
+| `pk_all` a loop in its own worst 1% / 0.1% | 0.199 / 0.312 | 0.193 / 0.312 | 0.180 / 0.250 | 0.199 / 0.312 |
+
+R2 wins on both means and does not lose on either own worst class, so by the brief's rule it is installed; but the margins are within
+the measurement's noise (the roll alone, `tree-r`, measured +0.00% / +0.05% for a profiled +0.03% / +0.04%), and the profiles say the
+change is about even in the random windows and a small loss (about 0.015%) in the worst ones.  Read it as: the roll-up costs nothing
+measurable and buys `handle_plasma_ball` into the bank.  The base's worst loops (-1.7% to -2.3% for every variant, the roll alone included)
+regress to the mean, as in section 84.
+
+Page crossings (`place/tools/cross.py`, each build's own worst profile; taken branches / indexed reads, cycles a loop): installed 90.2 /
+278.0; `tree-r` 94.5 / 261.0; R0 108.7 / 286.2; **R2 116.7 / 260.8**.  In R2 the support search's loop no longer straddles &A300
+(`L2A8C+39`, `+54` gone: -11; `sup_j2+2` 2.5 as before), but new taken crossings appear (`hco_typed_jsr+7` 9.6, `p_acy_xi+2` 9.5,
+`dws_ret+2` 7.8, `st_lv+6` 7.6, `get_wall_start_7c_7f+34` 6.7, `pwl_body+18` 6.6, `csl1_99+3` 6.0): +26.5 taken, -17.2 indexed.
+The windows above include them.
+
+### 85.5 The gate (`tree-q`; logs in `g85/`)
+
+- `bfinal.sh` (`bfinal-q/`): the whole recording timing-neutral **identical to section 78's reference at all 115,570 loops** (trace and
+  `game_time`); the 112 underground positions **identical, all 34,382 loops**.  The same on `tree-r` (the code before any pick,
+  `bfinal-r/`).  `tn.sh q` (`tn-q/`) against `place/ref`: identical at every loop, trace and `game_time`.
+- `min/grind/gate.sh` over the whole recording, `KB=1` (`ggate-q-whole.out`): oracle binaries unchanged, its trace right; `kbtest` 80
+  tests 0 wrong (505 calls, 0 wrong; `KB_SO`/`KB_PK`/`KB_PKH` 761 loops 0 wrong); step 4 (`VWM=1`) **identical throughout, 115,570
+  loops**, 2,011 pictures 0 wrong; step 4b 2,021 pictures 0 wrong; `pfid` PASS: **GATE PASS**.
+- **Save and restore** at 3,000, 20,000, 60,000 and 100,000 to the recording's end: **PROOF PASS** at all four (restore = save-and-continue, trace and
+  `game_time`).  Against the run never saved: 100,000 identical but the map lookup's scratch; 3,000, 20,000, 60,000 part (window lag
+  after the restart, plan 67.7), as sections 78-84.
+- **Edge test** seeds 301-360 (`etsweep-q.txt`, `etlogs/`): 0 border-lit, 0 display-mismatched, G and g 0 in all 60.
+- `gate.sh q` (`gate-q/`): `lwtest`, `tcheck`, `ebtest`, `kftest`, `pslot_t` (1,040 slots 0 off), `pstep_t`, `pmake_t`, `kbtest`, `pcal`;
+  `pf/sim.py` x4; `sqcheck` 0 wrong, `memcheck`; `pftb` 8 runs 0 ring errors, 0 wrong; the oracle's images as `min/grind/oracle.md5`;
+  edge seeds 305-307 0; strict PASS run alone (in the battery the `pf_x` assertion of sections 78-84); `simx` the same BG8 assertion as
+  before (the harness).
+- `p2b.sh q`: forced water, flash, earthquake (`fxt` A, B, C) 0 wrong; uiflow PASS on both machines; firstloop EQUAL; the title's wait
+  400; worldtb exit 0; `gate.sh` 3,000 GATE PASS 3.25.
+- **The bed** (`g85bed`, 12 runs, J=3, HOTBYTES 3,060 refit) against `g84bed`: no late frames, background errors or lit borders;
+  throughput within 0.9% everywhere; wrong frames within 1% (load16 +1.4%, vert +0.6%, load8 -0.9%).
+- Cross: above (85.4).  Not run: `full.sh` (the real-time whole recording: neither the interrupt's code nor the engine changed; the
+  windows ran 16,104 real-time loops on the build).
+
+### 85.6 Installed
+
+Installed 2026-12-15 by `build/min/stage/g85/install.sh` (`INSTALL.lock`; section 84's images checked against `g84/installed.md5`;
+sources checked against `g85/src-base`; before-copies in `g85/install-before/`; rebuilt afresh to the same images byte for byte).
+Sources: `min/exile.6502`, `min/cold.txt`, `min/banked.txt`, `min/h/kbtest.mjs`, `pf/ipc.6502` (two constants; the banks byte for byte).
+Images: `GAME.rom` `8d5811fa9251890fe064bf734d3c8e9b`, `LOWIMG` `2201f9444ca2cee5c0127070159f144b`, `LOADER.bin` `edf4f2252b3be4177c680204d765fb54`, `AUXUI.bin`
+`d0f144f2dfc9de8055dd50d1f0f3bd77`, `exile-min.ssd` `ffa6f1406d7e717f31941effbf13b324`; the sprite and playfield banks, AUX, `SUPER.bin`, `SPLOW*.bin` as section 84's.  `min/grind/gate.sh` on the installed port (`g85/ggate-inst.out`): **GATE PASS** 3.25 fields a loop.  **Room: game bank 20 bytes
+free, cold area 342.**  `docs/engine-api.md` (`g85/docpatch85.py`).  autoplay's pin3 unchanged.
+
+### 85.7 Next
+
+- A roll-up that does not test idle keys one by one: scan the 14 columns (and `KB_PK`, the fire byte) against a per-column mask of the
+  game's keys, mark the keys found in a 38-bit set, call them from the top bit down (the twin key 9, keys 10 and 11, its own case).
+  Perhaps 150 bytes fewer than this loop's, at about the unrolled way's time in the common case (one or two keys down).  Not built.
+- The few-keys way could take the commonest every-key cases (30 COMMA, 13 SPACE, 22 CONTROL) if the sprite bank's slot packed them into a
+  second byte: `pk_all` would then run far less often, in exactly the worst loops.
+- The placement still knows nothing of pages: R2 fixed the support search's straddle by chance and made seven new crossings.

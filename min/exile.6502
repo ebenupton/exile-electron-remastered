@@ -383,278 +383,50 @@ IF MIN
 .pk_none
     JMP pk_exit
 .pk_all
-    LDA KB_PK                   ; every key: the eight by KB_PK, the others by their columns
+    ; (g85, plan section 85) every key, by tables, 37 down to 0: key K is down if its byte, KB_PREV + pk_dc(K) (its column of KB_BUF;
+    ; KB_PK for the eight; PK_F, the fire key's history copied there, for key 13), AND pk_m(K) is not 0; and held if its held byte,
+    ; KB_PREV + pk_hc(K) (its column of KB_PREV; KB_PKH; PK_FH, the history shifted left: bit 6 into bit 7), has the same bit.  The
+    ; functions read Y: it is kept in pk_y round the loop.  X, C and V at each function as the unrolled code had them (A and N/Z are
+    ; not read there; nothing here touches V).  A key function never writes kb_fire, so its copy is taken once
+    LDA kb_fire
+    STA PK_F
     ASL A
-    BCC pk_z37
-.pk_a37
-    LDX #37
-    JSR pk_dn8
-    LDA pk_t
-.pk_z37
-    ASL A
-    BCC pk_z36
-.pk_a36
-    LDX #36
-    JSR pk_dn8
-    LDA pk_t
-.pk_z36
-    ASL A
-    BCC pk_z35
-.pk_a35
-    LDX #35
-    JSR pk_dn8
-    LDA pk_t
-.pk_z35
-    ASL A
-    BCC pk_z34
-.pk_a34
-    LDX #34
-    JSR pk_dn8
-    LDA pk_t
-.pk_z34
-    ASL A
-    BCC pk_z33
-.pk_a33
-    LDX #33
-    JSR pk_dn8
-    LDA pk_t
-.pk_z33
-    STA pk_t
-    LDA KB_BUF+9                ; key 32 (V)
-    AND #8
-    BEQ pk_x32
-.pk_d32
-    LDX #32
-    JSR pk_col
-.pk_x32
-    LDA pk_t
-    ASL A
-    BCC pk_z31
-.pk_a31
-    LDX #31
-    JSR pk_dn8
-    LDA pk_t
-.pk_z31
-    STA pk_t
-    LDA KB_BUF+5                ; key 30 (COMMA)
-    AND #8
-    BEQ pk_x30
-.pk_d30
-    LDX #30
-    JSR pk_col
-.pk_x30
-    LDA KB_BUF+6                ; key 29 (M)
-    AND #8
-    BEQ pk_x29
-.pk_d29
-    LDX #29
-    JSR pk_col
-.pk_x29
-    LDA KB_BUF+4                ; key 28 (FULLSTOP)
-    AND #8
-    BEQ pk_x28
-.pk_d28
-    LDX #28
-    JSR pk_col
-.pk_x28
-    LDA KB_BUF+9                ; key 27 (R)
-    AND #2
-    BEQ pk_x27
-.pk_d27
-    LDX #27
-    JSR pk_col
-.pk_x27
-    LDA KB_BUF+8                ; key 26 (T)
-    AND #2
-    BEQ pk_x26
-.pk_d26
-    LDX #26
-    JSR pk_col
-.pk_x26
-    LDA KB_BUF+6                ; key 25 (U)
-    AND #2
-    BEQ pk_x25
-.pk_d25
-    LDX #25
-    JSR pk_col
-.pk_x25
-    LDA KB_BUF+7                ; key 24 (Y)
-    AND #2
-    BEQ pk_x24
-.pk_d24
-    LDX #24
-    JSR pk_col
-.pk_x24
-    LDA KB_BUF+13                ; key 23 (FUNC)
-    AND #2
-    BEQ pk_x23
-.pk_d23
-    LDX #23
-    JSR pk_col
-.pk_x23
-    LDA KB_BUF+13                ; key 22 (CONTROL)
-    AND #4
-    BEQ pk_x22
-.pk_d22
-    LDX #22
-    JSR pk_col
-.pk_x22
-    LDA pk_t
-    ASL A
-    BCC pk_z21
-.pk_a21
-    LDX #21
-    JSR pk_dn8
-    LDA pk_t
-.pk_z21
-    ASL A
-    BCC pk_z20
-.pk_a20
-    LDX #20
-    JSR pk_dn8
-.pk_z20
-
-.pk_t19
-    LDA KB_BUF+5                ; key 19 (K)
-    AND #4
-    BEQ pk_x19
-.pk_d19
-    LDX #19
-    JSR pk_col
-.pk_x19
-    LDA KB_BUF+1                ; key 18 (DOWN)
-    AND #2
-    BEQ pk_x18
-.pk_d18
-    LDX #18
-    JSR pk_col
-.pk_x18
-    LDA KB_BUF+2                ; key 17 (UP)
-    AND #2
-    BEQ pk_x17
-.pk_d17
-    LDX #17
-    JSR pk_col
-.pk_x17
-    LDA KB_BUF+0               ; key 16 (RIGHT)
-    LSR A
-    BCC pk_x16
-.pk_d16
-    LDX #16
-    JSR pk_col1
-.pk_x16
-    LDA KB_BUF+1               ; key 15 (LEFT)
-    LSR A
-    BCC pk_x15
-.pk_d15
-    LDX #15
-    JSR pk_col1
-.pk_x15
-    LDA KB_BUF+5                ; key 14 (I)
-    AND #2
-    BEQ pk_x14
-.pk_d14
-    LDX #14
-    JSR pk_col
-.pk_x14
-    LDA kb_fire                 ; key 13 (SPACE): its own history, bit 7 down, bit 6 down at the loop before
-    BPL pk_x13
-    CMP #%11000000
-.pk_d13
-    LDX #13
+    STA PK_FH
+    STY pk_y
+    LDY #37
+    BNE pk_lp                   ; (always)
+.pk_hit
+    LDX pk_hc,Y                 ; its held byte (the cold area's table: read only for a key down)
+    AND KB_PREV,X
+    CMP #1                      ; C = held
+    STY pk_t
+    TYA
+    TAX                         ; X = the key
+    LDY pk_y
+.pk_call                        ; (the every-key way's one call: min/h/kbtest.mjs counts the calls in pk_down)
     JSR pk_down
-.pk_x13
-    LDA KB_BUF+8                ; key 12 (G)
-    AND #4
-    BEQ pk_x12
-.pk_d12
-    LDX #12
-    JSR pk_col
-.pk_x12
-    LDA KB_BUF+4               ; key 11 (9)
+    STY pk_y
+    LDY pk_t
+    DEY
+    BMI pk_out
+    TYA                         ; (the loop is two keys a pass: odd keys in its first half, even in its second)
     LSR A
-    BCC pk_x11
-.pk_d11
-    LDX #11
-    JSR pk_col1
-.pk_x11
-    LDA KB_BUF+4               ; key 10 (9)
-    LSR A
-    BCC pk_x10
-.pk_d10
-    LDX #10
-    JSR pk_col1
-.pk_x10
-    LDA KB_BUF+5               ; key 9 (8)
-    LSR A
-    BCC pk_x9
-.pk_d9
-    LDX #9
-    JSR pk_col1
-.pk_x9
-    LDA KB_BUF+6               ; key 8 (7)
-    LSR A
-    BCC pk_x8
-.pk_d8
-    LDX #8
-    JSR pk_col1
-.pk_x8
-    LDA KB_BUF+7               ; key 7 (6)
-    LSR A
-    BCC pk_x7
-.pk_d7
-    LDX #7
-    JSR pk_col1
-.pk_x7
-    LDA KB_BUF+8               ; key 6 (5)
-    LSR A
-    BCC pk_x6
-.pk_d6
-    LDX #6
-    JSR pk_col1
-.pk_x6
-    LDA KB_BUF+9               ; key 5 (4)
-    LSR A
-    BCC pk_x5
-.pk_d5
-    LDX #5
-    JSR pk_col1
-.pk_x5
-    LDA KB_BUF+10              ; key 4 (3)
-    LSR A
-    BCC pk_x4
-.pk_d4
-    LDX #4
-    JSR pk_col1
-.pk_x4
-    LDA KB_BUF+11              ; key 3 (2)
-    LSR A
-    BCC pk_x3
-.pk_d3
-    LDX #3
-    JSR pk_col1
-.pk_x3
-    LDA KB_BUF+12              ; key 2 (1)
-    LSR A
-    BCC pk_x2
-.pk_d2
-    LDX #2
-    JSR pk_col1
-.pk_x2
-    LDA KB_BUF+3               ; key 1 (0)
-    LSR A
-    BCC pk_x1
-.pk_d1
-    LDX #1
-    JSR pk_col1
-.pk_x1
-    LDA KB_BUF+0                ; key 0 (COPY)
-    AND #2
-    BEQ pk_x0
-.pk_d0
-    LDX #0
-    JSR pk_col
-.pk_x0
+    BCC pk_lp2
+.pk_lp
+    LDX pk_dc,Y                 ; the key's byte: KB_PREV + this
+    LDA KB_PREV,X
+    AND pk_m,Y
+    BNE pk_hit
+    DEY
+.pk_lp2
+    LDX pk_dc,Y
+    LDA KB_PREV,X
+    AND pk_m,Y
+    BNE pk_hit
+    DEY
+    BPL pk_lp
+.pk_out
+    LDY pk_y
 .pk_exit
     LDA KB_BUF+0                ; the fire key's history: this read's bit in at the top
     AND #8
@@ -941,17 +713,11 @@ IF MIN
 .kb_fire    EQUB 0              ; the fire key's history (process_keys)
 .pk_t       EQUB 0              ; (process_keys: the packed keys still to test, KB_PK shifted, across a key's function)
 .pk_hm      EQUB $01,$02,0,0,0,0,0,0,0,0,0,$04,0,$08,$10,$20,$40,$80   ; (pk_dn8: key 20 ... 37's bit in KB_PKH)
-.pk_col1                        ; (g84) a column key down, on bit 0: its bit
-    LDA #1
-.pk_col                         ; (g84) a column key down (X; A = its bit, as the test left it): C = held, by the same bit of KB_PREV
-    STA pkc_m+1                 ; SMC: the bit
-    LDA pk_kc,X                 ; its column: KB_PREV + the column, low byte (the cold area's table)
-    STA pkc_r+1                 ; SMC
-.pkc_r
-    LDA KB_PREV                 ; SMC: KB_PREV + the key's column
-.pkc_m
-    AND #0                      ; SMC: the key's bit
-    JMP pk_cmp                  ; (CMP #1, C: held; into pk_down)
+.pk_y       EQUB 0              ; (g85: pk_all: Y, kept for the key functions)
+.pk_dc                          ; (g85: pk_all) each key's down byte, KB_PREV + this: KB_BUF + its column, KB_PK (&3F), PK_F (&4C)
+    EQUB $30, $33, $3C, $3B, $3A, $39, $38, $37, $36, $35, $34, $34, $38, $4C, $35, $31, $30, $32, $31, $35, $3F, $3F, $3D, $3D, $37, $36, $38, $39, $34, $36, $35, $3F, $39, $3F, $3F, $3F, $3F, $3F
+.pk_m                           ; (g85: pk_all) its bit
+    EQUB $02, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $04, $80, $02, $01, $01, $02, $02, $04, $01, $02, $04, $02, $02, $02, $02, $02, $08, $08, $08, $04, $08, $08, $10, $20, $40, $80
 .pk_dn8                         ; a key of the eight down (X): A, the packed keys after it, kept; C = held, by its bit of KB_PKH;
     STA pk_t                    ; into pk_down (its function returns to process_keys, which takes A back from pk_t)
     LDA KB_PKH
@@ -1046,9 +812,9 @@ IF MIN                          ; (MIN: function_table_h keeps seven bits of a f
 .p_kf_volume_control
     JMP volume_control
 ENDIF
-.pk_kc                          ; (g84: pk_col) each column key's column, KB_PREV + c, low byte (keys 0-32; 13, 20, 21, 31 are not column keys)
+.pk_hc                          ; (g85: pk_all) each key's held byte, KB_PREV + this: KB_PREV + its column, KB_PKH (&0E), PK_FH (&4D)
 IF MIN
-    EQUB LO(KB_PREV+0), LO(KB_PREV+3), LO(KB_PREV+12), LO(KB_PREV+11), LO(KB_PREV+10), LO(KB_PREV+9), LO(KB_PREV+8), LO(KB_PREV+7), LO(KB_PREV+6), LO(KB_PREV+5), LO(KB_PREV+4), LO(KB_PREV+4), LO(KB_PREV+8), 0, LO(KB_PREV+5), LO(KB_PREV+1), LO(KB_PREV+0), LO(KB_PREV+2), LO(KB_PREV+1), LO(KB_PREV+5), 0, 0, LO(KB_PREV+13), LO(KB_PREV+13), LO(KB_PREV+7), LO(KB_PREV+6), LO(KB_PREV+8), LO(KB_PREV+9), LO(KB_PREV+4), LO(KB_PREV+6), LO(KB_PREV+5), 0, LO(KB_PREV+9)
+    EQUB $00, $03, $0C, $0B, $0A, $09, $08, $07, $06, $05, $04, $04, $08, $4D, $05, $01, $00, $02, $01, $05, $0E, $0E, $0D, $0D, $07, $06, $08, $09, $04, $06, $05, $0E, $09, $0E, $0E, $0E, $0E, $0E
 ENDIF
 
 ; Area: low
