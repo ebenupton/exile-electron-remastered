@@ -217,3 +217,29 @@ Changes made for it: `mkbuild.sh` passes min/build.sh's VWM/SUBSQ/VW* defines (t
 addresses, had broken 7,520 records) and merges images that share a segment (SND, SND1, LOW); `apply.py` edits part,
 sndg, redraw, wpub, sndc too (plainly) and matches lines ignoring trailing white space.  After a batch that moves code,
 check the support search's loop still sits in one page (plan 78.4, `build/min/stage/place/tools/cross.py`).
+
+Round 2 (2026-12-14, on the install of plan 82; work in `build/min/grind/bytes2/`).  Round 1's defect (plan 82.1): two
+reviewers' identical edit (overlapping windows) was applied twice, the second copy at ANOTHER place with the same lines, and
+only a whole-recording run found it.  So:
+
+    python3 min/grind/analyse.py --out build/min/grind/bytes2/an
+    python3 min/grind/bwindows.py --grind build/min/grind/bytes2/an --out build/min/grind/bytes2 \
+            --pcprof build/min/grind/bytes2/prof/pc.10000.bin --loops 10000
+          # the profile: the play-through on the installed build, half the 68 worst windows (g82/prof-worst-gb.bin,
+          # 10,245 loops), half the 40 random windows (bytes2/prof/run-rand.sh -> prof-rand-gb.bin, 5,880 loops), scaled
+          # to 10,000 loops; not loopkeys.bin's recording, which never goes underground
+    python3 min/grind/bapply.py --out build/min/grind/bytes2/apply --windows build/min/grind/bytes2/windows.json \
+            --chunk 25 --jobs 3 build/min/grind/bytes2/proposals/*.json
+    sh min/grind/bfinal.sh build/min/grind/bytes2/apply/final/port
+
+* `apply.py` locates every proposal ONCE, on the sources as they were when the windows were cut: `original` must be the
+  lines `lines` states (white space aside), else refused, never searched for elsewhere; exact duplicates (same lines, same
+  replacement) dropped; of overlapping proposals one kept (most bytes, then a win, then the cheapest).  The edits never
+  overlap, so any subset applies the same way (bottom up).  Tested on round 1's 166: the stray is "dropped: duplicate".
+* `bapply.py` runs that check over the whole batch first (`OUT/check`), and with `--windows` refuses to start if min/'s
+  sources are not those the windows were cut from.
+* `bfinal.sh TREE` (bfinal.py): (a) the whole recording timing-neutral against section 78's `place/ref` (115,570 loops, trace
+  and game_time) and (b) the 112 underground positions (`hot/gate-list.txt`, `hot/posrun.sh` TN) against the installed
+  build's runs (`g82/runs/gb-tn`; POSREF/POSREFSYM to change), all paths absolute and every run under a timeout; prints
+  `BFINAL PASS|FAIL` and where it diverged; on FAIL it bisects by proposal (groups applied alone to a fresh base, run only
+  as far as the failure), drops the culprits, and re-gates the rest (gate.sh 3000, then (a) and (b)), up to 3 rounds.

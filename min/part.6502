@@ -97,12 +97,11 @@
     BCS pqp_out
 \ pq_init: the start (min_start): no request, the waterline below everything
 .pq_init
-    TYA
-    STA PQ_HEAD
-    STA PQ_TAIL
-    STA PQ_WSEL
-    STA PQ_DROP
-    STA PQ_DROP+1
+    STY PQ_HEAD
+    STY PQ_TAIL
+    STY PQ_WSEL
+    STY PQ_DROP
+    STY PQ_DROP+1
     TXA
     STA PQ_WL
     STA PQ_WL+2

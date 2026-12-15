@@ -31,6 +31,10 @@ def ends(area, last):
 gfx0 = min(sym[n] for n in re.findall(r'^\.(\w+)', open(TR + '/min/gfx.6502').read(), re.M) if n in sym and sym[n] >= 0x8000)
 size = ends('hot', gfx0); size.update(ends('lowhot', sym['cold_x_end']))
 bad = [(blocks[k]['names'][0], s) for k, s in size.items() if not 0 <= s < 3000]; assert not bad, bad
+# (g83) a block whose label the MIN build does not assemble (its text all under ELSE: the grind's round 2 left choose_route_to_target's
+# entry so) has no address: an empty block, not one that pins its group where it is
+for k, b in enumerate(blocks):
+    if addr[k] is None and b['area'] in ('hot', 'lowhot') and not any(n in sym for n in b['names']): addr[k] = 0; size[k] = 0
 par = list(range(len(blocks)))
 def find(a):
     while par[a] != a: par[a] = par[par[a]]; a = par[a]

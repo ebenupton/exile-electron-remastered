@@ -317,7 +317,7 @@ IF MIN
     BCS pk_all                  ; a key in another column
     BIT kb_fire
     BMI pk_all
-    AND #$0F
+    TAX
     BNE pk_all                  ; bit 0 or 3 of a movement column
     LDA KB_PK
     BEQ pk_none                 ; no key of the game's is down
@@ -419,7 +419,6 @@ IF MIN
     JSR pk_dn8
     LDA pk_t
 .pk_z33
-    CLV
     STA pk_t
     LDA KB_BUF+9                ; key 32 (V)
     AND #8
@@ -474,8 +473,8 @@ IF MIN
     AND #2
     BEQ pk_x27
     LDA KB_PREV+9
-    AND #2
-    CMP #1                      ; C: held
+    LSR A
+    LSR A                       ; C: held (bit 1)
 .pk_d27
     LDX #27
     JSR pk_down
@@ -484,8 +483,8 @@ IF MIN
     AND #2
     BEQ pk_x26
     LDA KB_PREV+8
-    AND #2
-    CMP #1                      ; C: held
+    LSR A
+    LSR A                       ; C: held (bit 1)
 .pk_d26
     LDX #26
     JSR pk_down
@@ -570,8 +569,8 @@ IF MIN
     AND #2
     BEQ pk_x17
     LDA KB_PREV+2
-    AND #2
-    CMP #1                      ; C: held
+    LSR A
+    LSR A                       ; C: held
 .pk_d17
     LDX #17
     JSR pk_down
@@ -653,8 +652,7 @@ IF MIN
     AND #1
     BEQ pk_x8
     LDA KB_PREV+6
-    AND #1
-    CMP #1                      ; C: held
+    LSR A                       ; C: held (bit 0)
 .pk_d8
     LDX #8
     JSR pk_down
@@ -663,8 +661,7 @@ IF MIN
     AND #1
     BEQ pk_x7
     LDA KB_PREV+7
-    AND #1
-    CMP #1                      ; C: held
+    LSR A                       ; C: held (bit 0)
 .pk_d7
     LDX #7
     JSR pk_down
@@ -709,8 +706,7 @@ IF MIN
     AND #1
     BEQ pk_x2
     LDA KB_PREV+12
-    AND #1
-    CMP #1                      ; C: held
+    LSR A                       ; C: held (bit 0)
 .pk_d2
     LDX #2
     JSR pk_down
@@ -5108,7 +5104,11 @@ ENDIF
     RTS
 .L158E
     JSR narrow_clear_screen     ; Port (NARROW): the redraw below clears only the rows that leave
+IF MIN
+    TXA
+ELSE
     LDA #$80
+ENDIF
     STA target_square_x_low
     STA target_square_y_low
 IF MIN
@@ -5239,8 +5239,8 @@ IF MIN                          ; (MIN: a view jump: every object is to be worke
     STA VW_F
 ENDIF
 IF MIN                          ; (MIN: no screen memory of the game's: the registers and the pointer as the clear left them)
+    TAX
     LDA #0
-    LDX #&80
     STA screen_address
     STX screen_address+1
     RTS
@@ -5838,14 +5838,22 @@ ENDIF
 ; after:  square_y = 0x7a ... 0xb9
 
     SBC #$46 ; y >= &c0 ; y -= &46;
+IF MIN
+    BCS L17B2                   ; (A = 0x7a..0xb9 >= 0x48: the old L17A8 test was always taken)
+ELSE
     JMP L17B2                   ; (A = 0x7a..0xb9 >= 0x48: the old L17A8 test was always taken)
+ENDIF
 .cb_lo
 ; before: square_y = 0x00 ... 0x47 (C=0 from CMP #$48)
     CMP #$3E
     BCS not_mapped2             ; taken if square_y>=0x3e
 ; after:  square_y = 0x0a ... 0x47
     ADC #$0A
+IF MIN
+    BCC L17B2
+ELSE
     JMP L17B2
+ENDIF
 .L17EC
     JMP L1937
 .via_return_background_empty
@@ -6055,6 +6063,15 @@ ENDIF
     AND #$07
     TAX
     LDA background_lookup+17,X
+IF MIN
+.p_g_bl7
+    EOR background_lookup+7,Y
+    JMP dbg_post
+.L1913
+    LDA background_lookup+13,Y
+    LDY zp_various_9c
+    JMP p_g_bl7
+ELSE
     EOR background_lookup+7,Y
     JMP dbg_post
 .L1913
@@ -6062,6 +6079,7 @@ ENDIF
     LDY zp_various_9c
     EOR background_lookup+7,Y
     JMP dbg_post
+ENDIF
 .background_is_114f_lookup_with_top_of_9d
     LDA zp_various_9d
     LSR A
@@ -6641,6 +6659,23 @@ ENDIF
     STA water_level
     SBC water_level_by_x_range+1
     BCC pwl_done                ; C=0: range 2's level stands (the routine's RTS path)
+IF MIN
+.pwl_e1
+    LDX #$01                    ; the endgame level (range 1) is the lower: use it (the routine's wl_clc path)
+    EQUB &2C                    ; BIT abs skips the LDX #$03 below (operand &03A2, not I/O; N V Z dead)
+.pwl_hi
+    LDX #$03                    ; A >= &A0 (C=1 here, cleared below)
+    CLC
+.pwl_body                       ; X = range, C=0: the routine's L2CC4, inline (Y untouched; A, X, flags dead at pwl_done)
+    LDA water_level_low_by_x_range,X
+    STA water_level_low
+    SBC water_level_low_by_x_range+1
+    LDA water_level_by_x_range,X
+    STA water_level
+    SBC water_level_by_x_range+1
+    BCC pwl_done
+    BCS pwl_e1                  ; (always; X = 1 never comes back here: it leaves C=0)
+ELSE
 .pwl_e1
     LDX #$01                    ; the endgame level (range 1) is the lower: use it (the routine's wl_clc path)
     CLC
@@ -6657,6 +6692,7 @@ ENDIF
     LDX #$03                    ; A >= &A0
     CLC
     BCC pwl_body                ; always
+ENDIF
 .pwl_lo
     CMP #$54                    ; A < &74
     BCS pwl_e1                  ; &54..&73: range 1
@@ -7247,7 +7283,11 @@ ENDIF
     CLC
     ADC #$04
     SEC                                 ; C = 1 into L1D26/L1D2B (the common paths already have it; the SEC below moved here)
+IF MIN
+    EQUB &2C ; BIT skip over the ORA #$80 at L1D24
+ELSE
     BCS L1D26
+ENDIF
 ;;  mark_offscreen                                                                ; if so, mark it as such:
 .L1D24
     ORA #$80 ; &80 in data is offscreen
@@ -7270,7 +7310,11 @@ ENDIF
     JMP p_acy_joini
 .p_l1d26_flag                           ; rare stub for the this_object_flags bit-5 case (A must be this_object_data at L1D26)
     LDA this_object_data
+IF MIN
+    BCS L1D26
+ELSE
     JMP L1D26
+ENDIF
 .p_explode                              ; rare stub: the explosion block, out of line from not_held_object2
     LDY this_object_type                                ; explosion time!
     LDA object_handler_table_h+20,Y ; object_handler_table_h                    ; object_handler_table_h &c0 determines explosion type
@@ -7726,7 +7770,7 @@ equb $FF                        ; 11111111 15 15
 .ro_fail
 IF MIN
     LDA object_stack_y+15       ; leave as the original scan did: A = slot 15's y, Y = 16, C set
-    JMP L1EFE                   ; no free slots, leave with C set
+    BCS L1EFE                   ; no free slots, leave with C set (C is 1 here: CPY #$10 / BCC not taken)
 ELSE
     LDA object_stack_y+15       ; leave as the original scan did: A = slot 15's y, Y = 16, C set, Z set
     LDY #$10
@@ -7832,9 +7876,15 @@ ENDIF
     CLC                                 ; inline make_positive, negating
     EOR #$FF
     ADC #$01
+IF MIN
+    EQUB &24 ; BIT zp: skips the TAY below (operand byte), falls into p_acx_join
+.p_acx_pbig                            ; Port: the rare tails need Y = A (the hot path keeps A alone)
+    TAY
+ELSE
     JMP p_acx_join
 .p_acx_pbig                            ; Port: the rare tails need Y = A (the hot path keeps A alone)
     TAY
+ENDIF
 .p_acx_join
     CMP #$40                            ; fall through only if A is in &40..&7F
     BCC p_acx_2a
@@ -9394,7 +9444,6 @@ IF MIN
     PLA
     STA WL_L,X
     INC WL_SEQ
-    JMP wl_pubx
 .L2659
     STA WL_L,X                                    ; (wa) the low byte, every loop: main memory's copy (WL_L), for the playfield's water split
 .wl_pubx
@@ -10067,8 +10116,12 @@ ENDIF
     SBC this_object_x_max_low+2
     BCC sup_b2                          ; C1 = carry of the SBC above, kept in the branch instead of PHP/PLP
     AND #$F8
+IF MIN
+    SBC #$08
+ELSE
     CLC
     SBC #$07
+ENDIF
     STA support_delta_x_low+2
     LDA temp_a_OR_supporting_object_xy
     SBC #$00 ; is support_y > this_y_max ?
@@ -11153,7 +11206,11 @@ ELSE
     JMP from_do_wall_collision
 ENDIF
 .csr_dwj
+IF MIN
+    BNE do_wall_collision
+ELSE
     JMP do_wall_collision
+ENDIF
 .csr_d7
     LDA zp_various_a2
 .csr_dc
@@ -11642,6 +11699,13 @@ ENDIF
     STA this_object_vel_y
     RTS
 .L3225_neg
+IF MIN
+    EOR #$FF ; ~v = |v| - 1 (0..127)
+    LSR A
+    LSR A
+    LSR A    ; (|v| - 1) >> 3 = q - 1, where q = (|v| + 7) >> 3
+    EOR #$FF ; ~(q - 1) = -q
+ELSE
     EOR #$FF
     SEC
     ADC #$07 ; ~v + 8 = |v| + 7 (se_neg inlined)
@@ -11651,6 +11715,7 @@ ENDIF
     EOR #$FF
     CLC
     ADC #$01 ; -(velocity / 8)
+ENDIF
     STA zp_various_9b ; velocity/8 (se_tail inlined)
     EOR #$FF
     SEC
@@ -11669,8 +11734,12 @@ ENDIF
     STA zp_various_9c ; velocity
     CMP #$00
     BMI se_neg
+IF MIN
+    ADC #$06 ; carry is 1 from CMP #0, so this adds 7
+ELSE
     CLC
     ADC #$07
+ENDIF
     LSR A
     LSR A
     LSR A ; velocity / 8, rounded up
@@ -12279,9 +12348,14 @@ ENDIF
     PLP
     RTS
 .gmf_swap
+IF MIN
+    STA zp_various_9d
+    TYA
+ELSE
     TAY
     LDA zp_various_9d
     STY zp_various_9d
+ENDIF
 IF MIN
     BCC gmf_store
 ELSE
@@ -13881,8 +13955,12 @@ ENDIF
     BIT current_object_rotator
 .L3DA4
     RTS
+IF MIN
+
+ELSE
 .choose_route_to_target
     LDA #$FF
+ENDIF
 .choose_route_to_target_a
     STA angle_randomness                            ; angle_randomness = A
     LSR A
@@ -14321,8 +14399,13 @@ ENDIF
 ;;  A = this_object_data
 ;;  Y = this_object_supporting ; CPY #&00
 .handle_lightning
+IF MIN
+    LDY #$4D
+    BNE add_wind_like_particles
+ELSE
     LDY #$4D
     JMP add_wind_like_particles
+ENDIF
 ;;  X = mushroom flavour - 0 = red, 1 = blue
 .add_to_mushroom_daze
     LDA #$3F
@@ -15538,12 +15621,20 @@ ENDIF
     JSR gain_one_energy_point_if_not_immortal
     LDA #$07
     JSR flip_object_in_direction_of_travel_on_random_a
+IF MIN
+    BIT child_created                       ; as change_palettes_for_player_like_objects, specialised for A=$C0 (the crew member's call)
+    BPL crew_pal_go
+    JMP L38D9
+.crew_pal_go
+    STA zp_various_9e
+ELSE
     TAY
     BIT child_created                       ; as change_palettes_for_player_like_objects, specialised for A=$C0 (the crew member's call)
     BPL crew_pal_go
     JMP L38D9
 .crew_pal_go
     STY zp_various_9e
+ENDIF
     BIT zp_various_9e
     BMI crew_pal_neg
 IF MIN

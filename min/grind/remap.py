@@ -5,7 +5,8 @@ grind) without a new run.  Anchors: labels both builds have, in the same region 
 between consecutive anchors the two instruction streams are aligned by opcode (difflib); a matched instruction takes the old
 one's counts and times in all 16 slots; an unmatched one (the grind's new or changed code) takes the count of the instruction
 before it in the new stream (straight-line code) and the old profile's mean time an execution of its opcode in its region.
-Prints coverage."""
+Prints coverage.  Check the profile is of OLD_E as it is now (min/grind/align.py): a tree rebuilt after its profile was
+taken (g82's tree-g, rebuilt after its 1-byte fix) makes the remap silently wrong (plan section 83.2)."""
 import sys, re, os, difflib, bisect
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from op6502 import T, LEN
@@ -27,7 +28,20 @@ for ri, (lo, hi) in enumerate(o.regions):
     for a in range(lo, hi):
         c = int(P[:, a, 1].sum())
         if c and o.byte(a) in T: k = (o.byte(a), ri); v = opm.setdefault(k, [0, 0]); v[0] += int(P[:, a, 0].sum()); v[1] += c
-anch = sorted((n.sym[k], k) for k in n.sym if k in o.sym and n.reg(n.sym[k]) is not None and n.reg(n.sym[k]) == o.reg(o.sym[k]))
+# (g83, plan section 83) labels of the images assembled after the game bank share the bank's addresses (the AUX bank's
+# share, min/uiaux.6502, and the loader): never anchors.  NOANCH_ROOT = the new build's port tree (its min/ sources)
+def _defs(f, seen):
+    if f in seen: return set()
+    seen.add(f); r = set()
+    try: t = open(os.path.join(os.environ.get('NOANCH_ROOT', ''), f), encoding='latin-1').read()
+    except OSError: return r
+    r |= set(re.findall(r'^\s*\.(\w+)', t, re.M))
+    for g in re.findall(r'^\s*INCLUDE\s+"([^"]+)"', t, re.M): r |= _defs(g, seen)
+    return r
+NOANCH = set()
+if os.environ.get('NOANCH_ROOT'):
+    for f in ('min/uiaux.6502', 'min/loader.6502'): NOANCH |= _defs(f, set())
+anch = sorted((n.sym[k], k) for k in n.sym if k in o.sym and k not in NOANCH and n.reg(n.sym[k]) is not None and n.reg(n.sym[k]) == o.reg(o.sym[k]))
 oa_sorted = {ri: sorted(set(o.sym[k] for _, k in anch if o.reg(o.sym[k]) == ri)) for ri in range(3)}
 def decode(b, a, e):
     r = []

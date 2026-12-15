@@ -8,16 +8,19 @@ else is available to you: where the brief and the window are not enough to prove
 ## 1. Why bytes, and the metric
 
 The game runs from a 16K sideways-RAM **bank** (&8000-&BFDF, 2 MHz) and a **cold area** in main RAM (1 MHz).
-The bank is full (about 18 bytes free). About 7K of game code, including object handlers that run every few
-loops, sits in the cold area at half speed because the bank has no room for it. **Every byte you free lets more
+The bank is full (19 bytes free; the cold area 180). About 4.5K of game code, including 57 object handlers
+(2.7K) that run every few loops on the play-through, sits in the cold area at half speed because the bank has no
+room for it. **Every byte you free lets more
 code move into the bank**, where it runs about twice as fast. Bytes saved in cold code count too: that code is
 waiting to move into the bank, and a smaller routine needs fewer bank bytes when it does.
 
 **Metric: bytes saved** (`bytes_delta`, negative = smaller), in bank (`b`) or cold (`c`) lines alike.
 
-**The exchange rate.** Measured on the play-through (plan section 78): warm cold code moved into the bank buys
-0.12-0.3 cycles a game loop per byte, and the coolest code still in the bank is worth 0.18-0.3 a byte. So a byte
-saved is worth about **0.15 cycles a loop**. A size change may therefore cost time, but:
+**The exchange rate.** Measured on the play-through (plan section 82.3, after round 1 and a new placement): the
+coolest code kept in the bank earns 0.13-0.17 cycles a game loop per byte, and the handler groups waiting in the
+cold area would earn 0.00-0.15 a byte in the bank (the best, `handle_maggot` and `handle_nest_dweller`, 0.15). So a
+byte saved is worth about **0.13 cycles a loop** for the next few hundred bytes, less after. A size change may
+therefore cost time, but:
 
 * **cost cap: at most 0.1 cycles per loop for each byte saved** (`-cycles_per_loop_saved <= 0.1 x bytes saved`).
   So 4 bytes saved may cost up to 0.4 cycles a loop: e.g. an extra `JMP` (3 cycles) on a path run 0.1 times a loop.
@@ -84,8 +87,10 @@ and the picture every 50 loops. So:
 * A zero-page or state-block byte must hold **the same value as before at the top of every loop**, even if you
   can show nothing reads it. **Never remove a store to memory** unless the very next access to that byte on every
   path is another store, visible inside your window. Memory liveness is not shown in the window.
-* The gate covers 3,000 loops of one recording; then the whole recording (115,570 loops) later. Paths the
-  recording never takes are still paths: **your argument must hold on every path**, not just the measured ones.
+* The gate covers 3,000 loops of one recording; then the whole recording (115,570 loops, timing-neutral) and 112
+  positions of a play-through underground (34,000 loops). A defect on a path the 3,000 loops never take is caught
+  late and costs a bisection of the whole batch. Paths no recording takes are still paths: **your argument must
+  hold on every path**, not just the measured ones.
   A line with 0 executions is rare, not dead (most creatures and rooms come late in the game).
 
 ## 4. What instructions cost here (measured, cycles per execution: to price a cost)
@@ -238,6 +243,8 @@ the file as whole lines **copied verbatim from the source column of the window**
 occur elsewhere in the file, so **`lines` is required**: the window's line numbers of the first and last line
 of `original` (`"8733-8735"`). The window shows every source line in its range (blank and comment-only lines
 too): `original` must be a run of consecutive lines, all of them, exactly as shown. `replacement` is exactly the new source text.
+**Your original must be copied from the window's lines exactly; proposals that don't match at their stated lines are
+discarded** (the applier never looks for the lines anywhere else).
 
 ```json
 [

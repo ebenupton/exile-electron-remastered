@@ -24,6 +24,7 @@ check_fireball_collision
 clawed_robot_minimum_energy_lookup
 collision_velocity_flags_x
 collision_velocity_flags_y
+compare_extra_with_1_and_f
 compare_extra_with_a_and_f
 convert_object_to_range
 convert_object_to_range_a
@@ -52,9 +53,6 @@ enemy_fire_velocity_calculation
 explode_object
 explode_without_sound
 explode_without_sound_or_damage
-explosion_loop_x
-explosion_loop_y
-explosion_remove_object
 f9_pressed
 find_first
 find_object_probabilities
@@ -99,7 +97,6 @@ handle_destinator
 handle_energy_capsule
 handle_engine_fire
 handle_engine_thruster
-handle_explosion
 handle_explosion_type_00
 handle_explosion_type_40
 handle_explosion_type_c0
@@ -122,7 +119,6 @@ handle_moving_fireball
 handle_mushroom_ball
 handle_mysterious_weapon
 handle_nest
-handle_nest_dweller
 handle_placeholder
 handle_plasma_ball
 handle_red_bullet
@@ -219,6 +215,7 @@ scroll_square_offset_y
 scroll_square_offset_y_low
 scroll_viewpoint
 set_object_velocities
+set_object_x_y_tx_ty_to_square_x_y
 set_stack_object_energy_to_one
 setup_bullet_velocities
 setup_bullet_velocities_with_velocities
@@ -227,6 +224,12 @@ store_object_five_pockets
 store_stack_pointer_and_pull_in_tertiary_object
 store_teleport
 store_velocities_in_stack
+suck_loop_next
+suck_loop_over_objects
+suck_no_damage
+suck_object_ok
+suck_or_blow_all_objects
+suck_or_blow_all_objects_limited_angle
 sucker_attracted_lookup
 sucker_palettes
 sucker_sucking_distances
@@ -276,6 +279,7 @@ background_sprite_lookup
 background_wall_y_start_base_lookup
 background_wall_y_start_lookup
 background_y_offset_lookup
+energy_by_range
 keys_to_check
 map_data
 object_gravity_flags

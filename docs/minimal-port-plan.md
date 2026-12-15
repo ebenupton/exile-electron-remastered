@@ -9429,3 +9429,100 @@ build's `FLAT`, the table of changes).  autoplay's pin3 is unchanged (the playth
 - All handlers in the bank needs about 1,500 more bank bytes to break even (82.3): AUX for `vw_make` (470) and grind rounds are the
   candidates; the handler groups worth most a byte left cold are `handle_maggot`, `handle_nest_dweller` (0.15), `handle_plasma_ball`,
   `handle_big_fish` (0.12).
+
+## 83. The byte grind's round 2, and the placement picked again on it (2026-12-15)
+
+Section 82.8's next step.  Work area `build/min/stage/g83/` (`src-base` the live sources at the start; `src-g2` / `tree-g2` round 2's
+code on section 80's placement, the tree the pick is made on, as 82.2's `tree-g`; `src-f` / `tree-f` round 2 with the new lists, the
+build installed; `knap/` the picks; `runs/` the windows; scripts as g82's, paths changed; tools in `g83/tools/`, `g83/add/`).
+
+### 83.1 Round 2 (`build/min/grind/bytes2/`, log `r2.log`)
+
+`analyse.py` and `bwindows.py` again on section 82's sources (571 windows), one reviewer a window, `bapply.py` with round 1's lessons
+(`apply.py` refuses a proposal whose original lies away from its stated lines; exact duplicates dropped): 36 proposals, **29 applied**
+(4 dropped as overlaps, 3 as duplicates).  26 are wins, 3 trade cycles for bytes under the brief's cap.  **47 bytes of bank code, 4 of
+cold**: `min/exile.6502` 27 (every one on its `MIN` side: the oracle's images byte for byte; six in `process_keys`' held-key tests,
+`AND #n` / `CMP #1` -> `LSR A`), `min/part.6502` 1, `min/redraw.6502` 1.  The reviewers claimed 16.3 cycles a loop.  `bfinal.sh`
+(min/grind/bfinal.py, new: the whole recording timing-neutral and the 112 underground positions, bisecting on failure) PASS: identical
+at all 115,570 loops; 112 positions, 34,382 loops, identical.  On section 82's placement: bank free 19 -> 66, cold area 180 -> 184.
+
+### 83.2 The pick, again (section 81.8's recipe)
+
+`min/grind/repick3.py` with `FREEB=13 FREEC=0 SRCLOW=1 DATA=hot/data5.txt EXCL=plot_background_strip_from_cache,add_particle_to_stack`,
+weights bb 0.5 / worst 0.5 (rand 0, shown), on `tree-g2` (`g83/pick.sh`).  Profiles: **worst** and **rand** from `tree-g2` itself, the
+108 windows in real time with `PCPROF` (`runs/g2-rt`, summed `prof - prof0` by `min/grind/psum.py`); **bb** place2's
+`seg/bbfull.bin` carried from section 80's build (`hot/base/e`) by `min/grind/remap.py` (99.5% of its executions kept).  Three things
+found on the way:
+
+- **g82's `bbfull-g.bin` and `prof-worst-g.bin` no longer belong to `g82/tree-g`**: `tree-g` was rebuilt after 82.1's one-byte fix
+  (22:06), the profiles are of the build before it (21:29); everything after the fix site is a byte off (`min/grind/align.py`, new:
+  the share of a profile's executions on instruction starts of a build: 44-53% there, 98.5-99.9% for a profile of its own build).
+  Section 82's pick (21:30) was made before the rebuild and is not affected; a remap from those files would have been silently
+  wrong (68.7% kept).  Remap from the profile's own build, and check with `align.py` first.
+- `remap.py` took labels of the AUX bank's share (`min/uiaux.6502`) and the loader, assembled at the bank's addresses after the game,
+  as anchors; now excluded (`NOANCH_ROOT`).
+- **Round 2 put `choose_route_to_target`'s entry under `ELSE`** (dead on `MIN`): its block has no address, and `repick3.py` called
+  the whole group unmovable (`area`), pinning `set_targetting_flags`' group (298 bytes, 134.5 cycles a loop: section 82's second best
+  move) in the cold area of the pick tree.  `repick3.py` now treats a block the `MIN` build does not assemble as empty.
+- One round-2 edit (`handle_lightning`: `JMP` -> `BNE add_wind_like_particles`) reaches only when the two are near, as in section
+  82's layout; on section 80's lists it does not assemble.  `tree-g2` keeps the `JMP` (one byte, the profile tree only); the pick keeps
+  both in the bank, and `tree-f` has the `BNE`.
+
+The knapsack's own pick (`knap/R2`) left `handle_cannon` (19 bytes, 2.5 cycles a loop) and `handle_explosion_type_80` (3 bytes) cold;
+pinned in (`knap/R3`, the user's standing preference for handlers wherever they pay) the objective is 1 cycle a loop worse (-969
+against -970, within rounding): **R3 installed**.  Against section 82's lists (weighted bb/worst cycles a loop, the pick's estimates):
+
+| | bytes | weighted | bb / rand / worst | |
+|---|---|---|---|---|
+| **in**: `handle_nest_dweller` (+ `handle_explosion`'s entry) | 197 | 35.8 | 19.5 / 12.4 / 52.1 | handlers |
+| out: `suck_or_blow_all_objects` | 119 | 20.5 | 13.5 / 17.0 / 27.6 | |
+| out: `set_object_x_y_tx_ty_to_square_x_y` | 17 | 2.3 | | |
+| out (data): `energy_by_range` | 10 | 1.2 | 1.3 / 1.1 / 1.1 | |
+
+Room: **bank 21 bytes free** (`SUBSQ=1` 9, `VWM=1` 71), **cold area 229 free**.  Handler entries in the bank: 25 -> **27** (none
+leave).  The warmest left cold, by value a byte: `suck_or_blow_all_objects`, `handle_switch` (40 B, 5.6), `handle_big_fish` (437 B,
+60.6), `handle_maggot` (134 B, 15.5), `handle_bird_red`, `handle_plasma_ball`.
+
+### 83.3 Measured
+
+- **Real time, the 108 windows** (82.4's method, `g83/tools/winan.py`, `runs/f-rt` against `g82/runs/gb-rt`; 16,104 loops compared):
+  mean random windows 3.547 -> 3.549 (+0.07%), worst windows 5.686 -> 5.688 (+0.03%); the installed build's worst 1% (161 loops)
+  13.242 -> 12.919 (-2.44%), each build's own worst 1% 13.242 -> 13.224 (-0.14%); worst 0.1% (16 loops) 17.125 -> 16.938 (-1.09%),
+  own 17.125 -> 17.062 (-0.36%).  The means are within the noise: the round's 16 cycles and the pick's ~12 are under 0.05% of a loop.
+- **Timing-neutral, the whole regression recording**: `free_cycles` 3,178,630,717 -> 3,178,360,701 (-0.01%).
+- **Page crossings** (`place/tools/cross.py`, each build's own worst profile): the support search's loop (`consider_next_support` ..
+  its last back branch, &A41D-&A48F) stays in one page; its taken crossings 3.6 cycles a loop (`sup_j0`, after the loop; section 82
+  7.2 at `csr_a6`); all taken crossing branches 77.3 a loop (section 82 107.9); indexed reads of bank data paying a crossing 284.1
+  (262.4: `L2A8C`'s object-stack reads as before, one `L2A8C+16` base now at &80FB).
+
+### 83.4 The gate (`tree-f`; logs in `g83/`)
+
+- `bfinal.sh` on `tree-f` (`bfinal/`): the whole recording timing-neutral **identical to section 78's reference at all 115,570 loops**
+  (trace and `game_time`); the 112 underground positions **identical, all 34,382 loops** (against `g82/runs/gb-tn`).
+- `min/grind/gate.sh` over the whole recording (`ggate-whole/`): oracle binaries unchanged, its trace right; step 4 (`VWM=1`)
+  identical throughout, 115,570 loops, 2,010 pictures 0 wrong; step 4b 2,016 pictures 0 wrong; `pfid` PASS: **GATE PASS**.
+  `KB=1` 3,000 (`ggate-kb/`): `kbtest` 80 tests 0 wrong, **GATE PASS** 3.25 fields a loop.
+- **Save and restore** at 3,000, 20,000, 60,000, 100,000 to the end: **PROOF PASS** at all four.
+- **Edge test** seeds 301-360: 0 border-lit, 0 display-mismatched, G and g 0 in all 60.
+- `p2b.sh f`: forced water, flash, earthquake (A, B, C) 0 wrong; uiflow PASS on both machines; firstloop EQUAL; the title's wait 400;
+  worldtb exit 0; `gate.sh` 3,000 GATE PASS 3.25.
+- **The bed** (`g83bed`, 12 runs, J=3, HOTBYTES 3,060 refit): no late frames, background errors or lit borders; against `g82bed`
+  throughput within 0.6% everywhere, wrong frames within 1.3% but load8 -4.3% (fewer); against `v5bed` the same N1/BG/lit 0.
+
+### 83.5 Installed
+
+Installed 2026-12-15 by `build/min/stage/g83/install.sh` (`INSTALL.lock`; section 82's images checked against `g82/installed.md5`;
+sources checked against `g83/src-base`; before-copies in `g83/install-before/`; rebuilt afresh to the same images byte for byte).
+Sources: `min/exile.6502`, `min/part.6502`, `min/redraw.6502`, `min/cold.txt`, `min/banked.txt`; `min/grind/repick3.py`,
+`min/grind/remap.py` fixed (83.2), `min/grind/align.py`, `min/grind/psum.py` new; round 2's tools (`min/grind/apply.py`, `bapply.py`,
+`bfinal.py`, `bfinal.sh`, `BRIEF-bytes.md`, `README.md`).  Images: `GAME.rom` `c0329564a3c4624fe835c20a20820ad1`, `LOWIMG`
+`dd4215737b49e398e350f81e7cbb6dda`, `LOADER.bin` `793a891cd7aa92b9ca72a0dfda1e97f9`, `AUXUI.bin` `3b0f8922a80c2669a62e47f204f73a87`,
+`exile-min.ssd` `e8392245056de01e67428524d2b3bb57`; the sprite and playfield banks, AUX, `SUPER.bin`, `SPLOW*.bin` as section 82's.
+`min/grind/gate.sh` on the installed port (`g83/ggate-inst.out`): **GATE PASS** 3.25 fields a loop.  **Room: game bank 21 bytes free,
+cold area 229.**  `docs/engine-api.md` (`g83/docpatch83.py`).  autoplay's pin3 unchanged.
+
+### 83.6 Next
+
+- The bytes freed went to one handler group; the gain is below the windows' noise.  All handlers in the bank still needs about 1,500
+  bank bytes (82.3): `vw_make` to AUX (470) is the one lever of that size.
+- A grind round that keeps a block's label when it moves its entry under `ELSE` would spare the pick 83.2's trap; `repick3.py` now copes.

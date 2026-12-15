@@ -69,7 +69,7 @@ ASSERT scroll_square_offset_x = scroll_square_offset_x_low + 2 AND scroll_square
     BNE go
     RTS
 .go
-    LDX #2
+    INX
 .ax
     LDA screen_offset_x_low,X   \ now
     CMP #1

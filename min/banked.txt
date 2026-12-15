@@ -1,9 +1,14 @@
 bullet_with_particle_trail
 create_bullet_particle_trail
+explosion_loop_x
+explosion_loop_y
+explosion_remove_object
 get_angle_between_objects
 get_object_velocities
+handle_explosion
 handle_icer_bullet
 handle_imp
+handle_nest_dweller
 handle_pistol_bullet
 is_it_supporting_anything_collidable
 move_bullet
@@ -14,11 +19,5 @@ not_in_flowerpot
 scream
 scream_if_damaged
 store_object_tx_ty_to_seventeenth_stack_slot
-suck_loop_next
-suck_loop_over_objects
-suck_no_damage
-suck_object_ok
-suck_or_blow_all_objects
-suck_or_blow_all_objects_limited_angle
 switch_effects
 unfed_imp
