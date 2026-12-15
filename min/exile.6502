@@ -423,12 +423,9 @@ IF MIN
     LDA KB_BUF+9                ; key 32 (V)
     AND #8
     BEQ pk_x32
-    LDA KB_PREV+9
-    AND #8
-    CMP #1                      ; C: held
 .pk_d32
     LDX #32
-    JSR pk_down
+    JSR pk_col
 .pk_x32
     LDA pk_t
     ASL A
@@ -442,92 +439,65 @@ IF MIN
     LDA KB_BUF+5                ; key 30 (COMMA)
     AND #8
     BEQ pk_x30
-    LDA KB_PREV+5
-    AND #8
-    CMP #1                      ; C: held
 .pk_d30
     LDX #30
-    JSR pk_down
+    JSR pk_col
 .pk_x30
     LDA KB_BUF+6                ; key 29 (M)
     AND #8
     BEQ pk_x29
-    LDA KB_PREV+6
-    AND #8
-    CMP #1                      ; C: held
 .pk_d29
     LDX #29
-    JSR pk_down
+    JSR pk_col
 .pk_x29
     LDA KB_BUF+4                ; key 28 (FULLSTOP)
     AND #8
     BEQ pk_x28
-    LDA KB_PREV+4
-    AND #8
-    CMP #1                      ; C: held
 .pk_d28
     LDX #28
-    JSR pk_down
+    JSR pk_col
 .pk_x28
     LDA KB_BUF+9                ; key 27 (R)
     AND #2
     BEQ pk_x27
-    LDA KB_PREV+9
-    LSR A
-    LSR A                       ; C: held (bit 1)
 .pk_d27
     LDX #27
-    JSR pk_down
+    JSR pk_col
 .pk_x27
     LDA KB_BUF+8                ; key 26 (T)
     AND #2
     BEQ pk_x26
-    LDA KB_PREV+8
-    LSR A
-    LSR A                       ; C: held (bit 1)
 .pk_d26
     LDX #26
-    JSR pk_down
+    JSR pk_col
 .pk_x26
     LDA KB_BUF+6                ; key 25 (U)
     AND #2
     BEQ pk_x25
-    LDA KB_PREV+6
-    LSR A
-    LSR A                       ; C: held (bit 1)
 .pk_d25
     LDX #25
-    JSR pk_down
+    JSR pk_col
 .pk_x25
     LDA KB_BUF+7                ; key 24 (Y)
     AND #2
     BEQ pk_x24
-    LDA KB_PREV+7
-    LSR A
-    LSR A                       ; C: held (bit 1)
 .pk_d24
     LDX #24
-    JSR pk_down
+    JSR pk_col
 .pk_x24
     LDA KB_BUF+13                ; key 23 (FUNC)
     AND #2
     BEQ pk_x23
-    LDA KB_PREV+13
-    LSR A
-    LSR A                       ; C: held (bit 1)
 .pk_d23
     LDX #23
-    JSR pk_down
+    JSR pk_col
 .pk_x23
     LDA KB_BUF+13                ; key 22 (CONTROL)
     AND #4
     BEQ pk_x22
-    LDA KB_PREV+13
-    AND #4
-    CMP #1                      ; C: held
 .pk_d22
     LDX #22
-    JSR pk_down
+    JSR pk_col
 .pk_x22
     LDA pk_t
     ASL A
@@ -548,60 +518,44 @@ IF MIN
     LDA KB_BUF+5                ; key 19 (K)
     AND #4
     BEQ pk_x19
-    LDA KB_PREV+5
-    AND #4
-    CMP #1                      ; C: held
 .pk_d19
     LDX #19
-    JSR pk_down
+    JSR pk_col
 .pk_x19
     LDA KB_BUF+1                ; key 18 (DOWN)
     AND #2
     BEQ pk_x18
-    LDA KB_PREV+1
-    AND #2
-    CMP #1                      ; C: held
 .pk_d18
     LDX #18
-    JSR pk_down
+    JSR pk_col
 .pk_x18
     LDA KB_BUF+2                ; key 17 (UP)
     AND #2
     BEQ pk_x17
-    LDA KB_PREV+2
-    LSR A
-    LSR A                       ; C: held
 .pk_d17
     LDX #17
-    JSR pk_down
+    JSR pk_col
 .pk_x17
-    LDA KB_BUF+0                ; key 16 (RIGHT)
-    AND #1
-    BEQ pk_x16
-    LDA KB_PREV+0
-    LSR A                       ; C: held
+    LDA KB_BUF+0               ; key 16 (RIGHT)
+    LSR A
+    BCC pk_x16
 .pk_d16
     LDX #16
-    JSR pk_down
+    JSR pk_col1
 .pk_x16
-    LDA KB_BUF+1                ; key 15 (LEFT)
-    AND #1
-    BEQ pk_x15
-    LDA KB_PREV+1
-    LSR A                       ; C: held
+    LDA KB_BUF+1               ; key 15 (LEFT)
+    LSR A
+    BCC pk_x15
 .pk_d15
     LDX #15
-    JSR pk_down
+    JSR pk_col1
 .pk_x15
     LDA KB_BUF+5                ; key 14 (I)
     AND #2
     BEQ pk_x14
-    LDA KB_PREV+5
-    LSR A
-    LSR A                       ; C: held
 .pk_d14
     LDX #14
-    JSR pk_down
+    JSR pk_col
 .pk_x14
     LDA kb_fire                 ; key 13 (SPACE): its own history, bit 7 down, bit 6 down at the loop before
     BPL pk_x13
@@ -613,122 +567,93 @@ IF MIN
     LDA KB_BUF+8                ; key 12 (G)
     AND #4
     BEQ pk_x12
-    LDA KB_PREV+8
-    LSR A
-    LSR A
-    LSR A                       ; C: held
 .pk_d12
     LDX #12
-    JSR pk_down
+    JSR pk_col
 .pk_x12
-    LDA KB_BUF+4                ; key 11 (9)
-    AND #1
-    BEQ pk_x11
-    LDA KB_PREV+4
-    LSR A                       ; C: held (bit 0)
+    LDA KB_BUF+4               ; key 11 (9)
+    LSR A
+    BCC pk_x11
 .pk_d11
     LDX #11
-    JSR pk_down
+    JSR pk_col1
 .pk_x11
-    LDA KB_BUF+4                ; key 10 (9)
-    AND #1
-    BEQ pk_x10
-    LDA KB_PREV+4
-    LSR A                       ; C: held (bit 0)
+    LDA KB_BUF+4               ; key 10 (9)
+    LSR A
+    BCC pk_x10
 .pk_d10
     LDX #10
-    JSR pk_down
+    JSR pk_col1
 .pk_x10
-    LDA KB_BUF+5                ; key 9 (8)
-    AND #1
-    BEQ pk_x9
-    LDA KB_PREV+5
-    LSR A                       ; C: held (bit 0)
+    LDA KB_BUF+5               ; key 9 (8)
+    LSR A
+    BCC pk_x9
 .pk_d9
     LDX #9
-    JSR pk_down
+    JSR pk_col1
 .pk_x9
-    LDA KB_BUF+6                ; key 8 (7)
-    AND #1
-    BEQ pk_x8
-    LDA KB_PREV+6
-    LSR A                       ; C: held (bit 0)
+    LDA KB_BUF+6               ; key 8 (7)
+    LSR A
+    BCC pk_x8
 .pk_d8
     LDX #8
-    JSR pk_down
+    JSR pk_col1
 .pk_x8
-    LDA KB_BUF+7                ; key 7 (6)
-    AND #1
-    BEQ pk_x7
-    LDA KB_PREV+7
-    LSR A                       ; C: held (bit 0)
+    LDA KB_BUF+7               ; key 7 (6)
+    LSR A
+    BCC pk_x7
 .pk_d7
     LDX #7
-    JSR pk_down
+    JSR pk_col1
 .pk_x7
-    LDA KB_BUF+8                ; key 6 (5)
-    AND #1
-    BEQ pk_x6
-    LDA KB_PREV+8
-    LSR A                       ; C: held (bit 0)
+    LDA KB_BUF+8               ; key 6 (5)
+    LSR A
+    BCC pk_x6
 .pk_d6
     LDX #6
-    JSR pk_down
+    JSR pk_col1
 .pk_x6
-    LDA KB_BUF+9                ; key 5 (4)
-    AND #1
-    BEQ pk_x5
-    LDA KB_PREV+9
-    LSR A                       ; C: held (bit 0)
+    LDA KB_BUF+9               ; key 5 (4)
+    LSR A
+    BCC pk_x5
 .pk_d5
     LDX #5
-    JSR pk_down
+    JSR pk_col1
 .pk_x5
-    LDA KB_BUF+10                ; key 4 (3)
-    AND #1
-    BEQ pk_x4
-    LDA KB_PREV+10
-    LSR A                       ; C: held (bit 0)
+    LDA KB_BUF+10              ; key 4 (3)
+    LSR A
+    BCC pk_x4
 .pk_d4
     LDX #4
-    JSR pk_down
+    JSR pk_col1
 .pk_x4
-    LDA KB_BUF+11                ; key 3 (2)
-    AND #1
-    BEQ pk_x3
-    LDA KB_PREV+11
-    LSR A                       ; C: held (bit 0)
+    LDA KB_BUF+11              ; key 3 (2)
+    LSR A
+    BCC pk_x3
 .pk_d3
     LDX #3
-    JSR pk_down
+    JSR pk_col1
 .pk_x3
-    LDA KB_BUF+12                ; key 2 (1)
-    AND #1
-    BEQ pk_x2
-    LDA KB_PREV+12
-    LSR A                       ; C: held (bit 0)
+    LDA KB_BUF+12              ; key 2 (1)
+    LSR A
+    BCC pk_x2
 .pk_d2
     LDX #2
-    JSR pk_down
+    JSR pk_col1
 .pk_x2
-    LDA KB_BUF+3                ; key 1 (0)
-    AND #1
-    BEQ pk_x1
-    LDA KB_PREV+3
-    LSR A                       ; C: held (bit 0)
+    LDA KB_BUF+3               ; key 1 (0)
+    LSR A
+    BCC pk_x1
 .pk_d1
     LDX #1
-    JSR pk_down
+    JSR pk_col1
 .pk_x1
     LDA KB_BUF+0                ; key 0 (COPY)
     AND #2
     BEQ pk_x0
-    LDA KB_PREV+0
-    LSR A
-    LSR A                       ; C: held (bit 1)
 .pk_d0
     LDX #0
-    JSR pk_down
+    JSR pk_col
 .pk_x0
 .pk_exit
     LDA KB_BUF+0                ; the fire key's history: this read's bit in at the top
@@ -1016,10 +941,22 @@ IF MIN
 .kb_fire    EQUB 0              ; the fire key's history (process_keys)
 .pk_t       EQUB 0              ; (process_keys: the packed keys still to test, KB_PK shifted, across a key's function)
 .pk_hm      EQUB $01,$02,0,0,0,0,0,0,0,0,0,$04,0,$08,$10,$20,$40,$80   ; (pk_dn8: key 20 ... 37's bit in KB_PKH)
+.pk_col1                        ; (g84) a column key down, on bit 0: its bit
+    LDA #1
+.pk_col                         ; (g84) a column key down (X; A = its bit, as the test left it): C = held, by the same bit of KB_PREV
+    STA pkc_m+1                 ; SMC: the bit
+    LDA pk_kc,X                 ; its column: KB_PREV + the column, low byte (the cold area's table)
+    STA pkc_r+1                 ; SMC
+.pkc_r
+    LDA KB_PREV                 ; SMC: KB_PREV + the key's column
+.pkc_m
+    AND #0                      ; SMC: the key's bit
+    JMP pk_cmp                  ; (CMP #1, C: held; into pk_down)
 .pk_dn8                         ; a key of the eight down (X): A, the packed keys after it, kept; C = held, by its bit of KB_PKH;
     STA pk_t                    ; into pk_down (its function returns to process_keys, which takes A back from pk_t)
     LDA KB_PKH
     AND pk_hm-20,X
+.pk_cmp
     CMP #1
 ENDIF
 .pk_down
@@ -1072,12 +1009,6 @@ IF MIN                          ; (MIN: function_table_h keeps seven bits of a f
     JMP fire_weapon
 .p_kf_lower_gun_aim
     JMP lower_gun_aim
-.p_kf_move_down
-    JMP move_down
-.p_kf_move_left
-    JMP move_left
-.p_kf_move_right
-    JMP move_right
 .p_kf_move_up
     JMP move_up
 .p_kf_or_extra_with_0f
@@ -1114,6 +1045,10 @@ IF MIN                          ; (MIN: function_table_h keeps seven bits of a f
     JMP use_booster
 .p_kf_volume_control
     JMP volume_control
+ENDIF
+.pk_kc                          ; (g84: pk_col) each column key's column, KB_PREV + c, low byte (keys 0-32; 13, 20, 21, 31 are not column keys)
+IF MIN
+    EQUB LO(KB_PREV+0), LO(KB_PREV+3), LO(KB_PREV+12), LO(KB_PREV+11), LO(KB_PREV+10), LO(KB_PREV+9), LO(KB_PREV+8), LO(KB_PREV+7), LO(KB_PREV+6), LO(KB_PREV+5), LO(KB_PREV+4), LO(KB_PREV+4), LO(KB_PREV+8), 0, LO(KB_PREV+5), LO(KB_PREV+1), LO(KB_PREV+0), LO(KB_PREV+2), LO(KB_PREV+1), LO(KB_PREV+5), 0, 0, LO(KB_PREV+13), LO(KB_PREV+13), LO(KB_PREV+7), LO(KB_PREV+6), LO(KB_PREV+8), LO(KB_PREV+9), LO(KB_PREV+4), LO(KB_PREV+6), LO(KB_PREV+5), 0, LO(KB_PREV+9)
 ENDIF
 
 ; Area: low
@@ -2492,6 +2427,9 @@ LDA #rcd_type
 SEC
 LDX object_being_fired
 BMI L0BE7         ; if no control has been fired, leave with carry set
+IF MIN
+    JMP o_b10                   ; (g84: outlined, rare: o_b10)
+ELSE
 EOR object_stack_type,X
 BNE L0BE7     ; if not the control we care about, leave with carry set
 LDA #$18
@@ -2503,6 +2441,7 @@ SBC #$80                        ; minus 180 degrees
 JSR make_positive
 ADC distance_OR_wall_sprite_4   ; distance
 CMP #$18                        ; clear if object has been hit
+ENDIF
 .L0BE7
 RTS
 }
@@ -4085,6 +4024,22 @@ ENDIF
     STA zp_various_9b ; radius
     CLC ; return carry clear if onscreen
     RTS
+.o_b10                         ; (g84: outlined from lines 2495-2505 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+EOR object_stack_type,X
+BNE p_ob10_t0     ; if not the control we care about, leave with carry set
+LDA #$18
+JSR is_object_close_enough      ; is the object close enough?
+BCS p_ob10_t0                       ; if not, leave with carry set
+JSR get_angle_between_objects   ; get angle
+SBC firing_angle                ; minus firing_angle
+SBC #$80                        ; minus 180 degrees
+JSR make_positive
+ADC distance_OR_wall_sprite_4   ; distance
+CMP #$18                        ; clear if object has been hit
+.p_ob10_t0                   ; (g84: L0BE7 is an RTS)
+    RTS                         ; (g84: the next instruction is an RTS)
+ENDIF
 .object_is_offscreen
     SEC ; return carry set if offscreen
     RTS
@@ -4271,11 +4226,11 @@ equb LO(p_kf_drop_object)
 equb LO(p_kf_pick_up_object)
 equb LO(p_kf_store_object)
 equb LO(p_kf_volume_control)
-equb LO(p_kf_move_left)
-equb LO(p_kf_move_right)
+equb LO(move_left)               ; (g84: in the bank: no stub)
+equb LO(move_right)               ; (g84: in the bank: no stub)
 equb LO(p_kf_move_up)
 equb LO(p_kf_p_pressed)
-equb LO(p_kf_move_down)
+equb LO(move_down)               ; (g84: in the bank: no stub)
 equb LO(key_just_rts)
 ELSE
 equb LO(pause)
@@ -4353,11 +4308,11 @@ equb ((HI(p_kf_drop_object) AND $7F)<<1) OR 0  ; Port: AND $7F
 equb ((HI(p_kf_pick_up_object) AND $7F)<<1) OR 0  ; Port: AND $7F
 equb ((HI(p_kf_store_object) AND $7F)<<1) OR 1  ; Port: AND $7F
 equb ((HI(p_kf_volume_control) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_move_left) AND $7F)<<1) OR 0  ; Port: AND $7F
-equb ((HI(p_kf_move_right) AND $7F)<<1) OR 0  ; Port: AND $7F
+equb ((HI(move_left) AND $7F)<<1) OR 0  ; Port: AND $7F (g84: the function itself, in the bank)
+equb ((HI(move_right) AND $7F)<<1) OR 0  ; Port: AND $7F (g84: the function itself, in the bank)
 equb ((HI(p_kf_move_up) AND $7F)<<1) OR 0  ; Port: AND $7F
 equb ((HI(p_kf_p_pressed) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_move_down) AND $7F)<<1) OR 0  ; Port: AND $7F
+equb ((HI(move_down) AND $7F)<<1) OR 0  ; Port: AND $7F (g84: the function itself, in the bank)
 equb ((HI(key_just_rts) AND $7F)<<1) OR 0  ; Port: AND $7F
 ELSE
 equb ((HI(pause) AND $7F)<<1) OR 0  ; Port: AND $7F
@@ -5103,6 +5058,9 @@ ENDIF
     STA scroll_y_direction
     RTS
 .L158E
+IF MIN
+    JMP o_b2                   ; (g84: outlined, rare: o_b2)
+ELSE
     JSR narrow_clear_screen     ; Port (NARROW): the redraw below clears only the rows that leave
 IF MIN
     TXA
@@ -5151,6 +5109,7 @@ ENDIF
     STA skip_sprite_calculation_flags
     STA consider_secondary_stack_objects            ; do
     RTS
+ENDIF
 ; Area: cold
 ; Area: kern
 .do_someting_in_one_direction_scrolls
@@ -6911,6 +6870,9 @@ ENDIF
     LDA this_object_flags_old
     AND #$02
     BEQ static_object
+IF MIN
+    JMP o_b11                   ; (g84: outlined, rare: o_b11)
+ELSE
     SEC
     ROR collided_in_last_cycle                      ; set if a collision occurred last cycle
     LDX #$00
@@ -6923,6 +6885,7 @@ ENDIF
     JSR make_positive                               ; if so, alter x velocity accordingly
     JSR move_object_in_one_direction_with_given_velocity
     JSR calculate_object_maxes
+ENDIF
 .static_object
     LDY this_object_type
     LDA ogf_hot,Y                   ; hot-bank copy of object_gravity_flags (no main-RAM read)
@@ -7014,6 +6977,9 @@ ENDIF
     BNE not_player4                                 ; is it the player?
     STX player_teleporting_flag
 .not_player4
+IF MIN
+    JMP o_b8b                   ; (g84: outlined, rare: o_b8b)
+ELSE
     LDX #$02 ; in y direction first (X = 2), then x direction (X = 0)
 .L1C20
     LDA this_object_width,X ; X = 2, &3c = this_object_height ; X = 0, &3a = this_object_width
@@ -7026,6 +6992,8 @@ ENDIF
     DEX
     BPL L1C20
     JSR zero_velocities
+ENDIF
+.p_ob8b_r                    ; (g84: o_b8b returns here)
     JSR play_sound                                  ; teleporting noise
     equb $33,$F3,$63,$F3; sound data
 .no_teleport_square_change
@@ -7074,6 +7042,9 @@ ENDIF
 .wind_cold
     LDY this_object_weight                          ; loaded after the early exit: Y is dead on the L1C87 path
     INY
+IF MIN
+    JMP o_b3                   ; (g84: outlined, rare: o_b3)
+ELSE
     CMP #$32
     BCC L1C6F
     DEY
@@ -7096,6 +7067,7 @@ ENDIF
     JSR make_positive
     STA velocity_x,X ; # X = 2, &b6 velocity_y; X = 0, &b4 velocity_x
     JSR L3F94
+ENDIF
 .L1C87
     LDA this_object_x                                 ; consider wind for (x - &9b) next
     SBC #$9B
@@ -7575,6 +7547,66 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
     JSR consider_objects_on_secondary_stack
     LDX current_object
     JMP next_object
+.o_b3                         ; (g84: outlined from lines 7077-7098 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    CMP #$32
+    BCC p_ob3_L1C6F
+    DEY
+    CMP #$3C
+    BCC p_ob3_L1C6F
+    DEY
+.p_ob3_L1C6F
+    SBC #$08
+    ASL A
+    BPL p_ob3_L1C78
+    DEY
+    DEY
+    LDA #$7F
+.p_ob3_L1C78
+    INY
+    BPL p_ob3_L1C7D
+    LDY #$00
+.p_ob3_L1C7D
+    BIT zp_various_9d
+    JSR make_positive
+    STA velocity_x,X ; # X = 2, &b6 velocity_y; X = 0, &b4 velocity_x
+    JSR L3F94
+    JMP L1C87                   ; (g84: back)
+ENDIF
+.o_b8b                         ; (g84: outlined from lines 7017-7028 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDX #$02 ; in y direction first (X = 2), then x direction (X = 0)
+.p_ob8b_L1C20
+    LDA this_object_width,X ; X = 2, &3c = this_object_height ; X = 0, &3a = this_object_width
+    EOR #$FF
+    LSR A
+    STA this_object_x_low,X ; X = 2, &51 = this_object_y_low ; X = 0, &4f = this_object_x_low
+    LDA this_object_tx,X ; X = 2, &16 = this_object_ty ; X = 0, &14 = this_object_tx
+    STA this_object_x,X ; X = 2, &55 = this_object_y ; X = 0, &53 = this_object_x
+    DEX
+    DEX
+    BPL p_ob8b_L1C20
+    JSR zero_velocities
+    JMP p_ob8b_r                   ; (g84: back)
+ENDIF
+.o_b11                         ; (g84: outlined from lines 6914-6925 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    SEC
+    ROR collided_in_last_cycle                      ; set if a collision occurred last cycle
+    LDX #$00
+    LDA wall_collision_count_right
+    CMP wall_collision_count_left
+    BEQ p_ob11_t0                               ; have there been side collisions?
+    PHP
+    LDA #$10
+    PLP
+    JSR make_positive                               ; if so, alter x velocity accordingly
+    JSR move_object_in_one_direction_with_given_velocity
+    JSR calculate_object_maxes
+    JMP static_object                   ; (g84: back)
+.p_ob11_t0
+    JMP static_object
+ENDIF
 .swap_direction
     LDA #$80
     EOR player_facing
@@ -7722,6 +7754,9 @@ equb $FF                        ; 11111111 15 15
 .L1E95
     DEY ; consider next one
     BNE L1E72
+IF MIN
+    JMP o_b4                   ; (g84: outlined, rare: o_b4)
+ELSE
     SEC
     LDY objects_two_reserve
     BNE p_lb7                ; (Port: BEQ L1EFE: out of a branch's reach)
@@ -7738,6 +7773,7 @@ equb $FF                        ; 11111111 15 15
     TYA
     JSR stop_supporting_objects
     BMI reserve_object_in_this_slot
+ENDIF
 .reserve_object_not_y_0
     LDY #$00
 .L1EB7
@@ -7809,6 +7845,57 @@ ENDIF
     RTS
 ; Area: cold
 ; Area: kern
+.o_b2                         ; (g84: outlined from lines 5106-5153 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    JSR narrow_clear_screen     ; Port (NARROW): the redraw below clears only the rows that leave
+IF MIN
+    TXA
+ELSE
+    LDA #$80
+ENDIF
+    STA target_square_x_low
+    STA target_square_y_low
+IF MIN
+    LDA this_object_y_centre_OR_particle_y
+    SBC #VH DIV 2-1             ; Port: (3; 1 in the standard version)
+ELSE
+    LDA this_object_y_centre_OR_particle_y
+    SEC
+    SBC #VH DIV 2-1             ; Port: (3; 1 in the standard version)
+ENDIF
+    STA target_square_y
+    LDA this_object_x_centre_OR_particle_x
+    SBC #VW DIV 2               ; Port: (4)
+    STA target_square_x
+    LDA #$FE
+    STA scroll_y_direction
+    LDA #$00
+    STA scroll_x_direction
+    JSR refocus_on_player
+    JSR set_screen_start_address
+    LDA target_square_y
+    CLC
+    ADC #VH                     ; Port: (8; 4 in the standard version)
+    STA target_square_y
+    LDX #VH*2                   ; Port: (16; 8)
+.p_ob2_L15B8
+    STX other_object_minus_10_OR_this_object_width_divided_32
+    JSR refocus_on_player
+IF MIN
+    JSR rd_b                    ; (cam: redraw_screen's: min/gfx.6502, min/redraw.6502)
+ELSE
+    JSR redraw_screen
+ENDIF
+    JSR plot_background_strip_from_cache
+    LDX other_object_minus_10_OR_this_object_width_divided_32
+    DEX
+    BNE p_ob2_L15B8
+    STX scroll_y_direction
+    LDA #$F0
+    STA skip_sprite_calculation_flags
+    STA consider_secondary_stack_objects            ; do
+    RTS
+ENDIF
 .accelerate_object                      ; Port: the two axes unrolled (y, X = 2, then x, X = 0): zero-page
                                         ; operands without the index, no loop control
     SEC                                 ; C = (X == 2): the Y axis gets +1 from the carry-in below
@@ -8046,6 +8133,28 @@ ENDIF
 ; Area: cold
 
 ; Area: hot
+.o_b4                         ; (g84: outlined from lines 7725-7740 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    SEC
+    LDY objects_two_reserve
+    BNE p_ob4_p_lb7                ; (Port: BEQ L1EFE: out of a branch's reach)
+    JMP L1EFE ; no free slots leave, unsuccessful
+.p_ob4_p_lb7
+    LDA #$08
+    JSR get_object_gravity_flags_arbitrary_and
+    BEQ p_ob4_L1EAF
+    LDX object_stack_data_pointer,Y
+    LDA background_objects_data,X
+    ADC #$03
+    STA background_objects_data,X
+.p_ob4_L1EAF
+    TYA
+    JSR stop_supporting_objects
+    BMI p_ob4_t0
+    JMP reserve_object_not_y_0                   ; (g84: back)
+.p_ob4_t0
+    JMP reserve_object_in_this_slot
+ENDIF
 .flash_screen_background
     LDY #$0B ; screen flashes for &0b cycles
     STY screen_background_flash_counter
@@ -9314,6 +9423,9 @@ ENDIF
     STA background_objects_data+2 ; background_object_data                      ; reset number of maggots
     BIT loop_counter_every_40
     BPL no_maggots                                  ; once every &40 cycles,
+IF MIN
+    JMP o_b12                   ; (g84: outlined, rare: o_b12)
+ELSE
     LDA #$27 ; &27 = maggot
     JSR reserve_object_low_priority                     ; try to create a maggot
     BCS no_maggots                                      ; leave if we couldn't find a slot
@@ -9324,6 +9436,7 @@ ENDIF
     STA object_stack_x_low,Y
     LDA #$70
     STA object_stack_y_low,Y
+ENDIF
 .no_maggots
     LDA background_objects_data+194 ; background_object_data                    ; for stone door at (&6b, &e1)
     BIT loop_counter_every_20
@@ -9461,6 +9574,9 @@ ENDIF
     BNE no_emerging_objects
     LDA loop_counter_every_10                         ; if so,
     BPL no_emerging_objects                         ; once every &10 cycles,
+IF MIN
+    JMP o_b1                   ; (g84: outlined, rare: o_b1)
+ELSE
     LDA endgame_value
     AND #$80
     EOR #$80 ; objects less likely to emerge in endgame
@@ -9503,6 +9619,7 @@ ENDIF
     STA object_stack_vel_y,Y
     LDA #$80
     STA object_stack_extra,Y
+ENDIF
 .no_emerging_objects
     LDA square_y
     CMP #$4E ; are we above y = &4e ?
@@ -9528,6 +9645,9 @@ ENDIF
     BPL no_triax2                                   ; triax is much more likely to appear
     JSR increment_timers
     BNE no_triax2                                   ; random probability for triax to appear
+IF MIN
+    JMP o_b13                   ; (g84: outlined, rare: o_b13)
+ELSE
     LDA object_stack_y
     SBC #$14 ; triax doesn't appear above y = &94
     ORA endgame_value                               ; unless we're in the end game
@@ -9538,6 +9658,7 @@ ENDIF
     LDA #$26 ; &26 = triax
     JSR reserve_object_low_priority                     ; otherwise, find a slot for him
     BCC setup_triax                             ; and if we find one, set him up
+ENDIF
 .no_triax
 IF MIN
 
@@ -9552,6 +9673,9 @@ ENDIF
     TAX
     LDA clawed_robot_availability,X
     BMI no_clawed_robots                            ; has it been disturbed? if not, leave
+IF MIN
+    JMP o_b6a                   ; (g84: outlined, rare: o_b6a)
+ELSE
     BNE no_clawed_robots                            ; is it already in use? if so, leave
     INC clawed_robot_energy_when_last_used,X       ; damaged robots take a while to come back
     BPL no_clawed_robots
@@ -9562,6 +9686,7 @@ ENDIF
     BCS no_clawed_robots ; leave if there aren't enough free slots
     LDA #$01
     STA clawed_robot_availability,X                ; mark as being in use
+ENDIF
 .setup_triax
     LDA #$FE
     STA object_stack_y,Y                           ; mark as way off screen - will teleport in
@@ -9569,6 +9694,104 @@ ENDIF
     STA object_stack_target,Y                      ; target = player | &c0
 .no_clawed_robots
     RTS
+.o_b1                         ; (g84: outlined from lines 9464-9505 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDA endgame_value
+    AND #$80
+    EOR #$80 ; objects less likely to emerge in endgame
+    ORA timer_2
+    CMP square_y                                      ; objects more likely to emerge deeper down
+    BCS p_ob1_t0
+    BIT explosion_timer                             ; is an explosion in progress?
+    BMI p_ob1_L2688
+    LDA timer_3
+    AND #$70
+    BNE p_ob1_t0                         ; if not, objects less likely to emerge
+.p_ob1_L2688
+    LDY #$01 ; slot 1 ?
+    JSR increment_timers
+    CMP #$08 ; set if >&8
+    ROR A
+    BIT endgame_value               ; or endgame
+    BMI p_ob1_L269B
+    BIT player_east_of_76
+    JSR make_positive
+.p_ob1_L269B
+    ASL A
+    BCC p_ob1_L269F
+    INY
+.p_ob1_L269F
+    STY new_object_data_pointer
+    STY new_object_type_pointer
+    LDA background_objects_data,Y
+    ASL A
+    CMP timer_3
+    BCC p_ob1_t0
+    JSR store_stack_pointer_and_pull_in_tertiary_object
+    BCS p_ob1_t0                         ; leave if we couldn't allocate an object
+    STA object_stack_y_low,Y
+    LDA object_stack_x                              ; for player
+    SBC square_x
+    STA object_stack_vel_x,Y                       ; aim the new object at the player
+    LDA object_stack_y                              ; for player
+    SBC square_y
+    STA object_stack_vel_y,Y
+    LDA #$80
+    STA object_stack_extra,Y
+    JMP no_emerging_objects                   ; (g84: back)
+.p_ob1_t0
+    JMP no_emerging_objects
+ENDIF
+.o_b6a                         ; (g84: outlined from lines 9555-9564 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    BNE p_ob6a_t0                            ; is it already in use? if so, leave
+    INC clawed_robot_energy_when_last_used,X       ; damaged robots take a while to come back
+    BPL p_ob6a_t0
+    TXA
+    CLC
+    ADC #$22 ; &22 - &25 = clawed robots
+    JSR reserve_object_low_priority                     ; find a slot for it
+    BCS p_ob6a_t0 ; leave if there aren't enough free slots
+    LDA #$01
+    STA clawed_robot_availability,X                ; mark as being in use
+    JMP setup_triax                   ; (g84: back)
+.p_ob6a_t0
+    RTS                         ; (g84: no_clawed_robots is an RTS)
+ENDIF
+.o_b12                         ; (g84: outlined from lines 9317-9326 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDA #$27 ; &27 = maggot
+    JSR reserve_object_low_priority                     ; try to create a maggot
+    BCS p_ob12_t0                                      ; leave if we couldn't find a slot
+    LDA #$D9 ; (&61, &d9)
+    STA object_stack_y,Y
+    LDA #$61 ; create maggot at (&61.&61, &d9.&70)
+    STA object_stack_x,Y                           ; ie, by the teleporter in the maggot machine
+    STA object_stack_x_low,Y
+    LDA #$70
+    STA object_stack_y_low,Y
+    JMP no_maggots                   ; (g84: back)
+.p_ob12_t0
+    JMP no_maggots
+ENDIF
+.o_b13                         ; (g84: outlined from lines 9531-9540 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDA object_stack_y
+    SBC #$14 ; triax doesn't appear above y = &94
+    ORA endgame_value                               ; unless we're in the end game
+    BPL p_ob13_t0
+    LDA #$26 ; &26 = triax
+    JSR count_objects_of_type_a_in_stack            ; does triax already exist?
+    BNE p_ob13_t0                                    ; if so, don't create him again
+    LDA #$26 ; &26 = triax
+    JSR reserve_object_low_priority                     ; otherwise, find a slot for him
+    BCC p_ob13_t1                             ; and if we find one, set him up
+    JMP no_triax2                   ; (g84: back)
+.p_ob13_t0
+    JMP no_triax
+.p_ob13_t1
+    JMP setup_triax
+ENDIF
 ;;  A = diameter; returns &95, &97
 .get_random_square_near_player
     STA zp_various_9d ; diameter
@@ -11982,6 +12205,9 @@ ENDIF
     JSR make_positive
     CMP #$50 ; use this_object_vel_x + velocity_x
     BCC L333C ; unless > &50
+IF MIN
+    JMP o_c37                   ; (g84: outlined, rare: o_c37)
+ELSE
     LDA this_object_vel_x
     JSR make_positive
     ADC #$20
@@ -11989,6 +12215,7 @@ ENDIF
     CMP #$50 ; else, use this_object_vel_x + &20
     BCS L333C ; unless > &50
     LDA #$50 ; in which case, use &50
+ENDIF
 .L333C
     PLP
     JSR make_positive
@@ -12065,12 +12292,16 @@ ENDIF
     LDY #$00
 ;;  Y = y velocity
 .add_weapon_discharge_y_velocity
+IF MIN
+    JMP o_c30c                   ; (g84: outlined, rare: o_c30c)
+ELSE
     BIT this_object_angle                             ; alter x velocity to match orientation
     JSR make_positive
     STA velocity_x
     STY velocity_y
     JSR setup_bullet_velocities_with_velocities     ; make the velocities relative to the firer
     TXA
+ENDIF
 ;;  A = type of object to create
 ;;  returns X = object number
 .create_child_object
@@ -12232,6 +12463,16 @@ ENDIF
     STX sucking_angle_modifier                        ; reset sucking_angle_modifier
     RTS
 ; Area: hot
+.o_c30c                         ; (g84: outlined from lines 12068-12073 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    BIT this_object_angle                             ; alter x velocity to match orientation
+    JSR make_positive
+    STA velocity_x
+    STY velocity_y
+    JSR setup_bullet_velocities_with_velocities     ; make the velocities relative to the firer
+    TXA
+    JMP create_child_object                   ; (g84: back)
+ENDIF
 .store_object
     LDA #$04
     equb $2C; BIT &xxxx
@@ -12604,6 +12845,19 @@ ENDIF
 
 ; Area: cold
 ; Area: kern
+.o_c37                         ; (g84: outlined from lines 11985-11991 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDA this_object_vel_x
+    JSR make_positive
+    ADC #$20
+    JSR prevent_overflow
+    CMP #$50 ; else, use this_object_vel_x + &20
+    BCS p_oc37_t0 ; unless > &50
+    LDA #$50 ; in which case, use &50
+    JMP L333C                   ; (g84: back)
+.p_oc37_t0
+    JMP L333C
+ENDIF
 .redraw_screen
 .p_redraw_go
 IF MIN
@@ -12967,6 +13221,11 @@ ENDIF
     LDA wall_collision_post_angle
     BIT wall_collision_top_or_bottom                  ; has it collided with a wall?
     BMI L3829
+IF MIN
+    JMP o_b7                   ; (g84: outlined, rare: o_b7)
+.L3829                         ; (g84: an entry from outside: into the moved copy)
+    JMP p_ob7_L3829
+ELSE
     LDA something_player_collision_value
     BIT this_object_supporting
     BMI L3840
@@ -12986,6 +13245,7 @@ ENDIF
     ADC something_player_collision_value
     LDY #$20
     JSR keep_within_range
+ENDIF
 .L3840
     BIT loop_counter_every_04
     BPL L384F
@@ -13169,6 +13429,31 @@ ENDIF
     ADC #$04
 .L394B
     JMP convert_object_keeping_palette
+.o_b7                         ; (g84: outlined from lines 12970-12988 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDA something_player_collision_value
+    BIT this_object_supporting
+    BMI p_ob7_t0
+    LDA #$40
+.p_ob7_L3829
+    ASL A
+    SEC
+    SBC zp_various_9c
+    ROR A
+    PHP
+    LDA wall_collision_frict_y_vel
+    LSR A
+    LSR A
+    ORA #$01
+    PLP
+    JSR make_positive
+    ADC something_player_collision_value
+    LDY #$20
+    JSR keep_within_range
+    JMP L3840                   ; (g84: back)
+.p_ob7_t0
+    JMP L3840
+ENDIF
 .null_function
     RTS
 ;;  (unused)
@@ -13320,6 +13605,11 @@ ENDIF
     JSR compare_extra_with_1_and_f
     BCS L3A53
 .L3A59
+IF MIN
+    JMP o_b20                   ; (g84: outlined, rare: o_b20)
+.L3A5B                         ; (g84: an entry from outside: into the moved copy)
+    JMP p_ob20_L3A5B
+ELSE
     LDA npc_speed                                     ; velocity magnitude
 .L3A5B
     TAY ; maximum speed
@@ -13330,6 +13620,7 @@ ENDIF
     SBC #$0A
     STA acceleration_y
     CLC
+ENDIF
 .L3A6A
     LDA this_object_extra
     ORA #$0F
@@ -13472,6 +13763,20 @@ ENDIF
     AND #$0F
     BEQ snp_go                  ; (the common case returns here: L3B85 is only an RTS, and out of a BNE's reach)
     RTS
+.o_b20                         ; (g84: outlined from lines 13323-13332 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDA npc_speed                                     ; velocity magnitude
+.p_ob20_L3A5B
+    TAY ; maximum speed
+    STX plotter_x
+    JSR move_towards_target
+    LDX plotter_x
+    LDA acceleration_y
+    SBC #$0A
+    STA acceleration_y
+    CLC
+    JMP L3A6A                   ; (g84: back)
+ENDIF
 .snp_go
     LDY unknown_lookup_3969,X
     STY zp_various_9c
@@ -13517,6 +13822,9 @@ ENDIF
     JSR L3225 ; dampen_this_object_vel_y
     JMP L3225 ; dampen_this_object_vel_y
 .L3B5B
+IF MIN
+    JMP o_b9                   ; (g84: outlined, rare: o_b9)
+ELSE
     BIT something_y_acc
     JSR make_positive
     LDX #$02
@@ -13528,6 +13836,7 @@ ENDIF
     JSR L322D ; dampen_this_object_vel_x
     JSR L322D ; dampen_this_object_vel_x
     JMP L322D ; dampen_this_object_vel_x
+ENDIF
 .L3B77
     LDA this_object_ty
     CLC
@@ -13539,6 +13848,20 @@ ENDIF
     STA something_x_acc
 .L3B85
     RTS
+.o_b9                         ; (g84: outlined from lines 13520-13530 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    BIT something_y_acc
+    JSR make_positive
+    LDX #$02
+    JSR speed_up
+    LDA #$08
+    BIT wall_collision_angle
+    JSR make_negative
+    STA acceleration_x
+    JSR L322D ; dampen_this_object_vel_x
+    JSR L322D ; dampen_this_object_vel_x
+    JMP L322D ; dampen_this_object_vel_x
+ENDIF
 .compare_extra_with_1_and_f
     JSR compare_extra_with_a_and_f
     CMP #$01
@@ -13636,14 +13959,29 @@ ENDIF
     LDY this_object_supporting
     CMP object_stack_type,Y                        ; consider the object we're supporting
     BNE L3BF7 ; is it what we want? if not, leave
+IF MIN
+    JMP o_b22                   ; (g84: outlined, rare: o_b22)
+ELSE
     JSR can_we_pick_up_object
     BMI L3BF7 ; if we're not supporting anything, leave
     LDY this_object_supporting
     JSR mark_stack_object_for_removal
     JSR play_low_beep
     LDA #$00 ; return nothing if collected
+ENDIF
 .L3BF7
     RTS
+.o_b22                         ; (g84: outlined from lines 13639-13644 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    JSR can_we_pick_up_object
+    BMI p_ob22_t0 ; if we're not supporting anything, leave
+    LDY this_object_supporting
+    JSR mark_stack_object_for_removal
+    JSR play_low_beep
+    LDA #$00 ; return nothing if collected
+.p_ob22_t0                   ; (g84: L3BF7 is an RTS)
+    RTS                         ; (g84: the next instruction is an RTS)
+ENDIF
 ;;  A, Y => find
 .find_target_occasionally
     LDX current_object_rotator_low
@@ -13770,12 +14108,16 @@ ENDIF
     TAX ; X = object being considered
     BIT zp_various_9b ; weight_bit
     BPL L3CB2 ; find_object_unset_weight_bit
+IF MIN
+    JMP o_b23                   ; (g84: outlined, rare: o_b23)
+ELSE
     LDA #$00
     JSR is_object_close_enough                      ; get distance to object
     LDA distance_OR_wall_sprite_4 ; distance
     CMP nearest_distance                            ; is it nearer than earlier finds?
     BCC find_object_store_distance                  ; if nearer, store it
     BCS find_object_next_object                     ; if further away, ignore it
+ENDIF
 .L3CB2
     JSR increment_timers
     AND #$4F
@@ -13799,6 +14141,20 @@ ENDIF
     LSR zp_various_a0 ; result                                        ; carry set to be result & &02
     LDX nearest_object
     RTS
+.o_b23                         ; (g84: outlined from lines 13773-13778 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDA #$00
+    JSR is_object_close_enough                      ; get distance to object
+    LDA distance_OR_wall_sprite_4 ; distance
+    CMP nearest_distance                            ; is it nearer than earlier finds?
+    BCC p_ob23_t0                  ; if nearer, store it
+    BCS p_ob23_t1                     ; if further away, ignore it
+    JMP L3CB2                   ; (g84: back)
+.p_ob23_t0
+    JMP find_object_store_distance
+.p_ob23_t1
+    JMP find_object_next_object
+ENDIF
 .compare_this_object_x_y_tx_ty
     LDA this_object_ty
     CMP this_object_y
@@ -14431,6 +14787,9 @@ ENDIF
     CPY #$04
     PLA
     BCS L403F ; if four or more, then leave
+IF MIN
+    JMP o_b17                   ; (g84: outlined, rare: o_b17)
+ELSE
     JSR reserve_object_high_priority
     BCS L403F
     JSR set_object_x_y_tx_ty_to_square_x_y
@@ -14438,6 +14797,7 @@ ENDIF
     STA object_stack_y_low,Y                      ; in a random part of the square
     LDA timer_2
     STA object_stack_x_low,Y
+ENDIF
 .L403F
     LDA #$FF
 .L4041
@@ -14502,9 +14862,25 @@ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
     SEC
     RTS                         ; Port: was .L4095, shared with handle_explosion_type_00
 ; Area: hot
+.o_b17                         ; (g84: outlined from lines 14434-14440 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    JSR reserve_object_high_priority
+    BCS p_ob17_t0
+    JSR set_object_x_y_tx_ty_to_square_x_y
+    LDA timer_1
+    STA object_stack_y_low,Y                      ; in a random part of the square
+    LDA timer_2
+    STA object_stack_x_low,Y
+    JMP L403F                   ; (g84: back)
+.p_ob17_t0
+    JMP L403F
+ENDIF
 .handle_explosion_type_00
     LDX current_object                                ; is it the player?
     BNE L4095 ; if not, it's an indestructible object - leave
+IF MIN
+    JMP o_c32                   ; (g84: outlined, rare: o_c32)
+ELSE
     INC this_object_energy
     JSR increment_timers                            ; a 50% chance to either:
     BPL L40AC
@@ -14512,6 +14888,7 @@ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
     LDX #$04
     JSR increment_game_time_X                       ; increment player deaths
     JMP teleport_player
+ENDIF
 .L4095                          ; Port: moved from restore_stack_pointer
     RTS                         ; Port
 ;;  drop_object_from_pocket                                                       ; or:
@@ -14524,6 +14901,18 @@ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
     JSR actually_retrieve_object                    ; retrieve an object from pocket
 .L40B8
     JMP drop_object                                 ; drop whatever we're holding
+.o_c32                         ; (g84: outlined from lines 14508-14514 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    INC this_object_energy
+    JSR increment_timers                            ; a 50% chance to either:
+    BPL p_oc32_t0
+    JSR drop_object                                 ; drop held object and teleport
+    LDX #$04
+    JSR increment_game_time_X                       ; increment player deaths
+    JMP teleport_player
+.p_oc32_t0
+    JMP L40AC
+ENDIF
 .handle_explosion_type_80
     JMP turn_to_fireball_energy_7                   ; an inorganic object that burns
 ; Area: lowhot
@@ -14697,6 +15086,9 @@ ENDIF
 ;;  Y = this_object_supporting ; CPY #&00
 ; Area: lowhot
 .handle_maggot_machine
+IF MIN
+    JMP o_c12a                   ; (g84: outlined, rare: o_c12a)
+ELSE
     LDA loop_counter
     AND #$3F
     TAX
@@ -14714,6 +15106,7 @@ ENDIF
 .L41BD
     CPX #$08
     JMP flash_palette
+ENDIF
 ; Area: hot
 ;;  called with:
 ;;  X = this_object_data
@@ -14734,6 +15127,13 @@ ENDIF
 .handle_coronium_boulder
     TYA
     BMI no_explosion ; is it touching anything?
+IF MIN
+    JMP o_c24                   ; (g84: outlined, rare: o_c24)
+.L41E5                         ; (g84: an entry from outside: into the moved copy)
+    JMP p_oc24_L41E5
+.L41E8                         ; (g84: an entry from outside: into the moved copy)
+    JMP p_oc24_L41E8
+ELSE
     BEQ coronium_on_player                              ; is it the player?
     LDA object_stack_type,Y
     CMP #$55 ; is it a coronium boulder?
@@ -14750,8 +15150,31 @@ ENDIF
     JSR flash_screen_background
 .L41E8
     JMP explode_object
+ENDIF
 ; Area: hot
 ; Area: lowhot
+.o_c12a                         ; (g84: outlined from lines 14700-14716 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDA loop_counter
+    AND #$3F
+    TAX
+    BNE p_oc12a_L41BD
+    LDA this_object_y
+    CMP water_level                                     ; is the maggot machine above the water level?
+    BCC p_oc12a_L41B7
+    LDA #$80
+    STA earthquake_triggered                    ; trigger earthquake!
+    STA endgame_value                               ; start endgame
+    BMI p_oc12a_t0 ; and explode!
+.p_oc12a_L41B7
+    JSR play_squeal
+    JSR invert_angle
+.p_oc12a_L41BD
+    CPX #$08
+    JMP flash_palette
+.p_oc12a_t0
+    JMP L41E5
+ENDIF
 .no_explosion
     LDA timer_2
     AND #$C0 ; a one in four chance
@@ -14790,6 +15213,29 @@ ENDIF
 ;;  A = this_object_data
 ;;  Y = this_object_supporting ; CPY #&00
 ; Area: lowhot
+.o_c24                         ; (g84: outlined from lines 14737-14752 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    BEQ p_oc24_t0                              ; is it the player?
+    LDA object_stack_type,Y
+    CMP #$55 ; is it a coronium boulder?
+    BEQ p_oc24_L41DA
+    CMP #$58 ; is it a coronium crystal?
+    BNE p_oc24_t1                                ; if either, it's explosion time
+.p_oc24_L41DA
+    JSR mark_stack_object_for_removal
+    JSR get_object_gravity_flags ; get_object_weight
+    ADC this_object_weight                            ; coronium explosion damage
+    ASL A ; boulder weight = 5, crystal weight = 2
+    ADC #$03 ; (combined weights * 2) + 3
+.p_oc24_L41E5
+    JSR flash_screen_background
+.p_oc24_L41E8
+    JMP explode_object
+.p_oc24_t0
+    JMP coronium_on_player
+.p_oc24_t1
+    JMP no_explosion
+ENDIF
 .handle_mysterious_weapon
     JSR gain_one_energy_point_if_not_immortal
     JSR has_object_been_fired                       ; has it been fired?
@@ -14958,16 +15404,23 @@ ENDIF
 ;;  A = this_object_data
 ;;  Y = this_object_supporting ; CPY #&00
 .handle_cannonball
+IF MIN
+    JMP o_c20a                   ; (g84: outlined, rare: o_c20a)
+ELSE
     DEC acceleration_y                                ; cannonball defies gravity
     JSR is_it_supporting_anything_collidable
     BMI handle_death_ball_blue ; has the cannonball hit anything?
     LDA #$AA
     JSR take_damage                                     ; cannonball damage = &aa - lots!
+ENDIF
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
 ;;  Y = this_object_supporting ; CPY #&00
 .handle_death_ball_blue
+IF MIN
+    JMP o_c20b                   ; (g84: outlined, rare: o_c20b)
+ELSE
     JSR is_it_supporting_anything_collidable        ; has it hit anything?
     LDA #$10
     CPY #$00
@@ -14978,6 +15431,18 @@ ENDIF
     BEQ L4313 ; if so, explode it
     JSR calculate_angle_from_this_object_velocities ; calculate angle for particle trail
     JMP create_bullet_particle_trail                ; leave a particle trail in its wake
+ENDIF
+.o_c20a                         ; (g84: outlined from lines 14961-14965 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    DEC acceleration_y                                ; cannonball defies gravity
+    JSR is_it_supporting_anything_collidable
+    BMI p_oc20a_t0 ; has the cannonball hit anything?
+    LDA #$AA
+    JSR take_damage                                     ; cannonball damage = &aa - lots!
+    JMP handle_death_ball_blue                   ; (g84: back)
+.p_oc20a_t0
+    JMP handle_death_ball_blue
+ENDIF
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
@@ -14986,6 +15451,21 @@ ENDIF
     LDA #$06 ; explosion damage = &06
     LDX #$1E ; red bullet damage = &1e
     JMP L461B ; behave like a finite tracer bullet
+.o_c20b                         ; (g84: outlined from lines 14971-14980 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    JSR is_it_supporting_anything_collidable        ; has it hit anything?
+    LDA #$10
+    CPY #$00
+    BPL p_oc20b_t0 ; if so, explode it, damage = &10
+    BIT wall_collision_top_or_bottom                  ; has it collided with a wall?
+    BMI p_oc20b_t0 ; if so, explode it
+    JSR reduce_object_energy_by_one                 ; has it run out of time?
+    BEQ p_oc20b_t0 ; if so, explode it
+    JSR calculate_angle_from_this_object_velocities ; calculate angle for particle trail
+    JMP create_bullet_particle_trail                ; leave a particle trail in its wake
+.p_oc20b_t0
+    JMP L4313
+ENDIF
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
@@ -15073,6 +15553,11 @@ ENDIF
 .L43C1
     LDA this_object_timer                             ; has the flask been disturbed?
     BEQ L43AD ; if not, leave
+IF MIN
+    JMP o_c22                   ; (g84: outlined, rare: o_c22)
+.L43E4                         ; (g84: an entry from outside: into the moved copy)
+    JMP p_oc22_L43E4
+ELSE
     LDY this_object_supporting
     BMI L43D3 ; are we supporting something?
     LDA object_stack_type,Y
@@ -15090,6 +15575,7 @@ ENDIF
     LDA #$4C ; &4c = empty flask
 .L43E4
     JMP convert_object_to_another
+ENDIF
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
@@ -15245,6 +15731,9 @@ ENDIF
 .L44B6
     LDA this_object_timer
     BNE L44DC
+IF MIN
+    JMP o_c23                   ; (g84: outlined, rare: o_c23)
+ELSE
     LDA #$09
     BIT object_collision_with_other_object_top_bottom
     BMI L44D1
@@ -15266,6 +15755,7 @@ ENDIF
     ASL A
     ASL A
     JSR L3A5B
+ENDIF
 .L44DC
     LDA this_object_timer
     CLC
@@ -15285,6 +15775,33 @@ ENDIF
 ;;  A = this_object_data
 ;;  Y = this_object_supporting ; CPY #&00
 ; Area: lowhot
+.o_c23                         ; (g84: outlined from lines 15248-15268 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDA #$09
+    BIT object_collision_with_other_object_top_bottom
+    BMI p_oc23_L44D1
+    LDA npc_speed
+    LSR A
+    LSR A
+    LDY timer_3
+    CPY #$20
+    BCS p_oc23_L44D2
+    CPY #$0A
+    BCS p_oc23_L44D1
+    ADC #$05
+.p_oc23_L44D1
+    TAX
+.p_oc23_L44D2
+    STA this_object_timer
+    TXA
+    BMI p_oc23_t0
+    ASL A
+    ASL A
+    JSR L3A5B
+    JMP L44DC                   ; (g84: back)
+.p_oc23_t0
+    JMP L44DC
+ENDIF
 .handle_imp
     LDA this_object_flags
     AND #$04
@@ -15319,6 +15836,9 @@ ENDIF
     BCC not_in_flowerpot                            ; is the imp near the centre of it?
     BIT wall_collision_bottom_minus_top
     BPL not_in_flowerpot
+IF MIN
+    JMP o_b15a                   ; (g84: outlined, rare: o_b15a)
+ELSE
     PLP
     BEQ no_imp_gift                                 ; was the imp previously fed?
     DEC imp_gift_counts,X                          ; is there a gift to give?
@@ -15328,12 +15848,28 @@ ENDIF
     LDY #$C8
     JSR add_weapon_discharge_y_velocity             ; and generate it
     JSR play_squeal
+ENDIF
 ; Area: hot
 ; Area: lowhot
 .no_imp_gift
     JMP force_object_offscreen                      ; the imp disappears into the flowerpot
 ; Area: hot
 ; Area: lowhot
+.o_b15a                         ; (g84: outlined from lines 15322-15330 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    PLP
+    BEQ p_ob15a_t0                                 ; was the imp previously fed?
+    DEC imp_gift_counts,X                          ; is there a gift to give?
+    BMI p_ob15a_t0
+    LDA imp_gift_lookup,X                          ; find out what it is
+    TAX
+    LDY #$C8
+    JSR add_weapon_discharge_y_velocity             ; and generate it
+    JSR play_squeal
+    JMP no_imp_gift                   ; (g84: back)
+.p_ob15a_t0
+    JMP no_imp_gift
+ENDIF
 .not_in_flowerpot
     LDY imp_energy_lookup,X
     JSR give_minimum_energy
@@ -15358,6 +15894,9 @@ ENDIF
     BNE L457E
     BIT this_object_extra
     BMI L457E
+IF MIN
+    JMP o_b18                   ; (g84: outlined, rare: o_b18)
+ELSE
     JSR can_we_pick_up_object
     BMI L457E
     LDY this_object_supporting
@@ -15365,6 +15904,7 @@ ENDIF
     JSR take_damage
     JSR get_object_velocities
     JMP L459F
+ENDIF
 .L457E
     JSR compare_extra_with_a_and_f
     BCS L45B3
@@ -15450,6 +15990,28 @@ ENDIF
 .L4613
     RTS
 ; Area: hot
+.o_c22                         ; (g84: outlined from lines 15076-15092 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDY this_object_supporting
+    BMI p_oc22_L43D3 ; are we supporting something?
+    LDA object_stack_type,Y
+    CMP #$37 ; &37 = fireball
+    BNE p_oc22_L43D3 ; if so, is it a stationary fireball?
+    JSR mark_stack_object_for_removal               ; if so, kill it
+.p_oc22_L43D3
+    LDA #$C0
+    STA angle                                         ; set angle to point straight up
+    LDY #$58 ; &58 = flask particles
+    LDA #$08
+    JSR add_particles                               ; create eight particles per tick
+    DEC this_object_timer
+    BNE p_oc22_t0 ; when time runs out, convert to an empty flask
+    LDA #$4C ; &4c = empty flask
+.p_oc22_L43E4
+    JMP convert_object_to_another
+.p_oc22_t0
+    RTS                         ; (g84: L43AD is an RTS)
+ENDIF
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
@@ -15575,6 +16137,18 @@ ENDIF
 ;;  A = this_object_data
 ;;  Y = this_object_supporting ; CPY #&00
 ; Area: lowhot
+.o_b18                         ; (g84: outlined from lines 15361-15367 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    JSR can_we_pick_up_object
+    BMI p_ob18_t0
+    LDY this_object_supporting
+    LDA #$05
+    JSR take_damage
+    JSR get_object_velocities
+    JMP L459F
+.p_ob18_t0
+    JMP L457E
+ENDIF
 .handle_icer_bullet
     LDA #$02 ; explosion damage = &02
     LDX #$14 ; icer bullet damage = &14
@@ -15792,6 +16366,9 @@ ENDIF
 ; Area: lowhot
 .handle_red_drop
     BMI red_drop_not_touching                   ; is it touching anything?
+IF MIN
+    JMP o_c35                   ; (g84: outlined, rare: o_c35)
+ELSE
     LDA object_stack_type,Y                        ; if so,
     CMP #$09 ; &09 = red slime
     BEQ L47C2 ; ignore collisions with red slime
@@ -15799,6 +16376,8 @@ ENDIF
     BEQ convert_to_coronium_boulder                 ; convert yellow balls to coronium boulders
     CMP #$10 ; &10 = pirahna
     BEQ L47B6 ; explode on contact with pirahna, no damage
+ENDIF
+.p_oc35_r                    ; (g84: o_c35 returns here)
     JSR play_sound2
     equb $17,$03,$1B,$02; sound data
     LDA #$64 ; red drop damage = &64
@@ -15809,6 +16388,23 @@ ENDIF
     JMP explode_without_sound
 ; Area: hot
 ; Area: lowhot
+.o_c35                         ; (g84: outlined from lines 15795-15801 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDA object_stack_type,Y                        ; if so,
+    CMP #$09 ; &09 = red slime
+    BEQ p_oc35_t0 ; ignore collisions with red slime
+    CMP #$0B ; &0b = yellow ball
+    BEQ p_oc35_t1                 ; convert yellow balls to coronium boulders
+    CMP #$10 ; &10 = pirahna
+    BEQ p_oc35_t2 ; explode on contact with pirahna, no damage
+    JMP p_oc35_r                   ; (g84: back)
+.p_oc35_t0
+    RTS                         ; (g84: L47C2 is an RTS)
+.p_oc35_t1
+    JMP convert_to_coronium_boulder
+.p_oc35_t2
+    JMP L47B6
+ENDIF
 .red_drop_not_touching
     BIT wall_collision_top_or_bottom                  ; has it collided with a wall?
     BMI L47B6 ; if so, explode it
@@ -15970,12 +16566,16 @@ ENDIF
 .teleport_object_near_player
     BIT object_onscreen                              ; is the object already on screen?
     BPL L48C0 ; if so, leave
+IF MIN
+    JMP o_c28a                   ; (g84: outlined, rare: o_c28a)
+ELSE
     LDA #$40
     STA this_object_target                            ; target the player | &40
     LDA #$03
     JSR get_random_square_near_player
     JSR store_square_x_y_in_tx_ty
     JSR get_biggest_of_a_and_y
+ENDIF
 ; Area: hot
 ; Area: lowhot
 .teleport_away
@@ -16007,6 +16607,16 @@ ENDIF
 ;;  A = this_object_data
 ;;  Y = this_object_supporting ; CPY #&00
 ; Area: lowhot
+.o_c28a                         ; (g84: outlined from lines 15973-15978 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDA #$40
+    STA this_object_target                            ; target the player | &40
+    LDA #$03
+    JSR get_random_square_near_player
+    JSR store_square_x_y_in_tx_ty
+    JSR get_biggest_of_a_and_y
+    JMP teleport_away                   ; (g84: back)
+ENDIF
 .handle_chatter_inactive
     JSR chatter_subroutine                          ; absorb crystals and listen for whistle 1
     LDA this_object_timer                             ; has whistle 1 been played?
@@ -16028,11 +16638,16 @@ ENDIF
 ;;  Y = this_object_supporting ; CPY #&00
 ; Area: lowhot
 .handle_chatter_active
+IF MIN
+    JMP o_c36b                   ; (g84: outlined, rare: o_c36b)
+ELSE
     JSR chatter_subroutine                          ; absorb crystals and listen for whistle 1
     LDY #$00
     JSR give_minimum_energy_and_flash_if_damaged    ; chatter minimum energy = &00
     LDA this_object_energy
     BEQ deactivate_chatter                          ; deactivate chatter if run out of energy
+ENDIF
+.p_oc36b_r                    ; (g84: o_c36b returns here)
     LDA #$1F
     JSR flip_object_in_direction_of_travel_on_random_a
     BIT loop_counter_every_08
@@ -16056,6 +16671,9 @@ ENDIF
 ; Area: hot
 ; Area: lowhot
 .no_enemies_for_chatter
+IF MIN
+    JMP o_c14b                   ; (g84: outlined, rare: o_c14b)
+ELSE
     LDA this_object_timer
     BEQ no_chatter_song
     DEC this_object_timer
@@ -16074,9 +16692,13 @@ ENDIF
     equb $33,$F3,$CD,$82; sound data
     LDA #$4B ; change colour
     STA this_object_palette
+ENDIF
 ; Area: hot
 ; Area: lowhot
 .no_chatter_song
+IF MIN
+    JMP o_c14c                   ; (g84: outlined, rare: o_c14c)
+ELSE
     LDX whistle2_played                         ; has whistle 2 been played?
     BMI L494C ; no_whistle2
     JSR is_object_close_enough_80
@@ -16090,6 +16712,7 @@ ENDIF
     STA this_object_energy
 .L494C
     LDA this_object_supporting
+ENDIF
 ; Area: hot
 ; Area: lowhot
 .no_whistle2
@@ -16172,6 +16795,58 @@ ENDIF
 ;;  A = switch subtype = &80
 ;;  A = this_object_data
 ; Area: lowhot
+.o_c36b                         ; (g84: outlined from lines 16031-16035 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    JSR chatter_subroutine                          ; absorb crystals and listen for whistle 1
+    LDY #$00
+    JSR give_minimum_energy_and_flash_if_damaged    ; chatter minimum energy = &00
+    LDA this_object_energy
+    BEQ p_oc36b_t0                          ; deactivate chatter if run out of energy
+    JMP p_oc36b_r                   ; (g84: back)
+.p_oc36b_t0
+    JMP deactivate_chatter
+ENDIF
+.o_c14b                         ; (g84: outlined from lines 16059-16076 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDA this_object_timer
+    BEQ p_oc14b_t0
+    DEC this_object_timer
+    LDA timer_1
+    CMP #$C0
+    BCC p_oc14b_t0
+    LDA timer_4                                       ; pick a random note for chatter
+    LSR A
+    LSR A
+    EOR this_object_extra
+    ADC #$40
+    EOR #$C0
+    LSR A
+    STA sound_data_big_lookup_table+207 ; chatter_pitch
+    JSR play_sound                                  ; sing chatter's song
+    equb $33,$F3,$CD,$82; sound data
+    LDA #$4B ; change colour
+    STA this_object_palette
+    JMP no_chatter_song                   ; (g84: back)
+.p_oc14b_t0
+    JMP no_chatter_song
+ENDIF
+.o_c14c                         ; (g84: outlined from lines 16080-16092 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDX whistle2_played                         ; has whistle 2 been played?
+    BMI p_oc14c_L494C ; no_whistle2
+    JSR is_object_close_enough_80
+    BCS p_oc14c_L494C ; is chatter close enough to the player?
+    LDY #$4B ; &4b = energy capsule
+    LDA #$40
+    JSR in_enemy_fire                               ; try to create an energy capsule
+    BPL p_oc14c_L494C
+    BCS p_oc14c_L494C ; and if successful,
+    LDA #$00 ; reduce chatter's energy to zero
+    STA this_object_energy
+.p_oc14c_L494C
+    LDA this_object_supporting
+    JMP no_whistle2                   ; (g84: back)
+ENDIF
 .switch_effects
     STX zp_various_9c
     LSR A
@@ -16240,6 +16915,9 @@ ENDIF
     LDA this_object_angle
     EOR this_object_flags
     BPL not_holding_anything
+IF MIN
+    JMP o_b19                   ; (g84: outlined, rare: o_b19)
+ELSE
     LDX object_stack_sprite,Y
     LDA sprite_width_lookup,X
     BIT this_object_angle
@@ -16247,6 +16925,7 @@ ENDIF
     LDX #$00
     BIT this_object_flags
     JSR move_object_in_one_direction_with_given_velocity
+ENDIF
 .not_holding_anything
     BIT loop_counter_every_04
     BPL L4A68
@@ -16277,6 +16956,17 @@ ENDIF
     RTS
 
 
+.o_b19                         ; (g84: outlined from lines 16243-16249 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDX object_stack_sprite,Y
+    LDA sprite_width_lookup,X
+    BIT this_object_angle
+    JSR make_negative
+    LDX #$00
+    BIT this_object_flags
+    JSR move_object_in_one_direction_with_given_velocity
+    JMP not_holding_anything                   ; (g84: back)
+ENDIF
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
@@ -16381,6 +17071,9 @@ ENDIF
 ;;  A = this_object_data
 ;;  Y = this_object_supporting ; CPY #&00
 .handle_moving_fireball
+IF MIN
+    JMP o_c21                   ; (g84: outlined, rare: o_c21)
+ELSE
     LDX #$04
     JSR check_fireball_collision                    ; has it collided with anything?
     JSR copy_object_values_from_old
@@ -16398,6 +17091,7 @@ ENDIF
 .L4B44
     JSR accelerate_object
     JMP move_object
+ENDIF
 .L4B4A
     JSR L28AE
     BIT timer_2
@@ -16471,6 +17165,28 @@ ENDIF
     LDA this_object_x_old
     STA this_object_x
     RTS                                 ; Port: copy_object_values_from_old inlined (handle_bush is its hot caller)
+.o_c21                         ; (g84: outlined from lines 16384-16400 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDX #$04
+    JSR check_fireball_collision                    ; has it collided with anything?
+    JSR copy_object_values_from_old
+    LDA this_object_supporting
+    BEQ p_oc21_L4B35
+    JSR L414C
+.p_oc21_L4B35
+    JSR L4672
+    BIT underwater
+    BMI p_oc21_L4B44 ; is it underwater?
+    LDA #$FC ; if so, accelerate it upwards
+    STA acceleration_y
+    BIT this_object_water_level                       ; is it still underwater?
+    BMI p_oc21_t0 ; if so, cause it to fizzle and die
+.p_oc21_L4B44
+    JSR accelerate_object
+    JMP move_object
+.p_oc21_t0
+    JMP plasma_ball_in_water
+ENDIF
 .hc_collect
     LDX this_object_type
     DEC background_objects_handler_lookup+199,X ; set the relevant collected byte
@@ -16588,12 +17304,17 @@ ENDIF
     ADC this_object_y
     AND #$03
     BNE L4C68
+IF MIN
+    JMP o_c39                   ; (g84: outlined, rare: o_c39)
+ELSE
     SEC
     ROR sucking_damage                                ; cause damage when blowing objects away
     LDA #$50
     STA sucking_distance
     LDA #$14 ; angle range
     JSR suck_or_blow_all_objects_limited_angle
+ENDIF
+.p_oc39_r                    ; (g84: o_c39 returns here)
     JSR play_sound2
     equb $70,$C2,$6E,$A3; sound data
 .L4C68
@@ -16616,6 +17337,16 @@ ENDIF
     STY this_object_palette                             ; change colour
     STA this_object_x_low
     RTS
+.o_c39                         ; (g84: outlined from lines 16591-16596 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    SEC
+    ROR sucking_damage                                ; cause damage when blowing objects away
+    LDA #$50
+    STA sucking_distance
+    LDA #$14 ; angle range
+    JSR suck_or_blow_all_objects_limited_angle
+    JMP p_oc39_r                   ; (g84: back)
+ENDIF
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
@@ -16678,12 +17409,16 @@ ENDIF
     CMP unknown_doors_lookup,X
     LDA #$FF
     BCS L4CD5
+IF MIN
+    JMP o_b24                   ; (g84: outlined, rare: o_b24)
+ELSE
     LDA #$00
     CPY #$01
     BEQ L4CD5                           ; bit 3 set: energy = 0
     LDA dd_data+1                       ; bit 3 clear: the saved data|4 becomes data|$0C, and A (= that) goes into energy
     ORA #$08
     STA dd_data+1
+ENDIF
 .L4CD5
     STA this_object_energy
     TYA
@@ -16719,6 +17454,11 @@ ENDIF
 .L4D0D
     BIT this_object_supporting
     BMI L4D3A
+IF MIN
+    JMP o_b5                   ; (g84: outlined, rare: o_b5)
+.L4D22                         ; (g84: an entry from outside: into the moved copy)
+    JMP p_ob5_L4D22
+ELSE
     BIT number_particles_OR_this_object_gravity_flags
     BVS L4D3A
     TXA
@@ -16733,6 +17473,8 @@ ENDIF
     STA dd_data+1
     AND #$02
     BEQ L4D33
+ENDIF
+.p_ob5_r                    ; (g84: o_b5 returns here)
     JSR play_sound
     equb $C7,$C3,$C1,$13; sound data
     BCS L4D3A
@@ -16775,6 +17517,40 @@ ENDIF
 .L4D6F
     STA this_object_palette                             ; change colour
     RTS
+.o_b5                         ; (g84: outlined from lines 16722-16735 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    BIT number_particles_OR_this_object_gravity_flags
+    BVS p_ob5_t0
+    TXA
+    BNE p_ob5_L4D22
+    LDA door_timer
+    BNE p_ob5_t0
+    LDA #$3C
+    STA door_timer
+.p_ob5_L4D22
+    LDA dd_data+1
+    EOR #$02
+    STA dd_data+1
+    AND #$02
+    BEQ p_ob5_t1
+    JMP p_ob5_r                   ; (g84: back)
+.p_ob5_t0
+    JMP L4D3A
+.p_ob5_t1
+    JMP L4D33
+ENDIF
+.o_b24                         ; (g84: outlined from lines 16681-16686 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDA #$00
+    CPY #$01
+    BEQ p_ob24_t0                           ; bit 3 set: energy = 0
+    LDA dd_data+1                       ; bit 3 clear: the saved data|4 becomes data|$0C, and A (= that) goes into energy
+    ORA #$08
+    STA dd_data+1
+    JMP L4CD5                   ; (g84: back)
+.p_ob24_t0
+    JMP L4CD5
+ENDIF
 .unknown_doors_two
     equb $20,$10,$08,$20
 .unknown_doors_lookup
@@ -16798,6 +17574,9 @@ ENDIF
     LDA object_stack_flags,Y
     AND #$10 ; if so, is it already teleporting?
     BNE deal_with_the_beam_itself                   ; if so, ignore it; otherwise
+IF MIN
+    JMP o_b16                   ; (g84: outlined, rare: o_b16)
+ELSE
     LDA teleport_destinations_x,X
     STA object_stack_tx,Y                            ; start teleporting the object
     LDA teleport_destinations_y,X
@@ -16805,6 +17584,7 @@ ENDIF
     JSR mark_stack_object_as_teleporting
     JSR set_object_velocities                   ; set the object velocities to those of the beam
     JSR play_teleport_noise
+ENDIF
 .deal_with_the_beam_itself
     LDA this_object_flags
     AND #$04 ; is the beam active?
@@ -16841,6 +17621,17 @@ ENDIF
     STA this_object_palette                             ; change colour
 .L4DDE
     RTS
+.o_b16                         ; (g84: outlined from lines 16801-16807 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDA teleport_destinations_x,X
+    STA object_stack_tx,Y                            ; start teleporting the object
+    LDA teleport_destinations_y,X
+    STA object_stack_ty,Y
+    JSR mark_stack_object_as_teleporting
+    JSR set_object_velocities                   ; set the object velocities to those of the beam
+    JSR play_teleport_noise
+    JMP deal_with_the_beam_itself                   ; (g84: back)
+ENDIF
 .flash_palette
     LDY this_object_type
     LDA object_sprite_lookup+101,Y ; object_palette_lookup
@@ -16889,6 +17680,9 @@ ENDIF
 .L4E0B
     LDA this_object_extra
     BPL no_attraction_2                             ; if no attracted object, skip
+IF MIN
+    JMP o_b14                   ; (g84: outlined, rare: o_b14)
+ELSE
     LDX this_object_data
     LDA sucker_palettes,X
     LSR A
@@ -16900,6 +17694,7 @@ ENDIF
     STA this_object_angle
     CMP #$50
     BEQ L4E29
+ENDIF
 .no_attraction_2
     LDA #$02
 .L4E29
@@ -16994,6 +17789,23 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
     ORA this_object_timer
     STA this_object_timer
     JMP L44DC
+.o_b14                         ; (g84: outlined from lines 16892-16902 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDX this_object_data
+    LDA sucker_palettes,X
+    LSR A
+    ROR sucking_angle_modifier
+    LDA sucker_sucking_distances,X
+    STA sucking_distance
+    JSR suck_or_blow_all_objects                    ; suck/blow objects towards/away from us
+    LDA timer_3
+    STA this_object_angle
+    CMP #$50
+    BEQ p_ob14_t0
+    JMP no_attraction_2                   ; (g84: back)
+.p_ob14_t0
+    JMP L4E29
+ENDIF
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data

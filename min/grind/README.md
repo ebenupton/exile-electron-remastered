@@ -243,3 +243,19 @@ only a whole-recording run found it.  So:
   build's runs (`g82/runs/gb-tn`; POSREF/POSREFSYM to change), all paths absolute and every run under a timeout; prints
   `BFINAL PASS|FAIL` and where it diverged; on FAIL it bisects by proposal (groups applied alone to a fresh base, run only
   as far as the failure), drops the culprits, and re-gates the rest (gate.sh 3000, then (a) and (b)), up to 3 rounds.
+
+Structural cuts (2026-12-15, plan section 84; work in `build/min/stage/g84/`).  The window grind was dry (round 3: 4 bytes).
+Tools installed here from that work (each written against the installed numbering of that day; read its docstring first):
+
+* `outline.py SRCROOT SPEC [--dry]` (env `MINB`, `MAXE`): rare runs (lines A..B of `min/exile.6502`, the numbering the
+  analysis `build/min/grind/bytes3/an` saw) moved, on the MIN side only, into blocks of their own `o_NAME` (a `JMP` in place;
+  labels renamed `p_oNAME_*`; trampolines for branches out; entries kept as `JMP`s; split at block labels; refuses runs whose
+  labels are read as data, IF/brace imbalance, insertion points that would push a branch out of reach or change area tag).
+  The placement (`repick3.py`) then decides where each block lives.
+* `outverify.py OLD_E NEW_E SPEC`: every moved instruction against the old build's, operand and target (0 problems required).
+* `remap2.py OLD_E NEW_E PROF OUT`: `remap.py` with every label an anchor wherever it lives (bank, cold area, low): a block
+  moved between the bank and the cold area keeps its counts (`remap.py` loses them).
+* `fixo.py OLD_E NEW_E SPEC OLDPROF REMAPPED OUT`: the outlined copies take their runs' counts in a remapped profile.
+* `repick3.py`, fixed twice: a DATA run already in the cold area counts as cold (the bank's room was overstated by the
+  2,638 bytes of tables moved in plan 82), and the new `banked.txt` keeps every lowhot-tagged block the pick leaves in the
+  bank (it dropped those the old list had already banked: they went cold unseen).

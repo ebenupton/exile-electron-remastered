@@ -166,7 +166,9 @@ if os.environ.get('DATA'):
         ks_ = [nk[q] for q in f[0].split('+')]; k = ks_[0]; sz = int(f[1]); cs = [float(x) for x in f[2:]]   # (a+b+c: blocks that move together, in order)
         cs = cs + [cs[-1]] * (len(PR) - len(cs)) if len(cs) < len(PR) else cs[:len(PR)]   # (a cost a profile, in PROFS' order)
         c = sum(w * cj for (nm_, a_, w, l_), cj in zip(PR, cs))
-        G.append(dict(ks=ks_, sz=sz, hot=True, cb=0.0, cc=c, per=[(0.0, cj) for cj in cs], names=[blocks[q]['names'][0] for q in ks_], src=False, pin=False, data=True, bsz={f[0]: sz}, bcost={f[0]: (0.0, c)}))
+        # (g84) a DATA run already in the cold area (min/cold.txt names its first block) is cold now: before, every DATA run was
+        # taken to be in the bank, which overstated the bank's room by the runs already moved (2,638 bytes since section 82)
+        G.append(dict(ks=ks_, sz=sz, hot=blocks[k]['names'][0] not in coldtxt, cb=0.0, cc=c, per=[(0.0, cj) for cj in cs], names=[blocks[q]['names'][0] for q in ks_], src=False, pin=False, data=True, bsz={f[0]: sz}, bcost={f[0]: (0.0, c)}))
 FREEB = int(os.environ.get('FREEB', '2')); FREEC = int(os.environ.get('FREEC', '0'))
 bank_free = 0xBFDB - sym['game_end']
 cold_free = int(re.search(r'cold free\s*(-?\d+)', open(E + '/compile.txt').read()).group(1))
@@ -217,7 +219,9 @@ if len(sys.argv) > 3:
         g = G[i]; names = [blocks[k]['names'][0] for k in g['ks']]
         if i in H: cold_names -= set(names)
         elif not g['src']: cold_names |= set(names)
-    hotsrc = sorted(blocks[k]['names'][0] for i in H for k in G[i]['ks'] if G[i]['src'])
+    # (g84) every block of the source's lowhot tag that the pick keeps in the bank, not only those it moves there now: before, a
+    # block min/banked.txt had already put in the bank (its area hot, so not 'src') was left out of the new list and went cold unseen
+    hotsrc = sorted(blocks[k]['names'][0] for i in H for k in G[i]['ks'] if _nat[k]['area'] == 'lowhot')
     # keep min/cold.txt's order for names already there, new names appended sorted
     old = open(TR + '/min/cold.txt').read().split(); out = [n for n in old if n in cold_names] + sorted(cold_names - set(old))
     open(O + '.cold.txt', 'w').write('\n'.join(out) + '\n'); open(O + '.hot.txt', 'w').write('\n'.join(hotsrc) + ('\n' if hotsrc else ''))
