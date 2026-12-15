@@ -264,6 +264,19 @@ ENDIF
     LDA pf_tv
     ORA pf_busy
     RTS
+\ (g86, plan section 86) pq_t: the earthquake's tail (pt_qe's JSR): with an offset out (eq_m), the rectangle of squares wanted is
+\ worked out again first, every tail.  pt_bnd's test is on the window's own edges, and the rectangle is the unshaken window's (the
+\ window less eq_m: pf_want): a step of the game's that takes the unshaken window across a square's edge with the offset out passed
+\ it unseen, the rectangle went stale, and at the next edge the window waited for ever for squares the grid would never make (pf_try
+\ failing every field, the move wanted, nothing to make the rectangle again).  The offset changes only at a tail's end (eq_add0),
+\ so every move made with it out is seen by the next tail's start.  pf_want and pf_trim change nothing when the rectangle is right
+.pq_t
+    LDA eq_m
+    BEQ pq_t1
+    JSR pf_want
+    JSR pf_trim
+.pq_t1
+    JMP pf_tail
 .pf_g1free  SKIP PF_TARGET - P%  \ (free: pf_target is at a fixed address)
 
 \ pf_target (through its thunk, pf/ipc.6502: TH_PFTARGET): the window's target, whole: the four bytes at TH_TG in main memory (byte
@@ -2154,7 +2167,7 @@ ASSERT P% = PF_TAILB + PW_DUM
 .pq_s
     STA eq_o
 .pq_p
-    JSR pf_tail                 \ the tail's own work, toward the aim
+    JSR pq_t                    \ the tail's own work, toward the aim (g86, plan section 86: the rectangle made again first with an offset out)
     JMP pq_d
 .ea_5                           \ (eq) eq_add's last piece
     ADC pf_tgx+1,Y

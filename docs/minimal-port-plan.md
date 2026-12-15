@@ -9795,3 +9795,137 @@ free, cold area 342.**  `docs/engine-api.md` (`g85/docpatch85.py`).  autoplay's 
 - The few-keys way could take the commonest every-key cases (30 COMMA, 13 SPACE, 22 CONTROL) if the sprite bank's slot packed them into a
   second byte: `pk_all` would then run far less often, in exactly the worst loops.
 - The placement still knows nothing of pages: R2 fixed the support search's straddle by chance and made seven new crossings.
+
+## 86. The screen that stopped following in the earthquake: the shake's stale rectangle of squares (2026-12-15)
+
+Found by the Electron playthrough on pin3 (`autoplay/`, `docs/playthrough-plan.md` 68.3, at pin3 loop 97,6xx): while the earthquake
+shudders, the true screen (the playfield's window) stops at a square's edge and does not follow the camera's target again; the man flies
+off the picture, nothing near him exists (the true screen drives visibility, spawning and removal: section 76) and what he holds is put
+on the secondary stack 12 squares from the stuck screen.  This section looks for it on the current build (port 8b004e0, section 85's
+install), finds the cause field by field, mends it in the playfield bank and gates the result.  Work area `build/min/stage/g86/`
+(`src-base` the installed `pf/pf.6502`; `src-fix`/`tree-fix` the mend; `tree-base` the installed sources built afresh, every image
+byte for byte the installed one; `pos/` positions; `q/` the probes; `elkrun-pflog.mjs` a private elkrun with a per-loop (`PFLOG`)
+and per-field (`PFFLD`) log of the playfield's variables).  autoplay and pin3 only read.
+
+### 86.1 Reproduced on the current build
+
+Positions from the p20 run (`autoplay/runs-pin3/p20/run.keys.bin`, 99,571 loops, read only) by section 81.5's
+`hot/tools/harvest.mjs` (pin3 replayed, the loop's keys to the next `main_loop`, the state block, zero page and the PX bytes):
+95,900, 96,632, 97,244, **97,528** (TOP: the x 1552 shaft's top, the earthquake in its first stage), 97,730, 98,136 (`g86/pos/`).
+From 97,528 the p20 keys with the four pan keys (game keys 15-18) cleared (`nopan.py`; p20.44-p20.46's view guard put pans at
+97,650-51, 97,674-75, 97,794-95, 97,818-19, 97,902-03, 97,926-27): the man flies west along the mushroom corridor's ceiling, then up
+the x 912 shaft.  608 loops (to 98,136) through the loader's restore (`hot/tools/mkpos.py`), `qrun.sh`:
+
+| build | mode | the window behind the game's target, most | loops a square or more behind |
+|---|---|---|---|
+| installed (`tree-base`) | real time | **96 columns**, 10 lines | **109** (from 97,671, one stretch) |
+| installed | timing-neutral | **88 columns**, 16 lines | **95** (from 97,685) |
+| mended (`tree-fix`) | real time | 3 columns, 10 lines | 0 |
+| mended | timing-neutral | 4 columns, 16 lines | 0 |
+
+**Present on the current build**: the window stops at x 616 (&268, square &4D's first column), `pf_req` 1 (left) every field, `pf_tx` =
+`pf_vx` = &4D (the window's own first square: no margin west), `pf_job` 0, while the game's target goes on west (14 columns behind at
+97,677, 96 at most).  It ends after 109 loops only because the flight turns.
+
+### 86.2 The cause, field by field (`q/base-fld`: `PFFLD="97640 97672"`, each field's state after the field)
+
+The window's rectangle of map squares (`pf_tx`, `pf_ty`; the grid `pf_vx`/`pf_vw`) is worked out again (`pf_want`, `pf_trim`) only by
+`pt_bnd`: after a column step onto a square's edge (`pf_x` AND 7 = 0 going right, 7 going left) or a vertical step onto line 16 / 14 of
+32.  Since section 63, `pf_want` works on the *unshaken* window (the window less the shake's offset `eq_m`), so that a shake move never
+moves the rectangle; but `pt_bnd`'s test stayed on the window itself.  With an offset out, the unshaken window crosses a square's edge
+one column (or two lines) away from where the window does, and `pt_bnd` sees neither crossing as its own:
+
+| field | window x | `eq_m` | unshaken x | move | `pf_tx` (wanted) |
+|---|---|---|---|---|---|
+| 97,662.2 | 623 | 2 (out left) | 624 (square 78) | left | 77 (77) |
+| **97,663.0** | **622** | 2 | **623 (square 77)** | left, the game's: `pt_bnd` tests 622 AND 7 = 6, not 7 | **77 (76): stale** |
+| 97,663.2 | 622 | 0 | 622 | right, the shake's return: 622 AND 7 = 6, not 0 | 77 (76) |
+| 97,664.0-97,666.2 | 621 .. 616 | 0, 4 | 621 .. 616 | left (the game's), up and down (the shake's) | 77 (76) |
+| 97,666.8 on | 616 | 0 | 616 | left wanted: `pf_try` fails (column 615 is square 76, not in the grid) | 77 (76), for ever |
+
+At 616 the window's next column west is in square 76, which the rectangle (77-86) does not hold, so `pf_try` fails every field and the
+move stays wanted; no move is made, so `pt_bnd` (which runs only after a move) never runs again and nothing makes the rectangle again.
+The stretch ends only with a step that passes `pt_bnd`'s test (the window back east a whole square, or a vertical step across the middle
+of a square: pin3's view guard's pans).  The same up and down (an offset of two lines; the x 912 shaft in 68.3).  The rectangle has one
+square of margin, so it takes one missed crossing to stick.
+
+### 86.3 The mend (`pf/pf.6502`, the playfield bank; 14 bytes in `PF_G1`'s free room, one JSR's operand)
+
+The offset changes only at a tail's end (`eq_add0`, the shake's move given to the slot), so every move made with an offset out (a slot's
+move, or the tail's own vertical step, `pt_h7`) is followed by a tail that starts with that offset still out.  So the earthquake's tail
+(`pt_qe`, the path taken only while `QK_EQ` or `eq_m` is not 0) now calls `pq_t` instead of `pf_tail`:
+
+```
+.pq_t                           \ (in PF_G1, before pf_g1free: 35 -> 21 bytes free there)
+    LDA eq_m
+    BEQ pq_t1
+    JSR pf_want                 \ the unshaken window's rectangle, made again
+    JSR pf_trim
+.pq_t1
+    JMP pf_tail
+```
+
+and `pq_p`'s `JSR pf_tail` is `JSR pq_t`.  With an offset out the rectangle is worked out again at the start of every tail; `pf_want`
+and `pf_trim` change nothing when it is right (the grid cut to the same rectangle), so the only effect is that a missed crossing is
+seen one field later.  With no offset out `pt_bnd`'s test is exact (the window is the unshaken window).  Nothing else moved: the bank
+differs from section 85's in 16 bytes (&8BD4-&8BE1, &BCF4-&BCF5); `GAME.rom`, `LOWIMG`, the sprite bank, AUX, `LOADER.bin`, `SUPER.bin`,
+`AUXUI.bin`, `SPLOW*.bin` byte for byte.  **Cost: none outside an earthquake** (the path is `pt_qe`'s earthquake branch: the timing-
+neutral whole recording's free cycles are section 85's to the cycle, 3,181,366,461); in an earthquake 10 cycles a tail with no offset
+out, about 400 (`pf_want` with `pf_try` and `pf_sqs`, `pf_trim`'s no-change path) a tail with one out (a third of the shuddering
+fields).  The other ways considered: testing in `pt_bnd` (its room is full to `PF_SLW_AT`, and it would cost every tail outside an
+earthquake too); `pt_bnd`'s test on the unshaken window (more bytes, the same room).
+
+### 86.4 The regression test (`min/h/eqstick.sh`, new; `min/h/eqstick/`: `97528.pos`, `keys.bin`, `mkpos.py`)
+
+`min/h/eqstick.sh [BUILD_E] [rt|tn]`: 86.1's run, self-contained in the port (the position, the 608 loops of keys with the pans
+cleared, and section 81's `mkpos.py`), `min/h/elkrun.mjs` with `PIC=5` (its lag, every loop, and the pictures).  PASS: the window
+never 8 columns or 32 lines behind the game's target, all 608 loops run, every picture checked right.
+
+| build | rt | tn |
+|---|---|---|
+| section 85's (installed before this section) | **EQSTICK FAIL**: 96 columns and 10 lines at most | **EQSTICK FAIL**: 88 and 16 |
+| this section's | **EQSTICK PASS**: 6 and 10; pictures 0 wrong | **EQSTICK PASS**: 6 and 16; pictures 0 wrong |
+
+### 86.5 The gate (`tree-fix`; logs in `g86/`)
+
+- **The regression test** `min/h/eqstick.sh` (86.4): FAIL on section 85's build (rt and tn), PASS on this one (rt and tn).
+- `bfinal.sh` (`bfinal-fix/`): the whole recording timing-neutral **identical to section 78's reference at all 115,570 loops** (trace and
+  `game_time`); the 112 underground positions **identical, all 34,382 loops**.  `tn.sh fix` (`tn-fix/`) against `place/ref`: identical at
+  every loop, trace and `game_time`; **free cycles 3,181,366,461, section 85's to the cycle** (the recording has no earthquake: the mend
+  costs nothing outside one).  `tn-fixv` (`VWM=1`) against `clip/tn-c12` and the oracle variant `eq/otrace-eq.bin`: identical.
+- `min/grind/gate.sh` over the whole recording, `KB=1` (`ggate-fix-whole.out`, `TRACESYM` default): oracle binaries unchanged, its trace
+  right; `kbtest` 80 tests 0 wrong (505 calls, 0 wrong; 761 loops 0 wrong); step 4 (`VWM=1`) **identical throughout, 115,570 loops**,
+  2,011 pictures 0 wrong; step 4b 2,021 pictures 0 wrong; `pfid` PASS: **GATE PASS**.
+- **Save and restore** at 3,000, 20,000, 60,000 and 100,000 to the recording's end: **PROOF PASS** at all four (restore = save-and-continue, trace and
+  `game_time`).  Against the run never saved: 100,000 identical but the map lookup's scratch; 3,000, 20,000, 60,000 part (window lag
+  after the restart, plan 67.7), as sections 78-85.
+- **Edge test** seeds 301-360 (`etsweep-fix.txt`, `etlogs/`): 0 border-lit, 0 display-mismatched, G and g 0 in all 60.
+- `gate.sh fix base` (`gate-fix/`): `lwtest`, `tcheck`, `ebtest`, `kftest`, `pslot_t` (1,040 slots 0 off), `pstep_t`, `pmake_t`, `kbtest`,
+  `pcal`; `pf/sim.py` x4 (the tail 226-7,598 cycles, mean 1,808: section 85's); `sqcheck` 0 wrong, `memcheck`; **`pftb` 8 runs 0 ring
+  errors, 3,999 pictures each 0 wrong, the lock 158/8 throughout**; the oracle's images as `min/grind/oracle.md5`; edge seeds 305-307 0;
+  strict PASS run alone (in the battery the `pf_x` assertion of sections 78-85); `simx` the same BG8 assertion as before (the harness).
+- `p2b.sh fix`: **forced water, flash, earthquake (`fxt` A, B, C) 0 wrong** (A 3,675 displayed pictures; B 936, 127 in a shudder, the
+  shake's protocol 1 sequence 0 wrong; C 1,314, 121 in a shudder, 1 sequence 0 wrong).  The forced earthquake runs had the defect too,
+  unremarked: the window 9-16 columns behind its target in 41 loops (B) and 49 (C) on section 85's build, 1 and 0 on this one (at most 9
+  and 2 columns; C's lines at most 14 against 44).  (Their fields a loop, B 3.06 against 2.83, C 2.94 against 2.93, are not like for
+  like: the real-time game parts from section 85's where the window no longer sticks.)  uiflow PASS on both machines; firstloop EQUAL;
+  the title's wait 400; worldtb exit 0; `gate.sh` 3,000 GATE PASS 3.25.
+- **The bed** (`g86bed`, 12 runs, J=3, HOTBYTES 3,060 refit as section 85's) against `g85bed`: **every run's report identical** (wrong
+  frames, late frames 0, background errors 0, lit borders 0, throughput): the bed has no earthquake.
+- Not run: `full.sh` (the real-time whole recording: the interrupt's code, the engine and the game are unchanged, and outside an
+  earthquake so is the tail).
+
+### 86.6 Installed
+
+Installed 2026-12-15 by `build/min/stage/g86/install.sh` (`INSTALL.lock`; section 85's images checked against `g85/installed.md5`;
+sources checked against `g86/src-base`; before-copies in `g86/install-before/`; rebuilt afresh to the same images byte for byte).
+Sources: `pf/pf.6502`, `pf/PF.bin` (the durable bank image), new `min/h/eqstick.sh` and `min/h/eqstick/` (`97528.pos`, `keys.bin`,
+`mkpos.py`).  Images: `pf/PF.bin` `7cce104217af1dc0df37b64efdde0da3`, `build/min/e/PF.bin` `dc9479829d85e9061ab52a5552f136e7`, `exile-min.ssd`
+`921601c684567526ee635287d65462c9`; `GAME.rom`, `LOWIMG`, `LOADER.bin`, `AUXUI.bin`, the sprite bank, AUX, `SUPER.bin`, `SPLOW*.bin` as
+section 85's.  `min/h/eqstick.sh` on the installed port: **EQSTICK PASS** real time (6 columns, 10 lines at most) and timing-neutral (6, 16); pictures 0 wrong.  **Room: the playfield bank's `PF_G1` 35 -> 21 bytes free; the
+rest as section 85's.**  `docs/engine-api.md` (`g86/docpatch86.py`: the header's note, 2.14).  autoplay's pin3 unchanged.
+
+### 86.7 For the playthrough
+
+pin3 still has the defect (its own bank); the view guard (`ctl/viewguard.mjs`) is what kept the destinator there.  On a build with
+this section's bank the guard has nothing to do; p20.44-p20.46 would play differently from p20.42 on (68.8's note).

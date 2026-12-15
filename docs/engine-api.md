@@ -145,6 +145,8 @@ section 84's.  Images after it: `GAME.rom` `8d5811fa9251890fe064bf734d3c8e9b`, `
 `edf4f2252b3be4177c680204d765fb54`, `AUXUI.bin` `d0f144f2dfc9de8055dd50d1f0f3bd77`, `exile-min.ssd` `ffa6f1406d7e717f31941effbf13b324`;
 the sprite and playfield banks, AUX, `SUPER.bin` as section 84's.
 
+**The earthquake's stale rectangle of squares mended (plan section 86, "g86", installed 2026-12-15 by `build/min/stage/g86/install.sh`)**: found by the Electron playthrough (pin3, `docs/playthrough-plan.md` 68.3) and present in section 85's build: with the shake's offset out, a step of the game's could take the unshaken window across a square's edge unseen by `pt_bnd` (its test is on the window itself), the rectangle of squares wanted went stale, and at the next edge the window waited for ever for squares the grid would never make: the true screen stopped following the camera's target.  The earthquake's tail (`pt_qe`) now enters `pf_tail` through `pq_t` (`PF_G1`, 14 bytes), which works the rectangle out again (`pf_want`, `pf_trim`) first whenever `eq_m` is not 0 (2.14).  No cost outside an earthquake.  Regression test `min/h/eqstick.sh` (new).  The earlier text: `build/min/stage/g86/install-before/docs/engine-api.md`.  Images after it: `pf/PF.bin` `7cce104217af1dc0df37b64efdde0da3`, `build/min/e/PF.bin` `dc9479829d85e9061ab52a5552f136e7`, `exile-min.ssd` `921601c684567526ee635287d65462c9`; `GAME.rom`, `LOWIMG`, `LOADER.bin`, `AUXUI.bin`, the sprite bank, AUX, `SUPER.bin` as section 85's.
+
 **The particles' reserve dropped from the jobs' room (plan section 74, installed 2026-12-08 by `build/min/stage/fpl/install-r.sh`)**: `xe_run`
 (`sp/dx.6502`) no longer takes the particles' due work out of `jq_g` (2.4); the hot set refitted.  The wind's particles 0.90 steps a loop
 (gate 0.85); the playthrough 3.762 -> 3.725 fields a loop.  The earlier text: `build/min/stage/fpl/install-before-r/docs/engine-api.md`.
@@ -1253,7 +1255,7 @@ BITS=31:80`, symbols `eq/tree-oq/build/min/o/symbols.txt`).
 | the aim | `pf_tgx`/`pf_tgy` | the game's target **plus the offset `eq_m`** (a move: 0, 1 right, 2 left, 3 down, 4 up).  `eq_fresh` adds `eq_m` to a target the game has given and the tail is about to take (`pf_ng`, `pf_nf` set); each shake move adds itself (`eq_add0`).  So the tail's own moves toward the aim are the game's, exactly as without an earthquake: the window's distance from the aim is the distance the unshaken window would have from the target |
 | the offset wanted, `eq_o` | `pt_qe` | `QK_EQ` &80 (taken: &40): back to the target if the window is off it (`eq_m` not 0), else out a move at random one time in two (`eq_rnd`, the engine's own 8-bit LFSR `eq_r`; **never the game's RNG**); &40: kept; &10, 0: none |
 | the decision, `pq_d`/`pq_g` | after the tail's own work | a shake move only when **no move is wanted toward the aim** (`pf_req` 0) **and the tail made no vertical step itself** (`pf_tv` 0), i.e. the long slot would otherwise idle, and `eq_m` is not `eq_o` already: the move (back: `eq_inv`, out: `eq_o`) is checked against the grid (`pf_try`) and made `pf_job`, the slot's; the aim moves with it; `eq_m` = `eq_o`.  Never a tail step (`vj_do`), never the double-rate step, never a diagonal |
-| the grid | `pf_want` | the rectangle wanted is the unshaken window's (`pf_try`'s position, the window less `eq_m`), so a shake move across a square's edge makes no square again |
+| the grid | `pf_want` | the rectangle wanted is the unshaken window's (`pf_try`'s position, the window less `eq_m`), so a shake move across a square's edge makes no square again; and (plan section 86) since `pt_bnd`'s test is on the window itself, which with an offset out crosses a square's edge a column or two lines from where the unshaken window does, the earthquake's tail enters `pf_tail` by `pq_t`: with `eq_m` not 0 the rectangle is worked out again (`pf_want`, `pf_trim`: no change when it is right) before anything else, every tail.  The offset changes only at a tail's end (`eq_add0`), so every move made with it out is seen by the next tail's start; without this the window could wait for ever at a square's edge for squares the grid would never make |
 | `pf_init` | | clears `eq_m` (its variables) and `QK_EQ` (whatever main memory held: a harness or the bed that starts the banks without `min_start`) |
 
 **Rate and look.**  The game writes &80 once a shuddering loop (about every 2-3 fields), so the window goes out a column or two lines in
@@ -1269,7 +1271,7 @@ shake are identical).  A shake move costs what any long-slot step costs: the slo
 copy `cz_` included: it is the slot's), the tail that schedules it and the one after (the step's `pt_bnd`, `sp_field`'s planning) and
 the L job's sprite redraws in the entering cells: about 2,100 cycles of tail and 1,200 of redraws a move, 8% of the game's speed
 while it shudders (plan 63.3).  Outside an earthquake: 7 cycles a tail (`pt_qe`'s test less `pt_re`'s), and the
-game's flag, about 21 cycles a loop.
+game's flag, about 21 cycles a loop.  (Plan section 86) `pq_t`: 10 cycles a shuddering tail with no offset out, about 400 with one out (`pf_want`, `pf_trim`), none outside an earthquake.
 
 ## 3. Implementation map
 
