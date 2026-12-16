@@ -160,7 +160,7 @@
     STA sound_channel_table_indexes,X
 .sp_add
     LDA sound_duration,X
-    STA snd_used
+                                \ (ZPMOVE-lite) the original's STA used_in_sound: snd_used is written by st_div before any read: dead
     ADC sound_data_big_lookup_table,Y
     STA sound_duration,X
     DEC sound_channel_counters,X

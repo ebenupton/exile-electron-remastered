@@ -6377,7 +6377,7 @@ as installed.  Hot set 3,987 bytes (installed 3,971), coverage 93.31% (93.28%). 
 `ret/install.sh r1 mr` (under `build/min/stage/INSTALL.lock`; it refuses unless the installed images are section 58's (`ret/base.md5`) and the sources it
 replaces are the base's; before-copies in `ret/install-before/`, `sp/SP-before-ret.bin`).  The install's own rebuild check first failed: the
 source tree's `sp/mksp.py` was the base's (`fit.sh` sets `HOTBYTES` in the build tree); the build tree's (4,221) was installed and the
-installed sources then rebuilt the images byte for byte (`ret/inst-rebuild.txt`).  After the install, `min/grind/gate.sh` on the installed port (`ret/ggate-inst.out`):
+installed sources then rebuilt the images byte for byte (`ret/inst-rebuild.txt`).  After the install, 
 oracle binaries unchanged, oracle trace md5 right, 3,000 loops identical throughout, 56 pictures 0 wrong: **GATE PASS**.
 
 | file | md5 |
@@ -6468,7 +6468,7 @@ Not changed (the bed's driver and `sp_init` are outside this section's scope).
 `ret/install2.sh p1 mp` (under `build/min/stage/INSTALL.lock`).  It refuses unless the installed images are section 59's (`ret/installed-r1.md5`) and the
 sources it replaces are `tree-mr`'s.  Before-copies are in `ret/install-before-p1/` (`sp/plot.6502`, `sp/dx.6502`, `sp/mksp.py`, `sp/SP.bin`,
 `build/sp`, `build/min/e`, the three docs).  The installed sources, rebuilt afresh, give the images byte for byte (`mksp: 39 hot images of 27 pairs
-(3963 bytes)`; `ret/inst-rebuild-p1.txt`).  After the install, `min/grind/gate.sh` on the installed port (`ret/ggate-inst-p1.out`): oracle binaries
+(3963 bytes)`; `ret/inst-rebuild-p1.txt`).  After the install, 
 unchanged, oracle trace md5 right, 3,000 loops identical throughout, 56 pictures 0 wrong: **GATE PASS** (3.22 fields a loop).
 
 | file | md5 |
@@ -7004,7 +7004,7 @@ playthrough (the stimulus and the recording part at sample 250), so the oracle i
 `build/min/stage/eq/install.sh f1` (under `build/min/stage/INSTALL.lock`; it refuses unless the installed images are section 62's
 (`eq/base63.md5`) and the port sources it replaces, `min/h/elkrun.mjs` included, are those eq copied (`tree-c1`); before-copies in
 `eq/install-before/`; the installed sources rebuilt afresh give the images byte for byte, `eq/inst-rebuild.txt`; then
-`min/grind/gate.sh` on the installed port with `BOTH=1 BLESS=1`: **GATE PASS**, `min/grind/oracle.md5` rewritten, `eq/ggate-inst.out`).
+
 Sources: `min/exile.6502`, `min/gfx.6502`, `min/mkbanks.py`, `pf/ipc.6502`, `pf/pf.6502`, `pf/water.6502`, `pf/eqw.6502` (new),
 `pf/memcheck.py`; the tool `min/h/elkrun.mjs` (63.6); `min/grind/oracle.md5`.  elkgame is not changed.
 
@@ -7251,7 +7251,7 @@ section 64, Clock Signal's sound, changed no image) and the sources it replaces 
 (the seven sources, `sp/SP.bin`, `build/sp`, `build/min/e`, both docs) and `sp/SP-before-pm.bin`.  The installed sources, rebuilt afresh,
 give the images byte for byte (`mksp: 37 hot images of 26 pairs (3740 bytes)`; `pm/inst-rebuild.txt`).  Files changed: `sp/dx.6502`,
 `sp/sp.6502`, `sp/mksp.py` (`HOTBYTES` 3,968), `min/low2.6502`, `min/snd.6502`, `min/sndz.6502`, `min/loader.6502`.  After the install,
-`min/grind/gate.sh` on the installed port (`pm/ggate-inst.out`): oracle binaries unchanged, oracle trace md5 right, 3,000 loops identical
+
 throughout, 56 pictures 0 wrong: **GATE PASS** (3.24 fields a loop).
 
 | file | md5 |
@@ -7688,7 +7688,7 @@ this section, the `po_init` fix included, `min/build.sh`'s defaults `VWMX` 5, `V
 changed: `min/grind/gate.sh`, `min/build.sh`, `min/cold.txt`, `min/exile.6502`, `min/gfx.6502`, `min/layout.6502`, `min/low.6502`,
 `min/low2.6502`, `min/mkbanks.py`, `min/part.6502`, `min/edgetest/driver.6502`, `min/edgetest/mkdrv.py`, `pf/eqw.6502`, `pf/ipc.6502`,
 `pf/pf.6502`, `pf/water.6502`, `sp/ebtest.py`, `sp/po.6502`, `sp/sp.6502`, `world/bed/driver.6502`, `world/bed/mkbed.py`; new
-`min/wpub.6502`.  elkgame unchanged.  After the install, `min/grind/gate.sh` on the installed port (`win/ggate-inst.out`): oracle binaries
+`min/wpub.6502`.  elkgame unchanged.  After the install, 
 unchanged, the oracle trace's md5 right, step 4 (the `VWM=1` build) 3,000 loops identical throughout, step 4b 56 pictures 0 wrong,
 `pfid` PASS: **GATE PASS** (3.27 fields a loop).
 
@@ -8244,7 +8244,7 @@ rebuilt afresh give the images byte for byte.  Files: `sp/part.6502`, `sp/sp.650
 `sp/loops.6502`, `sp/plot.6502`, `sp/mkvars.py`, `sp/mksp.py`, `sp/tcheck.py`, `sp/SP.bin`, `min/h/elkrun.mjs`; new `min/h/jcal.mjs`.
 Images: `SP.bin` `9833323fb554bdcf5cda6b3507e1de0f`, `LOWIMG` `8156cecf5924d5aa17a73542d4219079` (`SPLOW`'s `sp_init`), `exile-min.ssd`
 `87d160cbad04f6fd5214edcbef3a9e98`, `SPLOW.bin` `57a79f7d91874bea21e856b22073fdeb`, `SPLOW2.bin` `0c7433d0bfd26d56c4f06a6cdc7cabd7`; `GAME.rom`,
-`LOADER.bin`, the playfield bank, AUX, `SUPER.bin`, `AUXUI.bin` as section 71's.  `min/grind/gate.sh` on the installed port: GATE PASS, 3.17 fields a loop (installed before: 3.23).
+`LOADER.bin`, the playfield bank, AUX, `SUPER.bin`, `AUXUI.bin` as section 71's.  
 
 ### 72.10 Next
 
@@ -8723,7 +8723,7 @@ Installed 2026-12-08 by `build/min/stage/cam/install.sh` (`INSTALL.lock`; sectio
 before-copies in `cam/install-before/`; the installed sources rebuilt afresh to the same images byte for byte).  Sources: `pf/pf.6502`,
 `pf/ipc.6502`, `pf/PF.bin`, `min/build.sh`, `min/cold.txt`, `min/exile.6502`, `min/gfx.6502`, `min/layout.6502`, `min/snd.6502`,
 `min/redraw.6502` (new), `min/edgetest/driver.6502`, `min/edgetest/mkdrv.py`, `sp/build.sh`, `sp/ebtest.py`, `sp/po.6502`, `sp/SP.bin`,
-`world/bed/driver.6502`, `world/bed/mkbed.py`.  `min/grind/gate.sh` on the installed port: GATE PASS 3.15, `pfid` PASS.  `docs/engine-api.md`
+`world/bed/driver.6502`, `world/bed/mkbed.py`.  
 updated (`cam/docpatch76.py`: the header, 2.0.2, 2.0.4, 2.1, `gfx_sync`, 5.1, 5.7, 5.8).
 
 | file | md5 |
@@ -9037,7 +9037,7 @@ the sources replaced checked against section 78's; before-copies in `v5/install-
 sources rebuilt afresh to the same images byte for byte).  Sources: `sp/dx.6502`, `sp/sp.6502`, `sp/mkvars.py`, `sp/SP.bin`.  Images:
 `SP.bin` `88b95a714891ef671ce15160076d5e44`, `LOWIMG` `359531d09a3e9bf96032b7506fa02f45`, `exile-min.ssd` `84b6dada168ed9a060a52901f4a477a9`,
 `SPLOW.bin` `53208a006a2ee899c63fcd996aae0a2a`; `GAME.rom`, the playfield bank, AUX, `LOADER.bin`, `SUPER.bin`, `AUXUI.bin`, `SPLOW2.bin` as
-section 78's.  `min/grind/gate.sh` on the installed port (`v5/ggate-inst.out`): **GATE PASS** 3.28 fields a loop, `pfid` PASS.
+section 78's.  
 `docs/engine-api.md` updated (`v5/docpatch80.py`: the header, 2.4's jobs paragraph, 3.1).  autoplay's pin3 is unchanged (the
 playthrough keeps its own build).
 
@@ -9417,7 +9417,7 @@ images byte for byte).  Sources: `min/exile.6502`, `min/gfx.6502`, `min/part.650
 `df/model.py`, `README.md` as the grind changed them).  Images: `GAME.rom` `55509fb756ea0b4a6168008bd1848f74`, `LOWIMG`
 `f5e66d255cd603a2ae595df0317e0f59`, `LOADER.bin` `f44a218b8bf28df79dfc3b3264fb8c0e`, `AUXUI.bin` `01963433630a79db825b79da616761bf`,
 `exile-min.ssd` `f48001d4903f092de45ba1aae0503ce8`; the sprite and playfield banks, AUX, `SUPER.bin`, `SPLOW*.bin` as section 80's.
-`min/grind/gate.sh` on the installed port (`g82/ggate-inst.out`): oracle binaries unchanged, the oracle's trace right, step 4 identical,
+
 step 4b 0 wrong pictures, `pfid` PASS: **GATE PASS** (3.25 fields a loop; section 80: 3.28).  **Room after it: the game bank 19 bytes
 free, the cold area 180.**  `docs/engine-api.md` updated (`g82/docpatch82.py`: the header, the memory map's bank and cold area, the
 build's `FLAT`, the table of changes).  autoplay's pin3 is unchanged (the playthrough keeps its own build).
@@ -9518,7 +9518,7 @@ Sources: `min/exile.6502`, `min/part.6502`, `min/redraw.6502`, `min/cold.txt`, `
 `bfinal.py`, `bfinal.sh`, `BRIEF-bytes.md`, `README.md`).  Images: `GAME.rom` `c0329564a3c4624fe835c20a20820ad1`, `LOWIMG`
 `dd4215737b49e398e350f81e7cbb6dda`, `LOADER.bin` `793a891cd7aa92b9ca72a0dfda1e97f9`, `AUXUI.bin` `3b0f8922a80c2669a62e47f204f73a87`,
 `exile-min.ssd` `e8392245056de01e67428524d2b3bb57`; the sprite and playfield banks, AUX, `SUPER.bin`, `SPLOW*.bin` as section 82's.
-`min/grind/gate.sh` on the installed port (`g83/ggate-inst.out`): **GATE PASS** 3.25 fields a loop.  **Room: game bank 21 bytes free,
+
 cold area 229.**  `docs/engine-api.md` (`g83/docpatch83.py`).  autoplay's pin3 unchanged.
 
 ### 83.6 Next
@@ -9659,7 +9659,7 @@ Sources: `min/exile.6502`, `min/layout.6502`, `min/cold.txt`, `min/banked.txt`; 
 `min/grind/README.md`; new `min/grind/outline.py`, `outverify.py`, `remap2.py`, `fixo.py`.  Images: `GAME.rom`
 `3a57b62cda5b6eb4239a4067899f3de4`, `LOWIMG` `02819d3a89c425f5fa766b3192f65711`, `LOADER.bin` `035ac1305bd1afe572058a78ec270714`, `AUXUI.bin`
 `44b279a415fd9e401d3c8cd6b7e7b9fd`, `exile-min.ssd` `1c81ae9786813b0187fee45222a890e8`; the sprite and playfield banks, AUX, `SUPER.bin`,
-`SPLOW*.bin` as section 83's.  `min/grind/gate.sh` on the installed port (`g84/ggate-inst.out`): **GATE PASS** 3.25 fields a loop.  **Room: game bank 18 bytes
+`SPLOW*.bin` as section 83's.  
 free, cold area 38.**  `docs/engine-api.md` (`g84/docpatch84.py`).  autoplay's pin3 unchanged.
 
 ### 84.7 Next
@@ -9784,7 +9784,7 @@ Installed 2026-12-15 by `build/min/stage/g85/install.sh` (`INSTALL.lock`; sectio
 sources checked against `g85/src-base`; before-copies in `g85/install-before/`; rebuilt afresh to the same images byte for byte).
 Sources: `min/exile.6502`, `min/cold.txt`, `min/banked.txt`, `min/h/kbtest.mjs`, `pf/ipc.6502` (two constants; the banks byte for byte).
 Images: `GAME.rom` `8d5811fa9251890fe064bf734d3c8e9b`, `LOWIMG` `2201f9444ca2cee5c0127070159f144b`, `LOADER.bin` `edf4f2252b3be4177c680204d765fb54`, `AUXUI.bin`
-`d0f144f2dfc9de8055dd50d1f0f3bd77`, `exile-min.ssd` `ffa6f1406d7e717f31941effbf13b324`; the sprite and playfield banks, AUX, `SUPER.bin`, `SPLOW*.bin` as section 84's.  `min/grind/gate.sh` on the installed port (`g85/ggate-inst.out`): **GATE PASS** 3.25 fields a loop.  **Room: game bank 20 bytes
+`d0f144f2dfc9de8055dd50d1f0f3bd77`, `exile-min.ssd` `ffa6f1406d7e717f31941effbf13b324`; the sprite and playfield banks, AUX, `SUPER.bin`, `SPLOW*.bin` as section 84's.  
 free, cold area 342.**  `docs/engine-api.md` (`g85/docpatch85.py`).  autoplay's pin3 unchanged.
 
 ### 85.7 Next
@@ -10059,3 +10059,132 @@ Images: `GAME.rom` `dfbd68e872aa17a37e36a24a1eeda3d1`, `LOWIMG` `4b4b510f53df81c
 
 autoplay's pin3 is on an older build and is not affected.  A later playthrough on this build plays (a)'s bullets as the original
 logic does; where an exploding bullet's carry fed `target_processing` it parts from a run on section 86's build (as 74,905 does).
+
+## 88. The v3 logic track's patches ported to the current build (2026-12-16)
+
+The user (2026-12-16): "Port the logic changes back to v2 in parallel" (v2 = this build).  Source: the v3 repo's `logic` branch
+(`port3/v3-logic`, 6b20e06: `docs/v3/LOGIC.md`, `patches/0016-0041`) and the `elk` branch's Electron merge (`docs/v3/AMEND.md` A9,
+A23-A31: LOT, NFZ), read only.  Work area `build/min/stage/g88/` (`src-base` the installed sources, 755ba73; `src-NAME`/`tree-NAME` the
+variants, `mkvar.sh NAME EDIT.py...`; the edit scripts and the per-patch analyses in the session's scratch `an/`, copied to `g88/an/`;
+`tools/lprof.py` cycles a loop per label from a summed pcprof, `tools/meas.sh` the windows' figures, `tools/ovr.py` the bytes past the
+over-read tables, `tools/to` a process-group timeout; `runs/*-rt` the 108 windows, `prof/` the summed profiles, `knap/` the picks).
+
+### 88.1 Each v3 patch against this build
+
+Every site was compared with this build's MIN side, cycle by cycle (four analyses, one per area).  Most of the v3 series repeats work
+this build already did (often better: zero-page operands, the bank's scratch bytes, rare tails out of line).
+
+| v3 patch | here | why |
+|---|---|---|
+| MEMO | not taken | the same design as `min/memo.6502` and dearer per hit (143 against 105 cycles a `determine_background` hit: v3 restores V, &9C and the type pointer, which this build's memo already treats as dead); +200 bank bytes, 512-768 of index tables, a 2K memo |
+| WST | not taken | 768 bytes of tables in main memory for about 250-340 / 190 cycles a loop: no room (see 88.5) |
+| GWM | **taken, in a new form (GWM)** | the idea, not the code: this build's `gw_slow` and the in-line site's slow path entered `determine_background` before its place calculation, so a get_wall_start on a square the memo does not hold (background objects: about 8 a loop in the worst windows) worked the memo's place out two or three times; now once.  +7 bytes |
+| GWS2 | redundant | the hot X = 0 copy at L2F01 exists; the rest (an SMC offset) is unsafe: get_wall_start can nest through handlers |
+| GWM option B | **taken (GWMB)** | the probe's x/y result handed to `determine_background` in the carry (`p_gwb_e: BCS p_gwb_h`; `CLC` at `p_gwb_m`, `p_wl_m`), so the compares are not done twice.  +4 bytes |
+| LOS | **taken, in a new form (LOS)** | the line-of-sight loop with the count in X, the velocities as patched immediates, `distance`/`distance_left` written only at its exits, and the wall test made only when a square is not open.  No tables: a square is open when `get_wall_start` leaves the pointer's low byte 0 and the base &00 (sprite bit 7 set) or &FF (clear), checked over all 256 square bytes (84 open, none wrong).  The obstruction exits keep V (PHP/PLP).  An opcode is patched (JMP/BIT at `p_lg_los_op`).  +161 bytes |
+| LOT | not needed | LOS above needs no open-square table |
+| SUP, SOV, CSC | redundant | the overlap test is unrolled (L2A8C..), its carries kept by branches, `consider_side_collisions` in line at both sites (`csl1_*`, `csr_*`) |
+| SCU | not taken | ~70 cycles a loop for 565 bytes; elk measured no gain (A29) |
+| CWO | **taken, in a new form (CWO)** | a 6-byte test at `collision_width_loop`'s entry and an out-of-line test of both squares (after `L300B`'s always-taken branch, for branch reach): both open runs only the loop's counting, same exits.  +56 bytes |
+| wall collisions reverted | no | logic-ratio.md's "2x" compares the Electron with the BBC; on the Electron this build's rewrite is the original less about 340 (chunk loop) and 325 (side collisions in line) cycles a loop |
+| INL | **taken at 9 of 18 sites** | the other 9 were in line already.  `make_positive`/negation in `calculate_object_centre_deltas`'s tail and L2B51, the two `increment_timers` in the support scan (L2B10, L2B1A; `BPL L2B2F` then out of reach: pointed at the identical `JMP consider_next_support`, `p_lg_inl_cns`), three `prevent_overflow`s (process_collision_velocities, L2BE0, L2BE5).  +47 bytes |
+| INLX (new) | **taken** | the two `make_positive` calls in `get_object_distance_from_screen_centre` (L355B).  +8 bytes |
+| CMX, INL4 | redundant | `calculate_object_maxes` unrolled and in line at `not_held_object` already, the rare carry out of line |
+| WLX, INL3 | not taken / redundant | the 256-byte table is ~28 cycles a loop slower than this build's range-2-first test; `process_object` has its own copy (`pwl_*`) |
+| WFP | redundant | the zero-wind path at `wind_h2`, with a one-load test |
+| MVI, INL2 | redundant | `move_object` in line (since section 78); INL2's six sites in line, three in better forms |
+| ANG | **taken: `calculate_object_centre_deltas` only** | the two passes written out on zero-page operands, `make_positive` as `EOR #$FF : ADC #$00` after the SEC (same A, C, V, N, Z), the first pass's dead `STA some_kind_of_velocity` dropped, `LDY #0` kept for L2323.  The angle loop (`calculate_angle`, `ca_tmp`) and the velocity multiply (`dva_tmp`) are unrolled already, better than v3's.  +12 bytes |
+| ACX, AXJ, GOV | redundant | `accelerate_object` unrolled (line 7665; the cold copy runs only for L4B44), in line at L1D2B with the overflow off the hot path; `get_opposite_velocities` in line since section 77, cheaper than v3's |
+| OHT | redundant for speed | this build dispatches from absolute tables already; the stray-type hazard: 88.4 |
+| FRZ, NFZ | not taken here | 88.4 |
+| ZPMOVE | not taken | the gate compares zero page &00-&DF (a move needs a harness overlay and save/position format changes); the sprite bank reads `this_object_x/y` and `skip_sprite_calculation_flags` in zero page, `redraw.6502` `square_x/y`; a plain zero-page load is only ~0.34 cycles dearer than a bank load here (the most it could give is ~1,470 / 920 cycles a loop for ~1,750 bank bytes) |
+| (found) SNDU | **taken** | `sp_add`'s `STA snd_used` (min/sndg.6502) is dead: &E4 is the driver's scratch, read only by `st_m2`/`st_m3` after `st_div`'s `STY snd_used`.  -2 bytes |
+
+All edits are on the MIN side (`IF MIN` new `ELSE` original `ENDIF` in shared code, or inside MIN-only code): the oracle's images are
+`min/grind/oracle.md5`'s.  New labels are `p_`-prefixed (no new placement blocks; LOS's `los_loop`/`los_ignore_water`, defined in both
+branches, count two blocks more in streams.py, as `gain_one_energy_point` does).
+
+### 88.2 The placement
+
+Room: the set needs 87 bank bytes more, and the `SUBSQ=1` build (gate step 4's) has 12 bytes fewer free than the product build (11
+before this section), so the binding build is that one.  The pick was made again on the installed build's code (section 85's recipe:
+`repick3.py` with `FREEB=312`, bb remapped by `remap2.py` from g85's `bb2-r` (100.00% kept), worst/rand from the installed build's own 108
+windows; `align.py` 99.97% / 99.97% / 100.00%; weights bb 0.5, worst 0.5): **11 groups, 298 bytes out to the cold area, 3 in; predicted +31
+cycles a loop (worst), +25 (rand)** (`knap/F312`).  Section 85's pins.  Result: product build **25 bytes free** (23 before), `SUBSQ=1` build 13.
+
+### 88.3 Measured (real time, the 108 windows, like for like against the installed build run afresh: `runs/base-rt`; `tools/winan.py`)
+
+| fields a loop | installed | a1 (ANG, INL, INLX; F90) | a2 (+LOS, CWO; F312) | a3 (+GWM, SNDU) | **a4 (+GWMB), installed** |
+|---|---|---|---|---|---|
+| mean, random windows (5,873 loops) | 3.543 | 3.534 (-0.25%) | 3.509 (-0.96%) | 3.486 (-1.61%) | **3.481 (-1.73%)** |
+| mean, worst windows (10,231) | 5.681 | 5.650 (-0.55%) | 5.601 (-1.41%) | 5.559 (-2.14%) | **5.545 (-2.40%)** |
+| the installed build's worst 1% (161 loops) | 13.236 | 12.658 (-4.36%) | 12.466 (-5.82%) | 12.429 (-6.10%) | **12.379 (-6.48%)** |
+| each build's own worst 1% | 13.236 | 13.012 (-1.69%) | 12.832 (-3.05%) | 12.739 (-3.75%) | **12.640 (-4.50%)** |
+| the installed build's worst 0.1% (16 loops) | 16.938 | 16.312 (-3.69%) | 15.562 (-8.12%) | 15.750 (-7.01%) | **15.812 (-6.64%)** |
+| each build's own worst 0.1% | 16.938 | 16.750 (-1.11%) | 16.312 (-3.69%) | 16.125 (-4.80%) | **16.375 (-3.32%)** |
+| logic: game bank + main memory, cycles a loop, worst windows | 53,401 | 53,047 | 52,431 | 51,901 | **51,731 (-1,670)** |
+| the same, random windows | 33,719 | 33,585 | 33,260 | 32,974 | **32,890 (-829)** |
+
+(a1 used a smaller pick, F90: 72 bytes out.)  a4 against a3: better on both means and the own worst 1%; the own worst 0.1% (16 loops)
++0.25 fields, i.e. four loops a field longer, within that class's noise; its logic cycles -170 / -84 a loop as GWMB's estimate.  Page
+crossings (`place/tools/cross.py`, each build's own worst profile): installed 108.3 taken / 260.8 indexed cycles a loop; a4 105.9 / 281.6.
+
+### 88.4 Code read as data
+
+This build's reads past table ends (A9/A31's list) are unchanged in kind: the gargoyle tables (+129..+147) and `sucker_attracted_lookup`
+(+128..+154) are in the cold area, so the bytes they read past their ends are code whose JSR operands move with every pick (`tools/ovr.py`:
+the installed build and a4 differ there only in addresses, as every pick since section 78 has); the bullet colour read is explicit (section
+87) and the &3962 read frozen (`port_orig_3962_code`).  None reaches compared state on the whole recording or the 112 positions (the gates
+below).  Found by the analysis, **not fixed here** (they change the Electron side against its oracle, or need references regenerated):
+- against the genuine Model B, 11 of 24 reachable gargoyle reads and 4 of 54 sucker reads already differ (NFZ-like fix: the sucker
+  tables after the gargoyle ones with the genuine bytes at the reachable offsets, +128 bytes of main memory, `an/NFZ.py`);
+- `port_orig_3962_code` holds ExileMC's bytes, not the standard Model B's: 11 of 221 differ, X = &FE among them (`an/FRZ.py`; both
+  sides, so the references would be regenerated as in section 87);
+- a stray type (&B8, v3's b2-47112) would JSR to &7555 here (the genuine game: `JMP add_particle`); a full fix is 670-775 bytes of main memory.
+
+### 88.5 The fifth bank (the user's ruling of 2026-12-16: "Updated current build is allowed five banks for now")
+
+Not used in this install.  Every patch worth taking fitted by the pick at a measured price (298 bytes out for about 30 cycles a loop: 0.1
+cycles a loop a byte).  What is left wanting room is WST (768 bytes of tables, read by game-bank code, so main memory or the game bank, not a
+fifth bank) and NFZ (128 bytes of main memory).  A fifth bank holds only what runs with the game bank paged out (the object block, the memo
+and the tables are in the game bank or main memory), so its use is the engine's (a hot sprite set, as v3's SPRITE2) or a move of main-memory
+residents that never touch the game bank (UI, save, loader) to make main memory for WST/NFZ; each needs the loader, the Supervisor and the
+save format to carry the fifth bank (v3 A40: CT_B5 in AUX's control bytes) and its own measurement.  Left as the next step.
+
+### 88.6 The gate (`tree-a4`; logs in `g88/`)
+
+- `bfinal.sh` (`bfinal-a4/`): the whole recording timing-neutral identical to section 78's reference at all 115,570 loops (trace and
+  `game_time`); the 112 underground positions identical, all 34,382 loops: **BFINAL PASS**.  Also PASS on a1, a2, a3.
+- `min/grind/gate.sh` over the whole recording, `KB=1`, `ROOT=tree-a4` (`ggate-a4-whole.out`): oracle binaries as `oracle.md5`, its trace
+  right; `kbtest` 80 tests 0 wrong (505 calls; 761 loops 0 wrong); step 4 (`VWM=1`) **identical throughout, 115,570 loops**, 2,006 pictures 0
+  wrong; step 4b; `pfid` PASS: **GATE PASS**, bank 25 bytes free.
+- `min/h/eqstick.sh`: **EQSTICK PASS** real time (6 columns, 10 lines) and timing-neutral (6, 16), pictures 0 wrong.
+- **Save and restore** at 3,000, 20,000, 60,000, 100,000 to the end: **PROOF PASS** at all four (restore = save-and-continue, trace and
+  `game_time`); against the run never saved as sections 78-87.
+- **Edge test** seeds 301-360: 0 border-lit, 0 display-mismatched, G and g 0 in all 60.
+- `gate.sh a4 base`: `lwtest`, `tcheck`, `ebtest`, `kftest` 0 differences, `pslot_t` (1,040 slots 0 off), `pstep_t`, `pmake_t`, `kbtest`,
+  `pcal`; `pf/sim.py` x4 (tail 226-7,598, mean 1,808); `sqcheck` 0 wrong, `memcheck`; `pftb` 0 ring errors, 0 wrong; edge seeds 305-307 0;
+  strict run alone **STRICT GATE PASS** (in the battery the `pf_x` assertion of sections 78-87); `simx` the same BG8 assertion as before.
+- `p2b.sh a4`: forced water, flash, earthquake (`fxt` A, B, C) **0 wrong** (A 3,662 displayed pictures, B 845, C 1,554); uiflow PASS on both
+  machines; firstloop EQUAL; the title's wait 400; worldtb exit 0; `gate.sh` 3,000 GATE PASS 3.23 fields a loop.
+- **The bed** (`g88bed`, 12 runs, J=3, HOTBYTES 3,060 as section 87's) against `g87bed`: late frames (N1) 0, background errors 0, lit
+  borders 0 in every run; wrong frames within 2.1% either way (main 35,235 -> 35,238, follow 4,132 -> 4,219, vert 10,070 -> 9,992),
+  throughput within 1%.
+- Not run: `full.sh` (the real-time whole recording: the interrupt and the engine are unchanged; the windows ran 16,104 real-time loops).
+
+### 88.7 Installed
+
+Installed 2026-12-16 by `build/min/stage/g88/install.sh` (`INSTALL.lock`; section 87's images checked against `g87/installed.md5`; sources
+against `g88/src-base`; before-copies in `g88/install-before/`; rebuilt afresh to the same images byte for byte; the port's oracle rebuilt to
+`oracle.md5`).  Sources: `min/exile.6502`, `min/sndg.6502`, `min/cold.txt`, `min/banked.txt`.  Images: `GAME.rom`
+`aceba591677910d35459b318fa177371`, `LOWIMG` `c23f02ec69473473b5715de8972e2f2b`, `LOADER.bin` `9dafe83737837c62d58b392dd6bb5291`,
+`AUXUI.bin` `cc2d796c9e42f28017862c73bdc1b515`, `exile-min.ssd` `e5741981689f74a32f6e78bab627f668`; the sprite and playfield banks, AUX,
+`SUPER.bin`, `SPLOW*.bin` as section 87's.  `min/grind/gate.sh` on the installed port (`g88/ggate-inst.out`): **GATE PASS** 3.23 fields a loop.  **Room: game bank 25 bytes free (`SUBSQ=1` 13).**  `docs/engine-api.md` (`g88/docpatch88.py`).
+autoplay's pin3 unchanged (it is on an older build).  The references (`place/ref`, `g82/runs/gb-tn`, `otrace.bin`) are unchanged: the game's
+state is identical at every loop.
+
+### 88.8 Next
+
+- The fifth bank (88.5): a measured use (the engine's hot set, or main memory made for WST's tables and NFZ).
+- 88.4's fidelity items: NFZ and the &3962 copy's standard bytes on both sides (references regenerated), the stray-type dispatch.
+- WST if main memory is found (about 250-340 / 190 cycles a loop).

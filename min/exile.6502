@@ -5485,12 +5485,14 @@ IF MIN                          ; (MIN, section 14: the square memo: min/memo.65
     EOR square_x
     AND #$7F
     TAY
+.p_lg_gwm_k                     ; (GWM-lite) entered here by gw_slow with Y = the place, X = 0, new_object_data_pointer = 0 (C, N, Z: dead, the CMP below)
     LDA square_x
     CMP mm_x,Y
     BNE mm_miss
     LDA square_y
     CMP mm_y,Y
     BNE mm_miss
+.p_gwb_h                        ; (GWMB) gw_slow's known square comes here (via p_gwb_e)
     LDA mm_m,Y                  ; the hit: what calculate_background would leave, and its result to dbg_post
     STA square_is_mapped_data
     LDA mm_d,Y
@@ -5498,6 +5500,8 @@ IF MIN                          ; (MIN, section 14: the square memo: min/memo.65
     LDA mm_r,Y
     JMP dbg_hit
 .mm_i       EQUB 0              ; the place of the square being worked out
+.p_gwb_e                        ; (GWMB) gw_slow's entry: Y = the place, X = 0, new_object_data_pointer = 0; C = 1: the probe
+    BCS p_gwb_h                 ; matched x and y (a hit); C = 0: it did not (a miss, falls into mm_miss)
 .mm_miss
     STY mm_i
 ENDIF
@@ -8524,6 +8528,34 @@ ENDIF
 ;;  leaves with A = support_delta_x_low, &b7 = support_delta_y_low, &b8 = delta_magnitude
 ; Area: kern
 .calculate_object_centre_deltas
+IF MIN                          ; (ANG, v3 0028: the two passes unrolled, y then x: direct zero-page operands instead of
+                                ; abs,Y on zero page; make_positive in line; the entry STA some_kind_of_velocity dropped:
+                                ; pass 2 overwrites it before any read; Y = 0 after, as the loop leaves it)
+    LDA stack_object_y_centre_low                       ; &8a (C from the caller, as before)
+    SBC this_object_y_centre_low_OR_particle_y_low      ; &89
+    STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4 ; &7d
+    LDA stack_object_y_centre                           ; &8e
+    SBC this_object_y_centre_OR_particle_y              ; &8d
+    STA support_delta_y_OR_wall_y_start_base            ; &7e
+    SEC
+    BPL *+6                     ; make_positive in line (N = 1 here): C = 1 from the SEC, so EOR #$FF : ADC #$00 is its
+    EOR #$FF                    ; CLC : EOR #$FF : ADC #$01 (same A, C = 0, V, N, Z)
+    ADC #$00
+    ROL velocity_signs_OR_pixel_colour ; velocity-signs (C into the x pass's SBC, as the loop gave it)
+    STA some_kind_of_velocity ; tmp
+    LDA stack_object_x_centre_low                       ; &88
+    SBC this_object_x_centre_low_OR_particle_x_low      ; &87
+    STA support_delta_x_low                             ; &7b
+    LDA stack_object_x_centre                           ; &8c
+    SBC this_object_x_centre_OR_particle_x              ; &8b
+    STA support_delta_x_OR_wall_y_start_lookup_pointer  ; &7c
+    SEC
+    BPL *+6
+    EOR #$FF
+    ADC #$00
+    ROL velocity_signs_OR_pixel_colour ; velocity-signs
+    LDY #$00                    ; Y = 0 for L2323's halving count (N, Z: the ORA below sets them)
+ELSE
     LDY #$04 ; first y direction (Y = 4), then x direction (Y = 2)
 .L2300
     STA some_kind_of_velocity ; tmp
@@ -8541,6 +8573,7 @@ ENDIF
     DEY
     DEY
     BNE L2300 ; now do it again for the x direction
+ENDIF
     ORA some_kind_of_velocity ; tmp                   ; A = support_delta_y | support_delta_x, ie largest of the two
     ASL A
 .L2323
@@ -8553,7 +8586,17 @@ ENDIF
     BNE L2323 ; keep having A until zero
     STY delta_magnitude
     LDA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4 ; support_delta_y_low
+IF MIN
+    {                               ; (INL) make_positive in line, CLC moved into the negating path (C is dead: the JMP make_positive below clears it first)
+    BPL lg_inl_cd
+    EOR #$FF
+    CLC
+    ADC #$01
+.lg_inl_cd
+    }
+ELSE
     JSR make_positive
+ENDIF
     STA some_kind_of_velocity
     LDA support_delta_x_low
     JMP make_positive
@@ -8881,12 +8924,12 @@ IF MIN
     TAY
     LDA square_x
     CMP mm_x,Y
-    BNE gw_slow
+    BNE p_gwb_m
     LDA square_y
     CMP mm_y,Y
-    BNE gw_slow
+    BNE p_gwb_m
     LDA mm_wv,Y
-    BEQ gw_slow
+    BEQ gw_slow                 ; (GWMB: C = 1 here, the CMP above was equal)
                                 ; (section 20: an ASL A here was dead: A and every flag are dead to the exit)
     LDA #0
     STA new_object_data_pointer
@@ -8910,15 +8953,20 @@ IF MIN
     STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4,X
     JMP L248F
 .gw_i       EQUB 0
-.gw_slow
+.p_gwb_m                        ; (GWMB) the probe failed on x or y: C = 0 (a miss); a known square comes in below with C = 1
+    CLC
+.gw_slow                        ; (GWMB: C = 1, x and y matched; C = 0, not.  Nothing below changes C before p_gwb_e)
     STY gw_i
     TXA
-ENDIF
     PHA
-IF MIN=0
+    LDX #$00                    ; (GWM-lite) determine_background's first two instructions, done here: its place is Y already
+    STX new_object_data_pointer
+    JSR p_gwb_e                 ; (GWMB) determine_background past its place and its compares
+ELSE
+    PHA
     STX L248F+1 ; self modifying code - preserve X
-ENDIF
     JSR determine_background                        ; find out background in this square
+ENDIF
     TAY ; Y = background
     PLA
     TAX ; X is set based on how we were called
@@ -10171,6 +10219,7 @@ ENDIF
     STA support_overlap_x_OR_wall_y_start_lookup_pointer_4+2
     ORA support_overlap_x_low_OR_wall_sprite+2
     BNE p_lb3                ; (Port: BEQ consider_next_support: out of a branch's reach)
+.p_lg_inl_cns                    ; (INL) also the target of the BPL below sup_j2 for MIN (L2B2F is out of its reach)
     JMP consider_next_support
 .p_lb3
 IF MIN                          ; (MIN: the tables and the object stack are together, as in the original)
@@ -10195,7 +10244,11 @@ ENDIF
     SBC #$00 ; is support_y > this_y_max ?
     CPX this_object_x_max_low+0         ; C = (X >= x_max_low) = the carry the first SBC produced (was PLP)
     SBC this_object_x_max+0
+IF MIN
+    BPL p_lg_inl_cns         ; (INL) the JMP consider_next_support above: L2B2F is out of reach once increment_timers is in line
+ELSE
     BPL L2B2F ; (a JMP consider_next_support, in range)
+ENDIF
     STA support_delta_x_OR_wall_y_start_lookup_pointer+0
     LDA zp_various_9b+0
     ORA #$0F
@@ -10247,12 +10300,36 @@ ENDIF
     BEQ L2B2F ; if so, ignore this and continue loop
 .L2B10
     TAX
+IF MIN
+    ADC timer_4                                       ; (INL) increment_timers in line: the same instructions, the RTS gone
+    ADC timer_1
+    STA timer_1
+    ADC timer_3
+    STA timer_3
+    ADC timer_2
+    STA timer_2
+    ADC timer_4
+    STA timer_4
+ELSE
     JSR increment_timers
+ENDIF
     ORA this_object_supporting                  ; only note the support half the time
     BPL L2B1A
     STX this_object_supporting                  ; note the supported object
 .L2B1A
+IF MIN
+    ADC timer_4                                       ; (INL) increment_timers in line: the same instructions, the RTS gone
+    ADC timer_1
+    STA timer_1
+    ADC timer_3
+    STA timer_3
+    ADC timer_2
+    STA timer_2
+    ADC timer_4
+    STA timer_4
+ELSE
     JSR increment_timers
+ENDIF
 IF MIN                          ; (MIN: the tables and the object stack are together, as in the original)
     ORA weapon_energy_h+2,Y
 ELSE
@@ -10298,7 +10375,17 @@ ENDIF
     LDA support_overlap_x_low_OR_wall_sprite-4,X ; X = 6, &81 support_overlap_y_low; X = 4, &7f support_overlap_x_low 
     ROR A ; and seven highest bits of support_overlap_xy_low
     PLP
+IF MIN
+    {                               ; (INL) make_positive in line, CLC moved into the negating path (C is dead: CMP follows)
+    BPL lg_inl_ov
+    EOR #$FF
+    CLC
+    ADC #$01
+.lg_inl_ov
+    }
+ELSE
     JSR make_positive
+ENDIF
     CMP zp_various_9c ; biggest_overlap
     BCS no_bigger                                       ; is this bigger than biggest_overlap?
     STA zp_various_9c ; biggest_overlap                         ; if so, store it
@@ -10375,7 +10462,16 @@ ENDIF
     LSR number_particles_OR_this_object_gravity_flags ; collision_velocity_flags                        ; &0c (x direction) or &03 (y direction)
     BCS L2BD4 ; only add if it's the right direction
     ADC zp_various_a2,X ; X = 0, &a2 collision_velocity_out_this; X = 2, &a3 collision_velocity_out_other
+IF MIN
+    {                               ; (INL) prevent_overflow in line: the same instructions, the RTS gone
+    BVC lg_inl_po1
+    LDA #$7F
+    ADC #$00
+.lg_inl_po1
+    }
+ELSE
     JSR prevent_overflow
+ENDIF
 .L2BD4
     BIT zp_various_9e ; support_weight_direction
     BMI L2BE0
@@ -10389,13 +10485,31 @@ ENDIF
     PHA
     CLC
     ADC zp_various_a0,X ; inlined first pass of the shared tail (was JSR L2BE5)
+IF MIN
+    {                               ; (INL) prevent_overflow in line: the same instructions, the RTS gone
+    BVC lg_inl_po2
+    LDA #$7F
+    ADC #$00
+.lg_inl_po2
+    }
+ELSE
     JSR prevent_overflow
+ENDIF
     STA zp_various_a0,X
     PLA
 .L2BE5
     CLC
     ADC zp_various_a0,X ; X = 0, &a0 collision_velocity_this; X = 2, &a1 collision_velocity_other
+IF MIN
+    {                               ; (INL) prevent_overflow in line: the same instructions, the RTS gone
+    BVC lg_inl_po3
+    LDA #$7F
+    ADC #$00
+.lg_inl_po3
+    }
+ELSE
     JSR prevent_overflow
+ENDIF
     STA zp_various_a0,X ; X = 0, &a0 collision_velocity_this; X = 2, &a1 collision_velocity_other
     RTS
 .do_momentum_exchange
@@ -10785,12 +10899,12 @@ IF MIN
     TAY
     LDA square_x
     CMP mm_x,Y
-    BNE p_wl_slow
+    BNE p_wl_m
     LDA square_y
     CMP mm_y,Y
-    BNE p_wl_slow
+    BNE p_wl_m
     LDA mm_wv,Y
-    BEQ p_wl_slow
+    BEQ p_wl_slow               ; (GWMB: C = 1 here, the CMP above was equal)
     STX new_object_data_pointer
     LDA mm_m,Y
     STA square_is_mapped_data
@@ -10817,8 +10931,11 @@ IF MIN
 .p_wl_ldx
     LDX this_object_water_level
     BCC L2F3F                   ; (always)
-.p_wl_slow
-    JSR get_wall_start_7c_7f
+.p_wl_m                         ; (GWMB) the probe failed on x or y: C = 0 for gw_slow
+    CLC
+.p_wl_slow                      ; (GWM-lite) X = 0, Y = the place: get_wall_start_7c_7f's own STX, then its slow way, the place not made again
+    STX L248F+1
+    JSR gw_slow
 .p_wl_got
 ELSE
     LDA this_object_x
@@ -11035,6 +11152,11 @@ ENDIF
 .L2FCC
     STA find_carry ; y_max_minus_wall_base
     STA smc_cmp_fc+1 ; SMC: patch the CMP operand below
+IF MIN
+    LDA support_delta_x_OR_wall_y_start_lookup_pointer ; (CWO, an/CWO.md) both pointers' low bytes 0: perhaps both squares
+    ORA support_overlap_x_OR_wall_y_start_lookup_pointer_4 ; open (p_lg_cwo_t, out of line); else the loop as it is
+    BEQ p_lg_cwo_t
+ENDIF
 .collision_width_loop
     LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y ; wall_y_start_lookup_pointer               ; for each chunk, consider:
 .smc_cmp_a0
@@ -11055,6 +11177,9 @@ ENDIF
     INY
     CPY #$08 ; does the object span a x square boundary?
     BCC collision_width_loop
+IF MIN
+.p_lg_cwo_next                  ; (CWO: the count-only loop's way to the next square)
+ENDIF
     INC square_x                                      ; if so, recalculate the square
     STX other_object_minus_10_OR_this_object_width_divided_32 ; keep zero page &AB as the original has it (the calls below can unwind)
     JSR get_wall_start_80_83
@@ -11089,6 +11214,39 @@ ENDIF
 .L300B
     LDY #$00
     BEQ collision_width_loop_with_recalc
+IF MIN
+.p_lg_cwo_t                     ; (CWO) open = base &00 with wall_sprite bit 7 set, or base &FF with it clear (pointer low 0):
+    LDA support_delta_y_OR_wall_y_start_base          ; then the top test's CMP/ROR/EOR leaves N = 1 at every column and y
+    BEQ p_lg_cwo_t0
+    CMP #$FF
+    BNE p_lg_cwo_no
+    LDA support_overlap_x_low_OR_wall_sprite
+    BMI p_lg_cwo_no
+    BPL p_lg_cwo_b              ; (always)
+.p_lg_cwo_t0
+    LDA support_overlap_x_low_OR_wall_sprite
+    BPL p_lg_cwo_no
+.p_lg_cwo_b                     ; the bottom square (&80-&83), the same
+    LDA support_overlap_y_OR_wall_y_start_base_4
+    BEQ p_lg_cwo_b0
+    CMP #$FF
+    BNE p_lg_cwo_no
+    LDA distance_OR_wall_sprite_4
+    BMI p_lg_cwo_no
+    BPL p_lg_cwo_cnt            ; (always)
+.p_lg_cwo_b0
+    LDA distance_OR_wall_sprite_4
+    BPL p_lg_cwo_no
+.p_lg_cwo_cnt                   ; both open: no chunk finds a wall, so the loop only counts (its DEX..BCC, its two exits;
+    DEX                         ; A and C differ from the loop's at both exits and are dead there; V untouched)
+    BMI cwl_exit
+    INY
+    CPY #$08
+    BCC p_lg_cwo_cnt
+    JMP p_lg_cwo_next
+.p_lg_cwo_no
+    JMP collision_width_loop
+ENDIF
 .collision_width_loop_done
     LDA #$FF
     STA other_object_minus_10_OR_this_object_width_divided_32 ; the loop's exit value
@@ -12380,7 +12538,17 @@ IF MIN
 ELSE
     SBC screen_start_square_x                         ; object_x - 4 - screen_x
 ENDIF
+IF MIN
+    {                               ; (INLX) make_positive in line: the same instructions, the RTS gone (C = 0 out is read below)
+    CLC
+    BPL lg_inlx_p1
+    EOR #$FF
+    ADC #$01
+.lg_inlx_p1
+    }
+ELSE
     JSR make_positive
+ENDIF
     STA zp_various_9d ; tmp
     LDA object_stack_y,Y  ; port: ok
     SBC #$01
@@ -12389,7 +12557,17 @@ IF MIN
 ELSE
     SBC screen_start_square_y                         ; object_y - 1 - screen_y
 ENDIF
+IF MIN
+    {                               ; (INLX) make_positive in line: the same instructions, the RTS gone (C = 0 out is read below)
+    CLC
+    BPL lg_inlx_p2
+    EOR #$FF
+    ADC #$01
+.lg_inlx_p2
+    }
+ELSE
     JSR make_positive
+ENDIF
     ADC zp_various_9d ; tmp
     ROR A ; average the two
     RTS
@@ -12543,6 +12721,127 @@ ENDIF
     STA L3670 ; A = &b0 (BCS) or &90 (BCC)            ; self modifying code
     LDX zp_various_9d ; tmp_x
     JSR get_wall_start_7c_7f
+IF MIN
+    ; (LOS: v3's patch 0019, the line-of-sight loop, for this build: an/LOS.md.  X counts distance_left down (the object is
+    ; kept in p_lg_los_ob/ob2; get_wall_start keeps X); distance = the count at the start - X, and both are written at the
+    ; exits only (with background_processing_flag = &40 the only handlers get_wall_start can run are the doors', which read
+    ; and write neither &83 nor &84 and leave at their BVS).  The velocities are ADC # immediates.  A square is open when
+    ; get_wall_start leaves the pointer's low byte 0 and wall_y_start_base = (wall_sprite bit 7 ? 0 : &FF): the original's
+    ; test then finds N = 1 at every column and every square_y_low_max, so it is skipped (JMP at p_lg_los_op).  Exact for
+    ; any bytes get_wall_start leaves (the test reads only those).  square_y_low_max (&81) and the column (Y) are made only
+    ; when the test runs, and made at the exits that need them (the normal exit, the water's), so every exit leaves A, X, Y,
+    ; C, V, &81, &83, &84 as the original's.  Out of line: p_lg_los_wet, p_lg_los_wall, p_lg_los_yo after L3683)
+    STX p_lg_los_ob+1           ; SMC: the object, for the normal exit
+    STX p_lg_los_ob2+1          ; SMC: and the obstruction exits
+    LDA velocity_y
+    STA p_lg_los_vy+1           ; SMC
+    LDA velocity_x
+    STA p_lg_los_vx+1           ; SMC
+    LDA this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; distance_left at the start
+    STA p_lg_los_l0+1           ; SMC
+    STA p_lg_los_l0b+1          ; SMC
+    TAX                         ; X = distance_left from here on
+    LDA support_overlap_x_low_OR_wall_sprite ; (LOS) open square?  wall_sprite's bit 7 to C
+    ASL A
+    LDA #$00
+    SBC #$00                    ; &00 if wall_sprite's bit 7 is set, &FF if not
+    EOR support_delta_y_OR_wall_y_start_base ; 0 if wall_y_start_base is that
+    ORA support_delta_x_OR_wall_y_start_lookup_pointer ; and the pointer's low byte is 0 (the table's first eight bytes: all 0)
+    BNE p_lg_los_c0
+    LDA #$4C                    ; JMP: open, the wall test is skipped
+    BNE p_lg_los_s0                      ; (always)
+.p_lg_los_c0
+    LDA #$2C                    ; BIT: the wall test runs
+.p_lg_los_s0
+    STA p_lg_los_op             ; SMC: the opcode at p_lg_los_op
+.los_loop
+    LDA support_overlap_y_OR_wall_y_start_base_4 ; square_y_low                                  ; consider the next point on our route
+    CLC
+.p_lg_los_vy
+    ADC #$00                    ; SMC: velocity_y
+    STA support_overlap_y_OR_wall_y_start_base_4 ; square_y_low
+.L3634
+    BCS p_lg_los_x              ; SMC: BCS or BCC (los_dir)
+.L3636
+    INC square_y                ; SMC: INC or DEC (los_dir)
+    JSR get_wall_start_7c_7f
+    JMP p_lg_los_yo             ; (the new square's open flag, out of line; back at p_lg_los_x)
+.p_lg_los_x
+    LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4 ; square_x_low
+    CLC
+.p_lg_los_vx
+    ADC #$00                    ; SMC: velocity_x
+    STA support_overlap_x_OR_wall_y_start_lookup_pointer_4 ; square_x_low
+.L3642
+    BCS p_lg_los_op             ; SMC: BCS or BCC (los_dir)
+.L3644
+    INC square_x                ; SMC: INC or DEC (los_dir)
+    JSR get_wall_start_7c_7f
+    LDA support_overlap_x_low_OR_wall_sprite ; (LOS) open square?  wall_sprite's bit 7 to C
+    ASL A
+    LDA #$00
+    SBC #$00                    ; &00 if wall_sprite's bit 7 is set, &FF if not
+    EOR support_delta_y_OR_wall_y_start_base ; 0 if wall_y_start_base is that
+    ORA support_delta_x_OR_wall_y_start_lookup_pointer ; and the pointer's low byte is 0 (the table's first eight bytes: all 0)
+    BNE p_lg_los_c1
+    LDA #$4C                    ; JMP: open, the wall test is skipped
+    BNE p_lg_los_s1                      ; (always)
+.p_lg_los_c1
+    LDA #$2C                    ; BIT: the wall test runs
+.p_lg_los_s1
+    STA p_lg_los_op             ; SMC: the opcode at p_lg_los_op
+    LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4 ; square_x_low
+.p_lg_los_op
+    JMP p_lg_los_w              ; SMC: opcode JMP (open square) or BIT (the wall test below runs); A = square_x_low here
+    AND #$E0                    ; check whether there's a wall there
+    ASL A
+    ROL A
+    ROL A
+    ROL A
+    TAY                         ; (C = 0, as the original's)
+    LDA support_overlap_y_OR_wall_y_start_base_4 ; square_y_low_max, as the original's step made it
+    AND #$F8
+    ORA #$04
+    STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4 ; square_y_low_max
+    LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y ; wall_y_start_lookup_pointer
+    ADC support_delta_y_OR_wall_y_start_base
+    BCC p_lg_los_n
+    LDA #$FF
+.p_lg_los_n
+    CMP support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4 ; square_y_low_max
+    ROR A
+    EOR support_overlap_x_low_OR_wall_sprite
+    BPL p_lg_los_wall           ; if so, there's an obstruction
+.p_lg_los_w
+    BIT los_consider_water
+    BPL los_ignore_water ; is water considered a barrier?
+    LDA support_overlap_y_OR_wall_y_start_base_4 ; square_y_low
+    CMP water_level_low                             ; if so, have we passed through the water?
+    LDA square_y
+    SBC water_level                                 ; if so, there's an obstruction
+.L3670
+    BCC p_lg_los_wet            ; SMC: BCC or BCS (los_dir)
+.los_ignore_water
+    DEX
+    BNE los_loop
+    STX this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; distance_left = 0
+.p_lg_los_l0
+    LDA #$00                    ; SMC: distance_left at the start
+    STA distance_OR_wall_sprite_4 ; distance
+    LDA support_overlap_y_OR_wall_y_start_base_4 ; square_y_low_max and the column, as the last step left them
+    AND #$F8
+    ORA #$04
+    STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4
+    LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4
+    AND #$E0
+    ASL A
+    ROL A
+    ROL A
+    ROL A
+    TAY
+.p_lg_los_ob
+    LDX #$00                    ; SMC: the object
+ELSE
 .los_loop
     LDA support_overlap_y_OR_wall_y_start_base_4 ; square_y_low                                  ; consider the next point on our route
     CLC
@@ -12596,6 +12895,7 @@ ENDIF
     INC distance_OR_wall_sprite_4 ; distance
     DEC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
     BNE los_loop
+ENDIF
     CLC ; no obstructions found; return carry clear
     equb $24; BIT &xx
 .leave_with_carry_set
@@ -12605,6 +12905,51 @@ ENDIF
     STA los_consider_water                          ; consider water unless otherwise ignored
 .L3683
     RTS
+IF MIN
+.p_lg_los_wet                   ; (LOS) the water stops the line: the column and square_y_low_max as the original's step left them
+    PHP                         ; (V from the SBC: leave_with_carry_set hands it back, as the original's)
+    LDA support_overlap_y_OR_wall_y_start_base_4
+    AND #$F8
+    ORA #$04
+    STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4
+    LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4
+    AND #$E0
+    ASL A
+    ROL A
+    ROL A
+    ROL A
+    TAY
+    BPL p_lg_los_ob1            ; (always: Y = 0-7)
+.p_lg_los_wall                  ; (LOS) a wall: Y and &81 are the original's already
+    PHP                         ; (V from the wall test's ADC)
+.p_lg_los_ob1
+    STX this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; distance_left
+    TXA
+    EOR #$FF
+    SEC
+.p_lg_los_l0b
+    ADC #$00                    ; SMC: distance_left at the start; distance = start - X
+    STA distance_OR_wall_sprite_4 ; distance
+    PLP
+.p_lg_los_ob2
+    LDX #$00                    ; SMC: the object
+    JMP leave_with_carry_set
+.p_lg_los_yo                    ; (LOS) after the y step's get_wall_start: the new square's open flag, then the x step
+    LDA support_overlap_x_low_OR_wall_sprite ; (LOS) open square?  wall_sprite's bit 7 to C
+    ASL A
+    LDA #$00
+    SBC #$00                    ; &00 if wall_sprite's bit 7 is set, &FF if not
+    EOR support_delta_y_OR_wall_y_start_base ; 0 if wall_y_start_base is that
+    ORA support_delta_x_OR_wall_y_start_lookup_pointer ; and the pointer's low byte is 0 (the table's first eight bytes: all 0)
+    BNE p_lg_los_c2
+    LDA #$4C                    ; JMP: open, the wall test is skipped
+    BNE p_lg_los_s2                      ; (always)
+.p_lg_los_c2
+    LDA #$2C                    ; BIT: the wall test runs
+.p_lg_los_s2
+    STA p_lg_los_op             ; SMC: the opcode at p_lg_los_op
+    JMP p_lg_los_x
+ENDIF
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
