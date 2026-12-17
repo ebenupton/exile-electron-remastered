@@ -36,6 +36,8 @@ export async function boot() {
   { const ipc = fs.readFileSync(`${ROOT}/pf/ipc.6502`, "utf8"), g = (n) => 0xbfcf - +new RegExp(`^${n}\\s*=\\s*IPC - (\\d+)`, "m").exec(ipc)[1]; C.GATE7 = g("GATE7"); C.GATE7S = /^GATE7S/m.test(ipc) ? g("GATE7S") : C.GATE7; }
   C.sp = (a, n) => hex(`romm ${SPB} ${h(a)} ${h(n)}`);                                   // the sprite bank, read; written
   C.spw = (a, bytes) => cmd(`romput ${SPB} ${h(a)} ${hx(bytes)}`);
+  const PAB = S.pa_lo !== undefined ? 7 : SPB;                                            // (pa: the particles' state is AUX's, sp/pa.6502)
+  C.pa = (a, n) => hex(`romm ${PAB} ${h(a)} ${h(n)}`); C.paw = (a, bytes) => cmd(`romput ${PAB} ${h(a)} ${hx(bytes)}`);
   C.mem = (a, n) => hex(`mem ${h(a)} ${h(n)}`);                                          // main memory, read; written (at once)
   C.memw = async (a, bytes) => { fs.writeFileSync(tmp, Buffer.from(bytes)); await cmd(`ram ${h(a)} ${tmp}`); };
   C.regs = async () => { const f = (await cmd("regs")).split(" "); return { pc: parseInt(f[1], 16), a: parseInt(f[2], 16), x: parseInt(f[3], 16), y: parseInt(f[4], 16), fields: +f[8], v: +f[9] }; };
@@ -55,27 +57,27 @@ export async function boot() {
   C.espanlog = async () => { const o = {}; C.send("espanlog"); for (;;) { const l = await reply(); if (l.startsWith("@ok")) break; const m = /span (\d+) marks (\w+): (\d+) x(\d+)/.exec(l); if (m) o[`${m[1]}:${m[2]}:${m[3]}`] = +m[4]; } return o; };
   C.lspanlog = async () => { const o = {}; C.send("lspanlog"); for (;;) { const l = await reply(); if (l.startsWith("@ok")) break; const m = /path (\w+): (\d+) x(\d+)/.exec(l); if (m) o[`${m[1]}:${m[2]}`] = +m[3]; } return o; };
   // the window and the clip, as the sprite bank has them
-  C.win = async () => { const w = await C.sp(S.w_x, 6), v = async (n, k = 1) => { const b = await C.sp(S[n], k); return k === 1 ? b[0] : b[0] | b[1] << 8; };
+  C.win = async () => { const w = await C.sp(S.w_x, 6), v = async (n, k = 1) => { const b = await (["cl_pa", "p_hold"].includes(n) ? C.pa : C.sp)(S[n], k); return k === 1 ? b[0] : b[0] | b[1] << 8; };
     return { wx: w[0] | w[1] << 8, wy: w[2] | w[3] << 8, pa: w[4] | w[5] << 8, cl_x: await v("cl_x"), cl_w: await v("cl_w"), cl_r: await v("cl_r"), cl_n: await v("cl_n"), cl_pa: await v("cl_pa", 2), hold: await v("p_hold") }; };
   // the particles' state, written: st = { n (last particle, -1 none), idx, left, seen, wl, crn, crph, cr: {...}, rng: [4], parts: [[8 bytes], ...] by place, cache: [[lo, hi, bits], ...],
   //   head, tail, loop, wsel, wls: [lo0, lo1, hi0, hi1], q: [16 bytes] at the tail, hold }
-  C.force = async (st) => { const b1 = (n, v) => S[n] === undefined ? null : C.spw(S[n], [v & 255]);   // (kp_n8, kp_idx: not in the builds after section 23)
+  C.force = async (st) => { const b1 = (n, v) => S[n] === undefined ? null : C.paw(S[n], [v & 255]);   // (kp_n8, kp_idx: not in the builds after section 23)
     await C.memw(0x2f6b, [0]);   // (KB_REQ, pf/ipc.6502: the game's request for the keyboard read is taken off: a forced slot 7 does its unit, not the read)
     if (st.hold !== undefined) await b1("p_hold", st.hold);
     if (st.n !== undefined) { await b1("kp_n", st.n & 255); await b1("kp_n8", (8 * st.n) & 255); }
     if (st.idx !== undefined) await b1("kp_idx", st.idx); if (st.left !== undefined) await b1("kp_left", st.left); if (st.seen !== undefined) await b1("kp_seen", st.seen);
-    if (st.wl !== undefined) await C.spw(S.kp_wl, [st.wl & 255, st.wl >> 8]);
+    if (st.wl !== undefined) await C.paw(S.kp_wl, [st.wl & 255, st.wl >> 8]);
     if (st.crn !== undefined) await b1("cr_n", st.crn); if (st.crph !== undefined) await b1("cr_ph", st.crph);
-    for (const [k, v] of Object.entries(st.cr || {})) await C.spw(S["cr_" + k], Array.isArray(v) ? v : [v]);
-    if (st.rng) await C.spw(S.cr_rng, st.rng);
-    if (st.parts) for (const [k, p] of Object.entries(st.parts)) await C.spw(S.kp_s + 8 * k, p);
-    if (st.cache) for (const [k, p] of Object.entries(st.cache)) await C.spw(S.kp_c + 8 * k, p);
+    for (const [k, v] of Object.entries(st.cr || {})) await C.paw(S["cr_" + k], Array.isArray(v) ? v : [v]);
+    if (st.rng) await C.paw(S.cr_rng, st.rng);
+    if (st.parts) for (const [k, p] of Object.entries(st.parts)) await C.paw(S.kp_s + 8 * k, p);
+    if (st.cache) for (const [k, p] of Object.entries(st.cache)) await C.paw(S.kp_c + 8 * k, p);
     if (st.head !== undefined) await C.memw(PQ.HEAD, [st.head]); if (st.tail !== undefined) await C.memw(PQ.TAIL, [st.tail]); if (st.loop !== undefined) await C.memw(PQ.LOOP, [st.loop]);
     if (st.wls) { await C.memw(PQ.WSEL, [st.wsel || 0]); await C.memw(PQ.WL, st.wls); }
     if (st.q) await C.memw(PQ.Q + (st.tail || 0), st.q); };
-  C.state = async () => { const one = async (n) => S[n] === undefined ? undefined : (await C.sp(S[n], 1))[0]; const q = await C.mem(PQ.HEAD, 16);
+  C.state = async () => { const one = async (n) => S[n] === undefined ? undefined : (await C.pa(S[n], 1))[0]; const q = await C.mem(PQ.HEAD, 16);
     return { n: await one("kp_n"), n8: await one("kp_n8"), idx: await one("kp_idx"), left: await one("kp_left"), seen: await one("kp_seen"), crn: await one("cr_n"), crph: await one("cr_ph"), hold: await one("p_hold"),
-      wl: (await C.sp(S.kp_wl, 2)).readUInt16LE(0), rng: [...await C.sp(S.cr_rng, 4)], s: await C.sp(S.kp_s, 256), c: await C.sp(S.kp_c, 256), head: q[0], tail: q[1], loop: q[2], wsel: q[3], wls: [...q.subarray(4, 8)] }; };
+      wl: (await C.pa(S.kp_wl, 2)).readUInt16LE(0), rng: [...await C.pa(S.cr_rng, 4)], s: await C.pa(S.kp_s, 256), c: await C.pa(S.kp_c, 256), head: q[0], tail: q[1], loop: q[2], wsel: q[3], wls: [...q.subarray(4, 8)] }; };
   // a particle's record at a place of the world: velocity, x (16 bits: squares and 256ths), y, life, type
   C.rec = (vx, vy, x, y, ttl, ty) => [vx & 255, vy & 255, x & 255, y & 255, (x >> 8) & 255, (y >> 8) & 255, ttl & 255, ty & 255];
   // the world place (x, y: 16 bits) of the clip's cell column dc, row rr, at a random pixel of the cell

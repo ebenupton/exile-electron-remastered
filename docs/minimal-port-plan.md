@@ -10695,3 +10695,96 @@ loop.  **Room: game bank 19 bytes free (`SUBSQ=1` 7), cold area 3.**  Committed 
   (`bird_damage_lookup - first_bird_type + X`) and the like: the per-handler tables read past their ends with a stray type, outside 88.4's
   list; a survey (v3's `XRD` method) would size them.
 - The staged references (92.5) and the oracle variant's divergence: for the coordinator.
+
+## 93. The sheet, its drawing and the particles in AUX; the OS's memory no longer kept; the sprite bank for hot images (study 5, 2026-12-17)
+
+The user's instructions of 2026-12-17 (`build/min/stage/OVERNIGHT-1216.md`, study 5, and the later rulings "crush the OS preservation: the
+original doesn't need it" and "you need to move particles to aux"): the cold sprites and their renderer in AUX, the sprite bank for hot
+images (the man first), the sheet jobs dropped, the particles in AUX, `AUX_OS` removed.  Work in `build/min/stage/o5-aux/` (`REPORT.md`,
+`NOTES.md`; delegates: `osr/` the way out, `pa/` the particles), rebased once onto section 92 (f48bd4e).  Sheet jobs alone, dropped on the
+installed build of the time (`w-nsj`): +0.7% mean random, +2.3% own worst 1%; the bigger hot pool repays that many times over.  The man in
+both palettes at once (no conversion block) was measured at each step (`w-b`, `w-pb`) and was worse every time: the block stays.
+
+Base: section 92 as installed (f48bd4e; rebased once).  Candidate **tree-d** = `src-d` = `src-b92` + `o5.patch` (the sheet in AUX) +
+`osr/osr.patch` (AUX_OS gone) + `pa-merge.patch` (the particles in AUX; `pa/pa.patch` less its stop-gap uiaux/loader hunks).
+Durable images: `sp/SP.bin`, `sp/AXC.bin`, `sp/AXB.bin`, `sp/PAX.bin`.  Delegates' notes: `osr/`, `pa/NOTES.md`.
+
+### 93.1 What moved where (AUX, bank 7, after)
+| AUX | what | survives the Supervisor? |
+|---|---|---|
+| &8000-&8A66 | the map lookup (unchanged) | yes |
+| &8A67-&8BFF | `ax_span`: the sheet loop and its set-up (sp/ax.6502) | no: AUXC reload |
+| &8C00-&8CFF | `a_ctp`: the sixteen colour tables | no: reload |
+| &8D00-&976A | the sheet: 86 images, 2,667 bytes (149 free to &97FF) | no: reload |
+| &9800-&A977 | the particles (sp/pa.6502): kp_c (keys kx/ky folded in), kp_s, four lookup tables, kp_tab/x8/kp_gadd/kp_ptx, r576 copy, their variables and clip copies, `pa_forget`, `pa_clpa`, `pa_init`, the timed unit (step, new, open1/2, make, pads) &A276-&A977 | no: reload |
+| &A978-&AFFF | **free (1,672)** | (reload area) |
+| &B000-&B3FF | AUX_CTL (+CT_COLD), AUX_F9 (now the OS re-initialisation, to &B151), its copier | yes |
+| &B400-&B8FF / &BA00-&BEDF | AUX_P / AUX_D (unchanged) | yes |
+| &B900-&B9CD | `ax_iq`, `ax_ct`, the colour tables' palettes and index tables (51 free) | yes |
+| &BEE0-&BF0F, &BF35-&BF66 | the thunks TH_AX (sheet span, colour table) and the particles' (same bytes in the sprite bank) | yes |
+| &BF20-&BF34 | TH_MAP (unchanged) | yes |
+**AUX_OS is gone.**  The disc's `AUXC` (AUX &8A00-&AFFF, 38 pages) is loaded again by `ld_run` when SV has run (`CT_COLD`).
+
+### 93.2 The way out without the OS's memory (osr)
+As the original does (its save path zeroes its sideways RAM's &8007 and lets BREAK rebuild the machine): SHIFT+f9 keeps the position in
+AUX_P as before, takes the banks' numbers, wipes main memory &0000-&2FFF, sets the page-2 bytes a soft BREAK keeps as a hard one would
+(&0283=5, &0284=&FF, &0286=&0A, &028C=&80, &028F=&FF), puts an 18-byte stub at zero page &00, points the BREAK intercept &0287 at it,
+sets &70-&74, and `JMP (&FFFC)`: the MOS rebuilds vectors, VDU, sound, the ROM table (our banks have no "\0(C)": none taken for a ROM);
+the paged ROMs claim their workspace; at the intercept's second call the stub pages AUX: wait for no key down, OSBYTE &8F (service 3,
+no boot) selects the filing system, MODE 6, `*RUN SUPER`.  LOADER no longer takes a snapshot (730 bytes, 38 free).  SHIFT+f9 to the Supervisor: 126 fields (117 before).  Also fixes a defect of the installed build: a second SHIFT+f9 in a
+session read past AUX_OS (its pointer was only ever stepped) and hung.
+
+### 93.3 The sprite bank (after)
+Sheet images, colour tables, sheet loop, sheet jobs (qs_q, ks_go, cq_1; kj_go's dispatch: KJ_P +11) and the particles (timed code
+2,304 -> 573 bytes) out.  **Hot rectangles 2,773 -> 8,122 bytes (25 -> 92 images, 16 -> 63 pairs; HOTBYTES 2,852 -> 8,584), 89.4% of
+the p20 playthrough's weighted use (65% before)**, the man's block (g91) kept: the man in both palettes at once (8,395 bytes) measured
+worse on every figure (pa: +0.5% mean, +0.8% own worst 1%), so the conversion block stays.  69 bytes free below the timed code.
+Main memory: &0118-&012E (the span's and the particles' staged state, the stack page's foot), AX_BANK &2F00; low2 +1 byte.
+
+### 93.4 Measured (real time, the 108 windows, like for like against the installed section 92 run afresh: `o4an-b92-c-d.txt`)
+| fields a loop | installed (b92) | sheet in AUX (c) | **final (d)** |
+|---|---|---|---|
+| mean, random windows | 3.455 | 3.415 (-1.18%) | **3.426 (-0.86%)** |
+| mean, worst windows | 5.474 | 5.384 (-1.64%) | **5.387 (-1.58%)** |
+| own worst 1% | 12.571 | 11.950 (-4.94%) | **11.957 (-4.89%)** |
+| own worst 0.1% | 16.188 | 14.625 (-9.65%) | **14.562 (-10.04%)** |
+| most fields in a loop | 20 | 16 | **16** |
+| ops half drawn: all / the man's | 3.77% / 0.22% | 1.51% / 0.31% | **1.38% / 0.26%** |
+| positions never shown | 0 | 0 | 0 |
+| lateness, fields: mean, max (all); the man's mean, max | 1.34, 17; 1.38, 17 | 1.24, 14; 1.38, 14 | **1.22, 14; 1.38, 14** |
+The man's torn ops are all d6's forced draws (waiting 9 -> 16, huge 17 -> 15); his ordinary ops are never torn.  The particles' move
+costs +0.3% mean against (c) (staging through main memory in sp_field; pa suggests registers and change-only staging to win it back);
+the hot pool it frees gains at the worst loops.  Timing-neutral VWM=1 free_cycles 3,199,657,853 (installed 3,222,450,525: -0.7%;
+TN counts d6's waits as stalls); VWM=0 TN plays another game by construction (the window follows drawing speed): its game_time
+excess equals its extra stalls exactly (-3,991).
+
+### 93.5 Gates (tree-d; logs in o5-aux/)
+- Save and restore proofs at 3,000, 20,000, 60,000, 100,000 to the end: **PROOF PASS** at all four (restore = save-and-continue, trace and game_time).
+- **Logic**: timing-neutral `VWM=1` whole recording (`tn-dv`) identical at all 115,570 loops to `clip/tn-c12` and to the oracle variant
+  `eq/otrace-eq.bin` (`tncmp2.sh d`); the 112 underground positions (`posab dv hv`, against section 92's `g92/tree-hv`): 0 of 112 differ,
+  34,382 loops.  `VWM=0` (`tn-d`) plays another game from loop 1,236 (the window follows drawing speed, as section 91 noted); its
+  game_time excess equals its extra stalls exactly.
+- `min/grind/gate.sh 115570` (KB=1; `ggate-d-whole.out`): oracle binaries unchanged, trace right, kbtest 80/0, step 4 identical throughout,
+  2,016 pictures 0 wrong; step 4b 2,025 pictures 0 wrong: **GATE PASS**.  3,000-loop gate (p2b) PASS, 3.28 fields a loop.
+- Edge test seeds 301-360 (`etsweep-d.txt`, the edge harness taught where the particles are, `KPSLOT`): 0 border-lit, 0 display-mismatched,
+  G and g 0 in all 60.  eqstick rt/tn PASS.  fxt A/B/C 0 wrong (3,686 / 784 / 1,591 pictures).  worldtb exit 0; the title's wait 400.
+- **uiflow** (tools/uiflow.py SECOND=1: a second SHIFT+f9, the overlay, F0 again, AUX's sheet as the disc's after the reload, the saved file
+  checked): **PASS, 28 checks, on all four machines**: default (ElkSD layout), `ELKFS=4 ELKRAM=0123`, `ELKFS=3 ELKRAM=4567`, and the ElkSD128
+  latch model (`rhw/elkx-sd ELKSD128=1`); the installed sv uiflow PASS on three.  Real saves: F5 saves `SAVED` through the 1770 DFS 2.20 in
+  every model and F4 loads it back.  **MMFS itself cannot be exercised** (elkx has no SD card; the latch model runs the DFS), nor ACP DFS
+  (no ROM here).  firstloop: EQUAL with &2F00 (`AX_BANK`) excepted (`osr/t/firstloop-ax.py`; the stock test flags that byte).
+- Sprite-bank tools (`gate-d.out`): lwtest, tcheck + patcheck, ebtest 20,000, kftest, pslot_t 1,040/0, pstep_t, pmake_t, kbtest, pcal,
+  jcal (SHEET=0, units 506: 0 off), sqcheck, memcheck, pftb x8 0 wrong, edge 305-307; oracle images as `oracle.md5`.  (strict stops at its
+  build as on sections 89-92; simx needs a BG8=0 tree: the playfield bank is untouched.)
+- **The bed** (`bed/runs/o5bedx-*`, the bed's harness taught the particles' bank: `KPSLOT`, `pa_lo`): late frames 0 everywhere; wrong frames
+  within 2% of section 91's g91bed (main 18,154 / 18,147 per 100,000; part 16,307 / 16,307).
+- Bytes: game bank as section 92 (GAME.rom byte for byte, so page crossings as section 92); playfield bank untouched; sprite bank 69 free;
+  AUX 1,672 + 149 + 51 free; LOADER 38 free; low2 +1 (3 free); cold area unchanged.
+
+### 93.6 Notes
+- Found on the way: the installed build hung at a second SHIFT+f9 in a session (`AUX_F9`'s restore pointer was only ever stepped); gone
+  with `AUX_OS`.  Dropping the sheet dispatch took 11 cycles from `kj_go`, not the 9 counted: `KJ_P` 33 (jcal, pslot exact).
+- The edge test's and the bed's harnesses read the particles' kept pixels from the sprite bank: taught `KPSLOT` (min/edgetest, world/bed;
+  `build/min/edgetest/elkx-et` rebuilt at the install; the stage's `win/emu/elkx-bed` is not in the repository: rebuild it from
+  `world/bed/mkelkx-bed.sh` before the next bed run on this build).
+- Not done: a real MMFS card (no SD emulation); winning back the particles' +0.3% (pa: pass the clip and step in registers, stage only on change).

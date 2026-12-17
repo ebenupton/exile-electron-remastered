@@ -78,10 +78,16 @@ ASSERT lw_rx + 1 = LW_RXI AND lw_ry + 1 = LW_RYI AND lw_ep = LW_EP
     LDA cur_bank                \ the foreground's bank again
     STA ROMSEL
     CMP lw_sp                   \ the sprite bank's: was a read-modify-write of the screen interrupted?
+    BEQ lw_isp
+    CMP AX_BANK                 \ (o5) AUX's: its sheet loop's, the same question (sp/ax.6502 ax_iq, AUX paged here: back by lw_ix)
+    BEQ lw_iqa
 .lw_ix2
-    BNE lw_ix
+    JMP lw_ix
+.lw_iqa
+    JMP AX_IQ
+.lw_isp
     TSX                         \ (the return address: under the interrupt's P)
-    LDA &0103,X                 \ both line loops' read-modify-writes and restarts are in one page (sp/loops.6502)
+    LDA &0103,X                 \ both hot line loops' read-modify-writes and restarts are in one page (sp/loops.6502)
     CMP #HI(SP_QK)
     BNE lw_ix2                  \ (sfx: by way of the BNE above: lw_ix is out of a branch's reach)
     LDA &0102,X
@@ -94,11 +100,6 @@ ASSERT lw_rx + 1 = LW_RXI AND lw_ry + 1 = LW_RYI AND lw_ep = LW_EP
     CMP #LO(SP_QD + 8)
     BEQ lw_bk
     CMP #LO(SP_QD + 10)
-    BEQ lw_bk
-    LDY #LO(SP_QC)              \ the sheet loop's BMI or STA: back to q_cd
-    CMP #LO(SP_QE)
-    BEQ lw_bk
-    CMP #LO(SP_QS)
     BEQ lw_bk
     JMP lw_ix
 .lw_bk

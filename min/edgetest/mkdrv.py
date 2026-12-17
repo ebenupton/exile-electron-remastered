@@ -49,7 +49,7 @@ drv = open(f'{O}/DRIVER.bin', 'rb').read(); low = bytearray(open(f'{E}/LOWIMG', 
 assert D['dr_init'] == G['mm_x'] and D['dr_end_code'] <= G['cold_end'] and len(drv) == D['dr_end_code'] - D['dr_init'], 'the driver does not fit the memo'
 low[o:o + len(drv)] = drv; open(f'{O}/LOWIMG-et', 'wb').write(low)
 out = {'G': {n: G[n] for n in need_g + ['ld_go', 'ld_start', 'ld_bank']}, 'ZP': {n: zp[n] for n in need_zp}, 'D': D,
-       'S': {n: S.get(n, 0xBFF0) for n in ['sp_po', 'plot_sprite', 'sp_field', 'q_all', 'w_x', 'cl_x', 'mv_code', 'fl_seq', 'kp_c', 'kp_n', 'P_VL', 'P_SY', 'sf_step',
+       'S': {n: S.get(n, 0xBFF0) for n in ['sp_po', 'plot_sprite', 'sp_field', 'q_all', 'w_x', 'cl_x', 'mv_code', 'fl_seq', 'kp_c', 'kp_n', 'pa_lo', 'P_VL', 'P_SY', 'sf_step',
                                'q_puts', 'gfx_view', 'sp_slot', 'qu_ld', 'qd_ld', 'q_st', 'q_eor', 'q_cd', 'do_the_plotting', 'kp_tbeg', 'sp_hs', 'sp_hp', 'sp_hx']
              + [n for n in ['q_ks', 'q_kp', 'q_ka', 'q_hot', 'q_n', 'q_hc', 'q_ud', 'q_in', 'q_tb', 'q_lb', 'q_cl', 'q_wx', 'q_c0', 'q_odd', 'q_w', 'q_h']] if n in S},
        'PF_X': banks['PF_X'], 'ENG_PA0': eng['ENG_PA0'],

@@ -67,7 +67,7 @@ class Emu:
         cfg = dict(DR_TOP=D['dr_top'], DR_PRE=D['dr_pre'], DR_POST=D['dr_post'], DR_SYNCED=D['dr_synced'], DR_LOOP=D['dr_loop'], MBOX=MBOX, MBLEN=RECLEN,
                    SP_PO=S['sp_po'], PLOT_SPRITE=S['plot_sprite'], Q_ALL=S.get('q_all', 0xFFFF), SP_FIELD=S['sp_field'], LW_IRQ=G['lw_irq'], LW_BK=G['lw_bk'],
                    PF_START=G['pf_start'], PQ_PUSH=G['pq_push'], W_X=S['w_x'], CL_X=S['cl_x'], MV_CODE=S['mv_code'], FL_SEQ=S['fl_seq'], KP_C=S['kp_c'],
-                   KP_N=S['kp_n'], P_VL=S['P_VL'], PF_X=SY['PF_X'], ENG_PA0=SY['ENG_PA0'], SNAPLINE=snapline, STFROM=0 if stlog else 0x7fffffff, STTO=0x7fffffff)
+                   KP_N=S['kp_n'], KPSLOT=7 if S.get('pa_lo', 0xBFF0) != 0xBFF0 else SPB, P_VL=S['P_VL'], PF_X=SY['PF_X'], ENG_PA0=SY['ENG_PA0'], SNAPLINE=snapline, STFROM=0 if stlog else 0x7fffffff, STTO=0x7fffffff)
         for (pf_, pa_, px_) in pokes: c(f'et POKE={pf_:x}_{pa_:x}_{px_:x}')
         c('et ' + ' '.join(f'{k}={v:x}' for k, v in cfg.items()) + ' ' + ' '.join(f'QV={S[n]:x}' for n in QV if n in S))
         self.wt = threading.Thread(target=self._writer, daemon=True); self.wt.start()

@@ -615,8 +615,9 @@ ENDIF
     LDA x_l0
     AND #7
     LDY x_hot
-    BEQ qs_cell
-    TAY
+    BNE P% + 5
+    JMP TH_SPAN                 \ (o5: a sheet image's span: AUX's sheet loop, sp/ax.6502 ax_span, through the thunk; A = the first
+    TAY                         \ line's place in its cell)
     LDA x_nc                    \ (hot: 8 x the columns, the screen's low byte at a cell row's end)
     ASL A
     ASL A
@@ -624,181 +625,7 @@ ENDIF
     STA x_n8
     TYA
     JMP qh_cell
-.qs_down                        \ (s48: the sheet loop's next cell row, sp/loops.6502 qs_nc: 576 bytes on, the ring wrapped; into
-    CLC                         \ qs_cell at the cell's first line)
-    LDA x_a
-    ADC #&40
-    STA x_a
-    LDA x_a + 1
-    ADC #2
-    WRAPA
-    STA x_a + 1
-    LDA #0
-.qs_cell
-    TAY                         \ (A = the first line's place in its cell)
-    ORA x_a
-    STA q_eor + 1
-    STA q_st + 1
-    LDA x_a + 1
-    STA q_eor + 2
-    STA q_st + 2
-    TYA                         \ the cell's lines from there, or all that are left: less one
-    EOR #7
-    CMP x_cnt
-    BCC P% + 7
-    LDA x_cnt
-    SBC #1
-    STA x_m
-    STA qc_y + 1
-    LDX x_ud
-    BNE qs_f
-    STA qc_x + 1                \ upright: the image's bytes from row x_r; X as Y
-    LDA x_r
-    TAX
-    SEC
-    ADC x_m
-    STA x_r
-    TXA
-    BCC qs_d                    \ (always)
-.qs_f
-    LDA #0                      \ up-down: the cell's last line is row x_r less the lines; X counts up from it
-    STA qc_x + 1
-    SEC
-    LDA x_r
-    SBC x_m
-    TAX
-    DEX
-    STX x_r
-.qs_d
-    CLC                         \ (A = the image's row for the operand)
-    ADC x_cp
-    STA x_cw
-    LDA x_cp + 1
-    ADC #0
-    STA x_cw + 1
-    LDA x_nc
-    STA x_cc
-    LDA x_k
-    STA x_kw
-\ qs_ph: A = the byte column's pair (the stored place of its higher pixel): the loop's head for it: 1 to 3 of four: one
-\ read (q_hf by q_op); 0: the two-read head, q_cd a JMP to it (the restart of an interrupted store is still q_cd)
-.qs_ph
-    AND #3
-    TAX
-    BEQ qs_px
-    LDA q_op - 1,X
-    STA q_hf
-    LDA jq_g                    \ (fpl, plan section 75: queued as a sheet job if this tail may still queue a column, it is upright, of
-    BEQ qs_dw                   \ JS_M + 1 lines or more, and its stored column's rows are in one page)
-    LDA x_ud
-    BNE qs_dw
-    LDA qc_y + 1
-    CMP #JS_M
-    BCC qs_dw
-    ADC x_cw                    \ (C = 1)
-    BCS qs_dw
-    JMP qs_q
-.qs_dw
-    LDA #&BD                    \ (LDA abs,X)
-    STA q_cd
-    LDA x_cw
-    STA q_cd + 1
-    LDA x_cw + 1
-    STA q_cd + 2
-    JMP qc_y
-.qs_px
-    LDA #&4C                    \ (JMP)
-    STA q_cd
-    LDA #LO(q_xd)
-    STA q_cd + 1
-    LDA #HI(q_xd)
-    STA q_cd + 2
-    LDA x_cw                    \ (the pair's stored column, and the one before)
-    STA q_xd + 1
-    SEC
-    SBC x_h
-    STA q_xp + 1
-    LDA x_cw + 1
-    STA q_xd + 2
-    SBC #0
-    STA q_xp + 2
-    JMP qc_y
-\ qs_q (fpl, plan section 75): the column as a sheet job (sp/part.6502 ks_go), one entry; then the cell row's next column (sp/loops.6502 q_nx)
-.qs_q
-    DEC jq_g
-    LDY jq_wr
-    LDA qc_y + 1
-    ORA #&40
-    STA jq_m,Y
-    LDA q_eor + 1
-    STA jq_sl,Y
-    LDA q_eor + 2
-    STA jq_sh,Y
-    LDA x_cw
-    STA jq_il,Y
-    LDA x_cw + 1
-    STA jq_ih,Y
-    LDA q_ct + 1
-    STA jq_h,Y
-    LDA q_hf
-    STA jq_c,Y
-    INY
-    TYA
-    AND #JQN - 1
-    STA jq_wr
-    INC jq_n                    \ (the entry whole before it is counted)
-    JMP q_nx
-\ qs_col: the sheet's next byte column in the cell row (sp/loops.6502 qs_cs): its pair two pixels on (across: back);
-\ a new stored column when the pair's place has gone round
-.qs_col
-    CLC
-    LDA x_kw
-.qs_kd
-    ADC #2
-    STA x_kw
-    AND #2
-    LDY x_ka
-    BNE qs_ca
-    TAY
-    BNE qs_cy
-    CLC
-    LDA x_cw
-    ADC x_h
-    STA x_cw
-    BCC qs_cy
-    INC x_cw + 1
-    BCS qs_cy                   \ (always)
-.qs_ca
-    TAY
-    BEQ qs_cy
-    SEC
-    LDA x_cw
-    SBC x_h
-    STA x_cw
-    BCS qs_cy
-    DEC x_cw + 1
-.qs_cy
-    LDA x_kw
-    JMP qs_ph
-\ the two-read head: the pair is the last pixel of one stored byte and the first of the next
-.q_xd
-    LDA &FFFF,X
-    LSR A
-    LSR A
-    AND #&22
-    STA q_xo + 1
-.q_xp
-    LDA &FFFF,X
-    ASL A
-    ASL A
-    AND #&44
-.q_xo
-    ORA #0
-    BEQ q_xz
-    JMP q_ct
-.q_xz
-    JMP q_s
-
+\ (o5: qs_down .. q_xz, the sheet loop's set-up and column steps, are AUX's now: sp/ax.6502; qs_q, the sheet jobs, gone)
 \ ---- q_locate: Y = the sprite, A = its way round across (0, 1); the palette is this_object_palette,X: where its
 \ rectangles are: a hot image's at each pixel alignment (q_hot = 1), if it is kept; else the sheet's (q_hot = 0),
 \ and the colour table for the palette this way round.  The image's key (q_ks, q_kp, q_ka), its width (q_w:
@@ -895,72 +722,13 @@ ENDIF
 .cg_j                           \ recording, cg_n's runs less cg_j's: none.  docs/minimal-port-plan.md section 44)
     JSR ct_used
     BCS cg_n
-    LDY #JQN - 1                \ (fpl, plan section 75: nor one a sheet job queued still needs: its record may be rewritten before the
-.cq_1                           \ units draw it.  ct_used left the table's number in q_t + 1)
-    LDA jq_h,Y
-    CMP q_t + 1
-    BNE cq_2
-    LDA jq_m,Y
-    AND #&40
-    BEQ cq_2
-    LDA jq_c,Y
-    BNE cg_n
-.cq_2
-    DEY
-    BPL cq_1
 .cg_u
     LDA q_ka
     STA ct_a,X
     LDA q_kp
     STA ct_p,X
-    AND #15                     \ the palette's four colours, each as a right-hand pixel
-    TAY
-    LDA sp_pvv,Y
-    AND #&3F
-    STA q_t
-    AND #&55
-    STA q_pal + 1
-    LDA q_t
-    AND #&AA
-    LSR A
-    STA q_pal + 2
-    LDA q_kp
-    LSR A
-    LSR A
-    LSR A
-    LSR A
-    TAY
-    LDA sp_ptv,Y
-    AND #&55
-    STA q_pal + 3               \ (s48: q_pal, colour 0's, is never written: 0)
-    LDA sp_xt,X                 \ its sixteen: the four bits' two pixels: the left one's colour moved left, and the right
-                                \ one's (across: the other way about).  Its entries start at its number's bits (7, 4, 3, 0:
-    STA q_ctv                   \ sp_xt), each at its four bits (6, 2 and 5, 1: sp_x) on from there
-    STA cg_s + 1
-    LDY #15
-.cg_3
-    TYA
-    AND #3
-    TAX
-    LDA q_pal,X
-    STA q_t
-    TYA
-    LSR A
-    LSR A
-    TAX
-    LDA q_pal,X
-    LDX q_ka
-    BNE cg_4
-    ASL A
-    ORA q_t
-    BCC cg_5
-.cg_4
-    ASL q_t
-    ORA q_t
-.cg_5
-    LDX sp_x,Y
-.cg_s
-    STA sp_ct,X
-    DEY
-    BPL cg_3
-    RTS
+    LDA sp_xt,X                 \ (q_ct's operand: the table's entries start at its number's bits 7, 4, 3, 0)
+    STA q_ctv
+    LDY q_ka                    \ (o5) the table made in AUX's sp_ct (sp/ax.6502 ax_ct, through the thunk: A the palette, X the table,
+    LDA q_kp                    \ Y across)
+    JMP TH_CT

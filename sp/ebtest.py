@@ -30,6 +30,8 @@ class M:
         m.pc = pc; m.x = x; n = 0; s.dry = False
         while m.pc != STOP:
             if m.pc == S['eb_go']: s.dry = True
+            if m.pc == S.get('th_ct'):          # (o5: the colour table is made in AUX, which no zero page sees: as an RTS here)
+                m.pc = (s.mem[0x101 + m.sp] | s.mem[0x102 + m.sp] << 8) + 1; m.sp += 2; continue
             m.step(); n += 1
             assert n < 100000, f'no end: {m.pc:04X}'
         return n

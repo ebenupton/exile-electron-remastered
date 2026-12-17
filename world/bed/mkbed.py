@@ -65,7 +65,7 @@ low[o:o + len(drv)] = drv; open(f'{O}/LOWIMG-bed', 'wb').write(low)
 for n in ['PF.bin', 'SP.bin', 'LOADER.bin']: shutil.copy(f'{E}/{n}', f'{O}/{n}')
 if os.path.exists(f'{E}/AUX.bin'): shutil.copy(f'{E}/AUX.bin', f'{O}/AUX.bin')   # (wa: the fourth bank, the playfield's map lookup)
 sneed = ['sp_po', 'plot_sprite', 'sp_field', 'q_all', 'w_x', 'cl_x', 'mv_code', 'fl_seq', 'kp_c', 'kp_n', 'P_VL', 'P_SY', 'sf_step', 'q_puts', 'gfx_view', 'sp_slot',
-         'qu_ld', 'qd_ld', 'q_st', 'q_eor', 'q_cd', 'do_the_plotting', 'kp_tbeg', 'sp_hs', 'sp_hp', 'sp_hx']
+         'qu_ld', 'qd_ld', 'q_st', 'q_eor', 'q_cd', 'do_the_plotting', 'kp_tbeg', 'sp_hs', 'sp_hp', 'sp_hx'] + [n for n in ('pa_lo',) if n in S]   # (o5: the particles in AUX)
 out = {'G': {n: G[n] for n in need_g + ['ld_go', 'ld_start', 'ld_bank']}, 'ZP': {n: zp[n] for n in need_zp}, 'D': D,
        'S': {n: S[n] for n in sneed + ['q_ks', 'q_kp', 'q_ka', 'q_hot', 'q_n', 'q_hc', 'q_ud', 'q_in', 'q_tb', 'q_lb', 'q_cl', 'q_wx', 'q_c0', 'q_odd', 'q_w', 'q_h'] if n in S},
        'PF_X': banks['PF_X'], **({'PF_HOLD': banks['PF_HOLD']} if 'PF_HOLD' in banks else {}), 'ENG_PA0': eng['ENG_PA0'], 'draw': a.draw, 'img': E,

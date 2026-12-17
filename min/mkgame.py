@@ -53,12 +53,13 @@ if os.path.exists(B + '/AUX.bin'):          # (wa: the fourth bank; a layout wit
     if 'super_start' in sym:
         sym.update({m.group(1): int(m.group(2), 16) for m in re.finditer(r'^(AUX_\w+)\s*=\s*&([0-9A-F]+)', open('min/ui.6502').read(), re.M)})   # (its constants)
         ui = open(B + '/AUXUI.bin', 'rb').read(); a = sym['AUX_CTL'] - 0x8000
-        assert not any(aux[a:a + len(ui)]) and not any(aux[sym['AUX_P'] - 0x8000:0x3F20]), 'AUX: the ui area is not free'
+        assert not any(aux[a:a + len(ui)]) and not any(aux[sym['AUX_P'] - 0x8000:0x3900]) and not any(aux[0x3A00:0x3EE0]), 'AUX: the ui area is not free'   # (o5: &B900-&B9FF and &BEE0-&BF12 the sprite bank's, sp/ax.6502)
         aux[a:a + len(ui)] = ui
         for q in (sym['AUX_P'], sym['AUX_D']):  # the default position: the block, and zero page at +&400
             aux[q - 0x8000:q - 0x8000 + 0x383] = init[0xE0:]; aux[q - 0x8000 + 0x400:q - 0x8000 + 0x4E0] = init[:0xE0]
         open(B + '/AUXD.bin', 'wb').write(aux)
     files += [('AUX', bytes(aux), BUF, BUF)]
+    if any(aux[0x0A67:0x1800]): files += [('AUXC', bytes(aux[0x0A00:0x3000]), BUF, BUF)]   # (o5: AUX's cold area, which ld_run loads again after SVA: min/loader.6502; pa: and the particles, &9800-&AFFF)
 if os.path.exists(B + '/SV.bin'):          # (sv, plan section 56: the Supervisor's F1, F2, F6 overlay, at the disc's end: SV run at &1D00,
     files += [('SV', open(B + '/SV.bin', 'rb').read(), 0x1D00, 0x1D00),        # SVA loaded through the screen into AUX)
               ('SVA', open(B + '/SVA.bin', 'rb').read(), 0x3000, 0x3000)]

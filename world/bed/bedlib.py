@@ -80,7 +80,7 @@ class Emu:
         cfg = dict(DR_TOP=D['dr_top'], DR_PRE=D['dr_pre'], DR_POST=D['dr_post'], DR_SYNCED=D['dr_synced'], DR_LOOP=D['dr_loop'], MBOX=MBOX, MBLEN=RECLEN,
                    SP_PO=S.get('sp_po', 0xFFFF), PLOT_SPRITE=S.get('plot_sprite', 0xFFFF), Q_ALL=S.get('q_all', 0xFFFF), SP_FIELD=S.get('sp_field', 0xFFFF), LW_IRQ=G['lw_irq'], LW_BK=G['lw_bk'],
                    PF_START=G['pf_start'], PQ_PUSH=G['pq_push'], W_X=S.get('w_x', 0xBFF0), CL_X=S.get('cl_x', 0xBFF0), MV_CODE=S.get('mv_code', 0xBFF0), FL_SEQ=S.get('fl_seq', 0xBFF0), KP_C=S.get('kp_c', 0xBF00),
-                   KP_N=S.get('kp_n', 0xBFF0), P_VL=S.get('P_VL', 0xBFF0), PF_X=SY['PF_X'], ENG_PA0=SY['ENG_PA0'], **({'PF_HOLD': SY['PF_HOLD']} if 'PF_HOLD' in SY else {}), SNAPLINE=snapline, STFROM=0 if stlog else 0x7fffffff, STTO=0x7fffffff, BD_DONE=D['bd_done'], BD_CUR=D['bd_cur'], PIC=1 if pic else 0)
+                   KP_N=S.get('kp_n', 0xBFF0), KPSLOT=7 if S.get('pa_lo', 0xBFF0) != 0xBFF0 else SPB, P_VL=S.get('P_VL', 0xBFF0), PF_X=SY['PF_X'], ENG_PA0=SY['ENG_PA0'], **({'PF_HOLD': SY['PF_HOLD']} if 'PF_HOLD' in SY else {}), SNAPLINE=snapline, STFROM=0 if stlog else 0x7fffffff, STTO=0x7fffffff, BD_DONE=D['bd_done'], BD_CUR=D['bd_cur'], PIC=1 if pic else 0)
         for (pf_, pa_, px_) in pokes: c(f'et POKE={pf_:x}_{pa_:x}_{px_:x}')
         c('et ' + ' '.join(f'{k}={v:x}' for k, v in cfg.items()) + ' ' + ' '.join(f'QV={S[n]:x}' for n in QV if n in S))
         self.wt = threading.Thread(target=self._writer, daemon=True); self.wt.start()

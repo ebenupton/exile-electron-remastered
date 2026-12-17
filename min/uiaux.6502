@@ -48,47 +48,92 @@ ORG AUX_F9
     STA CT_STATE                \ ("Unsaved", as the original's supervisor finds a position the game left)
     STA CT_FROM
     STA CT_DIRTY
-    LDA f9_ax + 1               \ (AUX's number: kept in a register's place the copy below does not overwrite)
-    STA af_aux + 1
-    LDX #0                      \ the OS's main memory back, &0000-&1CFF, as ld_run kept it (no stack used until it is done)
-    LDY #AUX_OS_PAGES
-.af_r
-    LDA AUX_OS,X
-.af_rd
-    EQUB &9D : EQUW &0000          \ (STA &0000,X, absolute: its high byte is stepped)
+    LDA lw_pf                   \ (osr) the four banks' numbers, out of LOW before main memory is wiped: UI_ZB's order
+    STA af_zb
+    LDA lw_sp
+    STA af_zb + 1
+    LDA lw_gm
+    STA af_zb + 2
+    LDA f9_ax + 1
+    STA af_zb + 3
+    LDA #0                      \ (osr) nothing of the OS's memory is kept: main memory &0000-&2FFF wiped (the OS's pages, the
+    STA af_k + 2                \ filing system's workspace: zeros, as the MOS's own power-on clear leaves them), no stack used
+    TAX
+.af_k
+    EQUB &9D : EQUW &0000          \ (STA &0000,X, absolute: its high byte stepped)
     INX
-    BNE af_r
-    INC af_r + 2
-    INC af_rd + 2
-    DEY
-    BNE af_r
-    LDX #&FF
-    TXS
-.af_aux
-    LDA #7
-    STA &F4                     \ (the OS's copy of the paged bank: this one, which its calls page back)
-    ORA #&70                    \ (and any display end, real-time clock or high-tone interrupt pending from the game cleared)
+    BNE af_k
+    INC af_k + 2
+    LDY af_k + 2
+    CPY #&30
+    BNE af_k
+    LDX #af_tre - af_tr - 1     \ the BREAK intercept's way back into AUX, to zero page &00 (the reset keeps &00-&E1)
+.af_t
+    LDA af_tr,X
+    STA &00,X
+    DEX
+    BPL af_t
+    STX &0284                   \ page 2's bytes a soft BREAK keeps (&027E-&029A), as a hard one sets them: the function keys'
+    STX &028F                   \ definitions emptied by the MOS (&0284), the start-up options (&028F, MODE 6), the language
+    LDA #&80                    \ found afresh at a later BREAK (&028C bit 7), the clock switch (&0283, 5: the clocks at &0291-
+    STA &028C                   \ &029A, which it indexes), the printer's ignored character (&0286); the rest zeros
+    LDA #5
+    STA &0283
+    LDA #&0A
+    STA &0286
+    LDA #&4C                    \ (&0287: JMP &0000, the intercept: &0288-&0289 are zeros)
+    STA &0287
+    LDX #3                      \ the banks to UI_ZB, and UI_ENTRY 1: the Supervisor's options, not the title
+.af_zz
+    LDA af_zb,X
+    STA UI_ZB,X
+    DEX
+    BPL af_zz
+    LDA #1
+    STA UI_ENTRY
+    JMP (&FFFC)                 \ the MOS's reset, a soft BREAK: vectors, OS variables, VDU, sound, the ROM table (the RAM banks
+                                \ hold no ROM header) and the paged ROMs' workspace claims (services 1 and 2), then af_rs
+.af_tr                          \ (at &00) the MOS's BREAK intercept: C clear at the reset's start (nothing), set at its end
+    BCC af_tr9
+    LDA #&0C
     STA ROMSEL
-    LDA &0282                   \ the ULA as the OS keeps it: its mode and sound bits, and the interrupts it enables
-    STA &FE07
-    LDA &025B
-    STA &FE00
+    LDA UI_ZB + 3
+    STA ROMSEL
+    STA &F4                     \ (AUX: the OS pages it back after each call)
+    JMP af_rs
+.af_tr9
+    RTS
+.af_tre
+ASSERT af_tre - af_tr < UI_ZB
+.af_rs                          \ (AUX paged, the MOS's reset all but done: no filing system, no language yet)
+    LDA #0
+    STA &0287                   \ (no intercept at a later BREAK)
     CLI
-    LDA #22                     \ (MODE 6: the screen is the game's ring)
+.af_kw                          \ every key up (SHIFT+f9's too): a key held makes a filing system decline the BREAK (the DFS's D)
+    LDA #&7A
+    JSR AF_OSBYTE
+    INX
+    BNE af_kw
+    LDA #&8F                    \ service 3 (the MOS's next step): the filing system selected, no boot (Y non-zero: SHIFT up)
+    LDX #3
+    LDY #8
+    JSR AF_OSBYTE
+    LDA #22                     \ (MODE 6: the reset's messages cleared)
     JSR OSWRCH
     LDA #6
     JSR OSWRCH
     LDX #af_cmde - af_cmd - 1   \ (the command into main memory: the filing system pages its own ROM over this one)
 .af_c
     LDA af_cmd,X
-    STA CP_RUN,X
+    STA AF_CMD,X
     DEX
     BPL af_c
-    LDX #LO(CP_RUN)
-    LDY #HI(CP_RUN)
+    LDX #LO(AF_CMD)
+    LDY #HI(AF_CMD)
     JMP OSCLI
 .af_cmd     EQUS "RUN SUPER", 13
 .af_cmde
+.af_zb      SKIP 4
 ASSERT P% <= AUX_CP
 ASSERT PX_OFF >= &4F9 AND PX_OFF + PX_N <= &4FF AND CP_BUF + PX_OFF >= CP_BUF + &400
 \ the copier: run at CP_RUN (the game bank paged, then AUX again); kept at AUX_CP

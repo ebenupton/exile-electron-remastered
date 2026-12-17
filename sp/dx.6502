@@ -813,21 +813,14 @@ ENDIF
     BNE xi_h
     LDA R_k,X                   \ (the sheet's: its pair, colour table, the loop's way down and across)
     STA x_k
-    LDA R_ct,X
-    STA q_ct + 1
+    LDA R_ct,X                  \ (o5: x_ct, x_kd in main memory: AUX's sheet loop takes its operands from them, sp/ax.6502 ax_span)
+    STA x_ct
+    LDY #2                      \ (its pairs two pixels on; across, back)
     LDA R_f,X
     AND #1
     STA x_ka
-    LDY #&CA                    \ (DEX: upright; INX: up-down)
-    LDA x_ud
-    BEQ P% + 4
-    LDY #&E8
-    STY q_dir
-    LDY #2                      \ (its pairs two pixels on; across, back)
-    LDA x_ka
     BEQ P% + 4
     LDY #&FE
-    STY qs_kd + 1
     STY x_kd
 .xi_h
     LDY x_sk                    \ (the columns before cl_x: the image's column moved on past them; a hot image's was, in xi_c)

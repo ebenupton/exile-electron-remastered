@@ -23,12 +23,37 @@ N = int(sys.argv[1]) if len(sys.argv) > 1 else 20000
 NF = int(sys.argv[2]) if len(sys.argv) > 2 else 6000
 OLD = sys.argv[3] if len(sys.argv) > 3 else f'{R}/build/min/stage/s22/sp-before'
 def syms(f): return ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open(f).read()))[0]
+class PM:                                               # (pa) main memory and paged sideways banks: a write of &FE05 pages (sp_init, the thunks)
+    def __init__(s, banks, cur): s.ram = bytearray(65536); s.banks = banks; s.bk = banks[cur]
+    def __getitem__(s, a):
+        if a.__class__ is slice: assert (a.stop or 0) <= 0x8000; return s.ram[a]
+        return s.bk[a - 0x8000] if 0x8000 <= a < 0xC000 else s.ram[a]
+    def __setitem__(s, a, v):
+        if a.__class__ is slice: assert (a.stop or 0) <= 0x8000; s.ram[a] = v; return
+        if 0x8000 <= a < 0xC000: s.bk[a - 0x8000] = v
+        else:
+            s.ram[a] = v
+            if a == 0xFE05: s.bk = s.banks.setdefault(v & 15, bytearray(16384))
+    def __len__(s): return 65536
+class AV:                                               # (pa) AUX, by its addresses (the harness's view of the particles' state)
+    def __init__(s, b): s.b = b
+    def __getitem__(s, a): return s.b[slice(a.start - 0x8000, a.stop - 0x8000)] if a.__class__ is slice else s.b[a - 0x8000]
+    def __setitem__(s, a, v):
+        if a.__class__ is slice: s.b[a.start - 0x8000:a.stop - 0x8000] = v
+        else: s.b[a - 0x8000] = v
+PANAMES = set(re.findall(r'(?m)^\.(\w+)', open(f'{R}/sp/pa.6502').read()))
 class M:
     def __init__(s, d):
-        s.S = syms(f'{d}/symbols.txt'); s.mem = bytearray(65536)
-        s.mem[0x8000:0xC000] = open(f'{d}/SP.bin', 'rb').read(); s.mpu = MPU(memory=s.mem)
+        s.S = syms(f'{d}/symbols.txt'); s.pa = 'pa_lo' in s.S
+        if s.pa:                                        # (pa: the particles in AUX, bank 7: AUX.bin beside the build's images)
+            ax = bytearray(open(os.environ.get('AUXBIN', f'{R}/build/min/e/AUX.bin'), 'rb').read()); ax += bytes(16384 - len(ax))
+            s.mem = PM({5: bytearray(open(f'{d}/SP.bin', 'rb').read()), 7: ax}, 5); s.mem.ram[0x2F00] = 7; s.pm = AV(ax)
+        else:
+            s.mem = bytearray(65536); s.mem[0x8000:0xC000] = open(f'{d}/SP.bin', 'rb').read(); s.pm = s.mem
+        s.mpu = MPU(memory=s.mem)
         if os.path.exists(f'{d}/SPLOW.bin'): b = open(f'{d}/SPLOW.bin', 'rb').read(); s.mem[0x2800:0x2800 + len(b)] = b   # (s47: sp_init in main memory)
         if os.path.exists(f'{d}/SPLOW2.bin'): b = open(f'{d}/SPLOW2.bin', 'rb').read(); s.mem[s.S['splow2']:s.S['splow2'] + len(b)] = b   # (s48: more of it)
+        if s.pa: s.call(s.S['sp_init'], a=5, x=6)     # (pa: the thunks' immediates, the banks' numbers, are sp_init's)
     def call(s, pc, a=0, x=0, y=0):
         STOP = 0x0300; m = s.mpu; m.sp = 0xFD; s.mem[0x1FF] = (STOP - 1) >> 8; s.mem[0x1FE] = (STOP - 1) & 255
         m.pc = pc; m.a, m.x, m.y = a, x, y; c0 = m.processorCycles; n = 0
@@ -36,9 +61,14 @@ class M:
             m.step(); n += 1
             assert n < 400000, f'no end: {m.pc:04X}'
         return m.processorCycles - c0
-    def r(s, n, k=0): return s.mem[s.S[n] + k]
+    def at(s, n, k):
+        if s.pa and n in ('kx', 'ky'): return s.pm, s.S['kp_c'] + 8 * k + (3 if n == 'kx' else 4)   # (pa: the keys in the kept record)
+        return (s.pm if s.pa and n in PANAMES else s.mem), s.S[n] + k
+    def r(s, n, k=0): m, a = s.at(n, k); return m[a]
     def w(s, n, v, k=0):
-        if n in s.S: s.mem[s.S[n] + k] = v & 255     # (kp_n8: none after section 23)
+        if n in s.S or (s.pa and n in ('kx', 'ky')): m, a = s.at(n, k); m[a] = v & 255     # (kp_n8: none after section 23)
+    def forget(s): return s.call(s.S['sp_fgt'] if s.pa else s.S['kp_forget'])   # (pa: staged, AUX's pa_forget by its thunk)
+    def unit(s): return s.call(s.S['pa_in'] if s.pa else s.S['kp_unit'])         # (pa: AUX's unit by the thunk's second half)
 def kx(p): return (p[4] & 0x1F) | (p[2] & 0xE0)
 def ky(p): return ((((p[5] << 1) | (p[3] >> 7)) << 3) | (p[4] & 7)) & 255
 rng = random.Random(int(os.environ.get('SEED', 1)))
@@ -76,7 +106,7 @@ for case in range(N):
     kc = [rng.choice([0, rng.randrange(1, 256)]) for _ in range(32)]
     for m in (old, new):
         for i in range(32):
-            m.mem[m.S['kp_s'] + 8 * i: m.S['kp_s'] + 8 * i + 8] = bytes(tab[i]); m.mem[m.S['kp_c'] + 8 * i + 2] = kc[i]
+            m.pm[m.S['kp_s'] + 8 * i: m.S['kp_s'] + 8 * i + 8] = bytes(tab[i]); m.pm[m.S['kp_c'] + 8 * i + 2] = kc[i]
         m.w('kp_n', n); m.w('kp_n8', 8 * n)
         m.w('w_x', wx); m.w('w_x', wx >> 8, 1); m.w('w_y', wy); m.w('w_y', wy >> 8, 1); m.w('iq', iqx); m.w('iq', iqy, 1)
     if HASKK: new.w('kf_np', 2); new.w('kf_ll', 0); new.w('kp_left', 0); cyc['keys'].append(new.call(new.S['kp_keys']))
@@ -85,9 +115,9 @@ for case in range(N):
         cyc['keys'].append(0)
     for i in range(32):
         if i <= n and (new.r('kx', i) != kx(tab[i]) or new.r('ky', i) != ky(tab[i])): say(f'A{case}: particle {i}: keys {new.r("kx", i):02X} {new.r("ky", i):02X}, want {kx(tab[i]):02X} {ky(tab[i]):02X}')
-    cyc['old'].append(old.call(old.S['kp_forget'])); cyc['new'].append(new.call(new.S['kp_forget']))
+    cyc['old'].append(old.forget()); cyc['new'].append(new.forget())
     for i in range(32):
-        a, b = old.mem[old.S['kp_c'] + 8 * i + 2], new.mem[new.S['kp_c'] + 8 * i + 2]
+        a, b = old.pm[old.S['kp_c'] + 8 * i + 2], new.pm[new.S['kp_c'] + 8 * i + 2]
         if a != b: say(f'A{case} ({kind}, w {wx},{wy}, n {n}): particle {i}: old {a:02X} new {b:02X} (was {kc[i]:02X})')
         if kc[i] and not a: nhit += 1
 def st(v): return f'worst {max(v)}, mean {sum(v) / len(v):.0f}'
@@ -103,12 +133,12 @@ for allhit in (1, 0):
             kk = vk if allhit else (vk + 4) & 255; p[5] = (kk >> 4) & 15; p[3] = (kk << 4) & 0x80
             assert (kk & 7) == (p[4] & 7) or not allhit
             if not allhit: p[4] = (p[4] & 0xF8) | (kk & 7)
-            m.mem[m.S['kp_s'] + 8 * i: m.S['kp_s'] + 8 * i + 8] = bytes(p); m.mem[m.S['kp_c'] + 8 * i + 2] = 0x55
+            m.pm[m.S['kp_s'] + 8 * i: m.S['kp_s'] + 8 * i + 8] = bytes(p); m.pm[m.S['kp_c'] + 8 * i + 2] = 0x55
         m.w('kp_n', 31); m.w('kp_n8', 248); m.w('w_x', wx); m.w('w_x', wx >> 8, 1); m.w('w_y', wy); m.w('w_y', wy >> 8, 1); m.w('iq', 1); m.w('iq', 4, 1)
     if HASKK: new.w('kf_np', 2); new.call(new.S['kp_keys'])
     else:
-        for i in range(32): p = new.mem[new.S['kp_s'] + 8 * i: new.S['kp_s'] + 8 * i + 8]; new.w('kx', kx(p), i); new.w('ky', ky(p), i)
-    co, cn = old.call(old.S['kp_forget']), new.call(new.S['kp_forget'])
+        for i in range(32): p = new.pm[new.S['kp_s'] + 8 * i: new.S['kp_s'] + 8 * i + 8]; new.w('kx', kx(p), i); new.w('ky', ky(p), i)
+    co, cn = old.forget(), new.forget()
     print(f'   32 particles, diagonal (a column and two vertical steps), {"every one hit" if allhit else "none hit"}: old {co}, new {cn} cycles')
 # ---- B: the particles for real, both builds, field by field
 SP_P = 0x2F60
@@ -126,7 +156,7 @@ for m in (old, new):
     for k in range(4): m.w('cr_rng', [0x13, 0x57, 0x9B, 0xDF][k], k)
 NEWSEM = 'sl_n' in new.S; KT = new.S['kp_tab']
 bg0 = int.from_bytes(bytes(new.mem[0x3000:0x8000]), 'big'); ledger = bytearray(0x5000); nscr = 0
-def kept(m): return [(m.mem[m.S['kp_c'] + 8 * i] | m.mem[m.S['kp_c'] + 8 * i + 1] << 8, m.mem[m.S['kp_c'] + 8 * i + 2]) for i in range(32)]
+def kept(m): return [(m.pm[m.S['kp_c'] + 8 * i] | m.pm[m.S['kp_c'] + 8 * i + 1] << 8, m.pm[m.S['kp_c'] + 8 * i + 2]) for i in range(32)]
 MV = [0, 1, 2, 3, 4]; nchk = 0; nlive = 0; nfgt = 0; moves = {}
 def wxy(m): return m.r('w_x') | m.r('w_x', 1) << 8, m.r('w_y') | m.r('w_y', 1) << 8
 for f in range(NF):
@@ -135,26 +165,26 @@ for f in range(NF):
         if ((hd + 16) & 0x7F) != old.mem[0x2F71]:
             x = (wx * 32 + rng.randrange(-200, 56 * 32 + 200)) & 0xFFFF; y = (wy * 8 + rng.randrange(-300, 128 * 8 + 300)) & 0xFFFF
             q = [11 * rng.choice([0, 1, 2, 2, 2, 3, 4, 5, 6, 7, 8, 9, 10]), 1 + rng.randrange(4), x & 255, y & 255, x >> 8, y >> 8] + [rng.randrange(256) for _ in range(7)] + [rng.randrange(64), rng.randrange(64), 0]
-            if NEWSEM: q[15] = new.mem[KT + q[0] + 6]   # (the kind's flags in the request's sixteenth byte, as pq_push gives them)
+            if NEWSEM: q[15] = new.pm[KT + q[0] + 6]   # (the kind's flags in the request's sixteenth byte, as pq_push gives them)
             for m in (old, new): m.mem[0x2F80 + hd: 0x2F80 + hd + 16] = bytes(q); m.mem[0x2F70] = (hd + 16) & 0x7F
     if rng.random() < 0.3:
         for m in (old, new): m.mem[0x2F72] = (m.mem[0x2F72] + 1) & 255
     for u in range(rng.choice([5, 5, 5, 4, 0, 1, 9, 10, 10, 20])):    # (five a field; the keyboard's slot one less; ten or more when a playfield frame takes two fields or more and sp_field is not called; none)
-        for m in (old, new): m.call(m.S['kp_unit'])
+        for m in (old, new): m.unit()
     if HASKK: new.call(new.S['kp_keys'])
     kn = new.r('kp_n'); kn = -1 if kn == 0xFF else kn
     for i in range(kn + 1):
-        if new.mem[new.S['kp_c'] + 8 * i + 2]:
-            p = new.mem[new.S['kp_s'] + 8 * i: new.S['kp_s'] + 8 * i + 8]; nlive += 1
+        if new.pm[new.S['kp_c'] + 8 * i + 2]:
+            p = new.pm[new.S['kp_s'] + 8 * i: new.S['kp_s'] + 8 * i + 8]; nlive += 1
             if new.r('kx', i) != kx(p) or new.r('ky', i) != ky(p): say(f'B{f}: particle {i} (of {kn + 1}): keys {new.r("kx", i):02X} {new.r("ky", i):02X}, want {kx(p):02X} {ky(p):02X}')
     nchk += 1
     x = rng.choice([0, 0, 1, 1, 2, 2, 3, 4]); y = rng.choice([0, 0, 0, 3, 4])
     if x in (3, 4) and y: y = x                         # (the playfield's double-rate move is the same way as the slot's)
     moves[(x, y)] = moves.get((x, y), 0) + 1
-    before = sum(1 for i in range(32) if old.mem[old.S['kp_c'] + 8 * i + 2])
+    before = sum(1 for i in range(32) if old.pm[old.S['kp_c'] + 8 * i + 2])
     k0 = kept(new)
     for m in (old, new): m.call(m.S['sp_field'], x=x, y=y)
-    nfgt += before - sum(1 for i in range(32) if old.mem[old.S['kp_c'] + 8 * i + 2])
+    nfgt += before - sum(1 for i in range(32) if old.pm[old.S['kp_c'] + 8 * i + 2])
     if NEWSEM:
         for (a0, b0), (a1, b1) in zip(k0, kept(new)):
             if b0 and not b1: ledger[a0 - 0x3000] ^= b0
@@ -167,9 +197,9 @@ for f in range(NF):
     for nm in ('kp_n', 'kp_left', 'cr_n', 'w_x', 'w_y', 'cl_x', 'cl_w', 'cl_r', 'cl_n'):
         if old.r(nm) != new.r(nm): say(f'B{f}: {nm} old {old.r(nm):02X} new {new.r(nm):02X}')
     for i in range(32):
-        a = old.mem[old.S['kp_c'] + 8 * i: old.S['kp_c'] + 8 * i + 3]; b = new.mem[new.S['kp_c'] + 8 * i: new.S['kp_c'] + 8 * i + 3]
+        a = old.pm[old.S['kp_c'] + 8 * i: old.S['kp_c'] + 8 * i + 3]; b = new.pm[new.S['kp_c'] + 8 * i: new.S['kp_c'] + 8 * i + 3]
         if a != b: say(f'B{f}: particle {i} kept pixel old {a.hex()} new {b.hex()}')
-    if old.mem[old.S['kp_s']:old.S['kp_s'] + 256] != new.mem[new.S['kp_s']:new.S['kp_s'] + 256]: say(f'B{f}: particle table differs')
+    if old.pm[old.S['kp_s']:old.S['kp_s'] + 256] != new.pm[new.S['kp_s']:new.S['kp_s'] + 256]: say(f'B{f}: particle table differs')
     if f % 50 == 0 and old.mem[0x3000:0x8000] != (bytes(b ^ 0xC0 for b in new.mem[0x3000:0x8000]) if BG8 else new.mem[0x3000:0x8000]): say(f'B{f}: screen differs')
 if NEWSEM: print(f'B (section 66: the new build alone): {nscr} screens checked against the kept and forgotten pixels')
 print(f'B: {NF} fields, moves {dict(sorted(moves.items()))}; {nlive} live kept pixels checked; {nfgt} forgotten; units: steps etc. as run')

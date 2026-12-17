@@ -16,9 +16,10 @@
 \                            to balance (conv.py MAIN_EXTRA); SUPER is loaded over it again on the way back
 \   main memory &2F80-&2FFF  SV's tail: the way back (run while SUPER is loaded over the rest)
 \   main memory &0400-&077D  TS, the game state's copy (the language's workspace: SUPER copies its font there again)
-\   AUX &8A67-&AFFF          SVA: the original's constant tables, map data, sprite sheet and its pure code.  &8C00-&A8FF is AUX_OS,
-\                            the OS's memory kept while the game runs: free while the Supervisor runs (ld_run writes it afresh at
-\                            each F0, AUX_F9 reads it at each SHIFT+f9).  SVA is loaded only when its checksum (its last two
+\   AUX &8A67-&AFFF          SVA: the original's constant tables, map data, sprite sheet and its pure code.  (osr) &9800-&AFFF is free
+\                            (nothing of the OS's is kept there any more: SHIFT+f9 resets the OS, min/uiaux.6502), so SVA may
+\                            take it; &8A67-&97FF the sprite bank's cold path, which ld_run
+\                            loads again (AUXC) when CT_COLD says SVA has been here.  SVA is loaded only when its checksum (its last two
 \                            bytes) does not match: after a game has been run, or at the first use
 \   zero page &00-&8F        the original's (it wipes &00-&8F at its start); &70-&74 (the banks, the Supervisor's entry) kept
 \ SUPER runs SV with the option's number in &75 (*RUN SV); SV loads SVA itself.
@@ -108,6 +109,8 @@ ORG &1D00
     CMP #HI(AUX_HI)
     BNE sv_c1
 .sv_go
+    LDA #1                      \ (o5, AUX paged) SVA is over AUX's cold area (sp/ax.6502): ld_run loads AUXC again
+    STA CT_COLD
     JSR ov_cls                  \ the screen wiped, the colours back
     LDA #20
     JSR OSWRCH

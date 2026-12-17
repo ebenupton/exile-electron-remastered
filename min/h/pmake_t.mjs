@@ -6,7 +6,7 @@
 import { boot, h, Rn, sx, rnd, sat, KTAB as T, PQ } from "./plib.mjs";
 const N = +(process.argv[2] || 600); const C = await boot(), S = C.S; await C.cmd("fields 300");
 const R8 = () => Rn(256), KC = [0x3f, 0x00, 0x40, 0x7f, 0xc0, 0xff, 0xbf, 0x80]; let bad = 0, n1 = 0, n2 = 0, n3 = 0; const say = (m) => { if (bad++ < 10) console.log(m); };
-const cr = async () => { const g = async (nm, k = 1) => [...await C.sp(S["cr_" + nm], k)]; return { n: (await g("n"))[0], ph: (await g("ph"))[0], ty: (await g("ty"))[0], fl: (await g("fl"))[0], p: await g("p", 4), vx: (await g("vx"))[0], vy: (await g("vy"))[0], ovx: (await g("ovx"))[0], ovy: (await g("ovy"))[0], t: (await g("t"))[0], rng: await g("rng", 4) }; };
+const cr = async () => { const g = async (nm, k = 1) => [...await (C.pa || C.sp)(S["cr_" + nm], k)]; return { n: (await g("n"))[0], ph: (await g("ph"))[0], ty: (await g("ty"))[0], fl: (await g("fl"))[0], p: await g("p", 4), vx: (await g("vx"))[0], vy: (await g("vy"))[0], ovx: (await g("ovx"))[0], ovy: (await g("ovy"))[0], t: (await g("t"))[0], rng: await g("rng", 4) }; };
 const cmp = (e, what, got, want) => { if (got !== want) e.push(`${what} ${h(got)}, should be ${h(want)}`); };
 const at = async () => { for (;;) { await C.slot(6); await C.slot(7); const w = await C.win(); if (!w.hold) return w; } };
 for (let t = 0; t < N; t++) {

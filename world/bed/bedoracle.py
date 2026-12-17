@@ -150,7 +150,8 @@ class Oracle:
         if len(r.st):
             st = r.st; a = st['a'].astype(np.int64) - 0x3000
             part = (st['slot'] == L.SPB) & (st['pc'] >= L.S['kp_tbeg'])
-            sp = (st['slot'] == L.SPB) & ~part
+            if L.S.get('pa_lo', 0xBFF0) != 0xBFF0: part |= (st['slot'] == 7) & (st['pc'] >= L.S['pa_lo']) & (st['pc'] < 0xB000)   # (o5: the particles in AUX, sp/pa.6502)
+            sp = ((st['slot'] == L.SPB) | (st['slot'] == 7)) & ~part   # (o5: the sheet's loop in AUX draws sprites too)
             part &= st['v'] != st['o']          # (a particle's store that leaves the byte as it was is no write)
             self.sp_t[a[sp]] = st['t'][sp]; self.sp_pc[a[sp]] = st['pc'][sp]; self.pt_t[a[part]] = st['t'][part]
             self.stats['sp_stores'] += int(sp.sum()); self.stats['part_stores'] += int(part.sum())

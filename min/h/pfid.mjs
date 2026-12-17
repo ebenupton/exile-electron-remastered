@@ -28,7 +28,7 @@ const SCENES = [["thrust", 0, 400], ["wind", 4800, 300]], D = { thrust: [], wind
 const END = Math.max(...SCENES.map(([, a, n]) => a + n));
 for (let loop = 0; loop < END; loop++) {
   const sc = SCENES.find(([, a, n]) => loop >= a && loop < a + n);
-  if (sc) { const kp = await hex(`romm ${SPB} ${h(SPV.kp_n)} 1`), ks = await hex(`romm ${SPB} ${h(SPV.kp_s)} 100`), n = (kp[0] + 1) & 255, pd = await hex("mem 2f78 2"), g = async (k) => (await hex(`snapr ${h(os(k))} 1`))[0];
+  if (sc) { const kp = await hex(`romm ${SPV.pa_lo !== undefined ? 7 : SPB} ${h(SPV.kp_n)} 1`), ks = await hex(`romm ${SPV.pa_lo !== undefined ? 7 : SPB} ${h(SPV.kp_s)} 100`), n = (kp[0] + 1) & 255, pd = await hex("mem 2f78 2"), g = async (k) => (await hex(`snapr ${h(os(k))} 1`))[0];
     D[sc[0]].push({ s: loop, n, pl: [await g("x"), await g("x_low"), await g("y"), await g("y_low"), await g("sprite"), 0], p: [...ks.subarray(0, 8 * n)] });
     const dv = pd[0] | pd[1] << 8; drop[sc[0]] ??= [dv, dv]; drop[sc[0]][1] = dv; }
   for (const q of keycmds(P, GMB, K.subarray(39 * loop, 39 * loop + 39))) await cmd(q);

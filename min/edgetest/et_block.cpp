@@ -21,6 +21,7 @@ static bool on = false, done = false, crashed = false;
 static FILE *out = nullptr, *scen = nullptr;
 static int DR_TOP = -1, DR_PRE = -1, DR_POST = -1, DR_SYNCED = -1, MBOX = -1, MBLEN = 0, DR_LOOP = -1;
 static int SP_PO = -1, PLOT_SPRITE = -1, Q_ALL = -1, SP_FIELD = -1, LW_IRQ = -1, LW_BK = -1, PF_START = -1, PQ_PUSH = -1, GMSLOT = 4;
+static int KPSLOT = 5;   // (pa: the particles' bank: 7, AUX, when they are there)
 static int SPSLOT = 5, PFSLOT = 6, W_X = -1, CL_X = -1, MV_CODE = -1, FL_SEQ = -1, KP_C = -1, KP_N = -1, P_VL = -1, PF_X = -1, ENG_PA0 = -1;
 static int Q_VARS[16]; static int nqv = 0;
 static int SNAPLINE = 158, STFROM = 0, STTO = 0x7fffffff;   // (screen stores other than the playfield's are kept for fields STFROM..STTO)
@@ -56,11 +57,11 @@ static void snapshot(elk::Machine &m) {
 	vars[20] = m.ram_[0x0406];                                              // lw_arr
 	for(int k = 0; k < 4; k++) vars[21 + k] = pf[(PF_X + k) & 0x3fff];       // pf_x, pf_y
 	vars[25] = pf[ENG_PA0 & 0x3fff]; vars[26] = pf[(ENG_PA0 + 1) & 0x3fff];
-	vars[27] = sp[KP_N & 0x3fff]; vars[28] = m.ram_[0x0401];                 // kp_n, cur_bank
+	vars[27] = m.roms_[KPSLOT][KP_N & 0x3fff]; vars[28] = m.ram_[0x0401];                 // kp_n, cur_bank
 	vars[29] = m.ram_[0x2f70]; vars[30] = m.ram_[0x2f71];                    // PQ_HEAD, PQ_TAIL
 	vars[31] = m.ram_[0x2f78]; vars[32] = m.ram_[0x2f79];                    // PQ_DROP
 	if(DR_LOOP >= 0) { vars[33] = m.ram_[DR_LOOP]; vars[34] = m.ram_[DR_LOOP + 1]; }
-	uint8_t kpc[256]; for(int k = 0; k < 256; k++) kpc[k] = sp[(KP_C + k) & 0x3fff];
+	uint8_t kpc[256]; for(int k = 0; k < 256; k++) kpc[k] = m.roms_[KPSLOT][(KP_C + k) & 0x3fff];
 	const uint32_t magic = 0x32465445; std::fwrite(&magic, 4, 1, out);
 	const uint32_t len = 8 + 4 + 4 + 64 + 256 + 16 + 36 + dl.size() * 4 + pfws.size() * sizeof(Pfw) + sts.size() * sizeof(St) + evs.size() * sizeof(Ev);
 	std::fwrite(&len, 4, 1, out);

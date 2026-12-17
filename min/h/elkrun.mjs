@@ -120,7 +120,7 @@ const picture = async (loop, x, y) => {
   const ring = Buffer.from(await hex("snap 3000 5000")); const errs = []; const raw = Buffer.from(ring);
   if (process.env.RECPIC && (wx !== x || wy !== y)) return;   // (clip, RECPIC: only when no step is in hand)
   if (wx !== x || wy !== y) errs.push(`the sprite bank has the window at ${wx},${wy}, the playfield ${x},${y}`);
-  { const pn = (await hex(`romm ${SPB} ${h(SPV.kp_n)} 1`))[0], pc = await hex(`romm ${SPB} ${h(SPV.kp_c)} 100`);
+  { const pn = (await hex(`romm ${SPV.pa_lo !== undefined ? 7 : SPB} ${h(SPV.kp_n)} 1`))[0], pc = await hex(`romm ${SPV.pa_lo !== undefined ? 7 : SPB} ${h(SPV.kp_c)} 100`);
     if (pn !== 0xff && pn > 31) errs.push(`the sprite bank has ${pn} as its last particle`);
     else { const np = (pn + 1) & 255; partmax = Math.max(partmax, np); partn += np;
       for (let k = 0; k < 32; k++) { const a = pc[8 * k] | pc[8 * k + 1] << 8, m = pc[8 * k + 2]; if (!m) continue;
@@ -326,7 +326,7 @@ for (; loop < N; loop++) {
     const db = await hex(`romm ${SPB} ${h(SPV.D_b)} 10`), dc = await hex(`romm ${SPB} ${h(SPV.D_c)} 10`), cl = await hex(`romm ${SPB} ${h(SPV.cl_x)} 2`);
     const ring = Buffer.from(await hex("snap 3000 5000")); const top = wy >> 3; const at = (dc_, dr) => ((pa0 - 0x3000 + 8 * dc_ + 576 * dr) % 0x5000 + 0x5000) % 0x5000;
     const img = await hex(`romm ${SPB} 8000 4000`); const own = new Map(); let skip = false;
-    { const pc = await hex(`romm ${SPB} ${h(SPV.kp_c)} 100`); for (let k = 0; k < 32; k++) { const pa = pc[8 * k] | pc[8 * k + 1] << 8, m = pc[8 * k + 2]; if (m && pa >= 0x3000 && pa < 0x8000) ring[pa - 0x3000] ^= m; } }
+    { const pc = await hex(`romm ${SPV.pa_lo !== undefined ? 7 : SPB} ${h(SPV.kp_c)} 100`); for (let k = 0; k < 32; k++) { const pa = pc[8 * k] | pc[8 * k + 1] << 8, m = pc[8 * k + 2]; if (m && pa >= 0x3000 && pa < 0x8000) ring[pa - 0x3000] ^= m; } }
     for (let k = 0; k < 16; k++) { const e = 2 * k + db[k]; if (!RR.R_n[e]) continue; if (dc[k]) { skip = true; continue; }
       if (!(RR.R_f[e] & 0x80)) { skip = true; continue; }
       const c0 = RR.R_cl[e], l0 = RR.R_wl[e] | RR.R_wh[e] << 8, n = RR.R_n[e], hc = RR.R_hc[e], h_ = RR.R_h[e], cp = (RR.R_cpl[e] | RR.R_cph[e] << 8) - 0x8000, ud = RR.R_f[e] & 0x40, r0 = RR.R_r0[e];

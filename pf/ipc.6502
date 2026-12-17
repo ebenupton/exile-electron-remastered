@@ -49,6 +49,33 @@ TH_RET      = &BFF5
 \ playfield bank again and goes on to pf_plot (the playfield's own bytes from TH_MAP + TH_MAPN).  Its two immediates are the banks' numbers: the fourth's in the playfield's copy (TH_MAP+1), the
 \ playfield's in the fourth's (TH_MAP+10); whoever loads the banks writes them (min/loader.6502, the harnesses).
 TH_MAP      = &BF20
+TH_AX       = &BEE0             \ (o5) the AUX thunks (sp/axth.6502): the same bytes in the sprite bank and AUX, &BEE0-&BF12
+TH_SPAN     = TH_AX             \ the executor's: a sheet span (AUX's ax_span: sp/ax.6502)
+TH_CT       = TH_AX + 22        \ the foreground's: a colour table made (AUX's ax_ct)
+AX_IQ       = &B900             \ (o5) AUX's part of low2's lw_iq: the sheet loop's read-modify-write interrupted? (sp/ax.6502 ax_iq)
+AX_BANK     = &2F00             \ (o5) AUX's bank number in main memory (free since plan section 59): ld_go writes it (min/loader.6502)
+\ (pa, plan: particles in AUX) the particles' thunks (sp/path.6502): assembled in the sprite bank at TH_PA, the same bytes copied to AUX
+\ (min/mkbanks.py), in the top page's bytes both banks leave free (the sprite bank's from &BF13 to GATE6, AUX's from TH_MAP + 21).  Their
+\ immediates are the banks' numbers, written by sp_init (the sprite bank's copy: AUX's; AUX's copy: the sprite bank's).  Interrupts
+\ off (the display end's slots, sp_field, sp_init): a plain write of the paging register, cur_bank not written
+TH_PA       = &BF35
+TH_PO       = TH_PA             \ (AUX) a particles' unit's end: LDA #sprite bank : STA &FE05, and (the sprite bank's) RTS
+TH_PFG      = TH_PA + 6         \ sp_field's kp_forget (AUX's pa_forget), its inputs staged in main memory (PA_IQ ..)
+TH_PCL      = TH_PA + 20        \ sp_field's and sp_init's clip (AUX's pa_clpa), its inputs staged (PA_CX ..)
+TH_KJ       = TH_PA + 34        \ (the sprite bank's kj_t: JMP kj_go)
+TH_PU       = TH_PA + 37        \ kj_first: LDA jq_n : BNE kj_t : (pa_in) LDA #AUX : STA &FE05 : (AUX's) JMP kp_unit
+TH_PI       = TH_PU + 5         \ pa_in (ss_mv: a unit, no job)
+TH_PA_END   = TH_PU + 13
+PA_IQ       = &0124             \ (pa) main memory (the stack page's foot, after x_ct): kp_forget's inputs: iq, iq + 1 (the step), w_x, w_y (2);
+PA_WX       = &0126             \ the clip's: cl_x, cl_w, cl_r, cl_n, w_pa (2)
+PA_WY       = &0127
+PA_CX       = &0129
+PA_CW       = &012A
+PA_CR       = &012B
+PA_CN       = &012C
+PA_WP       = &012D
+PA_LO       = &9800             \ (pa) AUX's particles (sp/pa.6502): &9800-&AFFF, under the Supervisor's overlay (ld_run's AUXC brings them back)
+PA_HI       = &B000
 AUX_MAP     = &8000
 TH_MAPN     = 14                \ (the bytes both banks run: the rest is the playfield's own, whatever the fourth bank holds there)
 MACRO TH_MAPX

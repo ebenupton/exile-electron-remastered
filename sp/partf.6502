@@ -1,123 +1,37 @@
-\ partf.6502 -- the particles (sp/part.6502): what sp_field and sp_init do for them (no fixed time)
-\ kp_clpa: cl_pa = the clip's first cell: the window's first, or (the window stepping left) the one after; and the
-\ forms of the clip the step (sp/part.6502) wants: cl_c = cl_pa's low byte / 8, cl_xm = cl_x - 1, cl_r4 = 4 x cl_r
-.kp_clpa
-    SEC
-    LDA cl_x
-    SBC w_x
-    ASL A
-    ASL A
-    ASL A
-    CLC
-    ADC w_pa
-    STA cl_pa
-    LDA w_pa + 1
-    ADC #0
-    WRAPA
-    STA cl_pa + 1
-    LDA cl_pa
-    LSR A
-    LSR A
-    LSR A
-    STA cl_c
-    LDX cl_x
-    DEX
-    STX cl_xm
-    LDA cl_r
-    ASL A
-    ASL A
-    STA cl_r4
-    RTS
-\ kp_forget: the window is about to step iq columns and iq + 1 lines (sf_step, before it moves w_x and w_y): the
-\ kept pixels in the cells the step takes are forgotten (they are not taken off: their cells are no longer the
-\ picture's, and are written anew before they are again).  A column step: the column that leaves.  Each step of
-\ two lines (two in a field when the playfield makes its double-rate vertical move: iq + 1 = 4 or -4): every eighth
-\ square column (the playfield's "class") gives up a half row (two cell rows) at the end the window moves away
-\ from: going down from line y, class (y >> 1) & 7 its half row (y >> 4) - 1; going up to line y, class
-\ (y >> 1) & 7 its half row (y >> 4) + 9 (docs/playfield.md, "How the picture is kept": a class holds twenty
-\ rows, from row 2 (y >> 4) if it is less than (y & 15) >> 1, else from two rows above).  As one byte, a cell's
-\ key 8 x its half row + its class is (y >> 1) & 255 for its line y, and the next step's is one on: so the cells
-\ forgotten are those whose key is K or K + 1 (four lines), K from the step's first line.  (Eight bits hold 32
-\ half rows: a kept pixel is always within the ring's 18 of the window, so no two that differ are confused)
-.kp_forget
-    LDA kp_n
-    BPL P% + 3
-    RTS
-    LDA iq                      \ a column: the first (going right) or the last
-    BEQ kf_v
-    ASL A
+\ partf.6502 -- the particles' part of sp_field (no fixed time).  (pa: the particles are AUX's, sp/pa.6502: kp_forget and the clip's
+\ forms are there, pa_forget and pa_clpa, reached by the thunks TH_PFG and TH_PCL (sp/path.6502); what they read of this bank's is
+\ staged in main memory first, PA_IQ .. PA_WP: pf/ipc.6502)
+\ sp_fgt: the window is about to step iq columns and iq + 1 lines (sf_step, before it moves w_x and w_y): AUX's pa_forget forgets the
+\ kept pixels in the cells the step takes
+.sp_fgt
+    LDA iq
+    STA PA_IQ
+    LDA iq + 1
+    STA PA_IQ + 1
     LDA w_x
-    BCC kf_h1
-    ADC #SP_W - 2               \ (C = 1)
-.kf_h1
-    LDX #5                      \ (as a particle's kx has it: x's low five bits, x low's top three: turned five left)
-.kf_h0
-    ASL A
-    ADC #0
-    DEX
-    BNE kf_h0
-    STA kf_hk + 1
-    LDX kp_n
-    BPL kf_hl                   \ (always)
-.kf_hh                          \ (its kx is the column's: its kept pixel forgotten; none already, it stays none)
-    LDY x8,X
-    LDA #0
-    STA kp_c+2,Y
-    DEX
-    BMI kf_v
-.kf_hl
-    LDA kx,X
-.kf_hk
-    CMP #0                      \ (the column's key)
-    BEQ kf_hh
-    DEX
-    BPL kf_hl
-.kf_v
-    LDA iq + 1                  \ lines: 2 or 4 down, -2 or -4 up
-    BEQ kf_x
-    CMP #&80
-    ROR A                       \ (steps: 1, 2, -1, -2; C = 0)
-    BPL kf_d
-    TAX                         \ up: n = the steps, K = the key of the line it goes to (w_y + 2 x steps) + 72
-    EOR #&FF
-    ADC #1
-    STA kf_vn + 1
-    TXA
-    ADC #72                     \ (C = 0)
-    BNE kf_k                    \ (always)
-.kf_d
-    STA kf_vn + 1               \ down: n = the steps, K = the key of the line it leaves - 8
-    LDA #&F8
-.kf_k
-    STA kf_vk + 1
-    LDA w_y + 1
-    LSR A
+    STA PA_WX
     LDA w_y
-    ROR A                       \ (w_y's key)
-    CLC
-    ADC kf_vk + 1
-    STA kf_vk + 1
-    LDX kp_n
-    SEC
-    BCS kf_vl                   \ (always)
-.kf_vh                          \ (its ky is K to K + n - 1: its kept pixel forgotten)
-    LDY x8,X
-    LDA #0
-    STA kp_c+2,Y
-    SEC
-    DEX
-    BMI kf_x
-.kf_vl
-    LDA ky,X                    \ (C = 1: the CMP's, not taken)
-.kf_vk
-    SBC #0                      \ (K)
-.kf_vn
-    CMP #0                      \ (n)
-    BCC kf_vh
-    DEX
-    BPL kf_vl
-.kf_x
+    STA PA_WY
+    LDA w_y + 1
+    STA PA_WY + 1
+    JMP TH_PFG
+\ sp_clp: the clip (cl_x, cl_w, cl_r, cl_n) and the window's first cell (w_x, w_pa) staged for AUX's pa_clpa, which makes the step's forms
+.sp_clp
+    JSR sp_stg
+    JMP TH_PCL
+.sp_stg
+    LDA cl_x
+    STA PA_CX
+    LDA cl_w
+    STA PA_CW
+    LDA cl_r
+    STA PA_CR
+    LDA cl_n
+    STA PA_CN
+    LDA w_x
+    STA PA_WX
+    LDA w_pa
+    STA PA_WP
+    LDA w_pa + 1
+    STA PA_WP + 1
     RTS
-\ kp_init: a view jump (sp_init: the foreground's, interrupts off): no particles, nothing being made, no request
-\ from before it; every kept pixel none (their addresses are the screen's from the first: sp/sp.6502's kp_c)
-\ (s47: in main memory, SPLOW)

@@ -21,10 +21,11 @@ v = ','.join(f"'{m.group(1)}':{int(m.group(2), 16)}L" for m in re.finditer(r'^(\
 open(f'{T}/symbols.txt', 'w').write(sym.rstrip()[:-2] + ',' + v + '}]\n')
 os.environ['TCHECK'] = f'{T}/SP.bin {T}/symbols.txt'; sys.path.insert(0, here); tc = importlib.import_module('tcheck'); Y = tc.Y
 start = {n: Y['kb_' + n] for n in blocks}; order0 = names + [LAST]; end = {n: (start[order0[i + 1]] if i + 1 < len(order0) else Y['kp_tend']) for i, n in enumerate(order0)}
-size = {n: end[n] - start[n] for n in blocks}; total = sum(size.values()); lo = Y['sp_end']; hi = GATE6 - 121 - total
+size = {n: end[n] - start[n] for n in blocks}; total = sum(size.values()); lo = Y['sp_end']; hi = int(re.search(r'^TH_AX\s*=\s*&(\w+)', open(f'{R}/pf/ipc.6502').read(), re.M).group(1), 16) - total   # (o5: below the AUX thunks)
 which = lambda a: next(n for n in blocks if start[n] <= a < end[n])
 cons = []       # (block, offset a, offset b): the two must be in one page
 for a, t in tc.branches:
+    if not Y['kp_tbeg'] <= a < Y['kp_tend']: continue     # (pa: the thunks' own branch, sp/path.6502, at its fixed place)
     n = which(a); assert start[n] <= t < end[n], f'a branch from block {n} to another: &{a:04X}'
     cons.append((n, a + 2 - start[n], t - start[n]))
 if 'kb_tke' in Y: n = which(Y['kb_tk']); cons.append((n, Y['kb_tk'] - start[n], Y['kb_tke'] - 1 - start[n]))   # (kp_kbd's tables, read indexed: in one page)

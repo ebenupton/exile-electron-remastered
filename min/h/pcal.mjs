@@ -1,5 +1,5 @@
 // pcal.mjs [TRIALS]: the particles' timing, measured on the emulated Electron for sp/costs.6502:
-//  - every way through a unit (kp_unit to its return in the slot of one unit, ss_7r: elkx lspan), forced in turn (pcases.mjs):
+//  - every way through a unit (kp_unit (pa: kj_first, the test and AUX's paging with it: UNIT 506) to its return in the slot of one unit, ss_7r: elkx lspan), forced in turn (pcases.mjs):
 //    its length in 2 MHz cycles as built, and the pad (KP_*) that would make every way as long as the longest;
 //  - then, the game left to run, each slot's whole length from the engine's JSR to its return (elkx espan; section 32: the
 //    slots' gates), against what the engine's frame wants (min/h/slotlen.json): 1,171, 874, 1,235; below the window 6,821
@@ -12,7 +12,7 @@ const cf = `${ROOT}/sp/costs.6502`; let costs = fs.readFileSync(cf, "utf8"); con
 const MARK = ["kt_none", "kt_new", "kt_step", "kt_dead", "kt_xout", "kt_yout", "kt_o1", "kt_o2", "kt_make", "st_hit", "km_full", "st_bg"];
 const PAD = { kt_none: "KP_NONE", kt_new: "KP_NEW", kt_step: "KP_STEP", kt_dead: "KP_DEAD", kt_xout: "KP_XOUT", kt_yout: "KP_YOUT", kt_o1: "KP_O1", kt_o2: "KP_O2", kt_make: "KP_MAKE" };
 await cmd0(); async function cmd0() { await C.cmd("fields 300"); }
-await C.cmd(`lspan ${h(S.kp_unit)} ${h(S.ss_7r)} ${MARK.map((m) => h(S[m])).join(" ")}`);
+await C.cmd(`lspan ${h(S.pa_lo !== undefined ? S.kj_first : S.kp_unit)} ${h(S.ss_7r)} ${MARK.map((m) => h(S[m])).join(" ")}`);
 const seen = {};   // way (by its marks) -> { length: count }
 const names = (bits) => MARK.filter((m, i) => bits >> i & 1).join(",");
 for (const way of WAYS) for (let t = 0; t < N; t++) {

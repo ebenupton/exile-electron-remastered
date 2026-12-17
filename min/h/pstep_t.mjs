@@ -6,7 +6,7 @@
 import { boot, h, Rn, sx } from "./plib.mjs";
 const N = +(process.argv[2] || 2000); const C = await boot(), S = C.S; await C.cmd("fields 300"); const BG8 = C.F && C.F.pf_bg8 !== undefined;   // (section 50: the playfield's background colour 8)
 const PT = [0x00, 0x03, 0x0c, 0x0f, 0x30, 0x33, 0x3c, 0x3f]; const R8 = () => Rn(256);
-let n = 0, bad = 0, nk = 0; const kinds = {}; const say = (m) => { if (bad++ < 8) console.log(m); };
+let n = 0, bad = 0, nk = 0; const KX = async (i) => S.kx !== undefined ? [(await C.sp(S.kx + i, 1))[0], (await C.sp(S.ky + i, 1))[0]] : [...await C.pa(S.kp_c + 8 * i + 3, 2)];   /* (pa: the keys in the kept record, AUX's) */ const kinds = {}; const say = (m) => { if (bad++ < 8) console.log(m); };
 for (let t = 0; t < N; t++) {
   await C.slot(6); await C.slot(7); const w = await C.win(); if (w.hold) { t--; continue; }
   const last = Rn(32), i = Rn(last + 1), parts = {}, cache = {};
@@ -16,7 +16,7 @@ for (let t = 0; t < N; t++) {
     cache[i] = [R8(), 0x30 + Rn(0x50), Rn(3) ? [0, 0x01, 0x02, 0x15, 0x2a, 0x3f, 0x30, 0x0c][Rn(8)] : 0]; }
   const y0w = ((w.wy << 3) + Rn(w.cl_n * 64)) & 0xffff, wl = Rn(3) ? (Rn(2) ? 0xffff : 0) : y0w;
   await C.force({ hold: 0, n: last, idx: 8 * i, left: i + 1, crn: 0, crph: 0, head: 0, tail: 0, wl, parts, cache });
-  const s0 = await C.state(), M0 = await C.mem(0x3000, 0x5000), k0 = S.kx === undefined ? null : [(await C.sp(S.kx + last, 1))[0], (await C.sp(S.ky + last, 1))[0]];
+  const s0 = await C.state(), M0 = await C.mem(0x3000, 0x5000), k0 = await KX(last);
   await C.slot(8); const s1 = await C.state(), M1 = await C.mem(0x3000, 0x5000);
   // the model
   const X = 8 * i, p = [...s0.s.subarray(X, X + 8)], c = [...s0.c.subarray(X, X + 3)], M = Buffer.from(M0), e = [];
@@ -36,9 +36,9 @@ for (let t = 0; t < N; t++) {
   for (let k = 0; k < 32; k++) for (let j = 0; j < 3; j++) { let exp = k === i ? wc[j] : s0.c[8 * k + j]; if (gone && k === last) { if (j < 2) continue; exp = 0; } if (s1.c[8 * k + j] !== exp) e.push(`particle ${k}'s kept ${["address low", "address high", "pixel"][j]}: ${h(s1.c[8 * k + j])}, should be ${h(exp)}`); }
   const wn = gone ? (last - 1) & 255 : last; if (s1.n !== wn || (s1.n8 !== undefined && s1.n8 !== ((8 * wn) & 255))) e.push(`last particle ${h(s1.n)} (offset ${s1.n8}), should be ${h(wn)}`);
   if ((s1.idx !== undefined && s1.idx !== ((X - 8) & 255)) || s1.left !== i) e.push(`the pass: next ${s1.idx}, ${s1.left} left: should be ${h((X - 8) & 255)}, ${i}`);
-  if (S.kx !== undefined && !gone) { const k = await C.sp(S.kx + i, 1), ky = await C.sp(S.ky + i, 1), wx = (want[4] & 0x1f) | (want[2] & 0xe0), wy = ((((want[5] << 1) | (want[3] >> 7)) << 3) | (want[4] & 7)) & 255;   // (its keys, section 23)
+  if (!gone) { const kk = await KX(i), k = [kk[0]], ky = [kk[1]], wx = (want[4] & 0x1f) | (want[2] & 0xe0), wy = ((((want[5] << 1) | (want[3] >> 7)) << 3) | (want[4] & 7)) & 255;   // (its keys, section 23)
     if (k[0] !== wx || ky[0] !== wy) e.push(`keys ${h(k[0])} ${h(ky[0])}, should be ${h(wx)} ${h(wy)}`); }
-  if (k0 && gone && i !== last) { nk++; const k = [(await C.sp(S.kx + i, 1))[0], (await C.sp(S.ky + i, 1))[0]]; if (k[0] !== k0[0] || k[1] !== k0[1]) e.push(`keys ${h(k[0])} ${h(k[1])}, should be the last's ${h(k0[0])} ${h(k0[1])}`); }
+  if (k0 && gone && i !== last) { nk++; const k = await KX(i); if (k[0] !== k0[0] || k[1] !== k0[1]) e.push(`keys ${h(k[0])} ${h(k[1])}, should be the last's ${h(k0[0])} ${h(k0[1])}`); }
   let sd = 0; for (let a = 0; a < 0x5000; a++) if (M[a] !== M1[a]) { if (sd++ < 3) e.push(`screen &${h(a + 0x3000)}: ${h(M1[a])}, should be ${h(M[a])} (was ${h(M0[a])})`); }
   n++; kinds[fate] = (kinds[fate] || 0) + 1;
   if (e.length) say(`step ${t} (particle ${i} of ${last + 1}: ${p.map((v) => h(v)).join(" ")}; kept ${c.map((v) => h(v)).join(" ")}; clip ${w.cl_x},${w.cl_w} ${w.cl_r},${w.cl_n} first cell &${h(w.cl_pa)}; waterline ${h(wl)}; ${fate}): ${e.slice(0, 6).join("; ")}`);

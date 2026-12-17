@@ -3,8 +3,8 @@
 \   user's electron-audio loader's) and shows them; loads the playfield, the sprites, the game and AUX into them (each file to
 \   LOAD_BUF, copied up), then *RUN SUPER: the title and the Supervisor (min/super.6502), which comes back by ld_run.
 \ ld_run (from the Supervisor's F0, MODE 6, the banks' numbers in UI_ZB): the game bank loaded again if it has run (CT_DIRTY), LOW
-\   loaded, the position (AUX_P, min/ui.6502) put into the game bank's state block and LOW's zero page, the OS's main memory kept in
-\   AUX (for SHIFT+f9's way back), then ld_go.
+\   loaded, the position (AUX_P, min/ui.6502) put into the game bank's state block and LOW's zero page, then ld_go (osr: nothing
+\   of the OS's kept for SHIFT+f9's way back, which resets the OS).
 \ ld_go (the test harness enters here, with the banks and LOAD_BUF already filled, the banks' numbers in ld_bank): with nothing
 \   more to ask of the filing system, copies low and cold down to their place, sets zero page, tells low the banks' numbers, pages
 \   the game and enters it.
@@ -62,12 +62,25 @@ GUARD &6000
     STA CT_DIRTY                \ (it will have)
     LDA CT_KIND
     STA ld_k
+    LDA CT_COLD                 \ (o5) has the Supervisor's overlay written over AUX's cold area (sp/ax.6502)?  Loaded again below
+    STA ld_cc
+    LDA #0
+    STA CT_COLD
     JSR ld_back
     TYA
     BEQ ld_r1
     LDX #2
     JSR ld_one
 .ld_r1
+    LDA ld_cc
+    BEQ ld_r1c
+    LDX #5                      \ (o5) AUXC, AUX's &8A00-&AFFF (the sheet's cold path, the map lookup's last bytes as they are; pa: and the
+    JSR ld_cli                  \ particles, sp/pa.6502)
+    LDA #HI(LOAD_BUF)
+    LDX #&8A
+    LDY #&26
+    JSR ld_page0
+.ld_r1c
     LDX #4                      \ LOW
     JSR ld_cli
     LDA #HI(AUX_P)              \ the position: AUX_P (&500 bytes) to LD_TMP
@@ -129,11 +142,7 @@ GUARD &6000
     EOR #&FF                    \ (the marker is kept EOR &FF: zeros give &FF, nothing to take out of a pocket)
     STA retrieve_object_marker
 .ld_px
-    JSR ld_back
-    LDA #0                      \ the OS's main memory &0000-&1CFF kept in AUX, as it is now
-    LDX #HI(AUX_OS)
-    LDY #AUX_OS_PAGES
-    JSR ld_page0
+    JSR ld_back                 \ (osr: nothing of the OS's memory kept: SHIFT+f9 starts it afresh, min/uiaux.6502)
     JMP ld_go
 .ld_axmv                        \ Y pages from A*256 (in AUX) to X*256 (main memory)
     STA lm_s+1
@@ -263,6 +272,7 @@ GUARD &6000
     STA lw_gm
     LDA ld_bank+3               \ (ui) SHIFT+f9's way out pages AUX by an immediate (min/uilow.6502)
     STA f9_ax + 1
+    STA AX_BANK                 \ (o5) and the sprite bank's AUX thunks, and low2's lw_iq, read it here (pf/ipc.6502)
     LDX #2                      \ the foreground's thunks (pf/ipc.6502 TH_FG) call their banks by immediates: written here into
 .ld_th                          \ each bank's copy (section 34)
     LDA #&0C
@@ -320,13 +330,15 @@ GUARD &6000
 .ld_i       EQUB 0
 .ld_x       EQUB 0
 .ld_k       EQUB 0
-.ld_nl      EQUB LO(ld_f0), LO(ld_f1), LO(ld_f2), LO(ld_f4), LO(ld_f3)
-.ld_nh      EQUB HI(ld_f0), HI(ld_f1), HI(ld_f2), HI(ld_f4), HI(ld_f3)
+.ld_cc      EQUB 0
+.ld_nl      EQUB LO(ld_f0), LO(ld_f1), LO(ld_f2), LO(ld_f4), LO(ld_f3), LO(ld_f5)
+.ld_nh      EQUB HI(ld_f0), HI(ld_f1), HI(ld_f2), HI(ld_f4), HI(ld_f3), HI(ld_f5)
 .ld_f0      EQUS "LOAD PF 1D00", 13
 .ld_f1      EQUS "LOAD SP 1D00", 13
 .ld_f2      EQUS "LOAD GAME 1D00", 13
 .ld_f3      EQUS "LOAD LOW 1D00", 13
 .ld_f4      EQUS "LOAD AUX 1D00", 13
+.ld_f5      EQUS "LOAD AUXC 1D00", 13
 .ld_end
 SAVE "build/min/e/LOADER.bin", ld_start, ld_end
 PRINT "loader", ~ld_start, "-", ~ld_end, " free", &6000 - ld_end

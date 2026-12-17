@@ -11,7 +11,7 @@ import { boot, h, Rn } from "./plib.mjs";
 const N = +(process.argv[2] || 40); const C = await boot(), S = C.S, P = C.P; await C.cmd("fields 300");
 const RET = S.sl_1 + 3, JQN = 16, UNIT = +(process.env.UNIT || 506), MAXC = +(process.env.MAXC || 16);
 await C.espan([]);
-const MARK = ["kj_go", "kj_more", "ks_go", "kt_none", "kt_new", "kt_step", "kt_make", "kt_dead", "kt_xout", "kt_yout", "kt_o1", "kt_o2"];
+const MARK = ["kj_go", "kj_more", ...(process.env.SHEET === "0" ? [] : ["ks_go"]), "kt_none", "kt_new", "kt_step", "kt_make", "kt_dead", "kt_xout", "kt_yout", "kt_o1", "kt_o2"];
 await C.cmd(`lspan ${h(S.kj_first)} ${h(RET)} ${MARK.map((m) => h(S[m])).join(" ")}`);
 const names = (bits) => MARK.filter((m, i) => bits >> i & 1).join(",") || "?";
 const lens = {}; let bad = 0, wrong = 0, checked = 0, qbad = 0, sbad = 0;
@@ -38,7 +38,7 @@ for (let t = 0; t < N; t++) {
   for (const k in arr) await C.spw(S[k], cur[k]);
   await C.spw(S.jq_rd, [r0]); await C.spw(S.jq_n, [ents.length]);
   // the model, from the screen and the bank as they are now
-  const expect = []; const bank = await C.sp(lo, hi - lo); const CT = await C.sp(S.sp_ct, 256);
+  const expect = []; const bank = await C.sp(lo, hi - lo); const CT = S.sp_ct === undefined ? null : await C.sp(S.sp_ct, 256);   // (o5: no colour tables in the sprite bank, nor sheet entries)
   for (const e of ents) for (let c = 0; c < e.n; c++) { const a = wrap(e.sa, c); const b = await C.mem(a, e.m + 1);
     for (let y = 0; y <= e.m; y++) { const x = e.ud ? e.m - y : y; let i = bank[e.ia + c * e.hgt + x - lo];
       if (e.sheet) { const v = e.op === 0x4A ? i >> 1 : e.op === 0x0A ? (i << 1) & 255 : i; i = CT[(v & 0x66) | e.ct]; }
