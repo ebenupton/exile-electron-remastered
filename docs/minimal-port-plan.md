@@ -10376,3 +10376,16 @@ first), and there the set gains at every figure; the regression recording is kep
 - With hp, the man's half-drawn ops are already 0.43% (one in 230): study 4's d6 ("fix 4": every position shown, at most a loop late) tore
   him on 15.5% because his &33 images fit no tail; on hp most of them are hot, so d6's rule 4 should fire far less.  d6 should be measured
   again on this build before it is decided.
+
+### 90.7 The save and restore proofs (finished after the commit)
+
+`proof.sh` on `tree-hp` at 3,000, 20,000, 60,000 and 100,000 to the end of the recording: **PROOF PASS** at all four (restore =
+save-and-continue, trace and `game_time`: 112,569 / 95,569 / 55,569 / 15,569 loops identical; `g89/proof-hp-*/proof.txt`).  The gate of
+section 90 is complete.
+
+### 90.8 Resume note
+
+Sections 89 and 90 are installed and committed (303cf1c pushed; section 90's commits local, the push left to the coordinator).  Queued for
+the user: 89.5 (the fidelity defects of 88.4, with their room), 90.6 (the forced &33 set measured and not installed; d6 to be measured again
+on this build).  Not installed by this integrator, as asked: study 2's sound-in-slots (fails the edge test) and study 4's d6.  The study 4
+display runs of this section were written under `build/min/stage/o4-drawn/runs/g89-{us,hp,hf}` (that study's loggers need its directory).
