@@ -10188,3 +10188,89 @@ state is identical at every loop.
 - The fifth bank (88.5): a measured use (the engine's hot set, or main memory made for WST's tables and NFZ).
 - 88.4's fidelity items: NFZ and the &3962 copy's standard bytes on both sides (references regenerated), the stray-type dispatch.
 - WST if main memory is found (about 250-340 / 190 cycles a loop).
+
+## 89. The square memo kept for more squares, and the kept hash index off the sentinel (overnight study 3, 2026-12-17)
+
+The overnight studies of 2026-12-16 (`build/min/stage/OVERNIGHT-1216.md`: the brief, the rules and the coordinator's log) asked of the
+section 88 build: (1) are the fixed-slot jobs worth it, (2) what else can move into fixed slots, (3) memoisation or caches in spare space,
+(4) a cheap "updates always drawn, at most one loop late".  This section installs study 3's answer (`build/min/stage/o3-memo/REPORT.md`, its
+full pricing of every candidate); section 90 study 1's queued item.  Work area `build/min/stage/g89/` (`src-base` the installed sources,
+e4bf3d9; `src-us` = `src-base` + `o3-memo/tools/q.py us`, byte for byte study 3's `src-us2`; `tree-base`, `tree-us`; g88's scripts
+retargeted; `tools/bfinal_nt.py` bfinal with six times the whole recording's timeout, for a loaded machine).
+
+### 89.1 What changed (`min/exile.6502`, MIN side only; `min/memo.6502` comments)
+
+- **u: get_wall_start's memo keeps a background object's square that has no hash entry.**  Such a square's sprite is
+  `lookup_for_unmatched_hash`'s (all nine are &10 or more), so no handler runs and the outcome is the square's alone; before, every
+  background type went the long way.  `mm_wv` holds the final square byte (never 0) in place of a flag, `mm_d` the final `zp_various_9d`
+  (for these squares f_xy is dead: `bg_lt16` stores the type over it); the two fast ways read sprite and orientation from `mm_wv`.  The
+  store's test is the outcome's (`new_object_data_pointer` = 0, which no found entry can give, checked over all nine ranges; sprite >= &10).
+  Two dead stores went: the fast ways' `STA dbg_eor+1` and the slow way's PHP/PLP of the carry (the fast way never set it: section 20).
+- **s: the kept hash index (section 28) no longer pays for the sentinel.**  The fetch of the sentinel's old byte, the sentinel and its undo
+  are the search's alone; the undo is made as the search ends (`L173D_found`).  (X at determine_background's return differs: no caller
+  reads it, section 14.)
+- Room: game bank 25 -> **28 free** (`SUBSQ=1` 13 -> 16); the cold area, main memory, AUX, the sprite and playfield banks unchanged.
+
+Study 3's other candidates (a larger memo, a cheaper hash, a two-way memo, keeping found entries whose handler did not run, the mapped read
+from AUX, calculate_background in a fifth bank, line-of-sight memo, angle tables, more colour tables) were built or simulated and priced
+there: none pays here.  Its note for WST: the mapped read from AUX's copy of the map would free 1,024 bytes of main memory, if tracecmp
+accepted "raw equal, or the page delta" for `map_address_high` (&A5).
+
+### 89.2 Measured (real time, the 108 windows, like for like against section 88's own runs `g88/runs/a4-rt`; `tools/meas.sh us`)
+
+| fields a loop | installed (section 88) | **us (installed here)** | |
+|---|---|---|---|
+| mean, random windows (5,873 loops) | 3.481 | 3.451 | **-0.88%** |
+| mean, worst windows (10,231 loops) | 5.545 | 5.495 | **-0.90%** |
+| the installed build's worst 1% (161 loops) | 12.640 | 12.099 | -4.28% |
+| each build's own worst 1% | 12.640 | 12.453 | **-1.47%** |
+| the installed build's worst 0.1% (16 loops) | 16.375 | 15.688 | -4.20% |
+| each build's own worst 0.1% | 16.375 | 16.312 | -0.38% (16 loops: noise) |
+| logic: game bank + main memory, cycles a loop, worst windows | 51,731 | 51,140 | **-591** |
+| the same, random windows | 32,890 | 32,551 | **-339** |
+
+Study 3's figures reproduced exactly by the integrator's own run (`runs/us-rt`).  Whole recording timing-neutral `free_cycles` (study 3's
+`tn-us`): 3,155,542,077 -> 3,138,414,237 (-0.54%).  Page crossings (`place/tools/cross.py`, us's own worst profile `prof/worst-us.bin`):
+taken branches 100.7 cycles a loop (section 88: 105.9), indexed reads 281.5 (281.6).  Display: no drawing code touched.
+
+### 89.3 The gate (`tree-us`, frozen; logs in `g89/`)
+
+- `tools/bfinal_nt.py tree-us --no-bisect` (bfinal with six times the timeout: the machine's load reached 195): the whole recording
+  timing-neutral identical to section 78's reference at all 115,570 loops (trace and `game_time`); the 112 underground positions identical,
+  all 34,382 loops: **BFINAL PASS** (`bfinal-us.out`).
+- `min/grind/gate.sh 115570`, `ROOT=tree-us`, `TRACESYM` = clip/tree-c12's (`ggate-us-whole.out`): oracle binaries unchanged, its trace right;
+  step 4 (`VWM=1`) **identical throughout, 115,570 loops**, 2,013 pictures 0 wrong; step 4b 2,024 pictures 0 wrong; pfid PASS: **GATE PASS**,
+  bank 28 bytes free.  (KB not needed: the keyboard untouched; `kbtest` in the tool gate below 0 wrong.)
+- `min/h/eqstick.sh`: **EQSTICK PASS** real time (6 columns, 10 lines) and timing-neutral (6, 16), pictures 0 wrong.
+- **Edge test** seeds 301-360 (`etsweep-us.txt`): 0 border-lit, 0 display-mismatched, G and g 0 in all 60.
+- `p2b.sh us` (`p2-us/`): `fxt` A, B, C **0 wrong** (3,667 / 918 / 1,563 displayed pictures); uiflow PASS on both machines; firstloop EQUAL;
+  the title's wait 400; worldtb exit 0; `gate.sh` 3,000 GATE PASS, 3.21 fields a loop.
+- `gate.sh us base` (`gate-us/`): `lwtest`, `tcheck`, `ebtest`, `kftest` 0 differences, `pslot_t` 1,040 slots 0 off, `pstep_t`, `pmake_t`,
+  `kbtest` 0 wrong, `pcal`; `pf/sim.py` x4; `sqcheck` 0 wrong, `memcheck`; `pftb` 0 ring errors, 0 wrong; edge seeds 305-307 G/g 0; oracle as
+  `oracle.md5`; strict run alone **STRICT GATE PASS** (`strict-us.out`; in the battery the `pf_x` assertion of sections 78-88); `simx` the
+  same BG8 assertion as before.
+- Not run: save/restore proofs (save, boot and banks untouched; the memo tables' layout and initial bytes unchanged), the bed (no drawing
+  code touched).
+
+### 89.4 Installed
+
+Installed 2026-12-17 by `build/min/stage/g89/install.sh` (`INSTALL.lock`; section 88's images checked against `g88/installed.md5`;
+sources against `g89/src-base`; before-copies in `g89/install-before/`; rebuilt afresh to the same images byte for byte; the port's oracle
+rebuilt to `oracle.md5`).  Sources: `min/exile.6502`, `min/memo.6502`.  Images: `GAME.rom` `ced0c1bb8dd667be5e91da82e9956514`, `LOWIMG`
+`8e498aca5bfb3217f39c9b29df53becf`, `LOADER.bin` `5c74165a5c0944ec360d4a84baee54dd`, `AUXUI.bin` `0b228ef526317b1b156289cd167ed8b5`,
+`exile-min.ssd` `3f437fc0a482b13f3d2c486165dddcca`; the sprite and playfield banks, AUX, `SUPER.bin`, `SPLOW*.bin` as section 88's.
+**Room: game bank 28 bytes free (`SUBSQ=1` 16).**  The references are unchanged: the game's state is identical at every loop.
+
+### 89.5 Queued for the user: the fidelity defects section 88.4 found (the next candidates)
+
+Not fixed by sections 89-90 (each changes the Electron side against its oracle, or both sides with the references regenerated).
+Room each needs, as 88.4's analyses priced them (`g88/an/`):
+
+| defect | what happens | fix | room |
+|---|---|---|---|
+| gargoyle and sucker tables read past their ends | the gargoyle tables (+129..+147) and `sucker_attracted_lookup` (+128..+154) sit in the cold area, so the bytes read past their ends are code whose JSR operands move with every placement pick; against the genuine Model B 11 of 24 reachable gargoyle reads and 4 of 54 sucker reads already differ | NFZ-like: the sucker tables after the gargoyle ones, with the genuine Model B's bytes at the reachable offsets (`g88/an/NFZ.py`) | **+128 bytes of main memory** (the cold area has 47 free) |
+| `port_orig_3962_code` holds ExileMC's bytes | the frozen copy read as data at &3962 is ExileMC's, not the standard Model B's: 11 of 221 bytes differ, X = &FE among them | the standard bytes on both sides (`g88/an/FRZ.py`); the references regenerated as in section 87 | **0 bytes** (same size; references `place/ref`, `g82/runs/gb-tn`, `otrace.bin` regenerated) |
+| a stray type (&B8, v3's b2-47112) | dispatch through the type tables would JSR to &7555 here (the genuine game: `JMP add_particle`) | a full fix: dispatch tables extended to cover every reachable type byte | **670-775 bytes of main memory** |
+
+None reaches compared state on the whole recording or the 112 positions.  The user's instruction of 2026-12-17 ("fix fidelity defects")
+gives them to a separate install after this one.

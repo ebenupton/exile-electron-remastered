@@ -10,8 +10,8 @@ ASSERT (P% AND &7F) = 0         \ (min/layout.6502's MEMO_ORG: a table of 128 re
 .mm_y       FOR i, 0, 127 : EQUB 0 : NEXT
 .mm_r       FOR i, 0, 127 : EQUB 0 : NEXT          \ calculate_background's result (dbg_post's A)
 .mm_m       FOR i, 0, 127 : EQUB 0 : NEXT          \ ... and what it leaves that is read afterwards: square_is_mapped_data
-.mm_d       FOR i, 0, 127 : EQUB 0 : NEXT          \ ... and zp_various_9d
-.mm_wv      FOR i, 0, 127 : EQUB 0 : NEXT          \ get_wall_start's memo for the square, if it is a plain one (not a background object's):
-.mm_w0      FOR i, 0, 127 : EQUB 0 : NEXT          \ not 0: the three bytes it derives are kept (bit 7: the carry it leaves): the wall's
+.mm_d       FOR i, 0, 127 : EQUB 0 : NEXT          \ ... and zp_various_9d (o3-memo: as get_wall_start leaves it, where mm_wv is kept)
+.mm_wv      FOR i, 0, 127 : EQUB 0 : NEXT          \ get_wall_start's memo for the square, if its outcome is the square's alone (o3-memo): the final square byte, 0 none;
+.mm_w0      FOR i, 0, 127 : EQUB 0 : NEXT          \ not 0: the three bytes it derives are kept: the wall's
 .mm_w1      FOR i, 0, 127 : EQUB 0 : NEXT          \ y start base, its sprite, its y start table's low byte
 .mm_w2      FOR i, 0, 127 : EQUB 0 : NEXT
