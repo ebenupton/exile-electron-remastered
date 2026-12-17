@@ -63,7 +63,7 @@ for (; loop < N; loop++) {
   if (TOUR && loop > 0 && loop % TOUR === 0 && 4 * loop + 4 <= RT.length) {   // TOUR: the player moved (in both) to where the recorded enhanced game had him
     const r = RT.subarray(4 * loop, 4 * loop + 4); for (const m of [A, B]) { await m.w(0x880, [r[0]]); await m.w(0x891, [r[1]]); await m.w(0x8a3, [r[2]]); await m.w(0x8b4, [r[3]]);
       await m.w(0x4f, [r[0]]); await m.w(0x53, [r[1]]); await m.w(0x51, [r[2]]); await m.w(0x55, [r[3]]); } }   // (process_keys runs inside the player's update: this_object_* is the live copy)
-  if (POKE && loop === POKE[0]) { for (const [m, S] of [[A, G], [B, P]]) await m.w(S[POKE[1]], [parseInt(POKE[2], 16)]); }   // POKE=loop,label,hexbyte (in both)
+  if (POKE && loop === POKE[0]) { for (const [m, S] of [[A, G], [B, P]]) { const [lb, off] = POKE[1].split('+'); await m.w(S[lb] + parseInt(off || '0', 16), [parseInt(POKE[2], 16)]); } }   // POKE=loop,label[+hexoffset],hexbyte (in both)
   if (process.env.TABLESAT && loop === +process.env.TABLESAT) { await tables(); break; }
   if (BIS && loop === +BIS[0]) { await bisect(BIS[1]); break; }
   if (TR && loop === TR[0]) { await traceBoth(TR[1]); break; }

@@ -30,7 +30,7 @@ HELPER_OPAQUE = ('play_sound', 'play_sound2')
 # the analysis finds the stores and takes the operand as unknown.  What it cannot find for itself:
 # patched calls, jumps and branch displacements: the label of the instruction -> the labels it can reach.
 #   dispatch_jmp                 the handler dispatch (background and object): any address in object_handler_lo/_hi
-#   hco_typed_jsr                an object's handler by its type: the table from entry &14 on (object_handler_lo+$14,X)
+#   hco_typed_jsr                an object's handler by its type: any entry (the tables are by type since plan section 92)
 #   cf_jmp                       a key's function: any address in function_table
 #   tpr_br                       BCC with displacement 0..7 into the chain of seven LSRs before L0D1B
 # The tables are read from the source being analysed, so a handler added or renamed is picked up.
@@ -53,7 +53,7 @@ _SRC = open(os.path.join(os.environ.get('GRIND_TREE', os.path.join(os.path.dirna
 HANDLERS = _table(_SRC, 'object_handler_lo')
 KEYFUNCS = _table(_SRC, 'function_table')
 assert len(HANDLERS) > 40 and len(KEYFUNCS) > 10, (len(HANDLERS), len(KEYFUNCS))
-PATCHED_TARGETS = {'dispatch_jmp': HANDLERS, 'hco_typed_jsr': HANDLERS[0x14:], 'cf_jmp': KEYFUNCS,
+PATCHED_TARGETS = {'dispatch_jmp': HANDLERS[0xEC:], 'hco_typed_jsr': HANDLERS, 'cf_jmp': KEYFUNCS,
                    'tpr_br': ('tpr_br+2', 'tpr_br+3', 'tpr_br+4', 'tpr_br+5', 'tpr_br+6', 'tpr_br+7', 'tpr_br+8', 'L0D1B')}
 # patched opcodes that toggle between two instructions of one shape (the label of the instruction -> what it can
 # be): plot_sprite's INX/DEX and the line-of-sight walk's direction (set from the velocity's signs)

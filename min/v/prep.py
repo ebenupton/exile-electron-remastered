@@ -25,3 +25,5 @@ for name, a, b, *opt in fx.FIXES:
     if name in os.environ.get('NOFIX', '').split(',') or (name == 'SHIP' and 'NARROW=1' in flags): continue
     rep(a, b, 1, not opt); print('fix:', name)
 open(out, 'w', encoding='latin-1').write(t)
+if 'FID92' not in os.environ.get('NOFIX', '').split(','):   # plan section 92: the reads of code as data and the stray types' dispatch (min/v/fid92.py)
+    subprocess.check_call(['python3', os.path.dirname(os.path.abspath(__file__)) + '/fid92.py', '-'], env=dict(os.environ, FIX92_FILE=out), stdout=subprocess.DEVNULL); print('fix: FID92')

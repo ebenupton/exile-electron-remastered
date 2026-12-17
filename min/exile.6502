@@ -19,7 +19,6 @@ screen_height=(screen_size_pages*256)/(screen_width*8)
 PRINT "screen height:",screen_height
 
 screen_base_page=$80-screen_size_pages
-IF MIN:handler_address_mask=0:ELSE:handler_address_mask=255:ENDIF   ; (object_handler_table_h: see there)
 
 ; Port: the view, in squares (a square is 8 characters across, 4 rows down). NARROW gives the
 ; Electron's (elkgame's MODE 2 window): 7 x 5 squares, 56 characters by 20 rows. The BBC
@@ -1081,258 +1080,31 @@ particles_unused=10*11
     equb $24,$23,$23,$23,$23,$25,$23,$23,$02,$26,$23,$23,$23,$23,$26,$25; 50
     equb $22,$22,$22,$25,$E7; 60
 .object_handler_table
-    ;; for background objects / explosions
-    equb LO(handle_background_invisible_switch)   ;  ; port: direct
-    equb LO(handle_background_teleport_beam)      ;  ; port: direct
-    equb LO(handle_background_object_from_data)   ;  ; port: direct
-    equb LO(handle_background_door)               ;  ; port: direct
-    equb LO(handle_background_stone_door)         ;  ; port: direct
-    equb LO(handle_background_object_from_type)   ;  ; port: direct
-    equb LO(handle_background_object_from_type)   ;  ; port: direct
-    equb LO(handle_background_object_from_type)   ;  ; port: direct
-    equb LO(handle_background_switch)             ;  ; port: direct
-    equb LO(handlers_start)                       ;  ; port: direct
-    equb LO(handlers_start)                       ;  ; port: direct
-    equb LO(handle_background_object_fixed_wind)  ;  ; port: direct
-    equb LO(handle_background_engine_thruster)    ;  ; port: direct
-    equb LO(handle_background_object_water)       ;  ; port: direct
-    equb LO(handle_background_object_random_wind) ;  ; port: direct
-    equb LO(handle_background_mushrooms)          ;  ; port: direct
-    equb LO(handle_explosion_type_00)  ; port: direct
-    equb LO(handle_explosion_type_40)  ; port: direct
-    equb LO(handle_explosion_type_80)  ; port: direct
-    equb LO(handle_explosion_type_c0)  ; port: direct
-    equb LO(handle_player_object)  ; port: direct
-    equb LO(handle_chatter_active)  ; port: direct
-    equb LO(handle_crew_member)  ; port: direct
-    equb LO(handle_fluffy)  ; port: direct
-    equb LO(handle_nest)  ; port: direct
-    equb LO(handle_nest)  ; port: direct
-    equb LO(handle_frogman_red)  ; port: direct
-    equb LO(handle_frogman_green)  ; port: direct
-    equb LO(handle_frogman_cyan)  ; port: direct
-    equb LO(handle_red_slime)  ; port: direct
-    equb LO(handle_green_slime)  ; port: direct
-    equb LO(handle_yellow_ball)  ; port: direct
-    equb LO(handle_sucker)  ; port: direct
-    equb LO(handle_sucker_deadly)  ; port: direct
-    equb LO(handle_big_fish)  ; port: direct
-    equb LO(handle_worm)  ; port: direct
-    equb LO(handle_nest_dweller)  ; port: direct
-    equb LO(handle_nest_dweller)  ; port: direct
-    equb LO(handle_active_grenade)  ; port: direct
-    equb LO(handle_icer_bullet)  ; port: direct
-    equb LO(handle_tracer_bullet)  ; port: direct
-    equb LO(handle_cannonball)  ; port: direct
-    equb LO(handle_death_ball_blue)  ; port: direct
-    equb LO(handle_red_bullet)  ; port: direct
-    equb LO(handle_pistol_bullet)  ; port: direct
-    equb LO(handle_plasma_ball)  ; port: direct
-    equb LO(handle_hover_ball)  ; port: direct
-    equb LO(handle_hover_ball_invisible)  ; port: direct
-    equb LO(handle_robot)  ; port: direct
-    equb LO(handle_robot)  ; port: direct
-    equb LO(handle_robot_blue)  ; port: direct
-    equb LO(handle_turret)  ; port: direct
-    equb LO(handle_turret)  ; port: direct
-    equb LO(handle_hovering_robot)  ; port: direct
-    equb LO(handle_clawed_robot)  ; port: direct
-    equb LO(handle_clawed_robot)  ; port: direct
-    equb LO(handle_clawed_robot)  ; port: direct
-    equb LO(handle_clawed_robot)  ; port: direct
-    equb LO(handle_triax)  ; port: direct
-    equb LO(handle_maggot)  ; port: direct
-    equb LO(handle_gargoyle)  ; port: direct
-    equb LO(handle_imp)  ; port: direct
-    equb LO(handle_imp)  ; port: direct
-    equb LO(handle_imp)  ; port: direct
-    equb LO(handle_imp)  ; port: direct
-    equb LO(handle_imp)  ; port: direct
-    equb LO(handle_bird)  ; port: direct
-    equb LO(handle_bird)  ; port: direct
-    equb LO(handle_bird_red)  ; port: direct
-    equb LO(handle_bird_invisible)  ; port: direct
-    equb LO(unused_object_handler)  ; port: direct
-    equb LO(handle_mushroom_ball)  ; port: direct
-    equb LO(handle_mushroom_ball)  ; port: direct
-    equb LO(handle_engine_fire)  ; port: direct
-    equb LO(handle_red_drop)  ; port: direct
-    equb LO(handle_fireball)  ; port: direct
-    equb LO(handle_chatter_inactive)  ; port: direct
-    equb LO(handle_moving_fireball)  ; port: direct
-    equb LO(handle_giant_wall)  ; port: direct
-    equb LO(handle_engine_thruster)  ; port: direct
-    equb LO(handle_door)  ; port: direct
-    equb LO(handle_door)  ; port: direct
-    equb LO(handle_door)  ; port: direct
-    equb LO(handle_door)  ; port: direct
-    equb LO(handle_bush)  ; port: direct
-    equb LO(handle_teleport_beam)  ; port: direct
-    equb LO(handle_switch)  ; port: direct
-    equb LO(L43AD)  ; port: direct
-    equb LO(handle_explosion)  ; port: direct
-    equb LO(L43AD)  ; port: direct
-    equb LO(handle_cannon)  ; port: direct
-    equb LO(handle_mysterious_weapon)  ; port: direct
-    equb LO(handle_maggot_machine)  ; port: direct
-    equb LO(handle_placeholder)  ; port: direct
-    equb LO(handle_destinator)  ; port: direct
-    equb LO(handle_energy_capsule)  ; port: direct
-    equb LO(handle_flask)  ; port: direct
-    equb LO(handle_flask_full)  ; port: direct
-    equb LO(handle_remote_control)  ; port: direct
-    equb LO(handle_remote_control)  ; port: direct
-    equb LO(handle_grenade_inactive)  ; port: direct
-    equb LO(handle_collectable)  ; port: direct
-    equb LO(handle_collectable)  ; port: direct
-    equb LO(handle_collectable)  ; port: direct
-    equb LO(handle_collectable)  ; port: direct
-    equb LO(handle_coronium_boulder)  ; port: direct
-    equb LO(handle_collectable)  ; port: direct
-    equb LO(handle_collectable)  ; port: direct
-    equb LO(handle_coronium_crystal)  ; port: direct
-    equb LO(handle_collectable)  ; port: direct
-    equb LO(handle_collectable)  ; port: direct
-    equb LO(handle_collectable)  ; port: direct
-    equb LO(handle_collectable)  ; port: direct
-    equb LO(handle_collectable)  ; port: direct
-    equb LO(handle_collectable)  ; port: direct
-    equb LO(handle_collectable)  ; port: direct
-    equb LO(handle_collectable)  ; port: direct
-    equb LO(handle_collectable)  ; port: direct
-    equb LO(handle_collectable)  ; port: direct
-    equb LO(handle_collectable)  ; port: direct
-    equb LO(L43AD)  ; port: direct
+    ; (plan section 92) the original's bytes (LO(handler - handlers_start)): never an address in this port; read as
+    ; data past object_gravity_flags by a stray type (and by object_palette_lookup,Y's Y to &FF)
+    equb $D7,$C8,$A4,$7D,$7A,$9C,$9C,$9C,$B2,$00,$00,$26,$6F,$88,$FD,$B7
+    equb $7B,$A3,$A0,$AA,$F6,$BC,$D5,$6D,$94,$94,$48,$5C,$5A,$AE,$0F,$4B
+    equb $6E,$D2,$46,$EF,$06,$06,$DC,$A4,$F9,$0B,$17,$2F,$00,$6D,$CC,$D0
+    equb $C3,$C3,$C7,$BD,$BD,$E9,$04,$04,$04,$04,$E9,$37,$55,$D4,$D4,$D4
+    equb $D4,$D4,$16,$16,$06,$10,$E6,$7D,$7D,$76,$7E,$BB,$A6,$0B,$81,$FA
+    equb $68,$68,$68,$68,$8E,$6B,$82,$92,$81,$92,$D3,$FB,$84,$49,$59,$45
+    equb $8C,$93,$36,$36,$3D,$6D,$6D,$6D,$6D,$AF,$6D,$6D,$A7,$6D,$6D,$6D
+    equb $6D,$6D,$6D,$6D,$6D,$6D,$6D,$6D,$92
+    ASSERT object_handler_table = object_gravity_flags + 101   ; (section 92: the reads past object_gravity_flags's end)
 .object_handler_table_h
-    ; (MIN: only the flags.  The original keeps HI(handler - handlers_start) in the low four bits, for its dispatch;
-    ; this port dispatches through object_handler_lo/_hi and reads only the flags here (bits 4-7: BIT
-    ; background_processing_flag, AND #$C0).  With the handler and handlers_start in different areas (the bank and
-    ; cold) that difference is no longer under &1000 and its high bits fell into the flags: the game went wrong at
-    ; loop 1742 of the recording when handlers_start alone moved.  So in the Electron build the address part is
-    ; masked off (handler_address_mask = 0); the oracle's bytes are as they were (255).)
-    ;;  & &c0 = how the object explodes
-    ;; for background objects / explosions
-    equb (HI(handle_background_invisible_switch-handlers_start) AND handler_address_mask) OR (1<<5)  ; port: direct
-    equb (HI(handle_background_teleport_beam-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<5) OR (1<<4)  ; port: direct
-    equb (HI(handle_background_object_from_data-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<4)  ; port: direct
-    equb (HI(handle_background_door-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<6) OR (1<<5) OR (1<<4)  ; port: direct
-    equb (HI(handle_background_stone_door-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<6) OR (1<<5) OR (1<<4)  ; port: direct
-    equb (HI(handle_background_object_from_type-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<5) OR (1<<4)  ; port: direct
-    equb (HI(handle_background_object_from_type-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<5) OR (1<<4)  ; port: direct
-    equb (HI(handle_background_object_from_type-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<5) OR (1<<4)  ; port: direct
-    equb (HI(handle_background_switch-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<5) OR (1<<4)  ; port: direct
-    equb (HI(handlers_start-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<5) OR (1<<4)  ; port: direct
-    equb (HI(handlers_start-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<5) OR (1<<4)  ; port: direct
-    equb (HI(handle_background_object_fixed_wind-handlers_start) AND handler_address_mask) OR (1<<5) OR (1<<4)  ; port: direct
-    equb (HI(handle_background_engine_thruster-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<4)  ; port: direct
-    equb (HI(handle_background_object_water-handlers_start) AND handler_address_mask) OR (1<<5) OR (1<<4)  ; port: direct
-    equb (HI(handle_background_object_random_wind-handlers_start) AND handler_address_mask) OR (1<<5) OR (1<<4)  ; port: direct
-    equb (HI(handle_background_mushrooms-handlers_start) AND handler_address_mask) OR (1<<5) OR (1<<4)  ; port: direct
-    equb (HI(handle_explosion_type_00-handlers_start) AND handler_address_mask)  ; port: direct
-    equb 0  ; (in main RAM: lowhot; only its flags)
-    equb (HI(handle_explosion_type_80-handlers_start) AND handler_address_mask)  ; port: direct
-    equb 0  ; (in main RAM: lowhot; only its flags)
-    equb (HI(handle_player_object-handlers_start) AND handler_address_mask)  ; port: direct
-    equb 0  ; (in main RAM: lowhot; only its flags)
-    equb (HI(handle_crew_member-handlers_start) AND handler_address_mask) OR (1<<7)  ; port: direct
-    equb (HI(handle_fluffy-handlers_start) AND handler_address_mask) OR (1<<7)  ; port: direct
-    equb (HI(handle_nest-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<6)  ; port: direct
-    equb (HI(handle_nest-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<6)  ; port: direct
-    equb 0 OR (1<<7)  ; (in main RAM: lowhot; only its flags)
-    equb 0 OR (1<<7)  ; (in main RAM: lowhot; only its flags)
-    equb 0 OR (1<<7)  ; (in main RAM: lowhot; only its flags)
-    equb 0  ; (in main RAM: lowhot; only its flags)
-    equb 0  ; (in main RAM: lowhot; only its flags)
-    equb 0  ; (in main RAM: lowhot; only its flags)
-    equb 0  ; (in main RAM: lowhot; only its flags)
-    equb (HI(handle_sucker_deadly-handlers_start) AND handler_address_mask)  ; port: direct
-    equb 0 OR (1<<7)  ; (in main RAM: lowhot; only its flags)
-    equb (HI(handle_worm-handlers_start) AND handler_address_mask) OR (1<<7)  ; port: direct
-    equb 0 OR (1<<7) OR (1<<6)  ; (in main RAM: lowhot; only its flags)
-    equb 0 OR (1<<7)  ; (in main RAM: lowhot; only its flags)
-    equb (HI(handle_active_grenade-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<6)  ; port: direct
-    equb 0 OR (1<<7) OR (1<<6)  ; (in main RAM: lowhot; only its flags)
-    equb (HI(handle_tracer_bullet-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<6)  ; port: direct
-    equb (HI(handle_cannonball-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<6)  ; port: direct
-    equb (HI(handle_death_ball_blue-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<6)  ; port: direct
-    equb (HI(handle_red_bullet-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<6)  ; port: direct
-    equb 0 OR (1<<7) OR (1<<6)  ; (in main RAM: lowhot; only its flags)
-    equb (HI(handle_plasma_ball-handlers_start) AND handler_address_mask) OR (1<<7)  ; port: direct
-    equb 0 OR (1<<6)  ; (in main RAM: lowhot; only its flags)
-    equb 0 OR (1<<6)  ; (in main RAM: lowhot; only its flags)
-    equb (HI(handle_robot-handlers_start) AND handler_address_mask) OR (1<<6)  ; port: direct
-    equb (HI(handle_robot-handlers_start) AND handler_address_mask) OR (1<<6)  ; port: direct
-    equb (HI(handle_robot_blue-handlers_start) AND handler_address_mask) OR (1<<6)  ; port: direct
-    equb (HI(handle_turret-handlers_start) AND handler_address_mask) OR (1<<6)  ; port: direct
-    equb (HI(handle_turret-handlers_start) AND handler_address_mask) OR (1<<6)  ; port: direct
-    equb 0 OR (1<<6)  ; (in main RAM: lowhot; only its flags)
-    equb 0 OR (1<<6)  ; (in main RAM: lowhot; only its flags)
-    equb 0 OR (1<<6)  ; (in main RAM: lowhot; only its flags)
-    equb 0 OR (1<<6)  ; (in main RAM: lowhot; only its flags)
-    equb 0 OR (1<<6)  ; (in main RAM: lowhot; only its flags)
-    equb 0  ; (in main RAM: lowhot; only its flags)
-    equb (HI(handle_maggot-handlers_start) AND handler_address_mask) OR (1<<7)  ; port: direct
-    equb (HI(handle_gargoyle-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<6)  ; port: direct
-    equb 0 OR (1<<7)  ; (in main RAM: lowhot; only its flags)
-    equb 0 OR (1<<7)  ; (in main RAM: lowhot; only its flags)
-    equb 0 OR (1<<7)  ; (in main RAM: lowhot; only its flags)
-    equb 0 OR (1<<7)  ; (in main RAM: lowhot; only its flags)
-    equb 0 OR (1<<7)  ; (in main RAM: lowhot; only its flags)
-    equb (HI(handle_bird-handlers_start) AND handler_address_mask) OR (1<<7)  ; port: direct
-    equb (HI(handle_bird-handlers_start) AND handler_address_mask) OR (1<<7)  ; port: direct
-    equb (HI(handle_bird_red-handlers_start) AND handler_address_mask) OR (1<<7)  ; port: direct
-    equb (HI(handle_bird_invisible-handlers_start) AND handler_address_mask) OR (1<<7)  ; port: direct
-    equb (HI(unused_object_handler-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_mushroom_ball-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_mushroom_ball-handlers_start) AND handler_address_mask)  ; port: direct
-    equb 0  ; (in main RAM: lowhot; only its flags)
-    equb 0 OR (1<<7) OR (1<<6)  ; (in main RAM: lowhot; only its flags)
-    equb (HI(handle_fireball-handlers_start) AND handler_address_mask)  ; port: direct
-    equb 0  ; (in main RAM: lowhot; only its flags)
-    equb (HI(handle_moving_fireball-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_giant_wall-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_engine_thruster-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_door-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<6)  ; port: direct
-    equb (HI(handle_door-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<6)  ; port: direct
-    equb (HI(handle_door-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<6)  ; port: direct
-    equb (HI(handle_door-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<6)  ; port: direct
-    equb (HI(handle_bush-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_teleport_beam-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_switch-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<6)  ; port: direct
-    equb (HI(L43AD-handlers_start) AND handler_address_mask)  ; port: direct
-    equb 0  ; (in main RAM: lowhot; only its flags)
-    equb (HI(L43AD-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_cannon-handlers_start) AND handler_address_mask)  ; port: direct
-    equb 0 OR (1<<6)  ; (in main RAM: lowhot; only its flags)
-    equb 0  ; (in main RAM: lowhot; only its flags)
-    equb (HI(handle_placeholder-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_destinator-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_energy_capsule-handlers_start) AND handler_address_mask) OR (1<<7)  ; port: direct
-    equb (HI(handle_flask-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_flask_full-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_remote_control-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_remote_control-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_grenade_inactive-handlers_start) AND handler_address_mask) OR (1<<7) OR (1<<6)  ; port: direct
-    equb (HI(handle_collectable-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_collectable-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_collectable-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_collectable-handlers_start) AND handler_address_mask)  ; port: direct
-    equb 0  ; (in main RAM: lowhot; only its flags)
-    equb (HI(handle_collectable-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_collectable-handlers_start) AND handler_address_mask)  ; port: direct
-    equb 0  ; (in main RAM: lowhot; only its flags)
-    equb (HI(handle_collectable-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_collectable-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_collectable-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_collectable-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_collectable-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_collectable-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_collectable-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_collectable-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_collectable-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_collectable-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(handle_collectable-handlers_start) AND handler_address_mask)  ; port: direct
-    equb (HI(L43AD-handlers_start) AND handler_address_mask)  ; port: direct
+    ASSERT object_handler_table_h = object_handler_table + 121
+    ; (plan section 92) the original's bytes: HI(handler - handlers_start) OR the flags.  This port dispatches through
+    ; object_handler_lo/_hi and reads only the flags here (bits 4-7 of 0-&F: BIT background_processing_flag; bits
+    ; 6-7: p_explode's AND #$C0); the rest is read as data, past object_gravity_flags (stray types) and by
+    ; p_explode's +20,Y (a stray type).  (Before section 92 the Electron build held the flags alone here.)
+    equb $20,$B0,$91,$F0,$F0,$B1,$B1,$B1,$B1,$B0,$B0,$31,$90,$31,$30,$31
+    equb $02,$02,$02,$02,$0B,$0A,$88,$84,$CD,$CD,$86,$86,$86,$09,$04,$04
+    equb $09,$0F,$89,$83,$D1,$91,$C4,$C8,$C7,$C5,$C5,$C5,$C6,$8C,$45,$45
+    equb $50,$50,$50,$50,$50,$49,$4A,$4A,$4A,$4A,$08,$90,$C3,$86,$86,$86
+    equb $86,$86,$88,$88,$88,$88,$02,$08,$08,$09,$C9,$0C,$0A,$0D,$05,$0D
+    equb $CE,$CE,$CE,$CE,$0D,$0F,$CB,$05,$11,$05,$02,$43,$03,$0D,$05,$85
+    equb $05,$05,$05,$05,$C3,$0D,$0D,$0D,$0D,$03,$0D,$0D,$03,$0D,$0D,$0D
+    equb $0D,$0D,$0D,$0D,$0D,$0D,$0D,$0D,$05
 
 ;; ##############################################################################
 ;; 
@@ -6043,9 +5815,9 @@ ENDIF
 .handle_current_object
     TAX
 .L19F5
-    LDA object_handler_lo,X     ; Port: the handler's address, not on the stack but in dc_lo, dc_hi for
+    LDA object_handler_lo+$EC,X ; (section 92: the tables are by type; index X < &14 is type X + &EC's) Port: the handler's address, not on the stack but in dc_lo, dc_hi for
     STA dispatch_jmp+1          ; SMC: the JMP's operand (no pointer in main RAM)
-    LDA object_handler_hi,X     ; hot-bank table: HI of the handler's address (dispatch_cold: the original pushed address - 1 and RTSed)
+    LDA object_handler_hi+$EC,X ; hot-bank table: HI of the handler's address (dispatch_cold: the original pushed address - 1 and RTSed)
     STA dispatch_jmp+2          ; SMC: operand high byte
 .hco_tail
     LDX this_object_data        ; Port: the handlers are in this bank (with the main loop): the
@@ -6057,26 +5829,7 @@ ENDIF
 ; object_handler_table (the LO bytes)
 ; Area: hot0
 .object_handler_hi
-    equb HI(handle_background_invisible_switch)
-    equb HI(handle_background_teleport_beam)
-    equb HI(handle_background_object_from_data)
-    equb HI(handle_background_door)
-    equb HI(handle_background_stone_door)
-    equb HI(handle_background_object_from_type)
-    equb HI(handle_background_object_from_type)
-    equb HI(handle_background_object_from_type)
-    equb HI(handle_background_switch)
-    equb HI(handlers_start)
-    equb HI(handlers_start)
-    equb HI(handle_background_object_fixed_wind)
-    equb HI(handle_background_engine_thruster)
-    equb HI(handle_background_object_water)
-    equb HI(handle_background_object_random_wind)
-    equb HI(handle_background_mushrooms)
-    equb HI(handle_explosion_type_00)
-    equb HI(handle_explosion_type_40)
-    equb HI(handle_explosion_type_80)
-    equb HI(handle_explosion_type_c0)
+    ; (section 92) by type: entry t is handler index (t + &14) AND &FF's (types &EC-&FF: indices 0-&13)
     equb HI(handle_player_object)
     equb HI(handle_chatter_active)
     equb HI(handle_crew_member)
@@ -6178,28 +5931,164 @@ ENDIF
     equb HI(handle_collectable)
     equb HI(handle_collectable)
     equb HI(L43AD)
+    equb HI(p_sx_443B)
+    equb HI(p_stray_rts)
+    equb HI(p_sx_44AC)
+    equb HI(p_sx_450B)
+    equb HI(p_sx_450B)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_sx_444C)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_sx_3E1D)
+    equb HI(p_sx_4C1D)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_sx_46A3)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_sx_44E8)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_sx_4AA1)
+    equb HI(p_sx_3EA1)
+    equb HI(p_sx_3EA1)
+    equb HI(p_sx_3EA3)
+    equb HI(p_sx_3EA3)
+    equb HI(p_sx_3EA3)
+    equb HI(p_sx_3EA3)
+    equb HI(p_sx_3E1D)
+    equb HI(p_sx_4E23)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_sx_45E4)
+    equb HI(p_sx_3E27)
+    equb HI(p_sx_4425)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_sx_45E9)
+    equb HI(p_sx_46E9)
+    equb HI(p_stray_rts)
+    equb HI(p_sx_422A)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_sx_4628)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_sx_4028)
+    equb HI(p_sx_3F28)
+    equb HI(p_sx_3F28)
+    equb HI(p_sx_3F28)
+    equb HI(p_sx_3F1E)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_sx_4028)
+    equb HI(p_sx_4028)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_sx_4328)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_sx_44E1)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_sx_3E33)
+    equb HI(p_stray_rts)
+    equb HI(p_stray_rts)
+    equb HI(p_sx_4F85)
+    equb HI(p_stray_rts)
+    equb HI(p_sx_3E3E)
+    equb HI(p_sx_4F54)
+    equb HI(handle_background_invisible_switch)
+    equb HI(handle_background_teleport_beam)
+    equb HI(handle_background_object_from_data)
+    equb HI(handle_background_door)
+    equb HI(handle_background_stone_door)
+    equb HI(handle_background_object_from_type)
+    equb HI(handle_background_object_from_type)
+    equb HI(handle_background_object_from_type)
+    equb HI(handle_background_switch)
+    equb HI(handlers_start)
+    equb HI(handlers_start)
+    equb HI(handle_background_object_fixed_wind)
+    equb HI(handle_background_engine_thruster)
+    equb HI(handle_background_object_water)
+    equb HI(handle_background_object_random_wind)
+    equb HI(handle_background_mushrooms)
+    equb HI(handle_explosion_type_00)
+    equb HI(handle_explosion_type_40)
+    equb HI(handle_explosion_type_80)
+    equb HI(handle_explosion_type_c0)
 ; Area: hot
 .object_handler_lo
-    equb LO(handle_background_invisible_switch)
-    equb LO(handle_background_teleport_beam)
-    equb LO(handle_background_object_from_data)
-    equb LO(handle_background_door)
-    equb LO(handle_background_stone_door)
-    equb LO(handle_background_object_from_type)
-    equb LO(handle_background_object_from_type)
-    equb LO(handle_background_object_from_type)
-    equb LO(handle_background_switch)
-    equb LO(handlers_start)
-    equb LO(handlers_start)
-    equb LO(handle_background_object_fixed_wind)
-    equb LO(handle_background_engine_thruster)
-    equb LO(handle_background_object_water)
-    equb LO(handle_background_object_random_wind)
-    equb LO(handle_background_mushrooms)
-    equb LO(handle_explosion_type_00)
-    equb LO(handle_explosion_type_40)
-    equb LO(handle_explosion_type_80)
-    equb LO(handle_explosion_type_c0)
+    ; (section 92) by type: entry t is handler index (t + &14) AND &FF's (types &EC-&FF: indices 0-&13)
     equb LO(handle_player_object)
     equb LO(handle_chatter_active)
     equb LO(handle_crew_member)
@@ -6301,6 +6190,161 @@ ENDIF
     equb LO(handle_collectable)
     equb LO(handle_collectable)
     equb LO(L43AD)
+    equb LO(p_sx_443B)
+    equb LO(p_stray_rts)
+    equb LO(p_sx_44AC)
+    equb LO(p_sx_450B)
+    equb LO(p_sx_450B)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_sx_444C)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_sx_3E1D)
+    equb LO(p_sx_4C1D)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_sx_46A3)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_sx_44E8)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_sx_4AA1)
+    equb LO(p_sx_3EA1)
+    equb LO(p_sx_3EA1)
+    equb LO(p_sx_3EA3)
+    equb LO(p_sx_3EA3)
+    equb LO(p_sx_3EA3)
+    equb LO(p_sx_3EA3)
+    equb LO(p_sx_3E1D)
+    equb LO(p_sx_4E23)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_sx_45E4)
+    equb LO(p_sx_3E27)
+    equb LO(p_sx_4425)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_sx_45E9)
+    equb LO(p_sx_46E9)
+    equb LO(p_stray_rts)
+    equb LO(p_sx_422A)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_sx_4628)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_sx_4028)
+    equb LO(p_sx_3F28)
+    equb LO(p_sx_3F28)
+    equb LO(p_sx_3F28)
+    equb LO(p_sx_3F1E)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_sx_4028)
+    equb LO(p_sx_4028)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_sx_4328)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_sx_44E1)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_sx_3E33)
+    equb LO(p_stray_rts)
+    equb LO(p_stray_rts)
+    equb LO(p_sx_4F85)
+    equb LO(p_stray_rts)
+    equb LO(p_sx_3E3E)
+    equb LO(p_sx_4F54)
+    equb LO(handle_background_invisible_switch)
+    equb LO(handle_background_teleport_beam)
+    equb LO(handle_background_object_from_data)
+    equb LO(handle_background_door)
+    equb LO(handle_background_stone_door)
+    equb LO(handle_background_object_from_type)
+    equb LO(handle_background_object_from_type)
+    equb LO(handle_background_object_from_type)
+    equb LO(handle_background_switch)
+    equb LO(handlers_start)
+    equb LO(handlers_start)
+    equb LO(handle_background_object_fixed_wind)
+    equb LO(handle_background_engine_thruster)
+    equb LO(handle_background_object_water)
+    equb LO(handle_background_object_random_wind)
+    equb LO(handle_background_mushrooms)
+    equb LO(handle_explosion_type_00)
+    equb LO(handle_explosion_type_40)
+    equb LO(handle_explosion_type_80)
+    equb LO(handle_explosion_type_c0)
 ; Area: hot0
 ; Area: hot
 .process_objects
@@ -6455,7 +6499,7 @@ ENDIF
 .not_being_used
     LDA #$07                    ; get_object_gravity_flags inlined (hot caller, 7.8 a loop)
     LDX object_stack_type,Y
-    AND ogf_hot,X
+    AND object_gravity_flags,X
     STA this_object_weight
     CMP #$07 ; is the object affected by gravity?
     ROR object_affected_by_gravity
@@ -6677,16 +6721,19 @@ ELSE
 ENDIF
 .static_object
     LDY this_object_type
-    LDA ogf_hot,Y                   ; hot-bank copy of object_gravity_flags (no main-RAM read)
+    LDA object_gravity_flags,Y      ; (section 92: no copies by type, so a stray type reads past it as the original)
     STA number_particles_OR_this_object_gravity_flags
     AND #$7F                        ; offscreen byte = flags with bit 7 clear (what ASL A / ROR with C=0 left); the JSR path ORs its carry in below
     STA this_object_offscreen
-    LDX gravity_flags_hi,Y
+    AND #$30                        ; (section 92) X = 4 * ((flags >> 4) AND 3): 0, 4, 8, 12; C = 0 (the bits shifted out are 0)
+    LSR A
+    LSR A
+    TAX
 IF MIN=0
     CLC
 ENDIF                           ; (section 20: dead / C already 0 on the Electron build, the analyser's finding)
     BEQ L1BF9
-    CPX #$02
+    CPX #$08                        ; (section 92: X = 4 * the original's)
     BNE L1BDB
     LDA this_object_vel_y           ; get_biggest_velocity inlined (Y is reloaded below by LDY L19A6,X)
     BPL gbi2_py
@@ -6709,7 +6756,7 @@ ENDIF                           ; (section 20: dead / C already 0 on the Electro
     BCS L1BDB
     LDA any_collision_top_bottom
     BPL L1BDB
-    INX
+    LDX #$0C                        ; (section 92: X = 4 * 3, for the original's INX from 2)
 IF MIN
     BCC L1BDB
 ELSE
@@ -6721,9 +6768,9 @@ ENDIF
     BCS L1BDB                       ; A >= 5: bit 7 after ROR/EOR would be 0, no INX
     LDA any_collision_top_bottom    ; A < 5: INX iff bit 7 of any_collision_top_bottom
     BPL L1BDB
-    INX
+    LDX #$0C                        ; (section 92: X = 4 * 3, for the original's INX from 2)
 .L1BDB
-    LDY L19A6,X ; # actually funny_table_19a7
+    LDY p_gfh4t-4,X                 ; (section 92: funny_table_19a7's bytes at X = 4, 8, 12)
     LDA current_object_rotator_low
     AND #$03
     CMP #$03
@@ -6957,9 +7004,9 @@ ENDIF
     LDA background_objects_data,X ; object_data
     STA this_object_data
     LDX this_object_type
-    LDY object_handler_lo+$14,X                     ; Port: handle_current_object_typed inlined here (its only caller): the handler address is patched into a JSR in this code
+    LDY object_handler_lo,X                         ; Port: handle_current_object_typed inlined here (its only caller): the handler address is patched into a JSR in this code
     STY hco_typed_jsr+1                             ; SMC: the JSR's operand low
-    LDY object_handler_hi+$14,X
+    LDY object_handler_hi,X     ; (section 92: by type, all 256)
     STY hco_typed_jsr+2                             ; SMC: operand high byte
 IF MIN
     TAX                                             ; A still = this_object_data (just stored): X = this_object_data as hco_tail loaded it
@@ -7030,7 +7077,8 @@ ENDIF
     ORA object_is_invisible
     STA object_is_invisible                           ; invisible objects are visible when dazed
     LDY this_object_type
-    LDA gravity_flags_18,Y              ; (g AND $18 per type, hot-bank table: no main-RAM read, no AND)
+    LDA object_gravity_flags,Y          ; (section 92: no copy by type)
+    AND #$18
     BEQ L1D2B
     TAX
     LDA this_object_flags
@@ -7810,32 +7858,8 @@ ENDIF
 ; Area: cold
 ; Area: hot
 ; Area: hot0
-.gravity_flags_hi                   ; (g >> 4) AND 3 of object_gravity_flags, per object type 0..100; hot-bank copy
-    equb $00,$02,$02,$02,$03,$03,$02,$02,$02,$03,$02,$02,$03,$03,$02,$02
-    equb $02,$02,$00,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$03
-    equb $03,$02,$00,$00,$00,$00,$00,$02,$03,$02,$02,$02,$02,$02,$02,$02
-    equb $02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$01,$01,$01,$01,$01
-    equb $01,$01,$01,$02,$00,$02,$02,$02,$03,$03,$02,$00,$02,$02,$02,$02
-    equb $02,$02,$02,$02,$02,$02,$02,$02,$00,$02,$02,$02,$02,$02,$02,$02
-    equb $02,$02,$02,$02,$02
 ; Area: hot
-.gravity_flags_18                   ; object_gravity_flags AND $18, per object type 0..100; hot-bank copy
-    equb $00,$00,$00,$00,$10,$10,$00,$08,$08,$10,$08,$00,$10,$10,$00,$08
-    equb $08,$08,$00,$00,$00,$00,$00,$00,$00,$00,$08,$08,$00,$00,$00,$10
-    equb $10,$00,$00,$00,$00,$00,$00,$08,$10,$08,$08,$08,$08,$08,$08,$08
-    equb $08,$08,$00,$00,$00,$00,$00,$08,$00,$08,$00,$10,$10,$10,$10,$10
-    equb $10,$10,$10,$00,$00,$00,$00,$00,$10,$10,$00,$00,$00,$00,$00,$00
-    equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
-    equb $00,$00,$00,$00,$00
 ; Area: hot
-.ogf_hot                            ; hot-bank copy of object_gravity_flags (identical bytes; the low-bank table stays for the lowhot/low readers)
-    equb $03,$23,$23,$22,$77,$77,$26,$6D,$6E,$F7,$6E,$25,$F7,$F7,$25,$69
-    equb $6B,$68,$04,$63,$66,$66,$65,$66,$62,$64,$69,$69,$24,$25,$26,$77
-    equb $77,$23,$05,$05,$05,$05,$04,$68,$77,$6A,$6C,$6B,$6B,$6C,$6C,$6C
-    equb $6D,$6D,$E5,$61,$61,$E4,$E5,$E8,$24,$EC,$26,$D7,$57,$57,$57,$57
-    equb $D6,$D7,$57,$25,$82,$26,$25,$24,$77,$74,$24,$02,$22,$24,$22,$22
-    equb $24,$23,$23,$23,$23,$25,$23,$23,$02,$26,$23,$23,$23,$23,$26,$25
-    equb $22,$22,$22,$25,$E7
 ; Area: hot
 .create_jetpack_thrust
     LDA acceleration_x
@@ -14532,11 +14556,13 @@ ENDIF
 ;;  Y = &bd new_object_data_pointer; CPY #&00
 .handle_background_object_emerging
     BEQ L3E88 ; is object_data_pointer = 0? if so, leave
+.p_sx_3E1D                    ; (section 92: a stray object type's handler index lands here, as in the original)
     LDX #$05
     LDA background_processing_flag
     AND #$90
     BEQ L3E48
     BPL L3E29
+.p_sx_3E27                    ; (section 92: a stray object type's handler index lands here, as in the original)
     LDX #$00
 .L3E29
     LDA square_orientation
@@ -14545,11 +14571,13 @@ ENDIF
     BPL L3E4D ; is the object already present?
     PHP
     TXA
+.p_sx_3E33                    ; (section 92: a stray object type's handler index lands here, as in the original)
     PHA
     LDA #$40 ; &40 = bush
     JSR pull_objects_in_from_tertiary_stack
     LDA #$40
     STA object_stack_y_low,Y
+.p_sx_3E3E                    ; (section 92: a stray object type's handler index lands here, as in the original)
     STA object_stack_x_low,Y
     LDY new_object_data_pointer
     PLA
@@ -14624,7 +14652,9 @@ ENDIF
     STA zp_various_9c ; door_type
     CPY door_data_pointer_store
     BEQ L3EE2 ; if so, leave
+.p_sx_3EA1                    ; (section 92: a stray object type's handler index lands here, as in the original)
     LDA square_orientation
+.p_sx_3EA3                    ; (section 92: a stray object type's handler index lands here, as in the original)
     ASL A
     ROL A
     ADC #$00
@@ -14709,6 +14739,7 @@ ENDIF
     BIT this_object_water_level                       ; is the square underwater?
     BMI L3EF1 ; if so, leave
     BIT square_orientation
+.p_sx_3F1E                    ; (section 92: a stray object type's handler index lands here, as in the original)
     BPL L3F24
     LDA #$70 ; fixed velocity if square inverted
     BPL L3F47
@@ -14716,6 +14747,7 @@ ENDIF
     LDA loop_counter
     ROL A
     ROL A
+.p_sx_3F28                    ; (section 92: a stray object type's handler index lands here, as in the original)
     STA angle
     LDA timer_2
     AND #$1F
@@ -14910,6 +14942,7 @@ ENDIF
     TXA
     PHA
     JSR count_objects_of_type_a_in_stack            ; how many are there already?
+.p_sx_4028                    ; (section 92: a stray object type's handler index lands here, as in the original)
     CPY #$04
     PLA
     BCS L403F ; if four or more, then leave
@@ -15171,6 +15204,7 @@ ENDIF
     LDA this_object_extra
     BNE L416B
 .L4166
+.p_stray_rts                    ; (section 92: a stray type's handler index whose original target has no equivalent here)
     RTS
 .L4165
     STA this_object_extra
@@ -15196,6 +15230,7 @@ ENDIF
 .L4186
     LDY #$5A ; gargoyle minimum energy = &5a
     JMP L353A ; gain_energy_or_flash_if_damaged
+; Area: lowhot
 .gargoyle_frequency_lookup
     equb $0F,$07,$07,$07,$03
 .gargoyle_x_velocity_lookup
@@ -15204,6 +15239,75 @@ ENDIF
 .gargoyle_y_velocity_lookup
     equb $C0,$0C,$04,$F9,$9A
     equb $32,$19,$19,$19,$32; gargoyle_bullet_lookup                                    ; &32 = plasma, &19 = lightning
+                                ; (plan section 92, elk's NFZ) the readers index with X = the background object's data
+                                ; (gargoyle 1, 3, 4; sucker 0-8) and data + &80 while it is marked offscreen: the original
+                                ; then reads its code 128-154 bytes past these tables.  Here the sucker's tables follow the
+                                ; gargoyle's, and those offsets read p_nfz_lit, the original's bytes (B.MAIN)
+.sucker_attracted_lookup
+equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coronium, &11 = wasp, &0f = worm, &ff = nothing
+.sucker_sucking_distances
+    equb $50,$30,$7F,$40,$50,$7F,$7F,$50,$40
+.sucker_palettes
+    equb $5F,$AC,$BF,$3D,$F9,$58,$A2,$D8,$4B
+.o_b14                         ; (g84: outlined from lines 16892-16902 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    LDX this_object_data
+    LDA sucker_palettes,X
+    LSR A
+    ROR sucking_angle_modifier
+    LDA sucker_sucking_distances,X
+    STA sucking_distance
+    JSR suck_or_blow_all_objects                    ; suck/blow objects towards/away from us
+    LDA timer_3
+    STA this_object_angle
+.p_sx_4E23                    ; (section 92: a stray object type's handler index lands here, as in the original)
+    CMP #$50
+    BEQ p_ob14_t0
+    JMP no_attraction_2                   ; (g84: back)
+.p_ob14_t0
+    JMP L4E29
+ENDIF
+.o_c20a                         ; (g84: outlined from lines 14961-14965 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    DEC acceleration_y                                ; cannonball defies gravity
+.p_sx_4328                    ; (section 92: a stray object type's handler index lands here, as in the original)
+    JSR is_it_supporting_anything_collidable
+    BMI p_oc20a_t0 ; has the cannonball hit anything?
+    LDA #$AA
+    JSR take_damage                                     ; cannonball damage = &aa - lots!
+    JMP handle_death_ball_blue                   ; (g84: back)
+.p_oc20a_t0
+    JMP handle_death_ball_blue
+ENDIF
+.o_c20b                         ; (g84: outlined from lines 14971-14980 of the installed source: rare on every profile; a block of its own for the placement)
+IF MIN
+    JSR is_it_supporting_anything_collidable        ; has it hit anything?
+    LDA #$10
+    CPY #$00
+    BPL p_oc20b_t0 ; if so, explode it, damage = &10
+    BIT wall_collision_top_or_bottom                  ; has it collided with a wall?
+    BMI p_oc20b_t0 ; if so, explode it
+    JSR reduce_object_energy_by_one                 ; has it run out of time?
+    BEQ p_oc20b_t0 ; if so, explode it
+    JSR calculate_angle_from_this_object_velocities ; calculate angle for particle trail
+    JMP create_bullet_particle_trail                ; leave a particle trail in its wake
+.p_oc20b_t0
+    JMP L4313
+ENDIF
+    SKIP gargoyle_frequency_lookup + 129 - P%   ; (no reachable read lands in this gap: rare outlined code above, then zeros)
+.p_nfz_lit                      ; the original's bytes at gargoyle_frequency_lookup +129..+147 and sucker_attracted_lookup +128..+154
+    equb $A0,$07,$A2,$00,$20,$5E,$4E,$4C,$11,$3C,$20,$4E,$25,$20,$BF,$0B
+    equb $D0,$69,$A2,$68,$A2,$06,$20,$DF,$3A,$B0,$04,$A9,$06,$85,$12,$20
+    equb $78,$25,$A5,$45,$E9,$04,$85,$39,$A5,$06,$29,$04,$4A,$05
+.p_gfh4t                        ; (section 92) funny_table_19a7's three bytes at stride 4, for static_object's X = 4 * ((flags >> 4) AND 3)
+    equb $01,0,0,0,$0C,0,0,0,$04
+    ASSERT gargoyle_x_velocity_lookup = gargoyle_frequency_lookup + 5
+    ASSERT gargoyle_y_velocity_lookup = gargoyle_frequency_lookup + 10
+    ASSERT sucker_attracted_lookup = gargoyle_frequency_lookup + 20
+    ASSERT sucker_sucking_distances = sucker_attracted_lookup + 9
+    ASSERT sucker_palettes = sucker_attracted_lookup + 18
+    ASSERT p_nfz_lit = gargoyle_frequency_lookup + 129
+    ASSERT p_nfz_lit + 19 = sucker_attracted_lookup + 128
 ; Area: hot
 ;; gargoyle_bullet_lookup                                       ; &32 = plasma, &19 = lightning
 ;;  called with:
@@ -15378,6 +15482,7 @@ ENDIF
 ;;  Y = this_object_supporting ; CPY #&00
 ; Area: lowhot
 .handle_green_slime
+.p_sx_422A                    ; (section 92: a stray object type's handler index lands here, as in the original)
     JSR flip_object_in_direction_of_travel_on_random_3
     LDX #$08
     JSR npc_targetting
@@ -15534,6 +15639,7 @@ IF MIN
     JMP o_c20a                   ; (g84: outlined, rare: o_c20a)
 ELSE
     DEC acceleration_y                                ; cannonball defies gravity
+.p_sx_4328                    ; (section 92: a stray object type's handler index lands here, as in the original)
     JSR is_it_supporting_anything_collidable
     BMI handle_death_ball_blue ; has the cannonball hit anything?
     LDA #$AA
@@ -15558,17 +15664,6 @@ ELSE
     JSR calculate_angle_from_this_object_velocities ; calculate angle for particle trail
     JMP create_bullet_particle_trail                ; leave a particle trail in its wake
 ENDIF
-.o_c20a                         ; (g84: outlined from lines 14961-14965 of the installed source: rare on every profile; a block of its own for the placement)
-IF MIN
-    DEC acceleration_y                                ; cannonball defies gravity
-    JSR is_it_supporting_anything_collidable
-    BMI p_oc20a_t0 ; has the cannonball hit anything?
-    LDA #$AA
-    JSR take_damage                                     ; cannonball damage = &aa - lots!
-    JMP handle_death_ball_blue                   ; (g84: back)
-.p_oc20a_t0
-    JMP handle_death_ball_blue
-ENDIF
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
@@ -15577,21 +15672,6 @@ ENDIF
     LDA #$06 ; explosion damage = &06
     LDX #$1E ; red bullet damage = &1e
     JMP L461B ; behave like a finite tracer bullet
-.o_c20b                         ; (g84: outlined from lines 14971-14980 of the installed source: rare on every profile; a block of its own for the placement)
-IF MIN
-    JSR is_it_supporting_anything_collidable        ; has it hit anything?
-    LDA #$10
-    CPY #$00
-    BPL p_oc20b_t0 ; if so, explode it, damage = &10
-    BIT wall_collision_top_or_bottom                  ; has it collided with a wall?
-    BMI p_oc20b_t0 ; if so, explode it
-    JSR reduce_object_energy_by_one                 ; has it run out of time?
-    BEQ p_oc20b_t0 ; if so, explode it
-    JSR calculate_angle_from_this_object_velocities ; calculate angle for particle trail
-    JMP create_bullet_particle_trail                ; leave a particle trail in its wake
-.p_oc20b_t0
-    JMP L4313
-ENDIF
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
@@ -15753,6 +15833,7 @@ ENDIF
     LDA #$0A ; if so, damage it
     JSR take_damage                                     ; pistol bullet damage = &0a
 .L4425
+.p_sx_4425                    ; (section 92: a stray object type's handler index lands here, as in the original)
     JSR play_sound2
     equb $17,$03,$1B,$02; sound data
     JSR turn_to_fireball_energy_2 ; TOM had to add this...
@@ -15764,6 +15845,7 @@ ENDIF
     JSR reduce_object_energy_by_one                 ; has the bullet run out of time?
     BEQ L4425 ; if so, explode it
     BIT wall_collision_top_or_bottom                  ; has it collided with a wall?
+.p_sx_443B                    ; (section 92: a stray object type's handler index lands here, as in the original)
     BPL L4447 ; if so, it can either ricochet or explode
     CMP #$3E
     BCS L4425 ; if energy > &3e, explode
@@ -15773,6 +15855,7 @@ ENDIF
 .L4447
     JSR calculate_angle_from_this_object_velocities
     STA this_object_flags_lefted
+.p_sx_444C                    ; (section 92: a stray object type's handler index lands here, as in the original)
     BIT this_object_flags_lefted
     BVC L4452
     EOR #$FF
@@ -15848,6 +15931,7 @@ ENDIF
     LDX #$FF
     BNE L44B6
 .L44AC
+.p_sx_44AC                    ; (section 92: a stray object type's handler index lands here, as in the original)
     BIT underwater
     BMI L44DC
     LDA current_object_rotator_low
@@ -15886,10 +15970,12 @@ ENDIF
     LDA this_object_timer
     CLC
     BEQ L44EC
+.p_sx_44E1                    ; (section 92: a stray object type's handler index lands here, as in the original)
     DEC this_object_timer
     LDA this_object_timer
     BEQ L44EC
     LSR A
+.p_sx_44E8                    ; (section 92: a stray object type's handler index lands here, as in the original)
     LSR A
     AND #$01
     SEC
@@ -15946,6 +16032,7 @@ ENDIF
     LDA this_object_type
     SEC
     SBC #$29
+.p_sx_450B                    ; (section 92: a stray object type's handler index lands here, as in the original)
     TAX
     LDA this_object_extra
     AND #$10
@@ -16087,11 +16174,13 @@ ENDIF
     LDX #$02 ; velocity /4
     JSR L2557 ; get_sprite_from_velocity_X                  ; use velocity
     LSR A
+.p_sx_45E4                    ; (section 92: a stray object type's handler index lands here, as in the original)
     LSR A
     CLC
     ADC #$64
 .L45E8
     PHA
+.p_sx_45E9                    ; (section 92: a stray object type's handler index lands here, as in the original)
     JSR flip_object_in_direction_of_travel_on_random_3
     PLA
 .L45ED
@@ -16157,6 +16246,7 @@ ENDIF
     LDA timer_2
     BNE no_sound_from_bird
     JSR whistle_sound                               ; does this also attract chatter?
+.p_sx_4628                    ; (section 92: a stray object type's handler index lands here, as in the original)
     JMP no_sound_from_bird
 ;;  called with:
 ;;  X = this_object_data
@@ -16244,6 +16334,7 @@ ENDIF
     BNE L46AB ; is it a fireball?
 ;;  if it isn't a fireball, but we're supporting something, lose no energy - possibly a bug?
     LDA #$58 ; &58 = coronium crystal
+.p_sx_46A3                    ; (section 92: a stray object type's handler index lands here, as in the original)
     JMP convert_object_to_another                   ; if so, convert to a coronium crystal
 .L46A6
     JSR reduce_object_energy_by_one                 ; have we run out of energy?
@@ -16306,11 +16397,13 @@ ENDIF
 .p_bullet_col_set               ; pq_push, which PHP/PLPs) hands the caller's carry back, which target_processing's ADC reads; plan 87)
     STA particle_colour_table+particles_icer ; set the particle colour to match bullet
     LDY #particles_icer                      ; &2c = bullet particles
+.p_sx_46E9                    ; (section 92: a stray object type's handler index lands here, as in the original)
     JMP add_particle                         ; create particle
 ; Area: hot
 ;;       13 14 15 16 - icer bullet, tracer bullet, cannonball, blue death ball
 .bullet_particle_colour_table
     equb $02,$04,$08,$08
+    ASSERT handle_crew_member = bullet_particle_colour_table + 4   ; (section 92: type &17 reads +4, the original's JSR there: &20)
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
@@ -17110,6 +17203,7 @@ ENDIF
     JSR reduce_object_energy_by_one
     BEQ L4ACB ; if it's run out of energy, remove it
     CMP #$03
+.p_sx_4AA1                    ; (section 92: a stray object type's handler index lands here, as in the original)
     LDY #$A0
     LDA #$03
     BCS L4AAB ; cause it to fizzle if it's low on energy
@@ -17397,6 +17491,7 @@ ENDIF
     BNE turn_thruster_off                           ; is the thruster on?
     INC this_object_extra
     BPL L4C21
+.p_sx_4C1D                    ; (section 92: a stray object type's handler index lands here, as in the original)
     INX
     INX
     STX this_object_data
@@ -17818,6 +17913,7 @@ ELSE
     JSR suck_or_blow_all_objects                    ; suck/blow objects towards/away from us
     LDA timer_3
     STA this_object_angle
+.p_sx_4E23                    ; (section 92: a stray object type's handler index lands here, as in the original)
     CMP #$50
     BEQ L4E29
 ENDIF
@@ -17829,18 +17925,7 @@ ENDIF
     JSR play_sound
     equb $57,$07,$57,$97; sound data [TOM 97 was 95]
     JMP take_damage                                 ; if so, damage it! (damage = 2)
-; Area: lowhot
-.sucker_attracted_lookup
-equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coronium, &11 = wasp, &0f = worm, &ff = nothing
-; Area: hot
-; Area: lowhot
-.sucker_sucking_distances
-    equb $50,$30,$7F,$40,$50,$7F,$7F,$50,$40
-; Area: hot
-; Area: lowhot
-.sucker_palettes
-    equb $5F,$AC,$BF,$3D,$F9,$58,$A2,$D8,$4B
-; Area: hot
+; (the sucker's tables: after the gargoyle's, plan section 92)
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
@@ -17915,23 +18000,6 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
     ORA this_object_timer
     STA this_object_timer
     JMP L44DC
-.o_b14                         ; (g84: outlined from lines 16892-16902 of the installed source: rare on every profile; a block of its own for the placement)
-IF MIN
-    LDX this_object_data
-    LDA sucker_palettes,X
-    LSR A
-    ROR sucking_angle_modifier
-    LDA sucker_sucking_distances,X
-    STA sucking_distance
-    JSR suck_or_blow_all_objects                    ; suck/blow objects towards/away from us
-    LDA timer_3
-    STA this_object_angle
-    CMP #$50
-    BEQ p_ob14_t0
-    JMP no_attraction_2                   ; (g84: back)
-.p_ob14_t0
-    JMP L4E29
-ENDIF
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
@@ -18024,6 +18092,7 @@ ENDIF
     LDY this_object_supporting                        ; are we supporting something?
     BNE L4F5E ; if so, is it the player?
     LDA #$18
+.p_sx_4F54                    ; (section 92: a stray object type's handler index lands here, as in the original)
     JSR take_damage                                 ; wasp / pirahna damage = &18
 .L4F57
     JSR play_sound
@@ -18048,6 +18117,7 @@ ENDIF
     BIT loop_counter_every_08
     BPL L4F9B ; every 8 cycles,
     JSR increment_timers
+.p_sx_4F85                    ; (section 92: a stray object type's handler index lands here, as in the original)
     AND #$02 ; pick a direction at random, x or y
     TAX
     LDA timer_3
@@ -18442,22 +18512,26 @@ IF MIN=0                        ; (MIN, section 14: no scan and no decode: proce
     RTS
 ENDIF
 .port_orig_3962_code            ; Port: compare_wall_collision_angle_with_3962 reads past its tables into
-                                ; the original's code: these are those bytes, &39EC-&3AC8 of Tom
-                                ; Seddon's build of ExileMC
-    equb $A5,$3A,$4A,$65,$4F,$85,$87,$A5,$53,$69,$00,$85,$95,$A5,$49,$85
-    equb $89,$A5,$4A,$85,$97,$D0,$29,$20,$BB,$22,$A5,$87,$E9,$7F,$85,$87
-    equb $A5,$8B,$E9,$00,$85,$95,$20,$DE,$3B,$30,$02,$E6,$95,$A5,$4B,$4A
-    equb $65,$49,$08,$E9,$7F,$85,$89,$A5,$4A,$E9,$00,$28,$69,$00,$85,$97
-    equb $86,$AE,$A5,$87,$4A,$4A,$4A,$4A,$4A,$A8,$A9,$00,$85,$83,$A9,$40
-    equb $85,$2D,$A5,$89,$29,$F8,$09,$04,$85,$81,$84,$9E,$20,$86,$24,$A4
-    equb $9E,$B1,$7C,$18,$65,$7E,$90,$02,$A9,$FF,$AA,$C5,$81,$6A,$45,$7F
-    equb $10,$22,$24,$7F,$10,$10,$A5,$81,$49,$FF,$65,$83,$B0,$12,$85,$83
-    equb $E6,$97,$A9,$04,$D0,$D2,$8A,$E8,$F0,$EC,$E5,$81,$65,$83,$90,$02
-    equb $A9,$FF,$85,$83,$A6,$AE,$A5,$83,$60,$24,$C5,$10,$31,$A5,$3C,$49
-    equb $FF,$4A,$85,$8A,$20,$EC,$39,$C9,$FF,$F0,$11,$C5,$8A,$B0,$1F,$20
-    equb $B6,$25,$09,$C0,$65,$83,$B0,$02,$C6,$42,$C6,$42,$C6,$42,$4C,$8C
-    equb $32,$24,$C5,$18,$10,$08,$20,$03,$3A,$38,$F0,$02,$C9,$FF,$60,$20
-    equb $ED,$3B,$B0,$FA,$A5,$04,$A8,$86,$AE,$20,$3F,$32,$A6
+                                ; the original's code, whose bytes hold its own addresses: these are its
+                                ; bytes, &3985-&3A61 of the standard Model B game (B.MAIN: plan section 92;
+                                ; until then ExileMC's, 11 of the 221 different, X = &FE among them)
+    equb $A5,$3A,$4A,$65,$4F,$85,$87,$A5,$53,$69,$00,$85,$95
+    equb $A5,$49,$85,$89,$A5,$4A,$85,$97,$D0,$29,$20,$88,$22
+    equb $A5,$87,$E9,$7F,$85,$87,$A5,$8B,$E9,$00,$85,$95,$20
+    equb $77,$3B,$30,$02,$E6,$95,$A5,$4B,$4A,$65,$49,$08,$E9
+    equb $7F,$85,$89,$A5,$4A,$E9,$00,$28,$69,$00,$85,$97,$86
+    equb $AE,$A5,$87,$4A,$4A,$4A,$4A,$4A,$A8,$A9,$00,$85,$83
+    equb $A9,$40,$85,$2D,$A5,$89,$29,$F8,$09,$04,$85,$81,$84
+    equb $9E,$20,$53,$24,$A4,$9E,$B1,$7C,$18,$65,$7E,$90,$02
+    equb $A9,$FF,$AA,$C5,$81,$6A,$45,$7F,$10,$22,$24,$7F,$10
+    equb $10,$A5,$81,$49,$FF,$65,$83,$B0,$12,$85,$83,$E6,$97
+    equb $A9,$04,$D0,$D2,$8A,$E8,$F0,$EC,$E5,$81,$65,$83,$90
+    equb $02,$A9,$FF,$85,$83,$A6,$AE,$A5,$83,$60,$24,$C5,$10
+    equb $31,$A5,$3C,$49,$FF,$4A,$85,$8A,$20,$85,$39,$C9,$FF
+    equb $F0,$11,$C5,$8A,$B0,$1F,$20,$87,$25,$09,$C0,$65,$83
+    equb $B0,$02,$C6,$42,$C6,$42,$C6,$42,$4C,$25,$32,$24,$C5
+    equb $18,$10,$08,$20,$9C,$39,$38,$F0,$02,$C9,$FF,$60,$20
+    equb $86,$3B,$B0,$FA,$A5,$04,$A8,$86,$AE,$20,$D8,$31,$A6
 ; Area: cold
 .sprite_data_align                ; Port: sprite rows 32-byte aligned, so the line kernel's reads never
 IF MIN=0

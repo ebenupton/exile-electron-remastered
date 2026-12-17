@@ -16078,22 +16078,26 @@ ELSE
     RTS
 ENDIF
 .port_orig_3962_code            ; Port: compare_wall_collision_angle_with_3962 reads past its tables into
-                                ; the original's code: these are those bytes, &39EC-&3AC8 of Tom
-                                ; Seddon's build of ExileMC
-    equb $A5,$3A,$4A,$65,$4F,$85,$87,$A5,$53,$69,$00,$85,$95,$A5,$49,$85
-    equb $89,$A5,$4A,$85,$97,$D0,$29,$20,$BB,$22,$A5,$87,$E9,$7F,$85,$87
-    equb $A5,$8B,$E9,$00,$85,$95,$20,$DE,$3B,$30,$02,$E6,$95,$A5,$4B,$4A
-    equb $65,$49,$08,$E9,$7F,$85,$89,$A5,$4A,$E9,$00,$28,$69,$00,$85,$97
-    equb $86,$AE,$A5,$87,$4A,$4A,$4A,$4A,$4A,$A8,$A9,$00,$85,$83,$A9,$40
-    equb $85,$2D,$A5,$89,$29,$F8,$09,$04,$85,$81,$84,$9E,$20,$86,$24,$A4
-    equb $9E,$B1,$7C,$18,$65,$7E,$90,$02,$A9,$FF,$AA,$C5,$81,$6A,$45,$7F
-    equb $10,$22,$24,$7F,$10,$10,$A5,$81,$49,$FF,$65,$83,$B0,$12,$85,$83
-    equb $E6,$97,$A9,$04,$D0,$D2,$8A,$E8,$F0,$EC,$E5,$81,$65,$83,$90,$02
-    equb $A9,$FF,$85,$83,$A6,$AE,$A5,$83,$60,$24,$C5,$10,$31,$A5,$3C,$49
-    equb $FF,$4A,$85,$8A,$20,$EC,$39,$C9,$FF,$F0,$11,$C5,$8A,$B0,$1F,$20
-    equb $B6,$25,$09,$C0,$65,$83,$B0,$02,$C6,$42,$C6,$42,$C6,$42,$4C,$8C
-    equb $32,$24,$C5,$18,$10,$08,$20,$03,$3A,$38,$F0,$02,$C9,$FF,$60,$20
-    equb $ED,$3B,$B0,$FA,$A5,$04,$A8,$86,$AE,$20,$3F,$32,$A6
+                                ; the original's code, whose bytes hold its own addresses: these are its
+                                ; bytes, &3985-&3A61 of the standard Model B game (B.MAIN: plan section 92;
+                                ; until then ExileMC's, 11 of the 221 different, X = &FE among them)
+    equb $A5,$3A,$4A,$65,$4F,$85,$87,$A5,$53,$69,$00,$85,$95
+    equb $A5,$49,$85,$89,$A5,$4A,$85,$97,$D0,$29,$20,$88,$22
+    equb $A5,$87,$E9,$7F,$85,$87,$A5,$8B,$E9,$00,$85,$95,$20
+    equb $77,$3B,$30,$02,$E6,$95,$A5,$4B,$4A,$65,$49,$08,$E9
+    equb $7F,$85,$89,$A5,$4A,$E9,$00,$28,$69,$00,$85,$97,$86
+    equb $AE,$A5,$87,$4A,$4A,$4A,$4A,$4A,$A8,$A9,$00,$85,$83
+    equb $A9,$40,$85,$2D,$A5,$89,$29,$F8,$09,$04,$85,$81,$84
+    equb $9E,$20,$53,$24,$A4,$9E,$B1,$7C,$18,$65,$7E,$90,$02
+    equb $A9,$FF,$AA,$C5,$81,$6A,$45,$7F,$10,$22,$24,$7F,$10
+    equb $10,$A5,$81,$49,$FF,$65,$83,$B0,$12,$85,$83,$E6,$97
+    equb $A9,$04,$D0,$D2,$8A,$E8,$F0,$EC,$E5,$81,$65,$83,$90
+    equb $02,$A9,$FF,$85,$83,$A6,$AE,$A5,$83,$60,$24,$C5,$10
+    equb $31,$A5,$3C,$49,$FF,$4A,$85,$8A,$20,$85,$39,$C9,$FF
+    equb $F0,$11,$C5,$8A,$B0,$1F,$20,$87,$25,$09,$C0,$65,$83
+    equb $B0,$02,$C6,$42,$C6,$42,$C6,$42,$4C,$25,$32,$24,$C5
+    equb $18,$10,$08,$20,$9C,$39,$38,$F0,$02,$C9,$FF,$60,$20
+    equb $86,$3B,$B0,$FA,$A5,$04,$A8,$86,$AE,$20,$D8,$31,$A6
 ; Area: cold
 .sprite_data_align                ; Port: sprite rows 32-byte aligned, so the line kernel's reads never
 IF MIN=0
