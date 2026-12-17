@@ -89,7 +89,9 @@ class Oracle:
                 if o is not None: self.lastpre[s] = q
                 self.prog[s] = dict(t_pre=t, loop=self.loop, st=st, inv=bool(o['ctl'] & 1) if o else False, t0=None, clip=None, skip=None, field=r.field)
             elif ty == L.EV['SPPO']:
-                s = int(e['x']); p = self.prog[s]
+                s = int(e['x'])
+                if s >= 16: continue    # (o4: gfx_sync's call, X = &80: the sprite bank's sp_dr, not a plot)
+                p = self.prog[s]
                 if p is not None: p['t0'] = t
             elif ty == L.EV['PS']:
                 s = int(e['d'][37]); p = self.prog[s] if s < 16 else None

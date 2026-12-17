@@ -10389,3 +10389,133 @@ Sections 89 and 90 are installed and committed (303cf1c pushed; section 90's com
 the user: 89.5 (the fidelity defects of 88.4, with their room), 90.6 (the forced &33 set measured and not installed; d6 to be measured again
 on this build).  Not installed by this integrator, as asked: study 2's sound-in-slots (fails the edge test) and study 4's d6.  The study 4
 display runs of this section were written under `build/min/stage/o4-drawn/runs/g89-{us,hp,hf}` (that study's loggers need its directory).
+
+## 91. Every update drawn, at most a loop late (study 4's d6), and the man's hot block in the colours he wears (2026-12-17)
+
+The user's instruction of 2026-12-17 (`build/min/stage/OVERNIGHT-1216.md`, item A): "force alternate colour man hot and apply fix 4", with
+the later ruling "don't use bank 5": the man's palette &33 images (sprites 0-7, both ways round, both alignments) hot within the four banks,
+and study 4's candidate d6 (`build/min/stage/o4-drawn/REPORT.md`: every published position shown, none more than one loop late) on top.
+Work in `build/min/stage/g91/` on section 90's install (`src-b90`, `tree-b90`, byte for byte the installed images).
+
+### 91.1 The man's block: hot in whichever colours he wears
+
+The man's sixteen images (sprites 0-7, each way round across, each at both alignments: 32 rectangles, 2,504 bytes) are about the size of
+the whole hot set, so holding them in both his colours (&3E ordinary, &33 with the protection suit) leaves the rest of the world almost
+nothing (section 90.6: the forced &33 set made him tear more, 2.73%).  But he wears one of the two at a time: &3E until he has the suit,
+&33 after it (`change_palettes_for_player_like_objects`: with the suit and its energy &400 or more always &33; at &300 75% of loops, &200
+50%, &100 25%, 0 almost never).  So the sprite bank keeps **one block of his images, in the palette he wears**, and turns it over when that
+changes:
+
+- `sp/mksp.py`: his use in both palettes counts for one class (`mxu`), kept first; the rest by section 90's pick.  His 32 rectangles are
+  placed last of the hot ones, each page filled by the best subset of them (`MX_LO`..`MX_HI`, &8792-&91A5 now: his and nothing else, the
+  sheet's images just after); `mx_t`, 64 bytes, the involution between the two palettes' screen bytes (16 pairs, the four common ones fixed).
+- The game, once a loop (`gfx_sync`'s `JSR mx_sync`, main memory, the cold area: 15 bytes): the palette he steadily wears, Y bit 7 = &33
+  if he has the suit and its energy is &200 or more, to the sprite bank's loop start (`sp_dr`, d6's).
+- `sp/po.6502` `mx_go` (at `sp_dr`'s end, after d6's drain): if the wanted palette is not the block's, and no record (the 32, drawn or
+  wanted) holds a hot image inside the block and no line-loop job is queued, the block's 2,579 bytes go through `mx_t` (23 cycles a byte,
+  about 60,000 cycles, interrupts on: tails go on drawing the other slots) and `sp_hp`'s entries for sprites 0-7 in &3E/&33 flip; else it
+  tries again at the next loop (the man's own records go cold within two loops of his change, as the sheet draws him).  The foreground is
+  in `sp_dr`, so nothing is published meanwhile; a tail draws only what is queued, and nothing queued is in the block.  XOR-correctness:
+  a hot and a sheet image of the same sprite, palette, way round and alignment are the same bytes, so a record drawn from either is
+  undrawn by either.  It happens once in the playthrough (the suit), at each restore or window start after it, and if his suit runs low.
+- 186 bytes of sprite-bank code and table (`mx_go`, `mx_t`), 12 more at `sp_dr`.  No fifth bank; AUX, the playfield bank untouched.
+
+### 91.2 d6 (study 4's "fix 4"), as measured there
+
+`o4.patch` unchanged: a publish waits for its slot's undrawn op; `gfx_sync` drains the ops published two loops ago (`sp_dr`); while the
+foreground waits, the tail draws the awaited op at once; a man's op that fits no tail is drawn at the first tail.  Its harness parts:
+`o4-harness.patch` (the TN stall mark `sd_w:SPB:1` in `build/min/stage/win/tools/elkrun.mjs` and `hot/base/h/elkrun.mjs`), and three
+harness fixes that were in study 4's tree but not its patch (`o4-extra.patch`: `etoracle.py` and `bedoracle.py` skip `sp_po`'s X = &80
+call; `ebtest.py` knows `sp_po`'s `TXA : BMI sp_dr`).
+
+### 91.3 Measured (real time, the 108 windows, like for like; `tools/o4an.py`, study 4's figures)
+
+Real time from the 108 windows' restored positions (`o4run.sh`: the o4 loggers on `emu/elkx-o4`), loops from the fourth on where the man
+is at the same place in every set (5,873 random, 10,231 worst-window loops).  b90 = section 90 as installed; bd6 = b90 + d6 alone (hot set
+refitted: 2,904); c = this section (d6 + the man's block; `HOTBYTES` 2,852).  `o4an-b90-bd6-c.txt`.
+
+| fields a loop | b90 | bd6 | c |
+|---|---|---|---|
+| mean, random windows | 3.408 | 3.503 (+2.79%) | 3.453 (+1.31%) |
+| mean, worst windows | 5.431 | 5.532 (+1.86%) | 5.471 (+0.74%) |
+| b90's worst 1% (161 loops) / 0.1% (16) | 12.168 / 15.500 | -1.33% / -0.81% | -0.61% / -2.02% |
+| each build's own worst 1% / 0.1% | 12.168 / 15.500 | +3.83% / +5.65% | +3.83% / +5.24% |
+| most fields in a loop | 19 | 20 | 20 |
+
+| display (all ops / the man's) | b90 | bd6 | c |
+|---|---|---|---|
+| positions never shown | 5.91% / 15.33% | 0 / 0 | **0 / 0** |
+| ops half drawn (torn) | 3.90% / 0.43% | 4.74% / 3.44% | **3.77% / 0.21%** |
+| lateness, loops (all): 0 / 1 / 2+ ; max | 85.9 / 13.9 / 0.21% ; 5 | 84.4 / 15.6 / 0 ; 1 | 85.3 / 14.7 / 0 ; **1** |
+| the man's lateness in fields: mean, p99, max | 1.42, 7, 26 | 1.51, 8, 19 | **1.38, 6, 17** |
+| waits: publish (a loop, cycles) / loop-start drains that waited | - | 0.049, 2,005 / 59 | 0.037, 1,574 / 30 |
+
+- Every published position is shown and none more than a loop late (d6's guarantee), and with the man's block hot in his colours he is
+  torn half as often as on section 90 (0.21%, 25 of 11,780 ops) and all ops a little less (3.77%).  d6 alone tears him eight times as
+  often (3.44%: his ops that fit no tail drawn at the first tail).
+- The price is d6's: the waits it adds land on the heaviest loops (own worst 1% +3.8%, 0.1% +5.2%), the means +1.3% / +0.7%; the man's
+  block buys back about half of d6's mean cost (bd6 -> c: -1.4% random, -1.1% worst windows).
+- Earlier runs on section 88 (e4bf3d9) agree: base -> d6 -> d6 + block: man torn 3.99% -> 15.50% -> 0.22%; mean +4.13% -> +0.30%
+  (`o4an-base-d6-mx.txt`); and on section 90's forced-&33 candidate hf: d6 tears him 9.47%, the block 0.21% (`o4an-h-hd6-hmx.txt`).
+- Timing-neutral whole recording (`tn-hmx2`, VWM=0): free_cycles 3,277,072,925; its `game_time` exceeds section 78's reference by the
+  run's extra stalls exactly (12,407 against 12,407, less one), as d6 by construction (the waits are stalls).
+
+### 91.4 The brake on top (the study 2 debug's item: the tail's tick charge x1.5, x2)
+
+Measured on section 90's hf base with the block (`w-hmx`) against the same with `SND_C0`/`SND_CC` x1.5 (12/17) and x2 (16/22)
+(`o4an-brake.txt`): mean random -0.19% -> +0.19% -> +1.08%, worst windows +0.14% -> +1.05% -> +2.22%, own worst 1% +3.82% -> +6.07% ->
++9.38%, own worst 0.1% +4.00% -> +6.00% -> +8.80%; publish waits 0.038 -> 0.087 -> 0.157 a loop; the man late a loop 8.6% -> 12.8% ->
+21.5% of his ops; torn 0.21% -> 0.24% -> 0.31%.  Under d6 the brake's undrawn work becomes foreground waits: worse at every figure, the
+heaviest loops most.  **Not installed.**
+
+### 91.5 The gate (`tree-hmx2` = `tree-c`, byte for byte; logs in `g91/`)
+
+`tree-hmx2` (sources `src-hmx`) and `tree-c` (`src-c`: section 90's installed sources + `o4.patch` + `o4-extra.patch` + `edits/mx.py`,
+`HOTBYTES` 2,852) build every image byte for byte the same.
+- **Timing-neutral, VWM=1, whole recording** (`tn-hmx2v`, the o4 stall mark): **identical at all 115,570 loops** to study 4's `tn-d6v`
+  (itself identical to section 88's); **the 112 underground positions** (`posab.sh hv hmx2v`): **0 not identical**, 34,382 loops.
+  (VWM=0 parts by construction, as d6: 91.3.)
+- `min/grind/gate.sh 115570`, `KB=1`, `ROOT=tree-hmx2` (`ggate-hmx2-whole.out`): oracle binaries unchanged, its trace right; `kbtest` 80
+  tests 0 wrong; step 4 (VWM=1) **identical throughout, 115,570 loops**, 2,002 pictures 0 wrong; step 4b as section 88; `pfid` PASS:
+  **GATE PASS**, bank 25 bytes free.
+- **Edge test** seeds 301-360: 0 border-lit, 0 display-mismatched, G and g 0 in all 60 (`etsweep-hmx2.txt`).
+- `min/h/eqstick.sh`: **EQSTICK PASS** real time (6 columns, 14 lines) and timing-neutral (6, 10), pictures 0 wrong.
+- **Save and restore** at 3,000, 20,000, 60,000, 100,000 to the end: **PROOF PASS** at all four (restore = save-and-continue, trace and
+  `game_time`); against the run never saved: 3,000 and 20,000 identical (the suit taken after the save: the swap on the way), 60,000 and
+  100,000 part (after a restore the sprite bank starts with the block in &3E and turns it over at the first loop: three fields the never-
+  saved run did not spend, which VWM=0 counts; the same kind of parting as sections 78-87's window lag after the restart).
+- `fxt` A, B, C **0 wrong** (3,672 / 884 / 1,471 displayed pictures); **uiflow PASS on three machines** (default; `ELKFS=4 ELKRAM=0123`;
+  `ELKFS=3 ELKRAM=4567`); firstloop EQUAL; the title's wait 400; worldtb exit 0.
+- `gate.sh hmx2 h`: `lwtest`, `tcheck`, `ebtest` (20,000 plots), `kftest`, `pslot_t`, `pstep_t`, `pmake_t`, `kbtest`, `pcal`, `sim` x4,
+  `sqcheck`, `memcheck`, `pftb` x8 (3,999 pictures each, 0 wrong), the oracle's images as `oracle.md5`.  (`strict` stops at its build,
+  "pf_x &8AE4, the image &8B0D", as on section 89's and 90's trees; `simx` needs a BG8=0 playfield tree, as there: the playfield bank is
+  untouched.)
+- **The bed** (`bedbj.sh hmx`, `bedx2.sh g91-hmx g91bed "" 50000`, the sprite bank byte for byte `tree-c`'s): late frames 0 in all nine
+  sets; wrong frames per 100,000 within 1% of study 4's d6 everywhere (main 18,147 against 18,190).
+- `place/tools/cross.py` on the worst windows' profile: 100.2 cycles a loop of taken page-crossing branches (section 90: 100.7).
+- Bytes: sprite bank code 26 free below the timed code (section 90: 4; the hot set 3,104 -> 2,773 bytes of rectangles, the man's block
+  2,579 of them); game bank 25 free (28; `SUBSQ=1` 13); main memory's cold area +15 (`mx_sync`); AUX, the playfield bank, the Supervisor,
+  the loader untouched.
+
+### 91.6 Installed
+
+`build/min/stage/g91/install.sh` (INSTALL.lock; refuses unless the port's sources are section 90's, `src-b90`, and its images
+`tree-b90`'s; before-copies in `g91/install-before/`), from `tree-c`: `sp/po.6502`, `sp/plot.6502`, `sp/dx.6502` (d6, `mx_go`),
+`sp/mksp.py` (the man's class and block, `mx_t`, `HOTBYTES` 2,852), `sp/SP.bin`, `min/gfx.6502` (`JSR mx_sync`), `min/exile.6502`
+(`mx_sync`, in the cold area, `IF MIN`: the oracle's images unchanged), `min/h/elkrun.mjs` (the stall mark), `min/edgetest/etoracle.py`,
+`world/bed/bedoracle.py`, `sp/ebtest.py` (the harness fixes); `o4-harness.patch` on `build/min/stage/win/tools/elkrun.mjs` and
+`build/min/stage/hot/base/h/elkrun.mjs`.  The installed sources rebuilt afresh give every image byte for byte; the oracle build as
+`min/grind/oracle.md5`.  Images: `sp/SP.bin` `f7c877dfb0e14cb5e6b94879d438d354`, `GAME.rom` `4dd65a681e644d52b0785b66d29d044b`, `LOWIMG`
+`7114ea68eae5d5b71b3b297e9bb20407`, `exile-min.ssd` `c478ce5a46ce20c76e4d5b625496e2fc`; the playfield bank, AUX, `SUPER.bin`, `LOADER.bin`
+as before.
+
+**Every TN run of this build needs the stall mark `sd_w:SPB:1`** (`min/h/elkrun.mjs` adds it from the sprite bank's symbols; other harness
+copies need `o4-harness.patch`'s line).  A harness that calls `sp_po` must let X = &80 pass (gfx_sync's `sp_dr`), as the three fixed here.
+
+### 91.7 For the user
+
+- The man's alternate colours are hot without a fifth bank: one copy of his images, turned to the colours he wears.  When he flashes at a
+  low suit (&100-&1FF: 25% &33) the block stays &3E; at &200-&3FF it is &33 and his &3E loops draw from the sheet.  A swap costs about
+  60,000 cycles once (three fields), at the suit, after each restore, and when his suit runs down or is charged across &200.
+- d6's guarantee (every position shown, none more than a loop late) costs +1.3% / +0.7% mean and about +4-5% at each build's own worst
+  1% / 0.1%: the waits fall on the heaviest loops.  The tick-charge brake makes that worse under d6 (91.4).

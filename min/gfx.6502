@@ -31,6 +31,7 @@ GF_FAR_Y = 33                   \ ... or this many lines
     BNE gs_t
     INC gf_loops+1
 .gs_t
+    JSR mx_sync                 \ (o4, g91) the sprite bank's sp_dr: the ops published two loops ago drawn first (sp/po.6502)
     \ (section 28, worklist item 38: the view's four bytes as they were at the last loop that came this far, and no jump put
     \ off (gf_up): the target would be the last one, and nothing below would be done but making it: 63% of loops)
     \ (cam, plan section 76: the target moves only at a refocus, by its velocities, or at a jump: gf_up 0, or VW_F set by the view

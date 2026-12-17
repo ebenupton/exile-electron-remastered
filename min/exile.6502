@@ -2708,6 +2708,16 @@ ENDIF
 ; Area: cold
 ; Area: kern
 ; Area: lowhot
+.mx_sync                                          ; (g91, plan section 91: main memory, the cold area) gfx_sync's call of the sprite bank's sp_dr
+IF MIN                                            ; (X = &80), with the man's steady palette for its swap of his hot block (Y bit 7: &33): the
+    LDA weapon_energy_h+5                         ; suit's if he has it and its energy is &200 or more (he then wears &33 at least half the
+    CMP #2                                        ; time: change_palettes_for_player_like_objects)
+    ROR A
+    AND protection_suit_collected
+    TAY
+    LDX #&80
+    JMP TH_SPDRAW
+ENDIF
 .mark_stack_object_as_teleporting
 {
     LDA object_stack_flags,Y

@@ -23,7 +23,7 @@ import ast, json, os, re, sys, collections
 here = os.path.dirname(os.path.abspath(__file__)); R = os.path.join(here, '..'); B = f'{R}/build/sp'
 sys.path.insert(0, f'{R}/tools/sprites'); import spdata as D
 NHOT = 38                           # hot images kept (sprite, palette, way round across: each at both alignments)
-HOTBYTES = 2975                     # g89 (plan section 90): the hot set picked by the p20 playthrough's use (hotuse.json: fields a loop, the 108 windows left out), refitted: 2975; ret (section 60): the player first: 4221 -> 4200 (the fit); ret (section 59): LW_DQ gone, W_w in: 4214 -> 4221; clip (section 53): the views' machinery out, the edge cut in: 3982 -> 4214; s48 (section 44): the byte grind, 3092 -> 3982, at 6 bytes of tables an image; section 38: 70 to the keyboard columns' copy in slot 7, 198 to sp_eb's dry plot (5440 in section 34: the sheet kept once freed 2,380; 3060 before)                  # the hot set by bytes (SP_HOTB below; 0: by NHOT): section 26, the set-up trim took 210 (3270 in section 24, slot 7's kp_kbd took 124; 3394 in section 23, 3330 in section 22, 3490 in section 20 before kp_forget's keys took 160; 3095 in section 17; 4080 in section 16)
+HOTBYTES = 2852                     # g91 (plan section 91): the man's block (his sixteen images in the palette he wears) and d6, refitted: 2852; g89 (plan section 90): the hot set picked by the p20 playthrough's use (hotuse.json: fields a loop, the 108 windows left out), refitted: 2975; ret (section 60): the player first: 4221 -> 4200 (the fit); ret (section 59): LW_DQ gone, W_w in: 4214 -> 4221; clip (section 53): the views' machinery out, the edge cut in: 3982 -> 4214; s48 (section 44): the byte grind, 3092 -> 3982, at 6 bytes of tables an image; section 38: 70 to the keyboard columns' copy in slot 7, 198 to sp_eb's dry plot (5440 in section 34: the sheet kept once freed 2,380; 3060 before)                  # the hot set by bytes (SP_HOTB below; 0: by NHOT): section 26, the set-up trim took 210 (3270 in section 24, slot 7's kp_kbd took 124; 3394 in section 23, 3330 in section 22, 3490 in section 20 before kp_forget's keys took 160; 3095 in section 17; 4080 in section 16)
 sprs = json.load(open(f'{R}/build/sprite-combos.json'))['sprites']; NSPR = 0x7D
 def full(s):
     """The sprite's pixel values, rows of W, the game's own number of rows (rows beyond the sheet's end are empty)."""
@@ -57,7 +57,15 @@ def use():
     for p in json.load(open(f'{R}/tools/sprites/hotset.json'))['pairs']:
         for ac in ((0, 1) if p['both_ways'] else (0,)): out.append((p['sprite'], p['palette'], ac, 0))
     return out
-U = use(); hot = U[:int(os.environ.get('SP_NHOT') or NHOT)]
+MXA, MXB = 0x3E, 0x33                # (g91, plan section 91) the man's two steady palettes: his images kept hot in one (the sprite bank swaps
+def mxu(u):                          # the block to the other when he wears it: sp/po.6502 mx_go); his use in both counts for the one
+    w = collections.Counter(); o = []
+    for s, p, ac, n in u:
+        if s < 8 and p in (MXA, MXB): w[(s, ac)] += n
+        else: o.append((s, p, ac, n))
+    m = sorted(((s, MXA, ac, w[(s, ac)]) for s in range(8) for ac in (0, 1)), key=lambda q: -q[3])
+    return m + sorted(o, key=lambda q: -q[3] / hotsize(q[0]))
+U = mxu(use()); hot = U[:int(os.environ.get('SP_NHOT') or NHOT)]
 DATA_AT = 0x86D0                    # (fj, plan section 72) sp_data's address (sp/sp.6502): the hot rectangles are placed by page from it
 HOTB = int(os.environ.get('SP_HOTB') or HOTBYTES)   # (0: by NHOT.  Else the hot set is the best images, by rank, whose stored
 if HOTB:                                            # bytes and tables (s48: 6 bytes an image) fit in HOTB: greedy, so a small
@@ -74,6 +82,7 @@ def build(base):
     rs = sorted(((len(r), k, r) for k, r in (((s, p, ac, odd), hotrect(s, p, ac, odd)) for s, p, ac, _ in hot for odd in (0, 1))), key=lambda q: (-q[0], q[1]))
     top = 0
     for n, k, r in rs:
+        if k[0] < 8 and k[1] == MXA: continue
         assert n <= 256
         for f in free:
             if f[1] - f[0] >= n: at = f[0]; f[0] += n; break
@@ -84,8 +93,23 @@ def build(base):
         where[('hot',) + k] = base + at
         if len(blob) < at + n: blob += bytes(at + n - len(blob))
         blob[at:at + n] = r
+    mrs = [q for q in rs if q[1][0] < 8 and q[1][1] == MXA]; p = mlo = len(blob)     # (g91: the man's block after the rest: each page
+    while mrs:                                                       # filled as full as a subset of his rectangles can, so the block
+        room = ((base + p) | 255) + 1 - base - p; best = {0: ()}      # [MX_LO, MX_HI) holds his rectangles and nothing else)
+        for i, q in enumerate(mrs):
+            for s, c in list(best.items()):
+                if s + q[0] <= room and s + q[0] not in best: best[s + q[0]] = c + (i,)
+        pick = best[max(best)]
+        if not pick: p += room; continue
+        for i in pick:
+            n, k, r = mrs[i]; where[('hot',) + k] = base + p
+            if len(blob) < p + n: blob += bytes(p + n - len(blob))
+            blob[p:p + n] = r; p += n
+        mrs = [q for i, q in enumerate(mrs) if i not in pick]
+        if mrs: p = ((base + p + 255) & ~255) - base
     for (_, *k), a in where.items(): assert (a >> 8) == ((a + len(hotrect(*k)) - 1) >> 8)
-    hs = len(blob)
+    hs = len(blob); global MX; MX = (base + mlo, base + hs)
+    assert all((a < MX[0]) == (k[0] >= 8 or k[1] != MXA) for (_, *k), a in where.items())
     for s in coldorder(): where[('cold', s)] = base + len(blob); blob += coldrect(s)
     for s in sprs:                                      # (the column after an image's last: its first pixel's bits empty for the image's rows)
         W = (D.tab('sprite_width_lookup', s) >> 4) + 1; H = (D.tab('sprite_height_lookup', s) >> 3) + 1
@@ -102,7 +126,7 @@ if cmd == 'report':
     for s, p, ac, n in U[:70]: print(f"  {'*' if (s, p, ac, n) in hot else ' '} sprite &{s:02X} palette &{p:02X} {'across' if ac else 'as it is'}: {n} bytes plotted, {hotsize(s)} stored ({n / hotsize(s):.0f} a byte)")
 elif cmd == 'prep':                                  # (fj: the data's size at its address, DATA_AT: the hot rectangles' rooms depend on it; image checks it)
     os.makedirs(B, exist_ok=True); blob, where, hs = build(DATA_AT)
-    open(f'{B}/data.6502', 'w').write(f'SP_NHOT = {len(imgs)}\nSP_DATA = {len(blob)}\n')
+    open(f'{B}/data.6502', 'w').write(f'SP_NHOT = {len(imgs)}\nSP_DATA = {len(blob)}\nMX_LO = {MX[0]}\nMX_HI = {MX[1]}\n')
     print(f'mksp: {len(hot)} hot images of {len(pairs)} pairs ({hs} bytes); data {len(blob)} bytes')
 elif cmd == 'image':
     Y = ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open(f'{B}/symbols.txt').read()))[0]; X = bytearray(open(f'{B}/SP.bin', 'rb').read())
@@ -120,4 +144,9 @@ elif cmd == 'image':
         X[Y['sprite_width_lookup'] - 0x8000 + s] = D.tab('sprite_width_lookup', s); X[Y['sprite_height_lookup'] - 0x8000 + s] = D.tab('sprite_height_lookup', s)
     for s in sprs: w = where[('cold', s)]; X[Y['sp_sl'] - 0x8000 + s] = w & 255; X[Y['sp_sh'] - 0x8000 + s] = w >> 8
     put(Y['sp_ptv'], D.ptv); put(Y['sp_pvv'], D.pvv)
+    assert MX == (Y['sp_data'] + (MX[0] - Y['sp_data']), MX[1])
+    ca, cb = D.colours(MXA), D.colours(MXB); t = list(range(64))      # (g91: the involution between the two palettes' screen bytes)
+    for a in range(4):
+        for b in range(4): x, y = (ca[a] << 1) | ca[b], (cb[a] << 1) | cb[b]; assert x < 64 and y < 64; t[x], t[y] = y, x
+    assert all(t[t[v]] == v for v in range(64)); put(Y['mx_t'], bytes(t))
     open(f'{B}/SP.bin', 'wb').write(X); print(f'mksp: data &{Y["sp_data"]:04X}-&{Y["sp_data"] + len(blob) - 1:04X}; {Y["sp_dend"] - Y["sp_data"] - len(blob)} bytes spare')

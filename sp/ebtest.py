@@ -22,7 +22,8 @@ class M:
         for n, a in (('SPLOW', S['sp_init']), ('SPLOW2', S.get('splow2'))):        # (s47, s48: the sprite bank's code in main memory)
             if a is not None and os.path.exists(f'{R}/build/sp/{n}.bin'): b = open(f'{R}/build/sp/{n}.bin', 'rb').read(); s.mem[a:a + len(b)] = b
         if real:
-            a = S['sp_po']; assert s.mem[a] == 0xA5 and s.mem[a + 2] == 0xC9 and s.mem[a + 3] == 0xA0 and s.mem[a + 4] == 0xF0, 'sp_po is not LDA zp : CMP #&A0 : BEQ'
+            a = S['sp_po'] + (3 if s.mem[S['sp_po']] == 0x8A and s.mem[S['sp_po'] + 1] == 0x30 else 0)   # (o4: TXA : BMI sp_dr first)
+            assert s.mem[a] == 0xA5 and s.mem[a + 2] == 0xC9 and s.mem[a + 3] == 0xA0 and s.mem[a + 4] == 0xF0, 'sp_po is not LDA zp : CMP #&A0 : BEQ'
             s.mem[a + 5] = 0
     def call(s, pc, x):
         STOP = 0x0300; s.mem[STOP] = 0; m = s.mpu; m.sp = 0xFD; s.mem[0x1FF] = (STOP - 1) >> 8; s.mem[0x1FE] = (STOP - 1) & 255

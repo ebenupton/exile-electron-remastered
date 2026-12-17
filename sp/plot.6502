@@ -277,6 +277,10 @@ this_sprite_vertflip_old = pz + 15
     STA plotter_x
 .dw_show                        \ (clip: the drawing's: the slot shows the new image whole if it is on (in the game's view), else nothing)
     LDX current_object
+    LDA D_c,X                   \ (o4) the slot's last op not drawn yet: wait for it (dw_bw), so that every published position is shown
+    BEQ dw_bs
+    JMP dw_bw
+.dw_bs
     STX W_own
     TXA                         \ (s47: the drawn record is always taken off: it is exactly what the ring holds of it)
     ASL A
@@ -504,7 +508,8 @@ this_sprite_vertflip_old = pz + 15
     LDX current_object
     LDA D_c,X
     BNE dw_rel
-    LDA #1
+.dw_tg
+    LDA #1                      \ (o4) the loop's tag, 1 or 2 (sp_dr changes it at each loop's start): D_c,k says which loop published k's op
     STA D_c,X
     TXA                         \ (ret: the player's slot is dirty by D_c alone: the tail takes it first)
     BEQ dw_rel
@@ -545,6 +550,13 @@ ENDIF
     LDA #&FF
     STA W_own
     RTS
+\ dw_bw (o4): slot X's last op is not drawn yet: the slot given back (an ensure owns it, and the tail stops at an owned slot), the op
+\ waited for (sd_wt: shown in the next window), and then the new one.  (With interrupts off no tail can come: replaced, as before)
+.dw_bw
+    LDA #&FF
+    STA W_own
+    JSR sd_wt
+    JMP dw_bs
 \ qu_nx: upright, a cell row after the first (A = the lines left, C = 1): qu_cell's work for a cell's first line
 \ (sp/loops.6502's qh_nc comes here; section 26)
 .qu_nx

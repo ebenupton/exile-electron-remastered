@@ -328,7 +328,9 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     CMP xb
     BCC xr_4
     CMP #XB_BIG                 \ (too big for any tail's time: drawn now; it is shown half done whenever it starts)
-    BCC xr_w                    \ (else left, with those after it, for the next tail)
+    BCS xr_bg
+    BIT dw_wf                   \ (o4: the foreground waits for this op or one after it: drawn now)
+    BPL xr_w                    \ (else left, with those after it, for the next tail)
 .xr_bg
     LDA xb
 .xr_4
@@ -379,6 +381,9 @@ IF BEDC
     STA bd_q,X
 ENDIF
     STA D_c,X                   \ (out of the queue)
+    CPX dw_ws                   \ (o4: the op the foreground waits for: drawn; the tail no longer draws whatever the time)
+    BNE P% + 5
+    STA dw_wf
     LDA LW_PRE                  \ (a display end came during it: the window has been shown, and the drawing goes on in the next
     CMP xr_pre                  \ field's time, from its window's exit: that field's time less this op's)
     BEQ xr_7
@@ -497,12 +502,13 @@ ENDIF
 .pm_dc
     CMP xb
     BCC pd_y
-    CMP #XB_PMX
-    BCC pd_n
-    LDX xb
-    CPX #XB_PMW
-    BCS pd_b
+    CMP #XB_PMX                 \ (o4: an op that fits no tail is shown half drawn whenever it starts: drawn now, not held for a tail
+    BCS pd_b                    \ with the most time, so that the foreground seldom waits for it)
 .pd_n
+    BIT dw_wf                   \ (o4: the foreground waits for this op: drawn now)
+    BPL P% + 7
+    LDX dw_ws
+    BEQ pd_b
     INC pm_n
     LDX pm_n
     CPX #XB_PWX

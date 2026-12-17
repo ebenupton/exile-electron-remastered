@@ -155,6 +155,8 @@ the sprite and playfield banks, AUX, `SUPER.bin` as section 84's.
 
 **The sprite bank's hot set picked again (plan section 90, "g89" step 2, installed 2026-12-17 by `build/min/stage/g89/install2.sh`)**: `sp/hotuse.json` is now the p20 playthrough's use weighted by fields a loop (the 108 measuring windows left out), `HOTBYTES` 2,975 refitted after `place.py`; 25 images, the man's commonest in both colours (&3E and &33).  `sp/plot.6502` gains the `q_all` label (elkrun's `PLOG`; no bytes).  No interface changes.  Images after it: `SP.bin` `c4e195465b09c043b4cfb2996398b6dd`, `LOWIMG` `91aabf51eaf3fb6c1ae1b5ccbade6d5b`, `exile-min.ssd` `44cf292df9a3b9143e9684fa517268ed`, `SPLOW.bin` `2b617adf...`, `SPLOW2.bin` `0b1021bf...`; `GAME.rom` and the rest as section 89's.
 
+**Every update drawn, at most a loop late, and the man's hot block (plan section 91, "g91", installed 2026-12-17 by `build/min/stage/g91/install.sh`)**: study 4's d6: a publish waits for its slot's undrawn op (`dw_bw`), the loop start drains the ops published two loops ago (`sp_dr`: `gfx_sync` calls `TH_SPDRAW` with X = &80 through `mx_sync`, Y bit 7 = the man's steady palette &33), the tail draws an awaited op at once, and a man's op that fits no tail at the first tail.  The man's sixteen images are one hot block (`MX_LO`-`MX_HI`) kept in the palette he wears, &3E or &33; `sp_dr`'s `mx_go` turns it over through `mx_t` when that changes and no record or job holds it (2.4, 2.6).  Interface change: `TH_SPDRAW` with X = &80 is the loop start; every timing-neutral run needs the stall mark `sd_w:SPB:1`.  Images after it: `SP.bin` `f7c877dfb0e14cb5e6b94879d438d354`, `GAME.rom` `4dd65a681e644d52b0785b66d29d044b`, `LOWIMG` `7114ea68eae5d5b71b3b297e9bb20407`, `exile-min.ssd` `c478ce5a46ce20c76e4d5b625496e2fc`.
+
 **The particles' reserve dropped from the jobs' room (plan section 74, installed 2026-12-08 by `build/min/stage/fpl/install-r.sh`)**: `xe_run`
 (`sp/dx.6502`) no longer takes the particles' due work out of `jq_g` (2.4); the hot set refitted.  The wind's particles 0.90 steps a loop
 (gate 0.85); the playthrough 3.762 -> 3.725 fields a loop.  The earlier text: `build/min/stage/fpl/install-before-r/docs/engine-api.md`.
@@ -475,7 +477,7 @@ build script.
 **descriptor**: what the slot should show.  The game writes it when the object changes and hides it explicitly when the object
 goes; each field, within its time, the engine makes the screen match every descriptor.  Drawing is exclusive-or, so taking an
 image off and putting one on are the same operation and their order cannot change the picture; only a slot's latest descriptor is
-ever drawn (one rewritten before a tail took it was never shown).  The scroll side is published state with the same kind of rules:
+ever drawn (one rewritten before a tail took it was never shown; since plan section 91 a publish waits instead: every descriptor is shown, at most a loop late).  The scroll side is published state with the same kind of rules:
 the camera target, the water levels, the flash and the shudder (the map's tiles are immutable).  The design, the alternatives
 measured and their prices: `docs/retained-api.md`.
 
@@ -521,8 +523,8 @@ ample; the player's op is never taken so, since plan section 65.)
 by it, so each side sees the other's writes at instruction boundaries):
 1. The game stores k in `W_own` before it reads `D_b,k` or writes slot k's wanted record, and &FF only after `D_c,k`, `D_q`,
    `q_wr` (so a descriptor is never drawn half written: the tail stops at the owned slot).
-2. The game writes only the wanted entry, which is not on the screen (an older wanted record not yet drawn is overwritten in
-   place: it was never shown); the drawn entry and `D_b` are the engine's.
+2. The game writes only the wanted entry, which is not on the screen; the drawn entry and `D_b` are the engine's.  (Before plan
+   section 91 an older wanted record not yet drawn was overwritten in place, never shown; since it, the publish waits for it: `dw_bw`.)
 3. `D_c,k` is set before k is appended and cleared by the engine only after k is drawn, so a slot is in the ring at most once and
    the ring (32) cannot overflow with 16 slots; the player's slot (0) is never appended (dirty by `D_c,0` alone, taken first by
    every tail).
@@ -861,8 +863,9 @@ Note `min/low.6502:16` names `SP_INIT = &8000`.  The bank's `&8000` is `JMP sp_i
 - **The write guard `W_own`.**  The game stores k in `W_own` (`dw_show`, `dw_hide`, `dw_ensure`) before it reads `D_b,k` or writes
   the wanted record, and &FF (`dw_rel`) only after its mark.  The executor compares each dirty slot with `W_own` and stops there.  So
   a half-written descriptor, or a `D_b` about to be read, is never touched.
-- **The wanted record is never shown.**  A descriptor rewritten while its slot is dirty but not drawn replaces the wanted record in
-  place: the image it replaces was never drawn.  The drawn record is erased whole at the executor's next turn.
+- **Every wanted record is shown (plan section 91, d6).**  A publish to a slot whose last op is not drawn yet waits (`dw_bw`, `sd_wt`: the
+  tail draws the awaited op at once, whatever its time); `gfx_sync` drains the ops published two loops ago (`sp_dr`, X = &80 to
+  `TH_SPDRAW`), so none is shown more than a loop late.  (Before it, a rewritten wanted record replaced the undrawn one, never shown.)  The drawn record is erased whole at the executor's next turn.
 - **The dirty set's invariant.**  The game appends k only if `D_c,k` = 0.  The executor clears `D_c,k` after it has drawn k.  So
   each slot is in the ring at most once and the ring of 32 cannot overflow with 16 slots; the player's slot is never in it (plan
   section 60: dirty by `D_c,0` alone, taken first).  `W_w` is set after the append and cleared only when the ring is empty and
