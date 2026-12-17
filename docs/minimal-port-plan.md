@@ -10274,3 +10274,105 @@ Room each needs, as 88.4's analyses priced them (`g88/an/`):
 
 None reaches compared state on the whole recording or the 112 positions.  The user's instruction of 2026-12-17 ("fix fidelity defects")
 gives them to a separate install after this one.
+
+## 90. The sprite bank's hot set picked again from the whole playthrough (overnight study 1's queued item, 2026-12-17)
+
+Study 1 (`build/min/stage/o1-jobs`; the coordinator's log in `build/min/stage/OVERNIGHT-1216.md`) found the line-loop and sheet jobs worth
+keeping and queued one change: pick the hot set again, weighted by fields a loop on the p20 playthrough (out of sample -2.2% at its own
+worst 1%), with `tools/addqall.py` first (the `q_all` label elkrun's `PLOG` needs) and the free bytes below the timed code (227 since
+section 80) refitted.  The installed hot set was picked from the regression recording's plotted bytes (`sp/hotuse.json`, `sp/hotuse.py`),
+in which the man is almost always in his ordinary colours (palette &3E); on the p20 playthrough his alternate colours (palette &33) are
+42% of all the weighted bytes plotted.  Work in `build/min/stage/g89/` on section 89's install.
+
+### 90.1 The pick: whole playthrough, out of sample
+
+- **Training use** (`runs/p20-rt`, `runsetp.sh`, `PLOGW=1`): section 89's build (`tree-uq`: `tree-us` + the `q_all` label, the same
+  images) run in real time from each of the 44 positions at every 2,000th loop of p20 (`hot/pos/1000.pos` .. `87000.pos`) for 2,000 loops
+  (the last 519): 86,519 loops, the plotter logged.  `tools/hotwx.py` (study 1's `hotw.py`) weights each image's bytes by its loop's fields
+  (power 1) and **leaves out every loop inside the 108 windows** (15,717 loops): `hotwP1.json`, 5.2M images, 664 kinds.  Weighted share
+  by palette: &33 42.2%, &3E 26.7%, the rest under 3% each.  (Real time from a restore parts from pin3's game within the 2,000 loops at
+  times; the use is still the man's and the world's of that stretch.)
+- **Refit** (`mk.sh`: study 1's, `DATA_AT` fixed, `place.py`, then `fit.sh`: the largest `HOTBYTES` that builds once the timed code is
+  placed, then the best coverage within 40 bytes under it).  Two candidates:
+  - **hp**: the pick as it falls: `HOTBYTES` 2,975, 25 images of 18 pairs (3,056 bytes at both alignments): the man in both colours for
+    sprites 0, 1, 2, 4 (both ways), &03 &33 as it is, &00 &3E as it is; and &0B &00, &21 &34, &63 &4F, &76 &4F, &08 &2D, &08 &7E, &16 &2E,
+    &71 &35, &71 &63.  65.1% of the weighted use.
+  - **hf**: the user's instruction of 2026-12-17 ("force alternate colour man hot"; with no fifth bank, "fit the man's palette &33 images
+    in the sprite bank with priority even if that means dropping lower-value hot items (measure the net effect)"): all 16 of the man's &33
+    images (sprites 0-7, both ways: 2,683 bytes with tables) forced first (`tools/force33.py`: `FORCE` in `sp/mksp.py`), the rest by the
+    pick: `HOTBYTES` 3,043, 22 images; the man's &3E images of sprites 0, 1, 3, 5, 6, 7 go out to the sheet.  52.9% of the weighted use.
+
+### 90.2 Measured (real time, the 108 windows, like for like against section 89's own runs `runs/us-rt`; `tools/winan.py`; display
+figures by study 4's loggers, `o4-drawn/o4run.sh` + `tools/o4an.py`, runs `o4-drawn/runs/g89-{us,hp,hf}`)
+
+| | section 89 (installed) | **hp (installed)** | hf (&33 forced) |
+|---|---|---|---|
+| mean, random windows (fields a loop) | 3.451 | **3.408 (-1.23%)** | 3.458 (+0.20%) |
+| mean, worst windows | 5.495 | **5.431 (-1.16%)** | 5.474 (-0.39%) |
+| the installed build's worst 1% (161 loops) | 12.453 | 11.795 (-5.29%) | 11.814 (-5.14%) |
+| each build's own worst 1% | 12.453 | **12.168 (-2.29%)** | 12.261 (-1.55%) |
+| the installed build's worst 0.1% (16 loops) | 16.312 | 15.062 (-7.66%) | 14.875 (-8.81%) |
+| each build's own worst 0.1% | 16.312 | **15.500 (-4.98%)** | 15.688 (-3.83%) |
+| positions never shown: all / the man's | 9.36% / 25.89% | **5.91% / 15.33%** | 7.90% / 21.59% |
+| ops half drawn: all / the man's | 4.95% / 4.01% | **3.90% / 0.43%** | 4.60% / 2.73% |
+| the man's lateness, mean fields | 1.60 | **1.42** | 1.54 |
+
+**hp is installed: it wins at the worst 1% (-2.29%) and the worst 0.1%, and at the mean (-1.2%), and it gives the man what forcing was
+meant to give him** (his half-drawn ops 4.01% -> 0.43%, ten times fewer; his positions never shown 25.9% -> 15.3%).  The forced set hf is
+worse than hp on every figure, the man's tearing included (2.73%): to hold all sixteen &33 images it sends six of his ordinary &3E images
+to the sheet, and those (10-14K-cycle sheet draws as well) tear in their turn.  The p20 pick already holds the man's commonest images in
+both colours (sprites 0, 1, 2, 4 both ways); his &33 images left out (&03 across, &05-&07) are his rarest.  (Study 1's in-sample pick,
+`hotw1`, measured on the windows it was trained on: own worst 1% -2.2%; this one, out of sample, -2.29%.)  Logic unchanged (game bank +
+main memory 51,080 cycles a loop on the worst windows, as section 89 within the profile's noise).  Page crossings (`cross.py`, hp's own worst
+profile): 100.3 / 281.4 cycles a loop.
+
+### 90.3 The gate (`tree-hp`, frozen; logs in `g89/`)
+
+- `tools/bfinal_nt.py tree-hp --no-bisect`: the whole recording timing-neutral identical to section 78's reference at all 115,570 loops;
+  the 112 underground positions identical, all 34,382 loops: **BFINAL PASS** (`bfinal-hp.out`).
+- `min/grind/gate.sh 115570`, `ROOT=tree-hp`, `TRACESYM` clip/tree-c12's (`ggate-hp-whole.out`): oracle unchanged, its trace right; step 4
+  (`VWM=1`) **identical throughout, 115,570 loops**, 1,996 pictures 0 wrong; step 4b 2,020 pictures 0 wrong; pfid PASS: **GATE PASS**.
+- `min/h/eqstick.sh`: **EQSTICK PASS** real time (6 columns, 10 lines) and timing-neutral (6, 16), pictures 0 wrong.
+- **Edge test** seeds 301-360 (`etsweep-hp.txt`): 0 border-lit, 0 display-mismatched, G and g 0 in all 60.
+- `p2b.sh hp` (`p2-hp/`): `fxt` A, B, C **0 wrong** (3,666 / 844 / 1,422 displayed pictures); uiflow PASS on both machines; firstloop
+  EQUAL; the title's wait 400; worldtb exit 0; `gate.sh` 3,000 GATE PASS (3.28 fields a loop: see 90.5).  Save and restore proofs at 3,000, 20,000, 60,000, 100,000: running at the commit; the result is added below (90.7).
+- `gate.sh hp us` (`gate-hp/`; the sprite bank's own tools): `lwtest` 0 wrong, `tcheck` (1,067 instructions &B58D-&BF10, the timed code
+  placed by `place.py` where section 89's was) 0 wrong, `ebtest` 20,000 plots, `kftest` 0 differences, `pslot_t` 1,040 slots 0 off,
+  `pstep_t`, `pmake_t`, `kbtest` 0 wrong, `pcal`; `pf/sim.py` x4; `sqcheck` 0 wrong, `memcheck`; `pftb` 8 runs 0 ring errors, 0 wrong;
+  edge seeds 305-307 G/g 0; oracle as `oracle.md5`; strict run alone **STRICT GATE PASS** (`strict-hp.out`).
+- **The bed** (`bedbj.sh hp`: BEDC = 1, the hot set refitted for the bed's bank by `fitj.sh`, 2,915; `bedx.sh g89-hp g89bedp "" 50000`,
+  12 runs, J = 3) against `g88bed`: late frames (N1) 0, background errors 0, lit borders 0 in every run; wrong frames within 4.8% either way
+  (main 35,238 -> 35,535, vert 10,070 -> 9,864, load16 2,345 -> 2,232, load8 1,596 -> 1,671); throughput 1-5% lower (main 0.723 -> 0.711,
+  follow 0.780 -> 0.744): the bed draws every sprite and palette of its pool alike, which the old pick (the regression recording's) served
+  better.  The bed is not the game; the windows are the measure.
+- Page crossings (`cross.py`): 100.3 / 281.4 cycles a loop (section 89: 100.7 / 281.5).
+
+### 90.4 Installed
+
+Installed 2026-12-17 by `build/min/stage/g89/install2.sh` (`INSTALL.lock`; section 89's images checked against `g89/installed.md5`;
+sources against `g89/src-base`; before-copies in `g89/install2-before/`; rebuilt afresh to the same images byte for byte, `sp/SP.bin` the
+rebuilt bank; the port's oracle rebuilt to `oracle.md5`).  Sources: `sp/mksp.py` (`HOTBYTES` 2,975), `sp/hotuse.json` (`hotwP1.json`:
+the p20 playthrough's weighted use), `sp/plot.6502` (the `q_all` label, no bytes), `sp/SP.bin`.  Images: `SP.bin`
+`c4e195465b09c043b4cfb2996398b6dd`, `LOWIMG` `91aabf51eaf3fb6c1ae1b5ccbade6d5b`, `exile-min.ssd` `44cf292df9a3b9143e9684fa517268ed`,
+`SPLOW.bin` `2b617adfd5a9b6270154ffb4fa65dd91`, `SPLOW2.bin` `0b1021bf0d19914ff71d99dfce728fd1`; `GAME.rom`, `LOADER.bin`, `AUXUI.bin`,
+the playfield bank, AUX, `SUPER.bin` as section 89's.  (A lesson for tree builds: `min/build.sh` takes `sp/SP.bin` unless `SPBIN` is given,
+and some gate tools run it so; a tree whose sprite bank changed must have its `sp/SP.bin` replaced by the rebuilt bank, or a later build in
+the tree pairs the new game with the old bank and the game hangs at boot, as hf's first gate run did.)  Committed locally; the push is left to
+the coordinator (the user's instruction of 2026-12-17).
+
+### 90.5 What the pick costs elsewhere
+
+On the regression recording (the old game, the man almost always in palette &3E) the new set holds fewer of the man's ordinary images
+(&03, &05-&07 in &3E are out): its `VWM=1` whole-recording run averages 2.85 fields a loop against section 89's 2.82 (+1.1%), and the
+first 3,000 loops 3.28 against 3.21.  The 108 windows of the p20 playthrough are this project's measure (the user's own play, heavy loops
+first), and there the set gains at every figure; the regression recording is kept as the logic's reference, not as the frame rate's.
+
+### 90.6 For the user
+
+- **Forcing the man's &33 images** (the instruction of 2026-12-17) was built and measured (hf, 90.2) and **not installed**: with no fifth
+  bank, holding all sixteen sends his ordinary images to the sheet, and he tears more (2.73% of his ops against hp's 0.43%), at +0.2% mean
+  and -1.55% at the worst 1% (hp: -1.23% / -2.29%).  hp holds his commonest images in both colours.  `tools/force33.py` makes the forced
+  set again if wanted (`FORCE` in `sp/mksp.py`).
+- With hp, the man's half-drawn ops are already 0.43% (one in 230): study 4's d6 ("fix 4": every position shown, at most a loop late) tore
+  him on 15.5% because his &33 images fit no tail; on hp most of them are hot, so d6's rule 4 should fire far less.  d6 should be measured
+  again on this build before it is decided.

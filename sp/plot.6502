@@ -426,6 +426,7 @@ this_sprite_vertflip_old = pz + 15
     STA R_n,X
     LDA q_h
     STA R_h,X
+.q_all                          \ (o1-jobs: a label for elkrun's PLOG; no bytes)
     LDA q_hot
     BEQ q_cold
     \ ---- hot: the image this way round at this alignment; a stored column is a byte column
