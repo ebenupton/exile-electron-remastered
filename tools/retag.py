@@ -23,7 +23,6 @@ pend = None
 for i, l in enumerate(raw):
     if i in start and start[i] != cur: pend = start[i]; cur = start[i]
     if istag(l): continue
-    if cur == 'none': break         # (the original's loader and intro, which were not assembled: the source ends here)
     if pend and l.strip():          # the tag goes straight before the block's first line that is not blank
         res.append('; Area: ' + pend); pend = None
     res.append(l)

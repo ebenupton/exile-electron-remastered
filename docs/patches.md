@@ -84,3 +84,7 @@
 ## Placement
 
 - **990 areas** — The Area tags. Each block's place: `; Area: hot` (the game bank), `cold` (main memory, 1 MHz), `low` (the original's tables and state, in the game bank in the original's order), `common` (page-aligned tables at the bank's start). A tag holds until the next one. tools/streams.py emits the source once for each area.
+
+## port4 patches
+
+- **P01 map-in-spr** — The map's bytes read from the spr bank. calculate_background's one read of map_data goes through rd_map (cold), which pages the spr bank and reads the copy the playfield's map lookup already holds; the 1,024 bytes leave main memory (map_data_bytes stays in the source, unassembled, for the build's check). map_data keeps its old address as a constant so that the pointer's page in zero page, which the trace compares, is unchanged. *Worth: frees 1,024 bytes of main memory (985 free after rd_map); +0.10% mean random (3.426 -> 3.429), 0.48 reads a loop.*
