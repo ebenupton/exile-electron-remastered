@@ -1,0 +1,25 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4152,9 +4152,6 @@
+     STA this_object_angle
+     ASL A
+     STA this_object_flags_lefted
+-    LDA object_stack_x,X
+-    STA this_object_x
+-    STA this_object_x_old
+     LDA object_stack_x_low,X
+     STA this_object_x_low
+     STA this_object_x_low_old
+\ No newline at end of file
+@@ -4203,7 +4200,9 @@
+     STA current_object_rotator_low ; random number from &00-&0f, unique for each object
+     TXA                         ; (X = current_object here, as the object_times_17 lookup above relies on)
+     TAY
+-    LDA this_object_x
++    LDA object_stack_x,X        ; (P05: loaded last, X still the slot: the range test below needs no reload)
++    STA this_object_x
++    STA this_object_x_old
+     CMP #$74                    ; inline fast path of get_water_level_for_x for its commonest range (A in &74..&9F, X=2)
+     BCC pwl_lo                  ; (A is still this_object_x: CMP leaves it)
+     CMP #$A0
+\ No newline at end of file
