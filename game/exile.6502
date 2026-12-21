@@ -7428,7 +7428,8 @@ equb $FF                        ; 11111111 15 15
     STA support_delta_x_OR_wall_y_start_lookup_pointer
     LDA #HI(wall_base_y_lookup)
     STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4
-    BNE p_wl_got                                    ; (always: the table's page is not 0)
+    STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4    ; (P06: p_wl_got's store; intro_one is 0 here: its ASL and BCS do nothing)
+    BNE L2F19                                       ; (always: the table's page is not 0)
 .p_wl_dex2                      ; (section 20's rare ways of the two tests below, here within their branches' reach; C = 1, C = 0 on entry)
     DEX
     BCS L2F19                   ; (always)

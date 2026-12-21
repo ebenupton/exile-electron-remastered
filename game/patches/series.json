@@ -724,5 +724,14 @@
   "desc": "The copy of object_stack_x into this_object_x and _old moves to just before the water-range test, which then needs no reload (X is still the slot; nothing between reads the byte).",
   "worth": "-0.06% (3.419 -> 3.416); posab 0 of 112; -2 bank bytes",
   "hunks": 0
+ },
+ {
+  "id": "P06",
+  "name": "memo-hit-skips-intro-test",
+  "group": "P",
+  "title": "The wall memo's hit goes straight to L2F19",
+  "desc": "do_object_wall_collisions' in-line memo hit stores p_wl_got's pointer byte itself and skips its ASL intro_one : BCS, which can do nothing there (intro_one was stored 0 nine instructions before).",
+  "worth": "-0.11% (3.416 -> 3.413); posab 0 of 112; +2 bank bytes",
+  "hunks": 1
  }
 ]
