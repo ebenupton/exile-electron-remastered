@@ -39,3 +39,13 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
   Helper's caveats on the classification (mixed hunks etc.) are in game/series0/classify.json "mixed" and patches-draft.md.
 - gate/whole.sh [N] = min/grind/gate.sh on the tree (oracle bins, oracle trace, kbtest, VWM=1 vs clip/tn-c12 reference, pictures, pfid).
   3000 loops: GATE PASS, 2 min.  All tool ROOT paths in min/ sp/ pf/ harness/ world/ tools/ re-pointed to port4 (bench/h still reads port).
+- TN whole recording on tree-basev: IDENTICAL to clip/tn-c12 and to the oracle variant (eq/otrace-eq.bin); free_cycles 3,199,657,853
+  (= the delta report's).  game_time vs pm/tn-f5 differs since d6 (expected; not a gate).  20 min.
+- gate/quick.sh NAME (eqstick rt/tn, fxt A/B/C, uiflow x4 SECOND=1; 3.6 min): all PASS on base.  gate/posab.sh NAME [BASE] (112 positions TN
+  vs tree-BASEv; needs bench/vbuild.sh NAME first).  STILL TO PORT: tools gate (sp/pf unit tests, pslot/pstep/pmake/pcal/jcal), edge sweep
+  301-360, save/restore proofs (o5-aux/proof.sh), firstloop/titletime/worldtb.  Source scripts: port/build/min/stage/o5-aux/{gate,etsweep2,p2b,proof}.sh.
+- DO NOT rebuild build/min/e while a gate/quick.sh or gate/whole.sh is running (they read/build the live tree); bench/* use snapshots (safe).
+- Profile: bench/prof.sh NAME; bench/profan.py NAME [TOP]; per-label dump build/stage/bench/prof-base/labels.txt.
+  Findings: variable time ~12.4K cycles a field; game logic 30.7K/48.4K a loop (rand/worst); idle particle-unit pads 13.5K/22.8K a loop
+  (3.7K a field burnt); tail queueing qu_* ~2K a loop; jobs kj_* ~5K (in units, free); particles' thunk th_po ~730 (slot time).
+- Analysis helpers launched 22:40 (read-only; write only build/stage/an-logic, an-tail): logic hot spots; executor/tail/sound/d6.

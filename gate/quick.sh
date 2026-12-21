@@ -1,0 +1,17 @@
+#!/bin/bash
+# gate/quick.sh NAME: on the build as it stands (build/min/e): eqstick rt and tn, the forced water/flash/earthquake runs (fxt A, B, C),
+# uiflow (SECOND=1) on the four machine models -> build/stage/gate/NAME/; one summary line each
+R=/Users/ebenupton/exile/port4; PS=/Users/ebenupton/exile/port/build/min/stage; G=$R/build/stage/gate/$1; mkdir -p $G; cd $R
+B=$R/build/min/e; export SPSYM=$R/build/sp/symbols.txt PFSYM=$R/build/pf/symbols.txt
+( TNELKX=$PS/s43/tn/elkx sh min/h/eqstick.sh $B rt > $G/eqstick-rt.out 2>&1; TNELKX=$PS/s43/tn/elkx sh min/h/eqstick.sh $B tn > $G/eqstick-tn.out 2>&1 ) &
+fx() { O=$G/fxt$1; rm -rf $O; mkdir -p $O/shots; shift; env ELKX=$R/build/min/elkx BUILD=$B PICTMP=$O FXSHOTS=$O/shots "$@" node min/h/elkrun.mjs 6000 > $O/fx.log 2> $O/fx.err; }
+fx A WATERAT="200 300 64" FXFLASH="210 7" &
+fx B FXQUAKE="300 250" FXFLASH="2000 37" &
+fx C WATERAT="200 300 64" FXQUAKE="300 250" FXFLASH="1000 23" &
+U=$PS/o5-aux/tools/uiflow.py
+( SECOND=1 python3 $U $B $G/uf-def > $G/uf-def.log 2>&1; SECOND=1 ELKFS=4 ELKRAM=0123 python3 $U $B $G/uf-45 > $G/uf-45.log 2>&1 ) &
+( SECOND=1 ELKFS=3 ELKRAM=4567 python3 $U $B $G/uf-p3 > $G/uf-p3.log 2>&1; SECOND=1 UIEXE=$PS/rhw/elkx-sd ELKSD128=1 python3 $U $B $G/uf-sd > $G/uf-sd.log 2>&1 ) &
+wait
+for m in rt tn; do echo "eqstick $m: $(tail -1 $G/eqstick-$m.out | cut -c1-200)"; done
+for x in A B C; do echo "fxt $x: $(grep -o '^elkrun: [0-9]* loops' $G/fxt$x/fx.log) $(grep -oE 'picture: [0-9]+ checked against the map[^,]*, [0-9]+ with something wrong' $G/fxt$x/fx.log) $(grep -oE 'water[^:]*: [0-9]+ pictures[^;]*, [0-9]+ wrong' $G/fxt$x/fx.log | tail -1 | cut -c1-120)"; done
+for m in def 45 p3 sd; do echo "uiflow $m: $(grep -c '^ok' $G/uf-$m.log) ok, $(grep -c '^FAIL' $G/uf-$m.log) FAIL; $(tail -1 $G/uf-$m.log | cut -c1-120)"; done
