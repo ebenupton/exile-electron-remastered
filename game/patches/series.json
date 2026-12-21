@@ -733,5 +733,14 @@
   "desc": "do_object_wall_collisions' in-line memo hit stores p_wl_got's pointer byte itself and skips its ASL intro_one : BCS, which can do nothing there (intro_one was stored 0 nine instructions before).",
   "worth": "-0.11% (3.416 -> 3.413); posab 0 of 112; +2 bank bytes",
   "hunks": 1
+ },
+ {
+  "id": "P07",
+  "name": "wall-probe-reorder",
+  "group": "P",
+  "title": "The wall probe reads this_object_x twice, not three times",
+  "desc": "The memo probe's hash takes this_object_x directly and stores square_x on the way to the compare.",
+  "worth": "-0.06% (3.413 -> 3.410); posab 0 of 112; -2 bank bytes",
+  "hunks": 2
  }
 ]

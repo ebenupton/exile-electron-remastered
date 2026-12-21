@@ -7389,8 +7389,6 @@ equb $FF                        ; 11111111 15 15
     ; JSR/RTS, no X to keep, plain zero-page stores; the same stores in the same order as the routine's hit, and A =
     ; HI(wall_base_y_lookup) at the end as it leaves it.  Anything else (another square in the place, a background
     ; object's square) goes to the routine, which makes the place and the compares again)
-    LDA this_object_x
-    STA square_x
     LDX #$00
     STX intro_one
     LDA this_object_y
@@ -7399,10 +7397,11 @@ equb $FF                        ; 11111111 15 15
     ASL A
     ASL A
     ASL A
-    EOR square_x
+    EOR this_object_x           ; (P07: this_object_x read twice, not three times)
     AND #$7F
     TAY
-    LDA square_x
+    LDA this_object_x
+    STA square_x
     CMP mm_x,Y
     BNE p_wl_m
     LDA square_y
