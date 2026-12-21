@@ -1,0 +1,68 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4152,9 +4152,6 @@
+     STA this_object_angle
+     ASL A
+     STA this_object_flags_lefted
+-    LDA object_stack_x,X
+-    STA this_object_x
+-    STA this_object_x_old
+     LDA object_stack_x_low,X
+     STA this_object_x_low
+     STA this_object_x_low_old
+\ No newline at end of file
+@@ -4203,7 +4200,9 @@
+     STA current_object_rotator_low ; random number from &00-&0f, unique for each object
+     TXA                         ; (X = current_object here, as the object_times_17 lookup above relies on)
+     TAY
+-    LDA this_object_x
++    LDA object_stack_x,X        ; (P05: loaded last, X still the slot: the range test below needs no reload)
++    STA this_object_x
++    STA this_object_x_old
+     CMP #$74                    ; inline fast path of get_water_level_for_x for its commonest range (A in &74..&9F, X=2)
+     BCC pwl_lo                  ; (A is still this_object_x: CMP leaves it)
+     CMP #$A0
+\ No newline at end of file
+@@ -7666,9 +7665,6 @@
+ .cwl_bottom_wall
+     DEC wall_collision_count_bottom                   ; note in wall_collision_count_bottom
+     JMP L2FE4
+-.p_csr_ff
+-    LDA #$FF
+-    BCS csr_99                  ; (always: C = 1)
+ .L2FFF
+     LDA support_overlap_y_OR_wall_y_start_base_4                           ; otherwise use same square results
+     STA support_delta_y_OR_wall_y_start_base
+\ No newline at end of file
+@@ -7710,9 +7706,21 @@
+     JMP p_lg_cwo_next
+ .p_lg_cwo_no
+     JMP collision_width_loop
++.cwld_open                      ; (P04) both counts 0 (A = 0): what the block below leaves for 0 and 0
++    STA velocity_x
++    STA wall_collision_top_minus_bottom
++    STA wall_collision_bottom_minus_top
++    LSR wall_collision_top_or_bottom    ; (the ROR with C = 0)
++    JMP cwld_join
++.p_csr_ff
++    LDA #$FF
++    BCS csr_99                  ; (always: C = 1)
+ .collision_width_loop_done
+     STX other_object_minus_10_OR_this_object_width_divided_32 ; the loop's exit value: X = &FF at both of its exits
+     LDA wall_collision_count_bottom
++    ORA wall_collision_count_top
++    BEQ cwld_open
++    LDA wall_collision_count_bottom
+     ASL A
+     ASL A
+     ASL A
+\ No newline at end of file
+@@ -7735,6 +7743,7 @@
+     CMP #$01
+     ROR wall_collision_top_or_bottom
+     LDA #$00                                        ; (inline copy of consider_side_collisions for the right-hand call)
++.cwld_join
+     STA zp_various_a2
+     STA zp_various_a3
+     LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y
+\ No newline at end of file

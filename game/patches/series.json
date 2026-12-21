@@ -706,5 +706,14 @@
   "desc": "cwl_xsave and cwl_exit are gone: nothing after the loop reads the X it restored, and X is &FF at both of the loop's exits, which is the value zero page &AB is given there (STX instead of LDA #&FF : STA).",
   "worth": "13 cycles an object (77 / 115 a loop by the profile); -12 bank bytes",
   "hunks": 5
+ },
+ {
+  "id": "P04",
+  "name": "open-walls-constant",
+  "group": "P",
+  "title": "The wall counts' sums skipped when both are zero",
+  "desc": "collision_width_loop_done tests the two wall counts first: with both 0 (about 4 of 6 objects a loop) the block's results are constants (0, 0, 0, and the ROR is an LSR), stored by cwld_open; p_csr_ff moves next to it to stay in its branch's reach.",
+  "worth": "-0.34% mean random (3.430 -> 3.419), -0.38% worst windows; posab 0 of 112; +17 bank bytes",
+  "hunks": 5
  }
 ]
