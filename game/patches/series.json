@@ -715,5 +715,14 @@
   "desc": "collision_width_loop_done tests the two wall counts first: with both 0 (about 4 of 6 objects a loop) the block's results are constants (0, 0, 0, and the ROR is an LSR), stored by cwld_open; p_csr_ff moves next to it to stay in its branch's reach.",
   "worth": "-0.34% mean random (3.430 -> 3.419), -0.38% worst windows; posab 0 of 112; +17 bank bytes",
   "hunks": 5
+ },
+ {
+  "id": "P05",
+  "name": "x-loaded-last",
+  "group": "P",
+  "title": "process_object loads this_object_x last",
+  "desc": "The copy of object_stack_x into this_object_x and _old moves to just before the water-range test, which then needs no reload (X is still the slot; nothing between reads the byte).",
+  "worth": "-0.06% (3.419 -> 3.416); posab 0 of 112; -2 bank bytes",
+  "hunks": 0
  }
 ]
