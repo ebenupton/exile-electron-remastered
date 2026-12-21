@@ -1,0 +1,12 @@
+#!/bin/bash
+# gate/edge.sh NAME [A B [J]]: the edge test (min/edgetest) on the build as it stands, seeds A..B (default 301 360; particles 0.5, 6000
+# fields), J at a time -> build/stage/gate/NAME/edge.txt: a line a seed (border-lit fields, display-mismatched fields, G, g); all 0 is the gate
+R=/Users/ebenupton/exile/port4; G=$R/build/stage/gate/$1; A=${2:-301}; B=${3:-360}; J=${4:-6}; mkdir -p $G/et; cd $R; O=$G/edge.txt; : > $O
+python3 min/edgetest/mkdrv.py > $G/et/mkdrv.log 2>&1 || { echo "mkdrv failed"; tail -3 $G/et/mkdrv.log; exit 1; }
+one() { sd=$1; python3 min/edgetest/etrun.py --seed $sd --particles 0.5 --fields 6000 --tag g-$sd > $G/et/et-$sd.log 2>&1
+  l=$(grep "g-.*: @ok" $G/et/et-$sd.log | tail -1)
+  echo "$sd $(echo "$l" | grep -o "border lit fields [0-9]*" | grep -o "[0-9]*$") $(echo "$l" | grep -o "display mismatched fields [0-9]*" | grep -o "[0-9]*$") $(echo "$l" | grep -o "'G': [0-9]*, 'g': [0-9]*")" >> $O
+  rm -rf $R/build/min/edgetest/runs/g-$sd; }
+for sd in $(seq $A $B); do while [ $(jobs -rp | wc -l) -ge $J ]; do sleep 0.5; done; one $sd & done; wait
+n=$(wc -l < $O); bad=$(grep -cv "^[0-9]* 0 0 'G': 0, 'g': 0$" $O)
+echo "edge $A-$B: $n seeds, $bad not clean"
