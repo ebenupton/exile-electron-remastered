@@ -16,245 +16,6 @@
 \ window and the ring.  Images are kept as plain rectangles (sp/mksp.py: hot: the screen's bytes; cold: indices into a
 \ colour table); a record's fields are listed in sp/dx.6502.
 INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: sp/build.sh takes them from min/exile.6502)
-\ The plotter's own sixteen bytes of what was the game's zero page (&57-&66): written before they are read in every plot
-\ and read by nothing else (min/h/elkrun.mjs's exceptions), so they are the bank's: 4 cycles an access, not 6
-\ (docs/minimal-port-plan.md section 26).  The same order: each is indexed as a pair or a four, by X
-\ (s48: pz is in sp/sp.6502's first page)
-this_object_screen_x_low = pz
-this_object_screen_x_low_old = pz + 1
-this_object_screen_y_low = pz + 2
-this_object_screen_y_low_old = pz + 3
-this_object_screen_x = pz + 4
-this_object_screen_x_old = pz + 5
-this_object_screen_y = pz + 6
-this_object_screen_y_old = pz + 7
-this_sprite_a = pz + 8
-this_sprite_a_old = pz + 9
-this_sprite_b = pz + 10
-this_sprite_b_old = pz + 11
-this_sprite_flipping_flags = pz + 12
-this_sprite_flipping_flags_old = pz + 13
-this_sprite_partflip = pz + 14
-this_sprite_vertflip_old = pz + 15
-
-\ ---- if the object is teleporting, its rectangle is shrunk (the original's, as it is; section 38: the loop is a
-\ subroutine, tpr_loop, for the dry plot of sp/po.6502 too: X = 3 or 2 in, X = &FF or &FE out)
-.tpr_loop
-.L0D04
-    TXA
-    AND #&01
-    TAY
-    LDA this_object_timer,Y
-    CPX #&02
-    BCS L0D15
-    STA zp_various_9c
-    LSR A
-    LSR A
-    ADC zp_various_9c
-.L0D15
-    AND #&07
-    EOR #&07
-    STA tpr_br+1
-    LDA this_sprite_height-2,X
-    CLC
-.tpr_br
-    BCC L0D1B
-    LSR A
-    LSR A
-    LSR A
-    LSR A
-    LSR A
-    LSR A
-    LSR A
-.L0D1B
-    LDY #&FF
-    STA zp_various_9c
-    LDA this_sprite_height-2,X
-    SEC
-    SBC zp_various_9c
-    LSR A
-    AND used_in_redraw_0ba1,X
-    PHA
-    CLC
-    ADC this_sprite_b-2,X
-    ADC #&00
-    STA this_sprite_b-2,X
-    PLA
-    ADC this_object_y_low-2,X
-    STA this_object_y_low-2,X
-    BCC L0D3B
-    INC this_object_y-2,X
-.L0D3B
-    LDA zp_various_9c
-    AND used_in_redraw_0ba1,X
-    STA this_sprite_height-2,X
-    DEX
-    DEX
-    BPL L0D04
-    RTS
-
-\ ---- plot_sprite: the object's old image (X = 3 down, 1 across) and its new one (2, 0): its size, where it is on
-\ the screen, and what the view's edges leave of it
-\ ps_size: X = 3 or 2 (down): the image's size and way round (out of the loop's line, so that its branches reach)
-.ps_size
-    LDY this_object_sprite-2,X
-    LDA sprite_height_lookup,Y
-    LSR A
-    LDA sprite_width_lookup,Y
-    ROR A
-    AND #&80
-    ROR A
-    EOR this_object_flipping_flags-2,X
-    STA this_sprite_flipping_flags-2,X
-    LDA sprite_width_lookup,Y
-    AND #%11110000
-    STA this_sprite_width-2,X
-    LDA sprite_height_lookup,Y
-    AND #%11111000
-    STA this_sprite_height-2,X
-    LDA #0                      \ (the original: the sprite's place in the sheet.  Here: the image's own corner)
-    STA this_sprite_a-2,X
-    STA this_sprite_b-2,X
-    LDA this_object_flags-2,X   \ (plot_sprite_resize_if_teleporting's test)
-    AND #&10
-    BEQ plot_sprite_continued
-.plot_sprite_resize_if_teleporting     \ (s48: here, after its test)
-    JSR tpr_loop
-    INX
-    INX
-    INX
-    INX
-    CPX #2                      \ (clip: the new image's shrunk rectangle, whole, for the drawing: dp_new)
-    BNE plot_sprite_continued
-    LDA this_sprite_width
-    STA d_tw
-    LDA this_sprite_height
-    STA d_th
-    LDA this_sprite_a
-    STA d_ta
-    LDA this_sprite_b
-    STA d_tb
-    LDX #2
-.L0D4A
-    BNE plot_sprite_continued   \ (always: X = 2)
-.plot_sprite
-    LDX #&03
-    ASL skip_sprite_calculation_flags
-.plot_sprite_calculation_loop
-    BCS plot_sprite_skip_calculations
-    CPX #&02
-    BCS ps_size
-.plot_sprite_continued           \ (clip: only what the logic reads: on or off the view along this axis, and what the view's edges leave
-    LDA this_object_y_low-2,X   \ of the size; no place on the screen is made: the drawing is the whole image's, dp_new)
-    AND used_in_redraw_0ba1,X
-    SEC
-    SBC P_VL,X                  \ (the view: its first column or line)
-    TAY
-    LDA this_object_y-2,X
-    SBC P_VH,X
-    STA screen_address+1
-    TYA
-    CLC
-    ADC this_sprite_height-2,X
-    STA screen_address
-    LDA screen_address+1
-    ADC #&00
-    BMI L0E06
-    BCS L0DF0
-    TAY
-    LDA screen_address
-    SEC
-    SBC P_AL,X                  \ (its size)
-    STA screen_address
-    TYA
-    SBC P_AH,X
-    BEQ L0DD3
-    BPL plot_sprite_skip_calculations
-.L0DBC
-    CLC                         \ (on the screen)
-.plot_sprite_skip_calculations
-    ROL skip_sprite_calculation_flags
-    DEX
-    BPL plot_sprite_calculation_loop
-.plot_sprite_after_calculations      \ (s48: one of 5 and &0A without the other: the op; both: nothing; neither: the test.  It
-    LDA skip_sprite_calculation_flags   \ follows the loop; the loop's rare cuts after it)
-    AND #&0A
-    BEQ psf_no0
-    LDA skip_sprite_calculation_flags
-    AND #&05
-    BNE psf_rts
-.p_cw_rd0
-    JMP object_needs_redrawing
-.psf_rts
-    JMP dw_show                 \ (clip: Exile has nothing to do; the slot's image, if it has one, is taken off: dw_show)
-.L0DD3
-    LDA screen_address
-    SBC this_sprite_height-2,X
-    BCS plot_sprite_skip_calculations
-    EOR used_in_redraw_0ba1,X
-    STA this_sprite_height-2,X
-    CLC
-    BCC plot_sprite_skip_calculations
-.L0DF0
-    LDA screen_address
-    STA this_sprite_height-2,X
-    CLC
-    BCC plot_sprite_skip_calculations
-.L0E06
-    SEC
-    BCS plot_sprite_skip_calculations
-.psf_no0
-    LDA skip_sprite_calculation_flags
-    AND #&05
-    BNE p_cw_rd0
-.consider_whether_object_has_changed
-    LDA this_object_y_low
-    EOR this_object_y_low_old
-    AND #&F8
-    BNE p_cw_redo
-    LDA this_object_x_low
-    EOR this_object_x_low_old
-    AND #&F0
-    BNE p_cw_redo
-    LDA this_object_y
-    EOR this_object_y_old
-    BNE p_cw_redo
-    LDA this_object_x
-    EOR this_object_x_old
-    BNE p_cw_redo
-    LDA this_object_sprite
-    EOR this_object_sprite_old
-    BNE p_cw_redo
-    LDA this_object_palette
-    EOR this_object_palette_old
-    BNE p_cw_redo
-    LDA this_object_flipping_flags
-    EOR this_object_flipping_flags_old
-    BNE p_cw_redo
-    LDA this_object_flags
-    ORA this_object_flags_old
-    AND #&10
-    BNE p_cw_redo               \ (either is teleporting)
-    LDA this_sprite_width_old   \ (clip: Exile's strips, across or down, are the logic's alone: the object is unchanged, so its
-    CMP this_sprite_width       \ whole image is the slot's already.  What the game sees of a strip: the skip flags &0A, the
-    BCC p_cw_st                 \ strip's width across, plotter_x &FF)
-.redraw_object_resized_sprite
-    LDA this_sprite_height_old
-    CMP this_sprite_height
-    BCC p_cw_sd
-    JMP dw_ensure
-.p_cw_st
-    LDA this_sprite_width
-    SEC
-    SBC this_sprite_width_old
-    SBC #&10
-    STA this_sprite_width
-.p_cw_sd
-    LDA #&0A
-    STA skip_sprite_calculation_flags
-    LDA #&FF
-    STA plotter_x
-    JMP dw_ensure
 .dw_hide                          \ (no new image: the pending record empty; queued if the slot is (its pending image never shown),
     LDA #0                      \ or if an image is drawn (it is taken off); else nothing to do.  s48: here, within reach)
     STA R_n,X
@@ -271,10 +32,6 @@ this_sprite_vertflip_old = pz + 15
     RTS
 .dw_hm
     JMP dw_mark
-.p_cw_redo                              \ (s48: object_needs_redrawing here, from sp/dx.6502, around dp_new: no JSR, no JMPs)
-.object_needs_redrawing
-    LDA #&FF                    \ (the original's loop leaves plotter_x &FF)
-    STA plotter_x
 .dw_show                        \ (clip: the drawing's: the slot shows the new image whole if it is on (in the game's view), else nothing)
     LDX current_object
     LDA D_c,X                   \ (o4) the slot's last op not drawn yet: wait for it (dw_bw), so that every published position is shown
@@ -302,7 +59,7 @@ this_sprite_vertflip_old = pz + 15
     LDA #0                      \ (s47: its cost not yet worked out: sp/dx.6502 xr_ci)
     STA R_cs,X
     \ ---- the image: its sprite, palette and way round across: the last one's again, or found
-    LDA this_sprite_flipping_flags
+    LDA SH_FLIP
     ASL A
     LDA #0
     ROL A
@@ -336,13 +93,13 @@ this_sprite_vertflip_old = pz + 15
     STA d_b
     BEQ q_wh                    \ (always)
 .q_tp
-    LDA d_tw
+    LDA SH_TW
     STA d_w
-    LDA d_th
+    LDA SH_TH
     STA d_h
-    LDA d_ta
+    LDA SH_TA
     STA d_a
-    LDA d_tb
+    LDA SH_TB
     STA d_b
 .q_wh
     \ ---- across: the image's first byte column in the world (its low byte): (x, x low) / 32, the pixel's eighth
@@ -379,7 +136,7 @@ this_sprite_vertflip_old = pz + 15
     CLC
     ADC #1
     STA R_hc,X
-    LDA this_sprite_flipping_flags
+    LDA SH_FLIP
     AND #&40
     STA q_ud
     LDA d_b                     \ the image's row for the rectangle's first line: its first row; up-down, its last

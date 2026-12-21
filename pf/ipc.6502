@@ -52,6 +52,14 @@ TH_MAP      = &BF20
 TH_AX       = &BEE0             \ (o5) the AUX thunks (sp/axth.6502): the same bytes in the sprite bank and AUX, &BEE0-&BF12
 TH_SPAN     = TH_AX             \ the executor's: a sheet span (AUX's ax_span: sp/ax.6502)
 TH_CT       = TH_AX + 22        \ the foreground's: a colour table made (AUX's ax_ct)
+TH_ACT      = TH_AX + 46        \ (port4) the spr bank's plot logic's way into the hot bank: page it, JMP SP_DRAW_E (sp_act); its RTS returns to TH_SPDRAW's JMP TH_RET
+SPR_PO      = &AAB0             \ (port4) the spr bank's entry for plot_object's plot (sp/pl.6502 spr_po), by TH_SPDRAW
+SH_FLIP     = &5B               \ (port4) zero page the plot logic leaves for the hot bank's dw_show: the new image's way round,
+SH_TW        = &5C               \ and a teleporting object's shrunk rectangle (width, height, first pixel, first row)
+SH_TH        = &5D
+SH_TA        = &5E
+SH_TB        = &5F
+ev_g        = &60               \ (port4) E_GEN when the plot logic last worked out its views (zero page: po_init, in main memory, makes them stale)
 AX_IQ       = &B900             \ (o5) AUX's part of low2's lw_iq: the sheet loop's read-modify-write interrupted? (sp/ax.6502 ax_iq)
 AX_BANK     = &2F00             \ (o5) AUX's bank number in main memory (free since plan section 59): ld_go writes it (min/loader.6502)
 \ (pa, plan: particles in AUX) the particles' thunks (sp/path.6502): assembled in the sprite bank at TH_PA, the same bytes copied to AUX
@@ -165,10 +173,10 @@ P_EP    = &2F4A                 \ (unused since section 20: the game's plot_obje
 \ still low's, for low's own code)
 MACRO TH_FG
 ASSERT P% = TH_SPDRAW
-    LDA #0                      \ (the sprite bank: the loader's)
+    LDA #0                      \ (the spr bank: the loader's)
     STA TH_CUR
     STA &FE05
-    JSR SP_DRAW_E
+    JSR SPR_PO
     JMP TH_RET
     EQUB 0                      \ (spare)
 ASSERT P% = TH_PFTARGET

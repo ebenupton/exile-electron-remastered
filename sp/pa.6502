@@ -812,5 +812,4 @@ ENDIF
     KBOXA KP_MAKE
 .pa_tend
 .pa_end
-PRINT "aux particles", ~pa_lo, "-", ~pa_end, " free", PA_HI - pa_end, "; timed", ~pa_tbeg, "-", ~pa_tend
-SAVE "build/sp/PAX.bin", PA_LO, PA_HI
+\ (port4: the plot logic follows, sp/pl.6502; sp/sp.6502 saves build/sp/PAX.bin after it)

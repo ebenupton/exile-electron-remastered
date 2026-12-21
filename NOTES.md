@@ -49,3 +49,14 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
   Findings: variable time ~12.4K cycles a field; game logic 30.7K/48.4K a loop (rand/worst); idle particle-unit pads 13.5K/22.8K a loop
   (3.7K a field burnt); tail queueing qu_* ~2K a loop; jobs kj_* ~5K (in units, free); particles' thunk th_po ~730 (slot time).
 - Analysis helpers launched 22:40 (read-only; write only build/stage/an-logic, an-tail): logic hot spots; executor/tail/sound/d6.
+- P01 map-in-spr committed (main memory 985 free; +0.10%).  bench/measure.sh NAME [PREV] = snapshot + windows + B2 + B4 + table (5.5 min).
+- E2' IN PROGRESS (uncommitted at 23:5x): the plot logic (sp_po, e_view, sp_eb, plot_sprite) moved from the hot bank to the spr bank:
+  new sp/pl.6502 (AUX, after the particles, entry SPR_PO=&AAB0; part of PAX.bin), hot entry &8003 = sp_act (X: 0 show, 1 ensure, >=&80 sp_dr),
+  thunk TH_ACT (TH_AX+46, same bytes in SP and AUX), TH_SPDRAW pages AUX (loader ld_th X=3..0, TH_SPDRAW+1 = ld_bank+3), shared zero page
+  SH_FLIP &5B, SH_TW..SH_TB &5C-&5F, ev_g &60; mkbanks copies TH_AX..&BF1F and TH_FG into AUX; mksp prep writes build/sp/swl.6502.
+  Top-level ./build.sh (sp, pf with ek, min).  min/build.sh now defaults to build/pf/PF.bin, build/sp/SP.bin; stored images moved to
+  build/old-images (untracked).  State identical on 3000 loops; first try had 6 wrong pictures (SH_FLIP not set on the ensure path: fixed,
+  re-gating).  TO DO for E2': sp/ebtest.py (tests sp_eb in SP.bin: re-point to PAX/AUX), edge test symbols (SP_PO, PLOT_SPRITE, P_VL slots),
+  raise HOTBYTES in sp/mksp.py (sprite bank 729 free), measure, TN+posab, commit.
+- Logic helper's report: build/stage/an-logic/REPORT.md + NN-*.md (12 proposals, ~865 rand / 1,525 worst cycles a loop; exact code each).
+  Tail helper still running (an-tail).

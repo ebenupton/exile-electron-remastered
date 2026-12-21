@@ -24,7 +24,7 @@ fi
 # (min/pickcold.py chooses them from a profile).  The two other banks' images: PFBIN, SPBIN (default: the durable pf/PF.bin, sp/SP.bin)
 B=build/min/e
 mkdir -p $B
-python3 min/mkbanks.py ${PFBIN:-pf/PF.bin} ${SPBIN:-sp/SP.bin} $B ${PFSYM:-build/pf/symbols.txt}
+python3 min/mkbanks.py ${PFBIN:-build/pf/PF.bin} ${SPBIN:-build/sp/SP.bin} $B ${PFSYM:-build/pf/symbols.txt}
 FLAT=1 SRAM=0 KERN=0 AREAMAP=cold=lowhot python3 min/streams.py game/exile.6502 $B min/low.6502 min/gfx.6502 min/defs.6502 min/part.6502 min/memo.6502 pf/ipc.6502 min/uilow.6502 min/uilow2.6502 min/snd.6502 min/redraw.6502 $B/banks.6502 > $B/streams.log 2>&1 || true
 grep -v "^  .*port: ok" $B/streams.log | head -40
 ! grep -q "^streams: [0-9]* errors" $B/streams.log || { echo "min/build.sh: streams errors (above): not built"; exit 1; }   # (section 20: a fall-through across areas once built silently)

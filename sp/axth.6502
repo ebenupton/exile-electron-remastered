@@ -24,3 +24,9 @@ ASSERT th_span = TH_SPAN
     STA &FE05
     RTS
 ASSERT th_ct = TH_CT
+.th_act                         \ (port4, the foreground's: the spr bank's plot logic ends here) the hot bank paged and its sp_act entered:
+    LDA TH_SPB                  \ X = the act; its RTS returns into TH_SPDRAW (the same bytes in every bank)
+    STA TH_CUR
+    STA &FE05
+    JMP SP_DRAW_E
+ASSERT th_act = TH_ACT

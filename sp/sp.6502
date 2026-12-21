@@ -52,7 +52,7 @@ ORG &8000
 GUARD IPC
 .sp_start
     JMP sp_init
-    JMP sp_po                   \ (TH_SPDRAW's: plot_object's plot: sp/po.6502, Exile's plotter: sp/plot.6502)
+    JMP sp_act                  \ (TH_ACT's, from the spr bank's plot logic: show, ensure, a loop's start: sp/po.6502)
     JMP sp_exec                 \ (s46: the tail's drawing: sp/dx.6502)
     JMP sp_field
 .q_wx                           \ (the plotter's name for it, for the harnesses' logs: sp/plot.6502 reads the window here)
@@ -70,13 +70,7 @@ GUARD IPC
 \ the views Exile's plotter clips to (sp/po.6502 gfx_view works them out; sp/plot.6502 reads them), in the game's
 \ units (a square and its 256ths), by the plotter's own index: 0 across, the new image; 1 across, the old; 2 down, the
 \ new; 3 down, the old
-.P_VL       SKIP 4              \ first column / line
-.P_VH       SKIP 4
-.P_AL       SKIP 4              \ size
-.P_AH       EQUB 7, 0, 4, 0     \ (clip: the new views' sizes, 7 and 4 squares, never written; P_AL's, P_LL's and P_LH's 0 and 2 are 0)
-.P_LL       SKIP 4              \ the old view's first column / line from the new one's (0 for the new)
-.P_LH       SKIP 4
-.pz         SKIP 16             \ (s48: sp/plot.6502's own sixteen bytes, here: m_dx, m_dy, iq went to the inter-bank area's spare bytes)
+\ (port4: the views P_V*, P_A*, P_L* and the plotter's sixteen bytes pz are the spr bank's, with the plot logic: sp/pl.6502)
             SKIP &80F6 - P%     \ (spare)
 .sp_rw      EQUW qd_ld, qu_ld, a_eor + 3, a_st, a_cd            \ for low's lw_iq (min/mkbanks.py reads them here): the
                                 \ hot loops' restarts, up-down and upright (each one's BMI and STA 8 and 10 on); the
@@ -588,4 +582,7 @@ CLEAR &8000, &C000               \ (o5) AUX's cold area: the sheet, its loop, th
 INCLUDE "sp/ax.6502"
 CLEAR PA_LO, PA_HI               \ (pa) AUX's particles
 INCLUDE "sp/pa.6502"
+INCLUDE "sp/pl.6502"            \ (port4: the plot logic, after the particles)
+PRINT "aux particles", ~pa_lo, "-", ~pa_end, "; timed", ~pa_tbeg, "-", ~pa_tend, "; plot logic", ~pl_start, "-", ~P%, " free", PA_HI - P%
+SAVE "build/sp/PAX.bin", PA_LO, PA_HI
 PRINT "sprite bank", ~sp_start, "-", ~sp_end, " free", KP_TB - sp_end, "and", GATE6 - 121 - kp_tend, "; timed code", ~kp_tbeg, "-", ~kp_tend

@@ -69,7 +69,7 @@ axc = open(os.path.join(sd, 'AXC.bin'), 'rb').read(); axb = open(os.path.join(sd
 # (pa) and the particles (sp/pa.6502: PAX.bin, &9800-&AFFF) and their thunks TH_PA (&BF35-&BF66, sp/path.6502) byte for byte as the sprite bank's
 _ipc = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'pf', 'ipc.6502')).read(); _g = lambda n: int(re.search(rf'^{n}\s*=\s*&(\w+)', _ipc, re.M).group(1), 16)
 tpa = _g('TH_PA'); tpe = tpa + 50; pax = open(os.path.join(sd, 'PAX.bin'), 'rb').read() if os.path.exists(os.path.join(sd, 'PAX.bin')) else b''
-for lo, data in ((0x8A67, axc), (0xB900, axb), (0xBEE0, s[0x3EE0:0x3F13])) + (((0x9800, pax), (tpa, s[tpa - 0x8000:tpe - 0x8000])) if pax else ()):
+for lo, data in ((0x8A67, axc), (0xB900, axb), (0xBEE0, s[0x3EE0:0x3F1F]), (0xBFDB, s[0x3FDB:0x4000])) + (((0x9800, pax), (tpa, s[tpa - 0x8000:tpe - 0x8000])) if pax else ()):
     assert not any(xa[lo - 0x8000:lo - 0x8000 + len(data)]), f'AUX at &{lo:04X} is not free for the cold path'
     xa[lo - 0x8000:lo - 0x8000 + len(data)] = data
 assert len(axc) == 0x9800 - 0x8A67 and len(axb) == 0x100 and (not pax or (len(pax) == 0x1800 and tpa >= 0xBF35))

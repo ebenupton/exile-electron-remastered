@@ -31,16 +31,10 @@ d_w 1       (clip) the whole image's width, height, first pixel, first row (dp_n
 d_h 1       leaves them (d_t*)
 d_a 1
 d_b 1
-d_tw 1
-d_th 1
-d_ta 1
-d_tb 1
-ev_g 1      (clip) E_GEN when plot_object last worked out the views (sp/po.6502 e_view)
 q_pal 4     (ct_get: colours of the palette)
 ct_n 1      colour tables: the next to be made anew
 sl_n 1      (pt) the long slot's units still to run
 kb_p 1      (slot 7's keyboard way, kp_kbd: scratch)
-eb_s 1      (sp_eb, sp/po.6502: the dry plot's sum)
 q_wr 1      (s48: sp/dx.6502's single variables, here from its area) the queue: the foreground's end, the executor's
 q_rd 1
 W_own 1   the slot the foreground owns (&FF: none)
@@ -103,7 +97,6 @@ xl_i 1
 xl_hn 1
 kj_u 1      (fj) the job's way up: &FF upright, 0 up-down (sp/part.6502 kj_go)
 q_puts =q_t   (s48: no longer counted; the name for the harnesses)
-gf_g =ev_g   (clip: gone; the name for the harnesses)
 q_cl =q_t   (s48: gone; the name for the harnesses)
 q_lb =q_t   (s48: gone; the name for the harnesses)
 q_in =q_t   (s48: gone; the name for the harnesses)

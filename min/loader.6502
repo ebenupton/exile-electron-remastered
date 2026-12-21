@@ -273,13 +273,13 @@ GUARD &6000
     LDA ld_bank+3               \ (ui) SHIFT+f9's way out pages AUX by an immediate (min/uilow.6502)
     STA f9_ax + 1
     STA AX_BANK                 \ (o5) and the sprite bank's AUX thunks, and low2's lw_iq, read it here (pf/ipc.6502)
-    LDX #2                      \ the foreground's thunks (pf/ipc.6502 TH_FG) call their banks by immediates: written here into
+    LDX #3                      \ the foreground's thunks (pf/ipc.6502 TH_FG) call their banks by immediates: written here into
 .ld_th                          \ each bank's copy (section 34)
     LDA #&0C
     STA &FE05
     LDA ld_bank,X
     STA &FE05
-    LDA ld_bank+1
+    LDA ld_bank+3               \ (port4: plot_object's plot is the spr bank's: sp/pl.6502)
     STA TH_SPDRAW + 1
     LDA ld_bank
     STA TH_PFTARGET + 1

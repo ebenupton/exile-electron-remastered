@@ -130,6 +130,8 @@ elif cmd == 'prep':                                  # (fj: the data's size at i
     os.makedirs(B, exist_ok=True); blob, where, hs, cb = build(DATA_AT)
     open(f'{B}/data.6502', 'w').write(f'SP_NHOT = {len(imgs)}\nSP_DATA = {len(blob)}\nSP_CDATA = {len(cb)}\nMX_LO = {MX[0]}\nMX_HI = {MX[1]}\n')
     print(f'mksp: {len(hot)} hot images of {len(pairs)} pairs ({hs} bytes); data {len(blob)} bytes')
+    # (port4) the game's two size tables for the spr bank's plot logic (sp/pl.6502): pl_swl, pl_shl
+    open(f'{B}/swl.6502', 'w').write(''.join(f".{nm}\n" + ''.join('    EQUB ' + ', '.join(f'&{D.tab(t, s):02X}' for s in range(k, min(k + 16, 0x7D))) + '\n' for k in range(0, 0x7D, 16)) for nm, t in (('pl_swl', 'sprite_width_lookup'), ('pl_shl', 'sprite_height_lookup'))))
 elif cmd == 'image':
     Y = ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open(f'{B}/symbols.txt').read()))[0]; X = bytearray(open(f'{B}/SP.bin', 'rb').read())
     def put(a, data): X[a - 0x8000:a - 0x8000 + len(data)] = data
