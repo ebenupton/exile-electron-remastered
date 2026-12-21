@@ -25,3 +25,11 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
 
 ## Log
 - 2026-12-21: tree created, baseline built identical, benches reproduce the delta report's figures.
+- game/exile.6502 is now THE game source: Electron only (MIN flattened), sticky `; Area:` tags hot/cold/low/common (cold = main memory;
+  internally streams' "lowhot": AREAMAP=cold=lowhot in min/build.sh).  cold.txt/banked.txt/hot.txt no longer read.  Images byte-identical.
+  tools/retag.py SRC STREAMS_TXT OUT [COLDLIST] rewrites the tags (re-pick path).  min/exile.6502 is kept ONLY for the oracle build.
+- Patch series plan: game/orig.6502 = pristine original; game/series0/{base,target,tagged}.6502 + hunks.json = the carry-over snapshot
+  (base = orig flattened SRAM=0; target = game source without tag lines at commit 3; 594 hunks).  A helper agent is classifying the hunks
+  into named patches -> build/series/classify.json + patches-draft.md.  Then: tools/series.py to emit game/patches/NNN-name.diff so that
+  orig + series == game/exile.6502 (check), later perf patches appended as real diffs.
+- Bench timings: TN whole recording ~22 min (bench/tn.sh NAME v); `bench/vbuild.sh NAME` builds the VWM=1 tree.
