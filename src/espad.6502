@@ -1,0 +1,41 @@
+\ espad.6502 -- exact delays for fixed-length code (src/engr.6502, src/engr-low.6502), and the renderer's zero page
+EZP = &70                       \ two zero-page bytes: saved and put back by each renderer unit that uses them
+MACRO ESPADS n
+    IF (n AND 1) = 1
+        JMP P% + 3
+        FOR q, 1, (n - 3) DIV 2
+            NOP
+        NEXT
+    ELSE
+        FOR q, 1, n DIV 2
+            NOP
+        NEXT
+    ENDIF
+ENDMACRO
+MACRO ESPAD n                   \ n cycles (n <> 1), touching nothing but this bank, Y spoilt: a DEY loop of
+    IF n < 12                   \ 1 + 5k cycles (within its page), then NOPs and for an odd remainder a JMP
+        ESPADS n
+    ELSE
+        q = (((P% + 2) AND &FF) >= &FD) AND (&100 - ((P% + 2) AND &FF))   \ (the loop must not cross a page: NOPs first)
+        FOR z, 1, q
+            NOP
+        NEXT
+        kk = (n - 2 * q - 1) DIV 5
+        rr = (n - 2 * q - 1) - 5 * kk
+        k = kk + (rr = 1)
+        r = rr + 5 * ((rr = 1) AND 1)
+        LDY #k
+    .loop
+        DEY
+        BNE loop
+        ASSERT HI(loop) = HI(P%)
+        ESPADS r
+    ENDIF
+ENDMACRO
+
+MACRO NOCROSS n                 \ (between routines, never run) the next n bytes kept within one page: padding to the
+    pz = (((P% AND &FF) + n) > &100) AND (&100 - (P% AND &FF))     \ next page only if they would cross
+    FOR z, 1, pz
+        EQUB 0
+    NEXT
+ENDMACRO

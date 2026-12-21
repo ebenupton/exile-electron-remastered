@@ -1,0 +1,628 @@
+\ deferred.6502 -- deferred drawing (DEFERRED=1), main RAM part: the queue, the game's side
+\ of it, the vsync interrupt's kernel phase and its clock.  The kernels and their scheduler
+\ are in the cold bank (kernels.6502).
+\
+\ The queue (QPAGE): 16 entries of 16 bytes, one page; q_rd and q_wr are byte offsets in it,
+\ stepping by 16.  The game is the only producer, the vsync interrupt the only consumer; a
+\ full queue makes the game wait.  An entry describes work, never the bytes it makes:
+\   +0 kind (K_HDR, K_LINE, K_CLR, K_STO: the offset of its JMP in k_tab)
+\   +1 its cost in cycles, 2 bytes, exact (kernels.6502)
+\   K_HDR  +3..+8 the palette as half-pixels (the original's zero page &01, &02, &10, &11,
+\          &20, &22), +9 bytes a sprite line - 1, +10 +11 the stack offsets of the two
+\          zeros, +12 of the first pixel read, +13 DEX or INX, +14 the mode ($51/$30)
+\   K_LINE +3 +4 the source row, +5 +6 the screen base, +7 the first offset, +8 the columns,
+\          +9 its header's number (for the harness's model of the queue: hdr_ring)
+\   K_CLR  +3 +4 the first address, +5 the bytes (0: 256)
+\   K_STO  +3 the value, +4 +5 the address
+\
+\ Time: the user VIA's T1 runs free with a period of one field (9984 us), locked at start-up
+\ to vsync: deferred_init finds the T1 value at which vsync's CA1 flag sets (vs_edge),
+\ probing a microsecond later each field.  Then the interrupt:
+\   vsync (CA1) .. the original's IRQ work (palette, key 0), the CRTC from its shadow
+\   T_start = vs_edge - MARGIN us   sync_ts waits to exactly here (reading T1 removes the
+\                                   interrupt's latency to the cycle)
+\   k_sched                         KDUR cycles exactly: units while they fit, then a wait
+\   T_end = vs_edge - VS0 us        scanline 0: kp_check reads T1 (chk_exp: what it must
+\                                   read; chk_miss: the fields that did not; chk_late: the
+\                                   fields whose interrupt work ran past T_start)
+
+q_rd    = &E0                   \ zero page above the game's (&00-&DF); the MOS is gone
+q_wr    = &E1
+q_ta    = &E2                   \ (2) the game's scratch for queueing
+q_tv    = &E4
+q_tn    = &E5
+dl_lo   = &ED                   \ (dl_*: the interrupt's own, in sync_ts)
+dl_hi   = &EE
+dl_t    = &EF
+
+MARGIN = 300                    \ us from vsync to T_start: the interrupt's own work first
+VS0    = 1920                   \ us from vsync's CA1 flag to scanline 0: the flag sets at the end
+                                \ of the 2-line vsync pulse (PCR: CA1 on the falling edge), line
+                                \ 282 of 312, so scanline 0 is 30 lines (30 x 64 us) on
+KCAL   = -47                    \ cycles: sync_ts's arrival against T1's microsecond (calibrated
+                                \ with harness/dsoak.mjs, which logs the CRTC at kp_check)
+KDUR   = 2 * (VS0 - MARGIN) + KCAL    \ T_start to kp_check: JSR k_sched and nothing else
+SB0    = KDUR - 166             \ k_sched's budget: KSCHED = 6 + 12 + SB0 + KS_EXIT + DOVH
+C0     = 6000                   \ T1's value when it is started, just after a vsync
+T1PER  = 9984                   \ a field, in us: 312 lines of 64 us
+
+ALIGN &100
+.QPAGE  SKIP 256
+
+\ ---- the vsync interrupt's part (interrupts off) ---------------------------------------------
+.kernel_phase
+    TXA                         \ (the interrupt goes on to increment_game_time_X with X = 0)
+    PHA
+    TYA
+    PHA
+    LDA &F4                     \ the cold bank, where the kernels are
+    PHA
+    LDA #CBANK
+    STA &F4
+    STA &FE30
+    LDA #12                     \ the screen start, from its shadow (queued like a write)
+    STA &FE00
+    LDA crtc_sh
+    STA &FE01
+    LDA #13
+    STA &FE00
+    LDA crtc_sh+1
+    STA &FE01
+    JSR sync_ts                 \ returns at T_start exactly (else chk_late is counted)
+    JSR k_sched                 \ KDUR cycles, to scanline 0
+.kp_check                       \ T_end: scanline 0
+    LDA &FE64                   \ T1, low then high
+    LDX &FE65
+    STA chk_lo
+    STX chk_hi
+    INC chk_frames
+    BNE kp_c1
+    INC chk_frames+1
+.kp_c1
+    CMP chk_exp
+    BNE kp_miss
+    CPX chk_exp+1
+    BEQ kp_ok
+.kp_miss
+    INC chk_miss
+    BNE kp_ok
+    INC chk_miss+1
+.kp_ok
+    PLA
+    STA &F4
+    STA &FE30
+    PLA
+    TAY
+    PLA
+    TAX
+    RTS
+
+\ sync_ts: wait until T1 reads ts exactly.  T1 is read high, low, high: the low read is the
+\ reference (after any 1 MHz access the CPU is in step with the VIA), and the high byte is
+\ the second read if the counter borrowed between the two and the low byte is past it
+\ (>= 128), else the first.  Fixed length but for 2 cycles a microsecond of the wait.
+.sync_ts
+    LDX &FE65                   \ high
+    LDA &FE64                   \ low (the reference)
+    LDY &FE65                   \ high again
+    STA dl_lo
+    STY dl_t
+    TXA
+    SEC
+    SBC dl_t                    \ 0, or 1 if it borrowed between the high reads
+    STA dl_t
+    LDA dl_lo
+    ASL A                       \ C = the low byte >= 128
+    LDA #0
+    ROL A
+    AND dl_t                    \ 1: take the second high read
+    STA dl_t
+    TXA
+    SEC
+    SBC dl_t
+    STA dl_hi                   \ dl_hi:dl_lo = T1 at the reference
+    LDA dl_lo                   \ less (ts + the overhead): the microseconds to wait
+    SEC
+    SBC tso
+    STA dl_lo
+    LDA dl_hi
+    SBC tso+1
+    STA dl_hi
+    BMI st_late                 \ (past it already: the interrupt's work ran long)
+    \ wait dl microseconds: 8 at a time, then the rest by a slide of NOPs
+    LDA dl_lo
+    AND #7
+    EOR #7
+    CLC
+    ADC #LO(st_slide)
+    STA st_jmp+1
+    LDA dl_hi
+    LSR A
+    ROR dl_lo
+    LSR A
+    ROR dl_lo
+    LSR A
+    LDA dl_lo
+    ROR A                       \ dl / 8 (dl < 2048)
+    TAX
+    INX
+.st_loop
+    NOP                         \ 16 cycles (8 us) a pass
+    NOP
+    NOP
+    NOP
+    BIT dl_t
+    DEX
+    BNE st_loop
+.st_jmp
+    JMP st_slide
+.st_slide
+    NOP                         \ entered (7 - dl mod 8) NOPs in: 2 cycles (1 us) each
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    RTS
+.st_late
+    INC chk_late
+    BNE st_l1
+    INC chk_late+1
+.st_l1
+    RTS
+ASSERT HI(st_loop) = HI(st_loop+8)
+ASSERT HI(st_slide) = HI(st_slide+7)
+
+\ wait_t1: the same, to the T1 value in YX (deferred_init's probes)
+.wait_t1
+    STX tso
+    STY tso+1
+    JMP sync_ts
+
+\ ---- the game's side ------------------------------------------------------------------------
+\ q_slot: X = the next free entry, waiting while the queue is full (interrupts on).
+.q_slot
+    LDA q_wr
+    CLC
+    ADC #16
+    CMP q_rd
+    BEQ q_slot
+    LDX q_wr
+    RTS
+
+\ q_commit: publish the entry at X (always the last thing: the interrupt may take it at once).
+.q_commit
+    TXA
+    CLC
+    ADC #16
+    STA q_wr
+    RTS
+
+\ q_header: a sprite plot's constants (do_the_plotting, before its first line).  Keeps all.
+.q_header
+    PHP
+    PHA
+    TXA
+    PHA
+    TYA
+    PHA
+    JSR q_slot
+    LDA #K_HDR
+    STA QPAGE+0,X
+    LDA #LO(C_HDR)
+    STA QPAGE+1,X
+    LDA #HI(C_HDR)
+    STA QPAGE+2,X
+    LDA &01
+    STA QPAGE+3,X
+    LDA &02
+    STA QPAGE+4,X
+    LDA &10
+    STA QPAGE+5,X
+    LDA &11
+    STA QPAGE+6,X
+    LDA &20
+    STA QPAGE+7,X
+    LDA &22
+    STA QPAGE+8,X
+    LDA bytes_per_line_in_sprite
+    STA QPAGE+9,X
+    STA q_nb
+    LDA L1051+1                 \ the stack layout, against the stack pointer the plotter had
+    SEC
+    SBC copy_of_stack_pointer_6a
+    STA QPAGE+10,X
+    LDA L1054+1
+    SEC
+    SBC copy_of_stack_pointer_6a
+    STA QPAGE+11,X
+    LDA bytes_per_line_on_screen
+    SEC
+    SBC copy_of_stack_pointer_6a
+    STA QPAGE+12,X
+    LDA L105C                   \ DEX or INX
+    STA QPAGE+13,X
+    LDA L1064                   \ the plotter's mode: the first opcode, $51 (EOR) or $30 (BMI)
+    STA QPAGE+14,X
+    INC hdr_seq                 \ a copy for the harness's model of the queue
+    LDA hdr_seq
+    AND #15
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    TAY
+    TXA
+    PHA
+    LDA #16
+    STA q_tn
+.qh_copy
+    LDA QPAGE,X
+    STA hdr_ring,Y
+    INX
+    INY
+    DEC q_tn
+    BNE qh_copy
+    PLA
+    TAX
+    JSR q_commit
+    PLA
+    TAY
+    PLA
+    TAX
+    PLA
+    PLP
+    RTS
+
+\ q_line: a screen line of the current sprite (at L105A: Y = its first offset, from the base
+\ screen_address; the source row is line_loop's operand).  Keeps all.
+.q_line
+    PHP
+    PHA
+    TXA
+    PHA
+    TYA
+    PHA
+    STY q_tv
+    JSR q_slot
+    LDA #K_LINE
+    STA QPAGE+0,X
+    LDA line_loop+1
+    STA QPAGE+3,X
+    LDA line_loop+2
+    STA QPAGE+4,X
+    LDA screen_address
+    STA QPAGE+5,X
+    LDA screen_address+1
+    STA QPAGE+6,X
+    LDA q_tv
+    STA QPAGE+7,X
+    LSR A                       \ the columns: offset / 8 + 1
+    LSR A
+    LSR A
+    CLC
+    ADC #1
+    STA QPAGE+8,X
+    TAY
+    LDA hdr_seq
+    STA QPAGE+9,X
+    \ the cost: C_LINE + 75 (nb + 1) + 41 columns + the reads that cross a page (the columns
+    \ whose offset is at least 256 - the base's low byte)
+    LDA c41_lo,Y
+    STA q_ta
+    LDA c41_hi,Y
+    STA q_ta+1
+    LDY q_nb
+    LDA c75_lo,Y
+    CLC
+    ADC q_ta
+    STA q_ta
+    LDA c75_hi,Y
+    ADC q_ta+1
+    STA q_ta+1
+    LDA #0                      \ crossings
+    SEC
+    SBC screen_address          \ 256 - the base's low byte (0 for a page-aligned base)
+    BEQ ql_nocross
+    STA q_tn
+    LDA q_tv
+    SEC
+    SBC q_tn                    \ offset - (256 - low): negative = none
+    BCC ql_nocross
+    LSR A
+    LSR A
+    LSR A
+    CLC
+    ADC #1
+    BNE ql_cross                \ (always)
+.ql_nocross
+    LDA #0
+.ql_cross
+    CLC
+    ADC q_ta
+    STA q_ta
+    BCC ql_c1
+    INC q_ta+1
+.ql_c1
+    LDA q_ta
+    CLC
+    ADC #LO(C_LINE)
+    STA QPAGE+1,X
+    LDA q_ta+1
+    ADC #HI(C_LINE)
+    STA QPAGE+2,X
+    JSR q_commit
+    PLA
+    TAY
+    PLA
+    TAX
+    PLA
+    PLP
+    RTS
+
+\ q_clear: n bytes cleared from q_ta (A = n, 0 meaning 256).  Keeps A, X and the flags (not Y's caller's... Y is kept too).
+.q_clear
+    PHP
+    STA q_tv
+    PHA
+    TXA
+    PHA
+    JSR q_slot
+    LDA #K_CLR
+    STA QPAGE+0,X
+    LDA q_ta
+    STA QPAGE+3,X
+    LDA q_ta+1
+    STA QPAGE+4,X
+    LDA q_tv
+    STA QPAGE+5,X
+    \ the cost: C_CLR + 10 n, n = 1..256
+    LDA #0
+    STA q_ta+1                  \ q_ta+1:q_tv = n (q_ta is free now)
+    LDA q_tv
+    BNE qc_n
+    INC q_ta+1                  \ n = 0: 256
+.qc_n
+    ASL q_tv                    \ 2 n
+    ROL q_ta+1
+    LDA q_tv
+    STA q_tn
+    LDA q_ta+1
+    STA q_ta                    \ q_ta:q_tn = 2 n
+    ASL q_tv                    \ 4 n
+    ROL q_ta+1
+    ASL q_tv                    \ 8 n
+    ROL q_ta+1
+    LDA q_tv
+    CLC
+    ADC q_tn
+    STA q_tv
+    LDA q_ta+1
+    ADC q_ta
+    STA q_ta+1                  \ 10 n
+    LDA q_tv
+    CLC
+    ADC #LO(C_CLR)
+    STA QPAGE+1,X
+    LDA q_ta+1
+    ADC #HI(C_CLR)
+    STA QPAGE+2,X
+    JSR q_commit
+    PLA
+    TAX
+    PLA
+    PLP
+    RTS
+
+\ the original's clear loops, queued.  Each keeps all.
+\   q_clear_sa_y1:  (screen_address),Y for Y = Y .. 0          (clear_edge_loop)
+\   q_clear_sa_y:   (screen_address),Y for Y = Y .. 1          (L3741; Y > 0)
+.q_clear_sa_y1
+    PHP                         \ (the flags too: the original's loops go on with its carry)
+    PHA
+    LDA screen_address
+    STA q_ta
+    LDA screen_address+1
+    STA q_ta+1
+    TYA
+    CLC
+    ADC #1
+    JSR q_clear
+    PLA
+    PLP
+    RTS
+.q_clear_sa_y
+    PHP
+    PHA
+    LDA screen_address          \ from screen_address + 1
+    CLC
+    ADC #1
+    STA q_ta
+    LDA screen_address+1
+    ADC #0
+    STA q_ta+1
+    TYA
+    JSR q_clear
+    PLA
+    PLP
+    RTS
+\ q_clear_two_pages: L3725's two passes: page P (screen_address+1) from Y to its end, then the
+\ next page (&40 after &7F) whole.  Keeps all.
+.q_clear_two_pages
+    PHP
+    PHA
+    STY q_ta                    \ P:Y
+    LDA screen_address+1
+    STA q_ta+1
+    TYA
+    EOR #&FF
+    CLC
+    ADC #1                      \ 256 - Y (0 for Y = 0: 256)
+    JSR q_clear
+    LDA screen_address+1
+    CLC
+    ADC #1
+    BPL qc2_ok
+    LDA #screen_base_page
+.qc2_ok
+    STA q_ta+1                  \ the next page, from its start
+    LDA #0
+    STA q_ta
+    LDA #0                      \ 256
+    JSR q_clear
+    PLA
+    PLP
+    RTS
+
+\ q_crtc: the screen start (R12 in A, R13 in Y) queued as two stores to its shadow.  Keeps X.
+.q_crtc
+    PHP
+    STA q_tv
+    TXA
+    PHA
+    TYA
+    PHA
+    JSR q_slot
+    LDA #K_STO
+    STA QPAGE+0,X
+    LDA #LO(C_STO)
+    STA QPAGE+1,X
+    LDA #HI(C_STO)
+    STA QPAGE+2,X
+    LDA q_tv
+    STA QPAGE+3,X
+    LDA #LO(crtc_sh)
+    STA QPAGE+4,X
+    LDA #HI(crtc_sh)
+    STA QPAGE+5,X
+    JSR q_commit
+    JSR q_slot
+    LDA #K_STO
+    STA QPAGE+0,X
+    LDA #LO(C_STO)
+    STA QPAGE+1,X
+    LDA #HI(C_STO)
+    STA QPAGE+2,X
+    PLA
+    PHA
+    STA QPAGE+3,X
+    LDA #LO(crtc_sh+1)
+    STA QPAGE+4,X
+    LDA #HI(crtc_sh+1)
+    STA QPAGE+5,X
+    JSR q_commit
+    PLA
+    TAY
+    PLA
+    TAX
+    LDA q_tv
+    PLP
+    RTS
+
+\ cost tables: 41 c (c = 0..32) and 75 (nb + 1) (nb = 0..31)
+.c41_lo  FOR c, 0, 32 : EQUB LO(41 * c) : NEXT
+.c41_hi  FOR c, 0, 32 : EQUB HI(41 * c) : NEXT
+.c75_lo  FOR n, 0, 31 : EQUB LO(75 * (n + 1)) : NEXT
+.c75_hi  FOR n, 0, 31 : EQUB HI(75 * (n + 1)) : NEXT
+
+\ ---- start-up: lock T1 to vsync, then the original's intro2 ------------------------------
+.deferred_init
+    SEI
+    LDA #0
+    STA q_rd
+    STA q_wr
+    STA hdr_seq
+    LDA #&40                    \ user VIA: T1 free-running, no PB7; its interrupt off
+    STA &FE6B
+    STA &FE6E
+    LDA #&02                    \ the next vsync (CA1)
+    STA &FE4D
+.di_w
+    LDA &FE4D
+    AND #&02
+    BEQ di_w
+    LDA #LO(C0)                 \ T1 := C0, and the period one field from then on
+    STA &FE64
+    LDA #HI(C0)
+    STA &FE65
+    LDA #LO(T1PER-2)
+    STA &FE66
+    LDA #HI(T1PER-2)
+    STA &FE67
+    \ find vs_edge: in field k, read IFR at T1 = C0 + 40 - k; the first that sees CA1 set
+    LDA #40
+    STA di_k
+.di_probe
+    JSR di_coarse               \ well before vsync: clear CA1
+    LDA #&02
+    STA &FE4D
+    LDA di_k                    \ to T1 = C0 + di_k exactly
+    CLC
+    ADC #LO(C0)
+    TAX
+    LDA #HI(C0)
+    ADC #0
+    TAY
+    JSR wait_t1
+    LDA &FE4D                   \ the probe
+    AND #&02
+    BNE di_found
+    DEC di_k
+    BNE di_probe
+.di_found
+    \ vs_edge = C0 + di_k; ts = vs_edge - MARGIN, plus sync_ts's overhead (in tso); the
+    \ value kp_check reads at scanline 0 is vs_edge - VS0 - CHK_OFS
+    LDA di_k
+    CLC
+    ADC #LO(C0 - MARGIN + TS_OFS)
+    STA tso
+    LDA #HI(C0 - MARGIN + TS_OFS)
+    ADC #0
+    STA tso+1
+    LDA di_k
+    CLC
+    ADC #LO(C0 - VS0 - CHK_OFS)
+    STA chk_exp
+    LDA #HI(C0 - VS0 - CHK_OFS)
+    ADC #0
+    STA chk_exp+1
+    LDA di_k
+    STA vs_edge
+    LDA #0
+    STA chk_miss
+    STA chk_miss+1
+    STA chk_late
+    STA chk_late+1
+    STA chk_frames
+    STA chk_frames+1
+    JMP intro2                  \ the original's (it enables interrupts)
+
+\ di_coarse: wait until T1 is between C0 + 1500 and C0 + 1244, after its reload
+.di_coarse
+    LDA &FE65
+    CMP #HI(C0 + 2500)
+    BCC di_coarse               \ until past the reload (T1 >= C0 + 2500)
+.di_c2
+    LDA &FE65
+    CMP #HI(C0 + 1500)
+    BCS di_c2                   \ then until below C0 + 1500
+    RTS
+
+TS_OFS  = 18                    \ sync_ts's overhead, in us
+CHK_OFS = 30                    \ kp_check's T1 read, in us after the value at scanline 0 (calibrated)
+
+.crtc_sh    EQUB &08, &00       \ the screen start the vsync interrupt gives the CRTC
+.tso        EQUW 0
+.chk_exp    EQUW 0
+.chk_lo     EQUB 0
+.chk_hi     EQUB 0
+.chk_frames EQUW 0
+.chk_miss   EQUW 0
+.chk_late   EQUW 0
+.vs_edge    EQUB 0
+.di_k       EQUB 0
+.q_nb       EQUB 0
+.hdr_seq    EQUB 0
+.hdr_ring   SKIP 256            \ the last 16 headers (as many as the queue holds), by hdr_seq AND 15
+                                \ (for the harness's model of the queue)

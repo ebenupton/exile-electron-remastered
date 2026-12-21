@@ -1,0 +1,16 @@
+{
+ "parent_loops": 10045,
+ "loops": 10765,
+ "px": 2102,
+ "py": 3810,
+ "energy": 255,
+ "held": 5,
+ "heldType": 77,
+ "pockets_used": 3,
+ "vx": 0,
+ "vy": 1,
+ "pan_offsets_at_end": {
+  "x": 0,
+  "y": 0
+ }
+}

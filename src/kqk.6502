@@ -1,0 +1,1415 @@
+\ kqk.6502 -- the kernel queue (KQ=1), all of it: the kernel bank, sideways RAM slot 7.  That bank
+\ is the cold bank's common area and sprite sheet (at the cold bank's addresses: a queued sprite's
+\ sheet pointer is the plotter's own) with this in place of the rest: the queue, the game's side
+\ that fills it (kq_try, kq_clear, which the plotter and the scroll reach through thunks in the
+\ common area, src/glue-common.6502), the slots' scheduler and the units that empty it.  Builder,
+\ queue and executor are in the one bank, at 2 MHz; nothing of it is in main RAM.
+
+\
+\ elkgame holds the CPU from display end to the window's exit.  Below the window it has one
+\ slot of fixed length that is the host's (frame.s, HSLOT: the notch's stores and the idle
+\ pads, about 5,000 cycles a field).  A sprite plotted in the ordinary (exclusive-or) mode is
+\ not drawn by the game: kq_try queues a description of it, and the slot's scheduler
+\ (kq_sched) draws queued sprites a line at a time while the next line's cost fits in what is
+\ left of the slot, then waits out the rest exactly.  The slot always takes the same time.
+\
+\ Costs are in microseconds (2 cycles).  Every unit begins and ends at a main-RAM access, which
+\ the Electron aligns to a 1 MHz slot, so a unit's time is a whole number of them whatever came
+\ before.  The costs' constants (KQC_*) were measured (elkx's span probe: harness/kqcal.mjs),
+\ not derived; the same probe checks every unit run against its declared cost.
+\
+\ What makes this safe without flushing at every particle (docs/kq.md):
+\ - a queued sprite's bytes have bits 7 and 6 clear (kq_try refuses a palette that has them),
+\   and it leaves alone a screen byte whose bit 7 is set; a particle's bytes too have them
+\   clear.  So the two exclusive-ors commute, and the particles' test of a plotted byte (bits 7
+\   and 6: background) reads the same whether a queued sprite has been drawn there yet or not;
+\ - everything else that writes the screen (the overwriting plots: background squares and
+\   strips; the scroll's clears) empties the queue first (kq_flush).
+
+
+
+ALIGN &100
+.kq_ptab
+    SKIP 256
+.kq_a                           \ the queue: sixteen entries, 16 bytes in each of three pages
+    SKIP 256
+.kq_a2
+    SKIP 256
+.kq_b
+    SKIP 256
+.kq_h       EQUB 0              \ the head and tail: entries' offsets
+.kq_t       EQUB 0
+.kq_busy    EQUB 0              \ the game is emptying the queue: the slot leaves it alone
+.kq_act     EQUB 0              \ the head entry's header has run: its lines are being drawn
+.kq_rem     EQUW 0
+.kq_c       EQUW 0
+.kq_tag     EQUD 0              \ (for the span probe: the unit's kind and parameters)
+.kq_lines   EQUB 0
+.kq_d       EQUB 0
+.kq_a0      EQUB 0
+.kq_base    EQUW 0
+.kq_src     EQUW 0
+.kq_step    EQUW 0
+.kq_n       EQUB 0
+.kq_nclr    EQUB 0              \ clears in the queue (the game counts them in, the kernel out)
+.kc_addr    EQUW 0
+.kc_len     EQUB 0
+.kc_rep     EQUB 0
+.kc_inc     EQUW 0
+.kq_ncols   EQUB 0
+.kq_cross   EQUB 0
+.kq_tmp     EQUB 0
+.kq_cbl     SKIP 4              \ the line's cost by ending: plain, row, last, last
+.kq_cbh     SKIP 4
+.kq_p       SKIP 6              \ the palette: the original's &01, &02, &10, &20, &11, &22
+.kq_key     SKIP 7              \ the palette and phase of the table as queued so far (the game's)
+.kq_sx      EQUB 0
+.kq_sy      EQUB 0
+.kq_sa      EQUB 0
+.kq_rows    EQUB 0
+.kq_cside   EQUB 0
+.kq_cdx     EQUB 0
+.kq_cdy     EQUB 0
+.kt_side    EQUB 0
+.ks_a       EQUB 0              \ kq_try's set-up
+.ks_w       EQUB 0
+.ks_e       EQUB 0
+.ks_p       EQUB 0
+.ks_n       EQUB 0
+.ks_fs      EQUB 0
+.ks_lsng    EQUB 0
+.ks_ls      EQUB 0
+.ks_m1      EQUB 0
+.ks_first   EQUB 0
+.ks_last    EQUB 0
+.kt_x       EQUB 0              \ kq_try's own (the slot may run in the middle of it)
+.kt_y       EQUB 0
+.kt_tmp     EQUB 0
+.kt_rows    EQUB 0
+.kt_c       EQUW 0
+.kq_stat    SKIP 12             \ counts (16 bits): sprites queued; refused; flushes; lines the game drew; lines the slot drew; -              \ counts: queued, refused (mode, palette, straddle), flushes, flushed units
+
+
+ALIGN &100
+\ ---- kq_sched_n: a slot of A (low), X (high) microseconds' budget (the slots above the window)
+.kq_sched_n
+    STA kq_rem
+    STX kq_rem+1
+    JMP kq_s1
+\ ---- kq_sched: the slot.  KQ_SB0 microseconds and a constant, from its JSR to its RTS ---------
+.kq_sched
+    LDA #LO(KQ_SB0)
+    STA kq_rem
+    LDA #HI(KQ_SB0)
+    STA kq_rem+1
+    JMP kq_s1                   \ (three cycles: the first unit starts on the same half of a
+.kq_s1                          \ microsecond as one that follows another's RTS)
+    JMP kq_top
+\ the four ways out take the same time (56 microseconds from kq_top): the shorter ones run
+\ through each other's padding
+.kqs_busy
+    FOR n, 1, 8
+        NOP
+    NEXT
+.kqs_empty
+    FOR n, 1, 23
+        NOP
+    NEXT
+.kqs_nofit_h
+    FOR n, 1, 20
+        NOP
+    NEXT
+    JMP kq_part
+.kq_top
+    LDA kq_busy
+    BNE kqs_busy
+    LDA kq_act
+    BNE kqs_line
+    LDY kq_h
+    CPY kq_t
+    BEQ kqs_empty
+    LDA kq_a+0,Y                \ a header: its cost
+    STA kq_c
+    LDA kq_a+1,Y
+    STA kq_c+1
+    LDA kq_a+2,Y
+    STA kq_tag
+    SEC
+    LDA kq_rem
+    SBC kq_c
+    TAX
+    LDA kq_rem+1
+    SBC kq_c+1
+    BCC kqs_nofit_h
+    STA kq_rem+1
+    STX kq_rem
+    JSR kq_hdr
+.kqs_hret
+    JMP kq_top
+.kqs_line
+    LDA kq_d                    \ the line's ending: 1 a row's last line, 2 the sprite's last
+    AND #7
+    CMP #1
+    LDA #0
+    ROL A
+    EOR #1
+    STA kq_tmp
+    LDA kq_lines
+    CMP #1
+    LDA #0
+    ROL A
+    EOR #1
+    ASL A
+    ORA kq_tmp
+    TAX
+    ORA #&10
+    STA kq_tag
+    LDA kq_cross
+    STA kq_tag+3
+    LDA kq_cbl,X
+    CLC
+    ADC kq_cross
+    STA kq_c
+    LDA kq_cbh,X
+    ADC #0
+    STA kq_c+1
+    SEC
+    LDA kq_rem
+    SBC kq_c
+    TAX
+    LDA kq_rem+1
+    SBC kq_c+1
+    BCC kq_part                 \ (no room for the line: the longest way out)
+    STA kq_rem+1
+    STX kq_rem
+.kqs_jsr
+    JSR kq_line                 \ (patched by the header: a sprite's line or a clear's step)
+.kqs_lret
+    JMP kq_top
+\ nothing more of the queue's fits (or it is empty, or the game has it): what is left of the slot
+\ goes back to the caller in X (low) and Y (src/elk.6502), for the particles' units in the cold bank
+.kq_part
+    LDX kq_rem
+    LDY kq_rem+1
+.kq_pret
+    RTS
+
+\ ---- kq_hdr: the head entry's header (Y = its offset): the sprite's constants into the line's
+\ operands, the pair table if its palette or phase is new, the first row ----------------------
+.kq_hdr
+    LDA #1
+    STA kq_act
+    LDA kq_a+2,Y
+    CMP #3
+    BCC kqh_sprite
+    JMP kq_chdr
+.kqh_sprite
+    JSR kq_consts               \ (the sprite's line constants, from the entry's raw bytes)
+    LDA #LO(kq_line)
+    STA kqs_jsr+1
+    STA kqf_jsr+1
+    LDA #HI(kq_line)
+    STA kqs_jsr+2
+    STA kqf_jsr+2
+    LDA kq_a+3,Y
+    STA kq_lines
+    LDA kq_a+4,Y
+    STA kq_d
+    LDA kq_a+5,Y
+    STA kq_a0
+    LDA kq_a+6,Y
+    STA kq_base
+    LDA kq_a+7,Y
+    STA kq_base+1
+    LDA kq_a+8,Y
+    STA kq_src
+    LDA kq_a+9,Y
+    STA kq_src+1
+    LDA kq_a+10,Y
+    STA kq_step
+    LDA kq_a+11,Y
+    STA kq_step+1
+    LDA kq_a+2,Y                \ the pair table: 0 as it is, 1 built aligned, 2 built odd
+    BEQ kqh_built
+    PHA
+    LDA kq_b+0,Y
+    STA kq_p
+    LDA kq_b+1,Y
+    STA kq_p+1
+    LDA kq_b+2,Y
+    STA kq_p+2
+    LDA kq_b+3,Y
+    STA kq_p+3
+    LDA kq_b+4,Y
+    STA kq_p+4
+    LDA kq_b+5,Y
+    STA kq_p+5
+    PLA
+    CMP #1
+    BNE kqh_odd
+    JSR kq_build_aligned
+    JMP kqh_built
+.kqh_odd
+    JSR kq_build_odd
+    NOP                         \ (as the other's JMP, less the branch)
+.kqh_built
+\ the row's base into the operands, and its crossings: columns 32 - base / 8 and up read
+\ across a page (a microsecond each)
+.kq_rowpatch
+    LDA kq_base
+    STA kq1_e+1
+    STA kq1_w+1
+    STA kq2_e+1
+    STA kq2_w+1
+    STA kqa_e1+1
+    STA kqa_w1+1
+    STA kqa_e2+1
+    STA kqa_w2+1
+    STA kqo_e1+1
+    STA kqo_w1+1
+    STA kqo_e2+1
+    STA kqo_w2+1
+    LDA kq_base+1
+    STA kq1_e+2
+    STA kq1_w+2
+    STA kq2_e+2
+    STA kq2_w+2
+    STA kqa_e1+2
+    STA kqa_w1+2
+    STA kqa_e2+2
+    STA kqa_w2+2
+    STA kqo_e1+2
+    STA kqo_w1+2
+    STA kqo_e2+2
+    STA kqo_w2+2
+    LDA kq_base
+    LSR A
+    LSR A
+    LSR A
+    CLC
+    ADC kq_ncols
+    TAX
+    LDA kq_max,X
+    STA kq_cross
+    RTS
+
+IF HI(P%) <> HI(P% + 20 + 32 + KQ_MAXM + 128)
+    ALIGN &100                  \ (an indexed read that crossed a page would take a cycle more)
+ENDIF
+.kq_top_op  EQUB &4C, &AD       \ by the single's presence: JMP past it, or LDA kq_src
+.kq_t1lo    EQUB LO(kq2_go), LO(kq_src)
+.kq_t1hi    EQUB HI(kq2_go), HI(kq_src)
+.kq_t2lo    EQUB LO(kql_reg), LO(kq_src)
+.kq_t2hi    EQUB HI(kql_reg), HI(kq_src)
+.kq_telo    EQUB LO(kq_done), LO(kqa_h1), LO(kqa_h2), LO(kqo_bc), LO(kqo_da)
+.kq_tehi    EQUB HI(kq_done), HI(kqa_h1), HI(kqa_h2), HI(kqo_bc), HI(kqo_da)
+.kq_max                         \ max(0, i - 32)
+    FOR i, 0, 31 + KQ_MAXM
+        IF i > 32
+            EQUB i - 32
+        ELSE
+            EQUB 0
+        ENDIF
+    NEXT
+.kq_wrap                        \ a row's page after stepping up the ring: below the screen, round it
+    FOR i, 0, 127
+        IF i < screen_base_page
+            EQUB i + screen_size_pages
+        ELSE
+            EQUB i
+        ENDIF
+    NEXT
+ASSERT HI(kq_top_op) = HI(P% - 1)
+
+\ the pair tables (as fused.6502's, from kq_p)
+MACRO KQ_FAMILY eh, el, oh, ol
+    FOR ve, 0, 3
+    FOR vo, 0, 3
+    IF ve + vo > 0
+    IF ve = 1
+        LDA kq_p+1
+    ELIF ve = 2
+        LDA kq_p+3
+    ELIF ve = 3
+        LDA kq_p+5
+    ENDIF
+    IF ve = 0
+        IF vo = 1
+            LDA kq_p+0
+        ELIF vo = 2
+            LDA kq_p+2
+        ELSE
+            LDA kq_p+4
+        ENDIF
+    ELSE
+        IF vo = 1
+            ORA kq_p+0
+        ELIF vo = 2
+            ORA kq_p+2
+        ELIF vo = 3
+            ORA kq_p+4
+        ENDIF
+    ENDIF
+    STA kq_ptab + (ve DIV 2) * eh + (ve AND 1) * el + (vo DIV 2) * oh + (vo AND 1) * ol
+    ENDIF
+    NEXT
+    NEXT
+ENDMACRO
+.kq_build_aligned
+    KQ_FAMILY &80, &08, &40, &04
+    KQ_FAMILY &20, &02, &10, &01
+    RTS
+.kq_build_odd
+    KQ_FAMILY &20, &02, &40, &04
+    KQ_FAMILY &80, &08, &10, &01
+    RTS
+
+ALIGN &100
+\ ---- kq_line: one line of the head entry's sprite, and its ending -----------------------------
+\ A column: the sheet byte masked to its pair indexes the table; the screen byte exclusive-ored
+\ with it is stored, or (bit 7 set: background) stored to the dummy page instead, in the same
+\ time.
+.kq_line
+    LDA kq_src+1                \ the sheet's page
+    STA kq1_s+2
+    STA kq2_s+2
+    STA kqa_s1+2
+    STA kqa_s2+2
+    STA kqo_s1+2
+    STA kqo_s2+2
+    STA kqo_s3+2
+.kq1_go
+    LDA kq_src                  \ (or JMP kq2_go)
+    CLC
+.kq1_k
+    ADC #0
+    TAX
+.kq1_s
+    LDA &FF00,X
+.kq1_m
+    AND #0
+    STA kq1_l+1
+    LDY kq_d
+.kq1_l
+    LDA kq_ptab
+.kq1_e
+    EOR &FFFF,Y
+    BMI kq1_x
+.kq1_w
+    STA &FFFF,Y
+    JMP kq2_go
+.kq1_x
+    STA KQ_DUMMY,Y
+    JMP kq2_go
+.kq2_go
+    LDA kq_src                  \ (or JMP kql_reg)
+    CLC
+.kq2_k
+    ADC #0
+    TAX
+.kq2_s
+    LDA &FF00,X
+.kq2_m
+    AND #0
+    STA kq2_l+1
+    LDA kq_d
+    AND #7
+    TAY
+.kq2_l
+    LDA kq_ptab
+.kq2_e
+    EOR &FFFF,Y
+    BMI kq2_x
+.kq2_w
+    STA &FFFF,Y
+    JMP kql_reg
+.kq2_x
+    STA KQ_DUMMY,Y
+    JMP kql_reg
+.kql_reg
+    LDA kq_src
+    CLC
+.kql_k
+    ADC #0
+    TAX
+    LDA kq_d
+    SEC
+.kql_y0
+    SBC #0                      \ (C stays set, through the loops)
+    TAY
+.kql_m
+    LDA #0
+    STA kq_n
+.kql_go
+    JMP kq_done                 \ (patched: the loop's entry)
+
+.kqa_h1
+.kqa_s1
+    LDA &FF00,X
+.kqa_m1
+    AND #&33
+    STA kqa_l1+1
+.kqa_l1
+    LDA kq_ptab
+.kqa_e1
+    EOR &FFFF,Y
+    BMI kqa_x1
+.kqa_w1
+    STA &FFFF,Y
+    JMP kqa_n1
+.kqa_x1
+    STA KQ_DUMMY,Y
+    JMP kqa_n1
+.kqa_n1
+    DEC kq_n
+    BEQ kqa_out
+    TYA
+    SBC #8
+    TAY
+    NOP                         \ (as the other half's step)
+    JMP kqa_h2
+.kqa_h2
+.kqa_s2
+    LDA &FF00,X
+.kqa_m2
+    AND #&CC
+    STA kqa_l2+1
+.kqa_l2
+    LDA kq_ptab
+.kqa_e2
+    EOR &FFFF,Y
+    BMI kqa_x2
+.kqa_w2
+    STA &FFFF,Y
+    JMP kqa_n2
+.kqa_x2
+    STA KQ_DUMMY,Y
+    JMP kqa_n2
+.kqa_n2
+    DEC kq_n
+    BEQ kqa_out
+    TYA
+    SBC #8
+    TAY
+.kqa_step
+    DEX                         \ (or INX, mirrored)
+    JMP kqa_h1
+.kqa_out
+    JMP kq_done
+
+ASSERT HI(kq_line) = HI(P% - 1)   \ (the line's head and the aligned loop in a page: no branch crosses one)
+ALIGN &100
+.kqo_bc
+.kqo_s1
+    LDA &FF00,X
+    AND #&66
+    STA kqo_l1+1
+.kqo_l1
+    LDA kq_ptab
+.kqo_e1
+    EOR &FFFF,Y
+    BMI kqo_x1
+.kqo_w1
+    STA &FFFF,Y
+    JMP kqo_n1
+.kqo_x1
+    STA KQ_DUMMY,Y
+    JMP kqo_n1
+.kqo_n1
+    DEC kq_n
+    BEQ kqo_out
+    TYA
+    SBC #8
+    TAY
+.kqo_st1
+    DEX                         \ (facing right; NOP mirrored)
+.kqo_da
+.kqo_s2
+    LDA &FF00,X
+    AND #&11
+    STA kqo_or+1
+.kqo_s3
+    LDA &FF01,X
+    AND #&88
+.kqo_or
+    ORA #0
+    STA kqo_l2+1
+.kqo_l2
+    LDA kq_ptab
+.kqo_e2
+    EOR &FFFF,Y
+    BMI kqo_x2
+.kqo_w2
+    STA &FFFF,Y
+    JMP kqo_n2
+.kqo_x2
+    STA KQ_DUMMY,Y
+    JMP kqo_n2
+.kqo_n2
+    DEC kq_n
+    BEQ kqo_out
+    TYA
+    SBC #8
+    TAY
+.kqo_st2
+    NOP                         \ (INX mirrored)
+    JMP kqo_bc
+.kqo_out
+    JMP kq_done
+
+\ the line's ending: the sprite's last line (the entry leaves the queue), a row's last (the
+\ row above, round the ring), or the next line of this row
+.kq_done
+    DEC kq_lines
+    BMI kq_fin
+    LDA kq_d
+    AND #7
+    BEQ kq_rowst
+    DEC kq_d
+    CLC
+    LDA kq_src
+    ADC kq_step
+    STA kq_src
+    LDA kq_src+1
+    ADC kq_step+1
+    STA kq_src+1
+    RTS
+.kq_rowst
+    LDA kq_a0
+    STA kq_d
+    CLC
+    LDA kq_src
+    ADC kq_step
+    STA kq_src
+    LDA kq_src+1
+    ADC kq_step+1
+    STA kq_src+1
+    SEC
+    LDA kq_base
+    SBC #&40
+    STA kq_base
+    LDA kq_base+1
+    SBC #&02
+    TAX
+    LDA kq_wrap,X
+    STA kq_base+1
+    JMP kq_rowpatch
+.kq_fin
+    LDA #0
+    STA kq_act
+    CLC
+    LDA kq_h
+    ADC #16
+    STA kq_h
+    RTS
+
+ASSERT HI(kqo_bc) = HI(P% - 1)    \ (the odd loop and the endings in a page)
+\ ---- a clear: steps of up to 128 bytes, each kc_inc on from the last round the ring ----------
+.kq_chdr
+    LDA #LO(kq_cstep)
+    STA kqs_jsr+1
+    STA kqf_jsr+1
+    LDA #HI(kq_cstep)
+    STA kqs_jsr+2
+    STA kqf_jsr+2
+    LDA kq_a+3,Y
+    STA kq_lines
+    LDA #1                      \ (never a row's last line, to the scheduler)
+    STA kq_d
+    LDA #0
+    STA kq_cross
+    STA kq_tag+1
+    STA kq_tag+2
+    LDA kq_a+6,Y
+    STA kc_addr
+    LDA kq_a+7,Y
+    STA kc_addr+1
+    LDA kq_a+8,Y
+    STA kc_len
+    LDA kq_a+9,Y
+    STA kc_rep
+    LDA kq_a+10,Y
+    STA kc_inc
+    LDA kq_a+11,Y
+    STA kc_inc+1
+    LDA kq_a2+12,Y
+    STA kq_cbl
+    LDA kq_a2+13,Y
+    STA kq_cbh
+    LDA kq_b+6,Y
+    STA kq_cbl+2
+    LDA kq_b+7,Y
+    STA kq_cbh+2
+    RTS
+.kq_cstep
+    LDX kc_rep                  \ the runs of this step
+.kc_r
+    LDA kc_addr
+    STA kc_st+1
+    LDA kc_addr+1
+    STA kc_st+2
+    LDY kc_len
+    LDA #0
+.kc_l
+.kc_st
+    STA &FFFF,Y
+    DEY
+    BPL kc_l
+    CLC
+    LDA kc_addr
+    ADC kc_inc
+    STA kc_addr
+    LDA kc_addr+1
+    ADC kc_inc+1
+    TAY
+    LDA kq_wrapup,Y
+    STA kc_addr+1
+    DEX
+    BNE kc_r
+ASSERT HI(kc_r) = HI(P%)
+    DEC kq_lines
+    BMI kc_fin
+    RTS
+.kc_fin
+    DEC kq_nclr
+    LDA #0
+    STA kq_act
+    CLC
+    LDA kq_h
+    ADC #16
+    STA kq_h
+    RTS
+IF HI(P%) <> HI(P% + 136)
+    ALIGN &100
+ENDIF
+.kq_wrapup                      \ a page after stepping down the ring: past its end, round it
+    FOR i, 0, 135
+        IF i >= &80
+            EQUB i - screen_size_pages
+        ELSE
+            EQUB i
+        ENDIF
+    NEXT
+
+\ ---- kq_clear: the game queues a clear.  kt_c = the first address, A = a step's bytes less one
+\ (at most 127), X = the steps less one, Y = 0: steps 32 on (a row's blocks), 1: 576 on (a
+\ column's rows).  No step may run past the ring's end (the caller sees to it). ---------------
+.kq_clear
+{
+    STA kt_tmp
+    STX kt_rows
+    STY kt_side
+    LDA elk_u
+    STA kt_c
+    LDA elk_u+1
+    STA kt_c+1
+    TYA                         \ (a column's side is 1 or 2, a row's 4 or 8)
+    AND #3
+    CMP #1
+    LDA #0
+    ROL A
+    STA kt_y
+    BEQ nocross                 \ (ROL left Z for kt_y; STA keeps it)
+    LDA kt_tmp                  \ a column: a row whose cells run past the ring's end (or a scroll wider
+    BMI cross                   \ than a step) is the caller's to clear, after the queue is emptied
+    LDX #VH*4
+    LDY kt_c+1                  \ (the high byte rides in Y round the loop)
+.chk
+    CPY #&7F
+    BNE chk1
+    LDA kt_c
+    CLC
+    ADC kt_tmp
+    BCS cross
+.chk1
+    CLC
+    LDA kt_c
+    ADC #&40
+    STA kt_c
+    TYA
+    ADC #&02
+    TAY
+    LDA kq_wrapup,Y
+    TAY
+    DEX
+    BNE chk
+    LDA elk_u+1                 \ (kt_c's low byte is back where it began: VH*4 steps of &40 is a multiple of &100)
+    STA kt_c+1
+    JMP nocross
+.cross
+    SEC
+    RTS
+.nocross
+    \ A clear still queued from an earlier scroll is of cells that left by one of the view's
+    \ sides (kq_cside: 1 left, 2 right, 4 top, 8 bottom).  If this scroll brings cells in by
+    \ that side, they may be those cells, and the strips are drawn at once: so the queue is
+    \ emptied first.  (Cells leaving by the other sides are no part of what comes in.)
+    \ And the ring's rows are 72 cells for the view's 56 (36 rows for its 16): a column that left
+    \ by one side is a cell of the next row's far side 16 cells of scroll later.  So the view may
+    \ scroll no further than that while a clear is queued (kq_cdx, kq_cdy: cells and rows
+    \ scrolled since the queue last had no clear, the queued clears' own included).
+    LDA kq_nclr
+    BNE pend
+    STA kq_cside
+    STA kq_cdx
+    STA kq_cdy
+.pend
+    LDX kt_side
+    LDA opp,X
+    AND kq_cside
+    BNE old
+    LDA kt_y                    \ (0: a row, 1: a column of kt_tmp + 1 cells)
+    BEQ arow
+    SEC
+    LDA kq_cdx
+    ADC kt_tmp
+    STA kq_cdx
+    CMP #17
+    BCC fresh
+    BCS old
+.arow
+    INC kq_cdy
+    LDA kq_cdy
+    CMP #17
+    BCC fresh
+.old
+    INC kq_stat+8
+    JSR kq_flush_k
+    LDA #0
+    STA kq_cside
+    STA kq_cdx
+    STA kq_cdy
+    LDA kt_y
+    BEQ arow2
+    LDX kt_tmp
+    INX
+    STX kq_cdx
+    BNE fresh
+.arow2
+    INC kq_cdy
+.fresh
+    LDA kq_cside
+    ORA kt_side
+    STA kq_cside
+    LDY kq_t                    \ room?
+    TYA
+    CLC
+    ADC #16
+    CMP kq_h
+    BNE room
+    INC kq_stat+9
+    JSR kq_flush_k
+    LDY kq_t
+.room
+    LDA #3
+    STA kq_a+2,Y
+    LDA kt_rows
+    STA kq_a+3,Y
+    LDA kt_c
+    STA kq_a+6,Y
+    LDA kt_c+1
+    STA kq_a+7,Y
+    LDA kt_tmp
+    STA kq_a+8,Y
+    LDX kt_y
+    LDA inclo,X
+    STA kq_a+10,Y
+    LDA inchi,X
+    STA kq_a+11,Y
+    LDA #LO(KQC_CH)
+    STA kq_a+0,Y
+    LDA #HI(KQC_CH)
+    STA kq_a+1,Y
+    LDA rep,X
+    STA kq_a+9,Y
+    \ a step: KQC_CS and, for each of its runs, KQC_CR + KQC_CB (6) a byte
+    \ kq_a2+12/13 = KQC_CS + rep * (6 (t + 1) + KQC_CR), t = kt_tmp (0..127: the caller's A, a column's
+    \ BMI cross; a row's is 31) = K + 6 rep t, K = KQC_CS + rep * (KQC_CR + 6), rep = 5 or 8 (kt_y = 0 or 1).
+    \ kt_x, kt_c, kt_rows and kt_tmp are dead after this (every reader sets them first)
+    TXA
+    BNE cm8
+    \ rep 5 (kt_y = 0, a row): t is always 31 (the only row caller, elk_clear_rows in exile.6502, passes A = 31), so
+    \ 30 t = 930 is a constant; kt_rows and kt_tmp are dead after this, so they need not be left as 32 t's high byte / 2 t
+    LDA #LO(KQC_CS + 5 * (KQC_CR + 6) + 30 * 31)
+    TAX
+    STA kq_a2+12,Y
+    LDA #HI(KQC_CS + 5 * (KQC_CR + 6) + 30 * 31)
+    JMP cmd
+.cm8
+    LDA kt_tmp                  \ rep 8: 48 t = 16 * (3 t)
+    ASL A                       \ (t < 128: C = 0)
+    ADC kt_tmp                  \ 3 t: low in A, bit 8 in C
+    TAX
+    ROR A
+    LSR A
+    LSR A
+    LSR A                       \ 3 t >> 4: the high byte of 48 t
+    STA kt_rows
+    TXA
+    ASL A
+    ASL A
+    ASL A
+    ASL A                       \ the low byte of 48 t
+    CLC
+    ADC #LO(KQC_CS + 8 * (KQC_CR + 6))
+    STA kq_a2+12,Y
+    TAX
+    LDA kt_rows
+    ADC #HI(KQC_CS + 8 * (KQC_CR + 6))
+.cmd
+    STA kq_a2+13,Y
+    CPX #(256 - KQC_CF)         \ C = the carry of low + KQC_CF (A = the high byte still)
+    ADC #0
+    STA kq_b+7,Y
+    TXA
+    CLC
+    ADC #KQC_CF
+    STA kq_b+6,Y
+    INC kq_nclr
+    TYA
+    CLC
+    ADC #16
+    STA kq_t
+    CLC
+    RTS
+.inclo  EQUB 32, &40
+.opp    EQUB 0, 2, 1, 0, 8, 0, 0, 0, 4   \ the side opposite
+.rep    EQUB 5, 8               \ runs a step: a row's fifteen blocks in three steps, a column's rows in two
+.inchi  EQUB 0, &02
+}
+
+\ ---- kq_flush: the game empties the queue now (keeps A, X, Y and the flags) -------------------
+.kq_flush_k
+    PHP
+    STA kq_sa
+    LDA kq_act
+    BNE kqf_some
+    LDA kq_h
+    CMP kq_t
+    BEQ kqf_none
+.kqf_some
+    STX kq_sx
+    STY kq_sy
+    LDA #1
+    STA kq_busy                 \ (the slot's scheduler now leaves the queue alone)
+    INC kq_stat+4
+    BNE kqf_loop
+    INC kq_stat+5
+.kqf_loop
+    LDA kq_act
+    BNE kqf_jsr
+.kqf_h
+    LDY kq_h
+    CPY kq_t
+    BEQ kqf_done
+    JSR kq_hdr
+    JMP kqf_loop
+.kqf_jsr
+    JSR kq_line                 \ (patched, as kqs_jsr)
+    LDA kq_act
+    BNE kqf_jsr
+    BEQ kqf_h                   \ (always: Z is set)
+.kqf_done
+    LDA #0
+    STA kq_busy
+    LDX kq_sx
+    LDY kq_sy
+.kqf_none
+    LDA kq_sa
+    PLP
+    RTS
+
+\ ---- kq_try: after f_setup, before the sprite's first line.  C set: the sprite is queued
+\ (the plotter's line variables are left as its lines would leave them); C clear: it is to be
+\ drawn now (the overwriting mode, a palette with bit 7 or 6, a row that straddles the ring's
+\ end), and the queue has been emptied.  Keeps X and Y. -----------------------------------------
+.kq_try
+{
+    STX kt_x
+    STY kt_y
+    LDA &01
+    ORA &02
+    ORA &10
+    ORA &20
+    ORA &11
+    ORA &22
+    AND #&C0
+    BNE refuse1
+    \ a row straddles the ring's end when its page is &7F and its last byte is past it.  Rows
+    \ go down the ring from the first: from a page of &3C to &7E, five rows meet neither end
+    LDA screen_address+1
+    SBC #screen_base_page + 12  \ (C is set here: kq_try is entered with it set and nothing since has cleared it)
+    CMP #&7F - (screen_base_page + 12)
+    BCC fits                    \ C clear into fits, both ways in
+.slow
+    LDA lines_in_sprite         \ every row, as the original tests them
+    STA kt_rows
+    LDA screen_address
+    STA kt_c
+    LDA screen_address+1
+    STA kt_c+1
+    LDA sprite_dest_offset
+.srow
+    TAX                         \ this row's last offset
+    LDA kt_c+1
+    CMP #&7F
+    BNE sok
+    TXA
+    CLC
+    ADC kt_c
+    BCS refuse2
+.sok
+    TXA
+    AND #7                      \ lines of this row less one
+    EOR #&FF                    \ (255 - t: kt_rows + 255 - t = kt_rows - t - 1 with C = 0; no staging through kt_tmp)
+    CLC
+    ADC kt_rows                 \ lines left after this row, less one (C = 1 iff kt_rows > t, as the CLC / SBC left it)
+    BCC fits
+    STA kt_rows
+    LDA kt_c                    \ (C = 1: BCC fits not taken)
+    SBC #&40
+    STA kt_c
+    LDA kt_c+1
+    SBC #&02
+    TAX
+    LDA kq_wrap,X
+    STA kt_c+1
+    LDA sprite_initial_dest_offset
+    JMP srow
+.full
+    INC kq_stat+11
+    JMP refused                 \ (no room: drawn now; it commutes with all that is queued)
+.refuse2
+    NOP
+.refuse0                        \ the overwriting mode, or a straddling row: drawn now.  These plots and
+    INC kq_stat+2               \ the queued sprites' commute (docs/kq.md); only a queued clear must
+    BNE r0                      \ come first
+    INC kq_stat+3
+.r0                             \ (a queued clear is of cells that have left the view: kq_clear sees
+    JMP refused                 \ that none is left from an earlier scroll)
+.refuse1                        \ a palette with bit 7 or 6: in its place in the order
+    INC kq_stat+10
+.refuse
+    JSR kq_flush_k
+.refused
+    LDX kt_x
+    LDY kt_y
+    CLC
+    RTS
+.fits
+    LDY kq_t                    \ room?  (seven entries at most: head = tail is empty)
+    TYA
+    ADC #16
+    CMP kq_h
+    BEQ full
+.room
+    LDA lines_in_sprite
+    STA kq_a+3,Y
+    LDA sprite_dest_offset
+    STA kq_a+4,Y
+    LDA sprite_initial_dest_offset
+    STA kq_a+5,Y
+    LDA screen_address
+    STA kq_a+6,Y
+    LDA screen_address+1
+    STA kq_a+7,Y
+    LDA elk_t                   \ (the plotter's sheet pointer and its step a line: the caller's copies)
+    STA kq_a+8,Y
+    LDA elk_t+1
+    STA kq_a+9,Y
+    LDA elk_u
+    STA kq_a+10,Y
+    LDA elk_u+1
+    STA kq_a+11,Y
+    \ the four bytes the sprite's line constants come from (kq_consts works them out in the header,
+    \ in a slot's fixed time), and the table's phase (the regular columns' first lower pixel's
+    \ parity: (a XOR x) >> 4 AND 1, and mirrored also XOR (width >> 4 AND 1) XOR 1)
+    LDX kt_x
+    LDA this_sprite_a,X
+    STA kq_b+8,Y
+    LDA this_sprite_width,X
+    STA kq_b+9,Y
+    LDA this_sprite_partflip
+    STA kq_b+11,Y
+    ASL A                       \ C = partflip bit 7 (LDA/STA/EOR below keep C)
+    LDA this_object_screen_x_low,X
+    STA kq_b+10,Y
+    EOR kq_b+8,Y                \ a XOR x, carried in A (no staging through kt_tmp; the entry's copy of a: just stored, bank RAM)
+    BCC kt_ph
+    EOR kq_b+9,Y
+    EOR #&10
+.kt_ph
+    AND #&10                    \ the phase, kept as 0 / &10 (in place: no shifting down)
+    \ the header: with the table's build if the palette or the phase is not the last queued
+    \ (A = the phase until .build: the palette tests go through X, so the phase needs no staging through kt_tmp)
+    CMP kq_key+6
+    BNE build
+    LDX &01                     \ (the palette's six bytes are three pairs, each pair one function of its first member:
+    CPX kq_key                  \ &02 = &01 * 2 or / 2, &10 = &20 * 2 or / 2, &22 = &11 * 2 or / 2, by the swap; so three compare)
+    BNE build
+    LDX &20
+    CPX kq_key+3
+    BNE build
+    LDX &11
+    CPX kq_key+4
+    BNE build
+    LDX #0                      \ (C = 1 from the equal compare, kept; Z = 1: always taken)
+    BEQ built
+.build
+    STA kq_key+6
+    CMP #&10                    \ C = the phase
+    LDA #2
+    SBC #0                      \ 2 - (1 - C) = 1 + C, and C stays 1 (no borrow: the result is 1 or 2)
+    TAX                         \ 1 aligned, 2 odd
+    LDA &01
+    STA kq_key
+    STA kq_b+0,Y
+    LDA &02
+    STA kq_key+1
+    STA kq_b+1,Y
+    LDA &10
+    STA kq_key+2
+    STA kq_b+2,Y
+    LDA &20
+    STA kq_key+3
+    STA kq_b+3,Y
+    LDA &11
+    STA kq_key+4
+    STA kq_b+4,Y
+    LDA &22
+    STA kq_key+5
+    STA kq_b+5,Y
+.built
+    TXA
+    STA kq_a+2,Y
+    LDA kq_chl,X
+    STA kq_a+0,Y
+    LDA kq_chh,X
+    STA kq_a+1,Y
+    TYA                         \ the entry is whole: the tail moves (the slot may take it at once)
+    SBC #&F0                    \ C = 1 on both ways in (SBC #&F0 = ADC #16)
+    STA kq_t
+    \ the plotter's variables as the sprite's lines leave them: lines_in_sprite &FF; the
+    \ line's offset where the last line had it (it steps down a row's lines, then restarts
+    \ at the row's first, sprite_initial_dest_offset)
+    LDA sprite_dest_offset
+    AND #7
+    CMP lines_in_sprite         \ C clear: lines beyond the first row (offset AND 7 < lines)
+    BCS same
+.rows
+    EOR #&FF                    \ (C is clear) lines beyond the first row, less one
+    ADC lines_in_sprite
+    AND #7
+    EOR #&FF
+    ADC sprite_initial_dest_offset  \ initial - ((lines - tmp - 1) AND 7)  (C is set: see .rows)
+.fin
+    STA sprite_dest_offset
+    LDA #&FF
+    STA lines_in_sprite
+    LDX kt_x
+    LDY kt_y
+    SEC
+    RTS
+.same
+    LDA sprite_dest_offset      \ within the first row
+    SEC
+    SBC lines_in_sprite
+    JMP fin
+.kt_cp
+    LDA &FFFF,X
+    RTS
+}
+\ ---- kq_try's tables ----------------------------------------------------------------------
+ALIGN &100                      \ (kq_consts reads them in a slot's fixed time: no table crosses a page)
+.kq_fmask   EQUB &88, &44, &22, &11
+.kq_css                         \ a line's cost before its regular columns: by the loop (none; aligned
+    EQUB 129, 150, 152, 173     \ from either half; odd from (B,C); odd from (D,A)), then its singles
+    EQUB 125, 146, 149, 170
+    EQUB 125, 146, 149, 170
+    EQUB 125, 146, 149, 170
+    EQUB 127, 148, 151, 172
+.kq_chl     EQUB LO(KQC_H0), LO(KQC_H1), LO(KQC_H2)
+.kq_chh     EQUB HI(KQC_H0), HI(KQC_H1), HI(KQC_H2)
+.kq_cltab   EQUW kq_cl0, kq_cla, kq_cla, kq_clbc, kq_clda
+.kq_cl0
+    FOR m, 0, KQ_MAXM
+        EQUW 0
+    NEXT
+.kq_cla
+    FOR m, 0, KQ_MAXM
+        EQUW m * KQC_A
+    NEXT
+ALIGN &100
+.kq_clbc                        \ entered at (B,C): the (D,A) columns are every second
+    FOR m, 0, KQ_MAXM
+        EQUW (m - m DIV 2) * KQC_BC + (m DIV 2) * KQC_DA
+    NEXT
+.kq_clda
+    FOR m, 0, KQ_MAXM
+        EQUW (m DIV 2) * KQC_BC + (m - m DIV 2) * KQC_DA
+    NEXT
+ASSERT HI(kq_fmask) = HI(kq_css + 19) AND HI(kq_cltab) = HI(kq_cltab + 9)
+ASSERT HI(kq_cl0) = HI(kq_cl0 + 2 * KQ_MAXM + 1) AND HI(kq_cla) = HI(kq_cla + 2 * KQ_MAXM + 1)
+ASSERT HI(kq_clbc) = HI(kq_clbc + 2 * KQ_MAXM + 1) AND HI(kq_clda) = HI(kq_clda + 2 * KQ_MAXM + 1)
+
+ALIGN &100
+\ ---- kq_consts: the sprite's line constants, in the header (a slot's fixed time), not in the
+\ game's kq_try: from the four raw bytes kq_try keeps in the entry (kq_b+8..11: the sprite's a and
+\ width bytes, the object's screen x low, the sprite's partflip), as kq_try worked them out for the
+\ fused line (src/fused.6502).  Y = the entry; keeps Y.  Branch-free: the facing picks from
+\ two-entry tables, the loop and the row costs from tables, none of which crosses a page, so it
+\ takes the same time for every sprite (the header's cost, KQC_H*, includes it)
+.kq_consts
+    LDA kq_b+8,Y
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    AND #3
+    STA kh_a
+    STA kh_ae+1                 \ (the first single's pixel mirrored, the last's facing right)
+    LDA kq_b+9,Y
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    STA kh_w
+    CLC
+    ADC kh_a
+    STA kh_e
+    STA kh_ae                   \ (the first single's facing right, the last's mirrored)
+    LDA kq_b+10,Y
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    AND #1
+    STA kh_lsng                 \ x odd: the last column is a single pixel
+    TAX                         \ the last single: LDA kq_src, or JMP past it
+    LDA kq_top_op,X
+    STA kq2_go
+    LDA kq_t2lo,X
+    STA kq2_go+1
+    LDA kq_t2hi,X
+    STA kq2_go+2
+    LDA kh_lsng
+    CLC
+    ADC kh_w                    \ x AND 1 + width
+    TAX
+    LSR A
+    CLC
+    ADC #1
+    STA kq_ncols                \ n
+    STA kh_n
+    TXA
+    AND #1
+    STA kh_p
+    EOR #1
+    STA kh_fs                   \ p = 0: the first column is a single pixel
+    TAX                         \ the first single: LDA kq_src, or JMP past it
+    LDA kq_top_op,X
+    STA kq1_go
+    LDA kq_t1lo,X
+    STA kq1_go+1
+    LDA kq_t1hi,X
+    STA kq1_go+2
+    TXA
+    ASL A
+    STA kh_fs2
+    ASL A
+    ASL A
+    STA kql_y0+1                \ the regular columns start below the first single's
+    \ the regular columns' first lower pixel, both ways: facing right e - p - 2 fs, mirrored
+    \ a + p - 1 + 2 fs (kq_try's two paths, without their branches; no borrow can reach the
+    \ second subtraction: fs = 1 only when p = 0)
+    LDA kh_e
+    SEC
+    SBC kh_p
+    SEC
+    SBC kh_fs2
+    STA kh_lsv
+    LDA kh_a
+    CLC
+    ADC kh_p
+    SEC
+    SBC #1
+    CLC
+    ADC kh_fs2
+    STA kh_lsv+1
+    \ the facing: X = 1 mirrored (partflip bit 7)
+    LDA kq_b+11,Y
+    ASL A
+    LDA #0
+    ROL A
+    TAX
+    STA kh_flip
+    LDA kh_op8,X                \ DEX, DEX, NOP facing right; INX, NOP, INX mirrored
+    STA kqa_step
+    LDA kh_op9,X
+    STA kqo_st1
+    LDA kh_op10,X
+    STA kqo_st2
+    LDA kh_m1t,X                \ the half masks
+    STA kqa_m1+1
+    LDA kh_m2t,X
+    STA kqa_m2+1
+    LDA kh_ae,X                 \ the first single: e facing right, a mirrored
+    STA kh_first
+    TXA
+    EOR #1
+    TAX
+    LDA kh_ae,X                 \ the last: a facing right, e mirrored
+    STA kh_last
+    LDX kh_flip
+    LDA kh_lsv,X
+    STA kh_ls                   \ the regular columns' first lower pixel
+    LSR A
+    LSR A
+    STA kql_k+1                 \ its sheet byte
+    LDA kh_first                \ the singles: the sheet byte and the mask of each
+    LSR A
+    LSR A
+    STA kq1_k+1
+    LDA kh_first
+    AND #3
+    TAX
+    LDA kq_fmask,X
+    STA kq1_m+1
+    LDA kh_last
+    LSR A
+    LSR A
+    STA kq2_k+1
+    LDA kh_last
+    AND #3
+    TAX
+    LDA kq_fmask,X
+    STA kq2_m+1
+    LDA kh_n
+    SEC
+    SBC kh_fs
+    SEC
+    SBC kh_lsng
+    STA kql_m+1                 \ the regular columns
+    STA kq_tag+1                \ (the probe's tag)
+    STA kh_m
+    \ the loop and its entry (kq_try's ladder as a table): 0 none; the aligned loop from its half
+    \ 1 or 2; the odd loop from (B,C), 3, or (D, the next A), 4.  Index: ls AND 3, columns <> 0,
+    \ facing right
+    CMP #1                      \ C = there are regular columns
+    LDA kh_ls
+    AND #3
+    ROL A
+    ASL A
+    ORA kh_flip
+    EOR #1                      \ (bit 0: facing right)
+    TAX
+    LDA kh_kind,X
+    TAX                         \ the loop's entry (kind k; kh_k is no longer kept: X carries it)
+    LDA kq_telo,X
+    STA kql_go+1
+    LDA kq_tehi,X
+    STA kql_go+2
+    TXA                         \ k
+    ASL A
+    TAX                         \ 2k, the cost-table pointer's index
+    LDA kq_cltab,X
+    STA kh_cp1+1
+    STA kh_cp2+1                \ SMC: both inline reads of the cost table (was one JSR kh_cp routine) take the same pointer
+    LDA kq_cltab+1,X
+    STA kh_cp1+2
+    STA kh_cp2+2
+    TXA
+    ASL A                       \ 4k
+    STA kh_c
+    LDA kh_lsng
+    ASL A
+    ORA kh_fs
+    ORA kh_c                    \ k*4 + lsng*2 + fs: both the probe's tag and the cost index
+    STA kq_tag+2                \ (the probe's tag: singles and loop)
+    TAX
+    LDA kq_css,X
+    STA kh_c
+    LDA kh_frows,X
+    STA kh_rows
+    LDA kh_m
+    ASL A
+    TAX
+.kh_cp1
+    LDA &FFFF,X                 \ SMC: operand patched above (kh_cp inlined here)
+    CLC                         \ the line's costs by ending: plain, a row's last, the sprite's last
+    ADC kh_c
+    STA kq_cbl
+    STA kh_c
+    INX
+.kh_cp2
+    LDA &FFFF,X                 \ SMC: operand patched above (kh_cp inlined here)
+    ADC #0
+    STA kq_cbh
+    TAX                         \ the high byte is carried in X (dead after the table read) instead of kh_ch
+    LDA kh_c
+    CLC
+    ADC #LO(KQC_ROW)
+    STA kq_cbl+1
+    TXA
+    ADC #HI(KQC_ROW)
+    STA kq_cbh+1
+    SEC
+    LDA kh_c
+    SBC kh_rows
+    STA kq_cbl+2
+    STA kq_cbl+3
+    TXA
+    SBC #0
+    STA kq_cbh+2
+    STA kq_cbh+3
+    RTS
+\ its tables and variables (none crossing a page: the indexed reads take the same time for all)
+IF HI(P%) <> HI(P% + 80)
+    ALIGN &100
+ENDIF
+.kh_op8     EQUB &CA, &E8
+.kh_op9     EQUB &CA, &EA
+.kh_op10    EQUB &EA, &E8
+.kh_m1t     EQUB &33, &CC
+.kh_m2t     EQUB &CC, &33
+.kh_kind                        \ index: ls AND 3 (bits 3-2), columns <> 0 (bit 1), facing right (bit 0)
+    FOR i, 0, 15
+        IF (i AND 2) = 0
+            EQUB 0
+        ELIF (i AND 4) <> 0     \ ls odd: 3 from (B,C), 4 from (D,A)
+            EQUB 3 + ((i AND 8) DIV 8)
+        ELIF ((i AND 8) DIV 8) = (i AND 1)
+            EQUB 1              \ the half whose mask is kq_try's ks_m1
+        ELSE
+            EQUB 2
+        ENDIF
+    NEXT
+.kh_frows                       \ the last line's ending, by kq_css's index: KQC_FIN, or one less
+    FOR i, 0, 19                \ for the singles-only line with the last single (index 2, 3)
+        IF i = 2 OR i = 3
+            EQUB KQC_FIN - 1
+        ELSE
+            EQUB KQC_FIN
+        ENDIF
+    NEXT
+.kh_a       EQUB 0
+.kh_w       EQUB 0
+.kh_e       EQUB 0
+.kh_lsng    EQUB 0
+.kh_n       EQUB 0
+.kh_p       EQUB 0
+.kh_fs      EQUB 0
+.kh_fs2     EQUB 0
+.kh_flip    EQUB 0
+.kh_ae      EQUB 0, 0
+.kh_lsv     EQUB 0, 0
+.kh_ls      EQUB 0
+.kh_first   EQUB 0
+.kh_last    EQUB 0
+.kh_m       EQUB 0
+.kh_tmp     EQUB 0
+.kh_c       EQUB 0
+.kh_rows    EQUB 0
+.kh_k       EQUB 0
+.kh_ch      EQUB 0
+ASSERT HI(kh_op8) = HI(P% - 1)

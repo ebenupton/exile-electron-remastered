@@ -1,0 +1,181 @@
+\ uiaux.6502 -- (ui, min/ui.6502) the AUX bank's control bytes, the way out of the game and its copier.  Assembled by
+\ min/layout.6502 at its end; min/mkgame.py lays build/min/e/AUXUI.bin into the disc's AUX at AUX_CTL.
+ORG AUX_CTL
+    EQUB &A5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0     \ (the default position, whole; state "Default"; the game bank fresh)
+    EQUB 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+ASSERT P% <= AUX_F9
+ORG AUX_F9
+.aux_f9                         \ (AUX paged, interrupts off; the game's zero page and stack as main_loop left them)
+    LDA lw_gm                   \ the copier into main memory, with the two banks' numbers, and run: the block to CP_BUF
+    STA cp_run + (cp_gm - cp_run) + 1 - CP_RUN + AUX_CP
+    LDA f9_ax + 1
+    STA cp_run + (cp_ax - cp_run) + 1 - CP_RUN + AUX_CP
+    LDX #cp_end - cp_run - 1
+.af_cp
+    LDA AUX_CP,X
+    STA CP_RUN,X
+    DEX
+    BPL af_cp
+    JMP CP_RUN
+.aux_f9b                        \ (back, AUX paged): zero page, then the block, into the position
+    LDX #&DF
+.af_z
+    LDA &00,X
+    STA AUX_P + &400,X
+    DEX
+    CPX #&FF
+    BNE af_z
+    LDX #0
+.af_b
+    LDA CP_BUF,X
+    STA AUX_P,X
+    LDA CP_BUF + &100,X
+    STA AUX_P + &100,X
+    LDA CP_BUF + &200,X
+    STA AUX_P + &200,X
+    LDA CP_BUF + &300,X
+    STA AUX_P + &300,X
+    INX
+    BNE af_b
+    LDX #PX_N - 1               \ (pan, section 55: the game bank's bytes the copier took, into the position's &4F9-)
+.af_px
+    LDA CP_BUF + PX_OFF,X
+    STA AUX_P + PX_OFF,X
+    DEX
+    BPL af_px
+    LDA #1
+    STA CT_KIND                 \ (whole)
+    STA CT_STATE                \ ("Unsaved", as the original's supervisor finds a position the game left)
+    STA CT_FROM
+    STA CT_DIRTY
+    LDA lw_pf                   \ (osr) the four banks' numbers, out of LOW before main memory is wiped: UI_ZB's order
+    STA af_zb
+    LDA lw_sp
+    STA af_zb + 1
+    LDA lw_gm
+    STA af_zb + 2
+    LDA f9_ax + 1
+    STA af_zb + 3
+    LDA #0                      \ (osr) nothing of the OS's memory is kept: main memory &0000-&2FFF wiped (the OS's pages, the
+    STA af_k + 2                \ filing system's workspace: zeros, as the MOS's own power-on clear leaves them), no stack used
+    TAX
+.af_k
+    EQUB &9D : EQUW &0000          \ (STA &0000,X, absolute: its high byte stepped)
+    INX
+    BNE af_k
+    INC af_k + 2
+    LDY af_k + 2
+    CPY #&30
+    BNE af_k
+    LDX #af_tre - af_tr - 1     \ the BREAK intercept's way back into AUX, to zero page &00 (the reset keeps &00-&E1)
+.af_t
+    LDA af_tr,X
+    STA &00,X
+    DEX
+    BPL af_t
+    STX &0284                   \ page 2's bytes a soft BREAK keeps (&027E-&029A), as a hard one sets them: the function keys'
+    STX &028F                   \ definitions emptied by the MOS (&0284), the start-up options (&028F, MODE 6), the language
+    LDA #&80                    \ found afresh at a later BREAK (&028C bit 7), the clock switch (&0283, 5: the clocks at &0291-
+    STA &028C                   \ &029A, which it indexes), the printer's ignored character (&0286); the rest zeros
+    LDA #5
+    STA &0283
+    LDA #&0A
+    STA &0286
+    LDA #&4C                    \ (&0287: JMP &0000, the intercept: &0288-&0289 are zeros)
+    STA &0287
+    LDX #3                      \ the banks to UI_ZB, and UI_ENTRY 1: the Supervisor's options, not the title
+.af_zz
+    LDA af_zb,X
+    STA UI_ZB,X
+    DEX
+    BPL af_zz
+    LDA #1
+    STA UI_ENTRY
+    JMP (&FFFC)                 \ the MOS's reset, a soft BREAK: vectors, OS variables, VDU, sound, the ROM table (the RAM banks
+                                \ hold no ROM header) and the paged ROMs' workspace claims (services 1 and 2), then af_rs
+.af_tr                          \ (at &00) the MOS's BREAK intercept: C clear at the reset's start (nothing), set at its end
+    BCC af_tr9
+    LDA #&0C
+    STA ROMSEL
+    LDA UI_ZB + 3
+    STA ROMSEL
+    STA &F4                     \ (AUX: the OS pages it back after each call)
+    JMP af_rs
+.af_tr9
+    RTS
+.af_tre
+ASSERT af_tre - af_tr < UI_ZB
+.af_rs                          \ (AUX paged, the MOS's reset all but done: no filing system, no language yet)
+    LDA #0
+    STA &0287                   \ (no intercept at a later BREAK)
+    CLI
+.af_kw                          \ every key up (SHIFT+f9's too): a key held makes a filing system decline the BREAK (the DFS's D)
+    LDA #&7A
+    JSR AF_OSBYTE
+    INX
+    BNE af_kw
+    LDA #&8F                    \ service 3 (the MOS's next step): the filing system selected, no boot (Y non-zero: SHIFT up)
+    LDX #3
+    LDY #8
+    JSR AF_OSBYTE
+    LDA #22                     \ (MODE 6: the reset's messages cleared)
+    JSR OSWRCH
+    LDA #6
+    JSR OSWRCH
+    LDX #af_cmde - af_cmd - 1   \ (the command into main memory: the filing system pages its own ROM over this one)
+.af_c
+    LDA af_cmd,X
+    STA AF_CMD,X
+    DEX
+    BPL af_c
+    LDX #LO(AF_CMD)
+    LDY #HI(AF_CMD)
+    JMP OSCLI
+.af_cmd     EQUS "RUN SUPER", 13
+.af_cmde
+.af_zb      SKIP 4
+ASSERT P% <= AUX_CP
+ASSERT PX_OFF >= &4F9 AND PX_OFF + PX_N <= &4FF AND CP_BUF + PX_OFF >= CP_BUF + &400
+\ the copier: run at CP_RUN (the game bank paged, then AUX again); kept at AUX_CP
+ORG CP_RUN
+.cp_run
+    LDA #&0C
+    STA ROMSEL
+.cp_gm
+    LDA #4
+    STA ROMSEL
+    LDX #0
+.cp_l
+    LDA background_strip_cache_sprite,X
+    STA CP_BUF,X
+    LDA background_strip_cache_sprite + &100,X
+    STA CP_BUF + &100,X
+    LDA background_strip_cache_sprite + &200,X
+    STA CP_BUF + &200,X
+    LDA background_strip_cache_sprite + &300,X
+    STA CP_BUF + &300,X
+    INX
+    BNE cp_l
+    LDA scroll_offset_x         \ (pan, section 55: the bytes the original's save leaves out, at CP_BUF + PX_OFF for aux_f9b: min/ui.6502)
+    STA CP_BUF + PX_OFF + 0
+    LDA scroll_offset_y
+    STA CP_BUF + PX_OFF + 1
+    LDA autofire_timeout
+    STA CP_BUF + PX_OFF + 2
+    LDA player_east_of_76
+    STA CP_BUF + PX_OFF + 3
+    LDA door_data_pointer_store
+    STA CP_BUF + PX_OFF + 4
+    LDA retrieve_object_marker  \ (EOR &FF: its fresh value &FF is 0 in the file)
+    EOR #&FF
+    STA CP_BUF + PX_OFF + 5
+    LDA #&0C
+    STA ROMSEL
+.cp_ax
+    LDA #7
+    STA ROMSEL
+    JMP aux_f9b
+.cp_end
+COPYBLOCK CP_RUN, cp_end, AUX_CP
+CLEAR CP_RUN, cp_end
+SAVE "build/min/e/AUXUI.bin", AUX_CTL, AUX_P

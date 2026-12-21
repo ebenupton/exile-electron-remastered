@@ -1,0 +1,734 @@
+\ plot.6502 -- Exile's sprite plotter, in the sprite bank (docs/minimal-port-plan.md sections 13, 43 and, for the division of
+\ clipping, 53).
+\
+\ This is the game's own plot_sprite (min/exile.6502 keeps the original for the BBC Micro oracle), cut to what the game's
+\ logic reads: for the object's old image and its new one, per axis, whether it is on the view and what the view's edges
+\ leave of its size (the skip flags, this_sprite_width and the heights the unchanged test compares); the tests of what the
+\ original would do next (nothing; an op; for an unchanged object that a scroll uncovered more of, a strip), whose only
+\ effects the game sees are the skip flags, the strip's width and plotter_x.  The views are the game's own (sp/po.6502
+\ e_view).  It works on the game's zero page, as the original does, and is called by the game's plot_object through the
+\ thunk TH_SPDRAW (pf/ipc.6502).
+\
+\ The drawing is the engine's (section 53; ret, plan section 59: the retained scene): the plot ends with one act on the slot's
+\ descriptor, which the tail then draws: show (dw_show: the object's whole image in world terms, dp_new: the sprite's rectangle at
+\ the object's place, or a teleporting object's shrunk one) when Exile's plot leaves the new image on the game's view, hide
+\ (dw_hide) when it does not, ensure (dw_ensure) when the object is unchanged and on it; each marks the slot dirty (dw_mark).  The executor (sp/dx.6502) alone cuts it to the
+\ window and the ring.  Images are kept as plain rectangles (sp/mksp.py: hot: the screen's bytes; cold: indices into a
+\ colour table); a record's fields are listed in sp/dx.6502.
+INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: sp/build.sh takes them from min/exile.6502)
+\ The plotter's own sixteen bytes of what was the game's zero page (&57-&66): written before they are read in every plot
+\ and read by nothing else (min/h/elkrun.mjs's exceptions), so they are the bank's: 4 cycles an access, not 6
+\ (docs/minimal-port-plan.md section 26).  The same order: each is indexed as a pair or a four, by X
+\ (s48: pz is in sp/sp.6502's first page)
+this_object_screen_x_low = pz
+this_object_screen_x_low_old = pz + 1
+this_object_screen_y_low = pz + 2
+this_object_screen_y_low_old = pz + 3
+this_object_screen_x = pz + 4
+this_object_screen_x_old = pz + 5
+this_object_screen_y = pz + 6
+this_object_screen_y_old = pz + 7
+this_sprite_a = pz + 8
+this_sprite_a_old = pz + 9
+this_sprite_b = pz + 10
+this_sprite_b_old = pz + 11
+this_sprite_flipping_flags = pz + 12
+this_sprite_flipping_flags_old = pz + 13
+this_sprite_partflip = pz + 14
+this_sprite_vertflip_old = pz + 15
+
+\ ---- if the object is teleporting, its rectangle is shrunk (the original's, as it is; section 38: the loop is a
+\ subroutine, tpr_loop, for the dry plot of sp/po.6502 too: X = 3 or 2 in, X = &FF or &FE out)
+.tpr_loop
+.L0D04
+    TXA
+    AND #&01
+    TAY
+    LDA this_object_timer,Y
+    CPX #&02
+    BCS L0D15
+    STA zp_various_9c
+    LSR A
+    LSR A
+    ADC zp_various_9c
+.L0D15
+    AND #&07
+    EOR #&07
+    STA tpr_br+1
+    LDA this_sprite_height-2,X
+    CLC
+.tpr_br
+    BCC L0D1B
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+.L0D1B
+    LDY #&FF
+    STA zp_various_9c
+    LDA this_sprite_height-2,X
+    SEC
+    SBC zp_various_9c
+    LSR A
+    AND used_in_redraw_0ba1,X
+    PHA
+    CLC
+    ADC this_sprite_b-2,X
+    ADC #&00
+    STA this_sprite_b-2,X
+    PLA
+    ADC this_object_y_low-2,X
+    STA this_object_y_low-2,X
+    BCC L0D3B
+    INC this_object_y-2,X
+.L0D3B
+    LDA zp_various_9c
+    AND used_in_redraw_0ba1,X
+    STA this_sprite_height-2,X
+    DEX
+    DEX
+    BPL L0D04
+    RTS
+
+\ ---- plot_sprite: the object's old image (X = 3 down, 1 across) and its new one (2, 0): its size, where it is on
+\ the screen, and what the view's edges leave of it
+\ ps_size: X = 3 or 2 (down): the image's size and way round (out of the loop's line, so that its branches reach)
+.ps_size
+    LDY this_object_sprite-2,X
+    LDA sprite_height_lookup,Y
+    LSR A
+    LDA sprite_width_lookup,Y
+    ROR A
+    AND #&80
+    ROR A
+    EOR this_object_flipping_flags-2,X
+    STA this_sprite_flipping_flags-2,X
+    LDA sprite_width_lookup,Y
+    AND #%11110000
+    STA this_sprite_width-2,X
+    LDA sprite_height_lookup,Y
+    AND #%11111000
+    STA this_sprite_height-2,X
+    LDA #0                      \ (the original: the sprite's place in the sheet.  Here: the image's own corner)
+    STA this_sprite_a-2,X
+    STA this_sprite_b-2,X
+    LDA this_object_flags-2,X   \ (plot_sprite_resize_if_teleporting's test)
+    AND #&10
+    BEQ plot_sprite_continued
+.plot_sprite_resize_if_teleporting     \ (s48: here, after its test)
+    JSR tpr_loop
+    INX
+    INX
+    INX
+    INX
+    CPX #2                      \ (clip: the new image's shrunk rectangle, whole, for the drawing: dp_new)
+    BNE plot_sprite_continued
+    LDA this_sprite_width
+    STA d_tw
+    LDA this_sprite_height
+    STA d_th
+    LDA this_sprite_a
+    STA d_ta
+    LDA this_sprite_b
+    STA d_tb
+    LDX #2
+.L0D4A
+    BNE plot_sprite_continued   \ (always: X = 2)
+.plot_sprite
+    LDX #&03
+    ASL skip_sprite_calculation_flags
+.plot_sprite_calculation_loop
+    BCS plot_sprite_skip_calculations
+    CPX #&02
+    BCS ps_size
+.plot_sprite_continued           \ (clip: only what the logic reads: on or off the view along this axis, and what the view's edges leave
+    LDA this_object_y_low-2,X   \ of the size; no place on the screen is made: the drawing is the whole image's, dp_new)
+    AND used_in_redraw_0ba1,X
+    SEC
+    SBC P_VL,X                  \ (the view: its first column or line)
+    TAY
+    LDA this_object_y-2,X
+    SBC P_VH,X
+    STA screen_address+1
+    TYA
+    CLC
+    ADC this_sprite_height-2,X
+    STA screen_address
+    LDA screen_address+1
+    ADC #&00
+    BMI L0E06
+    BCS L0DF0
+    TAY
+    LDA screen_address
+    SEC
+    SBC P_AL,X                  \ (its size)
+    STA screen_address
+    TYA
+    SBC P_AH,X
+    BEQ L0DD3
+    BPL plot_sprite_skip_calculations
+.L0DBC
+    CLC                         \ (on the screen)
+.plot_sprite_skip_calculations
+    ROL skip_sprite_calculation_flags
+    DEX
+    BPL plot_sprite_calculation_loop
+.plot_sprite_after_calculations      \ (s48: one of 5 and &0A without the other: the op; both: nothing; neither: the test.  It
+    LDA skip_sprite_calculation_flags   \ follows the loop; the loop's rare cuts after it)
+    AND #&0A
+    BEQ psf_no0
+    LDA skip_sprite_calculation_flags
+    AND #&05
+    BNE psf_rts
+.p_cw_rd0
+    JMP object_needs_redrawing
+.psf_rts
+    JMP dw_show                 \ (clip: Exile has nothing to do; the slot's image, if it has one, is taken off: dw_show)
+.L0DD3
+    LDA screen_address
+    SBC this_sprite_height-2,X
+    BCS plot_sprite_skip_calculations
+    EOR used_in_redraw_0ba1,X
+    STA this_sprite_height-2,X
+    CLC
+    BCC plot_sprite_skip_calculations
+.L0DF0
+    LDA screen_address
+    STA this_sprite_height-2,X
+    CLC
+    BCC plot_sprite_skip_calculations
+.L0E06
+    SEC
+    BCS plot_sprite_skip_calculations
+.psf_no0
+    LDA skip_sprite_calculation_flags
+    AND #&05
+    BNE p_cw_rd0
+.consider_whether_object_has_changed
+    LDA this_object_y_low
+    EOR this_object_y_low_old
+    AND #&F8
+    BNE p_cw_redo
+    LDA this_object_x_low
+    EOR this_object_x_low_old
+    AND #&F0
+    BNE p_cw_redo
+    LDA this_object_y
+    EOR this_object_y_old
+    BNE p_cw_redo
+    LDA this_object_x
+    EOR this_object_x_old
+    BNE p_cw_redo
+    LDA this_object_sprite
+    EOR this_object_sprite_old
+    BNE p_cw_redo
+    LDA this_object_palette
+    EOR this_object_palette_old
+    BNE p_cw_redo
+    LDA this_object_flipping_flags
+    EOR this_object_flipping_flags_old
+    BNE p_cw_redo
+    LDA this_object_flags
+    ORA this_object_flags_old
+    AND #&10
+    BNE p_cw_redo               \ (either is teleporting)
+    LDA this_sprite_width_old   \ (clip: Exile's strips, across or down, are the logic's alone: the object is unchanged, so its
+    CMP this_sprite_width       \ whole image is the slot's already.  What the game sees of a strip: the skip flags &0A, the
+    BCC p_cw_st                 \ strip's width across, plotter_x &FF)
+.redraw_object_resized_sprite
+    LDA this_sprite_height_old
+    CMP this_sprite_height
+    BCC p_cw_sd
+    JMP dw_ensure
+.p_cw_st
+    LDA this_sprite_width
+    SEC
+    SBC this_sprite_width_old
+    SBC #&10
+    STA this_sprite_width
+.p_cw_sd
+    LDA #&0A
+    STA skip_sprite_calculation_flags
+    LDA #&FF
+    STA plotter_x
+    JMP dw_ensure
+.dw_hide                          \ (no new image: the pending record empty; queued if the slot is (its pending image never shown),
+    LDA #0                      \ or if an image is drawn (it is taken off); else nothing to do.  s48: here, within reach)
+    STA R_n,X
+    LDY current_object
+    LDA D_c,Y
+    BNE dw_hm
+    TXA
+    EOR #1
+    TAY
+    LDA R_n,Y
+    BNE dw_hm
+    LDA #&FF
+    STA W_own
+    RTS
+.dw_hm
+    JMP dw_mark
+.p_cw_redo                              \ (s48: object_needs_redrawing here, from sp/dx.6502, around dp_new: no JSR, no JMPs)
+.object_needs_redrawing
+    LDA #&FF                    \ (the original's loop leaves plotter_x &FF)
+    STA plotter_x
+.dw_show                        \ (clip: the drawing's: the slot shows the new image whole if it is on (in the game's view), else nothing)
+    LDX current_object
+    LDA D_c,X                   \ (o4) the slot's last op not drawn yet: wait for it (dw_bw), so that every published position is shown
+    BEQ dw_bs
+    JMP dw_bw
+.dw_bs
+    STX W_own
+    TXA                         \ (s47: the drawn record is always taken off: it is exactly what the ring holds of it)
+    ASL A
+    ORA D_b,X
+    EOR #1
+    STA q_ri
+    TAX
+    LDA skip_sprite_calculation_flags
+    AND #&05
+    BNE dw_hide
+\ (s46: object_needs_redrawing, the op, is sp/dx.6502's: the drawn record off, the new image's set-up here, the commit)
+
+\ ==== the new image's set-up (s46, design D) =================================================================
+\ dp_new: X = the slot's pending record (sp/dx.6502).  The rectangle Exile's plotter has left for the new image (index 0 of
+\ its pairs: read unindexed), in world terms: its first byte column (low byte) and its first line in the world (13
+\ bits), its lines, its image row, its byte columns, its stored column.  Nothing of the window is read: the executor cuts
+\ the record to the window as it is when it draws it
+.dp_new
+    LDA #0                      \ (s47: its cost not yet worked out: sp/dx.6502 xr_ci)
+    STA R_cs,X
+    \ ---- the image: its sprite, palette and way round across: the last one's again, or found
+    LDA this_sprite_flipping_flags
+    ASL A
+    LDA #0
+    ROL A
+    LDY this_object_sprite
+    CPY q_ks
+    BNE q_find
+    CMP q_ka
+    BNE q_find
+    LDA this_object_palette
+    CMP q_kp
+    BEQ q_have
+    LDA q_ka
+.q_find
+    JSR q_locate
+    LDX q_ri
+.q_have
+    \ ---- (clip) the whole image: the sprite's size and its own corner, or a teleporting object's shrunk rectangle (kept by the
+    \ plotter's resize: d_t*); its place is the object's (moved by the resize when teleporting).  Nothing of a view is read
+    LDY this_object_sprite
+    LDA this_object_flags
+    AND #&10
+    BNE q_tp
+    LDA sprite_width_lookup,Y
+    AND #&F0
+    STA d_w
+    LDA sprite_height_lookup,Y
+    AND #&F8
+    STA d_h
+    LDA #0
+    STA d_a
+    STA d_b
+    BEQ q_wh                    \ (always)
+.q_tp
+    LDA d_tw
+    STA d_w
+    LDA d_th
+    STA d_h
+    LDA d_ta
+    STA d_a
+    LDA d_tb
+    STA d_b
+.q_wh
+    \ ---- across: the image's first byte column in the world (its low byte): (x, x low) / 32, the pixel's eighth
+    LDA this_object_x_low
+    AND #&F0
+    STA q_t
+    LDA this_object_x
+    ASL q_t
+    ROL A
+    ASL q_t
+    ROL A
+    ASL q_t
+    ROL A
+    STA R_cl,X
+    \ ---- down: its first line in the world: (y, y low) / 8
+    LDA this_object_y_low
+    AND #&F8
+    STA q_t
+    LDA this_object_y
+    LSR A
+    ROR q_t
+    LSR A
+    ROR q_t
+    LSR A
+    ROR q_t
+    STA R_wh,X
+    LDA q_t
+    STA R_wl,X
+    LDA d_h                     \ its rows
+    LSR A
+    LSR A
+    LSR A
+    STA q_m
+    CLC
+    ADC #1
+    STA R_hc,X
+    LDA this_sprite_flipping_flags
+    AND #&40
+    STA q_ud
+    LDA d_b                     \ the image's row for the rectangle's first line: its first row; up-down, its last
+    LSR A                       \ (and the rows are then taken in reverse)
+    LSR A
+    LSR A
+    LDY q_ud
+    BEQ q_up
+    CLC
+    ADC q_m
+.q_up
+    STA R_r0,X
+    \ ---- the rectangle's first pixel, counted from the image's left as it is on the screen (16 a pixel): the
+    \ original's place in the image; mirrored across, what is left of the image beyond its far end
+    LDA d_a
+    AND #&F0
+    LDY q_ka
+    BEQ q_j1
+    STA q_t
+    SEC
+    LDA q_w
+    SBC q_t
+    SEC
+    SBC d_w
+.q_j1
+    STA q_t
+    EOR this_object_x_low       \ the image's alignment in the world: it begins at a byte's right-hand pixel
+    AND #&10
+    STA q_odd
+    CLC                         \ the image's byte column for the rectangle's first: (pixel + alignment) / 2
+    ADC q_t
+    ROR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    STA q_c0
+    LDA this_object_x_low       \ its byte columns: (pixels + the odd one + 1) / 2
+    AND #&10
+    CLC
+    ADC d_w
+    ROR A
+    LSR A
+    LSR A
+    LSR A
+    ADC #2
+    LSR A
+    STA R_n,X
+    LDA q_h
+    STA R_h,X
+.q_all                          \ (o1-jobs: a label for elkrun's PLOG; no bytes)
+    LDA q_hot
+    BEQ q_cold
+    \ ---- hot: the image this way round at this alignment; a stored column is a byte column
+    LDY #0
+    LDA q_odd
+    BEQ P% + 4
+    LDY #2
+    LDA q_b,Y
+    STA R_cpl,X
+    LDA q_b + 1,Y
+    STA R_cph,X
+    LDA q_ud
+    ORA #&80
+    STA R_f,X
+    LDY q_c0
+    BNE qm_1
+    BEQ dw_dn                   \ (always)
+    \ ---- cold: the sheet's image is kept once, from the second pixel of its first stored byte (section 34).  The
+    \ rectangle's first byte column is the pair of stored pixels whose higher one is q_k: upright 2 x the byte column
+    \ + 2 - the alignment, and 2 on a column; across, pixels + the alignment - 2 x the byte column, and 2 back
+.q_cold
+    LDA q_ud
+    ORA q_ka
+    STA R_f,X
+    LDA q_ctv
+    STA R_ct,X
+    LDA q_odd
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    STA q_t
+    LDA q_c0
+    ASL A                       \ (C = 0)
+    LDY q_ka
+    BNE q_c2
+    ADC #3                      \ (C = 0 after it: + 2 - q_t, q_t 0 or 1; no borrow)
+    SBC q_t
+    BCS q_c1                    \ (always)
+.q_c2
+    STA q_t + 1
+    LDA q_w
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    SEC
+    ADC q_t
+    SEC
+    SBC q_t + 1
+.q_c1
+    STA R_k,X
+\ R_cp = the sheet's stored column for the pair: R_k / 4 columns on from the image's first
+    LSR A
+    LSR A
+    TAY
+    LDA q_b
+    STA R_cpl,X
+    LDA q_b + 1
+    STA R_cph,X
+    TYA
+    BEQ qm_x
+.qm_1
+    CLC
+    LDA R_cpl,X
+    ADC q_h
+    STA R_cpl,X
+    BCC P% + 5
+    INC R_cph,X
+    DEY
+    BNE qm_1
+.qm_x
+.dw_dn
+.dw_mark
+    LDX current_object
+    LDA D_c,X
+    BNE dw_rel
+.dw_tg
+    LDA #1                      \ (o4) the loop's tag, 1 or 2 (sp_dr changes it at each loop's start): D_c,k says which loop published k's op
+    STA D_c,X
+    TXA                         \ (ret: the player's slot is dirty by D_c alone: the tail takes it first)
+    BEQ dw_rel
+    LDY q_wr
+    STA D_q,Y
+    INY
+    TYA
+    AND #31
+    STA q_wr
+.dw_rel
+IF BEDC
+    LDA bd_cur                  \ (the bed, s47: the request rides with the queued op; main memory, for the bed's driver)
+    STA bd_r,X
+    LDA #1
+    STA bd_q,X
+    STA bd_k
+ENDIF
+    LDA #&FF
+    STA W_own                 \ (given back: the executor may take it from here)
+    STA W_w                     \ (ret: work for the tail; was low's LW_DQ, which nothing has read since section 58)
+    RTS
+\ dw_ensure (clip): an unchanged object whose image is on: the slot shows it already, unless a jump has emptied the records since
+\ (sp_init): then it is drawn (Exile's plotter, whose logic is the original's, has nothing to do for it)
+.dw_ensure
+    LDX current_object
+    STX W_own
+    TXA
+    ASL A
+    ORA D_b,X
+    LDY D_c,X
+    BEQ P% + 4
+    EOR #1
+    TAY
+    LDA R_n,Y
+    BNE de_x
+    JMP dw_show
+.de_x
+    LDA #&FF
+    STA W_own
+    RTS
+\ dw_bw (o4): slot X's last op is not drawn yet: the slot given back (an ensure owns it, and the tail stops at an owned slot), the op
+\ waited for (sd_wt: shown in the next window), and then the new one.  (With interrupts off no tail can come: replaced, as before)
+.dw_bw
+    LDA #&FF
+    STA W_own
+    JSR sd_wt
+    JMP dw_bs
+\ qu_nx: upright, a cell row after the first (A = the lines left, C = 1): qu_cell's work for a cell's first line
+\ (sp/loops.6502's qh_nc comes here; section 26)
+.qu_nx
+    CMP #8                      \ the cell's lines, or all that are left: less one
+    BCC P% + 4
+    LDA #8
+    TAY
+    DEY
+    STY x_m
+    STY qu_y + 1
+    LDA x_a                     \ the screen: 576 bytes on, the ring wrapped (only its end, down)
+    CLC
+    ADC #&40
+    STA x_a
+    STA qu_eor + 1
+    STA qu_st + 1
+    LDA x_a + 1
+    ADC #2
+    CMP #&80
+    BCC P% + 4
+    SBC #&50
+    STA x_a + 1
+    STA qu_eor + 2
+    STA qu_st + 2
+    LDA x_a                     \ the screen's low byte after the last column
+    CLC
+    ADC x_n8
+    STA qu_end + 1
+    TYA                         \ the image's bytes from row x_r; the next cell's from x_r + lines
+    SEC
+    ADC x_r
+    LDY x_r
+    STA x_r
+    TYA
+    CLC
+    ADC x_cp
+    STA qu_ld + 1
+    LDA x_cp + 1
+    ADC #0
+    STA qu_ld + 2
+    JMP qg_u                    \ (fj, plan section 72)
+.x_span                         \ (s46: a span of a record: sp/dx.6502 sets x_*)
+    LDA x_l0
+    LSR A
+    LSR A
+    LSR A
+    TAY
+    CLC
+    LDA x_cb
+    ADC r576l,Y
+    STA x_a
+    LDA x_cb + 1
+    ADC r576h,Y
+    WRAPA
+    STA x_a + 1
+    LDA x_l0
+    AND #7
+    LDY x_hot
+    BNE P% + 5
+    JMP TH_SPAN                 \ (o5: a sheet image's span: AUX's sheet loop, sp/ax.6502 ax_span, through the thunk; A = the first
+    TAY                         \ line's place in its cell)
+    LDA x_nc                    \ (hot: 8 x the columns, the screen's low byte at a cell row's end)
+    ASL A
+    ASL A
+    ASL A
+    STA x_n8
+    TYA
+    JMP qh_cell
+\ (o5: qs_down .. q_xz, the sheet loop's set-up and column steps, are AUX's now: sp/ax.6502; qs_q, the sheet jobs, gone)
+\ ---- q_locate: Y = the sprite, A = its way round across (0, 1); the palette is this_object_palette,X: where its
+\ rectangles are: a hot image's at each pixel alignment (q_hot = 1), if it is kept; else the sheet's (q_hot = 0),
+\ and the colour table for the palette this way round.  The image's key (q_ks, q_kp, q_ka), its width (q_w:
+\ pixels less one, in the top four bits) and rows (q_h)
+.q_locate
+    STY q_ks
+    STA q_ka
+    LDA this_object_palette
+    STA q_kp
+    LDA sprite_width_lookup,Y
+    AND #&F0
+    STA q_w
+    LDA sprite_height_lookup,Y
+    LSR A
+    LSR A
+    LSR A
+    CLC
+    ADC #1
+    STA q_h
+    LDX sp_hx,Y                 \ the sprite's hot images, one after another in the list (s48: by image: the sprite + &80 across,
+    BMI ql_cold                 \ and the palette)
+    LDA q_ka
+    LSR A
+    TYA
+    BCC P% + 4
+    ORA #&80
+    STA q_kz
+.ql_1
+    LDA sp_hs,X
+    CMP q_kz
+    BNE ql_n
+    LDA sp_hp,X
+    CMP q_kp
+    BEQ ql_hit
+.ql_n
+    INX
+    LDA sp_hs,X
+    AND #&7F
+    CMP q_ks
+    BEQ ql_1
+    BNE ql_cold
+.ql_hit
+    TXA
+    ASL A
+    TAX
+    LDA sp_hl,X
+    STA q_b
+    LDA sp_hh,X
+    STA q_b + 1
+    LDA sp_hl + 1,X
+    STA q_b + 2
+    LDA sp_hh + 1,X
+    STA q_b + 3
+    LDA #&80                    \ (s46: the record's kind)
+    STA q_hot
+    RTS
+.cg_hit                         \ (s48: ct_get's hit, here within its loop's reach)
+    LDA sp_xt,X
+    STA q_ctv
+    RTS
+.ql_cold
+    LDX q_ks
+    LDA sp_sl,X
+    STA q_b
+    LDA sp_sh,X
+    STA q_b + 1
+    LDA #0
+    STA q_hot
+\ ct_get: the colour table (q_ct's operand: its place in sp_ct) for the palette q_kp, this way round (q_ka): one made
+\ already, or made now in the place of the oldest
+.ct_get
+    LDX #15
+.cg_1
+    LDA ct_p,X
+    CMP q_kp
+    BNE cg_2
+    LDA ct_a,X
+    CMP q_ka
+    BEQ cg_hit
+.cg_2
+    DEX
+    BPL cg_1
+    LDA #16                     \ (s46: not a table a record uses: sp/dx.6502; sixteen tries at most)
+    STA cu_n
+    LDX ct_n
+.cg_n
+    INX
+    TXA
+    AND #15
+    STA ct_n
+    TAX
+    DEC cu_n
+    BEQ cg_u                    \ (sixteen tries: made anew in place X even if a record uses it.  s48: counted over the whole
+.cg_j                           \ recording, cg_n's runs less cg_j's: none.  docs/minimal-port-plan.md section 44)
+    JSR ct_used
+    BCS cg_n
+.cg_u
+    LDA q_ka
+    STA ct_a,X
+    LDA q_kp
+    STA ct_p,X
+    LDA sp_xt,X                 \ (q_ct's operand: the table's entries start at its number's bits 7, 4, 3, 0)
+    STA q_ctv
+    LDY q_ka                    \ (o5) the table made in AUX's sp_ct (sp/ax.6502 ax_ct, through the thunk: A the palette, X the table,
+    LDA q_kp                    \ Y across)
+    JMP TH_CT

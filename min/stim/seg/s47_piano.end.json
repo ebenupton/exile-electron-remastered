@@ -1,0 +1,23 @@
+{
+ "parent_loops": 18592,
+ "loops": 18734,
+ "px": 2606,
+ "py": 2986,
+ "energy": 253,
+ "held": -1,
+ "heldType": -1,
+ "pockets_used": 2,
+ "vx": 0,
+ "vy": 3,
+ "pan_offsets_at_end": {
+  "x": 0,
+  "y": 0
+ },
+ "macros": "I! I! wait east KK k! o! fire2 O! K! fire2 up fire2 turn k! fire2 fire2",
+ "min_energy": 253,
+ "piano_x": 2574.9375,
+ "search": {
+  "K": 40,
+  "SEED": 1
+ }
+}

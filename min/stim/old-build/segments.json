@@ -1,0 +1,399 @@
+{
+ "build": "port/build/min/e (minimal Electron port)",
+ "loop0": "the game's first process_keys after the loader (no keys before it)",
+ "keys_format": "39 bytes a loop (min/h/keys.mjs)",
+ "segments": [
+  {
+   "name": "s01_switch",
+   "script": "seg/s01_switch.mjs",
+   "parent": null,
+   "start": 0,
+   "end": 201,
+   "inputs": [],
+   "keys": "seg/s01_switch.keys.bin",
+   "intent": "touch the switch that unlocks the Perseus floor doors (type 66, flags bit 7); fall through the floor door to the lower deck",
+   "route": "idle 60 loops; W until px>=2514 (switch touched at loop 94); Q to px<=2503; fall to py>=1950 (lower deck); Q to px<=2504; fall to py>=2000",
+   "goal": "switch flags bit 7 set and py>=2000",
+   "sensitivity": "object 13 (the switch) and the floor door objects; loop-count based idle (60) matches the enhanced opening"
+  },
+  {
+   "name": "s02_pericles",
+   "script": "seg/s02_pericles.mjs",
+   "parent": "s01_switch",
+   "start": 201,
+   "end": 615,
+   "inputs": [
+    "/Users/ebenupton/exile/video2/w0.reg.json (video frames 1505-1575 as waypoints)"
+   ],
+   "keys": "seg/s02_pericles.keys.bin",
+   "intent": "land on the Pericles (floor near 2556,2282) and Remember (R)",
+   "route": "track waypoints from the video (frames 1505-1575 every 5); flyTo(2558,2282); settle; R held 2 loops",
+   "goal": "landed (vx=vy=0) within 8 px of 2558,2282; R pressed",
+   "sensitivity": "the landing point; the video track and the reactive controller (kx=ky=0.8, vmax 20)"
+  },
+  {
+   "name": "s03_grenade",
+   "script": "seg/s03_grenade.mjs",
+   "parent": "s02_pericles",
+   "start": 615,
+   "end": 2095,
+   "inputs": [
+    "/Users/ebenupton/exile/stimulus/run.golden.json (checkpoints 325-675 as waypoints)"
+   ],
+   "keys": "seg/s03_grenade.keys.bin",
+   "intent": "pick up the grenade on the ledge near 3073,2523 and pocket it (S)",
+   "route": "golden waypoints 325-675; ledge east to 3042,2504; hover at 3068,2518 / 3068,2514 / 3072,2519 pressing COMMA with thrust combinations; picked up at loop 2077; S",
+   "goal": "held type 80 then pockets_used 1",
+   "sensitivity": "grenade position; hover and COMMA timing (picked up after a few tries); the golden route"
+  },
+  {
+   "name": "s04_teleport",
+   "script": "seg/s04_teleport.mjs",
+   "parent": "s03_grenade",
+   "start": 2095,
+   "end": 2157,
+   "inputs": [],
+   "keys": "seg/s04_teleport.keys.bin",
+   "intent": "teleport (T) back to the position remembered at the Pericles",
+   "route": "T twice; 60 idle loops",
+   "goal": "px,py within 10 of 2556,2282",
+   "sensitivity": "teleport lands 7 px off the remembered point (2549,2282)"
+  },
+  {
+   "name": "s05_door",
+   "script": "seg/s05_door.mjs",
+   "parent": "s04_teleport",
+   "start": 2157,
+   "end": 2433,
+   "inputs": [],
+   "keys": "seg/s05_door.keys.bin",
+   "intent": "blow the bridge roof door: grenade from the pocket (G), dropped on the door (M), ship clears up-left before the blast",
+   "route": "fly to 2440,2400; G until held type 80; 4 idle; M twice; flyTo 2400,2350 (clear); idle until the door object is gone (138 loops after the drop)",
+   "goal": "door object (type 0x3c at 2448,2432, read from the object list) gone; ship alive",
+   "sensitivity": "the blast radius and knock-back: a ship left under the door is thrown up the shaft (energy 255 to 5 when idle or flying straight up); the up-left move keeps energy 255. Door place read from state; the 2400,2350 clear point is hand-picked (scratch test, four variants)"
+  },
+  {
+   "name": "s06_bridge",
+   "script": "seg/s06_bridge.mjs",
+   "parent": "s05_door",
+   "start": 2433,
+   "end": 2579,
+   "inputs": [],
+   "keys": "seg/s06_bridge.keys.bin",
+   "intent": "drop through the hole into the bridge (inside the box px 2425..2470, py 2440..2470)",
+   "route": "flyTo 2446,2400 (climb back above the hole); descend steering to the door's x (from the object list) with L and Q/W; W back east when below 2440",
+   "goal": "px,py inside the box",
+   "sensitivity": "the hole's place (read from state); the climb point 2446,2400 is hand-picked"
+  },
+  {
+   "name": "s07_bridgegren",
+   "script": "seg/s07_bridgegren.mjs",
+   "parent": "s06_bridge",
+   "start": 2579,
+   "end": 2667,
+   "keys": "seg/s07_bridgegren.keys.bin",
+   "intent": "pocket the two grenades inside the bridge (enhanced: both bridge grenades pocketed)",
+   "route": "Q with COMMA until the grenade is held (2 tries each), then S; second grenade the same way; Q x40 between",
+   "goal": "two grenades pocketed (pockets_used 2)",
+   "sensitivity": "the two grenades' positions in the bridge (slots 1 and 7 at about 2435,2475 and 2432,2475)",
+   "hand_tuned_constants": [
+    "Q x40 after the first pocket (walks clear of the first grenade's place)",
+    "60-loop limit on each pick-up attempt"
+   ]
+  },
+  {
+   "name": "s08_outbridge",
+   "script": "seg/s08_outbridge.mjs",
+   "parent": "s07_bridgegren",
+   "start": 2667,
+   "end": 3139,
+   "keys": "seg/s08_outbridge.keys.bin",
+   "intent": "fly out of the bridge and land east of the Pericles (enhanced: flew out of bridge, landed east of Pericles)",
+   "route": "flyTo 2450,2448 / 2448,2400 / 2454,2380 / 2475,2270 / 2650,2270 / 2650,2470, then 30 idle loops",
+   "goal": "landed (vx, vy small) east of the Pericles, past px 2640",
+   "sensitivity": "the enhanced waypoints (sample 1283 track); the hole at about 2446,2400",
+   "hand_tuned_constants": [
+    "the five waypoints (from the enhanced s2b track; the roof hole's place from segment 5)",
+    "tol 6, 30 idle loops"
+   ]
+  },
+  {
+   "name": "s09_gear",
+   "script": "seg/s09_gear.mjs",
+   "parent": "s08_outbridge",
+   "start": 3139,
+   "end": 3275,
+   "keys": "seg/s09_gear.keys.bin",
+   "intent": "remember beside the landing gear (enhanced sample 1756)",
+   "route": "flyTo 2566,2506; 20 idle loops; R",
+   "goal": "landed beside the gear within 4 px of 2566,2506; R pressed",
+   "sensitivity": "the spot's position (golden sample 1750)",
+   "hand_tuned_constants": [
+    "SPOT 2566,2506 (the enhanced remembered spot)",
+    "20 idle loops before R"
+   ]
+  },
+  {
+   "name": "s10_hull",
+   "script": "seg/s10_hull.mjs",
+   "parent": "s09_gear",
+   "start": 3275,
+   "end": 3452,
+   "keys": "seg/s10_hull.keys.bin",
+   "intent": "up the airlock past the cannon, pocket the hull grenade, teleport back to the landing gear (enhanced s2c)",
+   "route": "P climb with px held to the cannon's x; greedy fork search (seed 7) lifting the cannon and pushing it west, to the point beside the grenade; walk onto the grenade with COMMA; S; T",
+   "goal": "pockets_used 3; back within 12 px of the remembered spot; energy 255",
+   "sensitivity": "the shaft is 3-4 px wide at the cannon's x (px 2563-2566); the cannon's and grenade's places are read from the object list (types 70, 80); the search is seeded and its outcome depends on the exact parent state",
+   "hand_tuned_constants": [
+    "hull floor = cannon rest y - 6",
+    "point beside the grenade = grenade - (8,12)",
+    "search: seed 7, 30 candidates x 24 loops, move set, done at score < 20",
+    "20 idle loops after the landing"
+   ]
+  },
+  {
+   "name": "s11_greendoor",
+   "script": "seg/s11_greendoor.mjs",
+   "parent": "s10_hull",
+   "start": 3452,
+   "end": 3743,
+   "keys": "seg/s11_greendoor.keys.bin",
+   "intent": "destroy the green door at the foot of the hole (enhanced s3a, s3b), energy kept",
+   "route": "R; DOWN x2; G (grenade in hand); Q to the hole and fall; M on landing; T to the gear; wait for the blast; R",
+   "goal": "door object (type &3c under the landing place) gone after an explosion at its place; ship at the gear, energy >= 250, 2 grenades pocketed",
+   "sensitivity": "turret bullets down the hole (time at the foot is 4 loops); the grenade's fuse (about 96 loops); the remembered position must be renewed before T",
+   "hand_tuned_constants": [
+    "fall detection: py 40 below the walking level; landing: 100 below and |vy| <= 4",
+    "2 loops between M and T",
+    "10 idle loops before the last R",
+    "two DOWN pans (the enhanced route's; not shown to be needed here)"
+   ]
+  },
+  {
+   "name": "s12_throughdoor",
+   "script": "seg/s12_throughdoor.mjs",
+   "parent": "s11_greendoor",
+   "start": 3743,
+   "end": 4103,
+   "keys": "seg/s12_throughdoor.keys.bin",
+   "intent": "down the hole and through the destroyed green door into the passage below (enhanced s3d)",
+   "route": "Q to the hole and fall; flyTo 2437,2700 / 2437,2740 / 2492,2772 / 2440,2818 / 2403,2816",
+   "goal": "within 6 px of 2403,2816 (the foot of the north-west diagonal passage), energy >= 250",
+   "sensitivity": "the door must be gone (segment 11); turret bullets in the hole (passed in about 90 loops without a hit); the waypoints",
+   "hand_tuned_constants": [
+    "the five waypoints (enhanced golden track, samples 2350-2450)",
+    "tol 4-6, still 6",
+    "fall detection: py 40 below the walking level"
+   ]
+  },
+  {
+   "name": "s13_shaft",
+   "script": "seg/s13_shaft.mjs",
+   "parent": "s12_throughdoor",
+   "start": 4103,
+   "end": 4644,
+   "keys": "seg/s13_shaft.keys.bin",
+   "intent": "pan up, climb the north-west diagonal passage, fall down the long shaft, remember at its foot (enhanced s3e, s3g)",
+   "route": "UP x3; flyTo 2394,2799 / 2371,2752 / 2345,2700 / 2336,2675 / 2312,2640; then px held to 2308 +- 3 while falling; R at the foot",
+   "goal": "at rest more than 1000 px below the top of the diagonal; energy >= 200; R pressed",
+   "sensitivity": "the view pan (what is active below); the shaft's x (2308); the waypoints",
+   "hand_tuned_constants": [
+    "three UP pans (the enhanced route's)",
+    "the five waypoints (enhanced golden track, samples 2475-2650)",
+    "shaft x 2308 +- 3 (enhanced golden track)",
+    "foot: py unchanged for 12 loops"
+   ]
+  },
+  {
+   "name": "s14_grenade2",
+   "script": "seg/s14_grenade2.mjs",
+   "parent": "s13_shaft",
+   "start": 4644,
+   "end": 5031,
+   "keys": "seg/s14_grenade2.keys.bin",
+   "intent": "from the shaft foot, pan left; pocket the grenade beside the second turret (3 held); teleport back; remember at the shaft foot (enhanced s4a)",
+   "route": "DOWN x3, LEFT x2; flyTo 2309,4125 / 2362,4128 / 2396,4098 / 2408,4106 / 2412,4068; greedy fork search (seed 3, 24 x 16) to 2432,4088; W/Q with COMMA until held; S; T; R",
+   "goal": "held type 80 then pockets_used 3; back within 12 px of the shaft foot; R pressed",
+   "sensitivity": "the view pan; the grenade's place (read from state); the waypoints (enhanced golden track)",
+   "hand_tuned_constants": [
+    "three DOWN pans and two LEFT pans (enhanced s4a's, undoing s13's UP)",
+    "waypoints 2309,4125 / 2362,4128 / 2396,4098 / 2408,4106 / 2412,4068 (enhanced golden track)",
+    "COMMA and W/Q pick-up by object position; greedy seed 3 (24 x 16, 30 stages) to 2432,4088 over the ledge; teleport then R again"
+   ]
+  },
+  {
+   "name": "s15_cavern",
+   "script": "seg/s15_cavern.mjs",
+   "parent": "s14_grenade2",
+   "start": 5031,
+   "end": 5263,
+   "keys": "seg/s15_cavern.keys.bin",
+   "intent": "fly back up the long shaft into the large cavern at about 2292,3392 (enhanced s4b)",
+   "route": "RIGHT x2; P climb with px held to 2305..2311 (Q/W); flyTo 2290,3400 (tol 6)",
+   "goal": "py at or above 3380 (out of the shaft); energy >= 200",
+   "sensitivity": "the shaft's x band (2305..2311); the view recentre",
+   "hand_tuned_constants": [
+    "RIGHT x2 pans (enhanced s4b's)",
+    "shaft x band 2305..2311 (enhanced s4b's)",
+    "cavern point 2290,3400 (enhanced goto)"
+   ]
+  },
+  {
+   "name": "s16_terrace",
+   "script": "seg/s16_terrace.mjs",
+   "parent": "s15_cavern",
+   "start": 5263,
+   "end": 5461,
+   "keys": "seg/s16_terrace.keys.bin",
+   "intent": "down through the large cavern to the imps' terrace (enhanced s5a)",
+   "route": "UP x2; greedy fork search (seed 1, 24 x 20, 40 stages) to 2222,3830; settle 30 loops",
+   "goal": "within 5 px of 2222,3830 and nearly still",
+   "sensitivity": "the waypoints (enhanced golden track); the imps are not engaged",
+   "hand_tuned_constants": [
+    "two UP pans (enhanced s5a's)",
+    "terrace point 2222,3830 (enhanced s5a's last waypoint); greedy seed 1, 24 x 20, 40 stages"
+   ]
+  },
+  {
+   "name": "s17_platform",
+   "script": "seg/s17_platform.mjs",
+   "parent": "s16_terrace",
+   "start": 5461,
+   "end": 5867,
+   "keys": "seg/s17_platform.keys.bin",
+   "intent": "push down through the yellow platform into the diagonal passage; at the bee-room door (enhanced s5b)",
+   "route": "greedy (seed 1) to 2168,3820; L with px 2161..2172 until py 3868; flyTo 2152,3905 / 2138,3942 / 2122,3964 / 2098,3962 / 2069,3960 / 2069,3880 / 2069,3822",
+   "goal": "the last waypoint 2069,3822 reached and nearly still; energy >= 200",
+   "sensitivity": "the platform's gap (x 2161..2172); the waypoints (enhanced golden track)",
+   "hand_tuned_constants": [
+    "platform point 2168,3820 and gap x 2161..2172, py 3868 (enhanced s5b's)",
+    "seven waypoints (enhanced s5b's goto list)",
+    "greedy seeds 1 and 2.. for the platform"
+   ]
+  },
+  {
+   "name": "s18_flask",
+   "script": "seg/s18_flask.mjs",
+   "parent": "s17_platform",
+   "start": 5867,
+   "end": 6184,
+   "keys": "seg/s18_flask.keys.bin",
+   "intent": "pick up the flask in the bee room (enhanced s5d1)",
+   "route": "greedy (seed 1, 24 x 16, 40 stages) to 1994,3818; seeded fork search (seed 11, 24 x 12, COMMA among the moves) until held type 76",
+   "goal": "held type 76 (the flask); energy >= 200",
+   "sensitivity": "the flask's place (read from state); the bee room's floor; a direct chase pushes the flask away",
+   "hand_tuned_constants": [
+    "approach point 1994,3818 (enhanced goto 1996,3810 nudged)",
+    "pick-up search seed 11, 24 x 12, score as s10 plus the flask distance"
+   ]
+  },
+  {
+   "name": "s19_throw",
+   "script": "seg/s19_throw.mjs",
+   "parent": "s18_flask",
+   "start": 6184,
+   "end": 6305,
+   "keys": "seg/s19_throw.keys.bin",
+   "intent": "dash to the bee-room door, throw the flask under it as it closes, follow it out, and pick it up in the shaft beyond (enhanced s5dash; replaces s19_dash and s20_catch, which left ship and flask shut in the room)",
+   "route": "W x21 with py held near 3830 (P); FULLSTOP x2; W until px >= 2062; then COMMA with x steered to the flask and vertical speed to the flask's, until held",
+   "goal": "held type 76 (the flask); ship east of the door (px >= 2050); energy >= 200",
+   "sensitivity": "the number of W loops before the throw and the hover height (21 and 3830; of 21/26/27/28 x 3828/3830 only 21 caught the flask, 3830 with energy 253, 3828 with 156); the door's closing (the flask triggers it at x 2030); wasps",
+   "hand_tuned_constants": [
+    "21 W loops before the throw; hover height py 3830 (P when py + 0.4 vy > 3830)",
+    "ship past the door: px >= 2062 (or py >= 3850)",
+    "chase gains: x 1.5 (cap 16), y 0.8 (cap -10..40) on the flask's vy; flask offset 4 px"
+   ]
+  },
+  {
+   "name": "s21_carry",
+   "script": "seg/s21_carry.mjs",
+   "parent": "s19_throw",
+   "start": 6305,
+   "end": 6612,
+   "keys": "seg/s21_carry.keys.bin",
+   "intent": "carry the flask along the enhanced route from the ledge below the bee-room door, up through the yellow platform, into the alcove (enhanced s5j, s5l)",
+   "route": "flyTo (vmax 10, tol 4, still 6) 2069,3972 / 2098,3973 / 2124,3972 / 2138,3942 / 2152,3908 / 2165,3872; re-pick with COMMA if dropped; seeded fork search (seeds 1.., 8 at a time, 250 loops) for a hover-and-P run that passes the gap; flyTo 2140,3816",
+   "goal": "flask still held; in the alcove at 2140,3816 within 4 px; energy >= 200",
+   "sensitivity": "the gap: with the flask held the ship passes only facing east at px 2164 (xl 64..76), x speed 0, P alone; any other x or facing bounces at py 3842..3849",
+   "hand_tuned_constants": [
+    "enhanced waypoints (s5j) and alcove 2140,3816 (s5l)",
+    "vmax 10 (speed cap), tol 4, still 6",
+    "re-pick: vmax 4, COMMA within 10 px",
+    "gap search: hover py 3874, x kept in 2158..2170, taps W/Q 0.3/0.3, runs of 3..12 loops, the winning seed (16 when built)"
+   ]
+  },
+  {
+   "name": "s22_pool",
+   "script": "seg/s22_pool.mjs",
+   "parent": "s21_carry",
+   "start": 6612,
+   "end": 7313,
+   "keys": "seg/s22_pool.keys.bin",
+   "intent": "carry the empty flask from the alcove up and west to the pool, drop it down the pool's shaft, where it fills (enhanced s6a and the first half of s6b)",
+   "route": "flyTo (vmax 12, still 6) 2186,3812 / 2188,3700 / 2132,3688 / 2076,3662 / 2040,3624 / 1962,3624; Q with py held at 3624 until the flask's x <= 1942, facing west; M; hold until the flask is full and at rest",
+   "goal": "a full flask (type 77) at rest below y 3690 (in the pool); ship not holding; energy >= 200",
+   "sensitivity": "the flask in hand at every waypoint; the drop x (any of 1936..1950 worked); carrying it down the shaft wedges (not used); the bird near the pool (not met when built)",
+   "hand_tuned_constants": [
+    "the six waypoints and tolerances (enhanced s6a's goto list, less its last two)",
+    "vmax 12, still 6",
+    "drop: py 3624, flask x <= 1942, westward speed 6",
+    "rest: full, |vy| <= 2, y > 3690 for 10 loops"
+   ]
+  }
+ ],
+ "not_built": [
+  "everything after the foot of the long shaft (loop 4,644): enhanced s4a onward (view panned left; grenade beside the second turret; teleport back to the shaft foot; back up the shaft to the large cavern at 2292,3392; ...)"
+ ],
+ "hand_tuned_constants": [
+  "s01: idle 60 loops before the first W (the enhanced opening's idle; not a state condition)",
+  "s02: the landing point 2558,2282 and the video track frames 1505-1575 (waypoints; the landing is checked from state)",
+  "s03: golden waypoints 325-675 (reference data) and the hover points 3068,2518 / 3068,2514 / 3072,2519 (not yet computed from the grenade position; the grenade's place is read from state and the approach was the stored hover)",
+  "s05: the clear point 2400,2350 (a scratch test chose it over 3 others); 'door gone' is read from state",
+  "s06: the climb point 2446,2400 (hand-picked); the descent steers to the door's place read from state",
+  "s07_bridgegren: Q x40 after the first pocket (walks clear of the first grenade's place)",
+  "s07_bridgegren: 60-loop limit on each pick-up attempt",
+  "s08_outbridge: the five waypoints (from the enhanced s2b track; the roof hole's place from segment 5)",
+  "s08_outbridge: tol 6, 30 idle loops",
+  "s09_gear: SPOT 2566,2506 (the enhanced remembered spot)",
+  "s09_gear: 20 idle loops before R",
+  "s10_hull: hull floor = cannon rest y - 6",
+  "s10_hull: point beside the grenade = grenade - (8,12)",
+  "s10_hull: search: seed 7, 30 candidates x 24 loops, move set, done at score < 20",
+  "s10_hull: 20 idle loops after the landing",
+  "s11_greendoor: fall detection: py 40 below the walking level; landing: 100 below and |vy| <= 4",
+  "s11_greendoor: 2 loops between M and T",
+  "s11_greendoor: 10 idle loops before the last R",
+  "s11_greendoor: two DOWN pans (the enhanced route's; not shown to be needed here)",
+  "s12_throughdoor: the five waypoints (enhanced golden track, samples 2350-2450)",
+  "s12_throughdoor: tol 4-6, still 6",
+  "s12_throughdoor: fall detection: py 40 below the walking level",
+  "s13_shaft: three UP pans (the enhanced route's)",
+  "s13_shaft: the five waypoints (enhanced golden track, samples 2475-2650)",
+  "s13_shaft: shaft x 2308 +- 3 (enhanced golden track)",
+  "s13_shaft: foot: py unchanged for 12 loops",
+  "s14_grenade2: three DOWN pans and two LEFT pans (enhanced s4a's, undoing s13's UP)",
+  "s14_grenade2: waypoints 2309,4125 / 2362,4128 / 2396,4098 / 2408,4106 / 2412,4068 (enhanced golden track)",
+  "s14_grenade2: COMMA and W/Q pick-up by object position; greedy seed 3 (24 x 16, 30 stages) to 2432,4088 over the ledge; teleport then R again",
+  "s15_cavern: RIGHT x2 pans (enhanced s4b's)",
+  "s15_cavern: shaft x band 2305..2311 (enhanced s4b's)",
+  "s15_cavern: cavern point 2290,3400 (enhanced goto)",
+  "s16_terrace: two UP pans (enhanced s5a's)",
+  "s16_terrace: terrace point 2222,3830 (enhanced s5a's last waypoint); greedy seed 1, 24 x 20, 40 stages",
+  "s17_platform: platform point 2168,3820 and gap x 2161..2172, py 3868 (enhanced s5b's)",
+  "s17_platform: seven waypoints (enhanced s5b's goto list)",
+  "s17_platform: greedy seeds 1 and 2.. for the platform",
+  "s18_flask: approach point 1994,3818 (enhanced goto 1996,3810 nudged)",
+  "s18_flask: pick-up search seed 11, 24 x 12, score as s10 plus the flask distance",
+  "s19_throw: 21 W loops before the throw; hover height py 3830 (P when py + 0.4 vy > 3830)",
+  "s19_throw: ship past the door: px >= 2062 (or py >= 3850)",
+  "s19_throw: chase gains: x 1.5 (cap 16), y 0.8 (cap -10..40) on the flask's vy; flask offset 4 px",
+  "s21_carry: enhanced waypoints (s5j) and alcove 2140,3816 (s5l)",
+  "s21_carry: vmax 10 (speed cap), tol 4, still 6",
+  "s21_carry: re-pick: vmax 4, COMMA within 10 px",
+  "s21_carry: gap search: hover py 3874, x kept in 2158..2170, taps W/Q 0.3/0.3, runs of 3..12 loops, the winning seed (16 when built)",
+  "s22_pool: the six waypoints and tolerances (enhanced s6a's goto list, less its last two)",
+  "s22_pool: vmax 12, still 6",
+  "s22_pool: drop: py 3624, flask x <= 1942, westward speed 6",
+  "s22_pool: rest: full, |vy| <= 2, y > 3690 for 10 loops"
+ ]
+}

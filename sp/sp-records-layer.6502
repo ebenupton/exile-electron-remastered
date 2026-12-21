@@ -1,0 +1,991 @@
+\ sp.6502 -- the sprite bank: one 16K sideways RAM image that draws sprites and particles on the playfield bank's
+\ window (pf/pf.6502).  No main memory but the screen, the stack and the particles' requests (pf/ipc.6502's PQ_*).
+\ docs/sprite-bank-simple-plan.md is the plan; docs/minimal-port-plan.md sections 9 and 10 what is built.
+\
+\ A sprite is drawn by exclusive-or (drawn again, it is gone); a screen byte with its top bit set is the
+\ background's and is left alone.  sp_draw (the foreground) draws at once.  sp_field (the interrupt, once a
+\ field) keeps the window's place and the clip.  The interrupt's fixed-time slots (sp_slot, through the inter-bank
+\ area) are the particles': sp/part.6502.
+\
+\ Entries (the caller pages this bank in):
+\   &8000 sp_init    A = this bank's number, X = the playfield bank's; sp_p+1, sp_p+2 = the window's first square
+\   &8003 sp_draw    sp_p = sprite, x (pixels: low, high), y (line: low, high), palette, mirrors (bit 0 across,
+\                    bit 1 up-down).  The foreground's
+\   &8009 sp_field   once a field, after the playfield's frame, with what it returned in X and Y.  The interrupt's
+\ The image: &8000 the entries, the arrays and small tables (a page); &8100 the particles' kept pixels, with the
+\ single variables in its gaps (sp/mkvars.py); &8200 the particles; &8300 the colour tables; &8400 the images
+\ (sp/mksp.py); then the sprites' tables and the code that is not timed; and, ending at the inter-bank area, the
+\ timed code (KP_TB: sp/part.6502), at the same addresses however many hot pairs are kept.
+INCLUDE "src/espad.6502"
+INCLUDE "sp/costs.6502"
+INCLUDE "build/sp/data.6502"    \ (SP_NHOT, SP_DATA: sp/mksp.py)
+INCLUDE "build/sp/vars.6502"    \ (the single variables: sp/mkvars.py)
+INCLUDE "pf/ipc.6502"          \ (the inter-bank area: IPC, the thunks; SP_P; the particles' requests)
+sp_p = SP_P                     \ sp_draw's and sp_init's parameters: zero page
+SP_W    = 56                    \ the window: byte columns, lines
+SP_H    = 128
+KP_TB   = &B7BD                 \ the timed code's first address
+ORG &8000
+GUARD IPC
+.sp_start
+    JMP sp_init
+    JMP sp_draw
+    JMP sp_start + 12           \ (was sp_sync: nothing is queued)
+    JMP sp_field
+    RTS : NOP : NOP
+.w_x        EQUW 0              \ the window as this bank keeps it: first byte column (0-2047), top line (0-8191),
+.w_y        EQUW 0              \ the ring address of its first cell
+.w_pa       EQUW 0
+.iq         SKIP 6              \ (scratch: the interrupt's)
+.d_w        SKIP 6              \ (the window as sp_draw found it: column, line, first cell)
+.d_col      SKIP 4              \ (colours of the palette)
+.e_top      SKIP 9              \ the image's stored columns: first row, rows, their bytes
+.e_len      SKIP 9
+.e_pl       SKIP 9
+.e_ph       SKIP 9
+.ct_p       SKIP 16             \ the colour tables: each one's palette, and across (&FF: none)
+.ct_a       SKIP 16
+.r576l      FOR r, -6, 21 : EQUB LO(576 * r) : NEXT             \ 576 x (rows from the window's top one), for -6 to 21
+.r576h      FOR r, -6, 21 : EQUB HI(576 * r) : NEXT
+.m_dx       EQUB 0, 1, &FF, 0, 0                                \ a move (none, right, left, down, up): columns, lines
+.m_dy       EQUB 0, 0, 0, 2, &FE
+.kp_gadd    EQUB 0, 0           \ a particle's gravity, by (type bit 4) + (below the waterline): down; under water, up
+.kc_amod    EQUB &3F, &00, &40, &7F, &C0, &FF, &BF, &80         \ (in its gap: angle_modification_table, by (y negative, x negative, swapped))
+            EQUB 0, 0, 0, 0, 0, 0
+            EQUB 1, &FD
+.kp_uw7     EQUB 0, 0           \ ... and the colour bits that are replaced under water
+.kp_pt      EQUB &00, &03, &0C, &0F, &30, &33, &3C, &3F         \ (in its gap: a colour's two pixels)
+            EQUB 0, 0, 0, 0, 0, 0
+            EQUB 0, 7
+.sp_x       EQUB &00, &01, &04, &05, &10, &11, &14, &15, &40, &41, &44, &45, &50, &51, &54, &55   \ four bits at the even places
+.sp_ptv     SKIP 16             \ primary colour -> a pixel pair of it; pair -> its two colours (sp/mksp.py)
+.sp_pvv     SKIP 16
+.sp_bank    EQUB 0
+ASSERT P% = &8100
+\ the particles' kept pixels: each one's screen address and bits (0: none), at eight times its number; and, in the
+\ five bytes after each, the single variables.  The particles: velocity across, down; x low, y low; x, y
+\ (squares); life; type (bits 0-2 colour, 3 it cycles, 4 gravity, 5 it survives background)
+.kp_c       FOR k, 0, 31 : EQUB 0, &30, 0, 0, 0, 0, 0, 0 : NEXT
+ASSERT kp_c = KP_C
+.kp_s       SKIP 256
+.sp_ct      SKIP 256            \ the colour tables: sixteen of sixteen
+.sp_data    SKIP SP_DATA        \ the images: the hot ones, then the sheet's (sp/mksp.py)
+.sp_dend
+.sp_sw      SKIP &7D            \ each sprite: pixels across, rows; its sheet image at each alignment
+.sp_sht     SKIP &7D
+.sp_sl      SKIP 2 * &7D
+.sp_sh      SKIP 2 * &7D
+.sp_hs      SKIP SP_NHOT        \ the hot pairs: sprite, palette; each one's four images (2 x across + odd; 0: not kept)
+.sp_hp      SKIP SP_NHOT
+.sp_hl      SKIP 4 * SP_NHOT
+.sp_hh      SKIP 4 * SP_NHOT
+MACRO WRAPA                     \ a ring address's high byte in A, back into &30-&7F
+    CMP #&80
+    BCC w1
+    SBC #&50
+.w1
+    CMP #&30
+    BCS w2
+    ADC #&50
+.w2
+ENDMACRO
+\ ---- the direct plotter (the foreground's; nothing here is timed): sd_cols, from sp_draw, when the image's
+\ columns' spans are known: each byte column that is in the clip drawn now, a cell at a time down the screen.
+\ A screen byte with its top bit set is the background's and is left alone
+\ d_hop: the next cell down: 576 bytes on, the ring wrapped; Y = 0
+.d_hop
+    CLC
+    LDA d_a
+    ADC #&40
+    STA d_a
+    LDA d_a + 1
+    ADC #2
+    WRAPA
+    STA d_a + 1
+    INC d_ry
+    LDY #0
+    RTS
+\ a hot column: X bytes from line Y of the cell at d_a
+.du_go
+    LDA d_a
+    STA du_1 + 1
+    STA du_2 + 1
+    LDA d_a + 1
+    STA du_1 + 2
+    STA du_2 + 2
+    SEC                         \ (the cell row in the clip's rows?)
+    LDA d_ry
+    SBC fc_r
+    CMP fc_n
+    BCS du_skip
+.du_1
+    LDA &FFFF,Y
+    BMI du_n
+.du_3
+    EOR &FFFF,Y
+.du_2
+    STA &FFFF,Y
+.du_n
+    DEX
+    BEQ du_x
+    INY
+    CPY #8
+    BNE du_1
+.du_hop
+    JSR d_hop
+    CLC                         \ (the image's bytes: indexed from the new cell's first line)
+    LDA du_3 + 1
+    ADC #8
+    STA du_3 + 1
+    BCC du_go
+    INC du_3 + 2
+    BNE du_go
+.du_skip
+    STY d_k                     \ the cell's lines passed over: 8 - Y of them, or all that are left
+    TXA
+    CLC
+    ADC d_k
+    SEC
+    SBC #8
+    BCC du_x
+    BEQ du_x
+    TAX
+    BNE du_hop
+.du_x
+    RTS
+\ a hot column mirrored up-down
+.uu_go
+    LDA d_a
+    STA uu_1 + 1
+    STA uu_2 + 1
+    LDA d_a + 1
+    STA uu_1 + 2
+    STA uu_2 + 2
+    SEC
+    LDA d_ry
+    SBC fc_r
+    CMP fc_n
+    BCS uu_skip
+.uu_1
+    LDA &FFFF,Y
+    BMI uu_n
+.uu_3
+    EOR &FFFF,X
+.uu_2
+    STA &FFFF,Y
+.uu_n
+    DEX
+    BEQ uu_x
+    INY
+    CPY #8
+    BNE uu_1
+.uu_hop
+    JSR d_hop
+    JMP uu_go
+.uu_skip
+    STY d_k
+    TXA
+    CLC
+    ADC d_k
+    SEC
+    SBC #8
+    BCC uu_x
+    BEQ uu_x
+    TAX
+    BNE uu_hop
+.uu_x
+    RTS
+\ a column from the sheet: d_rem bytes; a byte is two byte columns' pixels, one's bits at the even places, the
+\ other's at the odd; the four bits index the colour table
+.dc_go
+    LDA d_a
+    STA dc_1 + 1
+    STA dc_2 + 1
+    LDA d_a + 1
+    STA dc_1 + 2
+    STA dc_2 + 2
+    SEC
+    LDA d_ry
+    SBC fc_r
+    CMP fc_n
+    BCS dc_skip
+.dc_0
+    LDA &FFFF
+.dc_n
+    NOP
+    AND #&55
+    TAX
+.dc_1
+    LDA &FFFF,Y
+    BMI dc_s
+.dc_3
+    EOR sp_ct,X
+.dc_2
+    STA &FFFF,Y
+.dc_s
+    INC dc_0 + 1                \ (or DEC: mirrored up-down)
+    DEC d_rem
+    BEQ dc_x
+    INY
+    CPY #8
+    BNE dc_0
+.dc_hop
+    JSR d_hop
+    JMP dc_go
+.dc_skip
+    STY d_k
+    SEC
+    LDA #8
+    SBC d_k
+    CMP d_rem
+    BCS dc_x
+    STA d_k
+    SEC
+    LDA d_rem
+    SBC d_k
+    STA d_rem
+    LDA d_ud
+    BNE dc_k2
+    CLC
+    LDA dc_0 + 1
+    ADC d_k
+    STA dc_0 + 1
+    JMP dc_hop
+.dc_k2
+    SEC
+    LDA dc_0 + 1
+    SBC d_k
+    STA dc_0 + 1
+    JMP dc_hop
+.dc_x
+    RTS
+\ sp_hx: each sprite's first hot pair (&FF: none); hx_fill makes it from the list (sp_init)
+.sp_hx      SKIP &7D
+.hx_fill
+    LDY #&7C
+    LDA #&FF
+.hx_1
+    STA sp_hx,Y
+    DEY
+    BPL hx_1
+    LDY #SP_NHOT - 1
+.hx_2
+    LDA sp_hs,Y
+    TAX
+    TYA
+    STA sp_hx,X
+    DEY
+    BPL hx_2
+    RTS
+\ ==== the foreground's ==================================================================================
+\ sp_draw: sp_p's sprite: a record for each run of it, on the ring (waiting for room).  Nothing if it is nowhere
+\ near the window.  A hot pair's image this way round at this pixel, if it is kept: its screen bytes.  Else from
+\ the sheet at the alignment that puts its pixels in pairs as the screen has them (mirrored across: the pairs
+\ taken from the far end, each through a colour table with its two pixels changed over)
+.sp_draw
+    LDX sp_p                    \ its rows, pixels across; its byte columns: (pixels + the odd one + 1) / 2
+    LDA sp_sht,X
+    STA d_h
+    LDA sp_sw,X
+    STA d_w0
+    LDA sp_p + 1
+    AND #1
+    STA d_odd
+    SEC
+    ADC d_w0
+    LSR A
+    STA d_wb
+    LDA sp_p + 2                \ its first byte column, its first line
+    LSR A
+    STA d_c + 1
+    LDA sp_p + 1
+    ROR A
+    STA d_c
+    LDA sp_p + 3
+    STA d_y
+    LDA sp_p + 4
+    STA d_y + 1
+    LDA sp_p + 6
+    AND #2
+    LSR A
+    STA d_ud
+    LDA sp_p + 6
+    AND #1
+    STA d_ac
+.sd_s
+    LDY fl_seq                  \ (the window's place, whole: between two sp_fields)
+    LDX #5
+.sd_s1
+    LDA w_x,X
+    STA d_w,X
+    DEX
+    BPL sd_s1
+    CPY fl_seq
+    BNE sd_s
+    SEC                         \ near the window?  Its column from 16 before the window's first to 64 after; its line
+    LDA d_c                     \ from 40 above its top to 136 below
+    SBC d_w
+    TAY
+    LDA d_c + 1
+    SBC d_w + 1
+    AND #7
+    BEQ sd_xp
+    CMP #7
+    BNE sd_no
+    CPY #240
+    BCC sd_no
+    BCS sd_y
+.sd_xp
+    CPY #64
+    BCC sd_y
+.sd_no
+    RTS
+.sd_y
+    CLC
+    TYA
+    ADC #64
+    STA d_cu
+    SEC
+    LDA d_y
+    SBC d_w + 2
+    TAY
+    LDA d_y + 1
+    SBC d_w + 3
+    AND #&1F
+    BEQ sd_yp
+    CMP #&1F
+    BNE sd_no
+    CPY #216
+    BCC sd_no
+    BCS sd_go
+.sd_yp
+    CPY #136
+    BCS sd_no
+.sd_go
+    CLC
+    TYA
+    ADC #64
+    STA d_ly
+    LDY sp_p                    \ a hot pair?  From the sprite's first in the list (sp_hx: none: the sheet)
+    LDX sp_hx,Y
+    BMI sd_cold
+.sd_1
+    LDA sp_hs,X
+    CMP sp_p
+    BNE sd_2
+    LDA sp_hp,X
+    CMP sp_p + 5
+    BEQ sd_3
+.sd_2
+    INX
+    CPX #SP_NHOT
+    BNE sd_1
+    BEQ sd_cold
+.sd_3
+    TXA
+    ASL A
+    ASL A
+    ORA d_odd
+    STA d_t
+    LDA d_ac
+    ASL A
+    ORA d_t
+    TAX
+    LDA sp_hh,X
+    BEQ sd_cold
+    STA d_hd + 1
+    LDA sp_hl,X
+    STA d_hd
+    LDA d_wb
+    STA d_nc
+    LDA #0
+    STA d_cold
+    BEQ sd_hdr
+.sd_cold
+    CLC                         \ the sheet: upright, at the pixel's alignment; across, at the one that makes pixels +
+    LDA d_w0                    \ odd + alignment even: and the image's first byte column is then the sheet's last of
+    ADC d_odd                   \ (pixels + odd + alignment) / 2
+    STA d_t
+    LDA d_odd
+    LDX d_ac
+    BEQ sd_cu
+    LDA d_t
+    AND #1
+.sd_cu
+    STA d_al
+    CLC
+    ADC d_t
+    LSR A
+    SEC
+    SBC #1
+    STA d_cm
+    CLC                         \ (its stored columns: (pixels + alignment + 3) / 4)
+    LDA d_w0
+    ADC d_al
+    ADC #3
+    LSR A
+    LSR A
+    STA d_nc
+    LDA sp_p
+    ASL A
+    ORA d_al
+    TAX
+    LDA sp_sl,X
+    STA d_hd
+    LDA sp_sh,X
+    STA d_hd + 1
+    LDA #1
+    STA d_cold
+    JSR ct_get
+.sd_hdr
+    LDA d_nc                    \ the stored columns: each one's span, and where its bytes are: after the headers, one
+    ASL A                       \ after another, a column that would cross a page starting the next
+    CLC
+    ADC d_hd
+    STA d_dp
+    LDA d_hd + 1
+    ADC #0
+    STA d_dp + 1
+    LDA d_hd
+    STA sd_h1 + 1
+    STA sd_h2 + 1
+    LDA d_hd + 1
+    STA sd_h1 + 2
+    STA sd_h2 + 2
+    LDX #0
+    LDY #0
+.sd_h1
+    LDA &FFFF,Y
+    STA e_top,X
+    INY
+.sd_h2
+    LDA &FFFF,Y
+    STA e_len,X
+    INY
+    CLC
+    ADC d_dp
+    BCC sd_h3
+    BEQ sd_h3
+    INC d_dp + 1
+    LDA #0
+    STA d_dp
+.sd_h3
+    LDA d_dp
+    STA e_pl,X
+    CLC
+    ADC e_len,X
+    STA d_dp
+    LDA d_dp + 1
+    STA e_ph,X
+    ADC #0
+    STA d_dp + 1
+    INX
+    CPX d_nc
+    BNE sd_h1
+.sd_cols
+    INC p_hold                  \ (at the screen from here: the particles' slots stand off)
+    LDA d_w + 2
+    AND #7
+    CLC
+    ADC d_ly
+    SEC
+    SBC #16
+    STA d_k7
+    LDA d_y
+    AND #7
+    STA d_f
+    LDA d_y + 1
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    STA d_r0
+    LDA d_y
+    LSR A
+    LSR A
+    LSR A
+    ORA d_r0
+    STA d_r0
+    SEC                         \ the column from the window's first: x 8 (16 columns on, taken off again as 128 bytes)
+    LDA d_cu
+    SBC #48
+    LDX #0
+    STX d_cb + 1
+    ASL A
+    ROL d_cb + 1
+    ASL A
+    ROL d_cb + 1
+    ASL A
+    ROL d_cb + 1
+    SEC
+    SBC #128
+    BCS P% + 5
+    DEC d_cb + 1
+    CLC
+    ADC d_w + 4
+    STA d_cb
+    LDA d_cb + 1
+    ADC d_w + 5
+    STA d_cb + 1
+    LDA d_ct
+    STA dc_3 + 1
+    LDA #0
+    STA d_i
+.sd_col
+    SEC                         \ in the clip's columns?
+    LDA d_cu
+    SBC #64
+    CLC
+    ADC d_w
+    SEC
+    SBC cl_x
+    CMP cl_w
+    BCC P% + 5
+    JMP sd_nx
+    LDX d_i                     \ the byte column's stored column
+    LDA d_cold
+    BEQ sc_hot
+    TXA                         \ (the sheet: two byte columns to a stored one: the first its even bits)
+    LDY d_ac
+    BEQ sc_1
+    SEC
+    LDA d_cm
+    SBC d_i
+.sc_1
+    LSR A
+    TAX
+    LDA #&EA                    \ (NOP, or the LSR A that brings the odd bits down)
+    BCC sc_2
+    LDA #&4A
+.sc_2
+    STA dc_n
+.sc_hot
+    LDA e_len,X
+    BNE P% + 5
+    JMP sd_nx
+    STA d_rem
+    LDA e_top,X                 \ its first row on the screen: mirrored up-down, the rows below the span
+    LDY d_ud
+    BEQ sc_3
+    SEC
+    LDA d_h
+    SBC e_top,X
+    SBC e_len,X
+.sc_3
+    STA d_t
+    CLC                         \ its cell row in the world
+    ADC d_f
+    LSR A
+    LSR A
+    LSR A
+    CLC
+    ADC d_r0
+    STA d_ry
+    CLC                         \ its cell's address, its line in the cell
+    LDA d_t
+    ADC d_k7
+    PHA
+    LSR A
+    LSR A
+    LSR A
+    TAY
+    CLC
+    LDA d_cb
+    ADC r576l,Y
+    STA d_a
+    LDA d_cb + 1
+    ADC r576h,Y
+    WRAPA
+    STA d_a + 1
+    PLA
+    AND #7
+    TAY
+    LDA d_cold
+    BNE sc_cold
+    LDA d_ud
+    BNE sc_ud
+    STY d_k                     \ a hot column as it is: its bytes indexed by the line in the cell
+    SEC
+    LDA e_pl,X
+    SBC d_k
+    STA du_3 + 1
+    LDA e_ph,X
+    SBC #0
+    STA du_3 + 2
+    LDX d_rem
+    JSR du_go
+    JMP sd_nx
+.sc_ud
+    SEC                         \ mirrored up-down: its bytes indexed by how many are left
+    LDA e_pl,X
+    SBC #1
+    STA uu_3 + 1
+    LDA e_ph,X
+    SBC #0
+    STA uu_3 + 2
+    LDX d_rem
+    JSR uu_go
+    JMP sd_nx
+.sc_cold
+    LDA d_ud
+    BNE sc_cf
+    LDA e_pl,X
+    STA dc_0 + 1
+    LDA #&EE                    \ (INC abs)
+    BNE sc_c1
+.sc_cf
+    CLC                         \ (mirrored up-down: from its last byte back; a column never crosses a page)
+    LDA e_pl,X
+    ADC e_len,X
+    SEC
+    SBC #1
+    STA dc_0 + 1
+    LDA #&CE                    \ (DEC abs)
+.sc_c1
+    STA dc_s
+    LDA e_ph,X
+    STA dc_0 + 2
+    JSR dc_go
+.sd_nx
+    INC d_cu
+    CLC
+    LDA d_cb
+    ADC #8
+    STA d_cb
+    BCC P% + 5
+    INC d_cb + 1
+    INC d_i
+    LDA d_i
+    CMP d_wb
+    BCS P% + 5
+    JMP sd_col
+    DEC p_hold
+    RTS
+\ ct_get: d_ct = the colour table (its place in sp_ct) for sp_p's palette, this way round: one made already, or
+\ made now in the place of the oldest: when no record is waiting that might use it
+.ct_get
+    LDX #15
+.cg_1
+    LDA ct_p,X
+    CMP sp_p + 5
+    BNE cg_2
+    LDA ct_a,X
+    CMP d_ac
+    BNE P% + 5
+    JMP cg_hit
+.cg_2
+    DEX
+    BPL cg_1
+    LDX ct_n
+    INX
+    TXA
+    AND #15
+    STA ct_n
+    TAX
+    LDA sp_p + 5
+    STA ct_p,X
+    LDA d_ac
+    STA ct_a,X
+    LDA sp_p + 5                \ the palette's four colours, each as a right-hand pixel
+    AND #15
+    TAY
+    LDA sp_pvv,Y
+    AND #&3F
+    STA d_t
+    AND #&55
+    STA d_col + 1
+    LDA d_t
+    AND #&AA
+    LSR A
+    STA d_col + 2
+    LDA sp_p + 5
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    TAY
+    LDA sp_ptv,Y
+    AND #&55
+    STA d_col + 3
+    LDA #0
+    STA d_col
+    LDA sp_x,X                  \ its sixteen: the four bits' two pixels: the left one's colour moved left, and the right
+    ASL A                       \ one's (across: the other way about).  Its entries start at its number's bits at the odd
+    STA d_ct                    \ places, each at its four bits at the even ones on from there
+    STA cg_s + 1
+    LDY #15
+.cg_3
+    TYA
+    AND #3
+    TAX
+    LDA d_col,X
+    STA d_t
+    TYA
+    LSR A
+    LSR A
+    TAX
+    LDA d_col,X
+    LDX d_ac
+    BNE cg_4
+    ASL A
+    ORA d_t
+    BCC cg_5
+.cg_4
+    ASL d_t
+    ORA d_t
+.cg_5
+    LDX sp_x,Y
+.cg_s
+    STA sp_ct,X
+    DEY
+    BPL cg_3
+    RTS
+.cg_hit
+    LDA sp_x,X
+    ASL A
+    STA d_ct
+    RTS
+
+\ ==== the interrupt's: sp_field =========================================================================
+\ sp_field: X = the next slot's move; Y = the vertical step the playfield has just made (both show with the next
+\ window).  The window's place; where sprites may be drawn
+.sp_field
+    STX iq_x
+    TYA
+    AND #&7F
+    STA iq_y
+    JSR sf_step
+    BCS fi_4
+    LDA mv_code
+    BEQ fi_5
+    LDA #0                      \ (a step now shown: all the window's columns again)
+    STA mv_code
+    LDA w_x
+    STA cl_x
+    LDA #SP_W
+    STA cl_w
+.fi_4
+    JSR kp_clpa                 \ (the particles': the clip's first cell)
+    LDA cl_r                    \ (the rows the window as it is touches: the last ones made here)
+    STA fc_r
+    CLC
+    ADC cl_n
+    STA iq + 3
+    LDA w_y + 1                 \ the cell rows the next window touches: from its top line's, to its last line's
+    STA iq
+    LDA w_y
+    LSR iq
+    ROR A
+    LSR iq
+    ROR A
+    LSR iq
+    ROR A
+    STA cl_r
+    LDA w_y
+    AND #7
+    CLC
+    ADC #SP_H + 7
+    LSR A
+    LSR A
+    LSR A
+    STA cl_n
+    SEC                         \ the foreground's: from the later top row ...
+    LDA cl_r
+    SBC fc_r
+    BMI fi_6
+    LDA cl_r
+    STA fc_r
+.fi_6
+    CLC                         \ ... to the earlier end
+    LDA cl_r
+    ADC cl_n
+    TAX
+    SEC
+    SBC iq + 3
+    BMI fi_7
+    LDX iq + 3
+.fi_7
+    TXA
+    SEC
+    SBC fc_r
+    STA fc_n
+.fi_5
+    INC fl_seq
+    RTS
+\ sf_step: iq_x, iq_y = the moves: the window's place and the clip.  C = 1 if it stepped
+.sf_step
+    LDX iq_x
+    LDY iq_y
+    CLC
+    LDA m_dy,X
+    ADC m_dy,Y
+    STA iq + 1                  \ lines
+    LDA m_dx,X
+    STA iq                      \ columns
+    ORA iq + 1
+    BNE sn_1
+    CLC
+    RTS
+.sn_1
+    JSR kp_forget               \ (the particles' kept pixels in the cells this step takes: forgotten)
+    LDA #1
+    STA mv_code
+    LDA w_y + 1                 \ the top line's cell row before
+    STA iq + 4
+    LDA w_y
+    LSR iq + 4
+    ROR A
+    LSR iq + 4
+    ROR A
+    LSR iq + 4
+    ROR A
+    STA iq + 2
+    LDX #0                      \ the first column, round the world
+    LDA iq
+    BPL sn_2
+    DEX
+.sn_2
+    STX iq + 5                  \ (the columns' sign)
+    CLC
+    ADC w_x
+    STA w_x
+    TXA
+    ADC w_x + 1
+    AND #7
+    STA w_x + 1
+    LDX #0                      \ the top line
+    LDA iq + 1
+    BPL sn_3
+    DEX
+.sn_3
+    CLC
+    ADC w_y
+    STA w_y
+    TXA
+    ADC w_y + 1
+    AND #&1F
+    STA w_y + 1
+    STA iq + 4
+    LDA w_y
+    LSR iq + 4
+    ROR A
+    LSR iq + 4
+    ROR A
+    LSR iq + 4
+    ROR A
+    SEC
+    SBC iq + 2                  \ its cell row's change: -1, 0, 1
+    CLC
+    ADC #6
+    TAY
+    LDA iq                      \ the first cell: 8 bytes a column, 576 a cell row, round the ring
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC w_pa
+    STA w_pa
+    LDA iq + 5
+    ADC w_pa + 1
+    STA w_pa + 1
+    CLC
+    LDA w_pa
+    ADC r576l,Y
+    STA w_pa
+    LDA w_pa + 1
+    ADC r576h,Y
+    WRAPA
+    STA w_pa + 1
+    LDX #SP_W                   \ what both windows hold
+    LDY w_x
+    LDA iq
+    BEQ sn_5
+    DEX
+    LDA iq
+    BPL sn_5
+    INY
+.sn_5
+    STY cl_x
+    STX cl_w
+    SEC
+    RTS
+
+\ sp_init: A = this bank, X = the playfield bank; sp_p+1, sp_p+2 = the window's first square
+.sp_init
+    STA sp_bank
+    STX ipc_back + 1
+    JSR hx_fill
+    LDA #0
+    STA mv_code
+    STA fl_seq
+    STA w_x + 1
+    LDA #LO(ss_6)
+    STA ss_j + 1
+    LDX #15
+    LDA #&FF
+.si_c
+    STA ct_a,X
+    DEX
+    BPL si_c
+    LDA sp_p + 1                \ 8 columns a square, 32 lines
+    ASL A
+    ROL w_x + 1
+    ASL A
+    ROL w_x + 1
+    ASL A
+    ROL w_x + 1
+    STA w_x
+    STA cl_x
+    LDA sp_p + 2
+    STA w_y + 1
+    LDA #0
+    LSR w_y + 1
+    ROR A
+    LSR w_y + 1
+    ROR A
+    LSR w_y + 1
+    ROR A
+    STA w_y
+    LDA #0
+    STA w_pa
+    LDA #&58
+    STA w_pa + 1
+    LDA #SP_W
+    STA cl_w
+    LDA sp_p + 2                \ (a square is four cell rows)
+    ASL A
+    ASL A
+    STA cl_r
+    STA fc_r
+    LDA #SP_H / 8
+    STA cl_n
+    STA fc_n
+    JMP kp_init                 \ (no particles, no requests)
+\ (sp_field for the playfield's frame: Y kept for the playfield's caller)
+.ss_f
+    STY ss_y + 1
+    JSR sp_field
+.ss_y
+    LDY #0
+    RTS
+INCLUDE "sp/partf.6502"
+.sp_end
+ASSERT P% <= KP_TB
+CLEAR KP_TB, IPC
+ORG KP_TB
+INCLUDE "sp/part.6502"
+.sp_tend
+ASSERT P% <= IPC
+CLEAR IPC, &C000
+ORG IPC
+\ the inter-bank area (pf/ipc.6502).  The interrupt's thunk: this bank's copy
+    EQUB &8D, &05, &FE          \ (there: STA &FE05)
+    JSR sp_slot
+.ipc_back
+    LDA #&FF                    \ (sp_init: the playfield bank's number)
+    STA &FE05
+    EQUB &60                    \ (there: RTS)
+TH_FG                           \ the foreground's thunks
+SAVE "build/sp/SP.bin", &8000, &C000
+PRINT "sprite bank", ~sp_start, "-", ~sp_end, " free", KP_TB - sp_end, "and", IPC - 121 - kp_tend, "; timed code", ~kp_tbeg, "-", ~kp_tend

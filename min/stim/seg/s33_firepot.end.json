@@ -1,0 +1,21 @@
+{
+ "parent_loops": 13449,
+ "loops": 13595,
+ "px": 2014,
+ "py": 2698,
+ "energy": 255,
+ "held": -1,
+ "heldType": -1,
+ "pockets_used": 3,
+ "vx": 0,
+ "vy": 4,
+ "pan_offsets_at_end": {
+  "x": 0,
+  "y": 0
+ },
+ "crossing": {
+  "Y": 2686,
+  "w": 0
+ },
+ "clean_crossings": "7 of 16"
+}

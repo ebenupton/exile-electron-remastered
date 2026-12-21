@@ -1,0 +1,24 @@
+{
+ "parent_loops": 11556,
+ "loops": 12688,
+ "px": 2163,
+ "py": 3658,
+ "energy": 255,
+ "held": -1,
+ "heldType": -1,
+ "pockets_used": 3,
+ "vx": -3,
+ "vy": -1,
+ "pan_offsets_at_end": {
+  "x": 0,
+  "y": 0
+ },
+ "grenade_run": {
+  "H": [
+   2160,
+   3655
+  ],
+  "a": 12,
+  "d": 74
+ }
+}

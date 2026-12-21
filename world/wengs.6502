@@ -1,0 +1,1044 @@
+\ engs.6502 -- the scroll bank (STRIP=1; the engine bank above elkgame's hosted image): Exile's tiles
+\ decoded straight into what the display reads (docs/scroll-bank-proposal.md).
+\
+\ The strip: elkgame's column buffer, eight byte columns side by side.  HBUFk[40 p + 20 e + b] is the
+\ screen byte of map column 8 sx + 2 p + e, map line 8 (RB + b) + k: pair p (0-3) of square column
+\ ps_sx[p], from map row ps_rb[p], ES_ROWS rows.  A commit hands the tails its column: hrow = 40 p + 20 e
+\ + (the row of the window's second line - RB).
+\
+\ One sheet byte is four pixels: two adjacent byte columns.  So a pair is decoded a tile at a time: for
+\ each line of the tile's cell rows, one sheet byte read, two table lookups, two stores.  The tiles are
+\ baked (tools/scroll/tiles.py): every square a whole 16 x 32 tile of four 32-byte blocks (8 lines x 4
+\ sheet bytes), an empty square the all-zero tile: every square costs the same.  The square's mirrors are
+\ the decoder's variants; its palette a pair of tables indexed by the sheet byte (es_kt: TCC for the
+\ byte's first two pixels, T33 for its last two), ES_KEYS keys kept.
+\
+\ The strip is a rolling window: pair p holds the next column of its kind beyond the window's edge, the way
+\ the window is going, and is decoded again once the window has passed it.
+\
+\ ex_sched (the engine's slot below the window, src/elk.6502 elk_slot): units, each charged its cost
+\ before it runs.  Each field: choose (the window's edge; a commit if the entering column's pair is ready).
+\ Then the pair being decoded goes on, a tile a unit (its rows' lines; if its key's tables are not kept,
+\ they are filled first: two units); with no pair under way, scan picks the next.
+
+ES_ROWS   = 20                  \ the strip's rows: ten half tiles, from the half row above the window's top
+                                \ one or from it, by the square column's class (docs/notch-design.md)
+ES_KEYS   = 3
+ES_EMPTY  = 51                  \ the all-zero tile's number (tools/scroll/stripsplice.py puts it after the last)
+ES_OVH    = 213                 \ (elk_slot's own work around the schedulers)
+IF WORLD
+ES_RES    = 0                   \ (the world scroller, world/world.6502: the slot is all this scheduler's)
+ELSE
+ES_RES    = 300                 \ (kept for the queue's and the particles' schedulers)
+ENDIF
+ES_CHOOSE = 270                 \ the units' costs (cycles: body and dispatch)
+ES_CALC   = 1836
+ES_SCAN   = 640
+ES_FILLA  = 2748                \ a key's tables: TCC's half, T33's (and the tile's unit again)
+ES_FILLB  = 2976
+ES_MISS   = 300                 \ (a tile unit that finds its key not kept: what it has not done, besides its rows)
+ES_TILE0  = 789                 \ a tile: its own, and each row
+ES_TILER  = 352
+ES_PAD_PICK = 202                \ (pick with every pair whole: as long as es_next)
+ES_NFIT   = 78                 \ (es_next's count of the rows that fit, when the whole tile does)
+ES_KSRCH  = 110                 \ (the tile's search of the kept keys, when its key is the slot's in use)
+ES_PATCH  = 40                  \ (the tables' pages into a variant's lookups, less the test that finds them there)
+ES_COMMIT = 1988
+
+MACRO ESD bit                   \ (ESDBG=1: the units a field ran, for harness probes: 12 cycles each)
+IF ESDBG
+    LDA es_dbg
+    ORA #bit
+    STA es_dbg
+ENDIF
+ENDMACRO
+\ the units: ej_state
+ES_UC = 0 : ES_US = 1 : ES_UT = 2 : ES_UF = 3 : ES_UM = 4 : ES_UN = 5 : ES_UK = 6
+
+.eng_tb     SKIP 4 * 56         \ each tile's four blocks (numbers)
+SKIP 32
+ASSERT P% = &A000
+\ The tiles' pictures: every distinct 8-line column of four pixels, a number each (there are 256).  Line l of
+\ column s is at es_ca + 256 l + s and es_cb + 256 l + s: its first and its last two pixels as an index (0-15)
+\ into a 16-byte table.  So a kernel line's loads are absolute: the line is the page, the column the low byte
+.es_ca      SKIP 8 * 256
+.es_cb      SKIP 8 * 256
+ES_NK = 66                      \ the map's (palette, mirrored across)s: a 16-byte table each (world/mkworld.py)
+.es_pt      SKIP ES_NK * 16
+.eng_bs     SKIP 4 * 104        \ each block's four columns: a list of 104 for each sheet column
+ASSERT (HI(es_ca) AND 7) = 0 AND (HI(es_cb) AND 7) = 0 AND (LO(es_pt) AND 15) = 0
+es_kt = eng_tb
+
+\ the variables: in the 96 bytes each of the strip's pages has to spare (elkgame's, this bank: not in an image:
+\ es_init sets them)
+ES_V0 = ENG_HBUF + 168            \ (a strip page: 8 bytes, a column's 160 lines, then 88 to spare)
+ES_V1 = ENG_HBUF + 256 + 168
+es_dbg = ENG_HBUF + 511
+b2_el  = ES_V1 + 18              \ (the commit's off-window rows: entering cells, leaving cells, strip rows)
+b2_eh  = ES_V1 + 22
+b2_ll  = ES_V1 + 26              \ (six)
+b2_lh  = ES_V1 + 32
+b2_o   = ES_V1 + 38
+es_wr  = ES_V1 + 52
+es_st0 = ENG_HBUF + 3 * 256 + 168 + 86
+es_qsa = ES_V1 + 4                \ the pair's two columns' pages of the strip
+es_qsb = ES_V1 + 5
+es_rb0 = ENG_HBUF + 4 * 256 + 168 + 82\             \ the even row at or above the window's top one (2); the phase (0-7)
+es_k   = ENG_HBUF + 3 * 256 + 168 + 87
+es_ql = ES_V1 + 0                \ the tile's table (address), the index tables' pages for its first and second column
+es_qh = ES_V1 + 1
+es_qa = ES_V1 + 2
+es_qb = ES_V1 + 3
+er_rem      = ES_V0 + 0
+ej_state    = ES_V0 + 2
+ej_job      = ES_V0 + 3          \ the decoding's unit, taken up each field after the choice
+ej_com      = ES_V0 + 4              \ a column committed this field
+ej_p        = ES_V0 + 5              \ the pair being decoded
+es_dir      = ES_V0 + 6              \ the window's way: 1 right, &FF left (kept when it is level with the view)
+es_w        = ES_V0 + 7              \ the window's map column
+es_e        = ES_V0 + 9              \ the entering column, the leaving one
+es_l        = ES_V0 + 11
+es_sxi      = ES_V0 + 13              \ their tape places (es_w, es_e, es_l, es_sxi, es_sxo: in this order, for the commit)
+es_sxo      = ES_V0 + 15
+es_adi      = ES_V0 + 17              \ their cells of the window's first line
+es_ado      = ES_V0 + 19
+es_r1       = ES_V0 + 21              \ the map row of the window's second line
+ps_sx       = ES_V0 + 23     \ each pair: its square column, its first row, its rows done
+ps_rbl      = ES_V0 + 27
+ps_rbh      = ES_V0 + 31
+ps_n        = ES_V0 + 35
+es_kk       = ES_V0 + 39        \ the kept keys' palettes, and their mirrors (0 or &80; &FF: none)
+es_kx       = ES_V0 + 43
+es_ks       = ES_V0 + 47              \ the key slot in use, the one last filled
+es_kv       = ES_V0 + 48
+es_fq       = ES_V0 + 49              \ the fill's half (0 TCC, 1 T33)
+es_tile     = ES_V0 + 50              \ the tile being decoded: 4 x its number, its mirrors, its palette
+es_fl       = ES_V0 + 51
+es_pal      = ES_V0 + 52
+es_bi       = ES_V0 + 53              \ the next row's entry in eng_tb
+es_n        = ES_V0 + 54              \ the rows wanted of it
+es_i        = ES_V0 + 55              \ the pair's sheet byte in a block's line (0-3)
+es_x        = ES_V0 + 56              \ the strip's index: 40 p + the row
+es_t        = ES_V0 + 57
+es_col      = ES_V0 + 61
+es_tp       = ES_V0 + 63
+es_ad       = ES_V0 + 65
+es_ro       = ES_V0 + 67
+es_cf       = ES_V0 + 68              \ the fill: the first pixel's colours, the second's
+es_cs       = ES_V0 + 72
+ex_zs       = ES_V0 + 76              \ (the zero page's own bytes)
+es_last     = ES_V0 + 78          \ elk_oy, elk_my as the edge was last worked out
+ASSERT 81 <= 96
+
+\ ---- ex_sched: X, Y = the slot's budget (microseconds) on entry, what is left on exit ----------------
+.ex_sched
+    SEC
+    TXA
+    SBC #LO(ES_RES)
+    STA er_rem
+    TYA
+    SBC #HI(ES_RES)
+    ASL er_rem
+    ROL A
+    STA er_rem+1
+    LDA #0                      \ the strip idle, its buffer's row 0 (unless this field commits)
+    STA ENG_SMODE
+    STA ENG_HROW
+    STA ej_com
+    LDA es_st0                  \ (the first unit: the interrupt's choice, world/wcplan.6502 w_choose)
+    STA ej_state
+IF ESDBG
+    STA es_dbg
+ENDIF
+    LDA EZP
+    STA ex_zs
+    LDA EZP+1
+    STA ex_zs+1
+.es_pass
+    LDX ej_state
+    SEC
+    LDA er_rem
+    SBC es_cl,X
+    TAY
+    LDA er_rem+1
+    SBC es_ch,X
+    BCC es_out
+    STA er_rem+1
+    STY er_rem
+    LDA es_jl,X
+    STA es_jsr+1
+    LDA es_jh,X
+    STA es_jsr+2
+.es_jsr
+    JSR es_u_choose
+.es_ret
+    JMP es_pass
+.es_out
+    LDA ex_zs
+    STA EZP
+    LDA ex_zs+1
+    STA EZP+1
+    LDA er_rem+1                \ (back to microseconds: half; an odd cycle left spent here, by the branch)
+    LSR A
+    STA es_t
+    LDA er_rem
+    ROR A
+    BCS es_o1
+.es_o1
+    CLC
+    ADC #LO(ES_RES)
+    TAX
+    LDA es_t
+    ADC #HI(ES_RES)
+    TAY
+    RTS
+.es_jl      EQUB LO(es_u_choose), LO(es_u_scan), LO(es_u_tile), LO(es_u_fill), LO(es_u_commit), 0, LO(es_u_calc)
+.es_jh      EQUB HI(es_u_choose), HI(es_u_scan), HI(es_u_tile), HI(es_u_fill), HI(es_u_commit), 0, HI(es_u_calc)
+.es_cl      EQUB LO(ES_CHOOSE), LO(ES_SCAN), 0, LO(ES_FILLA), LO(ES_COMMIT), &FF, LO(ES_CALC)
+.es_ch      EQUB HI(ES_CHOOSE), HI(ES_SCAN), 0, HI(ES_FILLA), HI(ES_COMMIT), &FF, HI(ES_CALC)
+
+\ ---- choose (each field): the window's map column and rows; if they or its way have changed other than
+\ by its own step, the edge again (calc); else a commit if the entering column's pair is ready; else the
+\ decoding goes on --------------------------------------------------------------------------------------
+.es_u_choose                    \ (the choice is the interrupt's now, world/wcplan.6502 w_choose: only its end is left,
+                                \ which calc runs into)
+.ec_5
+    LDA ej_job                  \ (the decoding next, as it was left)
+    STA ej_state
+    LDA elk_ox                  \ a commit: the window off the view, and the entering column's pair whole
+    BEQ ec_8                    \ (a pair is always its wanted square column's, of the window's rows: calc, commit)
+    LDA es_e
+    AND #7
+    LSR A
+    TAX
+    LDA ps_n,X
+    CMP #ES_ROWS
+    BNE ec_9
+    LDA #ES_UM
+    STA ej_state
+    RTS
+.ec_8
+    ESPAD 15
+.ec_9
+    ESPAD 4
+    RTS
+
+\ ---- calc: the window's edge and rows afresh; every pair's wanted square column: a pair not that, or not
+\ of the window's rows, starts again -------------------------------------------------------------------
+.es_u_calc
+    ESD 2
+    LDA elk_oy
+    STA es_last
+    LDA elk_my
+    STA es_last+1
+    LDA elk_my+1
+    STA es_last+2
+    LDA elk_ox
+    ASL A
+    LDA #0
+    SBC #0
+    EOR #&FF
+    STA es_t
+    CLC
+    LDA elk_ox
+    ADC elk_mx
+    STA es_w
+    LDA es_t
+    ADC elk_mx+1
+    STA es_w+1
+    LDA elk_ox                  \ (the three ways one length, 17-18 cycles: world-repair)
+    BEQ ec_0
+    BMI ec_1
+    LDA #&FF
+    STA es_dir
+    JMP ec_2
+.ec_1
+    LDA #1
+    STA es_dir
+    JMP ec_2
+.ec_0
+    NOP : NOP : NOP : NOP : NOP
+.ec_2
+    JSR es_edge
+    LDA elk_oy                  \ R1: the map row of the window's second line: elk_my + floor((oy + 1) / 8)
+    CLC
+    ADC #1
+    CMP #&80
+    ROR A
+    CMP #&80
+    ROR A
+    CMP #&80
+    ROR A
+    STA es_t
+    ASL A
+    LDA #0
+    SBC #0
+    EOR #&FF
+    STA es_t+1
+    CLC
+    LDA elk_my
+    ADC es_t
+    STA es_r1
+    LDA elk_my+1
+    ADC es_t+1
+    STA es_r1+1
+    LDA es_r1                   \ the half row of the window's top line, and the phase in it: the class from which
+    AND #&FE                    \ square columns are whole above the window, not below
+    STA es_rb0
+    LDA es_r1+1
+    STA es_rb0+1
+    LDA es_r1
+    AND #1
+    ASL A
+    ASL A
+    STA es_k
+    LDA elk_oy
+    AND #7
+    LSR A
+    ORA es_k
+    STA es_k
+    LDA elk_oy                  \ the tape places of the two columns, their cells of the window's first line
+    CMP #&80
+    ROR A
+    CMP #&80
+    ROR A
+    CMP #&80
+    ROR A
+    STA es_ro
+    LDA es_e
+    STA es_col
+    LDA es_e+1
+    STA es_col+1
+    JSR es_tape
+    LDA es_tp
+    STA es_sxi
+    LDA es_tp+1
+    STA es_sxi+1
+    JSR es_addr
+    LDA es_ad
+    STA es_adi
+    LDA es_ad+1
+    STA es_adi+1
+    LDA es_l
+    STA es_col
+    LDA es_l+1
+    STA es_col+1
+    JSR es_tape
+    LDA es_tp
+    STA es_sxo
+    LDA es_tp+1
+    STA es_sxo+1
+    JSR es_addr
+    LDA es_ad
+    STA es_ado
+    LDA es_ad+1
+    STA es_ado+1
+    LDA #3                      \ the four pairs, in the order the window meets them: the column 2 q on from the
+    STA es_t+3                  \ entering one's pair (or back)
+.es_s0
+    LDA es_t+3
+    ASL A
+    STA es_t
+    LDA es_dir
+    BMI es_s1
+    LDA es_e                    \ right: the entering pair's even column + 2 q
+    AND #&FE
+    CLC
+    ADC es_t
+    STA es_col
+    LDA es_e+1
+    ADC #0
+    STA es_col+1
+    JMP es_s2
+.es_s1
+    LDA es_e                    \ left: its odd column - 2 q
+    ORA #1
+    SEC
+    SBC es_t
+    STA es_col
+    LDA es_e+1
+    SBC #0
+    STA es_col+1
+.es_s2
+    LDA es_col                  \ the pair, the square column
+    AND #7
+    LSR A
+    TAX
+    LDA es_col+1
+    STA es_t
+    LDA es_col
+    LSR es_t
+    ROR A
+    LSR es_t
+    ROR A
+    LSR es_t
+    ROR A
+    STA es_t+1
+    AND #7                      \ its rows: from the half row above (its class is at or past the phase) or from
+    CMP es_k                    \ the window's own
+    LDA #0
+    ROL A
+    ASL A
+    STA es_t+2
+    SEC
+    LDA es_rb0
+    SBC es_t+2
+    STA es_wr
+    LDA es_rb0+1
+    SBC #0
+    STA es_wr+1
+    LDA es_t+1
+    EOR ps_sx,X                 \ not that square column, or not of the window's rows (RB = R1): again (one length)
+    STA es_t+2
+    LDA es_wr
+    EOR ps_rbl,X
+    ORA es_t+2
+    STA es_t+2
+    LDA es_wr+1
+    EOR ps_rbh,X
+    ORA es_t+2
+    BEQ es_s3a
+    LDA es_t+1
+    STA ps_sx,X
+    LDA es_wr
+    STA ps_rbl,X
+    LDA es_wr+1
+    STA ps_rbh,X
+    LDA #0
+    STA ps_n,X
+    CPX ej_p                    \ (the pair under way: its tile no longer)
+    BNE es_s3b
+    LDA #ES_US
+    STA ej_job
+    JMP es_s3b + 4              \ (54 cycles every way: world-repair)
+.es_s3b
+    NOP
+    NOP
+    NOP
+    NOP
+    JMP es_s4
+.es_s3a
+    ESPAD 49
+.es_s4
+    DEC es_t+3
+    BMI es_s4a
+    JMP es_s0
+.es_s4a
+    LDA ej_job                  \ nothing under way: the pick
+    CMP #ES_UN
+    BNE es_s5
+    LDA #ES_US
+    STA ej_job
+.es_s5
+    JMP ec_5
+
+\ es_edge: the entering and leaving columns from es_w and es_dir: right, W + 57 enters and W leaves; left,
+\ W - 1 enters and W + 56 leaves
+.es_edge
+    LDA es_dir
+    BMI ec_3
+    CLC
+    LDA es_w
+    ADC #W_WIN
+    STA es_e
+    LDA es_w+1
+    ADC #0
+    STA es_e+1
+    LDA es_w
+    STA es_l
+    LDA es_w+1
+    STA es_l+1
+    RTS
+.ec_3
+    SEC
+    LDA es_w
+    SBC #1
+    STA es_e
+    LDA es_w+1
+    SBC #0
+    STA es_e+1
+    CLC
+    LDA es_w
+    ADC #W_WIN - 1
+    STA es_l
+    LDA es_w+1
+    ADC #0
+    STA es_l+1
+    RTS
+
+\ ---- pick (with no pair under way): the nearest pair not whole, in the order the window meets them
+\ (all four looked at, the farthest first: one length) -------------------------------------------------
+.es_u_scan
+    ESD 4
+    LDA es_e
+    AND #7
+    LSR A
+    STA es_t
+    LDA #&FF
+    STA es_t+1
+    LDY #3
+.es_k1
+    STY es_t+2                  \ the pair Y on from the entering one's (or back)
+    BIT es_dir
+    BMI es_k2
+    TYA
+    CLC
+    ADC es_t
+    JMP es_k3
+.es_k2
+    LDA es_t
+    SEC
+    SBC es_t+2
+.es_k3
+    AND #3
+    TAX
+    LDA cp_sx,X                 \ (a pair whose plan is not yet its own counts as whole: no branch)
+    EOR ps_sx,X
+    STA es_t+3
+    LDA cp_rb,X
+    EOR ps_rbl,X
+    ORA es_t+3
+    ORA cp_bad,X
+    CMP #1
+    LDA #0
+    SBC #0
+    EOR #&FF
+    ORA ps_n,X
+    CMP #ES_ROWS
+    BCS es_k4
+    STX es_t+1
+    JMP es_k5
+.es_k4
+    NOP
+    NOP
+    NOP
+.es_k5
+    DEY
+    BPL es_k1
+    LDX es_t+1
+    BMI es_k6
+    STX ej_p
+    JMP es_next
+.es_k6
+    LDA #ES_UN                  \ every pair whole: nothing to decode until the window moves
+    STA ej_state
+    STA ej_job
+    ESPAD ES_PAD_PICK
+    RTS
+
+\ es_next: pair ej_p's next tile unit: its rows (to its square's end, or the strip's; fewer if only fewer
+\ fit what is left of this field: none fit, the whole of them, next field), its cost.  One length.
+.es_next
+    LDX ej_p
+    CLC
+    LDA ps_rbl,X
+    ADC ps_n,X
+    AND #3
+    STA es_t
+    SEC
+    LDA #4
+    SBC es_t
+    STA es_n
+    SEC
+    LDA #ES_ROWS
+    SBC ps_n,X
+    CMP es_n
+    BCS es_n1
+    STA es_n
+    JMP es_n1a
+.es_n1
+    NOP
+    NOP
+    NOP
+.es_n1a
+    LDX es_n                    \ the whole of them fits (the usual way): the count's time given back
+    LDA er_rem
+    CMP es_tcl,X
+    LDA er_rem+1
+    SBC es_tch,X
+    BCC es_n1b
+    CLC
+    LDA er_rem
+    ADC #LO(ES_NFIT)
+    STA er_rem
+    LDA er_rem+1
+    ADC #HI(ES_NFIT)
+    STA er_rem+1
+    JMP es_n4
+.es_n1b
+    ESD 128
+    LDA #0                      \ how many of the costs of 1 - 4 rows fit
+FOR n, 1, 4
+    TAY
+    LDA er_rem
+    CMP es_tcl + n
+    LDA er_rem+1
+    SBC es_tch + n
+    TYA
+    ADC #0
+NEXT
+    BEQ es_n2                   \ (none: the whole)
+    CMP es_n
+    BCS es_n3
+    STA es_n
+    JMP es_n4
+.es_n2
+    NOP
+    NOP
+.es_n3
+    NOP
+    NOP
+    NOP
+.es_n4
+    LDX es_n
+    LDA es_tcl,X
+    STA es_cl + ES_UT
+    LDA es_tch,X
+    STA es_ch + ES_UT
+    LDA #ES_UT
+    STA ej_state
+    STA ej_job
+    RTS
+.es_tcl     FOR n, 0, 4 : EQUB LO(ES_TILE0 + n * ES_TILER) : NEXT
+.es_tch     FOR n, 0, 4 : EQUB HI(ES_TILE0 + n * ES_TILER) : NEXT
+
+\ ---- tile: pair ej_p's next tile: es_n rows of it into the pair's two columns, a block a row.  If its
+\ key's tables are not kept they are filled first: this unit's rows are given back, and it comes again
+.es_u_tile                      \ pair ej_p's next es_n rows, from its plan (the foreground's: es_cplan): the tile's
+    ESD 8                       \ table and pages into the kernel, then each row's column and the kernel
+    LDX ej_p
+    LDA ps_n,X                  \ the strip's index: the row's first line (8 a row)
+    ASL A
+    ASL A
+    ASL A
+    STA es_x
+    TXA                         \ the pair's two columns' pages (a page a column)
+    ASL A
+    CLC
+    ADC #HI(ENG_HBUF)
+    STA es_qsa
+    ADC #1
+    STA es_qsb
+    LDA cp_b17,X                \ the row in the pair's list of columns
+    CLC
+    ADC ps_n,X
+    STA es_bi
+    LDA ps_rbl,X                \ the tile: its number in the pair's (the rows from the first one's square)
+    AND #3
+    CLC
+    ADC ps_n,X
+    LSR A
+    LSR A
+    CLC
+    ADC cp_b5,X
+    TAY
+    LDA cp_k,Y                  \ its table (16 bytes each from es_pt): bits 0-6; bit 7: mirrored up and down
+    AND #&7F
+    TAX
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    STA es_ql
+    TXA
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    CLC
+    ADC #HI(es_pt)
+    STA es_qh
+    LDA cp_k,Y                  \ its mirrors (across is the table's own: w_km): the loads' pages
+    ASL A
+    LDA #0
+    ROL A
+    STA es_t
+    LDA w_km,X
+    ASL A
+    LDA es_t
+    ROL A
+    TAX
+    LDA es_qa4,X
+    STA es_qa
+    LDA es_qb4,X
+    STA es_qb
+    JSR es_ptx
+.es_t4
+    LDX es_bi
+    LDA cp_s,X
+    JSR es_pss
+    LDY es_x
+    JSR es_v0
+    CLC
+    LDA es_x
+    ADC #8
+    STA es_x
+    INC es_bi
+    DEC es_n
+    BNE es_t4
+    LDX ej_p                    \ its rows done
+    LDA es_x
+    LSR A
+    LSR A
+    LSR A
+    STA ps_n,X
+    CMP #ES_ROWS
+    BEQ es_t9
+    JMP es_next                 \ the pair's next tile
+.es_t9
+    LDA #ES_US                  \ the pair whole: the pick (as long as es_next's usual way: the count's time back)
+    STA ej_state
+    STA ej_job
+    CLC
+    LDA er_rem
+    ADC #LO(ES_NFIT)
+    STA er_rem
+    LDA er_rem+1
+    ADC #HI(ES_NFIT)
+    STA er_rem+1
+    ESPAD 96
+    RTS
+.es_rcl     FOR n, 0, 4 : EQUB LO(ES_MISS + n * ES_TILER) : NEXT      \ (given back: the rows, and the rest not done)
+.es_rch     FOR n, 0, 4 : EQUB HI(ES_MISS + n * ES_TILER) : NEXT
+
+\ the kernel: a block's eight lines of one sheet column: the column's two indices loaded straight from its
+\ pages (es_pss puts the column's number in the loads), the square's table (es_ptx: its address, and the
+\ loads' pages: es_ca then es_cb, or the other way mirrored across; from the last line mirrored up and
+\ down), and line l's two bytes to HBUFl at Y and Y + 20 (the row mode puts the ring's addresses in the
+\ stores: world/wvert.6502)
+.es_v0
+FOR l, 0, 7
+    LDX es_ca + 256 * l
+    LDA es_pt,X
+    STA ENG_HBUF + 8 + l,Y
+    LDX es_cb + 256 * l
+    LDA es_pt,X
+    STA ENG_HBUF + 256 + 8 + l,Y
+NEXT
+    RTS
+.es_pss                         \ A = the column
+FOR l, 0, 7
+    STA es_v0 + 18 * l + 1
+    STA es_v0 + 18 * l + 10
+NEXT
+    RTS
+.es_ptx
+    LDA es_ql
+FOR l, 0, 7
+    STA es_v0 + 18 * l + 4
+    STA es_v0 + 18 * l + 13
+NEXT
+    LDA es_qh
+FOR l, 0, 7
+    STA es_v0 + 18 * l + 5
+    STA es_v0 + 18 * l + 14
+NEXT
+    LDA es_qsa                  \ (the stores' pages: the pair's columns of the strip; the row mode's own after)
+FOR l, 0, 7
+    STA es_v0 + 18 * l + 8
+NEXT
+    LDA es_qsb
+FOR l, 0, 7
+    STA es_v0 + 18 * l + 17
+NEXT
+    LDA es_qa                   \ (page + l, or page + 7 - l: the pages are on a multiple of 8, so an EOR steps them)
+FOR l, 0, 7
+    STA es_v0 + 18 * l + 2
+    IF l < 7
+        EOR #l EOR (l + 1)
+    ENDIF
+NEXT
+    LDA es_qb
+FOR l, 0, 7
+    STA es_v0 + 18 * l + 11
+    IF l < 7
+        EOR #l EOR (l + 1)
+    ENDIF
+NEXT
+    RTS
+.es_qa4     EQUB HI(es_ca), HI(es_cb), HI(es_ca) EOR 7, HI(es_cb) EOR 7   \ by mirrors (bit 0 across, bit 1 up and down)
+.es_qb4     EQUB HI(es_cb), HI(es_ca), HI(es_cb) EOR 7, HI(es_ca) EOR 7
+.cp_b17     EQUB 0, 20, 40, 60
+.cp_b5      EQUB 0, 6, 12, 18
+.es_sl      FOR q, 0, 3 : EQUB LO(eng_bs + 104 * q) : NEXT
+.es_sh      FOR q, 0, 3 : EQUB HI(eng_bs + 104 * q) : NEXT
+es_u_fill = es_u_choose         \ (no fill: the tables are the image's)
+
+\ ---- commit: the entering column's to the tails; its first line stored here, the leaving one zeroed.
+\ The columns' tape places (es_sxi, es_sxo) and their cells of the window's first line (es_adi, es_ado) are
+\ calc's, and move on a column with each commit; so do the window and its edge -------------------------
+.es_u_commit
+    ESD 32
+    LDA es_sxi
+    STA ENG_SXIN
+    LDA es_sxi+1
+    STA ENG_SXIN+1
+    LDA es_sxo
+    STA ENG_SXOUT
+    LDA es_sxo+1
+    STA ENG_SXOUT+1
+    LDA elk_oy                  \ k0: the line of the window's second line in its row
+    CLC
+    ADC #1
+    AND #7
+    STA ENG_K0
+    LDA es_adi                  \ the cells of the window's first line
+    STA es_st1+1
+    LDA es_adi+1
+    STA es_st1+2
+    LDA es_ado
+    STA es_st2+1
+    LDA es_ado+1
+    STA es_st2+2
+    LDA es_e                    \ the column's place in the strip: 40 p + 20 e (its rows are the window's: the
+    AND #7                      \ second line's row is its row 0)
+    LSR A
+    TAX
+    STX es_t
+    TXA                         \ its page of the strip (2 p + e: C is e), into the engine's tails' loads and the
+    ROL A                       \ copies' below
+    CLC
+    ADC #HI(ENG_HBUF)
+    STA es_m3+2
+    JSR es_hbset
+    SEC                         \ the engine's index: 8 x (the window's top row in the column's twenty) + 8
+    LDA es_r1                   \ (HBUF_LIN: the first row is an A row -- the columns step only with the window
+    SBC ps_rbl,X                \ level, wy = 0)
+    ASL A
+    ASL A
+    ASL A
+    STA es_t+1
+    CLC
+    ADC #8
+    STA ENG_HROW
+    LDA elk_oy                  \ the first line's byte: the column's line (8 x that row + the line in it)
+    AND #7
+    TAX
+    CLC
+    ADC es_t+1
+    TAY
+.es_m3
+    LDA ENG_HBUF + 8,Y
+.es_st1
+    STA &FFFF,X
+    LDA #0
+.es_st2
+    STA &FFFF,X
+    LDX #3                      \ the rows of the entering column's twenty that the window does not show (the
+.b2_1                           \ engine's strip writes only those it does): copied from the strip to their cells
+    STX es_t+2                  \ (the interrupt's lists: w_b2)
+    LDA b2_el,X
+    STA EZP
+    LDA b2_eh,X
+    STA EZP+1
+    CLC
+    LDA ENG_HROW
+    ADC b2_o,X
+    TAX
+.b2_ld
+FOR l, 0, 7
+    LDA ENG_HBUF + 8 + l,X      \ (its page: es_hbset)
+    LDY #l
+    STA (EZP),Y
+NEXT
+    LDX es_t+2
+    DEX
+    BPL b2_1
+    LDX #5                      \ the leaving column's cells zeroed in every row either class's twenty reach and
+.b2_2                           \ the window does not show: six
+    LDA b2_ll,X
+    STA EZP
+    LDA b2_lh,X
+    STA EZP+1
+    LDA #0
+    LDY #7
+FOR l, 0, 6
+    STA (EZP),Y
+    DEY
+NEXT
+    STA (EZP),Y
+    DEX
+    BPL b2_2
+    LDA #1                      \ the strip: ahead of the beam, this field
+    STA ENG_SMODE
+    STA ej_com
+    LDA es_dir
+    STA elk_cstep
+    BMI es_m5
+    INC es_w                    \ a column on: the window, the entering column, the tape places (round 2,560)
+    BNE es_m40
+    INC es_w+1
+.es_m40
+    INC es_e
+    BNE es_m41
+    INC es_e+1
+.es_m41
+    LDX #2
+.es_m4b
+    INC es_sxi,X
+    BNE es_m4e
+    INC es_sxi+1,X
+.es_m4e
+    LDA es_sxi+1,X
+    CMP #HI(2560)
+    BNE es_m4c
+    LDA #0
+    STA es_sxi+1,X
+.es_m4c
+    CLC                         \ their cells: 8 on (round the ring)
+    LDA es_adi,X
+    ADC #8
+    STA es_adi,X
+    BCC es_m4d
+    INC es_adi+1,X
+    BPL es_m4d
+    LDA #&30
+    STA es_adi+1,X
+.es_m4d
+    DEX
+    DEX
+    BPL es_m4b
+    JMP es_m6
+.es_m5
+    LDA es_w                    \ a column back
+    BNE es_m50
+    DEC es_w+1
+.es_m50
+    DEC es_w
+    LDA es_e
+    BNE es_m51
+    DEC es_e+1
+.es_m51
+    DEC es_e
+    LDX #2
+.es_m5a
+    LDA es_sxi,X
+    BNE es_m5b
+    DEC es_sxi+1,X
+    BPL es_m5b
+    LDA #HI(2560) - 1
+    STA es_sxi+1,X
+.es_m5b
+    DEC es_sxi,X
+    SEC
+    LDA es_adi,X
+    SBC #8
+    STA es_adi,X
+    BCS es_m5e
+    DEC es_adi+1,X
+    LDA es_adi+1,X
+    CMP #&30
+    BCS es_m5e
+    LDA #&7F
+    STA es_adi+1,X
+.es_m5e
+    DEX
+    DEX
+    BPL es_m5a
+.es_m6
+    LDA es_e                    \ the window has left the entering column's pair: the pair is the next square
+    AND #7                      \ column's that way, to be decoded again
+    LSR A
+    CMP es_t
+    BEQ es_m6a
+    LDX es_t
+    CLC
+    LDA ps_sx,X
+    ADC es_dir
+    STA ps_sx,X
+    AND #7                      \ (its rows, by its new class: as calc)
+    CMP es_k
+    LDA #0
+    ROL A
+    ASL A
+    STA es_t+1
+    SEC
+    LDA es_rb0
+    SBC es_t+1
+    STA ps_rbl,X
+    LDA es_rb0+1
+    SBC #0
+    STA ps_rbh,X
+    LDA #0
+    STA ps_n,X
+    LDA ej_job
+    CMP #ES_UN
+    BNE es_m7
+    LDA #ES_US
+    STA ej_job
+    JMP es_m7
+.es_m6a
+    ESPAD 75
+.es_m7
+    LDA ej_job                  \ (the decoding goes on)
+    STA ej_state
+    RTS
+
+.es_tape                        \ es_col (a map column) -> es_tp = elk_wx + (es_col - elk_mx), mod 2560 (the
+    SEC                         \ difference is within the ring's row: a byte, signed)
+    LDA es_col
+    SBC elk_mx
+    TAY
+    CLC
+    ADC elk_wx
+    STA es_tp
+    TYA
+    AND #&80
+    BEQ es_tq0
+    LDA #&FF
+.es_tq0
+    ADC elk_wx+1
+    BPL es_tq1
+    ADC #HI(2560)
+.es_tq1
+    CMP #HI(2560)
+    BCC es_tq2
+    SBC #HI(2560)
+.es_tq2
+    STA es_tp+1
+    RTS
+
+\ es_addr: es_tp (a tape column) at the view's row es_ro: &3000 + (8 tape + 576 ro) mod &5000, into
+\ es_st1 and es_st2's operands (one length every way)
+.es_addr
+    LDA es_tp
+    ASL A
+    ROL es_tp+1
+    ASL A
+    ROL es_tp+1
+    ASL A
+    ROL es_tp+1
+    STA es_ad
+    LDA es_tp+1
+    STA es_ad+1
+    LDA es_ro
+    CLC
+    ADC #2
+    TAX
+    CLC
+    LDA es_ad
+    ADC es_r576l,X
+    STA es_ad
+    LDA es_ad+1
+    ADC es_r576h,X
+    BPL es_a7
+    CLC
+    ADC #&50
+    JMP es_a8
+.es_a8
+    JMP es_a9
+.es_a7
+    CMP #&50
+    BCC es_a6
+    SBC #&50
+    JMP es_a9
+.es_a6
+    NOP
+    NOP
+.es_a9
+    CLC
+    ADC #&30
+    STA es_ad+1
+    RTS
+.es_r576l   EQUB LO(-1152), LO(-576), 0, LO(576), LO(1152)
+.es_r576h   EQUB HI(-1152), HI(-576), 0, HI(576), HI(1152)

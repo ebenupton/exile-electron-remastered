@@ -1,0 +1,671 @@
+\ fused.6502 -- the Electron's sprite line, fused: sprite bytes to screen bytes with no stack
+\ (Area: cold, with the plotter; ELK only).
+\
+\ The original unpacks each sprite line onto the stack, a pixel a byte (four pushes a sprite
+\ byte, each through a zero-page table), then plots a screen byte from each pair of stack
+\ bytes through (screen_address),Y.  On the Electron the stack, zero page and the screen are
+\ all 1 MHz.  Here a screen byte comes from one lookup: the sprite byte, masked to the two
+\ pixels wanted, indexes f_ptab, a page that holds, for this sprite's palette, the finished
+\ screen byte for each pair.  The screen and the sprite sheet are reached by absolute,X/Y
+\ operands patched once a character row.
+\
+\ A sprite byte is ABCDabcd: pixels A B C D left to right, each two bits (upper nibble bit,
+\ lower nibble bit).  The original's zero-page tables give a pixel's screen bits by its
+\ position's parity in the sheet: A and C from &02/&20/&22, B and D from &01/&10/&11 (already
+\ exchanged by the original when the sheet's parity and the screen's differ).  A screen byte
+\ is the OR of two neighbouring pixels' bits, so the pairs are (A,B) and (C,D) of a byte when
+\ the line's pairs start on an even pixel ("aligned"), or (B,C) and (D, the next byte's A)
+\ when on an odd one.  The four families' index bits are disjoint, and an index with one
+\ pixel's bits clear is that family's single pixel, which serves the line's ends.
+\
+\ The line: pixels a..e of the sheet row (a = this_sprite_a's pixel bits, e = a + width), at
+\ screen pixel x..: with p = (x + width) AND 1 and n = (x AND 1 + width) DIV 2 + 1 columns,
+\ plotted from the right as the original does.  Facing right, column j holds pixels
+\ (e - p - 2j, e - p - 2j + 1); mirrored, (a - 1 + p + 2j, a + p + 2j).  A pixel outside a..e
+\ is blank: it can only be the first column's or the last's other pixel.
+\
+\ plot_sprite_line comes here (f_line) unless the line straddles &8000 (the original's
+\ two passes do those) or the sprite is plotted in the overwriting mode (f_on = 0).
+
+ALIGN &100
+.f_ptab
+    SKIP 256
+
+.f_on       EQUB 0              \ this sprite's lines are fused
+.f_mode     EQUB 0              \ 0: the six plots are EOR abs,Y / BMI / STA; 2: BMI / EOR abs,Y / STA
+.f_srchi    EQUB 0              \ the sheet page the operands hold
+.f_key      SKIP 7              \ the palette (six values) and the phase the table holds
+.f_t        EQUB 0
+.f_a        EQUB 0              \ a
+.f_e        EQUB 0              \ e
+.f_ls       EQUB 0              \ the regular columns' first lower pixel
+.f_cols     EQUB 0              \ n
+.f_fs       EQUB 0              \ the first column is a single pixel
+.f_lsng     EQUB 0              \ the last column is a single pixel
+.f_mask     EQUB &88, &44, &22, &11, &88, &44, &22, &11, &88, &44, &22, &11, &88, &44, &22, &11, &88, &44, &22   \ indexed by a or e directly (0..18: a <= 3, e = a + width, width <= 15)
+
+\ ---- f_setup: once a sprite, before its first line (X = plotter_x; keeps X and Y) ----------
+.f_setup
+{
+    STY f_t
+    LDY #0
+    STY f_on                    \ the plotting mode: the original's L1064 is EOR (the write is
+    LDA L1064_C                 \ skipped where it would cover background) or BMI (the overwriting
+    CMP #&51                    \ mode: a byte with bit 7 set is stored as it is)
+    BEQ fs_mode
+    LDY #2
+.fs_mode
+    CPY f_mode
+    BEQ fs_fused
+    JSR f_setmode
+.fs_fused
+    LDA this_sprite_a,X
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    AND #3
+    STA f_a                  \ a
+    STA fs_last+1               \ facing right the last single is a (the mirrored path overwrites this below)
+    LDA this_sprite_width,X
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    STA fs_w+1                  \ width
+    CLC
+    ADC f_a
+    STA f_e                     \ e
+    LDA this_object_screen_x_low,X
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    AND #1
+    STA f_lsng                  \ x AND 1: x odd: the last column is a single pixel
+    CLC
+.fs_w
+    ADC #0                      \ x AND 1 + width
+    ADC #2                      \ (C is clear: x AND 1 + width <= 16)
+    LSR A
+    STA f_cols                  \ n
+    LDA #0
+    ROL A                       \ p = (x AND 1 + width) AND 1, the carry out of the LSR
+    STA fs_p+1
+    EOR #1
+    STA f_fs                    \ p = 0: the first column is a single pixel (either facing)
+    BIT this_sprite_partflip
+    BMI fs_mirror
+    \ facing right: bytes descending
+    LDA #&CA                    \ DEX
+    STA fa_step
+    STA fo_st1
+    LDA #&EA                    \ NOP
+    STA fo_st2
+    LDA f_e                     \ the first single: e; the last: a (already stored)
+    STA fs_first+1
+    SEC
+.fs_p
+    SBC #0                      \ e - p
+    LDY f_fs
+    BEQ fs_have
+    SBC #2                      \ (C set)
+    JMP fs_have
+.fs_mirror
+    LDA #&E8                    \ INX
+    STA fa_step
+    STA fo_st2
+    LDA #&EA
+    STA fo_st1
+    LDA f_e
+    STA fs_last+1
+    LDA f_a                  \ the first single: a; the last: e
+    STA fs_first+1
+    CLC
+    ADC fs_p+1
+    SEC
+    SBC #1                      \ a - 1 + p
+    LDY f_fs
+    BEQ fs_have
+    CLC
+    ADC #2
+.fs_have
+    STA f_ls                    \ the regular columns' first lower pixel
+    \ the singles: the sheet byte and the mask of each
+.fs_first
+    LDA #0
+    TAY
+    LSR A
+    LSR A
+    STA f1_k+1
+    LDA f_mask,Y
+    STA f1_m+1
+.fs_last
+    LDA #0
+    TAY
+    LSR A
+    LSR A
+    STA f2_k+1
+    LDA f_mask,Y
+    STA f2_m+1
+    \ (f1_go keeps its assembled LDA line_loop_C+1: f_line enters it only when there is a first single)
+    LDY f_lsng
+    BEQ fs_n2
+    LDA #&AD
+    STA f2_go
+    LDA #LO(line_loop_C+1)
+    STA f2_go+1
+    LDA #HI(line_loop_C+1)
+    STA f2_go+2
+    BNE fs_d2
+.fs_n2
+    BIT f2_go                   \ already JMP fl_reg (f_setup is the only writer of f2_go)? then leave its operand
+    BPL fs_d2                   \ (bit 7: JMP &4C clear, the assembled LDA abs &AD set)
+    LDA #&4C
+    STA f2_go
+    LDA #LO(fl_reg)
+    STA f2_go+1
+    LDA #HI(fl_reg)
+    STA f2_go+2
+.fs_d2
+    \ the regular columns: how many, where they start and where the loop is entered
+    TYA
+    ASL A
+    ASL A
+    ASL A
+    STA fa_end1+1               \ the loop stops above the last single's column
+    STA fa_end2+1
+    STA fo_end1+1
+    STA fo_end2+1
+    LDA f_fs
+    ASL A
+    ASL A
+    ASL A
+    STA fl_y0+1                 \ and starts below the first's
+    LDA f_cols
+    SEC
+    SBC f_fs
+    SBC f_lsng
+    BNE fs_some
+    LDA f_ls                    \ none (still sets fl_k's operand: fl_reg is reachable as fl_same when f_fs = f_lsng = 0)
+    LSR A
+    LSR A
+    STA fl_k+1                  \ its sheet byte
+    LDA #LO(f_done)
+    LDY #HI(f_done)
+    BNE fs_entry
+.fs_some
+    LDA f_ls
+    LSR A
+    BCS fs_odd
+    LSR A                       \ aligned: A = f_ls >> 2 (fs_odd does the same)
+    STA fl_k+1                  \ its sheet byte
+    \ aligned: half 1 is (C,D) going down the bytes, (A,B) going up
+    LDA #LO(fr_al)              \ (f_row sets the aligned loop's operands; only the low byte: fr_od is in the same page, see f_setmode)
+    STA p_frcall_C+1
+    LDY #&33
+    LDA #&CC
+    BIT this_sprite_partflip
+    BPL fs_al
+    LDY #&CC
+    LDA #&33
+    STY fa_m1+1
+    STA fa_m2+1
+    BCS fs_h2                   \ flipped (mask &CC, bit 1 clear): C = f_ls bit 1 (the LSR above; nothing since touches C): fa_h2 if it is set
+    BCC fs_h1
+.fs_al
+    STY fa_m1+1
+    STA fa_m2+1
+    BCC fs_h2                   \ unflipped (mask &33, bit 1 set): fa_h2 if f_ls bit 1 (C) is clear
+.fs_h1
+    LDA #LO(fa_h1)
+    LDY #HI(fa_h1)
+    BNE fs_entry
+.fs_h2
+    LDA #LO(fa_h2)
+    LDY #HI(fa_h2)
+    BNE fs_entry
+.fs_e12                         \ (out of line: the regular columns' entry, the common case, falls through in f_setup)
+    LDA f_fs
+    BEQ fs_e2
+    LDA #LO(f1_go)
+    LDY #HI(f1_go)
+    BNE fs_ee
+.fs_e2
+    LDA #LO(f2_go)
+    LDY #HI(f2_go)
+    BNE fs_ee
+.fs_odd
+    LSR A                       \ A = f_ls >> 2 (from fs_some's A = f_ls >> 1)
+    STA fl_k+1                  \ its sheet byte
+    LDA #LO(fr_od)              \ (f_row sets the odd loop's operands; only the low byte: fr_al is in the same page, see f_setmode)
+    STA p_frcall_C+1
+    LDA f_ls                    \ AND 3 = 1: (B,C); 3: (D, the next A)
+    AND #2
+    BNE fs_da
+    LDA #LO(fo_bc)
+    LDY #HI(fo_bc)
+    BNE fs_entry
+.fs_da
+    LDA #LO(fo_da)
+    LDY #HI(fo_da)
+.fs_entry
+    STA fl_go+1
+    STY fl_go+2
+    \ the entry of f_line (its fl_same JMP): the first single's code, else the last's, else the regular columns'
+    LDA f_fs
+    ORA f_lsng
+    BNE fs_e12
+    LDA #LO(fl_reg)
+    LDY #HI(fl_reg)
+.fs_ee
+    STA fl_same+1
+    STY fl_same+2
+    STA fd_same+1               \ f_done's copy of the same entry
+    STY fd_same+2
+    \ the pair table, if the palette or the phase has changed
+    LDA f_ls
+    AND #1
+    TAY                         \ the phase
+    CMP f_key+6
+    BNE fs_build
+    LDA &01
+    CMP f_key
+    BNE fs_b0
+    LDA &02
+    CMP f_key+1
+    BNE fs_b1
+    LDA &10
+    CMP f_key+2
+    BNE fs_b2
+    LDA &20
+    CMP f_key+3
+    BNE fs_b3
+    LDA &11
+    CMP f_key+4
+    BNE fs_b4
+    LDA &22
+    CMP f_key+5
+    BEQ fs_built
+.fs_build
+    STY f_key+6
+    LDA &01
+.fs_b0
+    STA f_key
+    LDA &02
+.fs_b1
+    STA f_key+1
+    LDA &10
+.fs_b2
+    STA f_key+2
+    LDA &20
+.fs_b3
+    STA f_key+3
+    LDA &11
+.fs_b4
+    STA f_key+4
+    LDA &22
+    STA f_key+5
+    TYA
+    BNE fs_bodd
+    JSR f_build_aligned
+.fs_built
+    LDA L107C_C+1               \ the row step (&FFE0 or &0020), set before this call at dont_swap: patched into f_done's ADC immediates
+    STA fd_k1+1
+    LDA L1084_C+1
+    STA fd_k2+1
+    LDA #0
+    STA f_srchi                 \ (no sheet page is 0: the first line sets the operands)
+    LDY f_t
+    LDA #1
+    STA f_on
+.fs_out
+    RTS
+.fs_bodd
+    JSR f_build_odd
+    JMP fs_built
+}
+
+\ ---- the pair tables --------------------------------------------------------------------
+\ A family: an even pixel at bits (eh, el) and an odd pixel at bits (oh, ol) of the index.
+\ Value v of a pixel: 1 its lower-nibble bit, 2 its upper-nibble bit, 3 both.
+MACRO F_FAMILY eh, el, oh, ol
+    FOR ve, 0, 3
+    FOR vo, 0, 3
+    IF ve + vo > 0
+    IF ve = 1
+        LDA &02
+    ELIF ve = 2
+        LDA &20
+    ELIF ve = 3
+        LDA &22
+    ENDIF
+    IF ve = 0
+        IF vo = 1
+            LDA &01
+        ELIF vo = 2
+            LDA &10
+        ELSE
+            LDA &11
+        ENDIF
+    ELSE
+        IF vo = 1
+            ORA &01
+        ELIF vo = 2
+            ORA &10
+        ELIF vo = 3
+            ORA &11
+        ENDIF
+    ENDIF
+    STA f_ptab + (ve DIV 2) * eh + (ve AND 1) * el + (vo DIV 2) * oh + (vo AND 1) * ol
+    ENDIF
+    NEXT
+    NEXT
+ENDMACRO
+
+.f_build_aligned
+    F_FAMILY &80, &08, &40, &04 \ (A,B)
+    F_FAMILY &20, &02, &10, &01 \ (C,D)
+    RTS
+.f_build_odd
+    F_FAMILY &20, &02, &40, &04 \ (B,C): C even, B odd
+    F_FAMILY &80, &08, &10, &01 \ (D, the next A): A even, D odd
+    RTS
+
+\ ---- f_row: at each character row (plot_lines_loop), the screen row's base into the
+\ operands (keeps A) -------------------------------------------------------------------------
+.f_row
+{
+.*fr_al
+    STX fr_xa+1                 \ (SMC: the LDX # below)
+    LDX f_mode                  \ (the EOR's operand is two bytes on in the overwriting mode)
+    LDA screen_address
+    STA f1_e+1,X
+    STA f1_w+1
+    STA f2_e+1,X
+    STA f2_w+1
+    STA fa_e1+1,X
+    STA fa_w1+1
+    STA fa_e2+1,X
+    STA fa_w2+1
+    LDA screen_address+1        \ (A leaves as it came in: both callers hold screen_address+1)
+    STA f1_e+2,X
+    STA f1_w+2
+    STA f2_e+2,X
+    STA f2_w+2
+    STA fa_e1+2,X
+    STA fa_w1+2
+    STA fa_e2+2,X
+    STA fa_w2+2
+.fr_xa
+    LDX #0                      \ (SMC: the X f_row was entered with)
+    RTS
+.*fr_od
+    STX fr_xo+1                 \ (SMC: the LDX # below)
+    LDX f_mode
+    LDA screen_address
+    STA f1_e+1,X
+    STA f1_w+1
+    STA f2_e+1,X
+    STA f2_w+1
+    STA fo_e1+1,X
+    STA fo_w1+1
+    STA fo_e2+1,X
+    STA fo_w2+1
+    LDA screen_address+1        \ (A leaves as it came in)
+    STA f1_e+2,X
+    STA f1_w+2
+    STA f2_e+2,X
+    STA f2_w+2
+    STA fo_e1+2,X
+    STA fo_w1+2
+    STA fo_e2+2,X
+    STA fo_w2+2
+.fr_xo
+    LDX #0                      \ (SMC: the X f_row was entered with)
+    RTS
+}
+
+IF HI(fr_od)<>HI(fr_al):ERROR "fr_od and fr_al must share a page: f_setup patches only the low byte of the JSR f_row at p_frcall":ENDIF
+\ ---- f_setmode: Y = the mode (0 or 2); the six plots' first five bytes rewritten (their
+\ operands are set again at the next row: f_row) ---------------------------------------------
+.f_setmode
+{
+    STY f_mode
+    LDA #&59                    \ EOR abs,Y: at +0 (mode 0) or +2 (mode 2), i.e. at +Y
+    STA f1_e,Y
+    STA f2_e,Y
+    STA fa_e1,Y
+    STA fa_e2,Y
+    STA fo_e1,Y
+    STA fo_e2,Y
+    CPY #1                      \ C = 0 for mode 0, 1 for mode 2
+    LDY #0                      \ the BMI +3 pair: at +0,+1 (mode 2)
+    BCS fsm_p
+    LDY #3                      \ or at +3,+4 (mode 0)
+.fsm_p
+    LDA #&30                    \ BMI +3
+    STA f1_e,Y
+    STA f2_e,Y
+    STA fa_e1,Y
+    STA fa_e2,Y
+    STA fo_e1,Y
+    STA fo_e2,Y
+    LDA #3
+    STA f1_e+1,Y
+    STA f2_e+1,Y
+    STA fa_e1+1,Y
+    STA fa_e2+1,Y
+    STA fo_e1+1,Y
+    STA fo_e2+1,Y
+    RTS
+}
+
+\ ---- f_line: one line (from plot_sprite_line); leaves as the original's column loop does:
+\ Y = &F8 + the line in its row, C clear, to L1070 -------------------------------------------
+.f_line
+    LDA line_loop_C+2           \ the sheet's page, if it has changed
+    CMP f_srchi
+    BEQ fl_same
+.fl_upd
+    STA f_srchi
+    STA f1_s+2
+    STA f2_s+2
+    STA fa_s1+2
+    STA fa_s2+2
+    STA fo_s1+2
+    STA fo_s2+2
+    STA fo_s3+2
+.fl_same
+    JMP f1_go                   \ SMC: operand patched by f_setup (fs_entry): f1_go, f2_go or fl_reg
+\ a single pixel: the first column's (at the line's highest offset), then the last's (at the
+\ lowest); each starts LDA abs, or a JMP past it when there is none
+.f1_go
+    LDA line_loop_C+1
+    CLC
+.f1_k
+    ADC #0
+    TAX
+.f1_s
+    LDA &FF00,X
+.f1_m
+    AND #0
+    STA f1_l+1
+    LDY sprite_dest_offset
+.f1_l
+    LDA f_ptab
+.f1_e
+    EOR &FFFF,Y
+    BMI f2_go
+.f1_w
+    STA &FFFF,Y
+.f2_go
+    LDA line_loop_C+1
+    CLC
+.f2_k
+    ADC #0
+    TAX
+.f2_s
+    LDA &FF00,X
+.f2_m
+    AND #0
+    STA f2_l+1
+    LDA sprite_dest_offset
+    AND #7
+    TAY
+.f2_l
+    LDA f_ptab
+.f2_e
+    EOR &FFFF,Y
+    BMI fl_reg
+.f2_w
+    STA &FFFF,Y
+.fl_reg
+    LDA line_loop_C+1           \ the row's first byte + the regular columns' first sheet byte
+    CLC
+.fl_k
+    ADC #0
+    TAX
+    LDA sprite_dest_offset
+    SEC
+.fl_y0
+    SBC #0                      \ (C stays set)
+    TAY
+.fl_go
+    JMP f_done                  \ (patched: the loop's entry)
+.f_done
+    \ the next line, as the original's code after its column loop: the sheet row steps, the line
+    \ in the character row counts down; at line 0 the original moves up a row (and comes back
+    \ through plot_lines_loop and plot_sprite_line)
+    DEC lines_in_sprite
+    BMI fd_all
+    LDA sprite_dest_offset
+    AND #7
+    BEQ fd_row
+    DEC sprite_dest_offset
+    CLC
+    LDA line_loop_C+1
+.fd_k1
+    ADC #0                      \ SMC: the row step's low byte, patched by f_setup (fs_built)
+    STA line_loop_C+1
+    LDA line_loop_C+2
+.fd_k2
+    ADC #0                      \ SMC: the row step's high byte, patched by f_setup (fs_built)
+    STA line_loop_C+2
+    CMP f_srchi                 \ (A already holds line_loop_C+2: f_line's page check, inline)
+    BNE fd_pg
+.fd_same
+    JMP f1_go                   \ SMC: operand patched with fl_same's, by f_setup (fs_ee)
+IF HI(f1_go)<>HI(fl_reg) OR HI(f2_go)<>HI(fl_reg) OR LO(f1_go)=0 OR LO(f2_go)=0:ERROR "f1_go, f2_go and fl_reg must share a page and f1_go/f2_go must not be at a page start: f_setup patches only the low byte of the fl_same and fd_same JMPs":ENDIF
+.fd_pg
+    JMP fl_upd
+.fd_row
+    LDY #&F8                    \ (as the column loop leaves it at line 0, C clear)
+    CLC
+    JMP p_line_adv_nd_C
+.fd_all
+    JMP object_redrawing_loop_C
+
+\ the aligned loop: two columns a sheet byte (C set throughout)
+.fa_h1
+.fa_s1
+    LDA &FF00,X
+.fa_m1
+    AND #&33
+    STA fa_l1+1
+.fa_l1
+    LDA f_ptab
+.fa_e1
+    EOR &FFFF,Y
+    BMI fa_x1
+.fa_w1
+    STA &FFFF,Y
+.fa_x1
+    TYA
+    SBC #8
+    BCC f_done
+    TAY
+.fa_end1
+    CPY #0
+    BCC f_done
+.fa_h2
+.fa_s2
+    LDA &FF00,X
+.fa_m2
+    AND #&CC
+    STA fa_l2+1
+.fa_l2
+    LDA f_ptab
+.fa_e2
+    EOR &FFFF,Y
+    BMI fa_x2
+.fa_w2
+    STA &FFFF,Y
+.fa_x2
+    TYA
+    SBC #8
+    BCC f_done
+    TAY
+.fa_end2
+    CPY #0
+    BCC f_done
+.fa_step
+    DEX                         \ (or INX, mirrored)
+    BCS fa_h1
+.f_donea
+    JMP f_done
+
+\ the odd loop: (B,C) of a byte, then (D, the next byte's A)
+.fo_bc
+.fo_s1
+    LDA &FF00,X
+    AND #&66
+    STA fo_l1+1
+.fo_l1
+    LDA f_ptab
+.fo_e1
+    EOR &FFFF,Y
+    BMI fo_x1
+.fo_w1
+    STA &FFFF,Y
+.fo_x1
+    TYA
+    SBC #8
+    BCC f_done2
+    TAY
+.fo_end1
+    CPY #0
+    BCC f_done2
+.fo_st1
+    DEX                         \ (facing right; NOP mirrored)
+.fo_da
+.fo_s2
+    LDA &FF00,X
+    AND #&11
+    STA fo_or+1
+.fo_s3
+    LDA &FF01,X
+    AND #&88
+.fo_or
+    ORA #0
+    STA fo_l2+1
+.fo_l2
+    LDA f_ptab
+.fo_e2
+    EOR &FFFF,Y
+    BMI fo_x2
+.fo_w2
+    STA &FFFF,Y
+.fo_x2
+    TYA
+    SBC #8
+    BCC f_done2
+    TAY
+.fo_end2
+    CPY #0
+    BCC f_done2
+.fo_st2
+    NOP                         \ (INX mirrored)
+    BCS fo_bc
+.f_done2
+    JMP f_done

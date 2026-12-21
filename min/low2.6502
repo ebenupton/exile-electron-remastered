@@ -1,0 +1,112 @@
+\ low2.6502 -- the display-end interrupt's stub (s44: moved here from min/low.6502, which had no room left, in the free main
+\ memory below the square memo's tables; docs/irq-sprites-design.md).  Its exit comes first, at fixed places the sprite
+\ bank knows (pf/ipc.6502: LW_RXI, LW_RYI, the foreground's X and Y; LW_EP, the end of the tail's drawing)
+ORG LOW2_ORG
+\ (s48: lw_hold, which nothing called since the foreground drawing (s44's sp/ex.6502) went, is gone)
+.lw_ix
+.lw_rx
+    LDX #0                      \ (SMC: the foreground's X and Y: lw_irq)
+.lw_ry
+    LDY #0
+    LDA &FC
+    RTI
+\ lw_ep: the end of the sprite bank's tail drawing (sp/dx.6502 sp_exec), interrupts on: pf_hold lowered (the playfield
+\ paged, cur_bank first, so that a display end meanwhile pages it again), the foreground's bank, Y, X and A (kept on the
+\ stack there) and back.  A display end that comes after the store is a whole one: it keeps its own context, and pages
+\ cur_bank when it is done
+.lw_ep
+    LDA lw_pf
+    STA cur_bank
+    STA ROMSEL
+    LDA #0
+    STA PF_HOLD
+    PLA
+    STA cur_bank
+    STA ROMSEL
+    PLA
+    TAY
+    PLA
+    TAX
+    PLA
+    RTI
+ASSERT lw_rx + 1 = LW_RXI AND lw_ry + 1 = LW_RYI AND lw_ep = LW_EP
+\ ---- the interrupt (IRQ1V: the OS has saved A in &FC).  Only display end is ever enabled (min/low.6502's account)
+.lw_irq
+    STX lw_rx + 1               \ (section 27, worklist item 36: X and Y kept in the exit's immediates, not on the stack)
+    STY lw_ry + 1
+.lw_de
+    LDA lw_pf                   \ the playfield paged, by a plain write (section 70: the ElkSD128 ignores a write to &FE05 with any of
+    STA ROMSEL                  \ bits 4-7 set); display end and RTC are cleared after the window (lw_clr, min/lowsd.6502)
+    JSR PF_FIRQ                 \ the engine's frame: the slot, the window; back at the window's exit
+    JSR lw_clr                  \ (section 70: display end and RTC cleared, min/lowsd.6502, then) (fx) the flash for the next window: the playfield bank's pf_fl (pan, section 55: the shudder is the tail's)
+    BEQ P% + 5                  \ (win: the window moved, by its slot or the last tail's own step: published, min/wpub.6502)
+    JSR lw_pp
+                                \ (st, plan section 58: the sound driver's tick is no longer here, in the time with I set before the tail:
+                                \ sp_exec runs it, interrupts on, below; the frame's slots write its divider: min/snd.6502)
+    LDA PF_HOLD                 \ (s44) the sprite bank's tail drawing was interrupted: this field is only its frame (its long
+    BNE lw_nst                  \ slot made no step, pf/pf.6502 pf_slot); the drawing goes on when it returns
+    LDA PF_NF
+    ORA lw_nq
+    BEQ lw_nt
+    JSR PF_TAIL
+    LDA PF_JOB                  \ the next slot's move; a square made; a vertical step the tail made itself (the sprite bank's
+    ORA PF_BUSY                 \ next field must say it is shown); the moves wanted.  (Section 27: not the moves made, pf_done:
+    ORA PF_TV                   \ the tail after a move's last tail found nothing, and the sprite bank's field only counted itself)
+    ORA PF_REQ
+    STA lw_nq
+    JSR PF_FREND                \ (the frame's end: the sprite bank's field; its last JMP pf_fr2 is an RTS in the game's copy)
+.lw_dr                          \ (s44) the sprite bank's committed ops drawn (sp/dx.6502 sp_exec: it leaves by lw_ep)
+    JSR snd_w2                  \ (sfx) the sound driver's second write of the field, after the tail (a noise's: min/snd.6502;
+                                \ here, I set, not in lw_ep: a display end must not wait on it)
+                                \ (st, plan section 58: sp_exec in every field with a tail, drawing or not: it keeps the foreground's
+                                \ context, enables interrupts and runs the sound driver's tick, then draws what is queued, if anything
+                                \ (nothing when no slot is dirty and there is no L job: it goes straight to lw_ep))
+    LDA #&FF                    \ (the playfield paged: its pf_hold raised for the drawing; lw_ep lowers it)
+    STA PF_HOLD
+    LDA lw_sp
+    STA ROMSEL
+    JMP SP_EXEC
+.lw_nst
+    JSR snd_run                 \ (st) a field that is only its frame: its sound tick here, I set (owed to the one under way if this
+                                \ display end came during it: min/snd.6502); the game's bank paged, which lw_iq puts right
+    JSR pm_nst                  \ (counted: LW_PRE.  pm, plan section 65: and the tail's time left, xb, zeroed: the tail goes on in the next
+                                \ field's time, how far into it unknown, so it starts no op that must finish before display end: min/snd.6502)
+\ After it: if the foreground (or the tail's drawing, interrupted) was in the sprite bank between a screen byte's read
+\ and its store (the line loops' read-modify-writes: q?_eor .. q?_st, the sheet loop's q_eor .. q_st), the return
+\ address is put back to the start of that byte's work (min/low.6502's account, section 16)
+.lw_iq
+    LDA cur_bank                \ the foreground's bank again
+    STA ROMSEL
+    CMP lw_sp                   \ the sprite bank's: was a read-modify-write of the screen interrupted?
+    BEQ lw_isp
+    CMP AX_BANK                 \ (o5) AUX's: its sheet loop's, the same question (sp/ax.6502 ax_iq, AUX paged here: back by lw_ix)
+    BEQ lw_iqa
+.lw_ix2
+    JMP lw_ix
+.lw_iqa
+    JMP AX_IQ
+.lw_isp
+    TSX                         \ (the return address: under the interrupt's P)
+    LDA &0103,X                 \ both hot line loops' read-modify-writes and restarts are in one page (sp/loops.6502)
+    CMP #HI(SP_QK)
+    BNE lw_ix2                  \ (sfx: by way of the BNE above: lw_ix is out of a branch's reach)
+    LDA &0102,X
+    LDY #LO(SP_QK)              \ the upright hot loop's BMI (8 on from its LDA) or STA (10 on): back to its LDA
+    CMP #LO(SP_QK + 8)
+    BEQ lw_bk
+    CMP #LO(SP_QK + 10)
+    BEQ lw_bk
+    LDY #LO(SP_QD)              \ the up-down hot loop's
+    CMP #LO(SP_QD + 8)
+    BEQ lw_bk
+    CMP #LO(SP_QD + 10)
+    BEQ lw_bk
+    JMP lw_ix
+.lw_bk
+    TYA
+    STA &0102,X
+    JMP lw_ix
+.lw_nt                          \ (s46: no tail: no step prepared, the last one made)
+    STA LW_XD
+    JMP lw_dr
+.low2_end

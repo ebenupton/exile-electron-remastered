@@ -1,0 +1,52 @@
+\ ui.6502 -- (ui stage, docs/minimal-port-plan.md section 52) the save key's way out of the game, and the AUX bank's share of
+\ the title, the Supervisor and the save and restore of a position.
+\
+\ The AUX bank (the fourth, pf/aux.6502) holds the map lookup at &8000-&8A66 and the map thunk TH_MAP at &BF20; the rest was free.
+\ The disc's copy of AUX (min/mkgame.py) carries these, at fixed addresses (the harness's AUX.bin, without them, is never asked
+\ for them: only SHIFT+f9 is):
+\   (o5) &8A67-&97FF     the sprite bank's cold path (sp/ax.6502: the sheet, its loop, the colour tables; AUXC on the disc, loaded
+\                          again by ld_run when the Supervisor's overlay has written over it: CT_COLD); &B900-&B9FF its tables and
+\                          ax_ct, ax_iq; &BEE0-&BF12 the AUX thunks TH_AX (the sprite bank's bytes)
+\   (osr)    &9800-&AFFF  free (the Supervisor's overlay SVA uses it while the Supervisor runs: min/sv.6502).  Nothing of the
+\                          OS's memory is kept while the game runs: SHIFT+f9 starts the OS afresh (below)
+\   AUX_CTL  &B000-&B01F  the Supervisor's state across a game: the position's kind and state, whether the game bank has run,
+\                          whether the Supervisor was entered from the game, the current file's name
+\   AUX_F9   &B040-       the way out of the game (below); its copier (run at CP_RUN) kept at AUX_CP
+\   AUX_P    &B400-&B8DF  the position: the game's state block (background_strip_cache_sprite .. sprite_and, &383 bytes) and,
+\                          at AUX_P+&400, zero page &00-&DF: what ld_run puts into the game (kind 1: all; kind 2, a BBC
+\                          Micro's file: the block from +2 to +&37F and zero page &D9-&DF)
+\   AUX_D    &BA00-&BEDF  the default position, in the same form (min/mkgame.py: the first state, init.bin)
+\
+\ SHIFT+f9 (f9_pressed, cold) jumps to f9_arm, which makes the next loop's first call (main_loop's JSR gfx_sync) a call of
+\ f9_save: the position is taken at a loop's boundary, where the game would carry on from it.  f9_save pages AUX and enters
+\ AUX_F9: the block copied out of the game bank (by the copier, in main memory), zero page copied.  (osr) Then, as the original
+\ (which wipes its memory and leaves the OS to a BREAK), nothing of the OS's is put back: main memory &0000-&2FFF is wiped, page
+\ 2's bytes that a soft BREAK keeps are set as a hard one sets them, the banks' numbers put in UI_ZB, and the MOS's own reset
+\ entered (JMP (&FFFC): a soft BREAK).  Its BREAK intercept (&0287, a JMP to a stub at zero page &00) brings it back into AUX
+\ at the reset's end (af_rs): every key let go, the filing system selected (service 3, no boot), MODE 6, then *RUN SUPER: the
+\ Supervisor, with the position "Unsaved".
+AUX_CTL  = &B000
+CT_KIND  = AUX_CTL + 1          \ 1: whole (this port's own); 2: a BBC Micro's 1K position
+CT_STATE = AUX_CTL + 2          \ the Supervisor's position_state: 0 default, 1 unsaved, 2 loaded, 3 saved
+CT_DIRTY = AUX_CTL + 3          \ non-zero: the game bank has run since it was loaded (ld_run loads it again)
+CT_COLD  = AUX_CTL + 5          \ (o5) non-zero: the Supervisor's overlay (SVA) has written over AUX's cold area (ld_run loads AUXC again)
+CT_FROM  = AUX_CTL + 4          \ non-zero: the Supervisor is entered from the game (SHIFT+f9), not from the boot
+CT_NAME  = AUX_CTL + &10        \ the current file's name (as the original's current_filename), 0-terminated
+AUX_F9   = &B040
+AUX_CP   = &B200
+AF_CMD   = &5F00                \ (osr) the *RUN SUPER command, in main memory (below MODE 6's screen; above SUPER)
+AF_OSBYTE = &FFF4
+CP_RUN   = &7F00                \ (the top of the screen: the game's ring, given up)
+CP_BUF   = &7000                \ (the block, out of the game bank)
+AUX_P    = &B400
+AUX_D    = &BA00
+UI_ZB    = &70                  \ the OS's user zero page &70-&73 (pre-game): the banks the loader found (playfield, sprites, game, AUX)
+UI_ENTRY = &74                  \ (pre-game) the Supervisor's first entry from the loader: 0
+BLK_LEN  = &383                 \ (the block: background_strip_cache_sprite to sprite_and)
+PX_OFF   = &4F9                 \ (pan, section 55) the game bank's state the original's save leaves out, as this port's file keeps it at
+PX_N     = 6                    \ &4F9-&4FE (version 2): scroll_offset_x, scroll_offset_y (the pan), autofire_timeout, player_east_of_76,
+                                \ door_data_pointer_store, retrieve_object_marker EOR &FF; at AUX_P + PX_OFF, the same place in the
+                                \ position's zero-page part as in the file (F5 saves the page whole; F4 takes it back whole, kind 1); the
+                                \ copier puts them there (through CP_BUF + PX_OFF), ld_run puts them back for kind 1 only (a BBC Micro's
+                                \ file leaves the fresh game bank's values).  Zeros (a version 1 file, the default position) are the fresh
+                                \ image's values: &FF for the marker, nothing to take out of a pocket.

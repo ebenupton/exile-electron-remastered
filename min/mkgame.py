@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""mkgame.py BUILD: the game bank's image as it is loaded: BUILD/GAME.bin padded to 16K, with the game's first
+state (build/min/init.bin, from the oracle: min/h/initstate.mjs) over its state block (background_strip_cache_sprite
+to sprite_and, which the original's loader and intro leave decrypted) -> BUILD/GAME.rom; and BUILD/ZP.bin, the first
+zero page (&00-&DF)."""
+import re, sys, os
+B = sys.argv[1]
+sym = {m.group(1): int(m.group(2)) for m in re.finditer(r"'(\w+)':(\d+)L?", open(B + '/symbols.txt').read())}
+g = bytearray(open(B + '/GAME.bin', 'rb').read()); glen = len(g)
+g += bytes(0x4000 - len(g))
+th = open(B + '/THUNKS.bin', 'rb').read(); T0 = 0x4000 - len(th)      # the foreground's thunks (pf/ipc.6502): the same bytes at the top of all three banks
+assert glen <= T0, 'the game runs into the thunks'
+for n in ('PF.bin', 'SP.bin'): assert open(B + '/' + n, 'rb').read()[T0:] == th, n + ': its thunks are not the game bank\'s'
+g[T0:] = th
+init = open(os.path.join(os.path.dirname(B.rstrip('/')), 'init.bin'), 'rb').read(); assert len(init) == 0xE0 + 0x383
+a = sym['background_strip_cache_sprite'] - 0x8000; assert sym['sprite_and'] + 1 - sym['background_strip_cache_sprite'] == 0x383
+g[a:a + 0x383] = init[0xE0:]
+open(B + '/GAME.rom', 'wb').write(g); open(B + '/ZP.bin', 'wb').write(init[:0xE0])
+# LOW: low and cold (from &0400), then the first zero page: what the loader's last file is
+low = open(B + '/LOW.bin', 'rb').read(); assert len(low) == sym['cold_end'] - sym['low_start']
+snd = b''                       # (sfx: the sound driver, page 2 and page 1: copied down by ld_go; a layout without it, min/strict's, has none)
+if 'snd_a_start' in sym:
+    snd = open(B + '/SND.bin', 'rb').read() + open(B + '/SND1.bin', 'rb').read()
+    assert len(snd) == sym['snd_a_end'] - sym['snd_a_start'] + sym['snd_b_end'] - sym['snd_b_start']
+open(B + '/LOWIMG', 'wb').write(low + init[:0xE0] + snd)
+# the disc: !BOOT, EXILE (the loader), PF, SP, GAME, LOW
+# (wa: the disc carries AUX, the fourth bank, too)
+def ssd(files, title='EXILE'):
+    sectors = 800; img = bytearray(sectors * 256); sec = 2; placed = []
+    for name, body, load, exe in files:
+        img[sec * 256: sec * 256 + len(body)] = body; placed.append((name, body, load, exe, sec)); sec += (len(body) + 255) // 256
+    assert sec <= sectors
+    t = title.ljust(12)[:12].encode(); img[0:8] = t[:8]; img[256:260] = t[8:12]
+    img[256 + 5] = len(placed) * 8; img[256 + 6] = (3 << 4) | ((sectors >> 8) & 3); img[256 + 7] = sectors & 255
+    for i, (name, body, load, exe, start) in enumerate(sorted(placed, key=lambda p: -p[4])):
+        e = 8 + 8 * i; img[e:e + 7] = name.ljust(7).encode(); img[e + 7] = ord('$'); ln = len(body)
+        img[256 + e:256 + e + 6] = bytes([load & 255, load >> 8 & 255, exe & 255, exe >> 8 & 255, ln & 255, ln >> 8 & 255])
+        img[256 + e + 6] = ((start >> 8) & 3) | (3 << 2) | (((ln >> 16) & 3) << 4) | (3 << 6); img[256 + e + 7] = start & 255
+    return bytes(img)
+ld = open(B + '/LOADER.bin', 'rb').read(); LO, BUF = sym['ld_start'], 0x1D00
+if 'bt_start' in sym:                       # (ui, section 52: EXILE the loader's first stage, GO its second, from the Supervisor)
+    files = [('!BOOT', b'*RUN EXILE\r', 0, 0), ('EXILE', open(B + '/BOOT.bin', 'rb').read(), sym['bt_start'], sym['bt_start']), ('GO', ld, LO, sym['ld_run'])]
+else:
+    files = [('!BOOT', b'*RUN EXILE\r', 0, 0), ('EXILE', ld, LO, LO)]
+# (ui, section 52: the title and the Supervisor, and the disc's AUX with the AUX bank's share: min/ui.6502)
+if 'super_start' in sym:
+    files += [('SUPER', open(B + '/SUPER.bin', 'rb').read(), sym['super_start'], sym['super_start']),
+              ('TITLE', open('min/ui/title.bin', 'rb').read(), 0x5800, 0x5800)]
+files += [('PF', open(B + '/PF.bin', 'rb').read(), BUF, BUF), ('SP', open(B + '/SP.bin', 'rb').read(), BUF, BUF), ('GAME', bytes(g), BUF, BUF),
+          ('LOW', low + init[:0xE0] + snd, BUF, BUF)]
+if os.path.exists(B + '/AUX.bin'):          # (wa: the fourth bank; a layout without it, min/strict's, has none)
+    aux = bytearray(open(B + '/AUX.bin', 'rb').read()); aux += bytes(0x4000 - len(aux))
+    if 'super_start' in sym:
+        sym.update({m.group(1): int(m.group(2), 16) for m in re.finditer(r'^(AUX_\w+)\s*=\s*&([0-9A-F]+)', open('min/ui.6502').read(), re.M)})   # (its constants)
+        ui = open(B + '/AUXUI.bin', 'rb').read(); a = sym['AUX_CTL'] - 0x8000
+        assert not any(aux[a:a + len(ui)]) and not any(aux[sym['AUX_P'] - 0x8000:0x3900]) and not any(aux[0x3A00:0x3EE0]), 'AUX: the ui area is not free'   # (o5: &B900-&B9FF and &BEE0-&BF12 the sprite bank's, sp/ax.6502)
+        aux[a:a + len(ui)] = ui
+        for q in (sym['AUX_P'], sym['AUX_D']):  # the default position: the block, and zero page at +&400
+            aux[q - 0x8000:q - 0x8000 + 0x383] = init[0xE0:]; aux[q - 0x8000 + 0x400:q - 0x8000 + 0x4E0] = init[:0xE0]
+        open(B + '/AUXD.bin', 'wb').write(aux)
+    files += [('AUX', bytes(aux), BUF, BUF)]
+    if any(aux[0x0A67:0x1800]): files += [('AUXC', bytes(aux[0x0A00:0x3000]), BUF, BUF)]   # (o5: AUX's cold area, which ld_run loads again after SVA: min/loader.6502; pa: and the particles, &9800-&AFFF)
+if os.path.exists(B + '/SV.bin'):          # (sv, plan section 56: the Supervisor's F1, F2, F6 overlay, at the disc's end: SV run at &1D00,
+    files += [('SV', open(B + '/SV.bin', 'rb').read(), 0x1D00, 0x1D00),        # SVA loaded through the screen into AUX)
+              ('SVA', open(B + '/SVA.bin', 'rb').read(), 0x3000, 0x3000)]
+open(B + '/exile-min.ssd', 'wb').write(ssd(files))
+print(f"disc: {B}/exile-min.ssd (loader {len(ld)} bytes at &{LO:04X}; LOW {len(low) + 0xE0} bytes)")

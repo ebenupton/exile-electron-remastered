@@ -1,0 +1,35 @@
+{
+ "parent_loops": 15431,
+ "loops": 16327,
+ "px": 2552,
+ "py": 2284,
+ "energy": 255,
+ "held": -1,
+ "heldType": -1,
+ "pockets_used": 3,
+ "vx": 3,
+ "vy": -1,
+ "pan_offsets_at_end": {
+  "x": 0,
+  "y": 0
+ },
+ "min_energy": 255,
+ "waypoints": [
+  [
+   2000,
+   2506
+  ],
+  [
+   2400,
+   2507
+  ],
+  [
+   2556,
+   2282
+  ]
+ ],
+ "mpc": {
+  "SH": 30,
+  "FLOOR": 100
+ }
+}

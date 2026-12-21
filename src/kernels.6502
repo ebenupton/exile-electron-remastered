@@ -1,0 +1,382 @@
+\ kernels.6502 -- the vsync interrupt's drawing kernels and their scheduler (DEFERRED=1),
+\ in the cold bank, which kernel_phase pages in for them.
+\
+\ The game queues descriptions of work, not bytes (deferred.6502): a header for each sprite
+\ plot (its palette, bytes a sprite line, how the line unpacks), then one entry per screen
+\ line of it (source row, screen address, first offset, columns), runs of bytes to clear,
+\ and single stores.  Each entry carries its cost in cycles, exact, worked out when it is
+\ queued.  The scheduler runs the next unit while its cost fits in what is left of the
+\ field's budget, then waits out the rest exactly: k_sched always takes KSCHED cycles.
+\
+\ Addressing, for the Electron's sake (zero page and main RAM are 1 MHz there, sideways RAM
+\ 2 MHz, and an indexed store reads its target first): constants of a line or a sprite are
+\ patched into absolute operands; the screen is reached by abs,Y off a base patched once a
+\ line (a read crossing a page costs one cycle more, counted when the line is queued; a
+\ store never does); counters and scratch are in sideways RAM.  The sprite line is unpacked
+\ onto the stack, as the original does it.
+\
+\ Cycle counts are the BBC Micro's (all memory 2 MHz).
+
+K_HDR  = 0                      \ the kinds: offsets of their JMPs in k_tab
+K_LINE = 3
+K_CLR  = 6
+K_STO  = 9
+
+\ costs, in cycles from the scheduler's JSR to its return (JSR 6, JMP 3, the body, RTS 6)
+C_HDR  = 138
+C_LINE = 179                    \ + 75 (nb + 1) + 41 columns + crossings
+C_CLR  = 38                     \ + 10 n
+C_STO  = 39
+
+KS_RUN  = 81                    \ the scheduler's own cycles for a unit it runs
+KS_EXIT = 56                    \ ... and from ks_top to ks_exit when it stops
+DOVH    = 92                    \ the wait: k_rem + DOVH cycles, its RTS included
+
+ALIGN &100
+.k_tab                          \ (page-aligned: the scheduler patches only its JSR's low byte)
+    JMP k_hdr
+    JMP k_line
+    JMP k_clr
+    JMP k_sto
+.k_rem      EQUW 0
+.k_c        EQUW 0
+.k_cnt      EQUB 0
+.k_sp       EQUB 0
+ASSERT HI(k_tab) = HI(P%)
+ALIGN &100
+.kpal                           \ the sprite's palette as half-pixels, at offsets 0, 1, 2, &10,
+    SKIP &23                    \ &11, &20, &22 (the original's zero page &00-&22); kpal = 0
+
+\ ---- k_sched: KSCHED cycles exactly, from its JSR to its return ------------------------------
+.k_sched
+    LDA #LO(SB0)                \ 2
+    STA k_rem                   \ 4
+    LDA #HI(SB0)                \ 2
+    STA k_rem+1                 \ 4   (12)
+.ks_top                         \     cycles from ks_top
+    LDY q_rd                    \ 3   3
+    CPY q_wr                    \ 3   6
+    BEQ ks_empty                \ 2   8  (taken 9)
+    LDA QPAGE+1,Y               \ 4  12   the unit's cost, plus the scheduler's
+    CLC                         \ 2  14
+    ADC #KS_RUN                 \ 2  16
+    STA k_c                     \ 4  20
+    LDA QPAGE+2,Y               \ 4  24
+    ADC #0                      \ 2  26
+    STA k_c+1                   \ 4  30
+    LDA k_rem                   \ 4  34   does it fit?
+    SEC                         \ 2  36
+    SBC k_c                     \ 4  40
+    TAX                         \ 2  42
+    LDA k_rem+1                 \ 4  46
+    SBC k_c+1                   \ 4  50
+    BCC ks_nofit                \ 2  52  (taken 53)
+    STA k_rem+1                 \ 4  56
+    STX k_rem                   \ 4  60
+    LDA QPAGE+0,Y               \ 4  64   its kind: the offset of its JMP in k_tab
+    STA ks_jsr+1                \ 4  68
+.ks_jsr
+    JSR k_tab                   \     (the unit's cost: Y = its entry's offset in QPAGE)
+    LDA q_rd                    \ 3  71   the entry done
+    CLC                         \ 2  73
+    ADC #16                     \ 2  75
+    STA q_rd                    \ 3  78
+    JMP ks_top                  \ 3  81 = KS_RUN
+.ks_empty                       \     9
+    FOR n, 1, 22
+        NOP                     \ 44 53
+    NEXT
+    JMP ks_exit                 \ 3  56
+.ks_nofit                       \     53
+    JMP ks_exit                 \ 3  56 = KS_EXIT
+\ the wait: k_rem + DOVH cycles to the RTS's end, k_rem < 4096
+.ks_exit
+    LDA k_rem                   \ 4
+    AND #15                     \ 2
+    TAX                         \ 2
+    LDA d_ent,X                 \ 4   the ladder's entry for k_rem mod 16
+    STA d_jmp+1                 \ 4
+    LDA k_rem+1                 \ 4
+    STA k_c                     \ 4
+    LDA k_rem                   \ 4   (28)
+    LSR k_c                     \ 6
+    ROR A                       \ 2
+    LSR k_c                     \ 6
+    ROR A                       \ 2
+    LSR k_c                     \ 6
+    ROR A                       \ 2
+    LSR k_c                     \ 6
+    ROR A                       \ 2   (60) k_rem / 16
+    TAX                         \ 2
+    INX                         \ 2   (64)
+.d_loop
+    NOP                         \ 16 a pass: 16 (k_rem / 16 + 1) - 1
+    NOP
+    NOP
+    NOP
+    JMP d_l1
+.d_l1
+    DEX
+    BNE d_loop
+.d_jmp
+    JMP d_ladder                \ 3, then the ladder: k_rem mod 16 + 4, its RTS's 6 after
+ASSERT HI(d_loop) = HI(d_jmp)
+\ the ladder: entry r gives r + 4 cycles before the RTS: an even count by NOPs, an odd one
+\ by a JMP (3) into them
+IF HI(P%) <> HI(P% + 52)          \ the ladder and its table in one page
+    ALIGN &100
+ENDIF
+.d_ladder
+    FOR n, 1, 9
+        NOP
+    NEXT
+    RTS
+.d_odd
+    FOR r, 1, 15, 2             \ r + 4 = 3 + 2k: JMP, then k NOPs
+        JMP d_ladder + 9 - (r + 1) DIV 2
+    NEXT
+.d_ent                          \ k_rem mod 16 -> the ladder entry for r + 4 cycles
+    FOR r, 0, 15
+        IF (r AND 1) = 0
+            EQUB LO(d_ladder + 9 - (r + 4) DIV 2)
+        ELSE
+            EQUB LO(d_odd + 3 * ((r - 1) DIV 2))
+        ENDIF
+    NEXT
+ASSERT HI(d_ladder) = HI(d_ent + 15)
+\ (64 + 16 q + 15 + 3 + r + 4 + 6 = k_rem + 92 = k_rem + DOVH)
+
+\ ---- the units: Y = the entry's offset in QPAGE ----------------------------------------------
+\ k_sto: a byte stored (the CRTC's shadow).  Body 24.
+.k_sto
+    LDA QPAGE+4,Y               \ 4
+    STA ksto+1                  \ 4
+    LDA QPAGE+5,Y               \ 4
+    STA ksto+2                  \ 4
+    LDA QPAGE+3,Y               \ 4
+.ksto
+    STA &FFFF                   \ 4
+    RTS
+
+\ k_clr: n bytes cleared from base (n = 0 means 256): base + n - 1 down to base.
+\ Body 23 + 10 n.
+.k_clr
+    LDA QPAGE+3,Y               \ 4
+    STA kclr+1                  \ 4
+    LDA QPAGE+4,Y               \ 4
+    STA kclr+2                  \ 4
+    LDA QPAGE+5,Y               \ 4
+    TAY                         \ 2
+    LDA #0                      \ 2   (24)
+.kclr_l
+    DEY                         \ 2
+.kclr
+    STA &FFFF,Y                 \ 5   (a store: never a page's cycle)
+    BNE kclr_l                  \ 3 / 2 (on the DEY's Z): 10 n - 1
+    RTS
+ASSERT HI(kclr_l) = HI(P%)
+
+\ k_hdr: a sprite plot's constants into the line kernel.  Body 123.
+IF HI(P%) <> HI(P% + 130)
+    ALIGN &100
+ENDIF
+.k_hdr
+    LDA QPAGE+3,Y               \ the palette: 6 x 8
+    STA kpal+&01
+    LDA QPAGE+4,Y
+    STA kpal+&02
+    LDA QPAGE+5,Y
+    STA kpal+&10
+    LDA QPAGE+6,Y
+    STA kpal+&11
+    LDA QPAGE+7,Y
+    STA kpal+&20
+    LDA QPAGE+8,Y
+    STA kpal+&22                \ (48)
+    LDA QPAGE+9,Y               \ bytes a sprite line - 1: 8
+    STA kl_nb+1
+    LDA QPAGE+10,Y              \ the stack layout: 3 x 8
+    STA kl_o1+1
+    LDA QPAGE+11,Y
+    STA kl_o2+1
+    LDA QPAGE+12,Y
+    STA kl_ox+1                 \ (80)
+    LDA QPAGE+13,Y              \ 4   the direction along the unpacked line: DEX or INX
+    STA kco_d1                  \ 4
+    STA kco_d2                  \ 4
+    STA kcb_d1                  \ 4
+    STA kcb_d2                  \ 4   (100)
+    LDA QPAGE+14,Y              \ 4   the plotter's mode: $51 objects, $30 background
+    CMP #$51                    \ 2
+    BEQ kh_obj                  \ 2 / 3
+    LDA #LO(kc_bg)              \ 2
+    LDX #HI(kc_bg)              \ 2
+    JMP kh_set                  \ 3   (9 from the BEQ)
+.kh_obj
+    LDA #LO(kc_obj)             \ 2
+    LDX #HI(kc_obj)             \ 2
+    NOP                         \ 2   (9)
+.kh_set
+    STA kl_col+1                \ 4
+    STX kl_col+2                \ 4   (100 + 4 + 2 + 9 + 8 = 123)
+    RTS
+
+\ k_line: a screen line of the current sprite: unpack the source row onto the stack, then
+\ plot the columns from the first offset down by 8.  Body 164 + 75 (nb + 1) + 41 columns
+\ + the reads that cross a page.
+ALIGN &100                      \ (one page: none of its branches or indexed reads crosses one)
+.k_line
+    LDA QPAGE+3,Y               \ the source row: 16
+    STA ku_src+1
+    LDA QPAGE+4,Y
+    STA ku_src+2
+    LDA QPAGE+5,Y               \ 4   the screen base, low then high, into both modes' columns
+    STA kco_e+1                 \ 4
+    STA kco_s+1                 \ 4
+    STA kcb_e+1                 \ 4
+    STA kcb_s+1                 \ 4
+    STA kcb_s2+1                \ 4
+    STA kcb_c+1                 \ 4   (44)
+    LDA QPAGE+6,Y               \ 4
+    STA kco_e+2                 \ 4
+    STA kco_s+2                 \ 4
+    STA kcb_e+2                 \ 4
+    STA kcb_s+2                 \ 4
+    STA kcb_s2+2                \ 4
+    STA kcb_c+2                 \ 4   (72)
+    LDA QPAGE+7,Y               \ 4   the first offset
+    STA kl_y0+1                 \ 4
+    LDA QPAGE+8,Y               \ 4   the columns
+    STA k_cnt                   \ 4   (88)
+    LDA #0                      \ 2   the original's padding: its zeros may land one byte above
+    PHA                         \ 3   the stack pointer it saved, where it had pushed a zero
+    TSX                         \ 2   the stack layout, against this stack pointer
+    STX k_sp                    \ 4
+    TXA                         \ 2
+    CLC                         \ 2
+.kl_o1
+    ADC #0                      \ 2
+    STA ku_z1+1                 \ 4
+    TXA                         \ 2
+    CLC                         \ 2
+.kl_o2
+    ADC #0                      \ 2
+    STA ku_z2+1                 \ 4
+    TXA                         \ 2
+    CLC                         \ 2
+.kl_ox
+    ADC #0                      \ 2
+    STA kl_x+1                  \ 4   (124)
+.kl_nb
+    LDY #0                      \ 2   (126)
+.ku_loop                        \     75 a source byte, 1 fewer at the end
+.ku_src
+    LDA &FFFF,Y                 \ 4   (sprite rows are 32-byte aligned: no page crossed)
+    TAX                         \ 2
+    AND #&11                    \ 2
+    STA ku1+1                   \ 4
+.ku1
+    LDA kpal                    \ 4
+    PHA                         \ 3
+    TXA                         \ 2
+    AND #&22                    \ 2
+    STA ku2+1                   \ 4
+.ku2
+    LDA kpal                    \ 4
+    PHA                         \ 3
+    TXA                         \ 2
+    LSR A                       \ 2
+    LSR A                       \ 2
+    TAX                         \ 2
+    AND #&11                    \ 2
+    STA ku3+1                   \ 4
+.ku3
+    LDA kpal                    \ 4
+    PHA                         \ 3
+    TXA                         \ 2
+    AND #&22                    \ 2
+    STA ku4+1                   \ 4
+.ku4
+    LDA kpal                    \ 4
+    PHA                         \ 3
+    DEY                         \ 2
+    BPL ku_loop                 \ 3 / 2
+    PHA                         \ 3   the original's extra push
+    INY                         \ 2   Y = 0
+.ku_z1
+    STY &0100                   \ 4   its two zeros
+.ku_z2
+    STY &0100                   \ 4
+    SEC                         \ 2
+.kl_y0
+    LDY #0                      \ 2
+.kl_x
+    LDX #0                      \ 2
+.kl_col
+    JMP kc_obj                  \ 3   (22 after the unpack)
+\ object mode: r = the pixels EOR the screen; stored unless negative.  41 a column (+1 if
+\ its read crosses a page).
+.kc_obj
+.kco_d1
+    DEX                         \ 2
+    LDA &0100,X                 \ 4
+.kco_d2
+    DEX                         \ 2
+    ORA &0100,X                 \ 4   (12)
+.kco_e
+    EOR &FFFF,Y                 \ 4 (+1)
+    BMI kco_skip                \ 2 / 3
+.kco_s
+    STA &FFFF,Y                 \ 5
+    JMP kco_n                   \ 3   (14)
+.kco_skip
+    NOP                         \ 2
+    NOP                         \ 2
+    JMP kco_n                   \ 3   (14)
+.kco_n
+    TYA                         \ 2
+    SBC #8                      \ 2
+    TAY                         \ 2
+    DEC k_cnt                   \ 6
+    BNE kc_obj                  \ 3 / 2: 41 a column, 1 fewer at the end
+    JMP kl_end                  \ 3
+\ background mode: the pixels stored if negative, else EOR the screen and stored
+.kc_bg
+.kcb_d1
+    DEX                         \ 2
+    LDA &0100,X                 \ 4
+.kcb_d2
+    DEX                         \ 2
+    ORA &0100,X                 \ 4   (12)
+    BMI kcb_neg                 \ 2 / 3
+.kcb_e
+    EOR &FFFF,Y                 \ 4 (+1)
+.kcb_s
+    STA &FFFF,Y                 \ 5
+    JMP kcb_n                   \ 3   (14)
+.kcb_neg
+.kcb_s2
+    STA &FFFF,Y                 \ 5
+.kcb_c
+    CMP &FFFF,Y                 \ 4 (+1): the same read, so the same crossing
+    NOP                         \ 2   (14)
+.kcb_n
+    TYA                         \ 2
+    SBC #8                      \ 2
+    TAY                         \ 2
+    DEC k_cnt                   \ 6
+    BNE kc_bg                   \ 3 / 2
+    JMP kl_end                  \ 3
+.kl_end
+    LDX k_sp                    \ 4
+    TXS                         \ 2
+    PLA                         \ 4   (the padding)
+    RTS
+ASSERT HI(k_line) = HI(kl_end + 7)
+ASSERT HI(kc_obj) = HI(kco_n + 12)
+ASSERT HI(kc_bg) = HI(kcb_n + 12)
+ASSERT HI(kh_obj) = HI(k_hdr + 70)
+\ (body: 131 + 75 (nb + 1) - 1 + 22 + 41 c - 1 + crossings + 3 + 10 = 164 + 75 (nb + 1) + 41 c
+\ + crossings; the cost adds 15: C_LINE = 179)
+
+ASSERT HI(ks_top) = HI(ks_nofit+3)

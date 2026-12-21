@@ -1,0 +1,215 @@
+\ loader.6502 -- the port's $.ExileMC: run by ExileSR (*/ExileMC) with the MOS alive and
+\ the samples in a sideways RAM bank.  Replaces the original's S.INIT (intro): it saves
+\ the game state the supervisor left at &0400-&077D, copies the samples out of sideways
+\ RAM, loads the two bank images into banks HBANK and CBANK and the low image into
+\ main RAM, then does what S.INIT did (zero page, the state, the start-up sound) and
+\ enters intro1 with the hot bank paged.
+
+ORG &7000
+GUARD &7400
+.loader
+    SEI
+    \ 1. the supervisor's game state (S.INIT: &0400-&077D -> &07F8-&0B75)
+    LDX #0
+.ld_s1
+    LDA &0400,X
+    STA ld_state,X
+    LDA &0500,X
+    STA ld_state+&100,X
+    LDA &0600,X
+    STA ld_state+&200,X
+    LDA &0700,X
+    STA ld_state+&300,X
+    INX
+    BNE ld_s1
+    \ 2. the samples: the bank whose &8100 starts with their offsets table
+    LDX #15
+.ld_find
+    STX &FE30
+    LDA &8100
+    CMP #&0E
+    BNE ld_next
+    LDA &8102
+    CMP #&3A
+    BNE ld_next
+    LDA &8104
+    CMP #&82
+    BEQ ld_found
+.ld_next
+    DEX
+    BPL ld_find
+    BMI ld_nosmp
+.ld_found
+    LDA #&81
+    STA ld_src+2
+    LDA #HI(ld_smp)
+    STA ld_dst+2
+    LDX #16                     ; &1000 bytes (the samples are &0FA6)
+    LDY #0
+.ld_src
+    LDA &8100,Y
+.ld_dst
+    STA ld_smp,Y
+    INY
+    BNE ld_src
+    INC ld_src+2
+    INC ld_dst+2
+    DEX
+    BNE ld_src
+.ld_nosmp
+    LDA &F4
+    STA &FE30
+    CLI
+    \ 3. the bank images
+    LDX #LO(ld_nh)
+    LDY #HI(ld_nh)
+    LDA #HBANK
+    JSR ld_bank
+    LDX #LO(ld_nc)
+    LDY #HI(ld_nc)
+    LDA #CBANK
+    JSR ld_bank
+    \ 4. the low image, to &1900
+    LDX #LO(ld_nl)
+    LDY #HI(ld_nl)
+    JSR ld_load
+    \ 5. S.INIT's work, the MOS gone from here
+    SEI
+    CLD
+    LDA #&7F
+    STA &FE4E
+    STA &FE6E
+    STA &FE4D
+    STA &FE6D
+    LDX #&FF
+    TXS
+    \ the low image down to LOW_START
+    LDA #&19
+    STA ld_rs+2
+    LDA #LO(LOW_START)
+    STA ld_rd+1
+    LDA #HI(LOW_START)
+    STA ld_rd+2
+    LDX #HI(LOW_END-LOW_START+&FF)
+    LDY #0
+.ld_rs
+    LDA &1900,Y
+.ld_rd
+    STA &FFFF,Y
+    INY
+    BNE ld_rs
+    INC ld_rs+2
+    INC ld_rd+2
+    DEX
+    BNE ld_rs
+    \ the samples into main RAM
+    LDX #16
+    LDY #0
+.ld_ss
+    LDA ld_smp,Y
+.ld_sd
+    STA samples_base,Y
+    INY
+    BNE ld_ss
+    INC ld_ss+2
+    INC ld_sd+2
+    DEX
+    BNE ld_ss
+    \ zero page (S.INIT: &01-&DF), and its first settings
+    LDA #0
+    LDX #&DF
+.ld_z
+    STA 0,X
+    DEX
+    BNE ld_z
+    LDA #&28
+    STA sucking_distance
+    LDA #&C0
+    STA player_angle
+    DEC object_held
+    \ the supervisor's state: &0400-&077D -> &07F8-&0B75 (S.INIT's copy: 894 bytes)
+    LDX #0
+.ld_c
+    LDA ld_state,X
+    STA &07F8,X
+    LDA ld_state+&100,X
+    STA &08F8,X
+    LDA ld_state+&200,X
+    STA &09F8,X
+    INX
+    BNE ld_c
+.ld_c2
+    LDA ld_state+&300,X
+    STA &0AF8,X
+    INX
+    CPX #&7E
+    BNE ld_c2
+    \ the start-up sound
+    LDA #&FF
+    STA &FE43
+    LDX #3
+.ld_snd
+    LDA ld_sound,X
+    JSR push_sound_to_chip
+    DEX
+    BPL ld_snd
+    \ the hot bank, and the original's own start
+    LDA #HBANK
+    STA &F4
+    STA &FE30
+    JMP intro1
+
+\ ld_bank: load the file named at YX to &1900 and copy 16K to bank A
+.ld_bank
+    PHA
+    JSR ld_load
+    PLA
+    SEI
+    STA &FE30
+    LDA #&19
+    STA ld_bs+2
+    LDA #&80
+    STA ld_bd+2
+    LDX #&40
+    LDY #0
+.ld_bs
+    LDA &1900,Y
+.ld_bd
+    STA &8000,Y
+    INY
+    BNE ld_bs
+    INC ld_bs+2
+    INC ld_bd+2
+    DEX
+    BNE ld_bs
+    LDA &F4
+    STA &FE30
+    CLI
+    RTS
+
+\ ld_load: OSFILE load of the file named at YX, to &1900
+.ld_load
+    STX ld_blk
+    STY ld_blk+1
+    LDX #LO(ld_blk)
+    LDY #HI(ld_blk)
+    LDA #&FF
+    JMP &FFDD
+
+.ld_blk
+    EQUW 0                      ; the name
+    EQUD &FFFF1900              ; load address
+    EQUD 0                      ; exec address
+    EQUD 0
+    EQUD 0
+.ld_nh  EQUS "EXH", 13
+.ld_nc  EQUS "EXC", 13
+.ld_nl  EQUS "EXL", 13
+.ld_sound
+    EQUB &FF,&DF,&BF,&9F        ; S.INIT's startup_sound
+.loader_end
+SAVE "build/EXMC.bin", loader, loader_end, loader
+
+ld_state = &7400                ; &0400-&07FF, kept while the files load
+ld_smp = &5C00                  ; the samples, kept while the files load (to &6BFF)
+ASSERT LOW_END - LOW_START <= &5C00 - &1900

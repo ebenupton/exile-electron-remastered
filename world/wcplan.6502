@@ -1,0 +1,365 @@
+\ wcplan.6502 -- the columns' plans (world/wbank.6502): the foreground's planner, in the second resident area
+.es_cpoll
+    PHA
+    TXA
+    PHA
+    TYA
+    PHA
+    LDX #3
+.cq_1
+    LDA ps_sx,X
+    CMP cp_sx,X
+    BNE cq_2
+    LDA ps_rbl,X
+    CMP cp_rb,X
+    BNE cq_2
+    DEX
+    BPL cq_1
+.cq_x
+    PLA
+    TAY
+    PLA
+    TAX
+    PLA
+    RTS
+.cq_2                           \ pair X: its plan for its square column and rows as they are now
+    LDA #&FF
+    STA cp_bad,X
+    STX cq_p
+    LDA ps_sx,X
+    STA cp_sx,X
+    AND #15
+    STA cq_g
+    LDA ps_rbl,X
+    STA cp_rb,X
+    STA cq_r
+    LDA cp_b17,X
+    STA cq_k
+    LDA cp_b5,X
+    STA cq_ti
+    DEC cq_ti
+    LDA #ES_ROWS
+    STA cq_n
+    LDA #1                      \ (a tile at the first row, whatever its cell row)
+    STA cq_new
+.cq_3
+    LDA cq_r
+    AND #3
+    STA cq_cr
+    BEQ cq_4
+    LDA cq_new
+    BEQ cq_6
+.cq_4                           \ a new tile: the grid's square
+    INC cq_ti
+    LDA #0
+    STA cq_new
+    LDA cq_r
+    LSR A
+    LSR A
+    AND #7
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    ORA cq_g
+    TAY
+    LDX cq_ti
+    LDA gr_t,Y
+    STA cq_t
+    AND #&40                    \ (mirrored up and down: the table number's bit 7)
+    ASL A
+    ORA gr_p,Y
+    STA cp_k,X
+    LDA cq_t
+    AND #&3F
+    ASL A
+    ASL A
+    STA cq_t4
+    LDA cq_p                    \ the pair's sheet column (mirrored across: from the other end): its list of the
+    BIT cq_t                    \ blocks' columns
+    BPL cq_5
+    EOR #3
+.cq_5
+    TAY
+    LDA es_sl,Y
+    STA cq_ld+1
+    LDA es_sh,Y
+    STA cq_ld+2
+.cq_6
+    LDA cq_cr                   \ the row's block (mirrored up and down: from the other end), its column
+    BIT cq_t
+    BVC cq_7
+    EOR #3
+.cq_7
+    ORA cq_t4
+    TAY
+    LDA eng_tb,Y
+    TAY
+.cq_ld
+    LDA eng_bs,Y
+    LDX cq_k
+    STA cp_s,X
+    INC cq_k
+    INC cq_r
+    DEC cq_n
+    BNE cq_3
+    LDX cq_p
+    LDA #0
+    STA cp_bad,X
+    LDA ej_job                  \ (a pick that found nothing ready: again; and the slot's first unit, if the
+    CMP #ES_UN                  \ interrupt has already chosen none)
+    BNE cq_9
+    LDA #ES_US
+    STA ej_job
+    LDA es_st0
+    CMP #ES_UN
+    BNE cq_9
+    LDA w_vmode
+    BNE cq_9
+    LDA #ES_US
+    STA es_st0
+.cq_9
+    JMP cq_x
+NOCROSS 80
+.cp_s       SKIP 80             \ each pair's twenty rows' columns
+.cq_ti      EQUB 0
+.cq_n       EQUB 0
+.cq_new     EQUB 0
+.cq_cr      EQUB 0
+.cq_t       EQUB 0
+.cq_t4      EQUB 0
+
+\ w_choose: the slot's first unit, chosen here in the interrupt after the window (it was a unit of the slot's own,
+\ every field).  The row mode: its job as it was left.  The columns: the window's edge again (calc) if the
+\ window's column, rows or way are not what the bank last worked from; a commit if the window is off the view
+\ and the entering column's pair is whole; else the decoding as it was left
+.w_choose
+    LDA w_vmode
+    BNE wch_j
+    LDA elk_ox
+    ASL A
+    LDA #0
+    SBC #0
+    EOR #&FF
+    STA wch_t
+    CLC
+    LDA elk_ox
+    ADC elk_mx
+    TAX
+    LDA wch_t
+    ADC elk_mx+1
+    CMP es_w+1
+    BNE wch_k
+    CPX es_w
+    BNE wch_k
+    LDA elk_oy
+    CMP es_last
+    BNE wch_k
+    LDA elk_my
+    CMP es_last+1
+    BNE wch_k
+    LDA elk_my+1
+    CMP es_last+2
+    BNE wch_k
+    LDA elk_ox
+    BEQ wch_j
+    ASL A                       \ (left of the view the window steps right: 1; right of it, left: &FF)
+    LDA #0
+    SBC #0
+    AND #&FE
+    EOR #1
+    CMP es_dir
+    BNE wch_k
+    LDA es_e
+    AND #7
+    LSR A
+    TAX
+    LDA ps_n,X
+    CMP #ES_ROWS
+    BNE wch_j
+    LDA #ES_UM
+    BNE wch_s
+.wch_k
+    LDA #ES_UK
+    BNE wch_s
+.wch_j
+    LDA ej_job
+.wch_s
+    STA es_st0
+    RTS
+
+\ w_b2: for the slot's commit (world/wengs.6502 es_u_commit), the rows of the entering and the leaving column's
+\ twenty that the window does not show: four each (the dummy page for any short of four).  A column's twenty
+\ start d rows above the window's top row: d = (top row odd) + 2 if its square column's class is at or past
+\ the phase.  The window shows 16 rows from its top one, 17 when not on a row.  Cells are 576 bytes a row
+.w_b2
+    LDA elk_oy
+    AND #7
+    CMP #1
+    LDA #16
+    ADC #0
+    STA b2_v                    \ (the rows it shows)
+    LDA es_e                    \ the entering column: copies of its own twenty's four
+    LSR A
+    LSR A
+    LSR A
+    AND #7                      \ (its square column's class: the low byte's bits 3-5)
+    CMP es_k
+    LDA #0
+    ROL A
+    ASL A
+    STA b2_d
+    LDA es_r1
+    AND #1
+    CLC
+    ADC b2_d
+    STA b2_d                    \ d: its rows above the window's top one
+    LDA es_adi
+    STA b2_a
+    LDA es_adi+1
+    STA b2_a+1
+    LDA #20
+    STA b2_len
+    LDA #4
+    STA b2_n
+    LDA #0
+    STA b2_x
+    LDA #LO(b2_el)
+    STA b2_s1+1
+    LDA #HI(b2_el)
+    STA b2_s1+2
+    LDA #LO(b2_o)
+    STA b2_s3+1
+    LDA #HI(b2_o)
+    STA b2_s3+2
+    LDA #LO(b2_eh)
+    STA b2_s2+1
+    LDA #HI(b2_eh)
+    STA b2_s2+2
+    JSR b2_list
+    LDA es_r1                   \ the leaving one: zeros over both classes' rows: 22 from two above the top half row
+    AND #1
+    CLC
+    ADC #2
+    STA b2_d
+    LDA es_ado
+    STA b2_a
+    LDA es_ado+1
+    STA b2_a+1
+    LDA #22
+    STA b2_len
+    LDA #6
+    STA b2_n
+    LDA #0
+    STA b2_x
+    LDA #LO(b2_ll)
+    STA b2_s1+1
+    LDA #HI(b2_ll)
+    STA b2_s1+2
+    LDA #LO(b2_lh)
+    STA b2_s2+1
+    LDA #HI(b2_lh)
+    STA b2_s2+2
+    LDA #LO(b2_dump)            \ (no strip rows for the zeros)
+    STA b2_s3+1
+    LDA #HI(b2_dump)
+    STA b2_s3+2
+.b2_list                        \ the cells of rows -d .. -1 and (rows shown) .. len - 1 - d from the window's top row's
+    LDA b2_a                    \ cell b2_a, 576 bytes a row round the ring; the rest of b2_n: the dummy page
+    STA b2_p
+    LDA b2_a+1
+    STA b2_p+1
+    LDA #&FF
+    STA b2_j
+    LDY b2_d
+    BEQ b2_l3
+.b2_l1
+    SEC
+    LDA b2_p
+    SBC #&40
+    STA b2_p
+    LDA b2_p+1
+    SBC #&02
+    CMP #&30
+    BCS b2_l2
+    ADC #&50
+.b2_l2
+    STA b2_p+1
+    JSR b2_put
+    DEC b2_j
+    DEY
+    BNE b2_l1
+.b2_l3
+    LDA b2_a
+    STA b2_p
+    LDA b2_a+1
+    STA b2_p+1
+    LDA b2_v
+    STA b2_j
+    TAY
+.b2_l4
+    JSR b2_dn
+    DEY
+    BNE b2_l4
+    SEC
+    LDA b2_len
+    SBC b2_d
+    SBC b2_v
+    TAY                         \ (how many below)
+    BEQ b2_l8
+.b2_l6
+    JSR b2_put
+    INC b2_j
+    JSR b2_dn
+    DEY
+    BNE b2_l6
+.b2_l8
+    LDA #0
+    STA b2_p
+    STA b2_j
+    LDA #HI(W_DUMMY)
+    STA b2_p+1
+.b2_l9
+    LDA b2_n
+    BEQ b2_l10
+    JSR b2_put
+    JMP b2_l9
+.b2_l10
+    RTS
+.b2_dn                          \ (a row down)
+    CLC
+    LDA b2_p
+    ADC #&40
+    STA b2_p
+    LDA b2_p+1
+    ADC #&02
+    BPL b2_dn1
+    SEC
+    SBC #&50
+.b2_dn1
+    STA b2_p+1
+    RTS
+.b2_put                         \ the cell b2_p, row b2_j from the window's top: the list's next
+    LDA b2_n
+    BEQ b2_p9
+    LDX b2_x
+    LDA b2_p
+.b2_s1
+    STA b2_el,X
+    LDA b2_p+1
+.b2_s2
+    STA b2_eh,X
+    LDA b2_j                    \ (8 a row, from the engine's index: 8 x the top row + 8)
+    ASL A
+    ASL A
+    ASL A
+    SEC
+    SBC #8
+.b2_s3
+    STA b2_o,X
+    INC b2_x
+    DEC b2_n
+.b2_p9
+    RTS
+.b2_len     EQUB 0
+.b2_dump    SKIP 6

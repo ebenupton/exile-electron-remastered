@@ -1,0 +1,1165 @@
+\ world.6502 -- the Exile world scroller: one program, one sideways RAM bank.
+\
+\   elkgame's hosted engine (its image, &8000) and the scroll bank above it (src/engs.6502, &9F00): the
+\   tiles, their decoder, the strip, the vertical rows; Exile's own map code (build/world/wmap.6502, cut
+\   from src/exile.6502 by tools/scroll/mkwmap.py) in main RAM, filling the grid the bank reads; a camera
+\   on the keyboard.  No game.
+\
+\   main RAM  &0A00-&1FFF  this file's low part: the start, the interrupt, the engine's slot, the camera,
+\                          the map code and its tables
+\   bank      &8000-&BFFF  elkgame's image, then the scroll bank (world/mkworld.py puts them together)
+\   &1D00                  the loader (the program file's start: *RUN): finds the bank, copies the images
+
+WORLD = 1 : ELK = 1 : STRIP = 1 : TESTBED = 1 : KQ = 0 : NARROW = 1 : PISO = 0 : SQVERIFY = 0 : ROWS = 0
+ROMSEL = &FE05
+INCLUDE "src/espad.6502"
+INCLUDE "build/world/engine.6502"
+INCLUDE "build/world/wmap-equ.6502"   \ (the game's zero page)
+w_p = &F0                       \ (a pointer, at the start)
+
+W_MAIN = &0300
+W_LOAD = &1D00
+W_X0   = 1200 - 72              \ the camera's start (map column, map row of cells): the game's own, scrolled in
+W_Y0   = 224
+TB_C0  = 3                      \ the grid's square columns: the view's eight, three before, three after
+TB_CN  = 14
+W_TOPFIX = -6                   \ (cycles off the engine's first top slot: see w_hta)
+W_HTPAD  = 749                  \ (w_htpad: the slot's rest after the leak guard, calibrated against pal 29/712)
+W_WIN  = 56                     \ the window's width in cells (elkgame's WIN_W)
+W_ROWS = 8                      \ the grid's square rows (from (my - 8) >> 2: one in hand above and below)
+W_BUD  = 2816                   \ the slot's budget for ex_sched (microseconds), and what w_burn's way adds
+
+ORG W_MAIN
+GUARD W_LOAD
+.w_main_org
+.w_irq                          \ IRQ1V (A is in &FC)
+    TYA
+    PHA
+    TXA
+    PHA
+    LDA &FE00
+    AND #&04
+    BNE wi_de
+    LDA w_bank
+    ORA #&70
+    STA ROMSEL
+    JMP wi_out
+.wi_de
+    LDA #&0C
+    STA ROMSEL
+    LDA w_b30                   \ display end (and RTC) cleared; the bank paged
+    STA ROMSEL
+    LDA elk_dwx                 \ the window for the next field
+    STA ENG_WX
+    STA ENG_MX
+    LDA elk_dwx+1
+    STA ENG_WX+1
+    STA ENG_MX+1
+    LDA elk_dwy
+    STA ENG_WY
+    LDA elk_dwy+1
+    STA ENG_WY+1
+    NOP                         \ (the engine's frame must start at its own time after the interrupt: the picture's
+    JSR ENG_FRAME               \ mid-line mode changes are timed from here.  Checked against the picture itself:
+                                \ harness timing must read pal 29/712 exit 158/8)
+    LDA wh_sv                   \ (the leak byte's guard, w_hta: its strip byte put back now the window is drawn)
+    LDY wh_ix
+.wh_rs
+    STA &9700,Y
+    CLC                         \ the window's offset: the column the slot committed, its vertical step (the slot
+    LDA elk_ox                  \ itself only picks the engine's window from the three ready for it, below)
+    ADC elk_cstep
+    STA elk_ox
+    CLC
+    LDA elk_oy
+    ADC elk_vstep
+    STA elk_oy
+    LDA #0
+    STA elk_cstep
+    STA elk_vstep
+    LDA elk_new                 \ the camera has moved the view: the window's offset takes it up
+    BEQ wi_same
+    LDA elk_nwx
+    STA elk_wx
+    LDA elk_nwx+1
+    STA elk_wx+1
+    LDA elk_nmx
+    STA elk_mx
+    LDA elk_nmx+1
+    STA elk_mx+1
+    LDA elk_nmy
+    STA elk_my
+    LDA elk_nmy+1
+    STA elk_my+1
+    CLC
+    LDA elk_ox
+    ADC elk_nox
+    STA elk_ox
+    CLC
+    LDA elk_oy
+    ADC elk_noy
+    STA elk_oy
+    LDA #0
+    STA elk_new
+.wi_same
+    JSR elk_dw
+    JSR w_vtail                 \ (the row mode: world/wplan.6502)
+    LDA #0                      \ the cell below the window's bottom left corner, for the slot to zero: the window's
+    STA wi_zl                   \ tape column + 16 rows (the dummy page in the row mode, where that row is being
+    LDA #HI(W_DUMMY)            \ made ready)
+    STA wi_zh
+    JMP wi_z2                   \ (not needed while every column's twenty rows are zeroed as it leaves: docs/notch-design.md)
+    CLC
+    LDA elk_dwx
+    ADC #LO(1152)
+    STA wi_zl
+    LDA elk_dwx+1
+    ADC #HI(1152)
+    CMP #&0A
+    BCC wi_z1
+    SBC #&0A
+.wi_z1
+    ASL wi_zl
+    ROL A
+    ASL wi_zl
+    ROL A
+    ASL wi_zl
+    ROL A
+    CLC
+    ADC #&30
+    STA wi_zh
+.wi_z2
+    LDY #0                      \ (its eight bytes' addresses into the slot's stores)
+    LDA wi_zl
+.wi_z3
+    STA es_zs+1,Y
+    CLC
+    ADC #1
+    TAX
+    LDA wi_zh
+    STA es_zs+2,Y
+    TXA
+    INY
+    INY
+    INY
+    CPY #24
+    BNE wi_z3
+    LDA elk_dwx                 \ the engine's window for the slot to pick from: as it is, a column left, a column
+    STA es_cxl+1                \ right; as it is, two lines up, two down
+    LDA elk_dwx+1
+    STA es_cxh+1
+    CLC
+    LDA elk_dwx
+    ADC #1
+    STA es_cxl+2
+    LDA elk_dwx+1
+    ADC #0
+    CMP #&0A
+    BCC wi_c1
+    LDA #0
+.wi_c1
+    STA es_cxh+2
+    SEC
+    LDA elk_dwx
+    SBC #1
+    STA es_cxl
+    LDA elk_dwx+1
+    SBC #0
+    BPL wi_c2
+    LDA #9
+.wi_c2
+    STA es_cxh
+    LDX #2
+.wi_c3
+    CLC
+    LDA elk_oy
+    ADC wi_d2,X
+    STA es_cyl,X
+    ASL A
+    LDA #0
+    BCC wi_c4
+    LDA #9
+.wi_c4
+    STA es_cyh,X
+    DEX
+    BPL wi_c3
+    JSR w_choose                \ (the slot's first unit: world/wcplan.6502)
+    JSR w_b2                    \ (the commit's off-window rows: world/wcplan.6502)
+    INC w_field
+    \ the keyboard (slot 8: the matrix over &8000-&BFFF; out by way of 12)
+    LDA #8
+    STA ROMSEL
+    LDA &AFFF                   \ Z, LEFT
+    LSR A
+    LSR A
+    LSR A
+    ORA &BFFD
+    AND #1
+    STA w_kt
+    LDA &B7FF                   \ X, RIGHT
+    LSR A
+    LSR A
+    LSR A
+    ORA &BFFE
+    AND #1
+    ASL A
+    ORA w_kt
+    STA w_kt
+    LDA &BFFB                   \ UP, COLON
+    LSR A
+    ORA &BFFB
+    LSR A
+    AND #1
+    ASL A
+    ASL A
+    ORA w_kt
+    STA w_kt
+    LDA &BFF7                   \ SLASH, DOWN
+    LSR A
+    LSR A
+    ORA &BFFD
+    AND #2
+    ASL A
+    ASL A
+    ORA w_kt
+    ORA w_kforce                \ (the harness's keys)
+    STA w_keys
+    LDA #&0C
+    STA ROMSEL
+    LDA w_bank
+    STA ROMSEL
+.wi_out
+    PLA
+    TAX
+    PLA
+    TAY
+    LDA &FC
+    RTI
+
+.elk_dw                         \ the display's position: the view's tape column and the window's offset
+    LDA elk_ox
+    BPL edw_p
+    CLC
+    ADC elk_wx
+    STA elk_dwx
+    LDA elk_wx+1
+    ADC #&FF
+    BPL edw_x
+    CLC
+    ADC #&0A
+    BNE edw_x                   \ (always)
+.edw_p
+    CLC
+    ADC elk_wx
+    STA elk_dwx
+    LDA elk_wx+1
+    ADC #0
+    CMP #&0A
+    BCC edw_x
+    SBC #&0A
+.edw_x
+    STA elk_dwx+1
+    LDA elk_oy
+    STA elk_dwy
+    ASL A                       \ (C: negative)
+    LDA #0
+    BCC edw_y
+    LDA #&09                    \ (2560 + elk_oy)
+.edw_y
+    STA elk_dwy+1
+    RTS
+
+\ ---- the camera ---------------------------------------------------------------------------------
+.w_main
+.w_loop
+    LDX #1
+    JSR w_wait
+    JSR tb_fstep                \ (the grid's new squares, a few a field)
+    LDA tb_steps                \ a screen and more scrolled in first; then the keys
+    CMP #72
+    BCS wl_keys
+    LDA #2
+    BNE wl_k1
+.wl_keys
+    LDA #1
+    STA tb_ready
+    LDA w_keys
+.wl_k1
+    STA w_k
+    LDA elk_oy                  \ across only with the window level (and the row mode done); and with a key up or
+    ORA w_vmode                 \ down held too, two columns a row
+    BNE wl_nl
+    LDA w_k
+    AND #12
+    BEQ wl_h
+    LDA w_hc
+    BEQ wl_nl
+.wl_h
+    LDA w_k                     \ right: while the window is at most a column behind
+    AND #2
+    BEQ wl_nr
+    LDA elk_ox
+    CLC
+    ADC #1
+    BMI wl_nr
+    LDA #1
+    JSR tb_move
+    LDA tb_steps
+    CMP #72
+    BCS wl_hd
+    INC tb_steps
+    JMP w_loop
+.wl_hd
+    LDA w_hc
+    BEQ wl_hx
+    DEC w_hc
+.wl_hx
+    JMP w_loop
+.wl_nr
+    LDA w_k                     \ left
+    AND #1
+    BEQ wl_nl
+    LDA elk_ox
+    SEC
+    SBC #2
+    BPL wl_nl
+    LDA #&FF
+    JSR tb_move
+    JMP wl_hd
+.wl_nl
+    LDA elk_ox                  \ up and down: the window level with the view across, and at most a step from
+    BNE wl_nv                   \ it up and down (or going the other way)
+    LDA w_k                     \ (with a key across held too: its two columns first)
+    AND #3
+    BEQ wl_vv
+    LDA w_hc
+    BNE wl_nv
+.wl_vv
+    LDA w_k
+    AND #8
+    BEQ wl_nd
+    LDA elk_oy                  \ down: elk_oy 0 to -6 (or above 0): a row asked for while up to three steps of
+    CLC                         \ the last are still to come (the planning can hold this loop up for two fields)
+    ADC #7
+    BMI wl_nv
+    LDA #1
+    JSR tb_movey
+    LDA #2
+    STA w_hc
+    JMP w_loop
+.wl_nd
+    LDA w_k
+    AND #4
+    BEQ wl_nv
+    LDA elk_oy                  \ up: 0 to 6 (or below 0)
+    SEC
+    SBC #7
+    BPL wl_nv
+    LDA #&FF
+    JSR tb_movey
+    LDA #2
+    STA w_hc
+.wl_nv
+    JMP w_loop
+
+.tb_movey                       \ the view up or down a row (A = 1 or -1): the grid's square rows, then the view
+    STA tb_dy
+    ASL A
+    LDA #0
+    SBC #0
+    EOR #&FF
+    STA tb_t
+    CLC
+    LDA tb_my
+    ADC tb_dy
+    STA tb_my
+    LDA tb_my+1
+    ADC tb_t
+    AND #3                      \ (the map's 1,024 rows round)
+    STA tb_my+1
+\ (the grid's new row is queued before the view is given: a row planned for the new view may need it at once,
+\ and the planner flushes the queue first)
+.tb_yr                          \ the grid's rows: tb_sy = (my - 4) >> 2, W_ROWS of them
+    SEC
+    LDA tb_my
+    SBC #8
+    STA tb_t
+    LDA tb_my+1
+    SBC #0
+    LSR A
+    ROR tb_t
+    LSR A
+    ROR tb_t
+    LDA tb_t
+    SEC
+    SBC tb_sy
+    BEQ tb_yok
+    BMI tb_yu
+    INC tb_sy
+    LDA tb_sy
+    CLC
+    ADC #W_ROWS - 1
+    JSR tb_fillrow
+    JMP tb_yr
+.tb_yu
+    DEC tb_sy
+    LDA tb_sy
+    JSR tb_fillrow
+    JMP tb_yr
+.tb_yok
+    LDA tb_dy                   \ the view's tape column: a row is 72 cells (round the ring's 2,560)
+    BMI tb_yn
+    CLC
+    LDA tb_wx
+    ADC #72
+    STA tb_wx
+    LDA tb_wx+1
+    ADC #0
+    CMP #&0A
+    BCC tb_yw
+    SBC #&0A
+    BCS tb_yw
+.tb_yn
+    SEC
+    LDA tb_wx
+    SBC #72
+    STA tb_wx
+    LDA tb_wx+1
+    SBC #0
+    BPL tb_yw
+    CLC
+    ADC #&0A
+.tb_yw
+    STA tb_wx+1
+    LDA #0
+    STA tb_nox
+    LDA tb_dy                   \ the window stays: its offset from the view -8 lines a row down
+    ASL A
+    ASL A
+    ASL A
+    EOR #&FF
+    CLC
+    ADC #1
+    STA tb_noy
+    JMP tb_post
+
+.w_wait                         \ X fields (and any row the interrupt asks for planned meanwhile)
+    LDA w_field
+.ww_t
+    JSR es_cpoll                \ (the columns' plans: world/wbank.6502)
+    JSR w_poll
+    CMP w_field
+    BEQ ww_t
+    DEX
+    BNE w_wait
+    RTS
+
+.w_poll                         \ (A, X, Y kept)
+    PHA
+    LDA w_insv                  \ (not from within the serving itself: its flush of the grid's squares)
+    BNE wpo_1
+    LDA w_rq
+    ORA w_ah
+    BEQ wpo_1
+    PLA
+    JMP w_serve
+.wpo_1
+    PLA
+    RTS
+
+.w_gridall                      \ the whole grid, for the view as it is
+    SEC
+    LDA tb_my
+    SBC #8
+    STA tb_t
+    LDA tb_my+1
+    SBC #0
+    LSR A
+    ROR tb_t
+    LSR A
+    ROR tb_t
+    LDA tb_t
+    STA tb_sy
+    LDA tb_mx
+    STA tb_t
+    LDA tb_mx+1
+    LSR A
+    ROR tb_t
+    LSR A
+    ROR tb_t
+    LSR A
+    ROR tb_t
+    LDA tb_t
+    STA tb_lo
+    LDX #TB_CN - 1
+.wg_c
+    TXA
+    PHA
+    CLC
+    ADC tb_lo
+    SEC
+    SBC #TB_C0
+    JSR tb_fillcol
+    PLA
+    TAX
+    DEX
+    BPL wg_c
+    JMP tb_fflush
+
+.tb_move                        \ the view across by A columns (signed): the grid's squares first, then the view
+    STA tb_dx
+    LDX #0
+    ASL A
+    BCC tb_m0
+    DEX
+.tb_m0
+    STX tb_dxh
+    CLC
+    LDA tb_mx
+    ADC tb_dx
+    STA tb_mx
+    LDA tb_mx+1
+    ADC tb_dxh
+    STA tb_mx+1
+    STA tb_t
+    LDA tb_mx
+    LSR tb_t
+    ROR A
+    LSR tb_t
+    ROR A
+    LSR tb_t
+    ROR A
+    STA tb_t
+    CLC                         \ the view's tape column, round the ring's 2,560
+    LDA tb_wx
+    ADC tb_dx
+    STA tb_wx
+    LDA tb_wx+1
+    ADC tb_dxh
+    BPL tb_wp
+    CLC
+    ADC #&0A
+    BNE tb_ws
+.tb_wp
+    CMP #&0A
+    BCC tb_ws
+    SBC #&0A
+.tb_ws
+    STA tb_wx+1
+    SEC
+    LDA #0
+    SBC tb_dx
+    STA tb_nox
+    LDA #0
+    STA tb_noy
+    JSR tb_post                 \ (the view first: the grid has squares in hand either side, and its new ones
+.tb_mr                          \ the grid follows it, a column at a time
+    LDA tb_t
+    SEC
+    SBC tb_lo
+    BEQ tb_mok                  \ take fields to work out)
+    BMI tb_ml
+    INC tb_lo
+    LDA tb_lo
+    CLC
+    ADC #TB_CN - TB_C0 - 1
+    JSR tb_fillcol
+    JMP tb_mr
+.tb_ml
+    DEC tb_lo
+    LDA tb_lo
+    SEC
+    SBC #TB_C0
+    JSR tb_fillcol
+    JMP tb_mr
+.tb_mok
+    RTS
+.tb_post                        \ the new view to the interrupt
+    JSR w_poll
+    LDA elk_new
+    BNE tb_post
+    LDA tb_wx
+    STA elk_nwx
+    LDA tb_wx+1
+    STA elk_nwx+1
+    LDA tb_mx
+    STA elk_nmx
+    LDA tb_mx+1
+    STA elk_nmx+1
+    LDA tb_my
+    STA elk_nmy
+    LDA tb_my+1
+    STA elk_nmy+1
+    LDA tb_nox
+    STA elk_nox
+    LDA tb_noy
+    STA elk_noy
+    LDA #1
+    STA elk_new
+    RTS
+
+.tb_fillrow                     \ the grid's square row A, its squares from column tb_lo - TB_C0: a job, done two
+    PHA                         \ squares a field (tb_fstep: the grid has a square row in hand, and the map's code
+    JSR tb_fflush               \ takes fields to work a row out)
+    PLA
+    STA fj_a
+    LDA #0
+    STA fj_t
+    SEC
+    LDA tb_lo
+    SBC #TB_C0
+    STA fj_b
+    LDA #TB_CN - 1
+    STA fj_r
+    RTS
+.tb_fillcol                     \ the grid's square column A, its squares from row tb_sy: likewise
+    PHA
+    JSR tb_fflush
+    PLA
+    STA fj_a
+    LDA #1
+    STA fj_t
+    LDA tb_sy
+    STA fj_b
+    LDA #W_ROWS - 1
+    STA fj_r
+    RTS
+.tb_fflush                      \ the job pending, to its end
+    LDA fj_r
+    BMI tb_fx
+    JSR tb_fone
+    JMP tb_fflush
+.tb_fstep                       \ two squares of it
+    JSR tb_f1
+.tb_f1
+    LDA fj_r
+    BMI tb_fx
+.tb_fone
+    JSR w_poll                  \ (a row asked for is planned first; that flushes this job itself, so look again)
+    LDA fj_r
+    BMI tb_fx
+    CLC
+    LDA fj_b
+    ADC fj_r
+    LDX fj_t
+    BNE tb_fcl
+    STA square_x
+    LDA fj_a
+    STA square_y
+    JMP tb_fgo
+.tb_fcl
+    STA square_y
+    LDA fj_a
+    STA square_x
+.tb_fgo
+    DEC fj_r
+    JMP w_sq
+.tb_fx
+    RTS
+.w_insv     EQUB 0
+.fj_t       EQUB 0
+.fj_a       EQUB 0
+.fj_b       EQUB 0
+.fj_r       EQUB &FF
+
+.w_sq                           \ square_x, square_y: the game's own code, to the grid (map square mod 16 x 8)
+    LDA #0
+    STA background_processing_flag
+    JSR determine_background
+    STA square_sprite
+    JMP setup_background_sprite_values_from_08_09   \ (ends in plot_background_square)
+.plot_background_square         \ (Y = the square's sprite: &19 is none)
+    STY tb_q
+    LDA square_y
+    AND #7
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    STA tb_q+1
+    LDA square_x
+    AND #15
+    ORA tb_q+1
+    TAY
+    LDA #0                      \ (an empty square: any table)
+    STA gr_p,Y
+    LDA tb_q
+    CMP #&19
+    BNE tb_q1
+    LDA #ES_EMPTY
+    STA gr_t,Y
+    RTS
+.tb_q1
+    LDA this_object_sprite
+    AND #&7F
+    TAX
+    LDA tb_sf,X
+    EOR this_object_flipping_flags
+    AND #&C0
+    STA tb_q
+    LDA tb_st,X
+    BPL tb_q2
+    AND #&7F
+    STA tb_q+1
+    LDA tb_q                    \ (two tiles: the second if (yl bit 7) EOR (the up-and-down mirror))
+    ASL A
+    EOR this_object_y_low
+    ASL A
+    LDA tb_q+1
+    ADC #0
+.tb_q2
+    ORA tb_q
+    STA gr_t,Y
+    LDA tb_q                    \ its table: the one of its palette and its mirror across (the bank's list)
+    AND #&80
+    STA tb_q
+    LDX #ES_NK - 1
+.tb_q3
+    LDA w_kp,X
+    CMP this_object_palette
+    BNE tb_q4
+    LDA w_km,X
+    CMP tb_q
+    BEQ tb_q5
+.tb_q4
+    DEX
+    BPL tb_q3
+    LDX #0
+.tb_q5
+    TXA
+    STA gr_p,Y
+    RTS
+
+.w_palfix   EQUB $07,$DF,$07,$D0,$F7,$D0   \ &FE0A-&FE0F
+.wi_zl      EQUB 0
+.wi_zh      EQUB 0
+.wi_d2      EQUB &FE, 0, 2
+.tb_st      INCBIN "build/world/tb_st.bin"   \ sprite -> tile (bit 7: two tiles); the sprite's own mirrors
+.tb_sf      INCBIN "build/world/tb_sf.bin"
+.b2_v       EQUB 0
+.b2_c       EQUW 0
+.b2_a       EQUW 0
+.b2_p       EQUW 0
+.b2_d       EQUB 0
+.b2_n       EQUB 0
+.b2_j       EQUB 0
+.b2_x       EQUB 0
+.wch_t      EQUB 0
+.cq_p       EQUB 0
+.cq_g       EQUB 0
+.cq_r       EQUB 0
+.cq_k       EQUB 0
+.w_kp       SKIP 66             \ each table's palette and mirror (0, &80): world/mkworld.py; the camera's search
+.w_km       SKIP 66
+.w_bank     EQUB 0
+\ ---- w_hta: the engine's first slot above the window (hta_j), in main RAM: the leak byte's guard (docs/world-repair.md).
+\ elkgame keeps &7E07 zero (its build zeroes it every field: on a real ULA each window line's last mode write shows
+\ RAM[&7E07] in its video slot); with HOSTBUF the strip's bytes are the host's, so in a field that commits a column the
+\ byte the strip would store at &7E07 (line 7 of the entering column's cell at &7E00, if that cell is one of the
+\ window's 16 rows) is zeroed in the strip's page here and put back after the window (the tail, wh_rs).  One length
+\ every way (no branch but the loop's), then the bank's pad (w_htpad) to the slot's length.
+.w_hta
+    LDA es_st1+1                \ the committed column's cell of the window's first row (commit's store operand)
+    STA wh_d
+    SEC
+    LDA #0
+    SBC wh_d
+    STA wh_d                    \ D = (&7E00 - cell) mod &5000 (bytes: a multiple of 8)
+    LDA #&7E
+    SBC es_st1+2
+    TAX
+    LDA #0
+    ADC #&FF                    \ (A = &FF if it went below zero, else 0)
+    AND #&50
+    STA wh_t
+    TXA
+    CLC
+    ADC wh_t
+    STA wh_dh
+    ASL wh_d                    \ q = D / 64 (low 8 bits); the row is q / 9 if D is 576 r, r < 16: wh_rt
+    ROL A
+    ASL wh_d
+    ROL A
+    TAX
+    LDA wh_rt,X
+    STA wh_r
+    LDA wh_dh                   \ no row if D is not a multiple of 64 (lost bits 3-5) or D >= &4000 (q past 255)
+    AND #&C0
+    STA wh_t
+    LDA es_st1+1
+    EOR #&FF                    \ (the low byte of D is -lo: bits 3-5 of D are zero iff those of lo are)
+    CLC
+    ADC #1
+    AND #&38
+    ORA wh_t
+    CMP #1                      \ C = 1: no row
+    LDA wh_r
+    AND #&10
+    ADC #0                      \ A = 16 + C if the table said none, else C: non-zero means no row
+    STA wh_t
+    LDA ENG_SMODE               \ keep the byte unless this field commits (smode 1) and a row is the cell's
+    EOR #1
+    ORA wh_t
+    CMP #1
+    LDA #0
+    SBC #0                      \ C = 0 (zero it): &FF
+    EOR #&FF                    \ &FF to keep, 0 to zero
+    STA wh_t
+    LDA ENG_K0                  \ its place in the strip's page: HROW + 8 row + 7, the rows counted from the window's
+    CMP #1                      \ second line's (HROW's), one less when the first line is its row's last (k0 = 0: C = 0)
+    LDA wh_r
+    AND #15
+    SBC #0
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC ENG_HROW
+    ADC #7
+    STA wh_ix
+    TAY
+    LDA es_m3+2                 \ the strip's page (commit's load operand)
+    STA wh_ld+2
+    STA wh_st+2
+    STA wh_rs+2
+.wh_ld
+    LDA &9700,Y
+    STA wh_sv
+    AND wh_t
+.wh_st
+    STA &9700,Y
+    JMP w_htpad
+.wh_d       EQUB 0
+.wh_dh      EQUB 0
+.wh_t       EQUB 0
+.wh_r       EQUB 0
+.wh_ix      EQUB 0
+.wh_sv      EQUB 0
+.w_b30      EQUB 0
+.w_field    EQUB 0
+.w_keys     EQUB 0
+.w_kt       EQUB 0
+.w_kforce   EQUB 0
+.w_k        EQUB 0
+.w_hc       EQUB 0
+.elk_ox     EQUB 0
+.elk_oy     EQUB 0
+.elk_new    EQUB 0
+.elk_nwx    EQUW 0
+.elk_nox    EQUB 0
+.elk_noy    EQUB 0
+.elk_dwx    EQUW 0
+.elk_dwy    EQUW 0
+.elk_nmx    EQUW 0
+.elk_nmy    EQUW 0
+.elk_mx     EQUW 0
+.elk_my     EQUW 0
+.elk_cstep  EQUB 0
+.elk_vstep  EQUB 0
+.tb_ready   EQUB 0
+.tb_steps   EQUB 0
+.tb_dx      EQUB 0
+.tb_dxh     EQUB 0
+.tb_dy      EQUB 0
+.tb_mx      EQUW 0
+.tb_my      EQUW 0
+.tb_wx      EQUW 0
+.tb_nox     EQUB 0
+.tb_noy     EQUB 0
+.tb_t       EQUB 0
+.tb_sy      EQUB 0
+.tb_lo      EQUB 0
+.tb_cx      EQUB 0
+.tb_cy      EQUB 0
+.tb_r       EQUB 0
+.tb_q       EQUW 0
+.gr_t       SKIP 128            \ the grid the bank reads: map square mod 16 x 8, its tile and mirrors, its palette
+.gr_p       SKIP 128
+INCLUDE "world/wcplan.6502"
+INCLUDE "world/wpvars.6502"
+INCLUDE "build/world/wmap-code.6502"
+.W_MAIN_END
+SAVE "build/world/main.bin", W_MAIN, W_MAIN_END
+
+\ ---- the start-up: run once, from above the resident code (the loader leaves it at W_INIT)
+W_INIT = &2000
+ORG W_INIT
+GUARD &2F00
+.w_start                        \ from the loader: A = the bank, paged; interrupts off
+    LDX #&FF                    \ (the stack from its top: its page's low half is the row mode's lists)
+    TXS
+    STA w_bank
+    STA &F4
+    ORA #&30
+    STA w_b30
+    LDX #0                      \ the zero page from &00 to &EF, the ring
+    TXA
+.ws_z
+    STA 0,X
+    INX
+    CPX #&F0
+    BNE ws_z
+    LDX #0                      \ (elkgame's variables' page: all zero in its image, so not in the file)
+    TXA
+.ws_ev
+    STA &9600,X
+    INX
+    BNE ws_ev
+    LDX #5                      \ the row mode's code: six pieces of 96 bytes (the loader left them at W_FRAG) into
+.ws_f                           \ the spare bytes of the strip's pages
+    LDA ws_fl,X
+    STA w_p
+    LDA ws_fh,X
+    STA w_p+1
+    TXA
+    CLC
+    ADC #HI(ENG_HBUF) + 2
+    STA w_p+3
+    LDA #168
+    STA w_p+2
+    LDY #87
+.ws_f1
+    LDA (w_p),Y
+    STA (w_p+2),Y
+    DEY
+    BPL ws_f1
+    DEX
+    BPL ws_f
+    LDA #0
+    STA w_p
+    LDA #&30
+    STA w_p+1
+    LDY #0
+    TYA
+.ws_r
+    STA (w_p),Y
+    INY
+    BNE ws_r
+    INC w_p+1
+    LDX w_p+1
+    CPX #&80
+    BNE ws_r
+    LDA #0
+    STA w_p
+    STA w_p+1
+    LDX #15                     \ (the row mode's step flags: world/wplan.6502)
+    LDA #0
+.ws_au
+    STA vz_au,X
+    DEX
+    BPL ws_au
+    LDA #LO(w_irq)
+    STA &0204
+    LDA #HI(w_irq)
+    STA &0205
+    LDA w_bank
+    JSR ENG_ENTRY               \ the engine starts: a field, to its window's exit
+    LDX #59
+    LDA #0
+.ws_nt
+    STA ENG_NTE,X
+    DEX
+    BPL ws_nt
+    LDA #0                      \ the scroll bank's variables
+    LDX #95
+.ws_v
+    STA ES_V0,X
+    STA ES_V1,X
+    DEX
+    BPL ws_v
+    LDA #ES_US
+    STA ej_job
+    LDA #ES_UN                  \ (the slot's first unit until the interrupt has chosen one)
+    STA es_st0
+    LDA #&FF                    \ (no column plan yet: world/wbank.6502)
+    STA cp_bad
+    STA cp_bad+1
+    STA cp_bad+2
+    STA cp_bad+3
+    LDA #1
+    STA es_dir
+    LDA #&FF
+    LDX #3
+.ws_k
+    STA ps_sx,X
+    STA es_kx,X
+    DEX
+    BPL ws_k
+    LDA #&55
+    STA es_last + 0
+    STA es_last + 2
+    LDA #&AA
+    STA es_last + 1
+    LDX #27                     \ (the columns' units, as the bank's image has them)
+.ws_ct
+    LDA es_jl,X
+    STA w_ctab,X
+    DEX
+    BPL ws_ct
+    LDA #LO(w_slot)
+    STA ENG_HSLOT+1
+    LDA #LO(w_hta)
+    STA ENG_HTA+1
+    LDA #HI(w_hta)
+    STA ENG_HTA+2
+    LDA #HI(w_slot)
+    STA ENG_HSLOT+2
+    \ the view, the grid
+    LDA #LO(W_X0)
+    STA tb_mx
+    STA elk_mx
+    LDA #HI(W_X0)
+    STA tb_mx+1
+    STA elk_mx+1
+    LDA #LO(W_Y0)
+    STA tb_my
+    STA elk_my
+    LDA #HI(W_Y0)
+    STA tb_my+1
+    STA elk_my+1
+    JSR w_gridall
+    LDA #&F7                    \ colour 0 black (the palette line's two bytes)
+    STA ENG_PAL8
+    LDA #&DF
+    STA ENG_PAL9
+    JSR ENG_RESYNC              \ (returns at the next window's exit)
+    LDX #5
+.ws_p
+    LDA w_palfix,X
+    STA &FE0A,X
+    DEX
+    BPL ws_p
+    LDA w_b30                   \ (clearing display end and RTC)
+    STA ROMSEL
+    LDA #&04
+    STA &FE00                   \ display end only
+    CLI
+    JMP w_main
+
+.ws_fl      FOR n, 0, 5 : EQUB LO(W_INIT_END + 88 * n) : NEXT
+.ws_fh      FOR n, 0, 5 : EQUB HI(W_INIT_END + 88 * n) : NEXT
+.W_INIT_END
+SAVE "build/world/init.bin", W_INIT, W_INIT_END
+
+\ ---- the second resident area (above the loader, below elkgame's dummy page): the foreground's planners
+W_MAIN2 = &2400
+ORG W_MAIN2
+GUARD &2F00
+INCLUDE "world/wplan.6502"
+ALIGN &100
+.wh_rt      FOR q, 0, 255 : IF q MOD 9 = 0 AND q DIV 9 < 16 : EQUB q DIV 9 : ELSE : EQUB 16 : ENDIF : NEXT   \ (w_hta: page-aligned, so its indexed load is one length)
+.W_MAIN2_END
+SAVE "build/world/main2.bin", W_MAIN2, W_MAIN2_END
+PRINT "second area", ~W_MAIN2, "-", ~W_MAIN2_END
+PRINT "main RAM", ~W_MAIN, "-", ~W_MAIN_END
+
+\ ---- the bank -------------------------------------------------------------------------------------
+ENGX_ORG = &9F00
+ORG ENGX_ORG
+GUARD &C000
+.ENGX_START
+INCLUDE "world/wengs.6502"
+INCLUDE "world/wbank.6502"
+ENGX_END = W_BANK_END
+SAVE "build/world/engx.bin", ENGX_ORG, ENGX_END
+PRINT "scroll bank", ~ENGX_ORG, "-", ~ENGX_END, " free ", &C000-ENGX_END
+
+\ ---- the loader -----------------------------------------------------------------------------------
+\ Finds a sideways RAM bank (slots 0-7 and 12-15: not a ROM image, and holding a written byte), copies
+\ the images to their places (wl_tab) and starts.  world/mkworld.py appends the images, leaving out of use
+\ the pages that typing CALL at a MODE 6 prompt writes to (BASIC's stack below &6000, the screen's lines).
+CLEAR W_LOAD, W_LOAD + &100
+ORG W_LOAD
+GUARD W_LOAD + &100
+.w_load
+    SEI
+    LDA &F4
+    STA wl_old
+    LDX #0
+.wl_next
+    LDA wl_banks,X
+    BMI wl_none
+    STA wl_cand
+    JSR wl_page
+    LDY &8007                   \ a ROM image (a copyright string at (&8007)) is left alone
+    LDA &8000,Y
+    BNE wl_try
+    LDA &8001,Y
+    CMP #'('
+    BNE wl_try
+    LDA &8002,Y
+    CMP #'C'
+    BEQ wl_skip
+.wl_try
+    LDA &BFFF
+    EOR #&FF
+    STA &BFFF
+    CMP &BFFF
+    PHP
+    EOR #&FF
+    STA &BFFF
+    PLP
+    BEQ wl_found
+.wl_skip
+    INX
+    BNE wl_next
+.wl_none
+    LDA wl_old
+    JSR wl_page
+    CLI
+    LDX #0
+.wl_msg
+    LDA wl_text,X
+    BEQ wl_ret
+    JSR &FFEE
+    INX
+    BNE wl_msg
+.wl_ret
+    RTS
+.wl_found
+    LDX #0                      \ the images: (from page, to page, pages)s, to a zero
+.wl_seg
+    LDA wl_tab,X
+    BEQ wl_go
+    STA &71
+    LDA wl_tab+1,X
+    STA &73
+    LDA wl_tab+2,X
+    STA wl_n
+    LDY #0
+    STY &70
+    STY &72
+.wl_c
+    LDA (&70),Y
+    STA (&72),Y
+    INY
+    BNE wl_c
+    INC &71
+    INC &73
+    DEC wl_n
+    BNE wl_c
+    INX
+    INX
+    INX
+    BNE wl_seg
+.wl_go
+    LDA wl_cand
+    JMP w_start
+.wl_page                        \ bank A paged (by way of 12, in case the current slot is one of 8-11)
+    PHA
+    LDA #&0C
+    STA ROMSEL
+    PLA
+    STA &F4
+    STA ROMSEL
+    RTS
+.wl_banks   EQUB 0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15, &FF
+.wl_old     EQUB 0
+.wl_cand    EQUB 0
+.wl_n       EQUB 0
+.wl_tab     SKIP 3 * 10 + 1     \ (world/mkworld.py)
+.wl_text    EQUB 13, 10 : EQUS "No free sideways RAM bank found." : EQUB 13, 10, 0
+.w_load_end
+SAVE "build/world/loader.bin", W_LOAD, W_LOAD + &100
+PRINT "loader", ~W_LOAD, "-", ~w_load_end
+ASSERT W_MAIN_END <= W_LOAD
