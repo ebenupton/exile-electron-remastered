@@ -28,18 +28,22 @@ or the foreground into them is won one for one.
 
 | bank | role (the user's) | contents after | changes from today |
 |---|---|---|---|
-| **game** | hot code and data of the original game | the source's hot pass: Exile's hot blocks, its tables and state; **Exile's plot logic back in the source, in place** (plot_sprite's calculations as a patch of the original's, no thunk for it); the small hot glue the game calls every loop | the plot logic comes home from the sprite bank; support that is not hot (vw_make and the like) leaves if measurement says so |
+| **game** | hot code and data of the original game | the source's hot pass: Exile's hot blocks, its tables and state; the small hot glue the game calls every loop (gfx_sync, vw_make, pq_push, the sound tick) | none in content; placement re-picked |
 | **tile** | the scrolling tiled background only | the playfield bank as it is: elkgame, the playfield, map, tiles, the water's raster split, the slot schedule it owns | none in content. The map lookup stays in spr (2,662 B: it does not fit beside the engine): the one tile function outside the bank; stated in the memory map |
-| **spr** | slow-path sheet ops and other support | AUX as it is (sheet, colour tables, particles, map lookup, the UI's share) plus the support that leaves the game and hot banks | new entrants as measured |
-| **hot** | the hot blitter and its data only | hot images and the man's block, the records and their building (the blitter's front door: show / hide / ensure), the executor, sp_field, the timed units' jobs | the plot logic (about 900 B with its tables) leaves; the room goes to hot images |
-| **main** | cold code and data of the whole system | the source's cold pass; low; the stub; cold engine pieces (sp_init, the sound driver's rare pieces); loader survivors | room must be found for the cold blocks that the plot logic displaces from the game bank (the map read from spr's copy frees 1,024 B) |
+| **spr** | slow-path sheet ops and other support | the sheet, its loop, colour tables; the particles; the map lookup (and now the game's one copy of the map's bytes: E1); **the plot logic** (Exile's plot_sprite cut to what the logic reads: E2); the UI's share | the plot logic arrives from the hot bank; the game reads the map here |
+| **hot** | the hot blitter and its data only | hot images and the man's block, the records and their building (the blitter's front door: show / ensure / loop start), the executor, sp_field, the timed units' jobs | the plot logic (660 B + views and scratch) left; the room holds five more hot images |
+| **main** | cold code and data of the whole system | the source's cold pass; low; the stub; cold engine pieces (sp_init, the sound driver's rare pieces); loader survivors | the map's 1,024 bytes left (E1): 966 bytes free for tables that buy cycles (WST, gravity) |
+
+Decision changed on measurement (2026-12-21 23:10): the plot logic went to **spr**, not to the game bank. The profile
+shows the game's own plot_object already filters: only 2.9 plots a loop reach the plot logic (not 7.6) and 2.35 end
+in an act, so the game bank would save almost no thunks, while it would take 900 bytes of main memory (for the
+displaced cold code) that the wall-start tables can use for 190-340 cycles a loop. In spr the cost is one hop to
+the hot bank for an act (22 cycles x 2.35): measured +0.24% for E2 before the loop-start call was sent to the hot bank directly.
 
 What the split costs, honestly:
-- The plot logic in the game bank needs about 900 bank bytes: about 900 bytes of the least-run hot code go to main
-  memory (0.10-0.15 cycles a loop a byte by the last re-picks: about 100-140 cycles), and main memory has no room
-  today, so something must leave main memory first (the map: +26 cycles). Against that the thunk into the sprite
-  bank is paid only by the 2.2 publishes a loop instead of all 7.6 plots (about 700 cycles a loop are spent in the
-  thunk today). Expected net: a gain.
+- E2 (the plot logic in spr): +0.24% mean random measured (an act's hop into the hot bank, the loop start's hop;
+  the hot set's five more images did not show on the windows). P02 sends the loop start straight to the hot bank.
+- E1 (the map read from spr): +0.10% (0.48 reads a loop at about 55 cycles); it frees 1,024 bytes of main memory.
 - Record building stays in the hot bank although it is not a blit loop: it writes the records the executor reads at
   2 MHz. Records in main memory would let it leave, at 1 MHz reads in every op. Not planned.
 - The keyboard's dispatch stays in the hot bank's timed code (it is part of the slot schedule; the read itself is in
