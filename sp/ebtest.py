@@ -18,11 +18,11 @@ IGN = {0x26, 0x6a, 0x6b, 0x67, 0x68, 0x8f, 0x90, 0x9b, 0x9c, 0x4c, 0x4d, 0x4e, 0
 sprs = json.load(open(f'{R}/build/sprite-combos.json'))['sprites']
 class M:
     def __init__(s, real):
-        s.mem = bytearray(65536); s.mem[0x8000:0xC000] = open(f'{R}/build/sp/SP.bin', 'rb').read(); s.mpu = MPU(memory=s.mem); s.eb = 0
+        s.mem = bytearray(65536); s.mem[0x9800:0xB000] = open(f'{R}/build/sp/PAX.bin', 'rb').read(); s.mpu = MPU(memory=s.mem); s.eb = 0   # (port4: the plot logic is the spr bank's, sp/pl.6502: AUX &9800-&AFFF)
         for n, a in (('SPLOW', S['sp_init']), ('SPLOW2', S.get('splow2'))):        # (s47, s48: the sprite bank's code in main memory)
             if a is not None and os.path.exists(f'{R}/build/sp/{n}.bin'): b = open(f'{R}/build/sp/{n}.bin', 'rb').read(); s.mem[a:a + len(b)] = b
         if real:
-            a = S['sp_po'] + (3 if s.mem[S['sp_po']] == 0x8A and s.mem[S['sp_po'] + 1] == 0x30 else 0)   # (o4: TXA : BMI sp_dr first)
+            a = S['spr_po'] + 6   # (TXA : BPL : JMP TH_ACT first)
             assert s.mem[a] == 0xA5 and s.mem[a + 2] == 0xC9 and s.mem[a + 3] == 0xA0 and s.mem[a + 4] == 0xF0, 'sp_po is not LDA zp : CMP #&A0 : BEQ'
             s.mem[a + 5] = 0
     def call(s, pc, x):
@@ -30,7 +30,7 @@ class M:
         m.pc = pc; m.x = x; n = 0; s.dry = False
         while m.pc != STOP:
             if m.pc == S['eb_go']: s.dry = True
-            if m.pc == S.get('th_ct'):          # (o5: the colour table is made in AUX, which no zero page sees: as an RTS here)
+            if m.pc == S.get('th_act'):         # (port4: the act is the hot bank's (show, ensure): as an RTS here; the bytes it is given, &5B-&5F, are left out)
                 m.pc = (s.mem[0x101 + m.sp] | s.mem[0x102 + m.sp] << 8) + 1; m.sp += 2; continue
             m.step(); n += 1
             assert n < 100000, f'no end: {m.pc:04X}'
@@ -57,9 +57,9 @@ for case in range(N):
     for m in (A, B):
         m.mem[0:256] = zp
         for a, v in main.items(): m.mem[a] = v
-        m.mem[S['ev_g']] = main[E_GEN] ^ 1     # (the views are worked out afresh)
+        m.mem[eq('ev_g')] = main[E_GEN] ^ 1     # (the views are worked out afresh)
         for a in range(0x3000, 0x8000, 0x140): m.mem[a:a + 64] = scr
-        m.call(S['sp_po'], slot)
+        m.call(S['spr_po'], slot)
     if not A.dry: kinds['real'] = kinds.get('real', 0) + 1
     else: dry += 1; tele += tp; k = f"{far} &{A.mem[Z['skip_sprite_calculation_flags']]:02X}"; kinds[k] = kinds.get(k, 0) + 1
     d = [a for a in range(256) if a not in IGN and A.mem[a] != B.mem[a]]

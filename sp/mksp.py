@@ -23,7 +23,7 @@ import ast, json, os, re, sys, collections
 here = os.path.dirname(os.path.abspath(__file__)); R = os.path.join(here, '..'); B = f'{R}/build/sp'
 sys.path.insert(0, f'{R}/tools/sprites'); import spdata as D
 NHOT = 38                           # hot images kept (sprite, palette, way round across: each at both alignments)
-HOTBYTES = 8584                     # g91 (plan section 91): the man's block (his sixteen images in the palette he wears) and d6, refitted: 2852; g89 (plan section 90): the hot set picked by the p20 playthrough's use (hotuse.json: fields a loop, the 108 windows left out), refitted: 2975; ret (section 60): the player first: 4221 -> 4200 (the fit); ret (section 59): LW_DQ gone, W_w in: 4214 -> 4221; clip (section 53): the views' machinery out, the edge cut in: 3982 -> 4214; s48 (section 44): the byte grind, 3092 -> 3982, at 6 bytes of tables an image; section 38: 70 to the keyboard columns' copy in slot 7, 198 to sp_eb's dry plot (5440 in section 34: the sheet kept once freed 2,380; 3060 before)                  # the hot set by bytes (SP_HOTB below; 0: by NHOT): section 26, the set-up trim took 210 (3270 in section 24, slot 7's kp_kbd took 124; 3394 in section 23, 3330 in section 22, 3490 in section 20 before kp_forget's keys took 160; 3095 in section 17; 4080 in section 16)
+HOTBYTES = 9250                     # port4: the plot logic left the bank (sp/pl.6502): 8584 -> 9250; before:                     # g91 (plan section 91): the man's block (his sixteen images in the palette he wears) and d6, refitted: 2852; g89 (plan section 90): the hot set picked by the p20 playthrough's use (hotuse.json: fields a loop, the 108 windows left out), refitted: 2975; ret (section 60): the player first: 4221 -> 4200 (the fit); ret (section 59): LW_DQ gone, W_w in: 4214 -> 4221; clip (section 53): the views' machinery out, the edge cut in: 3982 -> 4214; s48 (section 44): the byte grind, 3092 -> 3982, at 6 bytes of tables an image; section 38: 70 to the keyboard columns' copy in slot 7, 198 to sp_eb's dry plot (5440 in section 34: the sheet kept once freed 2,380; 3060 before)                  # the hot set by bytes (SP_HOTB below; 0: by NHOT): section 26, the set-up trim took 210 (3270 in section 24, slot 7's kp_kbd took 124; 3394 in section 23, 3330 in section 22, 3490 in section 20 before kp_forget's keys took 160; 3095 in section 17; 4080 in section 16)
 sprs = json.load(open(f'{R}/build/sprite-combos.json'))['sprites']; NSPR = 0x7D
 def full(s):
     """The sprite's pixel values, rows of W, the game's own number of rows (rows beyond the sheet's end are empty)."""
@@ -72,6 +72,8 @@ if HOTB:                                            # bytes and tables (s48: 6 b
     hot, used = [], 0                               # image further down may fill what a big one leaves)
     for q in U:
         c = hotsize(q[0]) + 6
+        W_ = (D.tab('sprite_width_lookup', q[0]) >> 4) + 1; H_ = (D.tab('sprite_height_lookup', q[0]) >> 3) + 1
+        if ((W_ + 2) // 2) * H_ > 256: continue      # (port4: a rectangle must lie within a page: a sprite too big for one stays on the sheet)
         if used + c <= HOTB: hot.append(q); used += c
 pairs = sorted({(s, p) for s, p, ac, _ in hot})
 imgs = sorted((s, p, ac) for s, p, ac, _ in hot); assert len(imgs) < 128     # (s48: the tables by image: sprite + 128 x across, palette, two rectangles)

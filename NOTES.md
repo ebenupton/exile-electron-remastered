@@ -60,3 +60,16 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
   raise HOTBYTES in sp/mksp.py (sprite bank 729 free), measure, TN+posab, commit.
 - Logic helper's report: build/stage/an-logic/REPORT.md + NN-*.md (12 proposals, ~865 rand / 1,525 worst cycles a loop; exact code each).
   Tail helper still running (an-tail).
+- E2' status 23:2x: 3000-loop gate PASS (state identical, pictures 0 wrong), ebtest 0 wrong (re-pointed to PAX.bin), edge 301-306 clean on
+  the rebuilt elkx-et (PLSLOT; port's elkemu/ imported for min/h/mkelkx.sh), HOTBYTES 9250 (97 images, 90.1%).  Measuring as set "e2".
+  docs/engine-patches.md written (E1, E2).  Still to run before committing E2 as done: bench/vbuild.sh e2 + bench/tn.sh e2 v + gate/posab.sh e2.
+- Tail helper's report: build/stage/an-tail/REPORT.md + NN-*.md.  Its ranking (cycles a loop rand/worst): 01 tail-less stub 350/575;
+  02 sheet jobs in AUX's unit 220/600; 03 span vars back at 2 MHz 165/172; 04 tick in idle units 260-370 (bound 1,170/2,290);
+  05 rows queued directly 135; 06 quiet tick 110; 07 ct_used 2 MHz 69; 08 particle staging 46; 09 223 unused SP bytes (&825C-&82FF,
+  &80BB-&80F5); 10 short rows queued 100/180.  d6 publish waits cost a whole field each but only 0.031 a loop (~0.9% of fields).
+- My own candidate C: a "fully inside the view" fast accept in the plot logic (sp/pl.6502): plot logic is 1,423 cycles a loop for 2.35 plots
+  (4 axis passes of ~83 + 2 ps_size); when the object's old and new images are clear inside both views the outputs are known.  Est. 600.
+- Budget reality: logic helper ~800 (2%), tail helper ~1,400 (3.2%), C ~600, tick bound +900: about 7-8% in sight; 10% needs all of it
+  plus the re-pick.  Bigger untried lever (not attempted: needs real hardware, conflicts with sound): later-interrupt.md's cassette timer.
+- ORDER NOW: finish/commit E2; then logic patches (an-logic 05, 02, 06, 11, 08, 09, 01, 04, 03, 10) one at a time (3000 gate + windows each,
+  TN+posab every few); then tail 01, 03, 05, 07, 08, 06; then C; then sheet jobs / tick in units; then re-pick; then tree layout + docs.
