@@ -742,5 +742,14 @@
   "desc": "The memo probe's hash takes this_object_x directly and stores square_x on the way to the compare.",
   "worth": "-0.06% (3.413 -> 3.410); posab 0 of 112; -2 bank bytes",
   "hunks": 2
+ },
+ {
+  "id": "P08",
+  "name": "plot-object-fallen-into",
+  "group": "P",
+  "title": "plot_object fallen into, X already the slot",
+  "desc": "plot_object's code sits between L1DFA and pon_cpx (its one caller's JMP is gone) and no longer reloads X: the write-back before it left the slot in X, and the man's path, which zeroes X, reloads it.",
+  "worth": "-0.14% (3.410 -> 3.405); posab 0 of 112; -3 bank bytes",
+  "hunks": 2
  }
 ]
