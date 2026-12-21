@@ -33,3 +33,9 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
   into named patches -> build/series/classify.json + patches-draft.md.  Then: tools/series.py to emit game/patches/NNN-name.diff so that
   orig + series == game/exile.6502 (check), later perf patches appended as real diffs.
 - Bench timings: TN whole recording ~22 min (bench/tn.sh NAME v); `bench/vbuild.sh NAME` builds the VWM=1 tree.
+- SERIES DONE (carry-over): game/patches/ (64 diffs + series.json), `python3 tools/series.py check` PASSES.  New game patch workflow:
+  edit game/exile.6502 -> build/gate/measure -> `python3 tools/series.py new NNN-name "Title" "Desc" ["worth"]` -> `series.py doc` -> commit.
+  (`refresh` rewrites the last patch.)  Carried patches' intermediate states are not guaranteed to assemble (hunks grouped by idea).
+  Helper's caveats on the classification (mixed hunks etc.) are in game/series0/classify.json "mixed" and patches-draft.md.
+- gate/whole.sh [N] = min/grind/gate.sh on the tree (oracle bins, oracle trace, kbtest, VWM=1 vs clip/tn-c12 reference, pictures, pfid).
+  3000 loops: GATE PASS, 2 min.  All tool ROOT paths in min/ sp/ pf/ harness/ world/ tools/ re-pointed to port4 (bench/h still reads port).
