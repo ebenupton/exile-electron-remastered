@@ -1,7 +1,7 @@
 // tbcal.mjs -- the scroll scheduler's segment costs on a TESTBED build: measured (span es_seg2 -> next es_seg2 or
 // es_ret) against predicted (es_dbg, the segment's own cost), by path code (es_pc) and the span's end
 import { ELK } from "./elk.mjs";
-const ROOT = "/Users/ebenupton/exile/port", ST = `${ROOT}/build/oracle-state.bin`;
+const ROOT = "/Users/ebenupton/exile/port4", ST = `${ROOT}/build/oracle-state.bin`;
 const C = await ELK.create({ state: ST, decrypted: ST + ".dec" }); const P = C.P; const h = (n) => n.toString(16);
 await C.cmd(`span ${h(P[process.env.TOP || "es_seg2"])} ${h(P[process.env.EXIT || "es_ret"])} 6 ${h(P.es_dbg)} ${h(P.es_dq)}`);
 await C.cmd(`span2 ${h(P[process.env.TOP || "es_seg2"])} 6 ${h(P.es_dbg)} ${h(P.es_dq)}`);

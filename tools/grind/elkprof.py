@@ -5,7 +5,7 @@ Keys: M:<pc> main RAM, H:/C:/K: the hot, cold and kernel banks (the common area 
 whichever bank was paged), MOS:<pc> the engine (bank 6).  Cycles are 2 MHz cycles (elkx counts 1/16 us)."""
 import sys, json, struct, re, ast, collections
 src, loops, out = sys.argv[1], int(sys.argv[2]), sys.argv[3]
-P = ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open('/Users/ebenupton/exile/port/build/elk-symbols.txt').read()))[0]
+P = ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open('/Users/ebenupton/exile/port4/build/elk-symbols.txt').read()))[0]
 CE = P['COMMON_END']
 raw = open(src, 'rb').read()
 n = len(raw) // 16

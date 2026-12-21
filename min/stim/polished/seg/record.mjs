@@ -1,7 +1,7 @@
 // record.mjs NAME: write NAME's polished result into polished/segments.json (original loops and thrust from orig_thrust.json)
 import fs from "fs";
 const P = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
-const ORIG = "/Users/ebenupton/exile/port/min/stim"; const name = process.argv[2];
+const ORIG = "/Users/ebenupton/exile/port4/min/stim"; const name = process.argv[2];
 const segs = JSON.parse(fs.readFileSync(`${ORIG}/segments.json`, "utf8")).segments; const s = segs.find((x) => x.name === name);
 const th0 = JSON.parse(fs.readFileSync(`${P}/orig_thrust.json`, "utf8"))[name];
 const res = JSON.parse(fs.readFileSync(`${P}/seg/${name}.result.json`, "utf8"));

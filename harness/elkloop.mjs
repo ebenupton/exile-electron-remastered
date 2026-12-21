@@ -9,13 +9,13 @@
 process.env.SYNCSCAN = "1";
 import { PBJ, target, keyCode } from "./pbj.mjs"; import { ELK, HBANK } from "./elk.mjs"; import fs from "fs"; import { spawn, execSync } from "child_process";
 const LOOPS = +(process.argv[2] || 1e9), SCR = +(process.env.SCR || 25);
-const keys = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port/build/stim.keys.json")).keys;
-const PB = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port/build/symbols.txt", "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
+const keys = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port4/build/stim.keys.json")).keys;
+const PB = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port4/build/symbols.txt", "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
 const VW = 7, VH = +(process.env.NVH || 4);
 const to = target("orig"), tp = target("port");
 // the supervisor's state, as the oracle's boot leaves it (it depends on the disc's timing)
-const ST = "/Users/ebenupton/exile/port/build/oracle-state.bin";
-await new Promise((res, rej) => { const q = spawn("node", ["/Users/ebenupton/exile/port/harness/getstate.mjs", ST, ST + ".dec"], { stdio: "inherit" }); q.on("exit", (c) => c ? rej(new Error("getstate")) : res()); });
+const ST = "/Users/ebenupton/exile/port4/build/oracle-state.bin";
+await new Promise((res, rej) => { const q = spawn("node", ["/Users/ebenupton/exile/port4/harness/getstate.mjs", ST, ST + ".dec"], { stdio: "inherit" }); q.on("exit", (c) => c ? rej(new Error("getstate")) : res()); });
 const [A, B, C] = await Promise.all([PBJ.create(to), PBJ.create(tp), ELK.create({ state: ST, decrypted: ST + ".dec" })]); const PC = C.P;
 // the Electron's game state at &0800-&0B78: the object stack may live in the hot bank (the elkhot area: src/exile.6502)
 const etab = async () => { const t = await C.snap(0x800, 0x379); if (PC.object_stack_type >= 0x8000) { const o = Buffer.from((await C.cmd(`romm 4 ${(PC.object_stack_type & 0x3fff).toString(16)} 126`)).slice(3).trim(), "hex"); o.copy(t, 0x60); } return t; };
@@ -33,7 +33,7 @@ if (process.env.WW) await C.cmd(`ww ${process.env.WW} ${process.env.WWPC || "0 f
 if (process.env.PLOG) { const R = [["kq_base", 0, 2], ["kq_src", 0, 2], ["kq_step", 0, 2], ["kq_lines", 0, 1], ["kq_d", 0, 1], ["kq1_go", 0, 3], ["kq1_k", 1, 1], ["kq1_m", 1, 1], ["kq2_go", 0, 3], ["kq2_k", 1, 1], ["kq2_m", 1, 1], ["kql_k", 1, 1], ["kql_y0", 1, 1], ["kql_m", 1, 1], ["kql_go", 1, 2], ["kqa_m1", 1, 1], ["kqa_m2", 1, 1], ["kqa_step", 0, 1], ["kqo_st1", 0, 1], ["kqo_st2", 0, 1], ["kq_ncols", 0, 1], ["kq_tag", 1, 2], ["kq_cbl", 0, 4], ["kq_cbh", 0, 4]];
   await C.cmd(`plog ${process.env.PLOG} 7 ${h(PC.kq_rowpatch)} ${R.map(([n, o, l]) => `${h((PC[n] + o) & 0x3fff)}:${l}`).join(",")}`); }   // (each sprite header's patched operands, keyed by the sprite: harness/hdrcmp.py)
 if (process.env.PROF) {   // where the Electron's time goes: buckets by the innermost marked routine
-  const ENG = Object.fromEntries(fs.readFileSync("/Users/ebenupton/exile/port/build/engine.6502", "utf8").split("\n").map((l) => /^(\w+) = &(\w+)/.exec(l)).filter(Boolean).map((m) => [m[1], parseInt(m[2], 16)]));
+  const ENG = Object.fromEntries(fs.readFileSync("/Users/ebenupton/exile/port4/build/engine.6502", "utf8").split("\n").map((l) => /^(\w+) = &(\w+)/.exec(l)).filter(Boolean).map((m) => [m[1], parseInt(m[2], 16)]));
   const marks = [["irq", 0xdae7, 99], ["engine", ENG.ENG_FRAME, 6], ["redraw", PC.redraw_screen, 4], ["determine", PC.determine_background, 4],
     ["clear", PC.elk_clear_column_C ?? PC.elk_clear_column_K, PC.elk_clear_column_C ? 5 : 7], ["clear", PC.elk_clear_rows_C ?? PC.elk_clear_rows_K, PC.elk_clear_rows_C ? 5 : 7], ["strip", PC.plot_background_strip_from_cache, 4], ["particles", PC.particle_evolution, 4], ["sprite", PC.plot_sprite, 4]];
   marks.push(["scroll", PC.scroll_screen, 4]); if (PC.particles_add_C) marks.push(["padd", PC.particles_add_C, 5]); if (PC.pc_add_C) marks.push(["padd", PC.pc_add_C, 5]);

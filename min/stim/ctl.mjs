@@ -5,7 +5,7 @@
 // state(): the player (player_object_number's slot), and the 16 object slots (type, x.xl, y.yl, velocity, flags, energy).
 import { keycmds, keysetup, GAME } from "../h/keys.mjs";
 import { spawn } from "child_process"; import fs from "fs"; import net from "net"; import readline from "readline";
-const ROOT = "/Users/ebenupton/exile/port", R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
+const ROOT = "/Users/ebenupton/exile/port4", R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
 const symf = (f) => Object.fromEntries([...fs.readFileSync(f, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]]));
 export const P = symf(`${B}/symbols.txt`); const h = (n) => n.toString(16);
 const PFB = 6, SPB = 5, GMB = 4; const BASE = P.game_time + 1, BLEN = 0x379;

@@ -1,0 +1,14 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -5628,8 +5628,9 @@
+     STY gw_i
+     TXA
+     PHA
+-    STX L248F+1 ; self modifying code - preserve X
+-    JSR determine_background                        ; find out background in this square
++    LDX #$00                    ; (GWM-lite) determine_background's first two instructions, done here: its place is Y already
++    STX new_object_data_pointer
++    JSR p_gwb_e                 ; (GWMB) determine_background past its place and its compares
+     TAY ; Y = background
+     PLA
+     TAX ; X is set based on how we were called

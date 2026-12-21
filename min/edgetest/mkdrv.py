@@ -5,7 +5,7 @@ In: the installed build (build/min/e: GAME.rom, PF.bin, SP.bin, LOWIMG, LOADER.b
 DRIVER.bin (at the memo's tables, mm_x: section 38), LOWIMG-et (LOWIMG with the driver in the memo's place), GAME-et.rom (the game bank with two changes: game_entry's JMP min_start -> JMP dr_init, and pon_cpx an RTS), syms.json
 (every address the runner and the emulator need).  Nothing installed is written."""
 import hashlib, json, os, re, subprocess, sys
-ROOT = '/Users/ebenupton/exile/port'; E = f'{ROOT}/build/min/e'; O = f'{ROOT}/build/min/edgetest'
+ROOT = '/Users/ebenupton/exile/port4'; E = f'{ROOT}/build/min/e'; O = f'{ROOT}/build/min/edgetest'
 os.makedirs(O, exist_ok=True)
 symf = lambda f: {m[0]: int(m[1]) for m in re.findall(r"'(\w+)':(\d+)", open(f).read())}
 G = symf(f'{E}/symbols.txt'); S = symf(f'{ROOT}/build/sp/symbols.txt')

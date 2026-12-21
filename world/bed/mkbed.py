@@ -9,7 +9,7 @@ Out (build/min/stage/w1/bed/TAG/, TAG default the --draw value): DRIVER.bin, LOW
 memo's tables), GAME-bed.rom (game_entry -> dr_init; pon_cpx an RTS), copies of PF.bin, SP.bin, LOADER.bin, syms.json.
 Nothing installed is written."""
 import argparse, hashlib, json, os, re, shutil, subprocess, sys
-ROOT = '/Users/ebenupton/exile/port'; W1 = f'{ROOT}/build/min/stage/w1/bed'
+ROOT = '/Users/ebenupton/exile/port4'; W1 = f'{ROOT}/build/min/stage/w1/bed'
 SRC = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # (cam: the sources this script is in: a tree's own exile.6502 and driver)
 ap = argparse.ArgumentParser()
 ap.add_argument('--img', default=f'{ROOT}/build/min/e'); ap.add_argument('--spsym', default=f'{ROOT}/build/sp/symbols.txt')

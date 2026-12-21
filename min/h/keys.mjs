@@ -7,7 +7,7 @@
 //    and the fire key's own history byte (kb_fire).  Two game keys on one Electron key (9: keys 10, 11; P: 35, 36)
 //    are always down together in the recording (checked here).
 import fs from "fs";
-const ROOT = "/Users/ebenupton/exile/port";
+const ROOT = "/Users/ebenupton/exile/port4";
 const ipc = fs.readFileSync(`${ROOT}/pf/ipc.6502`, "utf8"); const eq = (n) => parseInt(new RegExp(`^${n}\\s*=\\s*&([0-9A-Fa-f]+)`, "m").exec(ipc)[1], 16);
 export const KB_BUF = eq("KB_BUF"), KB_REQ = eq("KB_REQ"), KB_PREV = /^KB_PREV/m.test(ipc) ? eq("KB_PREV") : null;
 // docs/minimal-port-plan.md section 24: what the sprite bank's slot 7 works out after its read (sp/part.6502 kp_kbd), for the game's

@@ -1,7 +1,7 @@
 // kstep_t.mjs [N]: the particles' step (kp_u1, src/kq.6502) against a model of what it is to do, one step at a time: each
 // field a particle is put in the table's first place, at random about the view: the particle's record, its kept pixel, the screen bytes it touches, and where the kernel goes next.
 import { ELK } from "./elk.mjs";
-const h = (n) => n.toString(16); const ST = "/Users/ebenupton/exile/port/build/oracle-state.bin"; const N = +(process.argv[2] || 2000);
+const h = (n) => n.toString(16); const ST = "/Users/ebenupton/exile/port4/build/oracle-state.bin"; const N = +(process.argv[2] || 2000);
 const C = await ELK.create({ state: ST, decrypted: ST + ".dec" }); const P = C.P;
 const rom = async (a, n) => Buffer.from((await C.cmd(`romm 5 ${h(a)} ${h(n)}`)).slice(3).trim(), "hex");
 const PS = 0xbf00, VW = 7, VH = +(process.env.NVH || 4), PAGES = 0x50; const R = (n) => Math.random() * n | 0; const hx = (a) => Buffer.from(a).toString("hex");

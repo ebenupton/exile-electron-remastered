@@ -1,0 +1,50 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -5361,23 +5361,32 @@
+     equb 0                  ; calculate_angle's quotient accumulator (hot-bank local; angle gets only the final value)
+ ;;  leaves with A = support_delta_x_low, &b7 = support_delta_y_low, &b8 = delta_magnitude
+ .calculate_object_centre_deltas
+-    LDY #$04 ; first y direction (Y = 4), then x direction (Y = 2)
+-.L2300
+-    STA some_kind_of_velocity ; tmp
+-    LDA stack_object_x_centre_low-2,Y ; Y = 4, &8a stack_object_y_centre_low; Y = 2, &88 stack_object_x_centre_low 
+-    SBC this_object_x_centre_low_OR_particle_x_low-2,Y ; Y = 4, &89 this_object_y_centre_low; Y = 2, &87 this_object_x_centre_low 
+-    STA support_delta_x_low-2,Y ; Y = 4, &7d support_delta_y_low; Y = 2, &7b support_delta_x_low 
+-    LDA stack_object_x_centre-2,Y ; Y = 4, &8e stack_object_y_centre; Y = 2, &8c stack_object_x_centre 
+-    SBC this_object_x_centre_OR_particle_x-2,Y ; Y = 4, &8d this_object_y_centre; Y = 2, &8b this_object_x_centre 
+-    STA support_delta_x_OR_wall_y_start_lookup_pointer-2,Y ; Y = 4, &7e support_delta_y; Y = 2, &7c support_delta_x 
++                                ; abs,Y on zero page; make_positive in line; the entry STA some_kind_of_velocity dropped:
++                                ; pass 2 overwrites it before any read; Y = 0 after, as the loop leaves it)
++    LDA stack_object_y_centre_low                       ; &8a (C from the caller, as before)
++    SBC this_object_y_centre_low_OR_particle_y_low      ; &89
++    STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4 ; &7d
++    LDA stack_object_y_centre                           ; &8e
++    SBC this_object_y_centre_OR_particle_y              ; &8d
++    STA support_delta_y_OR_wall_y_start_base            ; &7e
+     SEC
+-    BPL L231A
+-    JSR make_positive
+-.L231A
++    BPL *+6                     ; make_positive in line (N = 1 here): C = 1 from the SEC, so EOR #$FF : ADC #$00 is its
++    EOR #$FF                    ; CLC : EOR #$FF : ADC #$01 (same A, C = 0, V, N, Z)
++    ADC #$00
++    ROL velocity_signs_OR_pixel_colour ; velocity-signs (C into the x pass's SBC, as the loop gave it)
++    STA some_kind_of_velocity ; tmp
++    LDA stack_object_x_centre_low                       ; &88
++    SBC this_object_x_centre_low_OR_particle_x_low      ; &87
++    STA support_delta_x_low                             ; &7b
++    LDA stack_object_x_centre                           ; &8c
++    SBC this_object_x_centre_OR_particle_x              ; &8b
++    STA support_delta_x_OR_wall_y_start_lookup_pointer  ; &7c
++    SEC
++    BPL *+6
++    EOR #$FF
++    ADC #$00
+     ROL velocity_signs_OR_pixel_colour ; velocity-signs
+-    DEY
+-    DEY
+-    BNE L2300 ; now do it again for the x direction
++    LDY #$00                    ; Y = 0 for L2323's halving count (N, Z: the ORA below sets them)
+     ORA some_kind_of_velocity ; tmp                   ; A = support_delta_y | support_delta_x, ie largest of the two
+     ASL A
+ .L2323

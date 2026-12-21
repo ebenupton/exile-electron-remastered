@@ -1,0 +1,142 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -5937,13 +5937,19 @@
+     CLC
+ .L27C8
+     RTS
++.npc_fast_absorb                                ; Port: no_absorb_find specialised for the common path (npc_fed=0, X=npc_type)
++    LDA npc_absorb_lookup,X
++    JSR absorb_object
++    BNE L281E
++    INC npc_fed
++    BNE L281E
+ .npc_targetting
+     LDA #$00
+     STA npc_fed
+     STX npc_type
+     LDA current_object_rotator
+     AND #$3F
+-    BNE no_absorb_find                              ; search for targets once every &40 cycles
++    BNE npc_fast_absorb                              ; search for targets once every &40 cycles
+     LDA npc_find_a,X
+     LDY npc_find_y,X
+     JSR find_target
+@@ -8486,28 +8492,34 @@
+     AND #$1F
+     ASL A
+     CMP this_object_energy
+-    PHP
+-    LDY this_object_type
++    LDY this_object_type                              ; (LDY leaves C; the BCS below leaves Z: BEQ tests the type)
++    BCS p_pal_dmg                                     ; damaged: the table/suit palette is discarded below, so skip it (was PHP ... PLP, BCC L3903)
++    BEQ suit_type0                                    ; Port: type 0 (the player) never uses the table value (A is reloaded with &33/&3E below)
+     LDA object_sprite_lookup+101,Y ; object_palette_lookup
+     AND #$7F
+-    LDY this_object_type
+-    BNE L38FC
+-    LDX #$05 ; 5 = protection suit
+-    JSR make_firing_erratic_at_low_energy           ; flashes at low energy
++    BPL L3903                                         ; always (N=0 after AND #$7F)
++.suit_type0
++    LDA weapon_energy_h+5                           ; 5 = protection suit; Port: make_firing_erratic_at_low_energy inlined (X is dead on return: the handler's only caller reloads X)
++    CMP #$04
++    BCS suit_erratic_done                           ; energy >= &400: C=1, A unchanged, as the routine
++    ROR A                                           ; C=0 here (BCS not taken), the routine's CPX #$FF also gives C=0
+     ROR A
++    ROR A
++    CMP timer_2                                     ; flashes at low energy
++.suit_erratic_done
++    ROR A
+     AND protection_suit_collected                   ; but not if we've not got it
+     ROL A
+     LDA #$33 ; palette with suit
+-    BCS L38FC
++    BCS L3903
+     LDA #$3E ; palette without suit
+-.L38FC
+-    PLP
+-    BCC L3903
+-    LDA this_object_palette
+-    EOR #$0B ; palette changes when damaged
+ .L3903
+     STA this_object_palette
+     RTS
++.p_pal_dmg
++    LDA this_object_palette
++    EOR #$0B ; palette changes when damaged
++    BCS L3903                                         ; always (C = 1: the BCS to here; LDA and EOR leave C)
+ .something_from_player
+     LSR A
+     LSR A
+@@ -9181,8 +9193,6 @@
+ ;;  if our target is close, flag with &80 and &40; if avoiding, flee
+ ;;  if too far and &80 set, unflag both &80 and &40
+ .set_targetting_flags
+-    LDA current_object_rotator_low
+-    BNE L3D25 ; once every sixteen cycles
+     JSR do_we_have_a_target                         ; X = target
+     BEQ no_target_3d36                                   ; if no target, leave
+     JSR is_object_close_enough_80
+@@ -9207,7 +9217,10 @@
+ .L3D25
+     RTS
+ .target_processing
++    LDA current_object_rotator_low
++    BNE tp_flags_done ; once every sixteen cycles (test hoisted out of set_targetting_flags: saves its JSR/RTS)
+     JSR set_targetting_flags                        ; set flags if close enough
++.tp_flags_done
+     BIT this_object_target                            ; have we got a target?
+     BMI L3D31 ; target &80
+     BVC L3D68 ; target &c0 = &00
+@@ -10940,9 +10953,49 @@
+     JSR gain_one_energy_point_if_not_immortal
+     LDA #$07
+     JSR flip_object_in_direction_of_travel_on_random_a
++    BIT child_created                       ; as change_palettes_for_player_like_objects, specialised for A=$C0 (the crew member's call)
++    BPL crew_pal_go
++    JMP L38D9
++.crew_pal_go
++    STA zp_various_9e
++    BIT zp_various_9e
++    BMI crew_pal_neg
++                                            ; A=$C0: LSRx5,ADC #0 = 6, C=0; N=0: EOR #7,ADC #1 = 2 (Y no longer set: dead)
++    CLV                                     ; V as left by that ADC #1 (1+1+0)
++    LDA #$00                                ; angle: 2 AND 4 = 0, CMP #4 gives C=0, ROR = 0
++    BEQ crew_pal_set
++.crew_pal_neg
++                                            ; A=6 kept (BMI taken): 6 AND 4 = 4, CMP #4 gives C=1, ROR = $82; V as BIT left it (Y no longer set: dead)
++    LDA #$82
++.crew_pal_set
++    STA this_object_angle
++    EOR zp_various_9e
++    STA this_object_flags_lefted            ; Y=2 or 6, so TYA,AND #3,CMP #2 always equal: BNE never taken
++    LDA this_object_vel_x
++    JSR make_positive
++    LSR A
++    BEQ crew_pal_3948
++    LDA this_object_extra
++    AND #$0F
++    CMP #$0A
++    LDA #$02
++    BCS crew_pal_394B
++    LDA #$08
++    JSR get_sprite_from_velocity
++    LSR A
+     TAY
+-    LDA #$C0
+-    JMP change_palettes_for_player_like_objects
++    LDA this_object_vel_x
++    EOR this_object_angle
++    ROL A
++    TYA
++    BCC crew_pal_3948
++    EOR #$03
++.crew_pal_3948
++    CLC
++    ADC #$04
++.crew_pal_394B
++    JSR convert_object_keeping_palette
++    JMP L38D9
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data

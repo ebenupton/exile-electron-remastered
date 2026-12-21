@@ -28,7 +28,7 @@ from etlib import Rec, IW, IH, SPRJ
 HOT = [(0, 62), (1, 62), (2, 62), (3, 62), (4, 62), (5, 62), (6, 62), (7, 62), (8, 45), (10, 45), (11, 45), (13, 45), (23, 16), (74, 11),
        (89, 53), (90, 53), (91, 53), (92, 53), (113, 33), (113, 53), (113, 82), (113, 99)]
 import json as _j
-_SC = _j.load(open('/Users/ebenupton/exile/port/build/sprite-combos.json'))
+_SC = _j.load(open('/Users/ebenupton/exile/port4/build/sprite-combos.json'))
 SPRITES = list(_SC['sprites'])             # (the sprites the game draws: the sprite bank keeps a sheet image only for these: sp/mksp.py)
 COMBOS = [(c[0], c[1]) for c in _SC['combos'] if c[0] in SPRITES and c[1] < 128]   # (sprite, palette) as the game uses them (not those with a top-bit colour: see PALS)
 PALS = sorted({p for _, p in COMBOS if p < 128})   # (a palette's high nibble 8-15 gives image bytes a top bit, which the plotter treats as background: the game uses none)

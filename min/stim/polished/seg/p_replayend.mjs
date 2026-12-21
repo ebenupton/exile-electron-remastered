@@ -1,7 +1,7 @@
 // replay the original segment keys from the polished prefix, print the state every 60 loops and at the end
 import { loadPolished, RUN } from "../lib.mjs"; import { GAME } from "../../../h/keys.mjs"; import fs from "fs";
 const [name, s0, s1] = [process.argv[2], +process.argv[3], +process.argv[4]];
-const orig = fs.readFileSync("/Users/ebenupton/exile/port/min/stim/run.keys.bin");
+const orig = fs.readFileSync("/Users/ebenupton/exile/port4/min/stim/run.keys.bin");
 const parent = fs.statSync(RUN).size / 39; const g = await loadPolished(parent);
 const st = (s) => `px ${s.px} py ${s.py} v ${s.vx},${s.vy} en ${s.energy} held ${s.held} pk ${s.pockets_used} fl ${s.flags}`;
 console.log("start", st(g.s));

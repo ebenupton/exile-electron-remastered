@@ -1,0 +1,187 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -3564,18 +3564,16 @@
+     JSR calculate_object_maxes
+ .static_object
+     LDY this_object_type
+-    LDA object_gravity_flags,Y
++    LDA object_gravity_flags,Y      ; (section 92: no copies by type, so a stray type reads past it as the original)
+     STA number_particles_OR_this_object_gravity_flags
+     ASL A
+     STA this_object_offscreen
+-    ASL A
+-    AND #$C0
+-    ASL A
+-    ROL A
+-    ROL A
+-    BEQ L1BF9
++    AND #$30                        ; (section 92) X = 4 * ((flags >> 4) AND 3): 0, 4, 8, 12; C = 0 (the bits shifted out are 0)
++    LSR A
++    LSR A
+     TAX
+-    CPX #$02
++    BEQ L1BF9
++    CPX #$08                        ; (section 92: X = 4 * the original's)
+     BNE L1BDB
+     JSR get_biggest_velocity
+     CMP #$05
+@@ -3583,9 +3581,9 @@
+     EOR #$80
+     AND any_collision_top_bottom
+     BPL L1BDB
+-    INX
++    LDX #$0C                        ; (section 92: X = 4 * 3, for the original's INX from 2)
+ .L1BDB
+-    LDY L19A6,X ; # actually funny_table_19a7
++    LDY p_gfh4t-4,X                 ; (section 92: funny_table_19a7's bytes at X = 4, 8, 12)
+     LDA current_object_rotator_low
+     AND #$03
+     CMP #$03
+@@ -3755,7 +3753,7 @@
+     ORA object_is_invisible
+     STA object_is_invisible                           ; invisible objects are visible when dazed
+     LDY this_object_type
+-    LDA object_gravity_flags,Y
++    LDA object_gravity_flags,Y          ; (section 92: no copy by type)
+     AND #$18
+     BEQ L1D2B
+     TAX
+@@ -7616,9 +7614,20 @@
+     RTS
+ .compare_wall_collision_angle_with_3962
+     LDA wall_collision_angle
+-    JSR make_positive
++    {                               ; make_positive inline, CLC moved into the negating path (carry is dead: CPX #35 sets it next)
++    BPL cwa_pos
++    EOR #$FF
++    CLC
++    ADC #$01
++.cwa_pos
++    }
++    CPX #35                     ; Port: X can be anything (an NPC's leftover index, &FE ...)
++    BCS p_cw_past
+     CMP unknown_lookup_3962,X
+     RTS
++.p_cw_past                      ; Port: past the two tables (35 bytes) the original reads its own
++    CMP port_orig_3962_code-35,X   ; code, whose bytes hold its own addresses (&39EC-&3AC8 of the
++    RTS                         ; enhanced binary): a copy of them
+ .get_biggest_velocity
+     LDA this_object_vel_y
+     JSR make_positive
+@@ -8611,6 +8620,69 @@
+ .gargoyle_y_velocity_lookup
+     equb $C0,$0C,$04,$F9,$9A
+     equb $32,$19,$19,$19,$32; gargoyle_bullet_lookup                                    ; &32 = plasma, &19 = lightning
++                                ; (plan section 92, elk's NFZ) the readers index with X = the background object's data
++                                ; (gargoyle 1, 3, 4; sucker 0-8) and data + &80 while it is marked offscreen: the original
++                                ; then reads its code 128-154 bytes past these tables.  Here the sucker's tables follow the
++                                ; gargoyle's, and those offsets read p_nfz_lit, the original's bytes (B.MAIN)
++.sucker_attracted_lookup
++equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coronium, &11 = wasp, &0f = worm, &ff = nothing
++.sucker_sucking_distances
++    equb $50,$30,$7F,$40,$50,$7F,$7F,$50,$40
++.sucker_palettes
++    equb $5F,$AC,$BF,$3D,$F9,$58,$A2,$D8,$4B
++.o_b14                         ; (g84: outlined from lines 16892-16902 of the installed source: rare on every profile; a block of its own for the placement)
++    LDX this_object_data
++    LDA sucker_palettes,X
++    LSR A
++    ROR sucking_angle_modifier
++    LDA sucker_sucking_distances,X
++    STA sucking_distance
++    JSR suck_or_blow_all_objects                    ; suck/blow objects towards/away from us
++    LDA timer_3
++    STA this_object_angle
++.p_sx_4E23                    ; (section 92: a stray object type's handler index lands here, as in the original)
++    CMP #$50
++    BEQ p_ob14_t0
++    JMP no_attraction_2                   ; (g84: back)
++.p_ob14_t0
++    JMP L4E29
++.o_c20a                         ; (g84: outlined from lines 14961-14965 of the installed source: rare on every profile; a block of its own for the placement)
++    DEC acceleration_y                                ; cannonball defies gravity
++.p_sx_4328                    ; (section 92: a stray object type's handler index lands here, as in the original)
++    JSR is_it_supporting_anything_collidable
++    BMI p_oc20a_t0 ; has the cannonball hit anything?
++    LDA #$AA
++    JSR take_damage                                     ; cannonball damage = &aa - lots!
++    JMP handle_death_ball_blue                   ; (g84: back)
++.p_oc20a_t0
++    JMP handle_death_ball_blue
++.o_c20b                         ; (g84: outlined from lines 14971-14980 of the installed source: rare on every profile; a block of its own for the placement)
++    JSR is_it_supporting_anything_collidable        ; has it hit anything?
++    LDA #$10
++    CPY #$00
++    BPL p_oc20b_t0 ; if so, explode it, damage = &10
++    BIT wall_collision_top_or_bottom                  ; has it collided with a wall?
++    BMI p_oc20b_t0 ; if so, explode it
++    JSR reduce_object_energy_by_one                 ; has it run out of time?
++    BEQ p_oc20b_t0 ; if so, explode it
++    JSR calculate_angle_from_this_object_velocities ; calculate angle for particle trail
++    JMP create_bullet_particle_trail                ; leave a particle trail in its wake
++.p_oc20b_t0
++    JMP L4313
++    SKIP gargoyle_frequency_lookup + 129 - P%   ; (no reachable read lands in this gap: rare outlined code above, then zeros)
++.p_nfz_lit                      ; the original's bytes at gargoyle_frequency_lookup +129..+147 and sucker_attracted_lookup +128..+154
++    equb $A0,$07,$A2,$00,$20,$5E,$4E,$4C,$11,$3C,$20,$4E,$25,$20,$BF,$0B
++    equb $D0,$69,$A2,$68,$A2,$06,$20,$DF,$3A,$B0,$04,$A9,$06,$85,$12,$20
++    equb $78,$25,$A5,$45,$E9,$04,$85,$39,$A5,$06,$29,$04,$4A,$05
++.p_gfh4t                        ; (section 92) funny_table_19a7's three bytes at stride 4, for static_object's X = 4 * ((flags >> 4) AND 3)
++    equb $01,0,0,0,$0C,0,0,0,$04
++    ASSERT gargoyle_x_velocity_lookup = gargoyle_frequency_lookup + 5
++    ASSERT gargoyle_y_velocity_lookup = gargoyle_frequency_lookup + 10
++    ASSERT sucker_attracted_lookup = gargoyle_frequency_lookup + 20
++    ASSERT sucker_sucking_distances = sucker_attracted_lookup + 9
++    ASSERT sucker_palettes = sucker_attracted_lookup + 18
++    ASSERT p_nfz_lit = gargoyle_frequency_lookup + 129
++    ASSERT p_nfz_lit + 19 = sucker_attracted_lookup + 128
+ ;; gargoyle_bullet_lookup                                       ; &32 = plasma, &19 = lightning
+ ;;  called with:
+ ;;  X = this_object_data
+@@ -9482,6 +9554,7 @@
+ ;;       13 14 15 16 - icer bullet, tracer bullet, cannonball, blue death ball
+ .bullet_particle_colour_table
+     equb $02,$04,$08,$08
++    ASSERT handle_crew_member = bullet_particle_colour_table + 4   ; (section 92: type &17 reads +4, the original's JSR there: &20)
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+@@ -10587,12 +10660,7 @@
+     JSR play_sound
+     equb $57,$07,$57,$97; sound data [TOM 97 was 95]
+     JMP take_damage                                 ; if so, damage it! (damage = 2)
+-.sucker_attracted_lookup
+-equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coronium, &11 = wasp, &0f = worm, &ff = nothing
+-.sucker_sucking_distances
+-    equb $50,$30,$7F,$40,$50,$7F,$7F,$50,$40
+-.sucker_palettes
+-    equb $5F,$AC,$BF,$3D,$F9,$58,$A2,$D8,$4B
++; (the sucker's tables: after the gargoyle's, plan section 92)
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+@@ -11123,6 +11191,10 @@
+     equb $48,$08,$30,$20,$28,$39,$70,$38,$30,$20,$20,$20,$20 ;             7
+ 
+ .sprite_offset_a_lookup
++; (MIN: only the original's plotter reads this by its own name, and it is not here: but the game reads sprite_height_lookup
++; past its end -- get_angle_between_objects is given "object 16", whose sprite is the byte after the sixteen slots' -- and in
++; the original what it finds is this table and the first six bytes of the next (an index up to &FF).  They are kept, so
++; that what it finds does not depend on where the code happens to be: docs/minimal-port-plan.md section 14)
+ ;        0   1   2   3   4   5   6   7   8   9   a   b   c   d   e   f
+     equb $36,$44,$C5,$04,$66,$06,$91,$41,$60,$43,$D0,$D4,$E4,$E4,$A4,$03 ; 0
+     equb $97,$63,$03,$05,$77,$97,$65,$06,$06,$06,$06,$E6,$C6,$D6,$E6,$F6 ; 1
+@@ -11134,12 +11206,4 @@
+     equb $05,$00,$16,$37,$E6,$76,$04,$B6,$C4,$47,$84,$B6,$A4 ;             7
+ 
+ .sprite_offset_b_lookup
+-;        0   1   2   3   4   5   6   7   8   9   a   b   c   d   e   f
+-    equb $42,$02,$E9,$81,$98,$98,$E0,$E0,$7A,$00,$72,$E1,$5A,$3A,$81,$00 ; 0
+-    equb $E1,$0A,$02,$E9,$60,$68,$E9,$00,$00,$49,$49,$50,$68,$68,$58,$50 ; 1
+-    equb $D0,$D9,$A0,$00,$28,$01,$01,$09,$49,$89,$C9,$01,$81,$41,$81,$41 ; 2
+-    equb $80,$41,$80,$20,$00,$00,$00,$00,$89,$80,$80,$80,$31,$80,$09,$89 ; 3
+-    equb $49,$80,$80,$71,$01,$D0,$00,$80,$01,$41,$4A,$89,$A8,$E9,$F9,$C0 ; 4
+-    equb $72,$C0,$00,$20,$00,$E0,$00,$18,$11,$E1,$C0,$C8,$51,$B1,$78,$00 ; 5
+-    equb $2A,$00,$02,$02,$00,$00,$70,$00,$60,$E0,$4A,$0A,$B1,$99,$99,$99 ; 6
+-    equb $99,$72,$C9,$61,$59,$C1,$D0,$11,$88,$89,$90,$E8,$90 ;             7
++    equb $42,$02,$E9,$81,$98,$98                                         ; (MIN: sprite_height_lookup + &FA to &FF: see above)

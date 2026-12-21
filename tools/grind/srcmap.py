@@ -11,7 +11,7 @@ def norm(t):
     t = re.sub(r'\b(\w+)_C\b', r'\1', t)
     t = re.sub(r'\bxh_(\w+)', r'\1', t)
     return ' '.join(t.split()).lower()
-def map_all(port='/Users/ebenupton/exile/port'):
+def map_all(port='/Users/ebenupton/exile/port4'):
     S = open(os.path.join(port, 'src/exile.6502'), encoding='latin-1').read().split('\n')
     SN = [norm(t) for t in S]
     lab = {}
@@ -46,6 +46,6 @@ if __name__ == '__main__':
     M = map_all()
     c = collections.Counter(g for g, _ in M)
     for g in GEN:
-        L = open('/Users/ebenupton/exile/port/' + g, encoding='latin-1').read().split('\n')
+        L = open('/Users/ebenupton/exile/port4/' + g, encoding='latin-1').read().split('\n')
         code = sum(1 for t in L if norm(t))
         print(g, c[g], 'of', code, 'code lines mapped')

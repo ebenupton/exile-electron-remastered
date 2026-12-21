@@ -4,7 +4,7 @@
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline";
 import { target, keyCode } from "./pbj.mjs";
 const STEP = +process.argv[2], N = +(process.argv[3] || 20000), START = process.argv[4] || "handle_current_object";
-const P = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port/build/symbols.txt", "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
+const P = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port4/build/symbols.txt", "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
 const O = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/exile_disassembly/tmp/mc.syms", "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
 const tab = (S, f) => Object.entries(S).filter(([n, a]) => f(n, a) && !/^[A-Z_]+$/.test(n) && !/^[LM][0-9A-F]{4}(_C)?$/.test(n) && !n.startsWith("p_")).map(([n, a]) => [a, n]).sort((x, y) => x[0] - y[0]);
 const TO = tab(O, () => true), TH = tab(P, (n) => !n.endsWith("_C")), TC = tab(P, (n, a) => n.endsWith("_C") || a < P.COMMON_END);
@@ -14,14 +14,14 @@ const irqP = [[P.irq_sample_tick, P.leave_interrupt + 6], [P.smp_play, P.push_pa
 const lowIrqP = (pc) => pc >= P.sound_max_channels && pc < P.game_paused;   // the low area's sound/keys/IRQ run
 function emu(t, S, port) {
   const sw = t.swram.map((n) => `-swram ${n}`).join(" ");
-  const p = spawn("/bin/sh", ["-c", `/Users/ebenupton/exile/port/beebjit/beebjit -0 ${t.disc} ${sw} -rom d /Users/ebenupton/exile/bj/DFS-1.2.rom -headless -fast -accurate -mode inturbo -commands r`], { cwd: "/Users/ebenupton/exile/port/build/bjd" });
+  const p = spawn("/bin/sh", ["-c", `/Users/ebenupton/exile/port4/beebjit/beebjit -0 ${t.disc} ${sw} -rom d /Users/ebenupton/exile/bj/DFS-1.2.rom -headless -fast -accurate -mode inturbo -commands r`], { cwd: "/Users/ebenupton/exile/port4/build/bjd" });
   const out = []; let done; const fin = new Promise((r) => done = r);
   readline.createInterface({ input: p.stdout }).on("line", (l) => { const m = /@t (\w+) A=(\w+) X=(\w+) Y=(\w+) S=(\w+) P=\w+ R=(\w+) irq=(\d) I=(\w\w)(\w\w)(\w\w) Z=(\w\w)(\w\w)/.exec(l); if (m) { out.push(m.slice(1).map((v) => parseInt(v, 16))); if (out.length >= N) { p.kill(); done(); } } });
   const boot = fs.readFileSync("/Users/ebenupton/exile/bj/boot2.txt", "utf8").trim().split("\n").filter((l) => !l.startsWith("xgo"));
   const a = (n) => (S[n] ?? S[n + "_C"]).toString(16);
   const steps = []; for (let k = 0; k < STEP; k++) steps.push(`xgo ${a("process_object")}`, `xgo ${a("next_object")}`);
   if (process.env.SAMPLE) {
-    const keys = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port/build/stim.keys.json")).keys.slice(0, +process.env.SAMPLE);
+    const keys = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port4/build/stim.keys.json")).keys.slice(0, +process.env.SAMPLE);
     const kl = (k) => `xk ${k.map(keyCode).join(" ")}`.trim(); const run = []; let prev = null, n = 0;
     for (const k of keys) { const l = kl(k); if (l !== prev) { if (n) run.push(prev, `xs ${n}`); prev = l; n = 0; } n++; } if (n) run.push(prev, `xs ${n}`);
     p.stdin.write([...boot, `xpc ${t.scan.toString(16)}`, "xfr 4e00", `xgo ${t.loop.toString(16)}`, `xgo ${t.scan.toString(16)}`, "xq 1", "xs 1", ...run, `xgo ${a(START)}`, `xt ${N.toString(16)}`].join("\n") + "\n");

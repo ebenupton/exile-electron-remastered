@@ -1,0 +1,80 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -20,6 +20,11 @@
+ 
+ screen_base_page=$80-screen_size_pages
+ 
++; Port: the view, in squares (a square is 8 characters across, 4 rows down). NARROW gives the
++; Electron's (elkgame's MODE 2 window): 7 x 5 squares, 56 characters by 20 rows. The BBC
++; Micro build with NARROW=1 is the Electron game's logic on BBC hardware (its oracle).
++VW=7:VH=NVH                     ; (NVH: 5; 4 for the RTC build's 120-line window)
++
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;
+@@ -1499,9 +1504,9 @@
+     equb $00
+     equb $EA
+ .plot_sprite_screen_address_offsets
+-    equb $08
++    equb VW                         ; Port: the view's width, in squares (8)
+     equb $EA
+-    equb $04
++    equb VH                         ; Port: and height (8; 4 in the standard version)
+     equb $EA
+ .used_in_redraw_0ba1
+     equb $F0
+@@ -2303,11 +2308,11 @@
+ .angle_modification_table
+     equb $BF,$80,$C0,$FF,$40,$7F,$3F,$00
+ .something_scrolly_x
+-    equb $04
++    equb VW DIV 2                   ; Port: where the player is kept, in squares (4)
+ .scroll_offset_x
+     equb $00
+ .something_scrolly_y
+-    equb $02
++    equb VH DIV 2                   ; Port: (4; 2 in the standard version)
+ .scroll_offset_y
+     equb $00
+ .player_object_number
+@@ -2480,7 +2485,8 @@
+     TXA
+     EOR #$02
+     BNE L161B
+-    LDA #$3B
++    LDA #$3B                    ; (the standard game's row: its view is VH = 4 high already; was #$3B-(8-VH) DIV 2)
++                                ; Port: (&3B) the narrow view shows the top of the original's here
+     STA this_object_y_centre_OR_particle_y ; this_object_y_centre
+ .ship_not_moving
+     LDA this_object_x_centre_low_OR_particle_x_low,X ; this_object_centre_x_low
+@@ -5389,10 +5395,10 @@
+ .scroll_offset_deltas
+     equb $FF,$01,$FF,$01
+ .scroll_offset_limits
+-.minimum_scroll_x_offset
+-    equb $FE
+-.maximum_scroll_x_offset
+-    equb $02
++.minimum_scroll_x_offset        ; (MIN: whole squares as the original's; across -2..+1 (the original's -2..+2): the view is 7 squares
++    equb $FE                    ; across with the player kept 3 from its left edge (VW DIV 2), Model B's 8 with it 4 from each: at -2
++.maximum_scroll_x_offset        ; it is 2 from the right edge in both, at +1 here 2 from the left as at Model B's +2: never nearer an
++    equb $01                    ; docs/minimal-port-plan.md section 16)
+ .minimum_scroll_y_offset
+     equb $FC
+ .maximum_scroll_y_offset
+@@ -6770,12 +6776,12 @@
+ .scroll_square_offset_x_low
+     equb $00,$E0
+ .scroll_square_offset_x
+-    equb $00,$07
++    equb $00,VW-1                   ; Port: (7)
+ .scroll_square_offset_y_low
+     equb $00,$C0
+ .scroll_square_offset_y
+     equb $00
+-    equb $03
++    equb VH-1                       ; Port: (7; 3)
+ .scroll_screen_address_offsets
+     equb $00,$1E,$1C,$1A
+ .los_consider_water

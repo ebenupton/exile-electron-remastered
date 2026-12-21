@@ -2,7 +2,7 @@
 """pcprof.py [N]: the Electron's game time by addressing mode and by site, from build/elk-pcprof.bin
 (PROF=1 PCPROF=build/elk-pcprof.bin node harness/elkloop.mjs LOOPS).  Times are 2 MHz cycles."""
 import re, ast, struct, sys, collections
-B = '/Users/ebenupton/exile/port/build/'
+B = '/Users/ebenupton/exile/port4/build/'
 P = ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open(B + 'elk-symbols.txt').read()))[0]
 raw = open(B + 'elk-pcprof.bin', 'rb').read()
 hot = open(B + 'elk-EXH.bin', 'rb').read(); cold = open(B + 'elk-EXC.bin', 'rb').read(); low = open(B + 'elk-EXL.bin', 'rb').read()
@@ -40,7 +40,7 @@ def name(slot, a):
         if a - v < 0x400 and not re.match(r'^(L[0-9A-F]{4}|M[0-9A-F]{4})(_C)?$', k): best = k
     return best
 zpname = collections.defaultdict(list)
-for line in open('/Users/ebenupton/exile/port/src/exile.6502'):
+for line in open('/Users/ebenupton/exile/port4/src/exile.6502'):
     m = re.match(r'^(\w+)\s*=\s*[&$]([0-9A-Fa-f]{2})\b', line)
     if m: zpname[int(m.group(2), 16)].append(m.group(1))
 irq_lo, irq_hi = P['elk_start'], P['elk_state']

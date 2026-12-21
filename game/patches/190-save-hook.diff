@@ -1,0 +1,57 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2791,50 +2791,10 @@
+ 
+ .f9_pressed
+ {
+-    BIT keys_pressed+shift_key_index                         ; if shift held?
+-    BPL L1529 ; if not, leave
+-;;  save our position data somewhere more stable...
+-    JSR null_function
+-    SED
+-    SEI
+-    LDA timer_2
+-    EOR timer_4
+-    AND #$7F
+-    EOR #$65
+-    STA timers_and_eor
+-    SEC
+-    LDY #$07
+-.L14EE
+-    LDA timer_1-1,Y ; copy &0d9 - 0df 
+-    STA $07f7,y ; background_strip_cache_sprite+1,Y ; to &07f8 - &07fe
+-    DEY
+-    BNE L14EE
+-    LDA #$6E
+-    STA zp_various_9d
+-    LDA #$92
+-.L14FD
+-    ADC zp_various_9d
+-    ADC #$15
+-    STA zp_various_9d
+-.L1503
+-    LDA $07f8,y ; background_strip_cache_sprite+2,Y ; modified by &151e
+-    PHA
+-    EOR possible_checksum
+-    STA possible_checksum
+-    PLA
+-    EOR zp_various_9d
+-    PHA
+-    EOR maybe_another_checksum
+-    STA maybe_another_checksum
+-    PLA
+-.L1518
+-    STA $2C00,Y ; modified by &1521
+-    INY
+-    BNE L14FD
+-    INC L1503+2 ; copy &07f8 -
+-    INC L1518+2 ; to &2c00 - &7fff
+-    BPL L14FD
+-    JMP zero_memory_and_loop_endlessly
++    LDA KB_BUF+13               ; (MIN: Shift's column and bit: process_keys)
++    AND #8
++    BEQ L1529
++    JMP f9_arm                  ; save; here the next loop's boundary leaves for the Supervisor with the position: min/uilow.6502)
+ .L1529
+     RTS
+ }

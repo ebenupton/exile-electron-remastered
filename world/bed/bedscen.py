@@ -15,7 +15,7 @@ import json as _j
 HOT = [(0, 62), (1, 62), (2, 62), (3, 62), (4, 62), (5, 62), (6, 62), (7, 62), (8, 45), (10, 45), (11, 45), (13, 45), (23, 16), (74, 11),
        (89, 53), (90, 53), (91, 53), (92, 53), (113, 33), (113, 53), (113, 82), (113, 99)]
 PLAYER = [(s, 62) for s in range(8)]
-_SC = _j.load(open('/Users/ebenupton/exile/port/build/sprite-combos.json'))
+_SC = _j.load(open('/Users/ebenupton/exile/port4/build/sprite-combos.json'))
 SPRITES = list(_SC['sprites'])
 COMBOS = [(c[0], c[1]) for c in _SC['combos'] if c[0] in SPRITES and c[1] < 128]
 PALS = sorted({p for _, p in COMBOS if p < 128})

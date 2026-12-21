@@ -1,7 +1,7 @@
 // stubtime.mjs: the interrupt stub's time: the raster position at its entry (lw_irq) and at pf_frame's (&8003, the
 // playfield's bank), over some fields, in 2 MHz cycles (the emulator's h counts 16 a microsecond: 8 a cycle)
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline";
-const R = "/Users/ebenupton/exile/port/build/min", B = `${R}/e`;
+const R = "/Users/ebenupton/exile/port4/build/min", B = `${R}/e`;
 const P = Object.fromEntries([...fs.readFileSync(`${B}/symbols.txt`, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]])); const h = (n) => n.toString(16);
 const ep = spawn(`${R}/elkx`, ["/Users/ebenupton/elkgame/roms"], { stdio: ["pipe", "pipe", "inherit"] }); process.on("exit", () => ep.kill("SIGKILL"));
 const waiters = [], lines = []; readline.createInterface({ input: ep.stdout }).on("line", (l) => { if (!l.startsWith("@")) return; const w = waiters.shift(); if (w) w(l); else lines.push(l); });

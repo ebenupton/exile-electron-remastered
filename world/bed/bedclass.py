@@ -4,9 +4,9 @@ the DESIGN episodes of bed runs (episodes.jsonl), with the playfield's code rang
 (build/pf/symbols.txt: the edge test's were the bank's of 2026-11-24): a byte the column step or the strip rewrote is 'c', the
 vertical step's or the tail's 'v'.  Prints the table and writes RUNDIR/events.json; the counts per 100,000 checked frames too."""
 import json, os, re, sys
-sys.path.insert(0, '/Users/ebenupton/exile/port/min/edgetest')
+sys.path.insert(0, '/Users/ebenupton/exile/port4/min/edgetest')
 import etclass
-P = {m[0]: int(m[1]) for m in re.findall(r"'(\w+)':(\d+)", open('/Users/ebenupton/exile/port/build/pf/symbols.txt').read())}
+P = {m[0]: int(m[1]) for m in re.findall(r"'(\w+)':(\d+)", open('/Users/ebenupton/exile/port4/build/pf/symbols.txt').read())}
 C0, V0, V1 = P['cj_sb'], P['pf_jv'], P['pf_trim']
 def rkind(pc):
     if pc < 0xA440 or C0 <= pc < V0: return 'c'      # (the engine's strip and display code; the column step's slot code)

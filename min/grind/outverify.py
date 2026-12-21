@@ -5,7 +5,7 @@ JMP to the same label in NEW, or an RTS where OLD's target is an RTS); the copy'
 (or RTS when that is an RTS) when the run falls through.  The in-place stub: JMP o_NAME at OLD's first address's label place, and
 each entry label in NEW a JMP to its place in the copy."""
 import sys, re, json, os
-sys.path.insert(0, '/Users/ebenupton/exile/port/min/grind'); from op6502 import T, LEN
+sys.path.insert(0, '/Users/ebenupton/exile/port4/min/grind'); from op6502 import T, LEN
 OE, NE, SPEC = sys.argv[1:4]
 def ld(E):
     s = {m.group(1): int(m.group(2)) for m in re.finditer(r"'(\w+)':(\d+)L?", open(E + '/symbols.txt').read())}
@@ -14,7 +14,7 @@ def ld(E):
 os_, ob = ld(OE); ns, nb = ld(NE)
 oname = {}
 for k, v in os_.items(): oname.setdefault(v, []).append(k)
-ins = [r for r in json.load(open('/Users/ebenupton/exile/port/build/min/grind/bytes3/an/insns.json'))['insns'] if r['file'] == 'min/exile.6502']
+ins = [r for r in json.load(open('/Users/ebenupton/exile/port4/build/min/grind/bytes3/an/insns.json'))['insns'] if r['file'] == 'min/exile.6502']
 byline = {r['line']: r for r in ins}
 def dec(byte, a):
     op = byte(a); mn, mode = T[op][0], T[op][1]; n = LEN[mode]

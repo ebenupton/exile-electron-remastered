@@ -14,7 +14,7 @@
 //        per-address profile of the run), SHOWZ (list the ignored bytes that differed), TRACEOUT (file: this run's
 //        own trace, in the oracle's format), ELKX, BUILD
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline";
-const ROOT = "/Users/ebenupton/exile/port", R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
+const ROOT = "/Users/ebenupton/exile/port4", R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
 const LOOPS = +(process.argv[2] || 1e9), PIC = +(process.env.PIC ?? 50), MAXBAD = +(process.env.MAXBAD || 3), FROM = +(process.env.FROM || 0);
 const symf = (f) => Object.fromEntries([...fs.readFileSync(f, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]]));
 const P = symf(`${B}/symbols.txt`), O = symf(`${R}/o/symbols.txt`); const h = (n) => n.toString(16), h2 = (n) => n.toString(16).padStart(2, "0");

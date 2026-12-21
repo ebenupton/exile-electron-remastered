@@ -8,7 +8,7 @@
 // oracle's trace once, so that a profile of a run that has left the trace is not taken for a good one.
 import { keycmds, keysetup } from "../h/keys.mjs";
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline";
-const ROOT = "/Users/ebenupton/exile/port", R = `${ROOT}/build/min`, OUT = process.env.OUT || `${R}/grind`, B = process.env.BUILD || `${OUT}/port/build/min/e`;
+const ROOT = "/Users/ebenupton/exile/port4", R = `${ROOT}/build/min`, OUT = process.env.OUT || `${R}/grind`, B = process.env.BUILD || `${OUT}/port/build/min/e`;
 const LOOPS = +(process.argv[2] || 20000);
 const symf = (f) => Object.fromEntries([...fs.readFileSync(f, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]]));
 const P = symf(`${B}/symbols.txt`); const h = (n) => n.toString(16);

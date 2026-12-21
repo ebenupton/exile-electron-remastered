@@ -5,7 +5,7 @@ a block moved since the profile's build lost its counts, e.g. handle_nest_dwelle
 label of its own build is aligned by opcode with the same label's segment in the other (difflib); matched instructions take the old
 counts and times (a time scaled x2 / x0.5 for a move to / from main memory); unmatched ones the count of the one before them."""
 import sys, re, os, difflib, bisect, numpy as np
-sys.path.insert(0, '/Users/ebenupton/exile/port/min/grind'); from op6502 import T, LEN
+sys.path.insert(0, '/Users/ebenupton/exile/port4/min/grind'); from op6502 import T, LEN
 OE, NE, PR, OUT = sys.argv[1:5]
 class B:
     def __init__(s, E):

@@ -14,10 +14,10 @@
 //        per-address profile of the run), SHOWZ (list the ignored bytes that differed), TRACEOUT (file: this run's
 //        own trace, in the oracle's format), ELKX, BUILD, FORCEPAN ("x,y": the pan held there, the cursor keys not given), PVIS (file: at every process_keys the player (slot 0) against the
 //        window as it is and as targeted, a line of numbers a loop: min/h/pvis.py sums it)
-import { keycmds, keysetup } from "/Users/ebenupton/exile/port/min/h/keys.mjs"; import * as WA from "/Users/ebenupton/exile/port/harness/water.mjs";
+import { keycmds, keysetup } from "/Users/ebenupton/exile/port4/min/h/keys.mjs"; import * as WA from "/Users/ebenupton/exile/port4/harness/water.mjs";
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline"; import crypto from "crypto";
 const RINGDIG = process.env.RINGDIG ? fs.openSync(process.env.RINGDIG, "w") : null;   // (section 50: a digest of the window's and the gap's bytes at each picture check)
-const ROOT = "/Users/ebenupton/exile/port", R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
+const ROOT = "/Users/ebenupton/exile/port4", R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
 const LOOPS = +(process.argv[2] || 1e9), PIC = +(process.env.PIC ?? 5), MAXBAD = +(process.env.MAXBAD || 3), FROM = +(process.env.FROM || 0);
 const symf = (f) => Object.fromEntries([...fs.readFileSync(f, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]]));
 const o4m = () => { const s = symf(process.env.SPSYM || `${ROOT}/build/sp/symbols.txt`); return ["sd_w", "dw_wt", "sd_w0", "sd_w1"].filter((n) => s[n] !== undefined).map((n) => ` ${h(s[n])}:${SPB}:1`).join(""); };   // (o4: the sprite bank's wait for an op to be drawn (sp/po.6502 sd_w) is a timing-neutral stall: a field falls there)
@@ -30,7 +30,7 @@ const PFSYMF = process.env.PFSYM || `${B}/../../pf/symbols.txt`, BG8 = fs.exists
 const procs = new Set(); const killAll = () => { for (const p of procs) { try { p.kill("SIGKILL"); } catch (e) { } } procs.clear(); };
 process.on("exit", killAll); for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { killAll(); process.exit(1); });
 const BOOTDISC = process.env.BOOTDISC;   // (ui, section 51: BOOTDISC=X.ssd: the game from a real boot of the disc (SHIFT+BREAK, the title, the Supervisor, F0) on ELKX with a filing system (ELKDISC); LOADPOS=NAME: the Supervisor's F4 first; TNRNG: the TN sequence's state set before F0)
-const ep = spawn(process.env.ELKX || `${R}/elkx`, [BOOTDISC ? "/Users/ebenupton/exile/port/build/min/stage/ui/roms" : "/Users/ebenupton/elkgame/roms"], { stdio: ["pipe", "pipe", "inherit"], env: BOOTDISC ? { ...process.env, ELKDISC: BOOTDISC } : (() => { const e = { ...process.env }; delete e.ELKDISC; return e; })() }); procs.add(ep);
+const ep = spawn(process.env.ELKX || `${R}/elkx`, [BOOTDISC ? "/Users/ebenupton/exile/port4/build/min/stage/ui/roms" : "/Users/ebenupton/elkgame/roms"], { stdio: ["pipe", "pipe", "inherit"], env: BOOTDISC ? { ...process.env, ELKDISC: BOOTDISC } : (() => { const e = { ...process.env }; delete e.ELKDISC; return e; })() }); procs.add(ep);
 const waiters = [], lines = [];
 readline.createInterface({ input: ep.stdout }).on("line", (l) => { if (!l.startsWith("@")) return; if (l.startsWith("@err")) console.error("elkx:", l); const w = waiters.shift(); if (w) w(l); else lines.push(l); });
 const cmd = (l) => { ep.stdin.write(l + "\n"); return new Promise((r) => { if (lines.length) r(lines.shift()); else waiters.push(r); }); };

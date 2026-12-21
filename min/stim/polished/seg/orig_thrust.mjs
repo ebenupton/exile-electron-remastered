@@ -1,6 +1,6 @@
 // orig_thrust.mjs: thrust loops of each original segment (one replay of the original run), written to polished/orig_thrust.json
 import { Game } from "../../ctl.mjs"; import { isThrust } from "../lib.mjs"; import { GAME } from "../../../h/keys.mjs"; import fs from "fs";
-const ORIG = "/Users/ebenupton/exile/port/min/stim"; const SEGS = JSON.parse(fs.readFileSync(`${ORIG}/segments.json`, "utf8")).segments;
+const ORIG = "/Users/ebenupton/exile/port4/min/stim"; const SEGS = JSON.parse(fs.readFileSync(`${ORIG}/segments.json`, "utf8")).segments;
 const buf = fs.readFileSync(`${ORIG}/run.keys.bin`); const N = buf.length / 39;
 const g = await Game.create(); const out = {}; let th = 0;
 const bounds = SEGS.map((s) => [s.name, s.start, s.end]);

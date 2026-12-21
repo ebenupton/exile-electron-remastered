@@ -4,12 +4,12 @@
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline";
 import { target } from "./pbj.mjs";
 const STEP = +process.argv[2], labels = process.argv.slice(3);
-const P = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port/build/symbols.txt", "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
+const P = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port4/build/symbols.txt", "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
 const O = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/exile_disassembly/tmp/mc.syms", "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
 const addr = (S, n, port) => S[n] ?? (port ? S[n + "_C"] : undefined);
 function emu(t, S, port) {
   const sw = t.swram.map((n) => `-swram ${n}`).join(" ");
-  const p = spawn("/bin/sh", ["-c", `/Users/ebenupton/exile/port/beebjit/beebjit -0 ${t.disc} ${sw} -rom d /Users/ebenupton/exile/bj/DFS-1.2.rom -headless -fast -accurate -mode inturbo -commands r`], { cwd: "/Users/ebenupton/exile/port/build/bjd" });
+  const p = spawn("/bin/sh", ["-c", `/Users/ebenupton/exile/port4/beebjit/beebjit -0 ${t.disc} ${sw} -rom d /Users/ebenupton/exile/bj/DFS-1.2.rom -headless -fast -accurate -mode inturbo -commands r`], { cwd: "/Users/ebenupton/exile/port4/build/bjd" });
   const e = { p, w: [], l: [] };
   readline.createInterface({ input: p.stdout }).on("line", (l) => { const m = /@m ([0-9a-f]*)$/.exec(l); if (!m) return; const b = Buffer.from(m[1], "hex"); const w = e.w.shift(); if (w) w(b); else e.l.push(b); });
   e.send = (ls) => p.stdin.write(ls.join("\n") + "\n"); e.get = () => new Promise((r) => { if (e.l.length) r(e.l.shift()); else e.w.push(r); });

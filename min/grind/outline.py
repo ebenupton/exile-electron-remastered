@@ -9,12 +9,12 @@ is a group of its own for the placement (min/cold.txt; the re-pick decides).  Ch
 segment; no brace scope; IF/ELSE/ENDIF balanced inside R; the insertion point at IF and brace depth 0."""
 import sys, re, json, collections
 R, SPEC = sys.argv[1], sys.argv[2]; DRY = '--dry' in sys.argv
-AN = '/Users/ebenupton/exile/port/build/min/grind/bytes3/an/insns.json'
+AN = '/Users/ebenupton/exile/port4/build/min/grind/bytes3/an/insns.json'
 F = 'min/exile.6502'
 ins = [r for r in json.load(open(AN))['insns'] if r['file'] == F]
 byline = {r['line']: r for r in ins}
 src = open(R + '/' + F).read().split('\n')
-base = open('/Users/ebenupton/exile/port/build/min/stage/g84/src-base/' + F).read().split('\n')
+base = open('/Users/ebenupton/exile/port4/build/min/stage/g84/src-base/' + F).read().split('\n')
 assert src == base, 'outline.py works on the installed numbering: run it first, on a copy of src-base'
 N = len(src)
 def code(l): return l.split(';', 1)[0].rstrip()

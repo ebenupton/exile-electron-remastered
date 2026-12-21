@@ -6,8 +6,8 @@
 // screen every N loops (scratchpad/narrow-LOOP.png).
 import { PBJ, target, keyCode } from "./pbj.mjs"; import fs from "fs"; import { renderCells } from "./lib/png.mjs";
 const LOOPS = +(process.argv[2] || 1e9), PNG = +(process.env.PNG || 0), OUT = process.env.OUT || "/private/tmp/claude-501/-Users-ebenupton-exile/9733fba1-65c7-48b8-a4c1-4e6a5f1d384c/scratchpad";
-const keys = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port/build/stim.keys.json")).keys;
-const P = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port/build/symbols.txt", "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
+const keys = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port4/build/stim.keys.json")).keys;
+const P = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port4/build/symbols.txt", "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
 const VW = +(process.env.VW || 7), VH = +(process.env.VH || 5);
 const to = target("orig"), tp = target("port"); const A = await PBJ.create(to), B = await PBJ.create(tp);
 const kl = (k) => `xk ${k.map(keyCode).join(" ")}`.trim(); const h = (n) => n.toString(16);

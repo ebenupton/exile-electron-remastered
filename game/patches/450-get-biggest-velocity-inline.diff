@@ -1,0 +1,90 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -1603,23 +1603,44 @@
+ .consider_objects_on_secondary_stack
+ {
+ BIT consider_secondary_stack_objects
+-BMI push_near_objects_from_secondary_to_primary_stack
+-JSR get_biggest_velocity        ; for the player
++BPL p_cso_go                    ; (Port: the inlined velocity code put the BMI's target out of reach)
++JMP push_near_objects_from_secondary_to_primary_stack
++.p_cso_go
++LDA this_object_vel_y           ; get_biggest_velocity inlined (Y is dead here)
++BPL gbi1_py
++EOR #$FF
++ADC #$00
++.gbi1_py
++TAY
++LDA this_object_vel_x
++BPL gbi1_px
++EOR #$FF
++CLC
++ADC #$01
++.gbi1_px
++STY zp_various_9d
++CMP zp_various_9d
++BCS gbi1_out
++STA zp_various_9d               ; the smaller goes to zp_various_9d, as the routine left it
++TYA                             ; A = the bigger
++.gbi1_out
+ LSR A
+ LSR A
+ ADC secondary_stack_player_odometer ; keep track of how far the player
+                                     ; has moved
+ STA secondary_stack_player_odometer
+ BCS push_near_objects_from_secondary_to_primary_stack
+-DEC secondary_stack_object_number
++LDA secondary_stack_object_number
++SBC #$00                       ; C=0 here (BCS above not taken): this is n-1, and N as DEX gave
++STA secondary_stack_object_number
+ BPL L0C0C
++LDA secondary_stack_player_odometer ; the odometer sum increment_timers took as its seed (A was that value before)
+ JSR increment_timers
+ AND #$1F
+ STA secondary_stack_random_1f
+ LDA #$1F
+ STA secondary_stack_object_number
+ .L0C0C
+-LDA secondary_stack_object_number
+ EOR secondary_stack_random_1f
+ TAX
+ LDY #$04                   ; only do this if there are four free slots
+@@ -4241,11 +4262,34 @@
+     BEQ L1BF9
+     CPX #$08                        ; (section 92: X = 4 * the original's)
+     BNE L1BDB
+-    JSR get_biggest_velocity
++    LDA this_object_vel_y           ; get_biggest_velocity inlined (Y is reloaded below by LDY L19A6,X)
++    BPL gbi2_py
++    EOR #$FF                        ; C = 1 here (CPX #2 with X = 2), so ADC #0 adds the 1 (A <= 128: C = 0 out, as before)
++    ADC #$00
++.gbi2_py
++    TAY
++    LDA this_object_vel_x
++    BPL gbi2_px
++    EOR #$FF
++    CLC
++    ADC #$01
++.gbi2_px
++    STY gbi2_cmp+1                  ; SMC: operand of the CMP # below = Y (the y speed), no main-RAM round trip
++.gbi2_cmp
++    CMP #$00                        ; SMC: operand patched above
++    BCS gbi2_out
++    STA zp_various_9d               ; the smaller goes to zp_various_9d, as the routine left it
++    CPY #$05                        ; Y = the bigger: test it directly (no TYA)
++    BCS L1BDB
++    LDA any_collision_top_bottom
++    BPL L1BDB
++    LDX #$0C                        ; (section 92: X = 4 * 3, for the original's INX from 2)
++    BCC L1BDB
++.gbi2_out
++    STY zp_various_9d               ; the smaller (Y) goes to zp_various_9d (the compare no longer stores it)
+     CMP #$05
+-    ROR A
+-    EOR #$80
+-    AND any_collision_top_bottom
++    BCS L1BDB                       ; A >= 5: bit 7 after ROR/EOR would be 0, no INX
++    LDA any_collision_top_bottom    ; A < 5: INX iff bit 7 of any_collision_top_bottom
+     BPL L1BDB
+     LDX #$0C                        ; (section 92: X = 4 * 3, for the original's INX from 2)
+ .L1BDB

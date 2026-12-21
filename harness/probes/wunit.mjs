@@ -1,8 +1,8 @@
 // wunit.mjs -- the world scroller's units: es_jsr -> es_ret spans by unit and vt_ln (WORLD=1; env KMASK, FIELDS)
-import { ELK } from "/Users/ebenupton/exile/port/harness/elk.mjs"; import fs from "fs";
+import { ELK } from "/Users/ebenupton/exile/port4/harness/elk.mjs"; import fs from "fs";
 const C = await ELK.create({}); const P = C.P; const h = (n) => n.toString(16);
 await C.cmd("run 100"); const EB = (await C.mem(P.w_bank, 1))[0];
-const E = Object.fromEntries(fs.readFileSync("/Users/ebenupton/exile/port/build/world/engine.6502", "utf8").split("\n").map((l) => /^(\w+) = &(\w+)/.exec(l)).filter(Boolean).map((m) => [m[1], parseInt(m[2], 16)]));
+const E = Object.fromEntries(fs.readFileSync("/Users/ebenupton/exile/port4/build/world/engine.6502", "utf8").split("\n").map((l) => /^(\w+) = &(\w+)/.exec(l)).filter(Boolean).map((m) => [m[1], parseInt(m[2], 16)]));
 const vt_ln = E.ENG_HBUF + 168 + 87;
 const inv = Object.fromEntries(Object.entries(P).map(([k, v]) => [v, k]));
 const N = +(process.argv[2] || 1500), KMASK = +(process.env.KMASK || 15);

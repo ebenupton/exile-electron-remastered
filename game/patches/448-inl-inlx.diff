@@ -1,0 +1,137 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -5280,7 +5280,13 @@
+     BNE L2323 ; keep having A until zero
+     STY delta_magnitude
+     LDA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4 ; support_delta_y_low
+-    JSR make_positive
++    {                               ; (INL) make_positive in line, CLC moved into the negating path (C is dead: the JMP make_positive below clears it first)
++    BPL lg_inl_cd
++    EOR #$FF
++    CLC
++    ADC #$01
++.lg_inl_cd
++    }
+     STA some_kind_of_velocity
+     LDA support_delta_x_low
+     JMP make_positive
+@@ -6257,13 +6263,29 @@
+     BEQ L2B2F ; if so, ignore this and continue loop
+ .L2B10
+     TAX
+-    JSR increment_timers
++    ADC timer_4                                       ; (INL) increment_timers in line: the same instructions, the RTS gone
++    ADC timer_1
++    STA timer_1
++    ADC timer_3
++    STA timer_3
++    ADC timer_2
++    STA timer_2
++    ADC timer_4
++    STA timer_4
+     ORA this_object_supporting                  ; only note the support half the time
+     BPL L2B1A
+     STX this_object_supporting                  ; note the supported object
+ .L2B1A
+-    JSR increment_timers
+-    ORA weapon_energy_h+2,Y ; actually &0946 (object_stack_supporting)
++    ADC timer_4                                       ; (INL) increment_timers in line: the same instructions, the RTS gone
++    ADC timer_1
++    STA timer_1
++    ADC timer_3
++    STA timer_3
++    ADC timer_2
++    STA timer_2
++    ADC timer_4
++    STA timer_4
++    ORA weapon_energy_h+2,Y
+     BPL L2B27 ; only note the support in the stack half the time
+     LDA current_object
+     STA weapon_energy_h+2,Y
+@@ -6296,7 +6318,13 @@
+     LDA support_overlap_x_low_OR_wall_sprite-4,X ; X = 6, &81 support_overlap_y_low; X = 4, &7f support_overlap_x_low 
+     ROR A ; and seven highest bits of support_overlap_xy_low
+     PLP
+-    JSR make_positive
++    {                               ; (INL) make_positive in line, CLC moved into the negating path (C is dead: CMP follows)
++    BPL lg_inl_ov
++    EOR #$FF
++    CLC
++    ADC #$01
++.lg_inl_ov
++    }
+     CMP zp_various_9c ; biggest_overlap
+     BCS no_bigger                                       ; is this bigger than biggest_overlap?
+     STA zp_various_9c ; biggest_overlap                         ; if so, store it
+@@ -6357,7 +6385,12 @@
+     LSR number_particles_OR_this_object_gravity_flags ; collision_velocity_flags                        ; &0c (x direction) or &03 (y direction)
+     BCS L2BD4 ; only add if it's the right direction
+     ADC zp_various_a2,X ; X = 0, &a2 collision_velocity_out_this; X = 2, &a3 collision_velocity_out_other
+-    JSR prevent_overflow
++    {                               ; (INL) prevent_overflow in line: the same instructions, the RTS gone
++    BVC lg_inl_po1
++    LDA #$7F
++    ADC #$00
++.lg_inl_po1
++    }
+ .L2BD4
+     BIT zp_various_9e ; support_weight_direction
+     BMI L2BE0
+@@ -6369,12 +6402,25 @@
+     LDX #$01
+ .L2BE0
+     PHA
+-    JSR L2BE5
++    CLC
++    ADC zp_various_a0,X ; inlined first pass of the shared tail (was JSR L2BE5)
++    {                               ; (INL) prevent_overflow in line: the same instructions, the RTS gone
++    BVC lg_inl_po2
++    LDA #$7F
++    ADC #$00
++.lg_inl_po2
++    }
++    STA zp_various_a0,X
+     PLA
+ .L2BE5
+     CLC
+     ADC zp_various_a0,X ; X = 0, &a0 collision_velocity_this; X = 2, &a1 collision_velocity_other
+-    JSR prevent_overflow
++    {                               ; (INL) prevent_overflow in line: the same instructions, the RTS gone
++    BVC lg_inl_po3
++    LDA #$7F
++    ADC #$00
++.lg_inl_po3
++    }
+     STA zp_various_a0,X ; X = 0, &a0 collision_velocity_this; X = 2, &a1 collision_velocity_other
+     RTS
+ .do_momentum_exchange
+@@ -7761,13 +7807,25 @@
+     SEC
+     LDA object_stack_x,Y
+     SBC #$04
+-    SBC screen_start_square_x                         ; object_x - 4 - screen_x
+-    JSR make_positive
++    SBC screen_offset_x                               ; (cam, plan section 76: the spawning view S_s, not the target)
++    {                               ; (INLX) make_positive in line: the same instructions, the RTS gone (C = 0 out is read below)
++    CLC
++    BPL lg_inlx_p1
++    EOR #$FF
++    ADC #$01
++.lg_inlx_p1
++    }
+     STA zp_various_9d ; tmp
+     LDA object_stack_y,Y
+     SBC #$01
+-    SBC screen_start_square_y                         ; object_y - 1 - screen_y
+-    JSR make_positive
++    SBC screen_offset_y                               ; (cam)
++    {                               ; (INLX) make_positive in line: the same instructions, the RTS gone (C = 0 out is read below)
++    CLC
++    BPL lg_inlx_p2
++    EOR #$FF
++    ADC #$01
++.lg_inlx_p2
++    }
+     ADC zp_various_9d ; tmp
+     ROR A ; average the two
+     RTS

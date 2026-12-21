@@ -6,7 +6,7 @@
 //   node harness/scrolltb.mjs FIELDS   (env: SHOW=n mismatching fields to describe; LAGLOG=file)
 import { ELK } from "./elk.mjs"; import fs from "fs";
 const FIELDS = +(process.argv[2] || 2000), SHOW = +(process.env.SHOW || 5);
-const ROOT = "/Users/ebenupton/exile/port", ST = `${ROOT}/build/oracle-state.bin`;
+const ROOT = "/Users/ebenupton/exile/port4", ST = `${ROOT}/build/oracle-state.bin`;
 const ENG = Object.fromEntries(fs.readFileSync(`${ROOT}/build/engine.6502`, "utf8").split("\n").map((l) => /^(\w+) = &(\w+)/.exec(l)).filter(Boolean).map((m) => [m[1], parseInt(m[2], 16)]));
 const W = fs.readFileSync("/Users/ebenupton/exile/map/world.bin"), MW = 4096, MH = 8192;
 const h = (n) => n.toString(16);

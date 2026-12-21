@@ -1,7 +1,7 @@
 """twobank.py: a bare 6502 (py65) with the playfield and sprite banks and a paging register: for unit tests."""
 import ast, re
 from py65.devices.mpu6502 import MPU
-B = '/Users/ebenupton/exile/port/build'
+B = '/Users/ebenupton/exile/port4/build'
 def syms(f): return ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open(f).read()))[0]
 class Mem:
     def __init__(s, pf, sp): s.lo = [0] * 0x10000; s.bank = [list(pf), list(sp)]; s.cur = 0

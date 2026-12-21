@@ -1,7 +1,7 @@
 // tbpass.mjs -- the scroll scheduler's passes on a TESTBED build: each pass (es_pass to the next es_pass) against
 // what it was charged (er_c), by the unit it ran (es_jsr's operand)
 import { ELK } from "./elk.mjs";
-const ROOT = "/Users/ebenupton/exile/port", ST = `${ROOT}/build/oracle-state.bin`;
+const ROOT = "/Users/ebenupton/exile/port4", ST = `${ROOT}/build/oracle-state.bin`;
 const C = await ELK.create({ state: ST, decrypted: ST + ".dec" }); const P = C.P; const h = (n) => n.toString(16);
 const er_c = P.er_c ?? 0xA7B2;
 await C.cmd(`span ${h(P.es_pass)} ${h(P.es_out)} 6 ${h(er_c)} ${h(P.es_jsr + 1)}`);

@@ -6,7 +6,7 @@ its size in the Electron build (build/elk-symbols.txt), classed by what it touch
   -  neither
 and whether it is on the render side (the plotter, particles, the scroll's redraw, the ring)."""
 import json, re, ast, collections
-B = '/Users/ebenupton/exile/port/'
+B = '/Users/ebenupton/exile/port4/'
 x = json.load(open(B + 'build/xrefs0.json')); L = open(B + 'src/exile.6502').read().split('\n')
 P = ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open(B + 'build/elk-symbols.txt').read()))[0]
 addr = lambda n, area: P.get(n + '_C') if area == 'cold' and n + '_C' in P else P.get(n)

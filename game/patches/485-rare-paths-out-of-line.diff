@@ -1,0 +1,90 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4571,15 +4571,7 @@
+     JSR set_object_velocities
+ .not_held_object2
+     LDA this_object_energy                              ; has it got energy
+-    BNE not_exploding
+-    LDY this_object_type                                ; explosion time!
+-    LDA object_handler_table_h+20,Y ; object_handler_table_h                    ; object_handler_table_h &c0 determines explosion type
+-    AND #$C0
+-    ASL A
+-    ROL A
+-    ROL A
+-    ADC #$10
+-    JSR handle_current_object                       ; call explosion handler
++    BEQ p_explode                                       ; explosion time! (rare: out of line, so the common case falls through)
+ .not_exploding
+     ADC timer_4                                       ; increment_timers inlined (hot caller, 10 per loop)
+     ADC timer_1
+@@ -4773,8 +4765,7 @@
+     SEC
+ .is_player
+     BIT object_is_invisible
+-    BMI L1D61 ; is the object invisible?
+-    SEC ; set if so, or being removed
++    BPL p_inv_sec               ; is the object invisible? (section 20, branch sense: the rare way out of line)
+ .L1D61
+     LDA this_object_flags_old
+     ROR A
+@@ -8584,11 +8575,21 @@
+     PLA
+     STA square_is_mapped_data,X ; actually LDA &95|&97 square_[x|y]     ; preserve square_[x|y]
+     RTS
++.dps_daze                                       ; Port: the rare sides of three every-loop tests, out of line so the common case falls through
++    STA player_immobility_daze                        ; ie, we can't move when severely hurt
++    BCS L37B4
++.dps_hurt
++    LSR player_can_move
++    BPL L37BD
++.dps_nothrust
++    DEC player_nothrust_daze
++    LSR player_can_move
++    BPL L37C6
+ .do_player_stuff
+     ASL acceleration_x                                ; Port: double_acceleration inlined (hot, every loop)
+     ASL acceleration_y
+     BIT loop_counter_every_10                         ; every &10 cycles,
+-    BPL L37AC
++    BPL L37AD
+     LDA this_object_energy                            ; heal the player by &04 energy
+     ADC #$04
+     BCS L37A4 ; avoiding overflow
+@@ -8599,19 +8600,16 @@
+     ROR player_can_move                             ; make the jetpack erratic when energy low
+ .L37AC
+     LDA #$10
++.L37AD
+     SBC this_object_energy
+-    BCC L37B4 ; if player's energy < &10, set daze
+-    STA player_immobility_daze                        ; ie, we can't move when severely hurt
++    BCS dps_daze ; if player's energy >= &10 the energy is high: (the old BCC L37B4 fell here when C was set only; see dps_daze)
+ .L37B4
+     LDA player_immobility_daze
+     CMP #$06
+-    BCC L37BD ; if the player is dazed, we can't move
+-    LSR player_can_move
++    BCS dps_hurt ; if the player is dazed (>= 6), we can't move
+ .L37BD
+     LDA player_nothrust_daze
+-    BEQ L37C6
+-    DEC player_nothrust_daze
+-    LSR player_can_move
++    BNE dps_nothrust
+ .L37C6
+     LSR player_crawling
+     LDA player_angle
+@@ -11986,12 +11984,7 @@
+ .handle_collectable
+     LDA object_held
+     CMP current_object                          ; are we holding it?
+-    BNE keep_object_floating_until_disturbed ; if so:
+-    LDX this_object_type
+-    DEC background_objects_handler_lookup+199,X ; set the relevant collected byte
+-    JSR play_sound
+-    equb $72,$A5,$7B,$85; sound data
+-    JMP mark_this_object_for_removal                 ; and remove it
++    BEQ hc_collect ; if so: (the collecting block now sits after handle_bush)
+ .keep_object_floating_until_disturbed
+     LDY this_object_supporting                        ; otherwise, is it touching anything?
+     BMI L4BA5

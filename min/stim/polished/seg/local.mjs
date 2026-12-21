@@ -4,7 +4,7 @@
 // and the same number of rising edges on the event keys (R, T, S, M, G) as the original segment.
 import { Game } from "../../ctl.mjs"; import { isThrust, rng, loadPolished, writeRun, RUN } from "../lib.mjs";
 import { GAME } from "../../../h/keys.mjs"; import fs from "fs";
-const ORIG = "/Users/ebenupton/exile/port/min/stim"; const SEGS = JSON.parse(fs.readFileSync(`${ORIG}/segments.json`, "utf8")).segments;
+const ORIG = "/Users/ebenupton/exile/port4/min/stim"; const SEGS = JSON.parse(fs.readFileSync(`${ORIG}/segments.json`, "utf8")).segments;
 const name = process.argv[2], budget = (+process.argv[3] || 600) * 1000;
 const seg = SEGS.find((x) => x.name === name); const end = JSON.parse(fs.readFileSync(`${ORIG}/seg/${name}.end.json`, "utf8"));
 const origRun = fs.readFileSync(`${ORIG}/run.keys.bin`);

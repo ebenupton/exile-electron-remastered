@@ -1,0 +1,84 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4173,7 +4173,7 @@
+ equb $F3                        ; 11110011 13 13
+ equb $FC                        ; 11111100 14 14
+ equb $FF                        ; 11111111 15 15
+-.number_of_particles
++.number_of_particles             ; (Port (KQ): main RAM: the game's cold bank and the kernel bank both use them)
+     equb $FF
+ .number_of_particles_x8
+     equb $F8
+@@ -4405,68 +4405,10 @@
+ .add_particle
+     LDA #$01
+ .add_particles
+-    STY find_carry ; particle_type
+-    STA number_particles_OR_this_object_gravity_flags ; number_of_particles
+-    LDA particle_flags_table,Y
+-    STA zp_various_a0 ; particle_flags
+-    AND #$20
+-    BEQ L21A5
+-    LDX #$06
+-.L219D
+-    LDA this_object_x-4,X ; X = 6, &55 = this_object_y ; X = 4, &53 = this_object_x 
+-    STA this_object_x_centre_OR_particle_x-4,X ; X = 6, &8d = particle_y ;  X = 4, &8b = particle_x 
+-    DEX
+-    DEX
+-    BPL L219D
+-.L21A5
+-    LDA screen_start_square_x
+-    CLC
+-    SBC this_object_x_centre_OR_particle_x
+-    SEC
+-    SBC #$01
+-    CMP #$F6
+-    BCC L218B
+-    LDA this_object_y_centre_OR_particle_y
+-    SBC screen_start_square_y
+-    CLC
+-    ADC #$01
+-    CMP #$06
+-    BCS L218B
+-    BIT zp_various_a0 ; particle_flags
+-    BPL L21D7 ; if flags & &80, then:
+-    LDX #$40 ; use velocity if flags & &40
+-    BVS L21C6
+-    LDX #$43 ; use acceleration
+-.L21C6
+-    LDA square_is_mapped_data,X
+-    STA velocity_x
+-    LDA intro_two,X
+-    STA velocity_y
+-    JSR calculate_angle_from_velocities
+-    LDY find_carry ; particle_type
+-    EOR #$80
+-    STA angle
+-.L21D7
+-    JSR increment_timers
+-    AND particle_velocity_randomness_table,Y
+-    CLC
+-    ADC particle_velocity_table,Y
+-    JSR determine_velocities_from_angle
+-    ASL zp_various_a0 ; particle_flags # 80
+-    ASL zp_various_a0 ; particle_flags # 40
+-    ASL zp_various_a0 ; particle_flags # 20
+-    LDX #$02
+-.L21EC
+-    LDA #$00
+-    ASL zp_various_a0 ; particle_flags # 10, 4
+-    BCC L21F8
+-    LDY this_object_angle,X ; X = 2, &39 this_object_flags_lefted ; X = 0, &37 this_object_angle
+-    BPL L21F8
+-    LDA this_object_width,X ; X = 2, &3c this_object_height ; X = 0, &3a this_object_width
+-.L21F8
+-    ASL zp_various_a0 ; particle_flags # 8, 2
+-    BCC L21FF
+-    LDA this_object_width,X ; X = 2, &3c this_object_height ; X = 0, &3a this_object_width
++    JMP pq_push                 ; (MIN: a request to the sprite bank, which makes and moves the particles in the interrupt's slots: min/part.6502; everything of the game's is kept)
++.get_object_centre
++    STX zp_various_9d ; temp (kept: zero page &9D is gated state)
++    LDA this_object_width+2
+     LSR A
+     ADC this_object_x_low+2
+     STA this_object_x_centre_low_OR_particle_x_low+2

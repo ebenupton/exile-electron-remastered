@@ -2,7 +2,7 @@
 // and report the first samples whose game tables (&0800-&0B78, game_time masked) differ, with the bytes.
 import { PBJ, target } from "./pbj.mjs"; import fs from "fs";
 const N = +(process.argv[2] || 60), from = +(process.argv[3] || 0);
-const keys = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port/build/stim.keys.json")).keys;
+const keys = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port4/build/stim.keys.json")).keys;
 const a = await PBJ.create(target("orig")), b = await PBJ.create(target("port"));
 let skipA = 0, skipB = 0, shown = 0;
 if (from) { a.runList(keys.slice(0, from)); b.runList(keys.slice(0, from)); }

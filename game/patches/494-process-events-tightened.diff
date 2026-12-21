@@ -1,0 +1,90 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -6005,8 +6005,9 @@
+     ADC timer_4
+     STA timer_4
+     RTS
++.pe_door_tbl
++    equb $D2,$00,$E2                                ; desired water level by (door byte AND 2): &d2 / &e2
+ .process_events
+-    LDA #$67 ; desired water level = &67 in endgame
+     BIT endgame_value                               ; are we in the endgame?
+     BMI no_maggot_machine                           ; if not, the maggot machine exists
+     LDA #$60
+@@ -6026,7 +6027,7 @@
+ .no_maggots
+     LDA background_objects_data+194 ; background_object_data                    ; for stone door at (&6b, &e1)
+     BIT loop_counter_every_20
+-    BPL L25D5 ; once every &20 cycles,
++    BPL L25D5_ns ; once every &20 cycles, else the byte is unchanged: skip the store
+     AND #$FD
+     LDY water_level_by_x_range+1 ; water_level_by_x_range_range1
+     CPY #$E0
+@@ -6034,15 +6035,20 @@
+     ORA #$02
+ .L25D5
+     STA background_objects_data+194 ; background_object_data                      ; for stone door at (&6b, &e1)
++.L25D5_ns
+     AND #$02
+-    ASL A
+-    ASL A
+-    ASL A ; desired water level varies depending on door
+-    ADC #$D2 ; around &d2 if maggot machine operational
++    TAY
++    LDA pe_door_tbl,Y ; desired water level varies depending on door: &d2, or &e2 with the door open (was ASL x3 : ADC #&d2)
++    STA desired_water_level_by_x_range+1 ; non-endgame copy of the tail: the endgame test below is already known
++    LDA earthquake_triggered
++    BMI p_quake                                     ; is the earth quaking?
++    BPL no_earthquake           ; the earthquake flag, QK_EQ, for every loop that does not shudder)
+ .no_maggot_machine
++    LDA #$67 ; desired water level = &67 in endgame
+     STA desired_water_level_by_x_range+1 ; desired_water_level_by_x_range_range1
+     LDA earthquake_triggered
+     BPL no_earthquake                               ; is the earth quaking?
++.p_quake
+     ASL A
+     CMP timer_3
+     AND #$10
+@@ -6086,20 +6092,35 @@
+     LDX #$02 ; so the water level bobs up and down
+ .L2630
+     STX zp_various_a2 ; water_level_change
++    STX wl_chg+1                                  ; SMC: operand of the ADC below (zp_various_a2 is still stored: it is gated state)
+     LDX #$03
+ .water_level_loop
+     LDA #$18
+-    SEC
+-    SBC water_level_low_by_x_range,X               ; alter the water levels to match
++    CMP water_level_low_by_x_range,X               ; alter the water levels to match (C = $18 >= low, as SEC:SBC left it; A is reloaded next)
+     LDA desired_water_level_by_x_range,X           ; aiming for the desired water level
+     SBC water_level_by_x_range,X
+-    ADC zp_various_a2 ; water_level_change
+-    PHP
+-    LDY #$02
+-    JSR keep_within_range
++.wl_chg
++    ADC #$00                                      ; SMC: = zp_various_a2 (water_level_change)
++    ; inline keep_within_range(A, Y=2): clamp signed A to -2..2, leaves C=0
++    BPL wl_clamp_pos
++    CMP #$FE
++    BCS wl_clamp_neg
++    LDA #$FE
++.wl_clamp_neg
++    CLC                                           ; negative step: add it to the low byte first, borrow from the high byte only if there is no carry
+     ADC water_level_low_by_x_range,X
+     STA water_level_low_by_x_range,X
+-    BCC L2653
++    BCS L2659                                     ; carry: DEC then INC would cancel
++    DEC water_level_by_x_range,X
++    BCC wl_pubh                                   ; (wa) the high byte changed: kept in main memory too, for the playfield's water split (C=0: DEC leaves it, BCS above not taken)
++.wl_clamp_pos
++    CMP #$03
++    BCC wl_pos                                    ; C = 0 here: A < 3 is used as is
++    LDA #$01                                      ; C = 1 here: ADC adds this + 1 = 2
++.wl_pos
++    ADC water_level_low_by_x_range,X
++    STA water_level_low_by_x_range,X
++    BCC L2659
+     INC water_level_by_x_range,X
+ .wl_pubh                                          ; (wa) the high byte: main memory's copy (pf/ipc.6502 WL_H)
+     INC WL_SEQ                                    ; odd while the pair is written (an interrupt between the stores: the reader keeps its last)

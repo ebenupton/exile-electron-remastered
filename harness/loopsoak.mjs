@@ -6,8 +6,8 @@
 // So the port must do exactly what the original does with the same keys, loop for loop, whatever
 // the speed difference does to how key scans fall against loops.
 import { PBJ, target, keyCode } from "./pbj.mjs"; import fs from "fs"; import crypto from "crypto";
-const LOOPS = +(process.argv[2] || 1e9); const TR = process.env.TRACE ? process.env.TRACE.split(",").map(Number) : null; const keys = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port/build/stim.keys.json")).keys;
-const P = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port/build/symbols.txt", "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
+const LOOPS = +(process.argv[2] || 1e9); const TR = process.env.TRACE ? process.env.TRACE.split(",").map(Number) : null; const keys = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port4/build/stim.keys.json")).keys;
+const P = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port4/build/symbols.txt", "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
 const O = { process_keys: 0x01a8, keys_pressed: 0x1263 }, PK = { process_keys: P.process_keys, keys_pressed: P.keys_pressed };
 const to = target("orig"), tp = target("port"); const A = await PBJ.create(to), B = await PBJ.create(tp);
 const kl = (k) => `xk ${k.map(keyCode).join(" ")}`.trim(); const h = (n) => n.toString(16);

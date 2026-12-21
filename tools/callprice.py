@@ -7,7 +7,7 @@ caller stores its return address into the operand of the callee's final JMP, the
   page   LDA #lo:STA r+1:JMP f ... JMP ret                   2+4+3+3     = 12  (every return point of
          f's callers in one page, the high byte fixed)"""
 import re, ast, struct, sys, collections
-B = '/Users/ebenupton/exile/port/build/'
+B = '/Users/ebenupton/exile/port4/build/'
 P = ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open(B + 'elk-symbols.txt').read()))[0]
 raw = open(B + 'elk-pcprof.bin', 'rb').read()
 hot = open(B + 'elk-EXH.bin', 'rb').read(); cold = open(B + 'elk-EXC.bin', 'rb').read(); low = open(B + 'elk-EXL.bin', 'rb').read()

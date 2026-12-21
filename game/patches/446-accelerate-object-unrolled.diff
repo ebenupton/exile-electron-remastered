@@ -1,0 +1,274 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4446,7 +4446,8 @@
+     BEQ L1D24 ; mark_offscreen
+     CLC
+     ADC #$04
+-    equb $2C; BIT &xxxx
++    SEC                                 ; C = 1 into L1D26/L1D2B (the common paths already have it; the SEC below moved here)
++    EQUB &2C ; BIT skip over the ORA #$80 at L1D24
+ ;;  mark_offscreen                                                                ; if so, mark it as such:
+ .L1D24
+     ORA #$80 ; &80 in data is offscreen
+@@ -4454,7 +4455,128 @@
+     LDX this_object_data_pointer
+     STA background_objects_data,X ; object_data
+ .L1D2B
+-    JSR accelerate_object                           ; accelerate object
++    ; accelerate object, inlined (Port: the routine's body, labels suffixed i); C = 1 here on every path (C = (X == 2) carry-in for the Y axis)
++    LDA acceleration_x+2
++    BPL p_acy_posi                     ; acceleration >= 0: the hot path
++    ADC this_object_vel_x+2
++    BVC p_acy_n1i                      ; inline prevent_overflow
++    LDA #$7F
++    ADC #$00
++.p_acy_n1i
++    TAY
++    CLC                                 ; inline make_positive, negating
++    EOR #$FF
++    ADC #$01
++    JMP p_acy_joini
++.p_l1d26_flag                           ; rare stub for the this_object_flags bit-5 case (A must be this_object_data at L1D26)
++    LDA this_object_data
++    BCS L1D26
++.p_explode                              ; rare stub: the explosion block, out of line from not_held_object2
++    LDY this_object_type                                ; explosion time!
++    LDA object_handler_table_h+20,Y ; object_handler_table_h                    ; object_handler_table_h &c0 determines explosion type
++    AND #$C0
++    ASL A
++    ROL A
++    ROL A
++    ADC #$10
++    JSR handle_current_object                       ; call explosion handler
++    JMP not_exploding
++.p_acy_pbigi                            ; Port: the rare tails need Y = A (the hot path keeps A alone)
++    TAY
++.p_acy_joini
++    CMP #$40                            ; fall through only if A is in &40..&7F
++    BCC p_acy_2ai
++    CMP #$80
++    BCS p_acy_2ai
++    LDY this_object_vel_x+2
++    TYA
++    JSR make_positive
++    CMP #$40
++    BCS p_acy_2ai
++    LDA #$40
++    CPY #$00
++    JSR make_positive
++    TAY
++.p_acy_2ai
++    BIT loop_counter_every_10
++    BPL p_acy_36i
++    TYA
++    BEQ p_acy_36i
++    BPL p_acy_34i+1
++    INY
++.p_acy_34i
++    CMP #$88
++.p_acy_36i
++    STY this_object_vel_x+2
++    CLC                                 ; C = 0 for the x axis (the hot fall-through arrives with C = 0 already)
++    BCC p_acy_xi
++.p_acy_ovfi                             ; Port: prevent_overflow moved off the hot path (CMP keeps V from the ADC below)
++    BVC p_acy_pbigi                     ; no overflow: A is &40..&FF, the rare tail as before
++    LDA #$7F                            ; positive overflow (carry out is 0): saturate; &7F >= &40 so the tail is taken as before
++    BNE p_acy_pbigi
++.p_acy_posi
++    ADC this_object_vel_x+2
++    CMP #$40
++    BCS p_acy_ovfi                   ; Port: hot path first: A < &40, no decay tick
++    BIT loop_counter_every_10
++    BMI p_acy_pbigi
++    STA this_object_vel_x+2
++.p_acy_xi                               ; (C = 0 on entry: the hot fall-through has just failed a BCS on CMP #$40, and .p_acy_36i clears it)
++    LDA acceleration_x+0
++    BPL p_acx_posi                     ; acceleration >= 0: the hot path
++    ADC this_object_vel_x+0
++    BVC p_acx_n1i                      ; inline prevent_overflow
++    LDA #$80
++.p_acx_n1i
++    TAY
++    CLC                                 ; inline make_positive, negating
++    EOR #$FF
++    ADC #$01
++    JMP p_acx_joini
++.p_acx_pbigi                            ; Port: the rare tails need Y = A (the hot path keeps A alone)
++    TAY
++.p_acx_joini
++    CMP #$40                            ; fall through only if A is in &40..&7F
++    BCC p_acx_2ai
++    CMP #$80
++    BCS p_acx_2ai
++    LDY this_object_vel_x+0
++    TYA
++    JSR make_positive
++    CMP #$40
++    BCS p_acx_2ai
++    LDA #$40
++    CPY #$00
++    JSR make_positive
++    TAY
++.p_acx_2ai
++    BIT loop_counter_every_10
++    BPL p_acx_36i
++    TYA
++    BEQ p_acx_36i
++    BPL p_acx_34i+1
++    INY
++.p_acx_34i
++    CMP #$88
++.p_acx_36i
++    STY this_object_vel_x+0
++    JMP p_acx_endi
++.p_inv_sec                      ; (is_player: invisible: C set; section 20)
++    SEC
++    BCS L1D61                   ; (always)
++.p_acx_ovfi                             ; Port: prevent_overflow moved off the hot path (CMP keeps V from the ADC below)
++    BVC p_acx_pbigi                     ; no overflow: A is &40..&FF, the rare tail as before
++    LDA #$7F                            ; positive overflow (carry out is 0): saturate; &7F >= &40 so the tail is taken as before
++    BNE p_acx_pbigi
++.p_acx_posi
++    ADC this_object_vel_x+0
++    CMP #$40
++    BCS p_acx_ovfi                   ; Port: hot path first: A < &40, no decay tick
++    BIT loop_counter_every_10
++    BMI p_acx_pbigi
++    STA this_object_vel_x+0
++    TAY                                 ; (Y = the new velocity at exit, as before)
++.p_acx_endi
+ .L1D2E
+     LDX current_object
+     CLC
+@@ -4844,39 +4966,113 @@
+     ADC this_object_vel_x,X ; X = 2, &45 = this_object_vel_y ; X = 0, &43 = this_object_vel_x
+     JSR prevent_overflow
+     TAY
+-    PLP
+-    JSR make_positive
+-    SBC #$3F
+-    CMP #$40
+-    BCS L1F2A
+-    LDY this_object_vel_x,X ; X = 2, &45 = this_object_vel_y ; X = 0, &43 = this_object_vel_x
++    CLC                                 ; inline make_positive, negating
++    EOR #$FF
++    ADC #$01
++    JMP p_acy_join
++.p_acy_pbig                            ; Port: the rare tails need Y = A (the hot path keeps A alone)
++    TAY
++.p_acy_join
++    CMP #$40                            ; fall through only if A is in &40..&7F
++    BCC p_acy_2a
++    CMP #$80
++    BCS p_acy_2a
++    LDY this_object_vel_x+2
+     TYA
+     JSR make_positive
+     CMP #$40
+-    BCS L1F2A
++    BCS p_acy_2a
+     LDA #$40
+     CPY #$00
+     JSR make_positive
+     TAY
+-.L1F2A
++.p_acy_2a
+     BIT loop_counter_every_10
+-    BPL L1F36
++    BPL p_acy_36
+     TYA
+-    BEQ L1F36
+-    BPL L1F34+1
++    BEQ p_acy_36
++    BPL p_acy_34+1
+     INY
+-.L1F34
++.p_acy_34
+     CMP #$88
+-.L1F36
+-    STY this_object_vel_x,X ; X = 2, &45 = this_object_vel_y ; X = 0, &43 = this_object_vel_x
+-    DEX
+-    DEX
+-    BPL L1F03
++.p_acy_36
++    STY this_object_vel_x+2
++    JMP p_acy_x
++.p_acy_pos
++    ADC this_object_vel_x+2
++    BVC p_acy_p1                      ; inline prevent_overflow
++    LDA #$7F
++    ADC #$00
++.p_acy_p1
++    CMP #$40
++    BCS p_acy_pbig                  ; Port: hot path first: A < &40, no decay tick
++    BIT loop_counter_every_10
++    BMI p_acy_pbig
++    STA this_object_vel_x+2
++.p_acy_x
++    CLC                                 ; C = (X == 2): the Y axis gets +1 from the carry-in below
++    LDA acceleration_x+0
++    BPL p_acx_pos                     ; acceleration >= 0: the hot path
++    ADC this_object_vel_x+0
++    BVC p_acx_n1                      ; inline prevent_overflow
++    LDA #$7F
++    ADC #$00
++.p_acx_n1
++    TAY
++    CLC                                 ; inline make_positive, negating
++    EOR #$FF
++    ADC #$01
++    EQUB &24 ; BIT zp: skips the TAY below (operand byte), falls into p_acx_join
++.p_acx_pbig                            ; Port: the rare tails need Y = A (the hot path keeps A alone)
++    TAY
++.p_acx_join
++    CMP #$40                            ; fall through only if A is in &40..&7F
++    BCC p_acx_2a
++    CMP #$80
++    BCS p_acx_2a
++    LDY this_object_vel_x+0
++    TYA
++    JSR make_positive
++    CMP #$40
++    BCS p_acx_2a
++    LDA #$40
++    CPY #$00
++    JSR make_positive
++    TAY
++.p_acx_2a
++    BIT loop_counter_every_10
++    BPL p_acx_36
++    TYA
++    BEQ p_acx_36
++    BPL p_acx_34+1
++    INY
++.p_acx_34
++    CMP #$88
++.p_acx_36
++    STY this_object_vel_x+0
++    JMP p_acx_end
++.p_acx_pos
++    ADC this_object_vel_x+0
++    BVC p_acx_p1                      ; inline prevent_overflow
++    LDA #$7F
++    ADC #$00
++.p_acx_p1
++    CMP #$40
++    BCS p_acx_pbig                  ; Port: hot path first: A < &40, no decay tick
++    BIT loop_counter_every_10
++    BMI p_acx_pbig
++    STA this_object_vel_x+0
++    TAY                                 ; (Y = the new velocity at exit, as before)
++.p_acx_end
++                                        ; (X, N and Z: dead at exit, no LDX #$FE needed)
++.p_rts_1f                       ; (Port: for the branches that borrowed L1F91's RTS, now in the other bank)
+     RTS
+ .create_jetpack_thrust
+     LDA acceleration_x
+     ORA acceleration_y
+-    BEQ L1F91     ; leave if we're not accelerating (??why not the RTS
++    BNE p_cjt_go  ; leave if we're not accelerating (??why not the RTS   (Port: p_rts_1f is out of reach now)
++    RTS
++.p_cjt_go
+                   ; immediately below??)
+     LDA #$ED
+     LDY this_object_sprite

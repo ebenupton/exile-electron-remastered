@@ -1,0 +1,24 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4898,11 +4898,17 @@
+     STA water_level_low_by_x_range,X
+     BCC L2653
+     INC water_level_by_x_range,X
+-.L2653
+-    PLP
+-    BPL L2659
+-    DEC water_level_by_x_range,X
++.wl_pubh                                          ; (wa) the high byte: main memory's copy (pf/ipc.6502 WL_H)
++    INC WL_SEQ                                    ; odd while the pair is written (an interrupt between the stores: the reader keeps its last)
++    PHA
++    LDA water_level_by_x_range,X
++    STA WL_H,X
++    PLA
++    STA WL_L,X
++    INC WL_SEQ
+ .L2659
++    STA WL_L,X                                    ; (wa) the low byte, every loop: main memory's copy (WL_L), for the playfield's water split
++.wl_pubx
+     DEX
+     BPL water_level_loop
+     LDA #$10

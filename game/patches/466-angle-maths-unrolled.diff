@@ -1,0 +1,169 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -5299,7 +5299,21 @@
+ ;;  takes &b4 velocity_x, &b6 velocity_y
+ ;;  returns &b5 angle
+ .calculate_angle_from_velocities
+-    JSR get_opposite_velocities     ; a = x_vel &b7 = y_vel
++    SEC ; is the velocity negative?  (y direction first); C = 1 = positive, kept; negating leaves C = 0
++    LDA velocity_x+2 ; &b6 velocity_y
++    BPL gov_y
++    EOR #$FF ; C = 1 here, so ADC #$00 adds the +1 of the negation (same result and carry as CLC, ADC #$01)
++    ADC #$00
++.gov_y
++    ROL velocity_signs_OR_pixel_colour
++    STA some_kind_of_velocity
++    SEC ; is the velocity negative?  (x direction)
++    LDA velocity_x ; &b4 velocity_x
++    BPL gov_x
++    EOR #$FF ; if not, make it negative
++    ADC #$00
++.gov_x
++    ROL velocity_signs_OR_pixel_colour ; velocity_signs                                ; note this in velocity_signs
+ ;;  takes A = velocity_x, &b7 = velocity_y
+ ;;  returns &b5 angle
+ .calculate_angle
+@@ -5310,23 +5324,41 @@
+     STY some_kind_of_velocity ; oppositite_velocity_y # ie, force A < &b7
+ .no_xy_swap
+     ROL velocity_signs_OR_pixel_colour ; velocity_signs                        ; note the swap in &99 velocity_signs
+-    LDY #$08
+-    STY angle
+-.calc_angle_loop
++; unrolled: angle's sentinel bit makes the quotient five bits.  Step 1 builds its value in Y (no ROL of memory), step 5 never stores:
+     ASL A
+-    CMP some_kind_of_velocity ; oppositite_velocity_y
+-    BCC L22ED
+-    SBC some_kind_of_velocity ; oppositite_velocity_y
+-.L22ED
+-    ROL angle
+-    BCC calc_angle_loop
+-    LDA velocity_signs_OR_pixel_colour ; velocity_signs
++    CMP some_kind_of_velocity
++    LDY #$10                ; LDY leaves C alone
++    BCC *+5
++    SBC some_kind_of_velocity
++    INY                     ; angle = &10 + carry
++    STY ca_tmp                  ; the quotient accumulates in a bank-local byte: sideways RAM, not main-RAM zero page
++    ASL A
++    CMP some_kind_of_velocity
++    BCC *+4
++    SBC some_kind_of_velocity
++    ROL ca_tmp
++    ASL A
++    CMP some_kind_of_velocity
++    BCC *+4
++    SBC some_kind_of_velocity
++    ROL ca_tmp
++    ASL A
++    CMP some_kind_of_velocity
++    BCC *+4
++    SBC some_kind_of_velocity
++    ROL ca_tmp
++    ASL A
++    CMP some_kind_of_velocity ; step 5: only the carry matters, the remainder in A is dead
++    LDA velocity_signs_OR_pixel_colour ; velocity_signs (LDA/AND/TAY/LDA leave C alone)
+     AND #$07
+     TAY
+-    LDA angle
++    LDA ca_tmp
++    ROL A                   ; the fifth quotient bit; the sentinel (bit 7 of the quotient) goes out to C, so C=1 as before
+     EOR angle_modification_table,Y
+     STA angle
+     RTS
++.ca_tmp
++    equb 0                  ; calculate_angle's quotient accumulator (hot-bank local; angle gets only the final value)
+ ;;  leaves with A = support_delta_x_low, &b7 = support_delta_y_low, &b8 = delta_magnitude
+ .calculate_object_centre_deltas
+     LDY #$04 ; first y direction (Y = 4), then x direction (Y = 2)
+@@ -5370,38 +5402,39 @@
+     JMP make_positive
+ ;;  returns &b7 as y_vel, A as x_vel
+ .get_opposite_velocities
+-    LDY #$02 ; first Y = 2, y direction, then Y = 0, x direction
+-    JSR L2346
+-    STA some_kind_of_velocity
+-    DEY
+-    DEY
+-.L2346
+-    LDA #$7F ; is the velocity negative?
+-    CMP velocity_x,Y ; Y = 2, &b6 velocity_y ; Y = 0, &b4 velocity_y
+-    LDA velocity_x,Y ; Y = 2, &b6 velocity_y ; Y = 0, &b4 velocity_y
+-    BCS L2354
+-    EOR #$FF ; if not, make it negative
+-    ADC #$01
+-.L2354
+-    ROL velocity_signs_OR_pixel_colour ; velocity_signs                                ; note this in velocity_signs
+-    RTS
+ ;;  A = magnitude, &b5 = angle
+ .determine_velocities_from_angle
+     STA velocity_x
+     LDA angle
+-    STA zp_various_9d ; temp
+-    LDY #$05
++    LSR A                       ; (the first bit is shifted out in A: C survives the STA and the LDA #0)
++    STA dva_tmp ; temp (Port: a byte in this bank; angle >> 1, the other seven LSRs leave it 0; zero page &9D = 0 is stored below)
+     LDA #$00
+-.L2361
+-    LSR zp_various_9d ; temp
+-    BCC L2368
++    BCC *+5                     ; unrolled x5: the DEY/BNE counter is gone (Y is only needed as 0 below)
++    LDA velocity_x              ; first step: 0 + velocity_x, rotated right, is just velocity_x >> 1
++    LSR A
++    LSR dva_tmp
++    BCC *+5
+     CLC
+     ADC velocity_x
+-.L2368
+     ROR A
+-    DEY
+-    BNE L2361
+-    LSR zp_various_9d ; temp
++    LSR dva_tmp
++    BCC *+5
++    CLC
++    ADC velocity_x
++    ROR A
++    LSR dva_tmp
++    BCC *+5
++    CLC
++    ADC velocity_x
++    ROR A
++    LSR dva_tmp
++    BCC *+5
++    CLC
++    ADC velocity_x
++    ROR A
++    LDY #$00
++    STY zp_various_9d ; Y = 0: what eight LSRs leave in &9D (zero page &9D is gated state)
++    LSR dva_tmp
+     BCC L237A
+     LDY velocity_x
+     STA velocity_x
+@@ -5410,7 +5443,7 @@
+     STA velocity_x
+     TYA
+ .L237A
+-    LSR zp_various_9d ; temp
++    LSR dva_tmp
+     BCC L2386
+     EOR #$FF
+     TAY
+@@ -5418,7 +5451,7 @@
+     LDA velocity_x
+     STY velocity_x
+ .L2386
+-    LSR zp_various_9d ; temp
++    LSR dva_tmp
+     BCC L2395
+     EOR #$FF
+     TAY
+@@ -5430,6 +5463,8 @@
+ .L2395
+     STA velocity_y
+     RTS
++.dva_tmp
++    EQUB 0 ; SMC: scratch byte (the angle being shifted out)
+ 
+ 
+ .setup_background_sprite_values

@@ -1,5 +1,5 @@
 // PROBE (session 10), commits nothing: from loop 10,166 of the uncommitted s28 line (run s28 to the shaft foot first, or adapt): pan timing x approach speed, with the true test (fire object gone).
-import { loadTo, show, opx, pool } from "/Users/ebenupton/exile/port/min/stim/seg/lib.mjs";
+import { loadTo, show, opx, pool } from "/Users/ebenupton/exile/port4/min/stim/seg/lib.mjs";
 const g = await loadTo(10166);
 const fireo = (s) => s.slots.find((o) => o.type === 0x37 && Math.abs(opx(o)[0] - 2098) < 20 && Math.abs(opx(o)[1] - 3853) < 30);
 const flask = (s) => s.slots.find((o) => o.type === 0x4d || o.type === 0x4c);

@@ -10,7 +10,7 @@
 cd "$(dirname "$0")/../.." || exit 1; P=$PWD; B=$(cd "${1:-build/min/e}" && pwd); M=${2:-rt}
 W=$(mktemp -d "${TMPDIR:-/tmp}/eqstick.XXXXXX"); trap "[ -n \"$EQKEEP\" ] && echo kept $W || rm -rf $W" EXIT
 python3 min/h/eqstick/mkpos.py $B min/h/eqstick/97528.pos $W/img > /dev/null || { echo "EQSTICK FAIL: mkpos"; exit 1; }
-if [ "$M" = tn ]; then X=${TNELKX:-/Users/ebenupton/exile/port/build/min/stage/s43/tn/elkx}; TNV="1 30"; else X=${RTELKX:-/Users/ebenupton/exile/port/build/min/elkx}; TNV=""; fi
+if [ "$M" = tn ]; then X=${TNELKX:-/Users/ebenupton/exile/port4/build/min/stage/s43/tn/elkx}; TNV="1 30"; else X=${RTELKX:-/Users/ebenupton/exile/port4/build/min/elkx}; TNV=""; fi
 PFS=${PFSYM:-$B/../../pf/symbols.txt}; SPS=${SPSYM:-$B/../../sp/symbols.txt}
 env KEYS=$P/min/h/eqstick/keys.bin KEYOFF=1 BUILD=$W/img SPSYM=$SPS PFSYM=$PFS ELKX=$X ${TNV:+TN="$TNV"} PIC=5 MAXBAD=0 PICTMP=$W \
   node min/h/elkrun.mjs 608 > $W/log 2>&1

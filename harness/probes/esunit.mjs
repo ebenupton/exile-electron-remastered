@@ -1,5 +1,5 @@
-import { ELK } from "/Users/ebenupton/exile/port/harness/elk.mjs"; import { esvars } from "./esvars.mjs";
-const ROOT = "/Users/ebenupton/exile/port", ST = `${ROOT}/build/oracle-state.bin`;
+import { ELK } from "/Users/ebenupton/exile/port4/harness/elk.mjs"; import { esvars } from "./esvars.mjs";
+const ROOT = "/Users/ebenupton/exile/port4", ST = `${ROOT}/build/oracle-state.bin`;
 const C = await ELK.create({ state: ST, decrypted: ST + ".dec" }); const P = { ...C.P, ...esvars() }; const h = (n) => n.toString(16);
 const inv = Object.fromEntries(Object.entries(P).map(([k, v]) => [v, k]));
 // unit bodies: es_jsr -> es_ret; tag: the unit (es_jsr + 1), d: es_n (rows) and the next byte

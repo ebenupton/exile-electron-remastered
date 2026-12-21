@@ -1,7 +1,7 @@
 // rebased.mjs NAME TH: record a rebased (not polished) segment in polished/segments.json from its result.json and thrust TH
 import fs from "fs";
 const P = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
-const ORIG = "/Users/ebenupton/exile/port/min/stim"; const name = process.argv[2], th = +process.argv[3];
+const ORIG = "/Users/ebenupton/exile/port4/min/stim"; const name = process.argv[2], th = +process.argv[3];
 const s = JSON.parse(fs.readFileSync(`${ORIG}/segments.json`, "utf8")).segments.find((x) => x.name === name);
 const res = JSON.parse(fs.readFileSync(`${P}/seg/${name}.result.json`, "utf8"));
 const origEnd = JSON.parse(fs.readFileSync(`${ORIG}/seg/${name}.end.json`, "utf8"));

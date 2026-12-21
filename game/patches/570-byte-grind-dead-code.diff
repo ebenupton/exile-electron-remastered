@@ -1,0 +1,179 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -6134,7 +6134,7 @@
+     BNE no_triax2                                   ; random probability for triax to appear
+     JMP o_b13                   ; (g84: outlined, rare: o_b13)
+ .no_triax
+-    JSR null_function                           ; odd null function call?
++
+ .no_triax2
+     BIT loop_counter_every_08                         ; every 8 cycles,
+     BPL no_clawed_robots
+@@ -7171,7 +7171,6 @@
+     LDA #$01
+     STA bells_to_sound
+ .L2D25
+-    RTS
+ .L2D26
+     RTS
+ .reduce_weapon_energy_high
+@@ -7931,11 +7930,7 @@
+     equb $00; (unused)
+ 
+ ;;  unused code
+-    LDA switch_effects_table,Y
+-    JSR shift_right_two_while_keeping_sign
+-    AND #$15
+-    ADC switch_effects_table,Y
+-    RTS
++
+     
+ ;;        0  1  2  3  4  5  6  7  8  9  a  b  c  d  e  f
+ .teleport_destinations_x
+@@ -9110,7 +9105,7 @@
+     BCS L37A4 ; avoiding overflow
+     STA this_object_energy
+ .L37A4
+-    LDX #$00 ; 0 = jetpack
++    ; X = 0 = jetpack (already $00 here)
+     JSR make_firing_erratic_at_low_energy
+     ROR player_can_move                             ; make the jetpack erratic when energy low
+ .L37AC
+@@ -10160,8 +10155,7 @@
+     BIT current_object_rotator
+ .L3DA4
+     RTS
+-.choose_route_to_target
+-    LDA #$FF
++
+ .choose_route_to_target_a
+     STA angle_randomness                            ; angle_randomness = A
+     LSR A
+@@ -10211,7 +10205,6 @@
+     STA this_object_ty
+ .L3E0D
+     RTS
+-    RTS
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+@@ -10549,7 +10542,7 @@
+ ;;  Y = &bd new_object_data_pointer; CPY #&00
+ .handle_background_switch
+     LDA #$42 ; &42 = switch
+-    JMP pull_objects_in_from_tertiary_stack
++    BNE pull_objects_in_from_tertiary_stack
+ ;;  called with:
+ ;;  A, X = &bc this_object_data
+ ;;  Y = &bd new_object_data_pointer; CPY #&00
+@@ -10589,7 +10582,7 @@
+ ;;  Y = this_object_supporting ; CPY #&00
+ .handle_lightning
+     LDY #$4D
+-    JMP add_wind_like_particles
++    BNE add_wind_like_particles
+ ;;  X = mushroom flavour - 0 = red, 1 = blue
+ .add_to_mushroom_daze
+     LDA #$3F
+@@ -10662,7 +10655,7 @@
+     LDA background_objects_data,X                    ; mark the object as being onscreen
+     AND #$7F
+     STA background_objects_data,X
+-    CLC
++
+     RTS
+ ;; Port: restore_stack_pointer is in main RAM and pages the hot bank back in.  The
+ ;; stack pointer it restores was saved by hot code (determine_background,
+@@ -10728,8 +10721,7 @@
+     LSR A
+     LSR A
+     ADC #$03
+-    BPL explode_object
+-    LDA this_object_energy
++
+ ;;  A = damage
+ .explode_object
+     JSR play_sound2
+@@ -11738,7 +11730,7 @@
+     JSR target_processing
+     LDY #$08 ; maximum speed = &08
+     LDA #$40 ; velocity magnitude = &40
+-    LDX #$40 ; probability = &40
++    TAX ; probability = &40
+     JSR move_towards_target_with_probability_x
+     DEC acceleration_y
+ .L4688
+@@ -11903,9 +11895,8 @@
+ .L4726
+     LDA timer_3
+     CMP #$08
+-    LDA #$13
+-    BCS L4730
+     LDA #$12
++    ADC #$00
+ .L4730
+     JSR gain_energy_fire_and_thrust_towards_player  ; like a clawed robot
+     LDA this_object_energy
+@@ -12048,7 +12039,7 @@
+     ADC #$1C
+     TAY
+     STA this_object_sprite
+-    LDX #$00 ; X = 0, x direction
++    ; (X = 0 not needed: dead)
+     JMP change_object_width
+     
+ ;;  called with:
+@@ -12084,8 +12075,7 @@
+     AND #$F8
+     LSR A
+     STA clawed_robot_energy_when_last_used-first_clawed_robot_type,X
+-    ASL A
+-    CMP #$8C
++    CMP #$46
+     BCC L4843
+     LDA this_object_target
+     AND #$C0
+@@ -12095,7 +12085,7 @@
+     LDA this_object_extra
+     BNE L484D
+     STA clawed_robot_availability-first_clawed_robot_type,X ; actually clawed_robot_availability
+-    JMP teleport_away
++    BEQ teleport_away
+ .L484D
+     LDY #$46
+     JSR teleport_object_near_player
+@@ -12215,7 +12205,7 @@
+     STA this_object_target
+ .L4954
+     JMP thrust_towards_player
+-    RTS
++    ; (unreachable RTS after JMP removed)
+ .switch_effects_table
+     equb $00,$B0,$BB,$84,$00,$0F,$29,$00,$C5,$00,$E7,$8F,$00,$8A,$00,$13
+     equb $00,$8E,$32,$00,$C2,$00,$11,$AA,$BD,$00,$58,$CC,$55,$BC,$00,$55
+@@ -12638,7 +12628,6 @@
+     LSR A
+     STA this_object_extra                             ; this_object_extra = child type
+     JSR absorb_object                               ; absorb children if they're near
+-    LDA #$46
+     JSR give_minimum_energy                         ; nest minimum energy = &46
+     BIT loop_counter_every_04
+     BPL L4C14 ; every 4 cycles
+@@ -13181,7 +13170,7 @@
+     BMI L4F31
+     LDA #$04
+     STA acceleration_y                                ; acceleration for pirahna
+-    LDA #$04
++
+ .L4F31
+     DEC acceleration_y                                ; wasp float somewhat
+     BIT timer_3                                       ; sometimes find targets, sometimes not
+@@ -13286,8 +13275,6 @@
+     JMP suck_or_blow_all_objects
+ .explosion_remove_object
+     JMP mark_this_object_for_removal
+-
+-    equb $F3,$97,$52,$4A; (unused?)
+     
+ .map_data
+     equb $95,$B6,$19,$EF,$6F,$6E,$70,$5E,$D4,$A9,$A9,$57,$6D,$06,$6E,$ED

@@ -1,0 +1,236 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -7284,67 +7284,7 @@
+ .can_we_scroll_screen
+     equb $FF
+ ;;  &2e88 = chatter_pitch
+-.consider_side_collisions
+-    LDA #$00
+-    STA zp_various_a2
+-    STA zp_various_a3
+-    LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y ; wall_y_start_lookup_pointer               ; Y = x_low / 32
+-    CLC
+-    ADC support_delta_y_OR_wall_y_start_base
+-    BCC L2E99
+-    LDA #$FF
+-.L2E99
+-    SEC
+-    SBC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; this_object_y_low_bumped                      ; start of wall - y_low
+-    BCC L2EA6 ; b if object start inside wall
+-    CMP this_object_height
+-    BCC L2EA4 ; b if object end inside wall
+-    LDA this_object_height
+-.L2EA4
+-    STA zp_various_a2 ; &a2 = height untouched by wall
+-.L2EA6
+-    LDA this_object_height
+-    BIT object_spans_two_squares_y                  ; does the object cross a y square boundary?
+-    BPL no_second_square                            ; if so, consider the second square
+-    LDA (support_overlap_x_OR_wall_y_start_lookup_pointer_4),Y ; wall_y_start_lookup_pointer_4
+-    CLC
+-    ADC support_overlap_y_OR_wall_y_start_base_4
+-    BCC L2EB6
+-    LDA #$FF
+-.L2EB6
+-    CMP this_object_y_max_low_bumped
+-    BCC L2EBC
+-    LDA this_object_y_max_low_bumped
+-.L2EBC
+-    STA zp_various_a3
+-    BIT distance_OR_wall_sprite_4
+-    BMI L2EC9
+-    LDA this_object_y_max_low_bumped
+-    SEC
+-    SBC zp_various_a3
+-    STA zp_various_a3
+-.L2EC9
+-    LDA #$00
+-    SEC
+-    SBC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; this_object_y_low_bumped
+-.no_second_square
+-    BIT support_overlap_x_low_OR_wall_sprite
+-    BMI L2ED7
+-    SEC
+-    SBC zp_various_a2
+-    STA zp_various_a2 ; invert things if needed
+-.L2ED7
+-    LDA zp_various_a2
+-    CLC
+-    ADC zp_various_a3 ; add results for both squares
+-    ADC #$06
+-    ROR A
+-    LSR A ; div 4, rounding up
+-    AND #$FE
+-    EOR #$FF ; invert sign
+-    CLC
+-    ADC #$01
+-    RTS
++; consider_side_collisions: inlined at its only caller (the right-hand call, csr_* in do_wall_collisions)
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+@@ -7511,7 +7451,74 @@
+     LSR A
+     LSR A
+     TAY
+-    JSR consider_side_collisions                    ; get result for left hand side
++    LDA #$00                                        ; (inline copy of consider_side_collisions for the left-hand call)
++    STA zp_various_a2
++    STA zp_various_a3
++    LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y
++    CLC
++    ADC support_delta_y_OR_wall_y_start_base
++    BCS p_csl1_ff               ; (section 20, branch sense: the saturation out of line)
++.csl1_99
++    SEC
++    SBC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
++    BCC csl1_a6
++    CMP this_object_height
++    BCC csl1_a4
++    LDA this_object_height
++    STA zp_various_a2
++    BIT object_spans_two_squares_y                  ; A = this_object_height already: skip the reload
++    BPL csl1_nosecond
++    BCS csl1_sec2
++.p_csl1_ff
++    LDA #$FF
++    BCS csl1_99                 ; (always: C = 1)
++.csl1_a4
++    STA zp_various_a2
++.csl1_a6
++    LDA this_object_height
++    BIT object_spans_two_squares_y
++    BPL csl1_nosecond
++.csl1_sec2
++    LDA (support_overlap_x_OR_wall_y_start_lookup_pointer_4),Y
++    CLC
++    ADC support_overlap_y_OR_wall_y_start_base_4
++    BCC csl1_b6
++    LDA #$FF
++.csl1_b6
++    CMP this_object_y_max_low_bumped
++    BCC csl1_bc
++    LDA this_object_y_max_low_bumped
++.csl1_bc
++    STA zp_various_a3
++    BIT distance_OR_wall_sprite_4
++    BMI csl1_c9
++    LDA this_object_y_max_low_bumped
++    SEC
++    SBC zp_various_a3
++    STA zp_various_a3
++.csl1_c9
++    LDA #$00
++    SEC
++    SBC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
++.csl1_nosecond
++    BIT support_overlap_x_low_OR_wall_sprite
++    BPL csl1_nd7                ; (the subtract path falls into csl1_dc: it is the more frequent, 3.42 against 2.54 a loop)
++    LDA zp_various_a2
++    JMP csl1_dc
++.csl1_nd7
++    SEC
++    SBC zp_various_a2
++    STA zp_various_a2
++.csl1_dc
++    CLC
++    ADC zp_various_a3
++    ADC #$06
++    ROR A
++    AND #$FC
++    LSR A
++    EOR #$FF
++    ADC #$01
++.csl1_done                                          ; get result for left hand side (A), Y preserved, as the JSR version left them
+     STA wall_collision_count_left
+     LDA #$00
+     STA wall_collision_count_top
+@@ -7598,7 +7605,87 @@
+     ORA wall_collision_count_top
+     CMP #$01
+     ROR wall_collision_top_or_bottom
+-    JSR consider_side_collisions                    ; get result for right hand side
++    LDA #$00                                        ; (inline copy of consider_side_collisions for the right-hand call)
++    STA zp_various_a2
++    STA zp_various_a3
++    LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y
++    CLC
++    ADC support_delta_y_OR_wall_y_start_base
++    BCS p_csr_ff                ; (section 20, branch sense: the saturation out of line)
++.csr_99
++    SEC
++    SBC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
++    BCC csr_a6
++    CMP this_object_height
++    BCC csr_a4
++    LDA this_object_height
++.csr_a4
++    STA zp_various_a2
++.csr_a6
++    LDA this_object_height
++    BIT object_spans_two_squares_y
++    BPL csr_nosecond
++    LDA (support_overlap_x_OR_wall_y_start_lookup_pointer_4),Y
++    CLC
++    ADC support_overlap_y_OR_wall_y_start_base_4
++    BCC csr_b6
++    LDA #$FF
++.csr_b6
++    CMP this_object_y_max_low_bumped
++    BCC csr_bc
++    LDA this_object_y_max_low_bumped
++.csr_bc
++    STA zp_various_a3
++    BIT distance_OR_wall_sprite_4
++    BMI csr_c9
++    LDA this_object_y_max_low_bumped
++    SEC
++    SBC zp_various_a3
++    STA zp_various_a3
++.csr_c9
++    LDA #$00
++    SEC
++    SBC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
++.csr_nosecond
++    BIT support_overlap_x_low_OR_wall_sprite
++    BMI csr_d7
++    SEC
++    SBC zp_various_a2
++    STA zp_various_a2
++    CLC                                 ; (copy of csr_dc..csr_done and the tail, so this path needs no JMP)
++    ADC zp_various_a3
++    ADC #$06
++    ROR A
++    AND #$FC
++    LSR A
++    EOR #$FF
++    ADC #$01
++    STA wall_collision_count_right
++    SEC
++    SBC wall_collision_count_left
++    STA velocity_y
++    ORA velocity_x
++    BNE csr_dwj
++    LDA wall_collision_count_left
++    ORA wall_collision_count_top
++    BNE csr_fdw
++    JMP dws_ret                 ; (item 33: determine_what_supporting's one caller's return)
++.csr_fdw
++    BNE from_do_wall_collision
++.csr_dwj
++    BNE do_wall_collision
++.csr_d7
++    LDA zp_various_a2
++.csr_dc
++    CLC
++    ADC zp_various_a3
++    ADC #$06
++    ROR A
++    AND #$FC
++    LSR A
++    EOR #$FF
++    ADC #$01
++.csr_done                                           ; get result for right hand side (A), Y preserved, as the JSR version left them
+     STA wall_collision_count_right
+     SEC
+     SBC wall_collision_count_left

@@ -18,6 +18,6 @@ for (let i = 0; i < N; i++) {
   onTot += n; reTot += r; if (i % 64 === 0) perLoop.push([n, r]);
   if ((i + 1) % 2000 === 0) { const id = await g.b.save(); await g.b.load(id); g.b.free(id); await g.sync(); if ((i + 1) % 20000 === 0) console.error(i + 1, ((Date.now() - t0) / 1000).toFixed(0) + " s"); }
 }
-fs.writeFileSync("/Users/ebenupton/exile/port/build/sprite-hot.json", JSON.stringify({ loops, onTot, reTot, combos: [...on].map(([k, v]) => [...k.split(",").map(Number), v, redraw.get(k) || 0, [...types.get(k.split(",").slice(0, 2).join(","))]]), perLoop }));
+fs.writeFileSync("/Users/ebenupton/exile/port4/build/sprite-hot.json", JSON.stringify({ loops, onTot, reTot, combos: [...on].map(([k, v]) => [...k.split(",").map(Number), v, redraw.get(k) || 0, [...types.get(k.split(",").slice(0, 2).join(","))]]), perLoop }));
 console.log(`${loops} loops; objects on screen ${(onTot / loops).toFixed(2)} a loop, redrawn ${(reTot / loops).toFixed(2)} a loop; ${on.size} (sprite, palette, mirrors); pos ${g.pos()} energy ${g.energy()}; ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 g.close(); process.exit(0);

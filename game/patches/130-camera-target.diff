@@ -1,0 +1,149 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -230,10 +230,10 @@
+ loop_counter_every_08=&C4
+ loop_counter_every_04=&C5
+ loop_counter_every_02=&C6
+-screen_start_square_x_low=&C7
+-screen_start_square_x=&C8
+-screen_start_square_y_low=&C9
+-screen_start_square_y=&CA
++target_square_x_low=&C7         ; (cam, plan section 76: the camera's TARGET, the original's screen_start_square_*: in the
++target_square_x=&C8             ; Electron build only the scroll maths, gfx_sync and vw_make read it; everything that read the view reads
++target_square_y_low=&C9         ; the screen, VW_XL .. VW_Y: min/gfx.6502)
++target_square_y=&CA
+ scroll_square_x_velocity_low=&CB
+ scroll_square_x_velocity_high=&CC
+ scroll_square_y_velocity_low=&CD
+@@ -2653,12 +2653,12 @@
+     BCC L1558
+     BEQ L154E
+     LDY #$04
+-    LDA screen_start_square_x_low
++    LDA target_square_x_low
+     AND #$7F
+     BEQ L1557
+ .L154E
+     LDY #$02
+-    LDA screen_start_square_x_low
++    LDA target_square_x_low
+     AND #$20
+     BEQ L1557
+     DEY
+@@ -2680,7 +2680,7 @@
+     TYA
+     BCC L1582
+     LDA #$01
+-    BIT screen_start_square_y_low
++    BIT target_square_y_low
+     BVS L157D
+     LDA #$02
+ .L157D
+@@ -2776,7 +2776,22 @@
+ .L161C
+     BRK
+     BRK
+-    BRK
++    BRK                         ; port: ok (data: nothing falls through)
++.elk_ssk_blk                    ; (a label, so that the tag starts a block)
++.elk_ring_hot                   ; (a label, so that the IF below is the hot copy's)
++.elk_cold_start                 ; (a label, so that the IF below is the cold copy's)
++.elk_xscroll                    ; Port (ELK, scrolling through elkgame): the view has gone across by scroll_width / 8
++.elk_clear_column               ; scrolling across: the leaving column, scroll_width bytes, down the
++.narrow_hot_start               ; (a label, so that the IF below is the hot copy's)
++.narrow_clear_screen            ; Port (NARROW): the whole screen to zero
++    JSR p_es_forget             ; every slot's last plot: section 20)
++    LDA #&80                    ; (win: a view re-centred: the visibility view is the game's until the window is within its margin)
++    STA VW_F
++    TAX
++    LDA #0
++    STA screen_address
++    STX screen_address+1
++    RTS
+ .refocus_on_player
+     LDY #$00
+     LDX #$02 ; first X = 2, y direction, then X = 0, x direction
+@@ -2812,38 +2827,23 @@
+     ADC screen_start_square_x_low,X
+     STA screen_start_square_x_low,X                   ; and new screen start square positions
+     TYA
+-    STA scroll_square_x_velocity_high,X
+-    ADC screen_start_square_x,X
+-    STA screen_start_square_x,X
+-    DEX
+-    DEX
+-    BPL L1635 ; repeat for the x direction
+-    LDA screen_start_square_x_low
+-    STA screen_start_square_x_low_copy
+-    STA screen_offset
+-    LDA screen_start_square_y
+-    LSR A
+-    STA zp_various_9b
+-    LDA screen_start_square_y_low
+-    ROR A
+-    LSR zp_various_9b
+-    ROR A
+-    LSR zp_various_9b
+-    ROR A
+-    ADC screen_start_square_x
+-    STA zp_various_9c
+-    LDA zp_various_9b
+-    ADC #$00
+-    LDY #$08
+-.L1676
+-    ASL zp_various_9c
+-    ROL A
+-    BCS L167F
+-    CMP #$80
+-    BCC L1681
+-.L167F
+-    SBC #$80
+-.L1681
++    STA scroll_square_x_velocity_high
++    ADC target_square_x
++    STA target_square_x
++.elk_soff_done
++    JSR vw_make                 ; (cam, plan section 76: the game has no view: the screen's two views, the visibility view VW_XL .. VW_Y
++                                ; and the spawning view screen_offset_*, from the window the playfield bank published and the target
++                                ; this refocus made (screen_start_square_*), their motion, E_GEN: min/gfx.6502)
++    LDA screen_offset_x         ; (water_level, water_level_low for the spawning view's column, as the original leaves them for its view)
++    JSR get_water_level_for_x
++    LDY #$01                    ; Y for redraw_screen, as the original's: 0 if the water is VH squares or more below the view's top
++    LDA water_level_low
++    SBC screen_offset_y_low
++    LDA water_level
++    SBC screen_offset_y
++    BCC p_rf_x
++    CMP #VH
++    BCC p_rf_x
+     DEY
+ .p_rf_x
+     RTS                         ; (the waterline's raster position, water_level_interrupt and water_level_on_screen, was the BBC's interrupt's: not worked out; no SEI)
+@@ -3902,7 +3902,7 @@
+     BNE L1DFA
+     JSR focus_on_player_maybe
+     JSR refocus_on_player
+-    JSR redraw_screen
++    JSR rd_b                    ; (cam: redraw_screen's: min/gfx.6502, min/redraw.6502)
+     LDX #$00
+     STX can_we_scroll_screen
+ .L1DFA
+@@ -7036,8 +7036,7 @@
+ .L375B
+     STA strip_axis              ; Port: (was STA L10EB+1: the strip plotter is in the other bank now)
+     STA L378A+1 ; self modifying code                   ; use square_[x|y] variable depending on direction
+-    PHA
+-    LDA screen_start_square_x_low,X ; X = 2, &c9 screen_start_square_y_low; X = 0, &c7 screen_start_square_x_low
++    LDA screen_offset_x_low,X   ; (cam: the spawning view's: X = 2 its y low, X = 0 its x low)
+     BEQ L3767
+     INY ; add one extra square to strip if needed
+ .L3767
+@@ -7047,7 +7046,7 @@
+     PHA
+     TXA
+     PHA
+-    LDA call_object_handlers_when_redrawing_screen  ; should we call background object handlers?
++    LDA rd_flag                 ; (cam: redraw_screen's: the strip entered the screen)
+     AND #$80
+     STA background_processing_flag                    ; note this in background_processing_flag
+     DEY                         ; Port: plotter_x = strip_length-1 from Y, not a main-RAM DEC (STY leaves N)

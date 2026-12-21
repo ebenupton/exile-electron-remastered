@@ -1,7 +1,7 @@
 """etlib.py -- the edge-thrash test's shared pieces: the emulator (private elkx-et), its set-up with the installed images
 and the driver, the FIELD record reader, the sprite images, the exact map cache.  See min/edgetest/README.md."""
 import json, os, random, struct, subprocess, threading, numpy as np
-ROOT = '/Users/ebenupton/exile/port'; E = os.environ.get('ET_E', f'{ROOT}/build/min/e'); O = f'{ROOT}/build/min/edgetest'
+ROOT = '/Users/ebenupton/exile/port4'; E = os.environ.get('ET_E', f'{ROOT}/build/min/e'); O = f'{ROOT}/build/min/edgetest'
 SY = json.load(open(os.environ.get('ET_SYMS', f'{O}/syms.json')))   # (ET_E, ET_SYMS: another build's images and its mkdrv.py syms.json, e.g. the build before a change)
 G, S, D, ZP = SY['G'], SY['S'], SY['D'], SY['ZP']
 PFB, SPB, GMB = 6, 5, 4

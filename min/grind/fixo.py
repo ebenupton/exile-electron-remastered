@@ -3,13 +3,13 @@
 OLD build's run (OLDPROF, a profile of OLD_E), instruction by instruction; the stub JMP and the trampolines/back JMPs those of the
 run's first / last instruction, with the time of a JMP (3 cycles a run at the bank's rate, 6 in main memory, x8 units)."""
 import sys, re, json, numpy as np
-sys.path.insert(0, '/Users/ebenupton/exile/port/min/grind'); from op6502 import T, LEN
+sys.path.insert(0, '/Users/ebenupton/exile/port4/min/grind'); from op6502 import T, LEN
 OE, NE, SPEC, OP, RP, OUT = sys.argv[1:7]
 def syms(E): return {m.group(1): int(m.group(2)) for m in re.finditer(r"'(\w+)':(\d+)L?", open(E + '/symbols.txt').read())}
 ns = syms(NE)
 rom = open(NE + '/GAME.rom', 'rb').read(); low = open(NE + '/LOW.bin', 'rb').read(); lb = ns['low_start']
 nb = lambda a: rom[a - 0x8000] if a >= 0x8000 else low[a - lb]
-ins = [r for r in json.load(open('/Users/ebenupton/exile/port/build/min/grind/bytes3/an/insns.json'))['insns'] if r['file'] == 'min/exile.6502']
+ins = [r for r in json.load(open('/Users/ebenupton/exile/port4/build/min/grind/bytes3/an/insns.json'))['insns'] if r['file'] == 'min/exile.6502']
 byline = {r['line']: r for r in ins}
 O = np.fromfile(OP, dtype=np.uint64).reshape(16, 65536, 2); P = np.fromfile(RP, dtype=np.uint64).reshape(16, 65536, 2).copy()
 def slot(a): return 4 if a >= 0x8000 else None

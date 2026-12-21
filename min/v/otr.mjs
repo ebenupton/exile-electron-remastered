@@ -3,8 +3,8 @@
 import { PBJ } from "../../harness/pbj.mjs"; import fs from "fs";
 const R = process.argv[2]; const LOOPS = +(process.argv[3] || 1e9);
 const s = fs.readFileSync(`${R}/symbols.txt`, "utf8"); const g = (n) => +new RegExp(`'${n}':(\\d+)`).exec(s)[1]; const h = (n) => n.toString(16);
-const K = fs.readFileSync("/Users/ebenupton/exile/port/build/min/loopkeys.bin"); const N = Math.min(LOOPS, K.length / 39);
-const fd = fs.openSync("/Users/ebenupton/exile/port/build/min/otrace.bin", "r"); const ref = Buffer.alloc(0x459);
+const K = fs.readFileSync("/Users/ebenupton/exile/port4/build/min/loopkeys.bin"); const N = Math.min(LOOPS, K.length / 39);
+const fd = fs.openSync("/Users/ebenupton/exile/port4/build/min/otrace.bin", "r"); const ref = Buffer.alloc(0x459);
 const B = await PBJ.create({ disc: `${R}/exile.ssd`, swram: [6, 7], bank: 6, scan: g("scan_keys_read"), loop: g("main_loop") });
 let bad = 0, loop = 0; const IGN = new Set([0x7d, 0x81, 0xa5, 0x9b, 0x9c, 0x23, 0x26, 0x6a, 0x6b]);   // loopsoak.mjs's (bytes of addresses: they move with the layout)
 for (; loop < N; loop++) {

@@ -3,7 +3,7 @@
 // keys held (1 left, 2 right, 4 up, 8 down) and for how many fields.
 import { ELK } from "./elk.mjs"; import fs from "fs"; import { spawn } from "child_process";
 const out = process.argv[2], plan = (process.argv[3] || "0:250,2:150,10:150,0:100").split(",").map((s) => s.split(":"));
-const X0 = 103, Y0 = 22, W = 480, H = 144, tmp = "/Users/ebenupton/exile/port/build/video/frame.ppm";
+const X0 = 103, Y0 = 22, W = 480, H = 144, tmp = "/Users/ebenupton/exile/port4/build/video/frame.ppm";
 const C = await ELK.create({}); const P = C.P; await C.cmd("fields 120");
 const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-r", "50", "-i", "-", "-vf", "scale=960:576:flags=neighbor", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", out], { stdio: ["pipe", "inherit", "inherit"] });
 const buf = Buffer.alloc(W * H * 3); let n = 0;

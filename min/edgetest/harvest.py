@@ -5,7 +5,7 @@ The real banks and the driver with NO objects and no particles: the camera sweep
 window column (the 20 rows a column holds by its class: docs/playfield.md) are taken as the map.  Every byte is
 checked against world.bin's colours (0 shown as 4 under water allowed) and against every other sighting of it."""
 import sys, numpy as np
-sys.path.insert(0, '/Users/ebenupton/exile/port/min/edgetest')
+sys.path.insert(0, '/Users/ebenupton/exile/port4/min/edgetest')
 import etlib as L
 from etlib import Rec
 C0, L0, CW, LH = 1072, 2248, 400, 800

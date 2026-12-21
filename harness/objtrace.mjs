@@ -4,7 +4,7 @@
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline";
 import { target } from "./pbj.mjs";
 const STEP = +process.argv[2], N = +(process.argv[3] || 3000), START = process.argv[4] || "process_object";
-const symsP = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port/build/symbols.txt", "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
+const symsP = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port4/build/symbols.txt", "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
 const symsO = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/exile_disassembly/tmp/mc.syms", "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
 const ORIG = { next_object: 0x1e43, process_object: 0x1a3b, start: symsO[START] }, PORT = { next_object: symsP.next_object, process_object: symsP.process_object, start: symsP[START] ?? symsP[START + "_C"] };
 const tab = (syms, filt) => Object.entries(syms).filter(([n, a]) => filt(n, a) && !/^[A-Z_]+$/.test(n) && !/^[LM][0-9A-F]{4}(_C)?$/.test(n) && !n.startsWith("p_")).map(([n, a]) => [a, n]).sort((x, y) => x[0] - y[0]);
@@ -13,7 +13,7 @@ const TO = tab(symsO, () => true), TH = tab(symsP, (n) => !n.endsWith("_C")), TC
 const find = (t, pc) => { let lo = 0, hi = t.length - 1, r = null; while (lo <= hi) { const m = (lo + hi) >> 1; if (t[m][0] <= pc) { r = t[m][1]; lo = m + 1; } else hi = m - 1; } return r; };
 function emu(t, trace) {
   const sw = t.swram.map((n) => `-swram ${n}`).join(" ");
-  const p = spawn("/bin/sh", ["-c", `/Users/ebenupton/exile/port/beebjit/beebjit -0 ${t.disc} ${sw} -rom d /Users/ebenupton/exile/bj/DFS-1.2.rom -headless -fast -accurate -mode inturbo -commands r`], { cwd: "/Users/ebenupton/exile/port/build/bjd" });
+  const p = spawn("/bin/sh", ["-c", `/Users/ebenupton/exile/port4/beebjit/beebjit -0 ${t.disc} ${sw} -rom d /Users/ebenupton/exile/bj/DFS-1.2.rom -headless -fast -accurate -mode inturbo -commands r`], { cwd: "/Users/ebenupton/exile/port4/build/bjd" });
   const out = []; let done; const fin = new Promise((r) => done = r);
   readline.createInterface({ input: p.stdout }).on("line", (l) => { const m = /@t (\w+) A=(\w+) X=(\w+) Y=(\w+) S=\w+ P=(\w+) R=(\w+)/.exec(l); if (m) { out.push([parseInt(m[1], 16), m[6], m[2], m[3], m[4], m[5]]); if (out.length >= N) { p.kill(); done(); } } });
   const boot = fs.readFileSync("/Users/ebenupton/exile/bj/boot2.txt", "utf8").trim().split("\n").filter((l) => !l.startsWith("xgo"));

@@ -1,5 +1,5 @@
-import { Game } from "/Users/ebenupton/exile/port/min/stim/ctl.mjs"; import fs from "fs";
-const H = "/Users/ebenupton/exile/port/min/stim"; const d = JSON.parse(fs.readFileSync(`${H}/segments.json`, "utf8")); const buf = fs.readFileSync(`${H}/run.keys.bin`);
+import { Game } from "/Users/ebenupton/exile/port4/min/stim/ctl.mjs"; import fs from "fs";
+const H = "/Users/ebenupton/exile/port4/min/stim"; const d = JSON.parse(fs.readFileSync(`${H}/segments.json`, "utf8")); const buf = fs.readFileSync(`${H}/run.keys.bin`);
 const g = await Game.create(); let bad = 0, pos = 0;
 for (const s of d.segments) { await g.replay(buf.subarray(39 * pos, 39 * s.end)); pos = s.end; const e = JSON.parse(fs.readFileSync(`${H}/seg/${s.name}.end.json`, "utf8"));
   const ok = g.loops === e.loops && ["px", "py", "energy", "held", "heldType", "pockets_used", "vx", "vy"].every((k) => e[k] === undefined || e[k] === g.s[k]);

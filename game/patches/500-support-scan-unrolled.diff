@@ -1,0 +1,167 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -6667,12 +6667,12 @@
+     DEY
+     DEY
+     STY L2A8C+1 ; self modifying code
+-    LDY #$EF
+-    SEC
++    LDY #$EF                                    ; (section 20, branch sense: into consider_next_support's INY: Y = $F0, N = 1, Z = 0 as the BNE left them; no taken branch)
+ .consider_next_support
+     INY
+     BEQ leave_supporting                        ; have we looked at all sixteen objects? if so, get out
+-    LDA background_objects_handler_lookup+179,Y ; actually &0891 (object_stack_x)
++.p_ws_body
++    LDA background_objects_handler_lookup+179,Y
+ .L2A81
+     CMP #$52 ; modified by &2a6e to be CMP #(this_object_x - 2)
+     BCC consider_next_support ; is the other object near us? if not, continue loop
+@@ -6687,55 +6687,112 @@
+     TYA
+     ADC #$10
+     SBC current_object                          ; an object does not support itself!
+-    BEQ consider_next_support
+-    LDX background_objects_handler_lookup+146,Y ; actually &0870 (object_stack_sprite)
++    BEQ consider_next_support                   ; in reach (31 bytes back): the self case is the common one, now one taken branch
++    LDX background_objects_handler_lookup+146,Y
+     LDA sprite_width_lookup,X
+     STA zp_various_9b ; supporting_object_width
+     LDA sprite_height_lookup,X
+     STA zp_various_9d ; supporting_object_height
+     LDA background_objects_handler_lookup+214,Y
+     STA temp_a_OR_supporting_object_xy
+-    LDA background_objects_handler_lookup+197,Y ; actually &08a3 (object_stack_y_low)
+-    LDX #$02
+-;;  consider_support_direction                                                  ; in y direction first (X = 2), then x direction (X = 0)
+-.L2AB0
+-    ORA support_granularity_x_or,X ; X = 2, support_granularity_y_or; X = 0, support_granularity_x_or
++    LDA background_objects_handler_lookup+197,Y
++;; the y direction, then the x direction, unrolled (Port): immediate granularities, direct zero page
++    ORA #$07                           ; (support_granularity_y_or)
+     SEC
+-    SBC this_object_x_max_low,X ; # X = 2, &49 this_object_y_max_low; X = 0, &47 this_object_x_max_low
+-    PHP
+-    AND support_granularity_x_and,X ; X = 2, support_granularity_y_and; X = 0, support_granularity_x_and
+-    CLC
+-    SBC support_granularity_x_or,X ; X = 2, support_granularity_y_or; X = 0, support_granularity_x_or
+-    STA support_delta_x_low,X ; X = 2, &7d support_delta_y_low; X = 0, &7b support_delta_x_low
++    SBC this_object_x_max_low+2
++    BCC sup_b2                          ; C1 = carry of the SBC above, kept in the branch instead of PHP/PLP
++    AND #$F8
++    SBC #$08
++    STA support_delta_x_low+2
+     LDA temp_a_OR_supporting_object_xy
+     SBC #$00 ; is support_y > this_y_max ?
+-    PLP ; if so, not touching
+-    SBC this_object_x_max,X ; X = 2, &4a this_object_y_max; X = 0, &49 this object_x_max
+-    BPL consider_next_support                   ; continue loop if not touching
+-    STA support_delta_x_OR_wall_y_start_lookup_pointer,X ; X = 2, &7e support_delta_y; X = 0, &7c support_delta_x
+-    LDA zp_various_9b,X ; X = 2, &9d supporting_object_height; X = 0, &9b supporting_object_width
+-    ORA support_granularity_x_or,X ; X = 2, support_granularity_y_or; X = 0, support_granularity_x_or
++    SEC                                 ; C1 = 1 on this path (what PLP restored)
++    SBC this_object_x_max+2
++    BPL consider_next_support
++    BMI sup_c2
++.sup_b2                                 ; C1 = 0 path: same as above with CLC in place of SEC (falls into sup_c2: the common path)
++    AND #$F8
++    SBC #$07
++    STA support_delta_x_low+2
++    LDA temp_a_OR_supporting_object_xy
++    SBC #$00
++    CLC                                 ; C1 = 0 on this path
++    SBC this_object_x_max+2
++    BPL consider_next_support
++.sup_c2
++    STA support_delta_x_OR_wall_y_start_lookup_pointer+2
++    LDA zp_various_9b+2
++    ORA #$07
+     SEC
+-    ADC this_object_width,X ; X = 2, &3c this_object_height; X = 0, &3a this_object_width
+-    PHP
+-    ORA support_granularity_x_or,X ; X = 2, support_granularity_y_or; X = 0, support_granularity_x_or
++    ADC this_object_width+2
++    BCS sup_c0                          ; C = c0 (carry of the add above), no PHP/PLP; c0 = 1 is the rare case, out of line
++.sup_a2
++    ORA #$07                            ; c0 = 0: high byte = ptr+2 + c1
+     SEC
+-    ADC support_delta_x_low,X ; X = 2, &7d support_delta_y_low; X = 0, &7b support_delta_x_low
+-    STA support_overlap_x_low_OR_wall_sprite,X ; X = 2, &81 support_overlap_y_low; X = 0, &7f support_overlap_x_low
+-    LDA support_delta_x_OR_wall_y_start_lookup_pointer,X ; X = 2, &7e support_delta_y; X = 0, &7c support_delta_x
++    ADC support_delta_x_low+2
++    STA support_overlap_x_low_OR_wall_sprite+2
++    LDA support_delta_x_OR_wall_y_start_lookup_pointer+2
+     ADC #$00 ; is (this_y_max - support_y) > (this_size + support_size)?
+-    PLP ; if so, not touching
+-    ADC #$00
+-    BMI consider_next_support                   ; continue loop if not touching
+-    STA support_overlap_x_OR_wall_y_start_lookup_pointer_4,X ; X = 2, &82 support_overlap_y; X = 0, &80 support_overlap_x
+-    ORA support_overlap_x_low_OR_wall_sprite,X ; X = 2, &81 support_overlap_y_low; X = 0, &7f support_overlap_x_low
+-    BEQ consider_next_support           ; continue loop if not overlapping
+-    LDA background_objects_handler_lookup+179,Y ; actually &0891 (object_stack_x)
++.sup_j2
++    BPL p_lb1                ; (Port: BMI consider_next_support: out of a branch's reach)
++    BMI consider_next_support
++.sup_c0
++    ORA #$07                            ; c0 = 1: high byte = ptr+2 + c1 + 1 (ADC #1 adds c1 and the 1)
++
++    ADC support_delta_x_low+2
++    STA support_overlap_x_low_OR_wall_sprite+2
++    LDA support_delta_x_OR_wall_y_start_lookup_pointer+2
++    ADC #$01
++    JMP sup_j2
++.p_lb1
++    STA support_overlap_x_OR_wall_y_start_lookup_pointer_4+2
++    ORA support_overlap_x_low_OR_wall_sprite+2
++    BNE p_lb3                ; (Port: BEQ consider_next_support: out of a branch's reach)
++.p_lg_inl_cns                    ; (INL) also the target of the BPL below sup_j2 for MIN (L2B2F is out of its reach)
++    JMP consider_next_support
++.p_lb3
++    LDA background_objects_handler_lookup+162,Y
++    ORA #$0F                           ; (support_granularity_x_or)
++    TAX                                ; Port: X (dead here) holds A, so C1 can be re-made by CPX below (no PHP/PLP)
++    SEC
++    SBC this_object_x_max_low+0
++    AND #$F0
++    CLC
++    SBC #$0F
++    STA support_delta_x_low+0
++    LDA background_objects_handler_lookup+179,Y
++    STA temp_a_OR_supporting_object_xy ; Port: loaded after the low byte, so no reload of the temp (it is still stored: gated state at &98)
++    SBC #$00 ; is support_y > this_y_max ?
++    CPX this_object_x_max_low+0         ; C = (X >= x_max_low) = the carry the first SBC produced (was PLP)
++    SBC this_object_x_max+0
++    BPL p_lg_inl_cns         ; (INL) the JMP consider_next_support above: L2B2F is out of reach once increment_timers is in line
++    STA support_delta_x_OR_wall_y_start_lookup_pointer+0
++    LDA zp_various_9b+0
++    ORA #$0F
++    SEC
++    ADC this_object_width+0
++    BCC sup_a0                          ; C = c0 (carry of the add above), no PHP/PLP
++    ORA #$0F                            ; c0 = 1: high byte = ptr+0 + c1 + 1 (ADC #1 adds c1 and the 1)
++
++    ADC support_delta_x_low+0
++    STA support_overlap_x_low_OR_wall_sprite+0
++    LDA support_delta_x_OR_wall_y_start_lookup_pointer+0
++    ADC #$01
++    JMP sup_j0
++.sup_a0
++    ORA #$0F                            ; c0 = 0: high byte = ptr+0 + c1
++    SEC
++    ADC support_delta_x_low+0
++    STA support_overlap_x_low_OR_wall_sprite+0
++    LDA support_delta_x_OR_wall_y_start_lookup_pointer+0
++    ADC #$00 ; is (this_y_max - support_y) > (this_size + support_size)?
++.sup_j0
++    BMI L2B2F ; (a JMP consider_next_support, in range)
++    STA support_overlap_x_OR_wall_y_start_lookup_pointer_4+0
++    ORA support_overlap_x_low_OR_wall_sprite+0
++    BEQ L2B2F ; (a JMP consider_next_support, in range)
++    LDA background_objects_handler_lookup+179,Y
+     STA temp_a_OR_supporting_object_xy
+-    LDA background_objects_handler_lookup+162,Y ; actually &0880 (object_stack_x_low)
+-    DEX ; now do it again for the x direction
+-    DEX
+-    BEQ L2AB0 ; consider_support_direction
+     LDX current_object                          ; we've found two objects which overlap
+     TYA ; X = current_object
+     CLC

@@ -1,7 +1,7 @@
 // kcreate_t.mjs [N]: the making of particles (kp_open, kp_make: src/kq.6502) against a model of what they are to do: a
 // random request each time, and the table empty, part full or full (when a particle at random is displaced).
 import { ELK } from "./elk.mjs";
-const h = (n) => n.toString(16); const ST = "/Users/ebenupton/exile/port/build/oracle-state.bin"; const N = +(process.argv[2] || 500);
+const h = (n) => n.toString(16); const ST = "/Users/ebenupton/exile/port4/build/oracle-state.bin"; const N = +(process.argv[2] || 500);
 const C = await ELK.create({ state: ST, decrypted: ST + ".dec" }); const P = C.P; await C.cmd("fields 400");
 const rom = async (a, n) => Buffer.from((await C.cmd(`romm 5 ${h(a)} ${h(n)}`)).slice(3).trim(), "hex");
 const PS = 0xbf00, VW = 7, VH = +(process.env.NVH || 4); const R = (n) => Math.random() * n | 0; const hx = (a) => Buffer.from(a).toString("hex");

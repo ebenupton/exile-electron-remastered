@@ -1,7 +1,7 @@
 // tbspan.mjs -- the span probe on a TESTBED build (no oracle): node harness/tbspan.mjs top exit [fields] [d] [t]
 // (labels or hex; elkx's span: cycles from top to exit, with 2 bytes at d at the top and t at the exit)
 import { ELK } from "./elk.mjs"; import fs from "fs";
-const ROOT = "/Users/ebenupton/exile/port", ST = `${ROOT}/build/oracle-state.bin`;
+const ROOT = "/Users/ebenupton/exile/port4", ST = `${ROOT}/build/oracle-state.bin`;
 const C = await ELK.create({ state: ST, decrypted: ST + ".dec" }); const P = C.P; const h = (n) => n.toString(16);
 const [t0, x0, F, d0, g0] = process.argv.slice(2); const a = (n) => h(P[n] ?? parseInt(n, 16));
 await C.cmd(`span ${a(t0)} ${a(x0)} 6 ${a(d0 || "ej_n")} ${a(g0 || "ej_n")}`);

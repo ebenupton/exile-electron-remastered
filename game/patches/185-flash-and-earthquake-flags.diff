@@ -1,0 +1,50 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4352,7 +4352,7 @@
+     RTS
+ .process_screen_background_flash
+     LDY screen_background_flash_counter         ; is the background flashing?
+-    BEQ L1F91 ; if not, leave
++    BEQ p_rts_flash ; if not, leave
+     DEC screen_background_flash_counter
+     BEQ L1FA6 ; if the counter has run out, use &07
+     JSR increment_timers
+@@ -4363,6 +4363,10 @@
+ .L1FA8
+     STA palette_register_data                           ; and store it in the palette register table
+     INC palette_register_data_updated           ; force it to be refreshed
++    SBC #1                      ; takes it (min/lowfx.6502) for the next field, whose window then shows colour 8 white (pf/water.6502):
++    AND #16                     ; A = 0 -> $FF/$FE -> 16; A = 7 -> 6/5 -> 0 (either carry)
++    STA FL_W
++.p_rts_flash
+     RTS
+ .is_it_supporting_anything_collidable
+     LDY this_object_supporting                        ; are we touching anything?
+@@ -4855,17 +4859,19 @@
+ .L25FA
+     LSR A
+     BNE no_earthquake
+-    JSR increment_timers                            ; shudder screen
+-    AND #$01
+-    ORA #$5A
+-    LDY #$02
+-    SEI
+-    STY $FE00                   ; set r2
+-    STA $FE01                   
+-    CLI
++    LDA #$80                    ; (eq, plan section 61: the shudder is the engine's own: the original's CRTC R2 write and its RNG
++    STA QK_EQ                   ; now, a fresh offset" (the playfield's tail takes it: &40, pf/pf.6502 pt_q); lw_nq: the tail made
++    STA lw_nq                   ; to run in the next field, as for a new target)
+     LDY #$00
+     BEQ L2619
+ .no_earthquake
++    BIT QK_EQ                   ; run once more, to bring the window back to the game's target.  QK_EQ = A: &10 in the earthquake's
++    BMI ne_1                    ; quiet phases, 0 after it (and before).  A, X and Y kept: play_sound2 below stores them in traced
++    BVC ne_2                    ; bytes; the flags are the BIT's below)
++.ne_1
++    INC lw_nq
++.ne_2
++    STA QK_EQ
+     BIT endgame_value                               ; are we in the endgame?
+     BMI no_waterfall_sound
+     LDY #$11

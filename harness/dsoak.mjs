@@ -8,15 +8,15 @@
 //   page and tables) must not change; particles, and so the screen, may.
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline"; import { keyCode } from "./pbj.mjs";
 const N = +(process.argv[2] || 1e9), SEED2 = !!process.env.SEED2;
-const keys = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port/build/stim.keys.json")).keys;
-const P = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port/build/symbols.txt", "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
+const keys = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port4/build/stim.keys.json")).keys;
+const P = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/port4/build/symbols.txt", "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
 const R = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/disc/ExileRef.json")).labels;
 const REF = { disc: "/Users/ebenupton/exile/disc/ExileRef.ssd", swram: [7], scan: R.scan, loop: 0x19da };
-const PORT = { disc: "/Users/ebenupton/exile/port/build/exile-port.ssd", swram: [6, 7], scan: P.scan_keys_read, loop: P.main_loop };
+const PORT = { disc: "/Users/ebenupton/exile/port4/build/exile-port.ssd", swram: [6, 7], scan: P.scan_keys_read, loop: P.main_loop };
 const h = (n) => n.toString(16);
 function emu(t, extra = []) {
   const sw = t.swram.map((n) => `-swram ${n}`).join(" ");
-  const p = spawn("/bin/sh", ["-c", `/Users/ebenupton/exile/port/beebjit/beebjit -0 ${t.disc} ${sw} -rom d /Users/ebenupton/exile/bj/DFS-1.2.rom -headless -fast -accurate -mode inturbo -commands r`], { cwd: "/Users/ebenupton/exile/port/build/bjd", detached: true });
+  const p = spawn("/bin/sh", ["-c", `/Users/ebenupton/exile/port4/beebjit/beebjit -0 ${t.disc} ${sw} -rom d /Users/ebenupton/exile/bj/DFS-1.2.rom -headless -fast -accurate -mode inturbo -commands r`], { cwd: "/Users/ebenupton/exile/port4/build/bjd", detached: true });
   const e = { p, w: [], l: [], logs: [] };
   readline.createInterface({ input: p.stdout }).on("line", (l) => { const g = /@l (\d+) (\d+) (\d+) (\d+) (\d+)$/.exec(l); if (g) { e.logs.push(g.slice(1).map(Number)); return; } if (l.includes("@w ")) { (e.ww = e.ww || []).push(`s${CUR} ${l.replace(/.*@w /, "")}`); return; } const m = /@(m [0-9a-f]*|ok \w+)$/.exec(l); if (!m) return; const w = e.w.shift(); if (w) w(m[0]); else e.l.push(m[0]); });
   e.send = (ls) => p.stdin.write(ls.join("\n") + "\n"); e.get = () => new Promise((r) => { if (e.l.length) r(e.l.shift()); else e.w.push(r); });

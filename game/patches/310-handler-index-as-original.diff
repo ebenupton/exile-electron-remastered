@@ -1,0 +1,472 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -739,252 +739,31 @@
+     equb $24,$23,$23,$23,$23,$25,$23,$23,$02,$26,$23,$23,$23,$23,$26,$25; 50
+     equb $22,$22,$22,$25,$E7; 60
+ .object_handler_table
+-    ;; for background objects / explosions
+-    equb LO(handle_background_invisible_switch-handlers_start)   ; 
+-    equb LO(handle_background_teleport_beam-handlers_start)      ; 
+-    equb LO(handle_background_object_from_data-handlers_start)   ; 
+-    equb LO(handle_background_door-handlers_start)               ; 
+-    equb LO(handle_background_stone_door-handlers_start)         ; 
+-    equb LO(handle_background_object_from_type-handlers_start)   ; 
+-    equb LO(handle_background_object_from_type-handlers_start)   ; 
+-    equb LO(handle_background_object_from_type-handlers_start)   ; 
+-    equb LO(handle_background_switch-handlers_start)             ; 
+-    equb LO(handlers_start-handlers_start)                       ; 
+-    equb LO(handlers_start-handlers_start)                       ; 
+-    equb LO(handle_background_object_fixed_wind-handlers_start)  ; 
+-    equb LO(handle_background_engine_thruster-handlers_start)    ; 
+-    equb LO(handle_background_object_water-handlers_start)       ; 
+-    equb LO(handle_background_object_random_wind-handlers_start) ; 
+-    equb LO(handle_background_mushrooms-handlers_start)          ; 
+-    equb LO(handle_explosion_type_00-handlers_start)
+-    equb LO(handle_explosion_type_40-handlers_start)
+-    equb LO(handle_explosion_type_80-handlers_start)
+-    equb LO(handle_explosion_type_c0-handlers_start)
+-    equb LO(handle_player_object-handlers_start)
+-    equb LO(handle_chatter_active-handlers_start)
+-    equb LO(handle_crew_member-handlers_start)
+-    equb LO(handle_fluffy-handlers_start)
+-    equb LO(handle_nest-handlers_start)
+-    equb LO(handle_nest-handlers_start)
+-    equb LO(handle_frogman_red-handlers_start)
+-    equb LO(handle_frogman_green-handlers_start)
+-    equb LO(handle_frogman_cyan-handlers_start)
+-    equb LO(handle_red_slime-handlers_start)
+-    equb LO(handle_green_slime-handlers_start)
+-    equb LO(handle_yellow_ball-handlers_start)
+-    equb LO(handle_sucker-handlers_start)
+-    equb LO(handle_sucker_deadly-handlers_start)
+-    equb LO(handle_big_fish-handlers_start)
+-    equb LO(handle_worm-handlers_start)
+-    equb LO(handle_nest_dweller-handlers_start)
+-    equb LO(handle_nest_dweller-handlers_start)
+-    equb LO(handle_active_grenade-handlers_start)
+-    equb LO(handle_icer_bullet-handlers_start)
+-    equb LO(handle_tracer_bullet-handlers_start)
+-    equb LO(handle_cannonball-handlers_start)
+-    equb LO(handle_death_ball_blue-handlers_start)
+-    equb LO(handle_red_bullet-handlers_start)
+-    equb LO(handle_pistol_bullet-handlers_start)
+-    equb LO(handle_plasma_ball-handlers_start)
+-    equb LO(handle_hover_ball-handlers_start)
+-    equb LO(handle_hover_ball_invisible-handlers_start)
+-    equb LO(handle_robot-handlers_start)
+-    equb LO(handle_robot-handlers_start)
+-    equb LO(handle_robot_blue-handlers_start)
+-    equb LO(handle_turret-handlers_start)
+-    equb LO(handle_turret-handlers_start)
+-    equb LO(handle_hovering_robot-handlers_start)
+-    equb LO(handle_clawed_robot-handlers_start)
+-    equb LO(handle_clawed_robot-handlers_start)
+-    equb LO(handle_clawed_robot-handlers_start)
+-    equb LO(handle_clawed_robot-handlers_start)
+-    equb LO(handle_triax-handlers_start)
+-    equb LO(handle_maggot-handlers_start)
+-    equb LO(handle_gargoyle-handlers_start)
+-    equb LO(handle_imp-handlers_start)
+-    equb LO(handle_imp-handlers_start)
+-    equb LO(handle_imp-handlers_start)
+-    equb LO(handle_imp-handlers_start)
+-    equb LO(handle_imp-handlers_start)
+-    equb LO(handle_bird-handlers_start)
+-    equb LO(handle_bird-handlers_start)
+-    equb LO(handle_bird_red-handlers_start)
+-    equb LO(handle_bird_invisible-handlers_start)
+-    equb LO(unused_object_handler-handlers_start)
+-    equb LO(handle_mushroom_ball-handlers_start)
+-    equb LO(handle_mushroom_ball-handlers_start)
+-    equb LO(handle_engine_fire-handlers_start)
+-    equb LO(handle_red_drop-handlers_start)
+-    equb LO(handle_fireball-handlers_start)
+-    equb LO(handle_chatter_inactive-handlers_start)
+-    equb LO(handle_moving_fireball-handlers_start)
+-    equb LO(handle_giant_wall-handlers_start)
+-    equb LO(handle_engine_thruster-handlers_start)
+-    equb LO(handle_door-handlers_start)
+-    equb LO(handle_door-handlers_start)
+-    equb LO(handle_door-handlers_start)
+-    equb LO(handle_door-handlers_start)
+-    equb LO(handle_bush-handlers_start)
+-    equb LO(handle_teleport_beam-handlers_start)
+-    equb LO(handle_switch-handlers_start)
+-    equb LO(L43AD-handlers_start)
+-    equb LO(handle_explosion-handlers_start)
+-    equb LO(L43AD-handlers_start)
+-    equb LO(handle_cannon-handlers_start)
+-    equb LO(handle_mysterious_weapon-handlers_start)
+-    equb LO(handle_maggot_machine-handlers_start)
+-    equb LO(handle_placeholder-handlers_start)
+-    equb LO(handle_destinator-handlers_start)
+-    equb LO(handle_energy_capsule-handlers_start)
+-    equb LO(handle_flask-handlers_start)
+-    equb LO(handle_flask_full-handlers_start)
+-    equb LO(handle_remote_control-handlers_start)
+-    equb LO(handle_remote_control-handlers_start)
+-    equb LO(handle_grenade_inactive-handlers_start)
+-    equb LO(handle_collectable-handlers_start)
+-    equb LO(handle_collectable-handlers_start)
+-    equb LO(handle_collectable-handlers_start)
+-    equb LO(handle_collectable-handlers_start)
+-    equb LO(handle_coronium_boulder-handlers_start)
+-    equb LO(handle_collectable-handlers_start)
+-    equb LO(handle_collectable-handlers_start)
+-    equb LO(handle_coronium_crystal-handlers_start)
+-    equb LO(handle_collectable-handlers_start)
+-    equb LO(handle_collectable-handlers_start)
+-    equb LO(handle_collectable-handlers_start)
+-    equb LO(handle_collectable-handlers_start)
+-    equb LO(handle_collectable-handlers_start)
+-    equb LO(handle_collectable-handlers_start)
+-    equb LO(handle_collectable-handlers_start)
+-    equb LO(handle_collectable-handlers_start)
+-    equb LO(handle_collectable-handlers_start)
+-    equb LO(handle_collectable-handlers_start)
+-    equb LO(handle_collectable-handlers_start)
+-    equb LO(L43AD-handlers_start)
++    ; (plan section 92) the original's bytes (LO(handler - handlers_start)): never an address in this port; read as
++    ; data past object_gravity_flags by a stray type (and by object_palette_lookup,Y's Y to &FF)
++    equb $D7,$C8,$A4,$7D,$7A,$9C,$9C,$9C,$B2,$00,$00,$26,$6F,$88,$FD,$B7
++    equb $7B,$A3,$A0,$AA,$F6,$BC,$D5,$6D,$94,$94,$48,$5C,$5A,$AE,$0F,$4B
++    equb $6E,$D2,$46,$EF,$06,$06,$DC,$A4,$F9,$0B,$17,$2F,$00,$6D,$CC,$D0
++    equb $C3,$C3,$C7,$BD,$BD,$E9,$04,$04,$04,$04,$E9,$37,$55,$D4,$D4,$D4
++    equb $D4,$D4,$16,$16,$06,$10,$E6,$7D,$7D,$76,$7E,$BB,$A6,$0B,$81,$FA
++    equb $68,$68,$68,$68,$8E,$6B,$82,$92,$81,$92,$D3,$FB,$84,$49,$59,$45
++    equb $8C,$93,$36,$36,$3D,$6D,$6D,$6D,$6D,$AF,$6D,$6D,$A7,$6D,$6D,$6D
++    equb $6D,$6D,$6D,$6D,$6D,$6D,$6D,$6D,$92
++    ASSERT object_handler_table = object_gravity_flags + 101   ; (section 92: the reads past object_gravity_flags's end)
+ .object_handler_table_h
+-    ;;  & &c0 = how the object explodes
+-    ;; for background objects / explosions
+-    equb HI(handle_background_invisible_switch-handlers_start) OR (1<<5)
+-    equb HI(handle_background_teleport_beam-handlers_start) OR (1<<7) OR (1<<5) OR (1<<4)
+-    equb HI(handle_background_object_from_data-handlers_start) OR (1<<7) OR (1<<4)
+-    equb HI(handle_background_door-handlers_start) OR (1<<7) OR (1<<6) OR (1<<5) OR (1<<4)
+-    equb HI(handle_background_stone_door-handlers_start) OR (1<<7) OR (1<<6) OR (1<<5) OR (1<<4)
+-    equb HI(handle_background_object_from_type-handlers_start) OR (1<<7) OR (1<<5) OR (1<<4)
+-    equb HI(handle_background_object_from_type-handlers_start) OR (1<<7) OR (1<<5) OR (1<<4)
+-    equb HI(handle_background_object_from_type-handlers_start) OR (1<<7) OR (1<<5) OR (1<<4)
+-    equb HI(handle_background_switch-handlers_start) OR (1<<7) OR (1<<5) OR (1<<4)
+-    equb HI(handlers_start-handlers_start) OR (1<<7) OR (1<<5) OR (1<<4)
+-    equb HI(handlers_start-handlers_start) OR (1<<7) OR (1<<5) OR (1<<4)
+-    equb HI(handle_background_object_fixed_wind-handlers_start) OR (1<<5) OR (1<<4)
+-    equb HI(handle_background_engine_thruster-handlers_start) OR (1<<7) OR (1<<4)
+-    equb HI(handle_background_object_water-handlers_start) OR (1<<5) OR (1<<4)
+-    equb HI(handle_background_object_random_wind-handlers_start) OR (1<<5) OR (1<<4)
+-    equb HI(handle_background_mushrooms-handlers_start) OR (1<<5) OR (1<<4)
+-    equb HI(handle_explosion_type_00-handlers_start)
+-    equb HI(handle_explosion_type_40-handlers_start)
+-    equb HI(handle_explosion_type_80-handlers_start)
+-    equb HI(handle_explosion_type_c0-handlers_start)
+-    equb HI(handle_player_object-handlers_start)
+-    equb HI(handle_chatter_active-handlers_start)
+-    equb HI(handle_crew_member-handlers_start) OR (1<<7)
+-    equb HI(handle_fluffy-handlers_start) OR (1<<7)
+-    equb HI(handle_nest-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(handle_nest-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(handle_frogman_red-handlers_start) OR (1<<7)
+-    equb HI(handle_frogman_green-handlers_start) OR (1<<7)
+-    equb HI(handle_frogman_cyan-handlers_start) OR (1<<7)
+-    equb HI(handle_red_slime-handlers_start)
+-    equb HI(handle_green_slime-handlers_start)
+-    equb HI(handle_yellow_ball-handlers_start)
+-    equb HI(handle_sucker-handlers_start)
+-    equb HI(handle_sucker_deadly-handlers_start)
+-    equb HI(handle_big_fish-handlers_start) OR (1<<7)
+-    equb HI(handle_worm-handlers_start) OR (1<<7)
+-    equb HI(handle_nest_dweller-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(handle_nest_dweller-handlers_start) OR (1<<7)
+-    equb HI(handle_active_grenade-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(handle_icer_bullet-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(handle_tracer_bullet-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(handle_cannonball-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(handle_death_ball_blue-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(handle_red_bullet-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(handle_pistol_bullet-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(handle_plasma_ball-handlers_start) OR (1<<7)
+-    equb HI(handle_hover_ball-handlers_start) OR (1<<6)
+-    equb HI(handle_hover_ball_invisible-handlers_start) OR (1<<6)
+-    equb HI(handle_robot-handlers_start) OR (1<<6)
+-    equb HI(handle_robot-handlers_start) OR (1<<6)
+-    equb HI(handle_robot_blue-handlers_start) OR (1<<6)
+-    equb HI(handle_turret-handlers_start) OR (1<<6)
+-    equb HI(handle_turret-handlers_start) OR (1<<6)
+-    equb HI(handle_hovering_robot-handlers_start) OR (1<<6)
+-    equb HI(handle_clawed_robot-handlers_start) OR (1<<6)
+-    equb HI(handle_clawed_robot-handlers_start) OR (1<<6)
+-    equb HI(handle_clawed_robot-handlers_start) OR (1<<6)
+-    equb HI(handle_clawed_robot-handlers_start) OR (1<<6)
+-    equb HI(handle_triax-handlers_start)
+-    equb HI(handle_maggot-handlers_start) OR (1<<7)
+-    equb HI(handle_gargoyle-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(handle_imp-handlers_start) OR (1<<7)
+-    equb HI(handle_imp-handlers_start) OR (1<<7)
+-    equb HI(handle_imp-handlers_start) OR (1<<7)
+-    equb HI(handle_imp-handlers_start) OR (1<<7)
+-    equb HI(handle_imp-handlers_start) OR (1<<7)
+-    equb HI(handle_bird-handlers_start) OR (1<<7)
+-    equb HI(handle_bird-handlers_start) OR (1<<7)
+-    equb HI(handle_bird_red-handlers_start) OR (1<<7)
+-    equb HI(handle_bird_invisible-handlers_start) OR (1<<7)
+-    equb HI(unused_object_handler-handlers_start)
+-    equb HI(handle_mushroom_ball-handlers_start)
+-    equb HI(handle_mushroom_ball-handlers_start)
+-    equb HI(handle_engine_fire-handlers_start)
+-    equb HI(handle_red_drop-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(handle_fireball-handlers_start)
+-    equb HI(handle_chatter_inactive-handlers_start)
+-    equb HI(handle_moving_fireball-handlers_start)
+-    equb HI(handle_giant_wall-handlers_start)
+-    equb HI(handle_engine_thruster-handlers_start)
+-    equb HI(handle_door-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(handle_door-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(handle_door-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(handle_door-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(handle_bush-handlers_start)
+-    equb HI(handle_teleport_beam-handlers_start)
+-    equb HI(handle_switch-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(L43AD-handlers_start)
+-    equb HI(handle_explosion-handlers_start)
+-    equb HI(L43AD-handlers_start)
+-    equb HI(handle_cannon-handlers_start)
+-    equb HI(handle_mysterious_weapon-handlers_start) OR (1<<6)
+-    equb HI(handle_maggot_machine-handlers_start)
+-    equb HI(handle_placeholder-handlers_start)
+-    equb HI(handle_destinator-handlers_start)
+-    equb HI(handle_energy_capsule-handlers_start) OR (1<<7)
+-    equb HI(handle_flask-handlers_start)
+-    equb HI(handle_flask_full-handlers_start)
+-    equb HI(handle_remote_control-handlers_start)
+-    equb HI(handle_remote_control-handlers_start)
+-    equb HI(handle_grenade_inactive-handlers_start) OR (1<<7) OR (1<<6)
+-    equb HI(handle_collectable-handlers_start)
+-    equb HI(handle_collectable-handlers_start)
+-    equb HI(handle_collectable-handlers_start)
+-    equb HI(handle_collectable-handlers_start)
+-    equb HI(handle_coronium_boulder-handlers_start)
+-    equb HI(handle_collectable-handlers_start)
+-    equb HI(handle_collectable-handlers_start)
+-    equb HI(handle_coronium_crystal-handlers_start)
+-    equb HI(handle_collectable-handlers_start)
+-    equb HI(handle_collectable-handlers_start)
+-    equb HI(handle_collectable-handlers_start)
+-    equb HI(handle_collectable-handlers_start)
+-    equb HI(handle_collectable-handlers_start)
+-    equb HI(handle_collectable-handlers_start)
+-    equb HI(handle_collectable-handlers_start)
+-    equb HI(handle_collectable-handlers_start)
+-    equb HI(handle_collectable-handlers_start)
+-    equb HI(handle_collectable-handlers_start)
+-    equb HI(handle_collectable-handlers_start)
+-    equb HI(L43AD-handlers_start)
++    ASSERT object_handler_table_h = object_handler_table + 121
++    ; (plan section 92) the original's bytes: HI(handler - handlers_start) OR the flags.  This port dispatches through
++    ; object_handler_lo/_hi and reads only the flags here (bits 4-7 of 0-&F: BIT background_processing_flag; bits
++    ; 6-7: p_explode's AND #$C0); the rest is read as data, past object_gravity_flags (stray types) and by
++    ; p_explode's +20,Y (a stray type).  (Before section 92 the Electron build held the flags alone here.)
++    equb $20,$B0,$91,$F0,$F0,$B1,$B1,$B1,$B1,$B0,$B0,$31,$90,$31,$30,$31
++    equb $02,$02,$02,$02,$0B,$0A,$88,$84,$CD,$CD,$86,$86,$86,$09,$04,$04
++    equb $09,$0F,$89,$83,$D1,$91,$C4,$C8,$C7,$C5,$C5,$C5,$C6,$8C,$45,$45
++    equb $50,$50,$50,$50,$50,$49,$4A,$4A,$4A,$4A,$08,$90,$C3,$86,$86,$86
++    equb $86,$86,$88,$88,$88,$88,$02,$08,$08,$09,$C9,$0C,$0A,$0D,$05,$0D
++    equb $CE,$CE,$CE,$CE,$0D,$0F,$CB,$05,$11,$05,$02,$43,$03,$0D,$05,$85
++    equb $05,$05,$05,$05,$C3,$0D,$0D,$0D,$0D,$03,$0D,$0D,$03,$0D,$0D,$0D
++    equb $0D,$0D,$0D,$0D,$0D,$0D,$0D,$0D,$05
+ 
+ ;; ##############################################################################
+ ;; 
+@@ -8235,11 +8014,13 @@
+ ;;  Y = &bd new_object_data_pointer; CPY #&00
+ .handle_background_object_emerging
+     BEQ L3E88 ; is object_data_pointer = 0? if so, leave
++.p_sx_3E1D                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     LDX #$05
+     LDA background_processing_flag
+     AND #$90
+     BEQ L3E48
+     BPL L3E29
++.p_sx_3E27                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     LDX #$00
+ .L3E29
+     LDA square_orientation
+@@ -8248,11 +8029,13 @@
+     BPL L3E4D ; is the object already present?
+     PHP
+     TXA
++.p_sx_3E33                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     PHA
+     LDA #$40 ; &40 = bush
+     JSR pull_objects_in_from_tertiary_stack
+     LDA #$40
+     STA object_stack_y_low,Y
++.p_sx_3E3E                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     STA object_stack_x_low,Y
+     LDY new_object_data_pointer
+     PLA
+@@ -8319,7 +8102,9 @@
+     STA zp_various_9c ; door_type
+     CPY door_data_pointer_store
+     BEQ L3EE2 ; if so, leave
++.p_sx_3EA1                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     LDA square_orientation
++.p_sx_3EA3                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     ASL A
+     ROL A
+     ADC #$00
+@@ -8404,6 +8189,7 @@
+     BIT this_object_water_level                       ; is the square underwater?
+     BMI L3EF1 ; if so, leave
+     BIT square_orientation
++.p_sx_3F1E                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     BPL L3F24
+     LDA #$70 ; fixed velocity if square inverted
+     BPL L3F47
+@@ -8411,6 +8197,7 @@
+     LDA loop_counter
+     ROL A
+     ROL A
++.p_sx_3F28                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     STA angle
+     LDA timer_2
+     AND #$1F
+@@ -8594,6 +8381,7 @@
+     TXA
+     PHA
+     JSR count_objects_of_type_a_in_stack            ; how many are there already?
++.p_sx_4028                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     CPY #$04
+     PLA
+     BCS L403F ; if four or more, then leave
+@@ -8924,6 +8712,7 @@
+ ;;  A = this_object_data
+ ;;  Y = this_object_supporting ; CPY #&00
+ .handle_green_slime
++.p_sx_422A                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     JSR flip_object_in_direction_of_travel_on_random_3
+     LDX #$08
+     JSR npc_targetting
+@@ -9246,6 +9035,7 @@
+     LDA #$0A ; if so, damage it
+     JSR take_damage                                     ; pistol bullet damage = &0a
+ .L4425
++.p_sx_4425                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     JSR play_sound2
+     equb $17,$03,$1B,$02; sound data
+     JSR turn_to_fireball_energy_2 ; TOM had to add this...
+@@ -9255,6 +9045,7 @@
+     JSR reduce_object_energy_by_one                 ; has the bullet run out of time?
+     BEQ L4425 ; if so, explode it
+     BIT wall_collision_top_or_bottom                  ; has it collided with a wall?
++.p_sx_443B                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     BPL L4447 ; if so, it can either ricochet or explode
+     CMP #$3E
+     BCS L4425 ; if energy > &3e, explode
+@@ -9264,6 +9055,7 @@
+ .L4447
+     JSR calculate_angle_from_this_object_velocities
+     STA this_object_flags_lefted
++.p_sx_444C                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     BIT this_object_flags_lefted
+     BVC L4452
+     EOR #$FF
+@@ -9329,6 +9121,7 @@
+     LDX #$FF
+     BNE L44B6
+ .L44AC
++.p_sx_44AC                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     BIT underwater
+     BMI L44DC
+     LDA current_object_rotator_low
+@@ -9363,10 +9156,12 @@
+     LDA this_object_timer
+     CLC
+     BEQ L44EC
++.p_sx_44E1                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     DEC this_object_timer
+     LDA this_object_timer
+     BEQ L44EC
+     LSR A
++.p_sx_44E8                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     LSR A
+     AND #$01
+     SEC
+@@ -9394,6 +9189,7 @@
+     LDA this_object_type
+     SEC
+     SBC #$29
++.p_sx_450B                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     TAX
+     LDA this_object_extra
+     AND #$10
+@@ -9506,11 +9302,13 @@
+     LDX #$02 ; velocity /4
+     JSR L2557 ; get_sprite_from_velocity_X                  ; use velocity
+     LSR A
++.p_sx_45E4                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     LSR A
+     CLC
+     ADC #$64
+ .L45E8
+     PHA
++.p_sx_45E9                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     JSR flip_object_in_direction_of_travel_on_random_3
+     PLA
+ .L45ED
+@@ -9553,6 +9351,7 @@
+     LDA timer_2
+     BNE no_sound_from_bird
+     JSR whistle_sound                               ; does this also attract chatter?
++.p_sx_4628                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     JMP no_sound_from_bird
+ ;;  called with:
+ ;;  X = this_object_data
+@@ -9636,6 +9435,7 @@
+     BNE L46AB ; is it a fireball?
+ ;;  if it isn't a fireball, but we're supporting something, lose no energy - possibly a bug?
+     LDA #$58 ; &58 = coronium crystal
++.p_sx_46A3                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     JMP convert_object_to_another                   ; if so, convert to a coronium crystal
+ .L46A6
+     JSR reduce_object_energy_by_one                 ; have we run out of energy?
+@@ -9677,6 +9477,7 @@
+     LDA bullet_particle_colour_table-first_bullet_type,X
+     STA particle_colour_table+particles_icer ; set the particle colour to match bullet
+     LDY #particles_icer                      ; &2c = bullet particles
++.p_sx_46E9                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     JMP add_particle                         ; create particle
+ ;;       13 14 15 16 - icer bullet, tracer bullet, cannonball, blue death ball
+ .bullet_particle_colour_table
+@@ -10227,6 +10028,7 @@
+     JSR reduce_object_energy_by_one
+     BEQ L4ACB ; if it's run out of energy, remove it
+     CMP #$03
++.p_sx_4AA1                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     LDY #$A0
+     LDA #$03
+     BCS L4AAB ; cause it to fizzle if it's low on energy
+@@ -10461,6 +10263,7 @@
+     BNE turn_thruster_off                           ; is the thruster on?
+     INC this_object_extra
+     BPL L4C21
++.p_sx_4C1D                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     INX
+     INX
+     STX this_object_data
+@@ -10951,6 +10754,7 @@
+     LDY this_object_supporting                        ; are we supporting something?
+     BNE L4F5E ; if so, is it the player?
+     LDA #$18
++.p_sx_4F54                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     JSR take_damage                                 ; wasp / pirahna damage = &18
+ .L4F57
+     JSR play_sound
+@@ -10975,6 +10779,7 @@
+     BIT loop_counter_every_08
+     BPL L4F9B ; every 8 cycles,
+     JSR increment_timers
++.p_sx_4F85                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     AND #$02 ; pick a direction at random, x or y
+     TAX
+     LDA timer_3

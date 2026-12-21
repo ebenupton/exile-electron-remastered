@@ -1,6 +1,6 @@
 // dbg.mjs FIELDS: (debugging) start as elkrun does, run to the first process_keys, then FIELDS more; show where the foreground is
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline";
-const ROOT = "/Users/ebenupton/exile/port", R = `${ROOT}/build/min`, B = `${R}/e`;
+const ROOT = "/Users/ebenupton/exile/port4", R = `${ROOT}/build/min`, B = `${R}/e`;
 const symf = (f) => Object.fromEntries([...fs.readFileSync(f, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]]));
 const P = symf(`${B}/symbols.txt`); const h = (n) => n.toString(16); const names = Object.entries(P).filter(([n, a]) => a >= 0x400).sort((a, b) => a[1] - b[1]);
 const near = (a) => { let best = null; for (const [n, v] of names) { if (v > a) break; best = [n, v]; } return best ? `${best[0]}+${a - best[1]}` : h(a); };

@@ -1,5 +1,5 @@
-import { ELK } from "/Users/ebenupton/exile/port/harness/elk.mjs"; import { esvars } from "./esvars.mjs"; import fs from "fs";
-const ROOT = "/Users/ebenupton/exile/port", ST = `${ROOT}/build/oracle-state.bin`;
+import { ELK } from "/Users/ebenupton/exile/port4/harness/elk.mjs"; import { esvars } from "./esvars.mjs"; import fs from "fs";
+const ROOT = "/Users/ebenupton/exile/port4", ST = `${ROOT}/build/oracle-state.bin`;
 const C = await ELK.create({ state: ST, decrypted: ST + ".dec" }); const P = { ...C.P, ...esvars() }; const h = (n) => n.toString(16);
 const eng = Object.fromEntries(fs.readFileSync(`${ROOT}/build/engine.6502`, "utf8").split("\n").map((l) => /^(\w+) = &(\w+)/.exec(l)).filter(Boolean).map((m) => [m[1], parseInt(m[2], 16)]));
 const dbg = eng.ENG_HBUF + 511;

@@ -1,7 +1,7 @@
 // klean_t.mjs: every way through the particles' own slot (kp_lean, src/kq.6502), forced in turn, and its length in cycles
 // (elkx's lspan, from elk_slot_a to its RTS): all must be the same.
 import { ELK } from "./elk.mjs";
-const h = (n) => n.toString(16); const ST = "/Users/ebenupton/exile/port/build/oracle-state.bin";
+const h = (n) => n.toString(16); const ST = "/Users/ebenupton/exile/port4/build/oracle-state.bin";
 const C = await ELK.create({ state: ST, decrypted: ST + ".dec" }); const P = C.P; await C.cmd("fields 400");
 const R = (n) => Math.random() * n | 0; const hx = (a) => Buffer.from(a).toString("hex"); const VW = 7, VH = +(process.env.NVH || 4);
 const LS = `${h(P.elk_slot_a)} ${h(P.elk_slot_a + 13)} ${h(P.kp_u1)} ${h(P.kp_u2)} ${h(P.kp_make)} ${h(P.kp_open)} ${h(P.kl_empty)} ${h(P.kl_step)}`;

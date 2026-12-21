@@ -2,7 +2,7 @@
 with an image set and the driver (mkbed.py's build/min/stage/w1/bed/TAG), the FIELD and PICTURE record reader, the sprite
 images, the exact map cache (several regions: bedharvest.py).  BED_TAG picks the build (default fg).  world/bed/README.md."""
 import json, os, random, struct, subprocess, threading, numpy as np
-ROOT = '/Users/ebenupton/exile/port'; W1 = f'{ROOT}/build/min/stage/w1/bed'; TAG = os.environ.get('BED_TAG', 'fg'); O = f'{W1}/{TAG}'
+ROOT = '/Users/ebenupton/exile/port4'; W1 = f'{ROOT}/build/min/stage/w1/bed'; TAG = os.environ.get('BED_TAG', 'fg'); O = f'{W1}/{TAG}'
 SY = json.load(open(f'{O}/syms.json'))
 DRAW = SY.get('draw', 'fg')
 BG8 = SY.get('bg8', False)   # (port section 50: the background colour 8, every pixel's bit 3 flipped)

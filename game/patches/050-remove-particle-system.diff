@@ -1,0 +1,403 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -3937,260 +3937,10 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+ .plot_pixel
+-; divide by 8 to get screen character row
+-
+-    LDA pixel_y_low       ; calculate the screen address for the pixel
+-
+-    LSR pixel_y
+-    ROR A                       ; Y/2
+-    LSR pixel_y
+-    ROR A                       ; Y/4
+-    LSR pixel_y
+-    ROR A                       ; Y/8
+-    TAX
+-    AND #$07
+-    TAY                         ; Y=line in character row
+-    LDA pixel_x_low
+-    AND #%11100000
+-    ADC screen_start_square_x_low_copy
+-    STA screen_address
+-    TXA                         ; get Y coordinate
+-    AND #%11111000              ; 
+-    EOR pixel_x
+-    ADC some_screen_address_offset
+-    ROR A
+-    ROR screen_address
+-    LSR A
+-    ROR screen_address
+-    LDX velocity_signs_OR_pixel_colour
+-.L2001
+-    ORA #screen_base_page
+-    STA screen_address+1
+-.L2005
+-    LDA pixel_x_low
+-    AND #$10
+-    CMP #$10
+-    LDA #$AA ; &aa = left hand pixel
+-    BCC L2010 ; or
+-    LSR A ; &55 = right hand pixel
+-.L2010
+-    AND pixel_table,X
+-    EOR (screen_address),Y ; eor with what's already on screen
+-    STA (screen_address),Y ; plot pixel on screen
+-    RTS
+-
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-
+-.L2018
+-    DEY
+-    BPL L2005
+-    INY
+-    LDA screen_address
+-    SBC #$F8
+-    STA screen_address
+-    LDA screen_address+1
+-    SBC #$01
+-    BPL L2001
+ .plot_particle_in
+-    STA velocity_signs_OR_pixel_colour
+ .plot_particle_in_2
+-    SEC
+-    LDA particle_stack_x_low,X    ; get particle X
+-    SBC screen_start_square_x_low ; 
+-    STA pixel_x_low
+-    LDA particle_stack_x,X
+-    SBC screen_start_square_x
+-    CMP #$08 ; is the particle off the edge of the screen?
+-    BCS L207D ; if so, leave
+-    STA pixel_x
+-    LDA particle_stack_y_low,X
+-    SBC screen_start_square_y_low
+-    AND #$F8
+-    TAY
+-    LDA particle_stack_y,X
+-    SBC screen_start_square_y
+-    STA pixel_y
+-    BNE L2057
+-    CPY #$00
+-    BNE L2057
+-    BIT zp_various_a3
+-    BMI L2077
+-    RTS
+-.L2057
+-    CMP #$04
+-    BCC L2063
+-    BNE L207D
+-    CPY #$00
+-    BEQ L206D
+-    BCS L207D
+-.L2063
+-    STY pixel_y_low
+-    JSR plot_pixel
+-    BIT zp_various_a3
+-    BVS L2018
+-    RTS
+-.L206D
+-    BIT zp_various_a3
+-    BVC L207D
+-    BPL L207D
+-    DEC pixel_y
+-    LDY #$F8
+-.L2077
+-    STY pixel_y_low
+-    JSR plot_pixel
+-    SEC
+-.L207D
+-    RTS
+ .particle_evolution
+-    LDX number_of_particles
+-    BMI L207D                   ; leave if no particles
+-    LDA #$38                    ; SEC
+-    STA L2122                   ; &2122 = SEC
+-    LDA #$4C                    ; JMP $xxxx
+-    STA L215A                   ; &215a = JMP &2122
+-    LDA screen_start_square_x
+-    JSR get_water_level_for_x
+-    LDX number_of_particles_x8
+-.L2095
+-    STX zp_various_9e
+-    LDA particle_stack_type,X
+-    STA zp_various_a3
+-    AND #$07
+-    JSR plot_particle_in
+-    LDX zp_various_9e
+-    BCS L2116
+-    LDA zp_various_a3
+-    AND #$10
+-    BEQ L20D3
+-    LDY #$01
+-    LDA particle_stack_y,X
+-    CMP water_level
+-    BCC L20CA
+-    BNE L20BF
+-    LDA particle_stack_y_low,X
+-    CMP water_level_low
+-    BCC L20CA
+-.L20BF
+-    LDY #$FD
+-    JSR increment_timers
+-    AND #$07
+-    ORA #$06
+-    STA velocity_signs_OR_pixel_colour
+-.L20CA
+-    TYA
+-    ADC particle_stack_velocity_y,X
+-    BVS L20D3
+-    STA particle_stack_velocity_y,X
+-.L20D3
+-    LDA zp_various_a3
+-    AND #$F7
+-    CMP zp_various_a3
+-    BCS L20E1
+-    ADC #$01
+-    AND #$07
+-    STA velocity_signs_OR_pixel_colour
+-.L20E1
+-    DEC particle_stack_ttl,X
+-    BEQ L213A
+-.L20E6
+-    LDY #$01
+-.L20E8
+-    CLC
+-    LDA particle_stack_velocity_x,X
+-    PHA
+-    ADC particle_stack_x_low,X
+-    STA particle_stack_x_low,X
+-    BCC L20F8
+-    INC particle_stack_x,X
+-.L20F8
+-    PLA
+-    BPL L20FE
+-    DEC particle_stack_x,X
+-.L20FE
+-    INX
+-    DEY
+-    BEQ L20E8
+-    LDX zp_various_9e
+-    LDA zp_various_a3
+-    AND #$F8
+-    ORA velocity_signs_OR_pixel_colour
+-    STA particle_stack_type,X
+-    AND #$7F
+-    STA zp_various_a3
+-    JSR plot_particle_in_2
+-    LDX zp_various_9e
+-.L2116
+-    BCS L213A
+-    AND #$C0
+-    BEQ L2122
+-    LDA zp_various_a3
+-    AND #$20
+-    BEQ L2135
+-.L2122
+-    SEC
+-    TXA
+-    SBC #$08
+-    TAX
+-    BCC L212C
+-    JMP L2095
+-.L212C
+-    LDA #$60                    ; RTS
+-    STA L2122                   ; &2122 = RTS
+-    STA L215A                   ; &215a = RTS
+-    RTS
+-.L2135
+-    JSR plot_particle_in_2
+-    LDX zp_various_9e
+-.L213A
+-    LDY number_of_particles_x8
+-.L213D
+-    LDA particle_stack,Y ; particle_stack_velocity_x
+-    STA particle_stack,X ; particle_stack_velocity_x
+-    INY
+-    INX
+-    TXA
+-    AND #$07
+-    BNE L213D
+-    LDX zp_various_9e
+-    SEC
+-    LDA number_of_particles_x8
+-    SBC #$08
+-    STA number_of_particles_x8
+-    DEC number_of_particles
+-    BMI L212C
+-.L215A
+-; sometimes overwritten with a JMP
+-    RTS
+-    equw L2122                  ; JMP target
+ .add_particle_to_stack
+-    LDX number_of_particles
+-    CPX #$1F
+-    BEQ L2174
+-    INX
+-    STX number_of_particles
+-    TXA
+-    ASL A
+-    ASL A
+-    ASL A
+-    STA number_of_particles_x8
+-    STA zp_various_9e
+-    TAX
+-    BCC L218B
+-.L2174
+-    LDA timer_2
+-    AND #$F8
+-    TAX
+-    STX zp_various_9e
+-    LDA particle_stack+7,X ; particle_stack_type
+-    ORA #$80
+-    STA zp_various_a3
+-    AND #$07
+-    JSR plot_particle_in
+-    LDX zp_various_9e
+-    LDY find_carry
+-.L218B
+-    RTS
+ .add_particle
+     LDA #$01
+ .add_particles
+@@ -4257,95 +4007,18 @@
+     BCC L21FF
+     LDA this_object_width,X ; X = 2, &3c this_object_height ; X = 0, &3a this_object_width
+     LSR A
+-.L21FF
+-    ADC this_object_x_centre_low_OR_particle_x_low,X
+-    STA this_object_x_centre_low_OR_particle_x_low,X
+-    BCC L2207
+-    INC this_object_x_centre_OR_particle_x,X
+-.L2207
+-    DEX
+-    DEX
+-    BEQ L21EC
+-.L220B
+-    LDY find_carry ; particle_type
+-    LDA timer_2
+-    AND particle_colour_randomness_table,Y
+-    EOR particle_colour_table,Y
+-    PHA
+-    JSR add_particle_to_stack
+-    PLA
+-    STA zp_various_a3
+-    AND #$07
+-    STA velocity_signs_OR_pixel_colour
+-    JSR increment_timers
+-    AND particle_life_randomness_table,Y
+-    ADC particle_life_table,Y
+-    STA particle_stack+6,X ; particle_stack_ttl
+-    STX zp_various_9c
+-    LDX #$FE ; first X = &fe, Y = 0 (x direction), then X = &0, Y = 1 (y direction)
+-.L2230
+-    STX zp_various_a2
+-    JSR increment_timers
++    ADC this_object_x_low+2
++    STA this_object_x_centre_low_OR_particle_x_low+2
++    LDA this_object_x+2
++    ADC #$00
++    STA this_object_x_centre_OR_particle_x+2
++    LDA this_object_width
+     LSR A
+-    AND particle_x_velocity_randomness_table,Y    ; Y = 0, particle_x_velocity_randomness_table ; Y = 1, particle_y_velocity_randomness_table
+-    BCC L223D
+-    EOR #$FF
+-.L223D
+-    ADC velocity_y,X ; X = &fe, &b4 velocity_x ; X = &00, &b6 velocity_y
+-    JSR prevent_overflow
+-    PHA
+-    LDA timer_2
+-    AND particle_x_randomness_table,Y
+-    ADC this_object_y_centre_low_OR_particle_y_low,X ; X = &fe, &87 particle_x_low ; X = &00, &89 particle_y_low
+-    PHA
+-    LDA this_object_y_centre_OR_particle_y,X ; # X = &fe, &8b particle_x ; X = &00, &8d particle_y
++    ADC this_object_x_low
++    STA this_object_x_centre_low_OR_particle_x_low
++    LDA this_object_x
+     ADC #$00
+-    LDX zp_various_9c
+-    STA particle_stack+4,X ; particle_stack_x
+-    PLA
+-    STA particle_stack+2,X ; particle_stack_x_low
+-    PLA
+-    STA particle_stack,X ; particle_stack_velocity_x
+-    INC zp_various_9c
+-    LDX zp_various_a2
+-    INY
+-    INX
+-    INX
+-    BEQ L2230
+-    LDX zp_various_9e
+-    JSR L20E6
+-    BIT zp_various_a0 ; particle_flags
+-    BPL L2283
+-    LDY #$02
+-    INX
+-.L2271
+-    CMP #$CA
+-    LDA particle_stack,X ; particle_stack_velocity_x
+-    ADC this_object_vel_x,Y
+-    JSR prevent_overflow
+-    STA particle_stack,X ; particle_stack_velocity_x
+-    DEY
+-    DEY
+-    BEQ L2271+1
+-.L2283
+-    DEC number_particles_OR_this_object_gravity_flags ; number_of_particles
+-    BNE L220B
+-    RTS
+-.get_object_centre
+-    STX zp_various_9d ; temp
+-    LDX #$02
+-.L228C
+-    LDA this_object_width,X ; X = 2, &3c this_object_height; X = 0, &3a this_object_width
+-    LSR A ; halve it
+-    ADC this_object_x_low,X
+-    STA this_object_x_centre_low_OR_particle_x_low,X ; X = 2, &89 this_object_y_centre_low; X = 0, &87 this_object_x_centre_low
+-    LDA this_object_x,X ; X = 2, &55 this_object_y ; X = 0, &53 this_object_x
+-    ADC #$00
+-    STA this_object_x_centre_OR_particle_x,X ; X = 2, &8c this_object_y_centre; X = 0, &8b this_object_x_centre
+-    DEX
+-    DEX
+-    BEQ L228C
+-    LDX zp_various_9d ; temp
++    STA this_object_x_centre_OR_particle_x
+     RTS
+ ;;  compare two object centres
+ ;;  returns angle
+@@ -5333,32 +5006,7 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-.particle_stack
+-    equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-    equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-    equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-    equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-    equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-    equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-    equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-    equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-    equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-    equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-    equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-    equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-    equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-    equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-    equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-    equb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-
+-particle_stack_velocity_x=particle_stack+0
+-particle_stack_velocity_y=particle_stack+1
+-particle_stack_x_low=particle_stack+2
+-particle_stack_y_low=particle_stack+3
+-particle_stack_x=particle_stack+4
+-particle_stack_y=particle_stack+5
+-particle_stack_ttl=particle_stack+6
+-particle_stack_type=particle_stack+7
++.particle_stack                 ; a page, so that no indexed read of it crosses one)
+ 
+ .autofire_timeout
+     equb $00

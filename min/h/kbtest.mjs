@@ -13,7 +13,7 @@
 // share a matrix column.   env: BUILD (default build/min/e), ELKX (default build/min/elkx), VERBOSE.  Exit 0: right.
 import { EK, GAME, bycolumn, KB_BUF, KB_PREV, KB_SO, KB_PK, KB_PKH, kbsum, kbpack } from "./keys.mjs";
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline";
-const ROOT = "/Users/ebenupton/exile/port", R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
+const ROOT = "/Users/ebenupton/exile/port4", R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
 const symf = (f) => Object.fromEntries([...fs.readFileSync(f, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]]));
 const P = symf(`${B}/symbols.txt`); const h = (n) => n.toString(16);
 const PFB = 6, SPB = 5, GMB = 4;

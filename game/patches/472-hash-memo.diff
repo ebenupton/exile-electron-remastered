@@ -1,0 +1,80 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2964,7 +2964,23 @@
+ ; is there a hash table point in this square?
+ 
+     STA zp_various_9d ; background_object_number
+-    TAY               ; a = 0 - 8
++    ; (section 28, worklist item 30: the search below is a function of the square alone -- its object number and x, against
++    ; two tables nothing writes but the sentinel -- so the index it ends on (the entry, or the sentinel's place: none) is
++    ; kept with the square's memo place (mm_h: the index EOR &FF; 0: not searched since the place was given this square,
++    ; dbg_post), and a square whose index is kept goes straight to L173D_found's test with it.  Y = the place here on both
++    ; ways in (dbg_post's LDY mm_i, determine_background's hit).  The sentinel's old byte is still fetched, so the undo below
++    ; rewrites what is there)
++    ; (o3-memo: no longer so: the sentinel, its fetch and its undo are the search's alone, the undo made as the search ends,
++    ; and the kept way goes to bg_have with none of them)
++    STY bg_pl+1                 ; SMC: the place
++    LDX mm_h,Y
++    TAY
++    TXA
++    BEQ bg_search               ; (nothing kept)
++    EOR #$FF
++    TAX
++    BCC bg_have                 ; (always: C = 0 from the CMP #$09 above)
++.bg_search
+     LDX background_objects_range,Y ; use background_objects_range to
+                                    ; determine where to look
+     LDA background_objects_x_lookup,X ; in background_objects_x_lookup
+@@ -2976,7 +2992,7 @@
+ ; square_x. Check after the loop whether it was an actual entry that
+ ; was found, or the sentinel.
+ 
+-    PHA                  ; backup value of background_objects_x_lookup
++    STA bgx_save+1       ; SMC: backup value of background_objects_x_lookup, carried in the LDA # operand below (no stack)
+     LDA square_x         
+     STA background_objects_x_lookup,X ; push square_x at the end of
+                                       ; this range
+@@ -2985,8 +3001,31 @@
+ .L173D
+     INX                               ;next item
+     CMP background_objects_x_lookup,X ;found square_x?
+-    BNE L173D                         ;branch taken if square_x not
+-                                      ;found
++    BEQ L173D_found                   ;(unrolled x4: a miss here falls through at 2 cycles, not 3)
++    INX
++    CMP background_objects_x_lookup,X
++    BEQ L173D_found
++    INX
++    CMP background_objects_x_lookup,X
++    BEQ L173D_found
++    INX
++    CMP background_objects_x_lookup,X
++    BNE L173D
++.L173D_found
++    STX bg_ix+1                 ; SMC: the index the search ended on
++    LDX background_objects_range,Y    ; (o3-memo) undo the sentinel now: nothing after the search reads it
++.bgx_save
++    LDA #$00                          ; SMC: operand = the backed-up value of background_objects_x_lookup
++    STA background_objects_x_lookup,X
++.bg_ix
++    LDX #$00                    ; SMC: the index
++.bg_pl
++    LDY #$00                    ; SMC: the place: the index kept
++    TXA
++    EOR #$FF
++    STA mm_h,Y
++    LDY zp_various_9d
++.bg_have
+     TXA                               ;A = index of entry
+     CMP background_objects_range,Y    ;is it the sentinel value?
+     BCS no_background_object_in_hash  ;taken if so - i.e., no entry
+@@ -3014,9 +3053,6 @@
+ 
+ ; Undo sentinel.
+ 
+-    LDX background_objects_range,Y    
+-    PLA                               
+-    STA background_objects_x_lookup,X 
+ 
+ ; Separate out orientation and sprite.
+ 

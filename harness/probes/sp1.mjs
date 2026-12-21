@@ -1,5 +1,5 @@
-import { ELK } from "/Users/ebenupton/exile/port/harness/elk.mjs"; import { esvars } from "./esvars.mjs";
-const ROOT = "/Users/ebenupton/exile/port", ST = `${ROOT}/build/oracle-state.bin`;
+import { ELK } from "/Users/ebenupton/exile/port4/harness/elk.mjs"; import { esvars } from "./esvars.mjs";
+const ROOT = "/Users/ebenupton/exile/port4", ST = `${ROOT}/build/oracle-state.bin`;
 const C = await ELK.create({ state: ST, decrypted: ST + ".dec" }); const P = { ...C.P, ...esvars() }; const h = (n) => n.toString(16);
 const a = (n) => { const [b, o] = n.split("+"); return h((P[b] ?? parseInt(b, 16)) + (+o || 0)); };
 const [A, X, SL, F] = process.argv.slice(2);
