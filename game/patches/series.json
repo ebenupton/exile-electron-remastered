@@ -688,5 +688,23 @@
   "desc": "calculate_background's one read of map_data goes through rd_map (cold), which pages the spr bank and reads the copy the playfield's map lookup already holds; the 1,024 bytes leave main memory (map_data_bytes stays in the source, unassembled, for the build's check). map_data keeps its old address as a constant so that the pointer's page in zero page, which the trace compares, is unchanged.",
   "worth": "frees 1,024 bytes of main memory (985 free after rd_map); +0.10% mean random (3.426 -> 3.429), 0.48 reads a loop",
   "hunks": 4
+ },
+ {
+  "id": "P02",
+  "name": "loop-start-direct",
+  "group": "P",
+  "title": "The loop's start pages the hot bank itself",
+  "desc": "mx_sync (gfx_sync's call of the hot bank's sp_dr, cold) pages the hot bank from main memory and calls its entry, instead of going through TH_SPDRAW, which since E2 is the spr bank's plot logic's thunk.",
+  "worth": "-0.03% mean random (3.437 -> 3.436) after E2's +0.24%",
+  "hunks": 1
+ },
+ {
+  "id": "P03",
+  "name": "width-loop-x",
+  "group": "P",
+  "title": "The collision width loop does not keep the caller's X",
+  "desc": "cwl_xsave and cwl_exit are gone: nothing after the loop reads the X it restored, and X is &FF at both of the loop's exits, which is the value zero page &AB is given there (STX instead of LDA #&FF : STA).",
+  "worth": "13 cycles an object (77 / 115 a loop by the profile); -12 bank bytes",
+  "hunks": 5
  }
 ]
