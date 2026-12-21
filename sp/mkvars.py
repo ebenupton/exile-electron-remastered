@@ -38,7 +38,7 @@ kb_p 1      (slot 7's keyboard way, kp_kbd: scratch)
 q_wr 1      (s48: sp/dx.6502's single variables, here from its area) the queue: the foreground's end, the executor's
 q_rd 1
 W_own 1   the slot the foreground owns (&FF: none)
-W_w 1       (ret) not 0: a slot dirty, work for the tail (the foreground sets it, the tail clears it when none is)
+W_w @&2F01  (T1: main memory, so that the stub can test it) (ret) not 0: a slot dirty, work for the tail (the foreground sets it, the tail clears it when none is)
 q_ri 1      (the set-up's) the pending record's entry
 q_ctv 1     (the sheet's colour table, as ct_get finds it)
 cu_n 1      (ct_get's tries)
@@ -64,18 +64,24 @@ x_nx 1
 x_clw 1
 x_kd @&0122
 x_hot 1     (x_span's own)
-x_ud @&011C
+x_ud 1      (T2: the span's variables the hot path uses are the bank's again, 2 MHz; a sheet span's are staged: xm_*)
 x_l0 1
 x_cb 2
-x_cnt @&011A
-x_r @&011B
-x_nc @&011F
-x_cp @&011D
+x_cnt 1
+x_r 1
+x_nc 1
+x_cp 2
 x_h @&0121
 x_k @&0120
 x_ka 1
 x_m 1
-x_a @&0118
+x_a 2
+xz_a @&0118 (T2: main memory, the stack page's foot: what AUX's sheet loop reads, staged by xs_stg for a sheet span)
+xz_cnt @&011A
+xz_r @&011B
+xz_ud @&011C
+xz_cp @&011D
+xz_nc @&011F
 x_n8 1
 x_cc 1
 x_kw 1

@@ -32,3 +32,28 @@ the game's two size tables (`build/sp/swl.6502`, written by `sp/mksp.py prep`).
 - Tools: `sp/ebtest.py` runs the dry plot from the spr bank's image; the edge test's emulator has `PLSLOT` (the plot
   logic's bank) and is rebuilt by `min/edgetest/mkelkx-et.sh`; `./build.sh` builds everything in order; the game
   build takes the banks from `build/` (the stored images of earlier builds are gone from the tree).
+
+## P02 (game patch) with E2: the loop's start pages the hot bank itself
+`mx_sync` no longer goes through `TH_SPDRAW` (now the spr bank's). E2 + P02 together: 3.429 / 5.392 / 11.975 / 14.500 ->
+3.436 / 5.405 / 12.000 / 14.750 (+0.21% mean). Timing-neutral whole recording identical to the reference and the oracle
+variant at all 115,570 loops (free cycles 3,202,868,285: +0.10%); the 112 positions 0 not identical.
+
+## E3 Tail-less fields: the sound tick from the stub, no hot-bank entry when nothing is dirty (an-tail 01)
+74% of fields have no playfield tail, and half of all tails find nothing to draw, yet every field went stub ->
+hot bank -> pushes -> `snd_rx` -> charge -> `xe_run` -> `lw_ep` for the sound tick alone (408 cycles). Now `lw_nt`
+goes to `lw_ntx` (`min/lowsd.6502`): the tick's second divider write in line, then the tick with I set (the
+interrupts-off span of such a field is the stub's and the tick's alone: under 2,800 cycles after the window), and
+- no slot dirty (`W_w`, the tail's own flag, moved to main memory &2F01 so the stub can read it): `snd_n` and `xb` left
+  as `sp_exec` would leave them, out by `lw_iq`: 200 cycles;
+- a slot dirty: the hot bank by `SP_EXEC2` (&80F3), which does not run the tick again.
+Measured on top of P08: 3.405 / 5.356 / 11.888 / 14.500 -> 3.377 / 5.310 / 11.888 / 14.438 (-0.82% mean random,
+-0.86% worst windows); ops half drawn 1.34%; `lwtest` 0 wrong; 3,000-loop gate PASS.
+
+## E4 The span's variables at 2 MHz again; `ct_used` in the bank (an-tail 03, 07)
+Since the sheet went to the spr bank the executor's span variables (`x_a`, `x_cnt`, `x_r`, `x_ud`, `x_cp`, `x_nc`) were
+in main memory so that the sheet loop could read them: 117 accesses a loop from the hot path, each stretched to 1 MHz.
+They are the hot bank's again; a sheet span stages them (`xs_stg`: eight bytes to `xz_*` at &0118-&011F, which the
+spr bank's loop reads) before its thunk. `ct_used` (a colour table's 32-record scan, 0.12 times a loop) is in the
+bank's gap before the loops' page, compared against an immediate; its main-memory place (`SPLOW2`) is one byte now.
+3.377 / 5.310 / 11.888 / 14.438 -> 3.358 / 5.290 / 11.907 / 14.562 (-0.56% mean random, -0.38% worst windows; own
+worst 0.1% +0.87%: one loop's worth); ops half drawn 1.43% (to be brought back under 1.38%).

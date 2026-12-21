@@ -71,7 +71,9 @@ GUARD IPC
 \ units (a square and its 256ths), by the plotter's own index: 0 across, the new image; 1 across, the old; 2 down, the
 \ new; 3 down, the old
 \ (port4: the views P_V*, P_A*, P_L* and the plotter's sixteen bytes pz are the spr bank's, with the plot logic: sp/pl.6502)
-            SKIP &80F6 - P%     \ (spare)
+            SKIP &80F3 - P%     \ (spare)
+    ASSERT W_w = LW_WW
+    JMP sp_exec2                \ (T1: SP_EXEC2, the stub's entry in a tail-less field: sp/dx.6502)
 .sp_rw      EQUW qd_ld, qu_ld, a_eor + 3, a_st, a_cd            \ for low's lw_iq (min/mkbanks.py reads them here): the
                                 \ hot loops' restarts, up-down and upright (each one's BMI and STA 8 and 10 on); the
                                 \ sheet loop's BMI, STA, restart
@@ -80,6 +82,49 @@ ASSERT P% = &8100
             SKIP VARS_END - P%
 .sprite_width_lookup  SKIP &7D  \ the game's own two tables (copies: sp/mksp.py): each sprite's pixels across and rows, less
 .sprite_height_lookup SKIP &7D  \ one, in the top four and five bits; bit 0: its mirror flag is inverted
+\ xs_stg (T2): a sheet image's span: what AUX's sheet loop reads of the span's variables, staged in main memory (xm_*: the hot path's
+\ own are the bank's, 2 MHz), then the thunk.  A (the first line's place in its cell) kept
+.xs_stg
+    LDY x_a
+    STY xz_a
+    LDY x_a + 1
+    STY xz_a + 1
+    LDY x_cnt
+    STY xz_cnt
+    LDY x_r
+    STY xz_r
+    LDY x_ud
+    STY xz_ud
+    LDY x_cp
+    STY xz_cp
+    LDY x_cp + 1
+    STY xz_cp + 1
+    LDY x_nc
+    STY xz_nc
+    JMP TH_SPAN
+\ ct_used (T3: here from main memory (SPLOW2), 2 MHz, the table's number compared as an immediate): X = the table: C = 1 if a record
+\ that may yet be drawn or taken off uses it.  X kept
+.ct_used
+    LDA sp_xt,X
+    STA cu_c + 1
+    LDY #31
+.cu_1
+    LDA R_ct,Y
+.cu_c
+    CMP #0
+    BEQ cu_3
+.cu_2
+    DEY
+    BPL cu_1
+    CLC
+    RTS
+.cu_3
+    LDA R_n,Y
+    BEQ cu_2
+    LDA R_f,Y
+    BMI cu_2
+    SEC
+    RTS
             SKIP (-P%) AND 255  \ (the line loops: from a page's start, sp/loops.6502's one-page rule)
 INCLUDE "sp/loops.6502"
 .ct_p       SKIP 16             \ the colour tables: each one's palette
@@ -553,29 +598,8 @@ SAVE "build/sp/SPLOW.bin", SPLOW_ORG, P%
 ASSERT P% <= LOW2_ORG
 \ (s48) more rare code in main memory, after low's (min/layout.6502): xe_img's two rare cuts (sp/dx.6502), and ct_used
 ORG SPLOW2_ORG
-.splow2
-\ ---- ct_used (the foreground's ct_get, sp/plot.6502: a colour table to be made anew in place X): C = 1 if a record
-\ that may yet be drawn or taken off uses it (a sheet image's record in any entry that is not empty).  X kept
-.ct_used
-    LDA sp_xt,X
-    STA q_t + 1
-    LDY #31
-.cu_1
-    LDA R_ct,Y
-    CMP q_t + 1
-    BEQ cu_3
-.cu_2
-    DEY
-    BPL cu_1
-    CLC
-    RTS
-.cu_3
-    LDA R_n,Y
-    BEQ cu_2
-    LDA R_f,Y
-    BMI cu_2
-    SEC
-    RTS
+.splow2                         \ (T3: ct_used is the bank's again, before the loops' page: nothing of the bank's is here now)
+    EQUB 0
 SAVE "build/sp/SPLOW2.bin", SPLOW2_ORG, P%
 ASSERT P% <= &0518              \ (min/layout.6502's COLD_ORG)
 CLEAR &8000, &C000               \ (o5) AUX's cold area: the sheet, its loop, the colour tables

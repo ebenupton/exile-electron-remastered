@@ -73,3 +73,17 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
   plus the re-pick.  Bigger untried lever (not attempted: needs real hardware, conflicts with sound): later-interrupt.md's cassette timer.
 - ORDER NOW: finish/commit E2; then logic patches (an-logic 05, 02, 06, 11, 08, 09, 01, 04, 03, 10) one at a time (3000 gate + windows each,
   TN+posab every few); then tail 01, 03, 05, 07, 08, 06; then C; then sheet jobs / tick in units; then re-pick; then tree layout + docs.
+- 23:4x STATE.  Committed: E2 + P02 (loop start direct) + P03 (width-loop-x, -0.17%).  TN e2v + posab e2 running in background
+  (results: build/stage/bench/tn-e2v.out, posab-e2.out).
+  P04 (an-logic 02, cwld open fast path): posab 0/112, windows -0.34% (3.419/5.376/11.919/14.500 = -0.21% vs base): source saved as
+  build/stage/lp/before-p05.6502, NOT YET in the series/committed.
+  Queue running (bench/lpq.sh p04 p05:- p06:08 p07:09 p08:06): p05 = an-logic 11 (x loaded last), p06 = 08 (memo hit skips intro test),
+  p07 = 09 (probe reorder), p08 = 06 (plot_object fallen into).  Sources build/stage/lp/pNN.6502; results build/stage/bench/lp-pNN.txt.
+  BOOK-KEEPING TO DO when results are in: for each kept N in order: cp build/stage/lp/N.6502 game/exile.6502; tools/series.py new
+  PNN-name ...; git add game docs; commit (engine files in the working tree hold T1, uncommitted: do not `git add -A`).
+  Then restore game/exile.6502 = build/stage/lp/p08.6502 (+ later edits).
+  Edit script for the logic proposals: build/stage/lp/apply.py NN (05 02 11 08 09 06 04 defined; 04 = side-collision constant, not yet applied).
+  NEVER use pkill; kill own PIDs only.  Foreground commands are backgrounded after 180 s: use `until ...; do sleep 4; done` waits.
+- T1 (an-tail 01, tail-less stub) implemented in the working tree: sp/mkvars.py (W_w @&2F01), pf/ipc.6502 (SP_EXEC2 &80F3, LW_WW, XB_NT),
+  sp/dx.6502 (sp_exec2, sx_p/sx_t/sx_c), sp/sp.6502 (JMP sp_exec2 at &80F3), min/low2.6502 (lw_nt -> lw_ntx), min/lowsd.6502 (lw_ntx).
+  Builds; gating (3000 + lwtest) in background.  Then: tools (pslot/pcal/kbtest), windows, edge sweep (late fields), commit as E3.

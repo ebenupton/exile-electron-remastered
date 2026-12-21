@@ -29,7 +29,7 @@ XB_ST  = 154                    \ a step prepared (sp_field's particles' work)
 XB_SQ  = 124                    \ a map square made
 XB_LD  = 8                      \ an L job's draw: this + 8 a column + its record's cost (xr_ci), a record it drew (pm, plan section 65: a bound)
 XB_TV  = 24                     \ the tail's own vertical step
-XB_NT  = 189                    \ no tail (no sp_field)
+ASSERT XB_NT = 189               \ no tail (no sp_field): pf/ipc.6502's (the stub sets it too: T1)
 XB_BIG = 150                    \ an op this big never waits: no tail would hold it
 XB_SAFE = 150                   \ an op is not costed when this much is left and it is the only one queued
 \ (pm, plan section 65) the player first, never shown half drawn: its op (slot 0's) starts only if its cost with a margin fits the time
@@ -68,7 +68,12 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
 \ enabled, the queue is drawn, and low2's lw_ep pages the foreground's bank, pulls them and returns: nothing after the
 \ drawing has interrupts off.  While the playfield bank's pf_hold is raised (low2 raises it before it comes here; lw_ep
 \ lowers it) a display end runs only its frame: no tail, no step in its long slot, no drawing
+.sp_exec2                       \ (T1) a tail-less field with a slot dirty: the stub has run the sound tick (I set)
+    SEC
+    BCS sx_p                    \ (always)
 .sp_exec
+    CLC
+.sx_p
     LDA &FC
     PHA
     LDA LW_RXI
@@ -77,10 +82,16 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     PHA
     LDA TH_CUR
     PHA
+    BCC sx_t
+    LDA TH_SPB                  \ (T1) this bank current before interrupts are enabled (as snd_rx leaves it)
+    STA TH_CUR
+    BCS sx_c                    \ (always)
+.sx_t
     JSR SND_RX                  \ (st, plan section 58: the game's bank current, interrupts enabled, the sound driver's tick (min/sndl.6502),
                                 \ then this bank paged and current again, interrupts on; low's stub comes here in every field with a tail
                                 \ now, and with nothing queued the drawing below ends at once.  s48: xe_run is not called: it goes on from
                                 \ here and ends at LW_EP itself)
+.sx_c
     SEI                         \ (pm, plan section 65) the tick's time charged to the tail's (xb) now that it has run: SND_C0, and SND_CC (or
     LDA xb                      \ one more) each channel it ticked (snd_n, min/snd.6502 st_go), xb at least 0; snd_n begun again.  With I set:
     SEC                         \ a display end now (which zeroes xb: min/snd.6502 pm_nst) cannot fall between the read and the store

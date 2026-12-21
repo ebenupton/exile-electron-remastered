@@ -108,5 +108,5 @@ ASSERT lw_rx + 1 = LW_RXI AND lw_ry + 1 = LW_RYI AND lw_ep = LW_EP
     JMP lw_ix
 .lw_nt                          \ (s46: no tail: no step prepared, the last one made)
     STA LW_XD
-    JMP lw_dr
+    JMP lw_ntx                  \ (T1: a tail-less field's own way, below LOW2_ORG: min/lowsd.6502)
 .low2_end

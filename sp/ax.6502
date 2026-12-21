@@ -1,7 +1,7 @@
 \ ax.6502 (o5, study 5) -- the sheet's cold path in AUX (the fourth bank): the sheet's images (sp/mksp.py, from ax_data), the
 \ colour tables (a_ctp) and their maker (ax_ct, the foreground's ct_get through TH_CT), and the sheet loop (ax_span, the
 \ executor's x_span through TH_SPAN).  AUX's &8A67-&97FF: the Supervisor's overlay (SVA) writes over it, and ld_run loads it
-\ again from the disc's AUXC (CT_COLD, min/loader.6502).  The span's state is in main memory (x_a .. x_ct, &0118-&0123: sp/mkvars.py);
+\ again from the disc's AUXC (CT_COLD, min/loader.6502).  The span's state is in main memory (xz_a .. x_ct, &0118-&0123: sp/mkvars.py);
 \ the loop's own working state is AUX's (a_m, a_cw, a_cc, a_kw).  The screen is main memory: drawn from here directly.
 AX_LO = &8A67
 AX_HI = &9800
@@ -102,8 +102,8 @@ CLEAR AXB_LO, AXB_HI
 ORG AX_LO
 GUARD AX_HI
 .ax_lo
-\ ax_span: A = the span's first line's place in its cell; x_a its cell's screen address; x_cnt lines, x_r the image's row for the
-\ first, x_ud up-down, x_cp the stored column, x_nc byte columns, x_k the first pair, x_h the image's rows, x_kd 2 or -2 (across),
+\ ax_span: A = the span's first line's place in its cell; xz_a its cell's screen address; xz_cnt lines, xz_r the image's row for the
+\ first, xz_ud up-down, xz_cp the stored column, xz_nc byte columns, x_k the first pair, x_h the image's rows, x_kd 2 or -2 (across),
 \ x_ct the colour table (main memory: sp/dx.6502 sets them).  The executor's, interrupts on, cur_bank AUX
 .ax_span
     TAY
@@ -112,7 +112,7 @@ GUARD AX_HI
     LDA x_kd
     STA a_kd + 1
     LDA #&CA                    \ (DEX: upright; INX: up-down)
-    LDX x_ud
+    LDX xz_ud
     BEQ P% + 4
     LDA #&E8
     STA a_dir
@@ -120,57 +120,57 @@ GUARD AX_HI
     JMP a_cell
 .a_down                         \ the next cell row: 576 bytes on, the ring wrapped; into a_cell at the cell's first line
     CLC
-    LDA x_a
+    LDA xz_a
     ADC #&40
-    STA x_a
-    LDA x_a + 1
+    STA xz_a
+    LDA xz_a + 1
     ADC #2
     WRAPA
-    STA x_a + 1
+    STA xz_a + 1
     LDA #0
 .a_cell
     TAY                         \ (A = the first line's place in its cell)
-    ORA x_a
+    ORA xz_a
     STA a_eor + 1
     STA a_st + 1
-    LDA x_a + 1
+    LDA xz_a + 1
     STA a_eor + 2
     STA a_st + 2
     TYA                         \ the cell's lines from there, or all that are left: less one
     EOR #7
-    CMP x_cnt
+    CMP xz_cnt
     BCC P% + 7
-    LDA x_cnt
+    LDA xz_cnt
     SBC #1
     STA a_m
     STA a_y + 1
-    LDX x_ud
+    LDX xz_ud
     BNE a_f
-    STA a_x0 + 1                \ upright: the image's bytes from row x_r; X as Y
-    LDA x_r
+    STA a_x0 + 1                \ upright: the image's bytes from row xz_r; X as Y
+    LDA xz_r
     TAX
     SEC
     ADC a_m
-    STA x_r
+    STA xz_r
     TXA
     BCC a_d                     \ (always)
 .a_f
-    LDA #0                      \ up-down: the cell's last line is row x_r less the lines; X counts up from it
+    LDA #0                      \ up-down: the cell's last line is row xz_r less the lines; X counts up from it
     STA a_x0 + 1
     SEC
-    LDA x_r
+    LDA xz_r
     SBC a_m
     TAX
     DEX
-    STX x_r
+    STX xz_r
 .a_d
     CLC                         \ (A = the image's row for the operand)
-    ADC x_cp
+    ADC xz_cp
     STA a_cw
-    LDA x_cp + 1
+    LDA xz_cp + 1
     ADC #0
     STA a_cw + 1
-    LDA x_nc
+    LDA xz_nc
     STA a_cc
     LDA x_k
     STA a_kw
@@ -308,10 +308,10 @@ ENDIF
     JMP a_col
 .a_nc
     CLC                         \ the next cell row: 576 bytes on, the ring wrapped
-    LDA x_cnt
+    LDA xz_cnt
     SBC a_m
     BEQ a_rt
-    STA x_cnt
+    STA xz_cnt
     JMP a_down
 .a_rt
     RTS

@@ -373,7 +373,7 @@ ENDIF
     AND #7
     LDY x_hot
     BNE P% + 5
-    JMP TH_SPAN                 \ (o5: a sheet image's span: AUX's sheet loop, sp/ax.6502 ax_span, through the thunk; A = the first
+    JMP xs_stg                  \ (T2: staged first, sp/sp.6502 xs_stg) (o5: a sheet image's span: AUX's sheet loop, sp/ax.6502 ax_span, through the thunk; A = the first
     TAY                         \ line's place in its cell)
     LDA x_nc                    \ (hot: 8 x the columns, the screen's low byte at a cell row's end)
     ASL A
