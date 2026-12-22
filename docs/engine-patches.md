@@ -357,3 +357,7 @@ every plot's entry in `spr/pl.6502`. About 250 game-bank bytes, paid for by P42-
 spans by a Y-only loop, the span's direction patched once a span; an interrupted store's restart worked out again by the column's body.
 W09's sheet spans 17,406 -> 14,855 cycles (helper's figure). P50, E32 and E33 together on P49: windows 3.038 / 4.739 -> 3.029 / 4.721
 (-0.28% / -0.39%), own worst 1% 10.236 -> 10.193, the ten loops' tail -2.25%; ops half drawn 1.02% -> 0.82%.
+
+## E34 (worst-ten 18) Small ones in the hot bank and the sheet span's set-up
+`hot/dx.6502` (a reload; a retest), `hot/plot.6502` q_wh's column by EOR / AND / EOR, the span's set-up without double loads. Hot bank 1 -> 8
+free. 3.029 / 4.721 -> 3.026 / 4.715 (-0.11% / -0.11%), own worst 1% -0.12%; ten loops 96 -> 94 fields, tail -3.08%.

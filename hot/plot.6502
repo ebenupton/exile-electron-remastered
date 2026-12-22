@@ -103,16 +103,16 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
     STA d_b
 .q_wh
     \ ---- across: the image's first byte column in the world (its low byte): (x, x low) / 32, the pixel's eighth
-    LDA this_object_x_low
-    AND #&F0
-    STA q_t
-    LDA this_object_x
-    ASL q_t
-    ROL A
-    ASL q_t
-    ROL A
-    ASL q_t
-    ROL A
+    LDA this_object_x           \ (worst-ten 18: x's low five bits and x low's top three in one byte, turned three places left: the same byte)
+    EOR this_object_x_low
+    AND #&1F
+    EOR this_object_x_low
+    ASL A
+    ADC #0
+    ASL A
+    ADC #0
+    ASL A
+    ADC #0
     STA R_cl,X
     \ ---- down: its first line in the world: (y, y low) / 8
     LDA this_object_y_low

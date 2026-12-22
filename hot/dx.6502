@@ -94,7 +94,7 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
 \ xe_run: every queued slot, in order, up to the one the foreground owns (if any: it and those after wait for the next tail)
 .xe_run
     LDA xl_f                    \ (s47) an L job: the drawn records that meet it (the column brought in among their columns, or
-    BEQ xr_q                    \ their lines a strip's and one of their columns of the strip's class) listed in xl_h; no job if none;
+    BEQ xr_q + 3                \ their lines a strip's and one of their columns of the strip's class) listed in xl_h; no job if none;
     LDA #0                      \ and nothing to do at all without one and with the queue empty
     STA xl_hn
     LDY #xq_3 - xq_2b - 2       \ (w10, finding 7: with no second strip and no column, the first strip's miss goes straight to the next
@@ -293,7 +293,7 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     ASL A
     ORA D_b,X
     STA xe_d                    \ (plan section 80: no op waits for the jobs' room: what does not fit is drawn by the tail)
-    LDX xe_k
+                                \ (worst-ten 18: X is still xe_k)
     LDA xb
     CMP #XB_SAFE
     BCC xr_5

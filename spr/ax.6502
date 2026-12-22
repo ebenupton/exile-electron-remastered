@@ -116,19 +116,23 @@ GUARD AX_HI
 .a_cell
     TAY                         \ (A = the first line's place in its cell)
     ORA xz_a
-    STA a_eor + 1
-    STA a_st + 1
 IF AX_U
+    BIT xz_ud
+    BVS ac_d
     STA u_eor + 1
     STA u_st + 1
+    LDA xz_a + 1
+    STA u_eor + 2
+    STA u_st + 2
+    BVC ac_j                    \ (always)
+.ac_d
 ENDIF
+    STA a_eor + 1
+    STA a_st + 1
     LDA xz_a + 1
     STA a_eor + 2
     STA a_st + 2
-IF AX_U
-    STA u_eor + 2
-    STA u_st + 2
-ENDIF
+.ac_j
     TYA                         \ the cell's lines from there, or all that are left: less one
     EOR #7
     CMP xz_cnt
@@ -294,49 +298,62 @@ ORG AX_LO + &199            \ (&8C00: AX_DATA, hot/mksp.py, is a page on)
 .ax_data    SKIP SP_CDATA       \ the sheet's images (hot/mksp.py: AX_DATA)
 .ax_dend
 .ax_span
-    PHA                         \ the loop's operands for the span, its own loop's only
-    LDY #&D0                    \ (BNE: going on)
-    LDX #0
-    LDA x_kd
-    BPL as_1
-    LDY #&F0                    \ (BEQ: across: the stored columns backwards)
-    DEX
-    SEC
-    LDA #0
-    SBC x_h
-    BNE as_2                    \ (always)
-.as_1
-    LDA x_h
-.as_2
+    TAY                         \ the loop's operands for the span, its own loop's only (Y keeps the first line's place)
 IF AX_U
     BIT xz_ud                   \ (0 or &40)
     BVS as_d
-    STA u_dl + 1
-    STX u_dh + 1
-    STY u_wr
-    LDA x_kd
-    STA u_kd + 1
     LDA x_ct
     STA u_cv + 1
-    LDA x_h
-    STA u_h2 + 1
     LDA #LO(u_cd - (u_bk + 2))
     STA u_bk + 1
-    PLA
+    LDX x_h
+    STX u_h2 + 1
+    LDA x_kd
+    STA u_kd + 1
+    BMI u_sb
+    STX u_dl + 1                \ going on: a new stored column when the pair's place has bit 1 clear (BNE over it), the image's rows on
+    LDA #0
+    STA u_dh + 1
+    LDA #&D0
+    BNE u_ss                    \ (always)
+.u_sb
+    SEC                         \ across: the stored columns backwards (BEQ)
+    LDA #0
+    SBC x_h
+    STA u_dl + 1
+    LDA #&FF
+    STA u_dh + 1
+    LDA #&F0
+.u_ss
+    STA u_wr
+    TYA
     JMP a_cell
 .as_d
 ENDIF
-    STA d_dl + 1
-    STX d_dh + 1
-    STY d_wr
-    LDA x_kd
-    STA d_kd + 1
     LDA x_ct
     STA a_ct + 1
-    LDA x_h
-    STA d_h2 + 1
     LDA #LO(a_cd - (d_bk + 2))
     STA d_bk + 1
+    LDX x_h
+    STX d_h2 + 1
+    LDA x_kd
+    STA d_kd + 1
+    BMI d_sb
+    STX d_dl + 1                \ going on: a new stored column when the pair's place has bit 1 clear (BNE over it), the image's rows on
+    LDA #0
+    STA d_dh + 1
+    LDA #&D0
+    BNE d_ss                    \ (always)
+.d_sb
+    SEC                         \ across: the stored columns backwards (BEQ)
+    LDA #0
+    SBC x_h
+    STA d_dl + 1
+    LDA #&FF
+    STA d_dh + 1
+    LDA #&F0
+.d_ss
+    STA d_wr
     LDA #&CA                    \ (DEX: upright; INX: up-down; d_ru the other)
     LDX #&E8
     BIT xz_ud
@@ -346,7 +363,7 @@ ENDIF
 .as_3
     STA a_dir
     STX d_ru
-    PLA
+    TYA
     JMP a_cell
 .ax_cend
 .ax_hi
