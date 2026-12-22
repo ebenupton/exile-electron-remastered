@@ -43,6 +43,10 @@ f0861b6 and its dist/ image stay the good build until something beats them AND i
 3. The sound tick in stepping fields (docs/audits/tick-in-stepping-fields.md): in a PRIVATE COPY first; before any speed figure: unit timing tools, edge,
    pictures, sound sequence, lateness, pfid, and the raster margins (masked span, interrupt entry) before and after.  Margins shrink or not exact: drop it.
 4. B1's fairness: how much of -10.63% is the measuring build alone; the like-for-like figure into REPORT.md.
+5. (added, after item 3) Finding 25 GUARDED: the wind's early exit only for objects whose later code this loop cannot read `angle` before writing it (not
+   bullets: L4425 can reach the trail before move_bullet's calculation; not explosions; nothing that sucks or blows without setting it): static
+   argument and taint run; behaviour identical.  Costs more bytes or cycles than it is worth (2,775 cycles in W01, nothing in the other nine):
+   drop it and record the numbers.  NEVER the unguarded form.
 Then final gates, REPORT.md, dist/, explainer, notes.  Stop after this round unless something clearly worthwhile is left; report plainly.
 
 ## The directive and every user ruling (verbatim where quoted)
