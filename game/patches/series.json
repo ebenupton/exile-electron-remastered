@@ -1084,5 +1084,14 @@
   "desc": "suck_loop_over_objects: an object T..124 squares away on either axis cannot be in range (tools/suckdist.py runs the original's arithmetic over every pair of deltas); it takes the reject's exit, with velocity_signs' three bits shifted in as the full call would. The lowest three live slots always go the full way. State identical (posab).",
   "worth": "W08 -5,244 cycles, W03 -681",
   "hunks": 2
+ },
+ {
+  "id": "P46",
+  "name": "los-water-test",
+  "group": "P",
+  "title": "The line of sight's water test skipped when the line cannot reach the water",
+  "desc": "At los_dir, a start 33 or more rows from the water's level clears los_consider_water (the game's own switch, which every exit sets back).",
+  "worth": "ten loops -0.20% of the logic",
+  "hunks": 7
  }
 ]

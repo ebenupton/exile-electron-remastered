@@ -9206,12 +9206,29 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     CMP water_level_low
     LDA square_y
     SBC water_level
+    TAX                         ; (WG-b) the rows between the line's start and the water, kept for the test below
     ROR A
     ROR A
     ROR A
     AND #$20 ; are we underwater or not?
     EOR #$B0
     STA L3670 ; A = &b0 (BCS) or &90 (BCC)            ; self modifying code
+    ; (WG-b, worst-ten finding 4) the line is at most 255 steps of at most &20 (every caller's velocities are
+    ; determine_velocities_from_angle's of magnitude &20): 8,160 of a row's 256ths, under 32 rows.  The water test's carry can
+    ; change only where the line crosses the level or the map's top/bottom wrap: with the start 33 rows or more from the level
+    ; (X = square_y - water_level less the borrow: 33 or more, or -35 or less) and square_y in 32 .. 223 it cannot, so the test would
+    ; pass at every step: it is skipped by the game's own switch, which every exit sets back to &FF
+    TXA
+    CLC
+    ADC #34
+    CMP #67
+    BCC p_lg_los_wk
+    LDA square_y
+    SBC #32                     ; (C = 1)
+    CMP #192
+    BCS p_lg_los_wk
+    LSR los_consider_water
+.p_lg_los_wk
     LDX zp_various_9d ; tmp_x
     JSR get_wall_start_7c_7f
     ; (LOS: v3's patch 0019, the line-of-sight loop, for this build: an/LOS.md.  X counts distance_left down (the object is
@@ -9239,12 +9256,10 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     SBC #$00                    ; &00 if wall_sprite's bit 7 is set, &FF if not
     EOR support_delta_y_OR_wall_y_start_base ; 0 if wall_y_start_base is that
     ORA support_delta_x_OR_wall_y_start_lookup_pointer ; and the pointer's low byte is 0 (the table's first eight bytes: all 0)
-    BNE p_lg_los_c0
-    LDA #$4C                    ; JMP: open, the wall test is skipped
-    BNE p_lg_los_s0                      ; (always)
-.p_lg_los_c0
-    LDA #$2C                    ; BIT: the wall test runs
+    BEQ p_lg_los_s0
+    LDA #$60                    ; (WG-b: two bytes less) &60 EOR &4C = &2C, BIT: the wall test runs
 .p_lg_los_s0
+    EOR #$4C                    ; 0 -> &4C, JMP: open, the wall test is skipped
     STA p_lg_los_op             ; SMC: the opcode at p_lg_los_op
 .los_loop
     LDA support_overlap_y_OR_wall_y_start_base_4 ; square_y_low                                  ; consider the next point on our route
@@ -9275,12 +9290,10 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     SBC #$00                    ; &00 if wall_sprite's bit 7 is set, &FF if not
     EOR support_delta_y_OR_wall_y_start_base ; 0 if wall_y_start_base is that
     ORA support_delta_x_OR_wall_y_start_lookup_pointer ; and the pointer's low byte is 0 (the table's first eight bytes: all 0)
-    BNE p_lg_los_c1
-    LDA #$4C                    ; JMP: open, the wall test is skipped
-    BNE p_lg_los_s1                      ; (always)
-.p_lg_los_c1
-    LDA #$2C                    ; BIT: the wall test runs
+    BEQ p_lg_los_s1
+    LDA #$60                    ; (WG-b: two bytes less) &60 EOR &4C = &2C, BIT: the wall test runs
 .p_lg_los_s1
+    EOR #$4C                    ; 0 -> &4C, JMP: open, the wall test is skipped
     STA p_lg_los_op             ; SMC: the opcode at p_lg_los_op
     LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4 ; square_x_low
 .p_lg_los_op
@@ -9320,17 +9333,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .p_lg_los_l0
     LDA #$00                    ; SMC: distance_left at the start
     STA distance_OR_wall_sprite_4 ; distance
-    LDA support_overlap_y_OR_wall_y_start_base_4 ; square_y_low_max and the column, as the last step left them
-    AND #$F8
-    ORA #$04
-    STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4
-    LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4
-    AND #$E0
-    ASL A
-    ROL A
-    ROL A
-    ROL A
-    TAY
+    JSR p_lg_los_col            ; (WG-b: the two exits' one copy, eight bytes back) square_y_low_max and the column, as the last step left them
 .p_lg_los_ob
     LDX #$00                    ; SMC: the object
     CLC ; no obstructions found; return carry clear
@@ -9344,6 +9347,9 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     RTS
 .p_lg_los_wet                   ; (LOS) the water stops the line: the column and square_y_low_max as the original's step left them
     PHP                         ; (V from the SBC: leave_with_carry_set hands it back, as the original's)
+    JSR p_lg_los_col
+    BPL p_lg_los_ob1            ; (always: Y = 0-7)
+.p_lg_los_col
     LDA support_overlap_y_OR_wall_y_start_base_4
     AND #$F8
     ORA #$04
@@ -9355,7 +9361,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     ROL A
     ROL A
     TAY
-    BPL p_lg_los_ob1            ; (always: Y = 0-7)
+    RTS
 .p_lg_los_wall                  ; (LOS) a wall: Y and &81 are the original's already
     PHP                         ; (V from the wall test's ADC)
 .p_lg_los_ob1
@@ -9377,12 +9383,10 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     SBC #$00                    ; &00 if wall_sprite's bit 7 is set, &FF if not
     EOR support_delta_y_OR_wall_y_start_base ; 0 if wall_y_start_base is that
     ORA support_delta_x_OR_wall_y_start_lookup_pointer ; and the pointer's low byte is 0 (the table's first eight bytes: all 0)
-    BNE p_lg_los_c2
-    LDA #$4C                    ; JMP: open, the wall test is skipped
-    BNE p_lg_los_s2                      ; (always)
-.p_lg_los_c2
-    LDA #$2C                    ; BIT: the wall test runs
+    BEQ p_lg_los_s2
+    LDA #$60                    ; (WG-b: two bytes less) &60 EOR &4C = &2C, BIT: the wall test runs
 .p_lg_los_s2
+    EOR #$4C                    ; 0 -> &4C, JMP: open, the wall test is skipped
     STA p_lg_los_op             ; SMC: the opcode at p_lg_los_op
     JMP p_lg_los_x
 
