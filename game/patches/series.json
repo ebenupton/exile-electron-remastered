@@ -1120,5 +1120,14 @@
   "desc": "pwl_e1 ran the range body a second time to choose the endgame level: it loads its two bytes.",
   "worth": "ten loops -0.14% of the logic",
   "hunks": 1
+ },
+ {
+  "id": "P50",
+  "name": "rare-runs-out",
+  "group": "P",
+  "title": "Rare runs to main memory: the whistles, the scream, the misfire test, the tertiary pull-in",
+  "desc": "Four routines that cost under 10 cycles a loop together in every profile leave the game bank, for code that heavy loops run (vw_make's long way whole: engine E29).",
+  "worth": "about 150 game-bank bytes",
+  "hunks": 8
  }
 ]
