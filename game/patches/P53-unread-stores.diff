@@ -1,0 +1,134 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2622,8 +2622,7 @@
+     CMP #$10
+     BCS no_objects_to_create ; do we need to create a background
+                              ; object?
+-    TSX
+-    STX copy_of_stack_pointer   ; store the stack pointer
++                                ; (P53) copy_of_stack_pointer: handle_background_object stores its own before any handler runs
+     TAX
+     LDA object_handler_table_h,X
+     BIT background_processing_flag ; does background_processing_flag
+\ No newline at end of file
+@@ -3739,7 +3738,7 @@
+     STA this_object_data_pointer
+     LDA object_stack_target,X
+     STA this_object_target
+-    STA this_object_target_old
++                                ; (P53) this_object_target_old is not kept: nothing reads it
+     AND #$1F
+     STA this_object_target_object
+     LDA object_stack_tx,X
+\ No newline at end of file
+@@ -3754,7 +3753,7 @@
+     STA this_object_extra
+     LDA object_stack_timer,X
+     STA this_object_timer
+-    STA this_object_timer_old
++                                ; (P53) nor this_object_timer_old
+     TXA                         ; (X = current_object here, as the object_times_17 lookup above relies on)
+     TAY
+     LDA object_stack_x,X        ; (P05: loaded last, X still the slot: the range test below needs no reload)
+\ No newline at end of file
+@@ -5589,8 +5588,7 @@
+     EOR mm_wv,Y
+     STA square_sprite
+                                 ; (section 20: an ASL A here was dead: A and every flag are dead to the exit)
+-    LDA #0
+-    STA new_object_data_pointer
++                                ; (P53) new_object_data_pointer: determine_background sets it before any reader
+     LDA mm_m,Y
+     STA square_is_mapped_data
+     LDA mm_d,Y
+\ No newline at end of file
+@@ -6895,7 +6893,7 @@
+     SBC #$0F
+     STA support_delta_x_low+0
+     LDA object_stack_x,Y
+-    STA temp_a_OR_supporting_object_xy ; Port: loaded after the low byte, so no reload of the temp (it is still stored: gated state at &98)
++                                ; (P53) &98 is not kept here: its readers follow the store above, and play_sound its own
+     SBC #$00 ; is support_y > this_y_max ?
+     CPX this_object_x_max_low+0         ; C = (X >= x_max_low) = the carry the first SBC produced (was PLP)
+     SBC this_object_x_max+0
+\ No newline at end of file
+@@ -6926,8 +6924,6 @@
+     STA support_overlap_x_OR_wall_y_start_lookup_pointer_4+0
+     ORA support_overlap_x_low_OR_wall_sprite+0
+     BEQ L2B2F ; (a JMP consider_next_support, in range)
+-    LDA object_stack_x,Y
+-    STA temp_a_OR_supporting_object_xy
+     LDX current_object                          ; we've found two objects which overlap
+     TYA                                         ; (02: Y is the slot)
+     SEC                                         ; A = supporting_object, with Z, N, C = 1 and V = 0 as the ADC #$10 of &F0 + slot left them
+\ No newline at end of file
+@@ -7466,7 +7462,7 @@
+     STA square_orientation
+     EOR mm_wv,Y
+     STA square_sprite
+-    STX new_object_data_pointer
++                                ; (P53) new_object_data_pointer: as in get_wall_start_7c_7f
+     LDA mm_m,Y
+     STA square_is_mapped_data
+     LDA mm_d,Y
+\ No newline at end of file
+@@ -7562,8 +7558,7 @@
+     STA square_orientation
+     EOR mm_wv,Y
+     STA square_sprite
+-    LDA #0
+-    STA new_object_data_pointer
++                                ; (P53) new_object_data_pointer: as in get_wall_start_7c_7f
+     LDA mm_m,Y
+     STA square_is_mapped_data
+     LDA mm_d,Y
+\ No newline at end of file
+@@ -7732,7 +7727,7 @@
+ .csl1_nd7
+     SEC
+     SBC zp_various_a2
+-    STA zp_various_a2
++                                ; (P53) (&A2 is not read again before the right-hand side sets it)
+ .csl1_dc
+     CLC
+     ADC zp_various_a3
+\ No newline at end of file
+@@ -7763,7 +7758,7 @@
+     BCS L2FC1
+     LDA #$00
+ .L2FC1
+-    STA zp_various_a0 ; y_low_minus_wall_base
++                                ; (P53) (the operand below is the only reader)
+     STA smc_cmp_a0+1 ; SMC: patch the CMP operand below
+     LDA this_object_y_max_low_bumped
+     SEC
+\ No newline at end of file
+@@ -7798,7 +7793,6 @@
+     BCC collision_width_loop
+ .p_lg_cwo_next                  ; (CWO: the count-only loop's way to the next square)
+     INC square_x                                      ; if so, recalculate the square
+-    STX other_object_minus_10_OR_this_object_width_divided_32 ; keep zero page &AB as the original has it (the calls below can unwind)
+     JSR get_wall_start_80_83
+     BIT object_spans_two_squares_y                  ; does the object span a y square boundary?
+     BPL L2FFF
+\ No newline at end of file
+@@ -7862,7 +7856,7 @@
+     LDA #$FF
+     BCS csr_99                  ; (always: C = 1)
+ .collision_width_loop_done
+-    STX other_object_minus_10_OR_this_object_width_divided_32 ; the loop's exit value: X = &FF at both of its exits
++                                ; (P53) &AB no longer follows X: nothing reads it after
+     LDA wall_collision_count_bottom
+     ORA wall_collision_count_top
+     BEQ cwld_open
+\ No newline at end of file
+@@ -7937,7 +7931,7 @@
+ .csr_sub
+     SEC
+     SBC zp_various_a2
+-    STA zp_various_a2
++                                ; (P53) (nor here)
+     CLC                                 ; (copy of csr_dc..csr_done and the tail, so this path needs no JMP)
+     ADC zp_various_a3
+     ADC #$06
+\ No newline at end of file

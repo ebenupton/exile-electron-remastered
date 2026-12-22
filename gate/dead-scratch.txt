@@ -5,3 +5,10 @@
 a4 P52 map_address
 a5 P52 map_address_high
 be P52 new_object_type_pointer
+3f P53 this_object_target_old
+13 P53 this_object_timer_old
+a0 P53 zp_various_a0
+ab P53 other_object_minus_10_OR_this_object_width_divided_32
+98 P53 temp_a_OR_supporting_object_xy
+a2 P53 zp_various_a2
+bd P53 new_object_data_pointer
