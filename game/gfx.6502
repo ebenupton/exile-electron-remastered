@@ -181,12 +181,12 @@ VS_MY = VWSY * 8
     ORA scroll_square_x_velocity_high
     ORA scroll_square_y_velocity_low
     ORA scroll_square_y_velocity_high
-    BNE vm_go
+    BNE vm_gj
     LDA vm_b                    \ (both views T at the last work and the target still: the window only nears T, so they stay T)
     BEQ vm_sl
     LDA WP_SEQ                  \ (the window moved)
     CMP vm_s
-    BNE vm_rd
+    BNE vm_rj
 .vm_sl
     LDA E_VL                    \ nothing moved: S_v and S_s as they were, their motion 0 (already, if it was at the last refocus)
     ORA vm_sm
@@ -204,12 +204,10 @@ VS_MY = VWSY * 8
 .vm_q
     LDA vm_pb                   \ (S_s is T if it was)
     JMP vm_s2
-.vm_go                          \ (E6: the long way's first part is the spr bank's, spr/vw.6502 vw_go / vw_rd, by the plot's thunk:
-    LDX #&80                    \ X = &80, or &81 when vm_ec is not to be cleared.  It reads the window and works out both views:
-    BNE P% + 4                  \ vm_n, vm_m, vm_b, in main memory.  What follows stores them, with the game bank's bytes)
-.vm_rd
-    LDX #&81
-    JMP vm_ep                   \ (E9: the rest of the long way is in the cold area, main/vwe.6502: it runs in a third of the loops)
+.vm_gj                          \ (E29: the long way, whole, is main/vwe.6502, in this bank, out of a branch's reach)
+    JMP vm_go
+.vm_rj
+    JMP vm_rd
 .vm_s2
     CMP #1                      \ vm_fz: S_s is T now and was at the last refocus (A = 0)
     LDA #0
@@ -217,7 +215,7 @@ VS_MY = VWSY * 8
     EOR #&80
     STA vm_fz
     RTS
-vm_n = VM_N                     \ (E6: main memory, common/ipc.6502: the spr bank's vw_rd writes them) (cam) S_v worked out (x low, x, y low, y)
+vm_n = VM_N                     \ (E6: main memory, common/ipc.6502) (cam) S_v worked out (x low, x, y low, y)
 vm_m = VM_M                     \ (cam) S_s worked out (the same layout)
 vm_b = VM_B                     \ (cam) bit 7: S_v beyond its lead on an axis; bit 6: S_s (not T)
 .vm_ds      EQUD 0              \ (cam) S_s's motion at this refocus (x low, x, y low, y), for redraw_screen

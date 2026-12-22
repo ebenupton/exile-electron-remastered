@@ -76,7 +76,7 @@ INCLUDE "build/min/e/exile-low.6502"        \ the original's tables and game sta
 ASSERT sprite_and - game_time = &0B78 - &07FF  \ (hot: the state block as the original's; the &0206-&07FF tables before it may be in the cold area: cold.txt)
 INCLUDE "build/min/e/exile-hot.6502"
 INCLUDE "game/gfx.6502"
-INCLUDE "main/vwe.6502"          \ (E9: vw_make's long way, the game's part; R4-A: in the bank again: it runs in a third of the loops and pages nothing)
+INCLUDE "main/vwe.6502"          \ (E24, E29: vw_make's long way, whole: it runs in a third of the loops and pages nothing)
 INCLUDE "game/part.6502"          \ (the particles' requests, the game's side: pq_push, in the bank since section 13)
 INCLUDE "game/sndg.6502"          \ (fpl, plan section 71: the sound driver's tick, 2 MHz)
 .game_end

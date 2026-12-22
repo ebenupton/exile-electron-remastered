@@ -138,7 +138,7 @@ p_pt_zp = 0
 .rg_ci      EQUB 0              \ the squares left, across and down
 .rg_cj      EQUB 0
 \ (cam, plan section 76) vw_make's leads and its rarely written variables (game/gfx.6502)
-ASSERT P% = VM_ML AND VM_ML + 19 = vm_s AND VM_ML + 21 = vm_ec      \ (E6: the spr bank's spr/vw.6502 reads vm_ml, vm_s, vm_ec by common/ipc.6502's VM_ML)
+ASSERT P% = VM_ML AND VM_ML + 19 = vm_s AND VM_ML + 21 = vm_ec      \ (E6)
 .vm_ml      EQUB LO(VW_MX), HI(VW_MX), LO(VW_MY), HI(VW_MY), LO(-VW_MX), HI(-VW_MX), LO(-VW_MY), HI(-VW_MY)
             EQUB LO(VS_MX), HI(VS_MX), LO(VS_MY), HI(VS_MY), LO(-VS_MX), HI(-VS_MX), LO(-VS_MY), HI(-VS_MY)
 .vm_pb      EQUB 0, 0           \ (cam) vm_b's bit 6 at the last refocus (0 after a forced one); the two ORed (S_s not T now or then)

@@ -347,3 +347,7 @@ same. PF_AFT moves to &BA80 (the stub's part is 126 bytes: half a page reserved,
 
 ## E31 (worst-ten 22) rd_gen's row test once a row
 `main/redraw.6502`: a row of the spawning view that was in it before, with the same columns, is passed over whole (39 main bytes).
+
+## E32 `vw_make`'s long way whole in the game bank
+`main/vwe.6502` takes back its first part (E6 had put it in the spr bank for the game bank's bytes): no crossing, and no test for it at
+every plot's entry in `spr/pl.6502`. About 250 game-bank bytes, paid for by P42-P44 and P50; the spr bank's room goes to E33.
