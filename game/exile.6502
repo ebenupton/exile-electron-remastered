@@ -8759,10 +8759,45 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STA find_carry ; sucking_angle_range
     LDA angle
     STA zp_various_a0 ; sucking_angle
+    JSR wg_sq_set                ; (WG-a) the far reject's three operands, once a suck (cold; Y kept)
     LDX #$0F ; consider each other object in turn
 .suck_loop_over_objects
     CPX current_object                                ; ignoring ourselves
     BEQ suck_loop_next
+    ; (WG-a, worst-ten finding 2) an object whose square is T .. 124 squares from this one's on either axis is out of range whatever
+    ; else is true of it (tools/suckdist.py runs is_object_close_enough's arithmetic over every pair of deltas: the least
+    ; distance at a square difference a of 2 .. 33 is 8a - 11, &FF at 34 .. 124; 125 .. 130 wrap and can be near): it takes the
+    ; reject's exit without the angle and distance.  The lowest three live slots always go the full way: they rewrite every byte
+    ; a full call leaves, and velocity_signs' three bits a call, so the suck ends in the original's state.
+.p_sq_lim
+    CPX #$10                    ; SMC: the third live slot from 0, + 1
+    BCC p_sq_full
+    LDA object_stack_y,X
+    SEC
+    SBC this_object_y
+    BCS P%+4
+    EOR #$FF                    ; (C = 0: the SBC below takes one more: the difference less one, the safe way)
+.p_sq_t1
+    SBC #$00                    ; SMC: T = (sucking_distance + 18) / 8
+.p_sq_k1
+    CMP #$00                    ; SMC: 124 - T
+    BCC p_sq_far
+    LDA object_stack_x,X        ; (C = 1: the BCC fell through)
+    SBC this_object_x
+    BCS P%+4
+    EOR #$FF
+.p_sq_t2
+    SBC #$00                    ; SMC: T
+.p_sq_k2
+    CMP #$00                    ; SMC: 124 - T
+    BCS p_sq_full
+.p_sq_far
+    JSR wg_sq_far               ; (cold: velocity_signs' three bits, then the reject's exit, leave_with_carry_set: C = 1.  &99 takes
+                                ; three bits a call and its bit 7, the x delta's sign of three calls back, is the borrow into a call's
+                                ; x delta: the reject shifts in three bits with that sign made as the routine makes it; the other
+                                ; two are shifted out unread before the suck ends)
+    BCS suck_loop_next          ; (always)
+.p_sq_full
     LDA sucking_distance                              ; consider objects closer than sucking_distance
     JSR is_object_close_enough                      ; have we got line of sight to it?
     BCS suck_loop_next                              ; if not, ignore it
@@ -8791,6 +8826,80 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     BPL suck_no_damage                              ; only damage objects if sucking_damage set
     JMP o_y24                   ; (BY: rare, outlined to the cold area)
 ; Area: cold
+.wg_sq_set                       ; (WG-a) the far reject's operands for this suck.  A, X and flags lost (dead at the call); Y kept
+    LDA sucking_distance
+    CLC
+    ADC #18
+    ROR A                       ; (the carry back in: nine bits)
+    LSR A
+    LSR A
+    STA p_sq_t1+1
+    STA p_sq_t2+1
+    EOR #$FF
+    CLC
+    ADC #125                    ; 124 - T
+    STA p_sq_k1+1
+    STA p_sq_k2+1
+    LDA #$03
+    STA p_sq_n
+    LDX #$FF
+.p_sq_s
+    INX
+    CPX #$10
+    BCS p_sq_e
+    CPX current_object
+    BEQ p_sq_s
+    LDA object_stack_y,X
+    BEQ p_sq_s
+    DEC p_sq_n
+    BNE p_sq_s
+    INX
+.p_sq_e
+    STX p_sq_lim+1
+    RTS
+.p_sq_n
+    EQUB 0
+.wg_sq_far                      ; (WG-a) X = the far object.  The x delta's sign as calculate_object_centre_deltas makes it: the
+    LDA object_stack_y,X        ; (an empty slot shifts nothing in the original: only the exit)
+    BEQ p_sq_lv
+    LDA this_object_width       ; two centres (get_object_centre's, get_angle_between_objects'), the borrow from velocity_signs'
+    LSR A                       ; bit 7 (what its first ROL hands the x pass).  A, Y lost (dead: a full call follows)
+    ADC this_object_x_low
+    STA p_sq_c+1
+    LDA this_object_x
+    ADC #$00
+    STA p_sq_d+1
+    LDY object_stack_sprite,X
+    LDA sprite_width_lookup,Y
+    LSR A
+    ADC object_stack_x_low,X
+    TAY
+    LDA object_stack_x,X
+    ADC #$00
+    STA p_sq_n
+    LDA velocity_signs_OR_pixel_colour
+    ASL A                       ; C = bit 7
+    TYA
+.p_sq_c
+    SBC #$00                    ; SMC: this object's centre, low
+    LDA p_sq_n
+.p_sq_d
+    SBC #$00                    ; SMC: and high: N = the delta's sign
+    BMI p_sq_neg
+    LDA velocity_signs_OR_pixel_colour
+    ASL A
+    ASL A
+    ORA #$01                    ; the x bit: 1, not negated
+    BNE p_sq_st                 ; (always)
+.p_sq_neg
+    LDA velocity_signs_OR_pixel_colour
+    ASL A
+    ASL A
+.p_sq_st
+    ASL A
+    STA velocity_signs_OR_pixel_colour
+.p_sq_lv
+    JMP leave_with_carry_set
 .o_y24
     CMP #$04
     BCC q_y24

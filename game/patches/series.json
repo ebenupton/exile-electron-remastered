@@ -1075,5 +1075,14 @@
   "desc": "A 19-byte helper that runs when an object is pulled in from the map: cold.",
   "worth": "19 game-bank bytes",
   "hunks": 4
+ },
+ {
+  "id": "P45",
+  "name": "far-reject",
+  "group": "P",
+  "title": "Far objects rejected before the angle and distance (suck / blow)",
+  "desc": "suck_loop_over_objects: an object T..124 squares away on either axis cannot be in range (tools/suckdist.py runs the original's arithmetic over every pair of deltas); it takes the reject's exit, with velocity_signs' three bits shifted in as the full call would. The lowest three live slots always go the full way. State identical (posab).",
+  "worth": "W08 -5,244 cycles, W03 -681",
+  "hunks": 2
  }
 ]
