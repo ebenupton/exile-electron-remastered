@@ -1,0 +1,14 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4694,6 +4694,10 @@
+     LDA #$7F                            ; positive overflow (carry out is 0): saturate; &7F >= &40 so the tail is taken as before
+     BNE p_acx_pbigi
+ .p_acx_posi
++    BNE p_acx_pos2                  ; (R3-02) acceleration > 0: as before
++    LDY this_object_vel_x+0         ; acceleration 0 and velocity 0 (most objects): the sum, the decay and the store leave 0, and Y = 0
++    BEQ p_acx_endi                  ; (A = 0, C = 0 still for the ADC when the velocity is not 0)
++.p_acx_pos2
+     ADC this_object_vel_x+0
+     CMP #$40
+     BCS p_acx_ovfi                   ; Port: hot path first: A < &40, no decay tick
+\ No newline at end of file

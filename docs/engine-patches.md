@@ -214,3 +214,32 @@ to step) and does not hand the tick over when the pass's rest and the items woul
 The price: with the round-two changes in, 3.161 / 4.963 -> 3.174 / 4.998 (+0.42% / +0.70%); own worst 1% 11.130,
 0.1% 13.625; ops half drawn 1.27%. (Other tests of the guard: by the number alive, 8: 0.86, 6: 0.89 but the whole
 gain of E16 lost.) The measurements of E16 and E17 above were of a build that failed this gate.
+
+## P21-P27 (game patches): logic round three
+Seven diffs from the third analysis (`docs/audits/P21-P27-logic-round-three.md`), each state-identical on the 112
+positions: 3.174 -> 3.140 together (-1.07%); see `docs/patches.md` for each. They made the game fast enough to fail
+the particle fidelity check again (wind 0.80 steps a loop) even with E18's guard at its strictest (0.82): the cause is
+not the tick but the game's speed: the particles' pass steps every particle once for a loop, a loop that comes before
+the pass is done has no pass of its own, and in a scrolling scene (the long slot steps: five or six units a field)
+thirteen particles need over two fields.
+
+## E19 A new loop waits for a particle pass that is far behind (replaces E18's guard)
+`pq_tick` (the loop counted for the particles) first looks at the pass in hand: while `PQ_WT` (10) or more of its
+particles are still to step (the spr bank's `kp_left`) the loop waits (`pq_wait`, main memory: it pages the spr bank;
+at most 256 looks, under a field). It looks only when the pass began with that many (`PQ_PS`, &2F06, which the spr
+bank's new-pass unit writes: `KP_NEW` 384 -> 378). E18's guard in `sq_del` is removed (with the wait it changed
+nothing: 3.164 with, 3.165 without).
+
+| `PQ_WT` | wind steps a loop (bar 0.85) | windows mean random / worst |
+|---|---|---|
+| none (P27) | 0.80 FAIL | 3.140 / 4.959 |
+| 3 | 0.95 | 3.187 / 4.991 (first form, interrupts held off) |
+| 9, with E18's guard | 0.93 | 3.164 / 4.986 |
+| 12 | 0.87 | 3.144 / 4.953 |
+| **10** | **0.89** | **3.149 / 4.958** |
+
+**A fault of the first form, found by pstep_t (4 of 2,000 wrong) and pmake_t (16 wrong):** it paged the spr bank
+with interrupts held off, and a display end held off for some tens of cycles upsets the units. Both `pq_wait` and
+(while it existed) the guard page the foreground's way now (`cur_bank` first): pstep_t, pmake_t, tkcal, pslot_t,
+lwtest 0 wrong. Rule for this engine: never SEI in the foreground or the tail around more than a few cycles.
+Against the baseline: 3.149 / 4.958 / 10.975 / 13.438 = -8.08% / -7.96% / -8.21% / -7.73%; ops half drawn 1.26%.

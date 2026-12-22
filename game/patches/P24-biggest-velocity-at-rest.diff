@@ -1,0 +1,20 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4279,6 +4279,7 @@
+ .gbi2_py
+     TAY
+     LDA this_object_vel_x
++    BEQ p_gbi2_z                    ; (R3-04) no x velocity: the smaller is 0 whichever way the compare goes, and the bigger is Y
+     BPL gbi2_px
+     EOR #$FF
+     CLC
+\ No newline at end of file
+@@ -4288,6 +4289,7 @@
+ .gbi2_cmp
+     CMP #$00                        ; SMC: operand patched above
+     BCS gbi2_out
++.p_gbi2_z                           ; (A = 0, Y = the y speed: with Y = 0 too this way leaves what gbi2_out leaves: 0 stored, X = 12 if the collision bit is set)
+     STA zp_various_9d               ; the smaller goes to zp_various_9d, as the routine left it
+     CPY #$05                        ; Y = the bigger: test it directly (no TYA)
+     BCS L1BDB
+\ No newline at end of file

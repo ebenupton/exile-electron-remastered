@@ -1,0 +1,11 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4120,6 +4120,7 @@
+     BCC *+4
+     INC this_object_y
+     LDA this_object_vel_x
++    BEQ no_move_static          ; (R3-01) no x velocity (seven objects in eight): nothing below changes anything; C and A are dead at no_move_static
+     BPL *+4
+     DEC this_object_x
+     CLC
+\ No newline at end of file

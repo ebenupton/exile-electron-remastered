@@ -1,0 +1,21 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -5839,14 +5839,13 @@
+     CLC
+ .gw_slow                        ; (GWMB: C = 1, x and y matched; C = 0, not.  Nothing below changes C before p_gwb_e)
+     STY gw_i
+-    TXA
+-    PHA
++    STX p_gw_ox+1               ; (R3-03) SMC: X (0 or 4) kept in the LDX below: no handler p_gwb_e can run comes back to this routine
+     LDX #$00                    ; (GWM-lite) determine_background's first two instructions, done here: its place is Y already
+     STX new_object_data_pointer
+     JSR p_gwb_e                 ; (GWMB) determine_background past its place and its compares
+     TAY ; Y = background
+-    PLA
+-    TAX ; X is set based on how we were called
++.p_gw_ox
++    LDX #$00                    ; SMC: operand = the X this call came with
+     LDA background_wall_y_start_base_lookup,Y
+     BIT square_orientation
+     BVC L246A ; is the square flipped vertically? (&40)
+\ No newline at end of file

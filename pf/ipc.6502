@@ -78,9 +78,9 @@ TH_PA_END   = TH_SQ + 8
 SK_IT       = &B25A             \ (TK) AUX's entry for the sound tick's items (min/sndk.6502 sk_item; left by TH_PO)
 SQ_N        = &2F03             \ (TK) the sound tick's items owed to the next long slot's units (0: none; 5: the four channels and the divider; 1: the divider): the
                                 \ tail's end or the stub writes it (min/sndl.6502 sq_end, min/sndc.6502 sq_del), the long slot's units count it down (sp/part.6502 sl_0)
-KP_LA       = &9F41             \ (E18) the spr bank's kp_left (the particles of this pass still to step: sp/pa.6502 asserts it), read by sq_del (min/sndc.6502)
-SQ_P5       = 7                 \ (E18) a sounding tick's five items are not handed to the units while this many particles of the pass are still to step,
-SQ_P1       = 11                \ a silent tick's one item while this many
+KP_LA       = &9F41             \ (E18) the spr bank's kp_left (the particles of this pass still to step: sp/pa.6502 asserts it), read by the game's pq_wait (min/gfxc.6502)
+PQ_PS       = &2F06             \ (E19) the particles' pass in hand: how many it began with (the spr bank's ku_new writes it; the game's pq_tick reads it)
+PQ_WT       = 10                 \ (E19) a new loop waits while this many particles of the pass in hand are still to step (min/gfxc.6502 pq_wait)
 SQ_ROOM     = 5                 \ (TK) the tick is left to the units only if the tail left this many of their columns free (jq_g: under it when the long slot steps)
 SQ_END      = &04F8             \ (TK) the tail's end, in main memory (min/sndl.6502 sq_end): the tick handed to the units or run, then LW_EP
 PA_IQ       = &0124             \ (pa) main memory (the stack page's foot, after x_ct): kp_forget's inputs: iq, iq + 1 (the step), w_x, w_y (2);

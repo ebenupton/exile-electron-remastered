@@ -451,6 +451,7 @@ ENDIF
     LDX kp_n
     INX
     STX kp_left
+    STX PQ_PS                   \ (E19) the pass's size, in main memory for the game's pq_tick (its wait looks only when a pass this big began)
     JMP kt_new
 
 \ #PBLOCK open2

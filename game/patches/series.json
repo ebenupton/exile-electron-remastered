@@ -859,5 +859,68 @@
   "desc": "The channels' state, the envelope table and the volume move to the head of the cold area (&0518-&061C, each table within a page), so that the tick's fixed-time items, which run in the spr bank's units (E16), can read them. A reorder of the source: no instruction changed.",
   "worth": "on its own +0.48% (the tick left in the tail reads its tables at 1 MHz); with E16 -1.64% mean random; +53 bank bytes free, -88 cold",
   "hunks": 4
+ },
+ {
+  "id": "P21",
+  "name": "move-x-skipped-at-rest",
+  "group": "P",
+  "title": "move_object's x half skipped when the x velocity is 0",
+  "desc": "88% of live objects have x velocity 0 (9% y): the x half of the move adds nothing then and is branched over.",
+  "worth": "-0.26% mean random (3.174 -> 3.166), -0.15% worst windows; posab 0 of 112; +2 bank bytes",
+  "hunks": 1
+ },
+ {
+  "id": "P22",
+  "name": "x-acceleration-at-rest",
+  "group": "P",
+  "title": "The x acceleration's sum skipped when acceleration and velocity are both 0",
+  "desc": "Nothing to add and nothing to clamp: the result is the 0 already there.",
+  "worth": "-0.11% (3.166 -> 3.162); posab 0 of 112; +6 bank bytes",
+  "hunks": 1
+ },
+ {
+  "id": "P23",
+  "name": "wall-slow-x-in-operand",
+  "group": "P",
+  "title": "gw_slow's X kept in a patched operand",
+  "desc": "The slow way of the wall lookup saved and restored X through main memory; the value goes into the operand of the LDX that restores it. Safe because the counting search never reaches the background handlers' way back (find_carry's bit 7 is set throughout: an-logic3's reach.py).",
+  "worth": "-0.06% (3.162 -> 3.161), -0.08% worst windows; posab 0 of 112; +1 bank byte",
+  "hunks": 1
+ },
+ {
+  "id": "P24",
+  "name": "biggest-velocity-at-rest",
+  "group": "P",
+  "title": "static_object's biggest velocity when the x velocity is 0",
+  "desc": "The bigger of |vx| and |vy| is |vy| when vx is 0: the comparison is skipped.",
+  "worth": "-0.05% (3.161 -> 3.159); posab 0 of 112; +2 bank bytes",
+  "hunks": 2
+ },
+ {
+  "id": "P25",
+  "name": "no-object-hit",
+  "group": "P",
+  "title": "not_player2 when no object was hit",
+  "desc": "The commonest way through the object collision's tail (nothing hit) goes straight to its end.",
+  "worth": "-0.05% (3.159 -> 3.157), -0.07% worst windows; posab 0 of 112; +11 bank bytes",
+  "hunks": 1
+ },
+ {
+  "id": "P26",
+  "name": "support-scan-skips-empty",
+  "group": "P",
+  "title": "The support search jumps over empty slots",
+  "desc": "About half of the sixteen slots are empty; each cost the unrolled chain (P11) 7 cycles, 5.9 times a loop. An empty slot's block now begins with a JMP to the next block (the block's first bytes patched when the slot is reserved or removed; a one-shot at process_objects' head brings the sixteen into step with the state after a start or a restore).",
+  "worth": "-0.48% mean random (3.157 -> 3.142), -0.27% worst windows; posab 0 of 112; +34 bank bytes, +177 cold",
+  "hunks": 5
+ },
+ {
+  "id": "P27",
+  "name": "sprite-tables-off-page-edge",
+  "group": "P",
+  "title": "Five pad bytes: the sprite tables and object_stack_sprite off the page edges",
+  "desc": "Indexed reads of the two sprite size tables and of object_stack_sprite crossed a page for some indices; five bytes of padding move them clear.",
+  "worth": "-0.07% (3.142 -> 3.140), -0.45% own worst 1%; posab 0 of 112; +5 bank bytes",
+  "hunks": 1
  }
 ]

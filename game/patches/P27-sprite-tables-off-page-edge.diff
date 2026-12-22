@@ -1,0 +1,12 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -14039,6 +14039,8 @@
+     equb $18,$10,$08,$20,$9C,$39,$38,$F0,$02,$C9,$FF,$60,$20
+     equb $86,$3B,$B0,$FA,$A5,$04,$A8,$86,$AE,$20,$D8,$31,$A6
+ ; Area: common
++.sprite_tables_pad                ; (R3-07) five bytes, so that sprite_width_lookup starts a page (&8100) and neither it nor sprite_height_lookup is read across
++    equb 0,0,0,0,0              ; a page edge; the low area after it moves up 5 with it: object_stack_sprite then lies in one page too
+ .sprite_data_align                ; Port: sprite rows 32-byte aligned, so the line kernel's reads never
+ .sprite_data                    ; (MIN: no sheet: the label is all the dry plot needs)
+ 
+\ No newline at end of file
