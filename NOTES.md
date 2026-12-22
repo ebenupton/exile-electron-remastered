@@ -50,6 +50,18 @@ commits only): the tidy, faster rebuild of the Acorn Electron port of BBC Exile,
    the handlers-hot work, gt-h2, was to fix that); scrolling only through the engine, no big jumps; every screen write
    of a sprite in interrupt context; call the player "the man", never "the ship"; when a bank is full, grind bytes
    rather than redesign; "Move all agents to opus" (why this handover exists).
+9. (2026-12-22, relayed by the coordinator; the user's words:) "You should be able to run the trade autonomously. Bytes for
+   cycles, cycles for bytes, focus on the heavy scenes."  It replaces "set out the trade for the user" in the handlers-hot work:
+   the implementation agent decides.  The coordinator's reading (NOT the user's words): (a) game-bank bytes are ONE budget: rank
+   everything competing for them (what is in now and what wants in: worst-loop patches, handlers, glue, the in-tail tick, vwe,
+   sq_del, the outlined runs) by cycles saved per byte, weighted to the heavy scenes (the worst 1%, the ten loops, the worst
+   windows); fill from the top, evict what ranks below the line; (b) both ways: spend cycles in light or rare paths to buy bytes
+   (roll loops, share code, move to main memory or to a bank whose crossing is cheap), spend them where heavy loops run;
+   (c) ruling 7 on handlers is NOT cancelled: handlers go through the same ranking, each weighted by its cost in a heavy scene in
+   which it is ACTIVE, not only by how often this recording ran it; every handler still cold is listed with its size and its
+   cost a call; (d) the same for the hot bank's image set and the other banks: one ranking each, re-run once the code settles.
+   Gates, fidelity floors, state identity (with ruling 6's rules) and like-for-like measurement are NOT part of the trade.
+   The ranking table, what moved each way and the measured result: docs/byte-budget.md.
 8. Coordinator's process rules: one implementation stream; helpers only read-only or in private copies; merge helpers
    strictly one at a time with gates; if merges need rework, stop spawning parallel implementers; commit each kept step;
    a patch that saves on the worst loops and is neutral or slightly negative on the mean is acceptable (say so).
