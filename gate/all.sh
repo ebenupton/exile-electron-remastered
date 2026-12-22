@@ -7,6 +7,7 @@ bench/vbuild.sh $1 > $G/vbuild.out 2>&1
 ( bench/tn.sh $1 v > $G/tn.out 2>&1; gate/posab.sh $1 > $G/posab.out 2>&1 ) &
 GT=$(gate/gtree.sh $1); touch $G/live.done   # (the live tree is free from here: the tools and the edge test run in the copy)
 ( $GT/gate/tools.sh $1 > $G/tools.out 2>&1; $GT/gate/edge.sh $1 301 360 4 > $G/edge.out 2>&1; rm -rf $GT/build/min/edgetest/runs ) &
+( gate/late.sh $1 > $G/late.out 2>&1 ) &
 ( gate/quick.sh $1 > $G/quick.out 2>&1; [ -n "$NOPROOF" ] || gate/proofs.sh $1 > $G/proofs.out 2>&1 ) &
 wait; touch $G/all.done
-echo "== tn:"; cat $G/tn.out | cut -c1-160; echo "== posab:"; tail -1 $G/posab.out; echo "== tools:"; cut -c1-200 $G/tools.out; echo "== edge:"; tail -1 $G/edge.out; echo "== quick:"; cut -c1-200 $G/quick.out; echo "== proofs:"; cat $G/proofs.out 2>/dev/null | cut -c1-160
+echo "== tn:"; cat $G/tn.out | cut -c1-160; echo "== posab:"; tail -1 $G/posab.out; echo "== tools:"; cut -c1-200 $G/tools.out; echo "== edge:"; tail -1 $G/edge.out; echo "== quick:"; cut -c1-200 $G/quick.out; echo "== proofs:"; cat $G/proofs.out 2>/dev/null | cut -c1-160; echo "== late:"; cat $G/late.out

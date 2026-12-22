@@ -361,3 +361,13 @@ W09's sheet spans 17,406 -> 14,855 cycles (helper's figure). P50, E32 and E33 to
 ## E34 (worst-ten 18) Small ones in the hot bank and the sheet span's set-up
 `hot/dx.6502` (a reload; a retest), `hot/plot.6502` q_wh's column by EOR / AND / EOR, the span's set-up without double loads. Hot bank 1 -> 8
 free. 3.029 / 4.721 -> 3.026 / 4.715 (-0.11% / -0.11%), own worst 1% -0.12%; ten loops 96 -> 94 fields, tail -3.08%.
+
+## E35 The game's copy of the man's palette block's state initialised; lateness measured one way, and a gate
+`sp_init` publishes `mx_in` in `MX_ST` (&2F05), which only a turn of the block wrote: until the first one it held whatever memory did.
+With bit 7 wrong `mx_sync` entered the hot bank at every loop's start: 11,500 of 17,150 loops from P42-P44 on (their bytes moved what the
+loader leaves there), 4,850 before: the +0.2% those patches read. The other way round the man's hot block is never turned.
+`bench/o4an.py` took a loop's boundary at its drain's end only for a build that drains every loop (the baseline), at `gfx_sync`
+for the others (P18 on): port4 read "max 2 loops late" (4-11 of 37,500 updates: fin5, fin7, e28 and every kept set). By one yardstick
+(the drain's end where there is one, else `gfx_sync`) the baseline and every kept port4 set read 0 updates over one loop late; from
+`gfx_sync` alone the baseline has 25 and port4 6-10. So the rule was not broken: the figure was wrong. `gate/late.sh` (windows, B2, B4)
+is now a gate, in `gate/all.sh`, and `bench/wm.sh` prints it.

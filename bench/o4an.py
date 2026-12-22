@@ -7,7 +7,7 @@ the man's; ops half drawn (a display end during the op); lateness of each shown 
 boundaries (gfx_sync) and in fields; the waits (dw_bw publish waits, sp_dr loop-start drains): count and cycles a loop."""
 import sys, os, re, numpy as np
 S0 = '/Users/ebenupton/exile/port4/build/stage/bench'; H = '/Users/ebenupton/exile/port4/bench'
-SETS = sys.argv[1:]
+SETS = sys.argv[1:]; KIND = os.environ.get('KIND', 'w')   # (w: the 108 windows; b2, b4: those positions, lateness only: LATE=1)
 def sy(p): return {m.group(1): int(m.group(2)) for m in re.finditer(r"'(\w+)':(\d+)L?", open(p).read())}
 SZ = dict(m=5, p=17, s=3, e=2, g=1, i=1, w=1, v=1, d=1, x=1)
 def bl(d, n):
@@ -18,11 +18,19 @@ def bl(d, n):
     I = r[:, 12:20].copy().view('<u8')[:, 0].astype(np.int64); B = r[:, 20:]
     k = np.ones(len(G), bool); k[1:] = G[1:] != G[:-1]   # (a breakpoint's repeat)
     return F[k], G[k], I[k], B[k]
-def sd(st): return st if st.startswith('/') else f'{S0}/w-{st}'
+def bounds(G, X):
+    """the loop boundaries for lateness, one rule for every build: a loop starts for the player's eye when its start's drain (sp_dr) has
+    ended, if it had one (X), else at gfx_sync (G).  (Until 2026-12-22 the drain's end was used only for a build that drains every loop, as
+    the baseline does; one that skips the empty drains (P18) was measured from gfx_sync, and an op drawn by the drain read a loop late.)"""
+    b = G.copy(); j = np.searchsorted(X, G); nxt = np.append(G[1:], np.iinfo(np.int64).max)
+    ok = j < len(X); ok[ok] &= X[j[ok]] < nxt[ok]; b[ok] = X[j[ok]]; return b
+def sd(st): return st if st.startswith('/') else f'{S0}/{KIND}-{st}'
 def tree(st):
     c = open(f'{sd(st)}/tree').read().strip(); return c
 def symsof(st): return sy(tree(st) + '/build/min/e/symbols.txt')
-def wins(kind): return [tuple(map(int, e.split(':'))) for e in open(f'{H}/win-{kind}.txt').read().split()]
+def wins(kind):
+    if KIND != 'w': return [tuple(map(int, e.split(':'))) for e in open(f'{H}/' + dict(b2='gate-list.txt', b4='b4-list.txt')[KIND]).read().split() if ':' in e] if kind == 'rand' else []
+    return [tuple(map(int, e.split(':'))) for e in open(f'{H}/win-{kind}.txt').read().split()]
 def loadf(st, S, L):
     d = f'{sd(st)}/{L}'
     f = np.fromfile(d + '/fields.bin', dtype=np.uint16).astype(float)
@@ -30,31 +38,32 @@ def loadf(st, S, L):
     b = S['game_time'] + 1; p = np.stack([t[:, 0xE0 + S['object_stack_' + k] - b] for k in ('x', 'x_low', 'y', 'y_low')], 1)
     m = min(len(f), len(p)); return f[:m], p[:m]
 # ---- fields a loop, like for like
-Ss = {st: symsof(st) for st in SETS}
-rows = {'rand': [], 'worst': []}
-for kind in rows:
-    for L, n in wins(kind):
-        try: D = [loadf(st, Ss[st], L) for st in SETS]
-        except Exception as ex: continue
-        m = min(len(f) for f, p in D)
-        for i in range(3, m):
-            if all((D[0][1][i] == p[i]).all() for f, p in D[1:]) and max(f[i] for f, p in D) <= 60: rows[kind].append([f[i] for f, p in D])
-for k in rows: rows[k] = np.array(rows[k]).reshape(-1, len(SETS))
-allr = np.concatenate([rows['rand'], rows['worst']])
-def pc(a, b): return f"{b:.3f} ({100 * (b - a) / a:+.2f}%)"
-print(f"loops compared (the man in the same place in all {len(SETS)} sets): random {len(rows['rand'])}, worst windows {len(rows['worst'])}")
-print("fields a loop:        " + " | ".join(SETS))
-r = rows['rand']
-if len(r): print("mean, random windows: " + " | ".join([f"{r[:, 0].mean():.3f}"] + [pc(r[:, 0].mean(), r[:, j].mean()) for j in range(1, len(SETS))]))
-w = rows['worst']
-if len(w): print("mean, worst windows:  " + " | ".join([f"{w[:, 0].mean():.3f}"] + [pc(w[:, 0].mean(), w[:, j].mean()) for j in range(1, len(SETS))]))
-o = np.argsort(-allr[:, 0], kind='stable')
-for q, nm in ((0.01, '1%'), (0.001, '0.1%')):
-    n = max(1, int(round(q * len(allr)))); s = allr[o[:n]]
-    print(f"base's worst {nm} ({n} loops): " + " | ".join([f"{s[:, 0].mean():.3f}"] + [pc(s[:, 0].mean(), s[:, j].mean()) for j in range(1, len(SETS))]))
-    own = [np.sort(allr[:, j])[::-1][:n].mean() for j in range(len(SETS))]
-    print(f"own worst {nm}:            " + " | ".join([f"{own[0]:.3f}"] + [pc(own[0], own[j]) for j in range(1, len(SETS))]))
-print(f"most fields in a loop: " + " | ".join(f"{allr[:, j].max():.0f}" for j in range(len(SETS))))
+if not os.environ.get('LATE'):
+    Ss = {st: symsof(st) for st in SETS}
+    rows = {'rand': [], 'worst': []}
+    for kind in rows:
+        for L, n in wins(kind):
+            try: D = [loadf(st, Ss[st], L) for st in SETS]
+            except Exception as ex: continue
+            m = min(len(f) for f, p in D)
+            for i in range(3, m):
+                if all((D[0][1][i] == p[i]).all() for f, p in D[1:]) and max(f[i] for f, p in D) <= 60: rows[kind].append([f[i] for f, p in D])
+    for k in rows: rows[k] = np.array(rows[k]).reshape(-1, len(SETS))
+    allr = np.concatenate([rows['rand'], rows['worst']])
+    def pc(a, b): return f"{b:.3f} ({100 * (b - a) / a:+.2f}%)"
+    print(f"loops compared (the man in the same place in all {len(SETS)} sets): random {len(rows['rand'])}, worst windows {len(rows['worst'])}")
+    print("fields a loop:        " + " | ".join(SETS))
+    r = rows['rand']
+    if len(r): print("mean, random windows: " + " | ".join([f"{r[:, 0].mean():.3f}"] + [pc(r[:, 0].mean(), r[:, j].mean()) for j in range(1, len(SETS))]))
+    w = rows['worst']
+    if len(w): print("mean, worst windows:  " + " | ".join([f"{w[:, 0].mean():.3f}"] + [pc(w[:, 0].mean(), w[:, j].mean()) for j in range(1, len(SETS))]))
+    o = np.argsort(-allr[:, 0], kind='stable')
+    for q, nm in ((0.01, '1%'), (0.001, '0.1%')):
+        n = max(1, int(round(q * len(allr)))); s = allr[o[:n]]
+        print(f"base's worst {nm} ({n} loops): " + " | ".join([f"{s[:, 0].mean():.3f}"] + [pc(s[:, 0].mean(), s[:, j].mean()) for j in range(1, len(SETS))]))
+        own = [np.sort(allr[:, j])[::-1][:n].mean() for j in range(len(SETS))]
+        print(f"own worst {nm}:            " + " | ".join([f"{own[0]:.3f}"] + [pc(own[0], own[j]) for j in range(1, len(SETS))]))
+    print(f"most fields in a loop: " + " | ".join(f"{allr[:, j].max():.0f}" for j in range(len(SETS))))
 # ---- display figures
 def disp(st):
     symsp = sy(tree(st) + '/build/sp/symbols.txt')
@@ -71,7 +80,7 @@ def disp(st):
             assert (sk == ek).all(), (st, L)
             torn = s[3][:m, 1] != e[3][:m, 1]
             A['ops'] += m; A['ops0'] += (sk == 0).sum(); A['torn'] += torn.sum(); A['torn0'] += (torn & (sk == 0)).sum()
-            xx = bl(d, 'x'); gg = xx[1] if xx is not None and len(xx[1]) >= len(g[1]) - 3 else g[1]; ig = ii[1] if ii is not None else np.zeros(0, np.int64)
+            xx = bl(d, 'x'); gg = bounds(g[1], xx[1] if xx is not None else np.zeros(0, np.int64)); ig = ii[1] if ii is not None else np.zeros(0, np.int64)
             for k in range(16):
                 P = np.nonzero((ps == k))[0]; O = np.nonzero(sk == k)[0]
                 if not len(P): continue

@@ -473,6 +473,8 @@ ORG SPLOW_ORG                   \ (s47: main memory, the game's low image: main/
     STX th_pfg + 9
     STX th_pcl + 9
     STX &FE05
+    LDA mx_in                   \ (E35) the game's copy of the man's block's palette, which mx_go writes only when it turns the block over:
+    STA MX_ST                   \ until then it held whatever was in memory, and with bit 7 wrong mx_sync came in every loop (or never)
     LDA #0
     STA mv_code
     STA fl_seq
