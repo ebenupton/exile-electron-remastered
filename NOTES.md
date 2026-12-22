@@ -168,3 +168,14 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
 - RUNNING: (1) tick round two helper in build/stage/gt-e17c (TK2.patch / TK2-REPORT.md); (2) logic round three analysis
   (build/stage/an-logic3/*.diff); (3) gate/all.sh fin3 + whole.sh + measure fin3 on E17 (checkpoint for the final report).
 - Do not edit meanwhile: sound files, sp/part.6502, sp/dx.6502 (tick helper); game/exile.6502 is free once whole.sh is done.
+- 09:xx STATE.  HEAD: P27 + E19.  3.149 / 4.958 / 10.975 / 13.438 = -8.08% / -7.96% / -8.21% / -7.73% vs base; torn 1.26%.
+  Since E17: whole.sh on E17 FAILED particle fidelity (wind 0.81 < 0.85).  E18: tick round two (C2 + A of TK2; C1 not taken) and a
+  guard in sq_del (later removed).  P21-P27: logic round three (an-logic3: all seven; -1.07%); pfid failed again (0.80): the game's
+  speed starves the particles' pass in scrolling scenes.  E19: pq_wait (a new loop waits while >= 10 particles of the pass are to
+  step; PQ_PS written by the new-pass unit, KP_NEW 378).  LESSON: an SEI window in the foreground upsets the units (pstep_t/pmake_t
+  wrong): page with cur_bank instead.  gate/pfid.sh runs the fidelity check alone (needs the live tree; ~3 min).
+  pfid is noisy (+-0.03) and falls as the game gets faster: check it after every speed patch from now on.
+- RUNNING: gate/all.sh fin4, gate/whole.sh, bench/measure.sh fin4, gate/snd.sh fin4 (final set).  Then bench/b1.sh, REPORT.md.
+- Bytes: game bank 21 free (VWM build 9), cold 375, hot 38 + 51, spr AUX pieces small, tile 839 + 21.
+- Not done / ideas left: TK2's C1 (sq_del in the game bank, -0.16%, 39 bytes); a pass started from the foreground (saves a unit a
+  loop); particles two a unit; partial hand-over; an-logic3's page pads (9-11 bytes for ~18 cycles).

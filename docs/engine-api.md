@@ -46,7 +46,7 @@ when forced; every screen write of a sprite in interrupt context; scrolling only
 
 `TH_HOME`, `TH_CUR`, `TH_PFB`, `TH_SPB` (&0400-&0403); `AX_BANK` &2F00; `LW_WW` &2F01 (the hot bank's `W_w`: a slot
 dirty); `LW_PRE`, `LW_XD`; the water levels `WL_*`; `FL_W`, `QK_EQ`; the keyboard `KB_*`; the published window
-`WP_*`; `VM_N`, `VM_M`, `VM_B` &2F3C-&2F44; `E_GEN`, `E_VL`, `VW_DV`; the particles' ring `PQ_*`; the sheet span's
+`WP_*`; `VM_N`, `VM_M`, `VM_B` &2F3C-&2F44; `SQ_N` &2F03 (the tick's items owed), `MX_ST` &2F05, `PQ_PS` &2F06; `E_GEN`, `E_VL`, `VW_DV`; the particles' ring `PQ_*`; the sheet span's
 staged variables `xz_*` &0118-&011F and the particles' staged clip `PA_*` &0124-&012E; `VM_ML` &02D1 (vw_make's
 leads and flags). All in `pf/ipc.6502`.
 
