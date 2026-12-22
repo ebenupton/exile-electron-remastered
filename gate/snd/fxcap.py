@@ -42,6 +42,7 @@ else:
     emap = json.load(open(f'{S}/elk-orig-map.json'))
 e.cmd(f'sndlog {out}/snd.log')
 e.cmd('fields 100')
+if which == 'ours': e.cmd('ramw e3 5a')   # (port4: the pseudo-random byte set, so that the noises' dividers do not depend on how many ticks the start took)
 starts = []
 f0 = int(e.cmd('regs').split()[8])
 for i in only:
