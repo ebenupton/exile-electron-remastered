@@ -152,3 +152,12 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
   loop start's hot-bank call when nothing is dirty: mx_sync (game, cold) calls the hot bank only if LW_WW != 0 or the man's block
   is in the other palette (new main-memory byte MX_ST = mx_in, written by sp/po.6502 mx_go); the loop tag flip in sp_dr is only
   needed while ops are outstanding (reasoned in my notes: no outstanding D_c tags when W_w = 0).  Est. ~95 cycles a loop.
+- 04:2x STATE.  HEAD: P19.  3.216 / 5.100 / 11.503 / 14.062 = -6.13% / -5.33% / -3.79% / -3.43% vs base; torn 1.31%; never 0.
+  Since E14: P12-P17 (logic round 2: an-logic2 03 04 05 06 08 02), P18+E15 (mx_sync skips the hot bank when nothing is dirty),
+  P19 (write-back group: an-logic2 01, audit in docs/audits/).  All: posab 0 of 112.
+  Whole-recording gate PASS at E14 (115,570 loops); proofs PASS at E11; B1 at E14 -3.99% / -1.81% / -3.15%.
+  Not applied from an-logic2: 07 (tables off the page edge, 18/25, needs convert_to_coronium_boulder unmarked), the &13/&3F stores
+  (would need the trace's ignore list widened: no), gw_slow's SMC (unproven).
+- RUNNING: tick-in-units helper in build/stage/gt-tk (TK.patch, TK-REPORT.md when done).  gate/all.sh fin2 + bench/measure.sh fin2 on P19.
+- After the tick helper: decide/merge; final: gate/all.sh + gate/whole.sh (live) + bench/measure.sh + bench/b1.sh + gate/snd.sh;
+  REPORT.md (by heredoc); disc image path build/min/e/exile-min.ssd (copy to port4/exile-min.ssd? it is under build/, untracked).
