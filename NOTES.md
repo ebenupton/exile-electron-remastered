@@ -16,6 +16,20 @@ commits only): the tidy, faster rebuild of the Acorn Electron port of BBC Exile,
   B1 has NOT been rerun on HEAD (a helper measured -9.34% with E27 in its copy). REPORT.md describes fin7, not HEAD.
 - dist/exile-electron.ssd is fin7's gated image (older than HEAD).
 
+## PROGRESS since the handover (2026-12-22; newest last; read this before "Where things stand", which describes E28)
+- Kept and committed one by one: P42-P51 (game), E29-E37 (engine): the helpers' patches re-derived on HEAD, each step's figures in its
+  commit and in docs/engine-patches.md / docs/patches.md.  E28 3.043 / 4.765 / 10.460 / 12.812 -> E37 3.024 / 4.708 / 10.199 / 12.438;
+  ten loops' TN logic 829,228 -> 807,322.  E28 itself: TN whole recording IDENTICAL, posab 0, quick PASS.
+- P42-P44 (bytes) read +0.23% / +0.17% alone: that was MX_ST never initialised (E35), not the patches; and their 215 bytes pay for the rest.
+- Dropped: gt-ws PATCH-06 (sheet cost model: own worst 1% +0.31%, 0.1% +0.50%), the teleport shrink in main memory (not needed).
+- LATENESS (the user's rule: always drawn, at most one loop late): not broken; o4an.py used two yardsticks (docs/engine-patches.md E35).
+  By one yardstick the baseline and every kept port4 set have max 1.  gate/late.sh (windows, B2, B4) is a gate from E35 on.
+- Not merged yet: gt-wt PATCH-02 (fire key: changes gate/h/keys.mjs and the bench's import: only when no measurement is running),
+  gt-wk PATCH-04 (PF_TV 12), gt-h2 PATCH-04 (handlers in: goes through the hill climb).
+- The SUBSQ=1 build needs 24 game-bank bytes more than the product build: keep 24 free (build/stage/steps/a.sh builds it at every step).
+- Step scripts: build/stage/steps/a.sh NAME (build, snapshots), b.sh NAME PREV ... (posab, windows, ten loops); logs in build/stage/log.
+- Commit from the live tree with explicit paths (never `git add -A` in a borrowed directory: it once swept in a stranger's files).
+
 ## The directive and every user ruling (verbatim where quoted)
 1. The original (2026-12-21): "time to tidy up; we want this project to have four banks (game - hot code and data from
    the original game, tile - just the things required to implement the scrolling tiled background, spr - the slow path
