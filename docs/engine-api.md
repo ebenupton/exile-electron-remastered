@@ -37,8 +37,11 @@ window) -> `lw_clr` -> then:
 - else `PF_TAIL`, `PF_FREND` (-> the hot bank's `sp_field`), `lw_dr` -> the hot bank's `SP_EXEC`: the tick (interrupts
   on), then the dirty slots drawn within the tail's time (`xb`), rows handed to the units as jobs.
 
-Slots (fixed time, the tile bank's schedule): units of exactly 506 cycles: a line-loop job of the hot bank
-(`kj_go`), else a particles' unit in the spr bank (`kp_unit`, by `TH_PU`), the keyboard's read in slot 7.
+Slots (fixed time, the tile bank's schedule): units of exactly 506 cycles: in the long slot first the sound tick's
+items when the tail handed the tick over (`SQ_N`; the spr bank's `sk_item` by `TH_SQ`: E16), then a line-loop job of
+the hot bank (`kj_go`), else a particles' unit in the spr bank (`kp_unit`, by `TH_PU`); the keyboard's read in slot 7.
+The game's side of the particles: `pq_tick` once a loop, which waits for a pass far behind (`pq_wait`, E19).
+Never hold interrupts off in the foreground or the tail for more than a few cycles: page with `cur_bank`.
 Rules unchanged: every published position is drawn, at most a loop late; the man first and never half drawn but
 when forced; every screen write of a sprite in interrupt context; scrolling only by the tile bank.
 
