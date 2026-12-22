@@ -9,15 +9,18 @@
 // In a tree: PROOT=tree BUILD=tree/build/min/e SPSYM=... PFSYM=... PFENG=... node min/h/jcal.mjs N (JUD=0: no up-down entries).  Exit 0: all so.
 import { boot, h, Rn } from "./plib.mjs";
 const N = +(process.argv[2] || 40); const C = await boot(), S = C.S, P = C.P; await C.cmd("fields 300");
-const RET = S.sl_1 + 3, JQN = 16, UNIT = +(process.env.UNIT || 506), MAXC = +(process.env.MAXC || 16);
+const RET = S.sl_1 + 3, JQN = 16, UNIT = +(process.env.UNIT || 506) + (S.sl_it !== undefined ? 9 : 0), MAXC0 = +(process.env.MAXC || 16); let MAXC = MAXC0;   // (TK: the span from sl_1, the long slot's own JSR kj_first (9 cycles more): a unit that is one of the sound tick's items does not pass kj_first, and a span begun in slot 8 would end here)
+const SQ_N = S.sl_it === undefined ? null : parseInt(/^SQ_N\s*=\s*&(\w+)/m.exec((await import("fs")).readFileSync(new URL("../../pf/ipc.6502", import.meta.url), "utf8"))[1], 16);
 await C.espan([]);
 const MARK = ["kj_go", "kj_more", ...(process.env.SHEET === "0" ? [] : ["ks_go"]), "kt_none", "kt_new", "kt_step", "kt_make", "kt_dead", "kt_xout", "kt_yout", "kt_o1", "kt_o2"];
-await C.cmd(`lspan ${h(S.kj_first)} ${h(RET)} ${MARK.map((m) => h(S[m])).join(" ")}`);
+await C.cmd(`lspan ${h(S.sl_it !== undefined ? S.sl_1 : S.kj_first)} ${h(RET)} ${MARK.map((m) => h(S[m])).join(" ")}`);
 const names = (bits) => MARK.filter((m, i) => bits >> i & 1).join(",") || "?";
 const lens = {}; let bad = 0, wrong = 0, checked = 0, qbad = 0, sbad = 0;
 const lo = S.sp_data, hi = S.sp_dend; const XT = [...await C.sp(S.sp_xt, 16)];
 if (process.env.SHEET !== "0") await C.spw(S.sp_ct, Array.from({ length: 256 }, () => Rn(256)));   // (the colour tables random: every byte's way tried)
 for (let t = 0; t < N; t++) {
+  await C.cmd(`bp ${h(P.lw_de)} 99`); { const r = await C.cmd("run 50"); if (!r.startsWith("@hit")) throw new Error("no interrupt: " + r); }
+  if (SQ_N !== null) MAXC = MAXC0 - (await C.mem(SQ_N, 1))[0];   // (TK: the tail left the tick to this long slot's units only with that much of their room free, sp/dx.6502 xr_xk: the test may queue the rest)
   const m = t % 8; const K = 1 + Rn(4); const wp = await C.sp(S.w_pa, 2); const WP = process.env.WIN === "0" ? null : wp[0] | wp[1] << 8; const ents = []; let cols = 0; const used = new Set();
   for (let k = 0; k < K; k++) {
     const n = 1 + Rn(Math.min(4, MAXC - cols)); if (cols + n > MAXC) break; cols += n;
@@ -31,7 +34,6 @@ for (let t = 0; t < N; t++) {
     ents.push({ sa, ia, n, m, hgt, ud: process.env.JUD === "0" ? 0 : Rn(2) });
   }
   // to the field's interrupt (low2's lw_de), the queue written there
-  await C.cmd(`bp ${h(P.lw_de)} 99`); const r = await C.cmd("run 50"); if (!r.startsWith("@hit")) throw new Error("no interrupt: " + r);
   const r0 = Rn(JQN); const arr = { jq_sl: [], jq_sh: [], jq_il: [], jq_ih: [], jq_m: [], jq_h: [], jq_c: [] };
   const cur = {}; for (const k in arr) cur[k] = [...await C.sp(S[k], JQN)];
   ents.forEach((e, k) => { const i = (r0 + k) % JQN; cur.jq_sl[i] = e.sa & 255; cur.jq_sh[i] = e.sa >> 8; cur.jq_il[i] = e.ia & 255; cur.jq_ih[i] = e.ia >> 8; cur.jq_m[i] = e.m | (e.ud ? 0x80 : 0) | (e.sheet ? 0x40 : 0); cur.jq_h[i] = e.sheet ? e.ct : e.hgt; cur.jq_c[i] = e.sheet ? e.op : e.n; });

@@ -134,6 +134,7 @@ ASSERT af_tre - af_tr < UI_ZB
 .af_cmd     EQUS "RUN SUPER", 13
 .af_cmde
 .af_zb      SKIP 4
+.af_end
 ASSERT P% <= AUX_CP
 ASSERT PX_OFF >= &4F9 AND PX_OFF + PX_N <= &4FF AND CP_BUF + PX_OFF >= CP_BUF + &400
 \ the copier: run at CP_RUN (the game bank paged, then AUX again); kept at AUX_CP
@@ -178,4 +179,5 @@ ORG CP_RUN
 .cp_end
 COPYBLOCK CP_RUN, cp_end, AUX_CP
 CLEAR CP_RUN, cp_end
+INCLUDE "min/sndk.6502"          \ (TK: the sound tick's fixed-time items, in this area's free bytes and after the thunks)
 SAVE "build/min/e/AUXUI.bin", AUX_CTL, AUX_P

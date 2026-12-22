@@ -1,5 +1,5 @@
 \ sndl.6502 -- (st, plan section 58) the sound driver's two entries the sprite bank calls, in page 4 after f9_arm (min/layout.6502;
-\ their addresses are the inter-bank area's SND_W1 and SND_RX, pf/ipc.6502).  min/snd.6502 has the rest and the account.
+\ their addresses are the inter-bank area's SND_W1 and SQ_END, pf/ipc.6502).  min/snd.6502 has the rest and the account.
 ORG SND_W1
 \ ---- snd_w1: the field's divider written, at a fixed time in the engine's frame: from the sprite bank's slot code (sp/part.6502:
 \ ss_7 when the window moved this field, else the end of the slot below the window, ss_lq/ss_lf), I set, the sprite bank paged.
@@ -23,24 +23,30 @@ ORG SND_W1
     RTS
 .w1_op
     EQUB &2C, &2C, &8D, &2C
-ASSERT P% <= SND_RX AND HI(w1_op) = HI(w1_op + 3)
-ORG SND_RX
-\ ---- snd_rx: from sp_exec (the sprite bank's), I set, the foreground's A, X, Y and bank kept on the stack: the game's
-\ bank the one a display end restores (cur_bank), interrupts on, the field's tick (snd_run), then the sprite bank paged and current
-\ again; back with interrupts on (sp_exec goes on to its drawing).  A display end meanwhile is a frame only (pf_hold is raised): its
-\ stub's tick is owed to this one if it came during it (min/snd.6502 snd_run)
-.snd_rx                         \ (fpl2: snd_run's work in line, the game bank paged here with I set and the tick entered directly: fewer 1 MHz
-    LDA lw_gm                   \ instructions a field; snd_run itself is the stub's, for a field that is only its frame)
+ASSERT P% <= SQ_END AND HI(w1_op) = HI(w1_op + 3)
+ORG SQ_END
+\ ---- sq_end (TK; it was snd_rx, the tick at the tail's start): the tail's end, from the hot bank's xr_xk (sp/dx.6502), interrupts on, the hot
+\ bank paged and current, the playfield's pf_hold still raised (a display end now is a frame only).  A = the next tail's time, X = the
+\ columns of the units' room the tail's jobs left (jq_g: under SQ_ROOM when the coming long slot steps, or when the jobs need the units).
+\ The game's bank paged and current; then the field's tick: left to the coming long slot's units (sq_del: its items, min/sndk.6502; the
+\ game clock stepped here) if there is room, else run now as it always was (snd_tick_g; owed to one under way: snd_q).  Then the next
+\ tail's time (after the tick: a display end during it zeroes xb for a tail that is over) and LW_EP
+.sq_end
+    PHA
+    LDA lw_gm
     STA cur_bank
     STA ROMSEL
+    CPX #SQ_ROOM
+    BCC sq_tk
+    JSR sq_del                  \ (C = 1: an earlier tick's items are still owed: this one here)
+    BCC sq_x
+.sq_tk
     INC snd_q                   \ (&FF -> 0: none under way, this one runs; else owed to the one under way)
-    CLI
-    BNE rx_r
+    BNE sq_x
     JSR snd_tick_g
-.rx_r
-    LDA lw_sp
-    STA cur_bank
-    STA ROMSEL
-    RTS
+.sq_x
+    PLA
+    STA XB_Z
+    JMP lw_ep
 .sndl_end
 ASSERT sndl_end <= COLD_ORG

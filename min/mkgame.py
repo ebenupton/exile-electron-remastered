@@ -58,6 +58,14 @@ if os.path.exists(B + '/AUX.bin'):          # (wa: the fourth bank; a layout wit
         for q in (sym['AUX_P'], sym['AUX_D']):  # the default position: the block, and zero page at +&400
             aux[q - 0x8000:q - 0x8000 + 0x383] = init[0xE0:]; aux[q - 0x8000 + 0x400:q - 0x8000 + 0x4E0] = init[:0xE0]
         open(B + '/AUXD.bin', 'wb').write(aux)
+    if 'sk3_lo' in sym:                     # (TK: the sound tick's items, min/sndk.6502: pieces 1 and 2 are in AUXUI.bin; piece 3 after the thunks; all three into AUX.bin
+        ax0 = bytearray(open(B + '/AUX.bin', 'rb').read()); ax0 += bytes(0x4000 - len(ax0)); ui = open(B + '/AUXUI.bin', 'rb').read(); u0 = 0xB000   # too, which the harnesses load)
+        for lo, data in ((sym['sk1_lo'], ui[sym['sk1_lo'] - u0:sym['sk1_hi'] - u0]), (sym['sk2_lo'], ui[sym['sk2_lo'] - u0:sym['sk2_hi'] - u0]), (sym['sk3_lo'], open(B + '/SK3.bin', 'rb').read()), (sym['sk4_lo'], open(B + '/SK4.bin', 'rb').read())):
+            for im in (ax0, aux):
+                assert bytes(im[lo - 0x8000:lo - 0x8000 + len(data)]) in (bytes(len(data)), bytes(data)), 'AUX at &%04X is not free for the sound items' % lo
+                im[lo - 0x8000:lo - 0x8000 + len(data)] = data
+        open(B + '/AUX.bin', 'wb').write(ax0)
+        if 'super_start' in sym: open(B + '/AUXD.bin', 'wb').write(aux)
     files += [('AUX', bytes(aux), BUF, BUF)]
     if any(aux[0x0A67:0x1800]): files += [('AUXC', bytes(aux[0x0A00:0x3000]), BUF, BUF)]   # (o5: AUX's cold area, which ld_run loads again after SVA: min/loader.6502; pa: and the particles, &9800-&AFFF)
 if os.path.exists(B + '/SV.bin'):          # (sv, plan section 56: the Supervisor's F1, F2, F6 overlay, at the disc's end: SV run at &1D00,

@@ -1,0 +1,448 @@
+\ sndk.6502 -- (TK) the sound driver's tick as fixed-time ITEMS, run in the long slot's idle units (sp/part.6502 sl_0) in place of
+\ the tick in the tail (min/sndg.6502 snd_tick_g, which stays for the tails that keep it).  In the spr bank (AUX), in bytes its UI
+\ part leaves free (min/uiaux.6502 includes this file; min/mkgame.py lays the pieces into AUX.bin too, for the harnesses); entered
+\ from the hot bank by the thunk sq_in (sp/path.6502: LDA #AUX : STA &FE05 : JMP SK_IT) with X = the item, left by TH_PO (the hot
+\ bank paged, its RTS).  Interrupts off.  The channels' tables and the envelope table are in main memory (the cold area's head,
+\ game/exile.6502: each within a page), so that this bank reads them; main memory is on the 1 MHz clock, so every way's pad is
+\ measured, not counted (min/h/tkcal.mjs: every way through an item the same length, and the tables after it as the old tick
+\ leaves them).
+\   items 5, 4, 3, 2: channel 3, 2, 1, 0: st_go's body (both envelope halves, the fall of 2, the level) -> sk_lv (0: not heard:
+\     a channel at rest, the noise channel under SND_NTHR; the noise's bonus added), sk_any (a channel ticked), sk_sc (a scan made)
+\   item 1: the choice among sk_lv (st_cmp's rule: the loudest above SND_THR - 1, ties to the higher channel), then st_div and
+\     snd_out: the pseudo-random byte, snd_act (E8), the divider (a tone's by the original's map, worked out without its loops; a
+\     noise's two random ones), snd_s1, snd_s2, snd_wx.  When no scan was made (snd_act was 0 when the tick was handed over) it is
+\     the only item, and it leaves snd_act alone
+\ The pads (found by min/h/tkcal.mjs; SK_PC and SK_PD make an item's unit as long as any other unit of the long slot):
+SK_PG = 10
+SK_PI = 346
+SK_AI = 30
+SK_AA = 92
+SK_AN = 10
+SK_AF = 86
+SK_AS = 32
+SK_AR = 14
+SK_BI = 30
+SK_BA = 92
+SK_BN = 10
+SK_BF = 110
+SK_BS = 32
+SK_BR = 14
+SK_CU = 160
+SK_DT = 82
+SK_DS = 114
+SK_DN = 0
+SK_PC = 80
+SK_PD = 50
+SK1_LO = &B25A                  \ (after the copier's image: to AUX_P)
+SK2_LO = af_end                 \ (after aux_f9, min/uiaux.6502: to AUX_CP)
+SK3_LO = &BF70                  \ (after the thunks TH_PA: to TH_SPDRAW)
+SK3_HI = &BFDB
+SK4_LO = &B9CD                  \ (after the colour tables' maker and palettes, sp/ax.6502: to AUX_D)
+SK4_HI = &BA00
+MACRO SKS n                     \ exactly n cycles of this bank's (0, or 2 to 11): no register
+    IF n AND 1
+        JMP P% + 3
+        IF n > 3
+            FOR q, 1, (n - 3) DIV 2
+                NOP
+            NEXT
+        ENDIF
+    ELIF n > 0
+        FOR q, 1, n DIV 2
+            NOP
+        NEXT
+    ENDIF
+ENDMACRO
+MACRO SKD n                     \ exactly n cycles (0, or 2 up); from 12 on Y is spoilt (sp/part.6502's KD)
+    IF n < 12
+        SKS n
+    ELIF (n - 1) MOD 5 = 1
+        LDY #(n - 1) DIV 5 - 1
+        DEY
+        BNE P% - 1
+        ASSERT HI(P%) = HI(P% - 3)
+        SKS 6
+    ELSE
+        LDY #(n - 1) DIV 5
+        DEY
+        BNE P% - 1
+        ASSERT HI(P%) = HI(P% - 3)
+        SKS (n - 1) MOD 5
+    ENDIF
+ENDMACRO
+ASSERT SK1_LO >= AUX_CP + (cp_end - cp_run) AND HI(sound_data_big_lookup_table) = HI(sound_data_big_lookup_table + 207)
+ASSERT HI(sound_duration) = HI(sound_duration + 7) AND HI(sound_channel_table_indexes) = HI(sound_channel_table_indexes + 7)
+ASSERT HI(sound_channel_counters) = HI(sound_channel_counters + 7) AND HI(sound_data_11c4) = HI(sound_data_11c4 + 7)
+ASSERT HI(sound_duration_low) = HI(sound_duration_low + 7) AND HI(sound_data_11d4) = HI(sound_data_11d4 + 7)
+ASSERT HI(sound_channel_distances) = HI(sound_channel_distances + 3) AND sound_duration < &8000 AND volume < &8000
+ASSERT sound_data_119c = sound_data_11a0 - 4      \ (the map below is the original's tables': &00, &40, &84, &B6; &E0, &10, &4A, &80)
+
+\ ==== piece 1: the item's entry and a channel's item =======================================================
+ORG SK1_LO
+GUARD AUX_P
+.sk1_lo
+.sk_item                        \ X = the item: 1 the divider; 2-5 channel X - 2
+    DEX
+    BEQ kc_dj
+    DEX
+    LDA #&FF                    \ a scan is made
+    STA sk_sc
+    LDA sound_duration_low,X    \ (st_lp's test: at rest with no amplitude count and an amplitude under 2)
+    BNE kc_g1
+    LDA sound_duration,X
+    CMP #2
+    BCS kc_go
+.kc_idle
+    LDA #0                      \ at rest: not heard
+    SKD SK_PI
+    JMP kc_st
+.kc_dj
+    JMP sk_dv
+\ the amplitude half's ways' pads (before it: its branches reach back)
+.ka_i                           \ no amplitude count: the fall of 2
+    SKD SK_AI
+.ka_f                           \ the count ran out: the same
+    SKD SK_AF
+    JMP kc_dc
+.ka_a
+    SKD SK_AA
+    LDY sound_channel_table_indexes,X
+    JMP ka_ad
+.ka_n
+    SKD SK_AN
+    JMP ka_nx
+.ka_s
+    SKD SK_AS
+    LDY sound_channel_table_indexes,X
+    INY
+    JMP ka_st
+.ka_r
+    SKD SK_AR
+    LDY sound_data_11d4,X
+    JMP ka_rp
+.kc_g1
+    SKS SK_PG
+.kc_go
+    LDA #&FF                    \ a channel ticked
+    STA sk_any
+\ ---- the amplitude half (the original's process_sound, as min/sndg.6502 st_go has it in line; Y loaded where it is first wanted)
+    CLC
+    LDA sound_duration_low,X
+    BEQ ka_i
+    LDA sound_channel_counters,X
+    BNE ka_a
+    LDA sound_data_11c4,X
+    BNE ka_n
+    DEC sound_duration_low,X
+    BEQ ka_f
+.ka_nx
+    LDY sound_channel_table_indexes,X
+    INY
+    LDA sound_data_big_lookup_table,Y
+    BPL ka_s
+    DEC sound_data_11c4,X
+    BPL ka_r
+    AND #&7F
+    STA sound_data_11c4,X
+    INY
+    TYA
+    STA sound_data_11d4,X       \ (Y is what the original loads again from here)
+.ka_rp
+    LDA sound_data_big_lookup_table,Y
+.ka_st
+    STA sound_channel_counters,X
+    INY
+    TYA
+    STA sound_channel_table_indexes,X
+.ka_ad
+    LDA sound_duration,X
+    ADC sound_data_big_lookup_table,Y
+    STA sound_duration,X
+    DEC sound_channel_counters,X
+\ ---- the pitch half (the amplitude half advanced, or fell by 2 and is not under: kc_dc): every table at + 4
+.kc_h2
+    CLC
+    LDA sound_duration_low + 4,X
+    BEQ kb_i
+    LDA sound_channel_counters + 4,X
+    BNE kb_a
+    LDA sound_data_11c4 + 4,X
+    BNE kb_n
+    DEC sound_duration_low + 4,X
+    BEQ kb_f
+.kb_nx
+    LDY sound_channel_table_indexes + 4,X
+    INY
+    LDA sound_data_big_lookup_table,Y
+    BPL kb_s
+    DEC sound_data_11c4 + 4,X
+    BPL kb_r
+    AND #&7F
+    STA sound_data_11c4 + 4,X
+    INY
+    TYA
+    STA sound_data_11d4 + 4,X
+.kb_rp
+    LDA sound_data_big_lookup_table,Y
+.kb_st
+    STA sound_channel_counters + 4,X
+    INY
+    TYA
+    STA sound_channel_table_indexes + 4,X
+.kb_ad
+    LDA sound_duration + 4,X
+    ADC sound_data_big_lookup_table,Y
+    STA sound_duration + 4,X
+    DEC sound_channel_counters + 4,X
+    SEC
+    BCS kc_lv                   \ (always)
+\ the pitch half's ways' pads
+.kb_i
+    SKD SK_BI
+.kb_f
+    SKD SK_BF
+    JMP kc_lv                   \ (C = 0)
+.kb_a
+    SKD SK_BA
+    LDY sound_channel_table_indexes + 4,X
+    JMP kb_ad
+.kb_n
+    SKD SK_BN
+    JMP kb_nx
+.kb_s
+    SKD SK_BS
+    LDY sound_channel_table_indexes + 4,X
+    INY
+    JMP kb_st
+.kb_r
+    SKD SK_BR
+    LDY sound_data_11d4 + 4,X
+    JMP kb_rp
+\ ---- the level (st_lv: C from the pitch half: 0 if it did not advance), AND volume; the noise channel heard from SND_NTHR, with its bonus
+.kc_lv
+    LDA sound_duration,X
+    SBC sound_channel_distances,X
+    BCS kc_l1
+    LDA #0
+    BCC kc_l2                   \ (always)
+.kc_l1
+    NOP
+    NOP
+.kc_l2
+    AND volume
+    CPX #0
+    BNE kc_tn
+    CMP #SND_NTHR
+    BCC kc_nq
+    ADC #SND_NB - 1             \ (C = 1)
+    BCC kc_n1
+    LDA #&FF
+    BCS kc_st                   \ (always)
+.kc_n1
+    NOP
+    NOP
+.kc_st
+    STA sk_lv,X
+    SKD SK_PC
+    JMP TH_PO
+.kc_tn
+    SKS 9
+    JMP kc_st
+.kc_nq
+    LDA #0
+    SKS 3
+    JMP kc_st
+.sk1_hi
+ASSERT sk_item = SK_IT
+
+\ ==== piece 2: the divider's item ===========================================================================
+ORG SK2_LO
+GUARD AUX_CP
+.sk2_lo
+.kd_cn
+    SKS 6
+    JMP kd_cx
+.kd_ce
+    NOP
+    NOP
+    JMP kd_cx
+.sk_dv
+    LDY #&FF                    \ the choice: none
+    LDA #SND_THR - 1
+    STA sk_bv
+    LDX #3
+.kd_cl
+    LDA sk_lv,X
+    CMP sk_bv
+    BCC kd_cn
+    BEQ kd_ce
+    STA sk_bv
+    TXA
+    TAY
+.kd_cx
+    DEX
+    BPL kd_cl
+    STY sk_bx
+    LDA snd_rnd                 \ the pseudo-random byte steps every field
+    ASL A
+    BCC kd_r1
+    EOR #&1D
+    BCS kd_r2                   \ (always)
+.kd_r1
+    NOP
+    NOP
+.kd_r2
+    STA snd_rnd
+    LDA sk_sc                   \ (E8) a scan that ticked no channel: at rest until play_sound writes one
+    EOR #&FF
+    ORA sk_any
+    AND snd_act
+    STA snd_act
+    LDX #5                      \ the scan's bytes begun again
+    LDA #0
+.kd_z
+    STA sk_sc,X
+    DEX
+    BPL kd_z
+    STA snd_s2                  \ (S = 0: silence)
+    TYA                         \ the chosen channel's pitch (any channel's, when none is) -> which of the map's four bands
+    AND #3
+    TAX
+    LDA sound_duration + 4,X
+    EOR #&FF
+    TAX
+    LDA #0
+    CPX #&40
+    ADC #0
+    CPX #&84
+    ADC #0
+    CPX #&B6
+    ADC #0
+    TAY
+    LDA sk_bx
+    BMI kd_sj
+    BEQ kd_nj
+    TXA                         \ a tone: the SN's N = (&400 + the pitch less the band's base) << band; S = N / 4 - 1, rounded: by band
+    SEC
+    SBC sk_t2,Y
+    LDX sk_bo,Y
+    STX kd_b + 1
+    CLC
+.kd_b
+    BCC kd_y0                   \ (always: to the band's way)
+.kd_y0
+    LSR A
+    LSR A
+    ADC #&FF
+    JMP kd_ts
+.kd_y1
+    LSR A
+    NOP
+    ADC #&FF
+    JMP kd_ts
+.kd_y2
+    NOP
+    NOP
+    ADC #&FF
+    JMP kd_ts
+.kd_y3
+    ASL A
+    CLC
+    ADC #&FF
+    JMP kd_ts
+.kd_sj
+    JMP kd_sil
+.kd_nj
+    JMP kd_nz
+.sk2_ce                         \ (the code's end: the bytes after it are data)
+.sk_t2      EQUB &E0, &10, &4A, &80
+.sk_bo      EQUB 0, kd_y1 - kd_y0, kd_y2 - kd_y0, kd_y3 - kd_y0
+.sk2_hi
+ASSERT sk_any = sk_sc + 1 AND sk_lv = sk_sc + 2 AND HI(sk_t2) = HI(sk_bo + 3)
+
+\ ==== piece 3: the divider's item, the rest ================================================================
+CLEAR SK3_LO, SK3_HI
+ORG SK3_LO
+GUARD SK3_HI
+.sk3_lo
+.kd_ts
+    SKD SK_DT                   \ (the pads before Y is loaded: they spoil it)
+    STA snd_s2                  \ (a tone: its second write is the same, so none)
+    TAY
+    JMP kd_out
+.kd_sil
+    SKD SK_DS
+    LDY #0
+    JMP kd_out
+.kd_nz
+    TXA                         \ the noise: its rate
+    AND sk_m1,Y
+    STA sk_bv
+    TXA
+    AND sk_m2,Y
+    CLC
+    ADC sk_bv
+    TAX
+    LDY #1                      \ two random dividers in the rate's band: the second write's, then this one's
+.kd_nl
+    LDA snd_rnd
+    ASL A
+    BCC kd_q1
+    EOR #&1D
+    BCS kd_q2                   \ (always)
+.kd_q1
+    NOP
+    NOP
+.kd_q2
+    STA snd_rnd
+    AND snd_nm,X
+    ORA snd_nl,X
+    STA sk_v,Y
+    DEY
+    BPL kd_nl
+    LDA sk_v + 1
+    STA snd_s2
+    SKD SK_DN
+    LDY sk_v
+\ ---- snd_out's part: the divider kept for the next snd_w1, with whether it must be written
+.kd_out
+    STY snd_s1
+    TYA
+    EOR snd_last
+    CMP #1                      \ (C: it differs)
+    LDA snd_sync
+    AND #1
+    ADC #&FF                    \ carry out = (sync AND 1) OR C
+    LDA #0
+    ROL A
+    STA snd_wx
+    SKD SK_PD
+    JMP TH_PO
+.sk3_hi
+SAVE "build/min/e/SK3.bin", sk3_lo, sk3_hi
+\ ==== piece 4: the fall of 2, and the items' bytes ===========================================================
+CLEAR SK4_LO, SK4_HI
+ORG SK4_LO
+GUARD SK4_HI
+.sk4_lo
+.kc_dc                          \ the amplitude half did not advance: the fall of 2 (C = 0), and under it no pitch half
+    LDA sound_duration,X
+    SBC #1
+    BCC kc_un
+    STA sound_duration,X
+    JMP kc_h2
+.kc_un
+    SKD SK_CU
+    JMP kc_lv                   \ (C = 0)
+.sk4_ce                         \ (the code's end: the bytes after it are data)
+.sk_m1      EQUB 3, 1, 0, 0     \ the noise register's rate, N AND 3, from the pitch by band: (p AND m1) + (p AND m2)
+.sk_m2      EQUB 0, 1, 0, 0
+.sk_sc      EQUB 0              \ &FF: a scan was made (a channel's item ran)
+.sk_any     EQUB 0              \ &FF: a channel ticked
+.sk_lv      EQUB 0, 0, 0, 0     \ each channel's level, for the choice
+.sk_bv      EQUB 0
+.sk_bx      EQUB 0
+.sk_v       EQUB 0, 0
+.sk4_hi
+SAVE "build/min/e/SK4.bin", sk4_lo, sk4_hi
+PRINT "sound items: piece 1", ~sk1_lo, "-", ~sk1_hi, " free", AUX_P - sk1_hi, "; 2", ~sk2_lo, "-", ~sk2_hi, " free", AUX_CP - sk2_hi, "; 3", ~sk3_lo, "-", ~sk3_hi, " free", SK3_HI - sk3_hi, "; 4", ~sk4_lo, "-", ~sk4_hi, " free", SK4_HI - sk4_hi

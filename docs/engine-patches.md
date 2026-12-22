@@ -153,7 +153,7 @@ drain waited 54 times against 30. Not kept. (A publish wait costs about 43,000 c
 0.040 a loop: about 1.3% of all fields. No design here shortens one.)
 
 ## E15 The hot bank's copy of the man's block's state for the game (with game patch P18)
-`mx_go` (the man's hot block turned over to his other palette) stores its state in main memory too (`MX_ST`, &2F03),
+`mx_go` (the man's hot block turned over to his other palette) stores its state in main memory too (`MX_ST`, &2F05),
 so that the game's `mx_sync` can tell whether the block needs turning without entering the hot bank; with `LW_WW`
 (no slot dirty) the loop's start then skips the hot bank altogether. 3.236 / 5.127 -> 3.235 / 5.124 (-0.02%, -0.06%).
 
@@ -161,3 +161,31 @@ Whole-recording gate on E14 (`gate/whole.sh`): GATE PASS at 115,570 loops (the o
 test, the VWM=1 build identical to the reference throughout, 1,983 + 2,003 pictures 0 wrong, particle fidelity PASS).
 Save and restore proofs at 3,000, 20,000, 60,000, 100,000 on E11: PROOF PASS. B1 (whole recording, VWM=1, real
 time) at E14: mean 2.789 -> 2.678 (-3.99%), own worst 1% -1.81%, 0.1% -3.15%, most 11 -> 10.
+
+## E16 The sound tick in the long slot's idle units (an-tail 04; with game patch P20)
+The tick ran in the tail or the stub, in the variable time the game lives on (about 1,190 cycles a loop and 150 of
+trampolines). It is now five fixed-time items (one a channel, one for the divider and the noise; only the last while
+every channel is at rest), each run in one of the long slot's 506-cycle units, which were idle: `min/sndk.6502`, in
+the spr bank's free runs of the UI area (693 bytes), entered by the thunk `TH_SQ` as a particles' unit is. The tick
+is the tail's last act (`SQ_END`): it is handed to the units (`SQ_N`, &2F03) when the jobs the tail queued left five
+of the slot's columns (`jq_g`; never when the slot steps), else it runs there as before; a tail-less field with
+nothing dirty always hands it over. Items run before jobs and particles and end before `snd_w1`. The channels'
+tables, the envelope table and `volume` moved to fixed places in main memory (P20) so that the spr bank reads them.
+Built and gated in a private copy by a helper (its report: `docs/audits/E16-tick-in-units.md`), then merged on P19.
+Merging showed `MX_ST` (E15) and `SQ_N` at the same address: 33 of 112 positions differed until `MX_ST` moved to &2F05.
+
+| | before (P19) | after |
+|---|---|---|
+| windows, mean random / worst | 3.216 / 5.100 | 3.163 / 4.963 (-1.64% / -2.68%) |
+| own worst 1% / 0.1% | 11.503 / 14.062 | 11.050 / 13.562 (-3.94% / -3.56%) |
+| ops half drawn | 1.31% | 1.26% |
+
+Gates: sound gate 939 writes, register and value sequences identical; posab 0 of 112; tcheck, patcheck, tkpage,
+tkcal (300 fields: every unit one length, the long slot 6,821, state as the old tick's model), jcal, pslot_t,
+pstep_t, pmake_t, lwtest: 0 wrong. `jcal` measures from the slot's own `JSR kj_first` now; `pcal` wants `UNIT=506`.
+Not built: handing over fewer units when one or two channels sound; the tail's charge for a handed-over tick.
+
+Full gates at P19 (`gate/all.sh fin2`): TN identical at every loop for the whole recording (free cycles
+2,960,706,905: -7.47% against the baseline's 3,199,657,853), posab 0, tools clean, edge 301-360 0 not clean, eqstick,
+forced effects, uiflow on four models PASS, proofs PASS at 3,000 / 20,000 / 60,000 / 100,000; `gate/whole.sh`:
+GATE PASS at 115,570 loops.

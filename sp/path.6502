@@ -36,4 +36,8 @@ ASSERT kj_t = TH_KJ
     LDA #0                      \ (AUX's number: sp_init)
     STA &FE05
     JMP kp_unit                 \ (run in AUX)
-ASSERT kj_first = TH_PU AND pa_in = TH_PI AND P% = TH_PA_END AND HI(kj_t) = HI(kj_first + 5)
+.sq_in                          \ (TK) a unit that runs one of the sound tick's items (sp/part.6502 sl_it; AUX's sk_item, min/sndk.6502): X = the item
+    LDA #0                      \ (AUX's number: sp_init)
+    STA &FE05
+    JMP SK_IT                   \ (run in AUX; back by TH_PO)
+ASSERT kj_first = TH_PU AND pa_in = TH_PI AND sq_in = TH_SQ AND P% = TH_PA_END AND HI(kj_t) = HI(kj_first + 5)

@@ -25,7 +25,7 @@ if which == 'ours':
     g = open(f'{T}/GAME.rom', 'rb').read(); a = d['play_sound'] - 0x8000
     k = g.index(bytes([0xC9, 0x10, 0xB0]), a); assert k - a < 40
     e.cmd('romw 4 %x c900' % (0x8000 + k))           # play_sound's distance test: always 'too far'
-    def poke(addr, b): e.cmd('romw 4 %x %s' % (addr, bytes(b).hex()))
+    def poke(addr, b): e.cmd(('romw 4 %x %s' if addr >= 0x8000 else 'ramw %x %s') % (addr, bytes(b).hex()))   # (TK: the tables are in main memory)
     T_ = dict(tidx=d['sound_channel_table_indexes'], dur=d['sound_duration'], dlow=d['sound_duration_low'], cnt=d['sound_channel_counters'],
               c4=d['sound_data_11c4'], dist=d['sound_channel_distances'])
     flag = None

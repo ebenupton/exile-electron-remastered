@@ -23,7 +23,12 @@
 .nx_1
     LDA LW_WW                   \ a slot dirty?
     BNE nx_w
-    JSR snd_run                 \ the tick, I set
+    LDA lw_gm                   \ (TK) nothing to draw, no step coming, every unit's room free: the tick is left to the coming long slot's units (sq_del,
+    STA ROMSEL                  \ min/sndc.6502: the game's bank paged for its clock; I set: cur_bank is not written, lw_iq pages it again)
+    JSR sq_del
+    BCC nx_d
+    JSR snd_run                 \ (the last tick's items are still owed: this one here, I set)
+.nx_d
     LDA #SND_C0                 \ as sp_exec leaves them when it finds nothing: the tick's charge begun again, the next field's time
     STA snd_n
     LDA #XB_NT
@@ -31,8 +36,7 @@
     JMP lw_iq                   \ cur_bank paged, the foreground's X, Y, A, RTI
 .nx_w
     LDA #&FF                    \ (the playfield is still paged: its pf_hold raised for the drawing; lw_ep lowers it)
-    STA PF_HOLD
-    JSR snd_run
+    STA PF_HOLD                 \ (TK: the tick is the tail's last act now: sq_end, min/sndl.6502)
     LDA lw_sp
     STA ROMSEL
     JMP SP_EXEC2

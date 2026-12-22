@@ -1,0 +1,134 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -511,6 +511,57 @@
+ .p_kf_volume_control
+     JMP volume_control
+ ; Area: cold
++; (TK: the sound driver's tables at the cold area's head, at fixed places in main memory: the envelope table within a page (&0518-&05E7),
++;  then the channels' state, each table within a page, and the volume: the tick's fixed-time items in the spr bank read them: min/sndk.6502)
++.sound_data_big_lookup_table
++; 208 bytes
++;        00  01  02  03  04  05  06  07  08  09  0a  0b  0c  0d  0e  0f 
++    equb $88,$03,$10,$03,$F0,$80,$03,$C0,$01,$04,$05,$06,$82,$0C,$FE,$03 ; 0
++    equb $03,$80,$01,$F9,$02,$01,$02,$FF,$08,$F0,$08,$F8,$01,$FB,$87,$03 ; 1
++    equb $A1,$03,$81,$80,$83,$02,$A3,$02,$81,$80,$3E,$00,$01,$06,$0A,$0C ; 2
++    equb $0A,$00,$78,$FE,$0F,$10,$0F,$F4,$F8,$04,$02,$05,$FE,$80,$08,$F0 ; 3
++    equb $0A,$F8,$0C,$FC,$92,$03,$02,$03,$01,$03,$00,$03,$FF,$03,$FE,$80 ; 4
++    equb $03,$03,$03,$01,$03,$00,$0C,$FF,$04,$20,$05,$10,$05,$08,$04,$E0 ; 5
++    equb $05,$F0,$05,$F8,$E1,$01,$F8,$08,$01,$E1,$01,$1A,$0D,$FE,$80,$01 ; 6
++    equb $18,$64,$00,$88,$02,$00,$01,$40,$02,$00,$01,$BC,$90,$03,$00,$01 ; 7
++    equb $0C,$03,$00,$01,$F4,$80,$10,$00,$01,$2F,$10,$00,$01,$F9,$10,$00 ; 8
++    equb $01,$F1,$83,$10,$F0,$87,$04,$20,$02,$FD,$02,$C0,$80,$0B,$14,$83 ; 9
++    equb $03,$F0,$03,$10,$80,$03,$BC,$07,$06,$82,$02,$FE,$04,$02,$80,$11 ; a
++    equb $FF,$0B,$14,$01,$02,$02,$83,$0A,$03,$04,$09,$88,$01,$0B,$01,$E0 ; b
++    equb $01,$15,$AC,$01,$14,$01,$EC,$80,$10,$FF,$14,$F8,$28,$02,$01,$00 ; c
++.sound_duration
++    ; storage for [1]&0xf0 of sound data
++    equb $00,$00,$00,$00
++    ; storage for [3]&0xf0 of sound data
++    equb $00,$00,$00,$00
++.sound_channel_table_indexes
++; storage for [0] of sound data - used as index for
++; sound_data_big_lookup_table
++    equb $33,$22,$11,$00
++; storage for [2] of sound data - used as index for
++; sound_data_big_lookup_table
++    equb $33,$22,$11,$00
++.sound_channel_counters
++; starts out at 0 each time a sound is started
++    equb $33,$22,$11,$00
++    equb $33,$22,$11,$00
++.sound_data_11c4
++; starts out at 0 each time a sound is started
++    equb $33,$22,$11,$00
++    equb $33,$22,$11,$00
++.sound_duration_low
++; storage for [1]&0x0f of sound data
++; 0 if no sound playing on this channel.
++    equb $00,$00,$00,$00
++; storage for [3]&0x0f of sound data
++    equb $00,$00,$00,$00
++.sound_data_11d4
++; stores sound_data_big_lookup_table indexes
++    equb $33,$22,$11,$00,$33,$22,$11,$00
++.sound_channel_distances
++    equb $00,$00,$00,$00
++.volume
++    equb $FF
+ .pk_hc                          ; (g85: pk_all) each key's held byte, KB_PREV + this: KB_PREV + its column, KB_PKH (&0E), PK_FH (&4D)
+     EQUB $00, $03, $0C, $0B, $0A, $09, $08, $07, $06, $05, $04, $04, $08, $4D, $05, $01, $00, $02, $01, $05, $0E, $0E, $0D, $0D, $07, $06, $08, $09, $04, $06, $05, $0E, $09, $0E, $0E, $0E, $0E, $0E
+ 
+\ No newline at end of file
+@@ -2060,37 +2111,6 @@
+     equb $D0                    ; 1 101 = tone 1 volume
+     equb $B0                    ; 1 011 = tone 2 volume
+     equb $90                    ; 1 001 = tone 3 volume
+-.sound_duration
+-    ; storage for [1]&0xf0 of sound data
+-    equb $00,$00,$00,$00
+-    ; storage for [3]&0xf0 of sound data
+-    equb $00,$00,$00,$00
+-.sound_channel_table_indexes
+-; storage for [0] of sound data - used as index for
+-; sound_data_big_lookup_table
+-    equb $33,$22,$11,$00
+-; storage for [2] of sound data - used as index for
+-; sound_data_big_lookup_table
+-    equb $33,$22,$11,$00
+-.sound_channel_counters
+-; starts out at 0 each time a sound is started
+-    equb $33,$22,$11,$00
+-    equb $33,$22,$11,$00
+-.sound_data_11c4
+-; starts out at 0 each time a sound is started
+-    equb $33,$22,$11,$00
+-    equb $33,$22,$11,$00
+-.sound_duration_low
+-; storage for [1]&0x0f of sound data
+-; 0 if no sound playing on this channel.
+-    equb $00,$00,$00,$00
+-; storage for [3]&0x0f of sound data
+-    equb $00,$00,$00,$00
+-.sound_data_11d4
+-; stores sound_data_big_lookup_table indexes
+-    equb $33,$22,$11,$00,$33,$22,$11,$00
+-.sound_channel_distances
+-    equb $00,$00,$00,$00
+ .sound_channel_data_ls
+     equb $00,$00,$00,$00
+ .palette_register_updating
+\ No newline at end of file
+@@ -2326,8 +2346,6 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-.volume
+-    equb $FF
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+\ No newline at end of file
+@@ -7554,22 +7572,6 @@
+     CMP object_type_ranges,X
+     BCC L2DB2
+     RTS
+-.sound_data_big_lookup_table
+-; 208 bytes
+-;        00  01  02  03  04  05  06  07  08  09  0a  0b  0c  0d  0e  0f 
+-    equb $88,$03,$10,$03,$F0,$80,$03,$C0,$01,$04,$05,$06,$82,$0C,$FE,$03 ; 0
+-    equb $03,$80,$01,$F9,$02,$01,$02,$FF,$08,$F0,$08,$F8,$01,$FB,$87,$03 ; 1
+-    equb $A1,$03,$81,$80,$83,$02,$A3,$02,$81,$80,$3E,$00,$01,$06,$0A,$0C ; 2
+-    equb $0A,$00,$78,$FE,$0F,$10,$0F,$F4,$F8,$04,$02,$05,$FE,$80,$08,$F0 ; 3
+-    equb $0A,$F8,$0C,$FC,$92,$03,$02,$03,$01,$03,$00,$03,$FF,$03,$FE,$80 ; 4
+-    equb $03,$03,$03,$01,$03,$00,$0C,$FF,$04,$20,$05,$10,$05,$08,$04,$E0 ; 5
+-    equb $05,$F0,$05,$F8,$E1,$01,$F8,$08,$01,$E1,$01,$1A,$0D,$FE,$80,$01 ; 6
+-    equb $18,$64,$00,$88,$02,$00,$01,$40,$02,$00,$01,$BC,$90,$03,$00,$01 ; 7
+-    equb $0C,$03,$00,$01,$F4,$80,$10,$00,$01,$2F,$10,$00,$01,$F9,$10,$00 ; 8
+-    equb $01,$F1,$83,$10,$F0,$87,$04,$20,$02,$FD,$02,$C0,$80,$0B,$14,$83 ; 9
+-    equb $03,$F0,$03,$10,$80,$03,$BC,$07,$06,$82,$02,$FE,$04,$02,$80,$11 ; a
+-    equb $FF,$0B,$14,$01,$02,$02,$83,$0A,$03,$04,$09,$88,$01,$0B,$01,$E0 ; b
+-    equb $01,$15,$AC,$01,$14,$01,$EC,$80,$10,$FF,$14,$F8,$28,$02,$01,$00 ; c
+ ; Area: low
+ .can_we_scroll_screen
+     equb $FF
+\ No newline at end of file

@@ -73,7 +73,13 @@ TH_PCL      = TH_PA + 20        \ sp_field's and sp_init's clip (AUX's pa_clpa),
 TH_KJ       = TH_PA + 34        \ (the sprite bank's kj_t: JMP kj_go)
 TH_PU       = TH_PA + 37        \ kj_first: LDA jq_n : BNE kj_t : (pa_in) LDA #AUX : STA &FE05 : (AUX's) JMP kp_unit
 TH_PI       = TH_PU + 5         \ pa_in (ss_mv: a unit, no job)
-TH_PA_END   = TH_PU + 13
+TH_SQ       = TH_PU + 13        \ (TK) sq_in: a sound item's unit: LDA #AUX : STA &FE05 : (AUX's) JMP SK_IT, X = the item (min/sndk.6502)
+TH_PA_END   = TH_SQ + 8
+SK_IT       = &B25A             \ (TK) AUX's entry for the sound tick's items (min/sndk.6502 sk_item; left by TH_PO)
+SQ_N        = &2F03             \ (TK) the sound tick's items owed to the next long slot's units (0: none; 5: the four channels and the divider; 1: the divider): the
+                                \ tail's end or the stub writes it (min/sndl.6502 sq_end, min/sndc.6502 sq_del), the long slot's units count it down (sp/part.6502 sl_0)
+SQ_ROOM     = 5                 \ (TK) the tick is left to the units only if the tail left this many of their columns free (jq_g: under it when the long slot steps)
+SQ_END      = &04F8             \ (TK) the tail's end, in main memory (min/sndl.6502 sq_end): the tick handed to the units or run, then LW_EP
 PA_IQ       = &0124             \ (pa) main memory (the stack page's foot, after x_ct): kp_forget's inputs: iq, iq + 1 (the step), w_x, w_y (2);
 PA_WX       = &0126             \ the clip's: cl_x, cl_w, cl_r, cl_n, w_pa (2)
 PA_WY       = &0127
@@ -157,11 +163,10 @@ VM_ML   = &02D1                 \ (E6) vw_make's main-memory block (min/snd.6502
 VM_N    = &2F3C                 \ (E6) vw_make's views as worked out, S_v and S_s (x low, x, y low, y each), and vm_b: written by the spr
 VM_M    = &2F40                 \ bank's vw_rd (sp/vw.6502), read by the game bank's part (min/gfx.6502)
 VM_B    = &2F44
-MX_ST   = &2F03                 \ (M1) the hot bank's mx_in (bit 7: the man's hot block is in palette &33), for the game's mx_sync
+MX_ST   = &2F05                 \ (M1) the hot bank's mx_in (bit 7: the man's hot block is in palette &33), for the game's mx_sync
 LW_WW   = &2F01                 \ (T1) the sprite bank's W_w (not 0: a slot dirty), in main memory for the stub's test (sp/mkvars.py; sp/sp.6502 asserts it)
 XB_NT   = 189                   \ (T1; sp/dx.6502's) the tail's time, 64-cycle units, in a field with no sp_field
 SND_W1  = &04DC                 \ (st, plan section 58) the sound driver's fixed-time write, which the sprite bank's slots call (min/sndl.6502)
-SND_RX  = &04F8                 \ (st) ... and its tick, which sp_exec calls with interrupts on (min/sndl.6502)
 SPLOW2_ORG = &04AD              \ (s48) more of the sprite bank's rare code in main memory: after low's code, to COLD_ORG (&0518)
 SPLOW_ORG = &2800               \ (s47) the sprite bank's code in main memory (sp_init), to LOW2_ORG                 \ low's read of the matrix's fourteen columns, of fixed length (main memory: the keyboard paged hides every bank)
 KB_BUF  = &2F50                 \ ... into these fourteen bytes, column 0 first

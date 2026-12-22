@@ -247,6 +247,7 @@ GUARD &6000
     STA snd_s1
     STA XB_Z                    \ (pm: the sprite bank's xb, the tail's time: none until sp_field's)
     STA snd_s2                  \ (beeps, section 68) the divider 0 (31.25 kHz, inaudible) before anything turns the ULA's sound on
+    STA SQ_N                    \ (TK: none of the tick's items owed to the long slot's units)
     STA snd_last                \ (the playfield bank's first &FE07 write, SNDBIT): &FE06 held the OS's last note (527 Hz, the boot
     STA &FE06                   \ beep's), heard until the driver's first write; snd_s2 and snd_last were the OS's &E7 and &F7
     LDA #SND_C0

@@ -26,9 +26,12 @@
 \     when the window moved this field, else at the end of the slot below the window, from the sprite bank's own slot code
 \     (sp/part.6502), in time taken from those slots' end pads.  Fixed length, no branch: it tests snd_susp itself, with I set,
 \     immediately before its write (the suspend/resume contract is unchanged);
-\   - snd_tick (the envelopes, the clock, the choice: below) runs after the interrupts-off span, with interrupts on, from
-\     sp_exec (the sprite bank's, after it has kept the foreground's context: snd_rx, sndl.6502), in every field the stub
-\     runs its tail; in a field that is only its frame (a display end that came while sp_exec ran) from the stub, with I set.
+\   - snd_tick (the envelopes, the clock, the choice: below) runs after the interrupts-off span, with interrupts on, at the end of
+\     sp_exec's drawing (TK: sq_end, sndl.6502; it was at its start: snd_rx), in every field the stub runs its tail, unless the tail
+\     leaves it to the coming long slot's idle units, which then run it as fixed-time items (TK: min/sndk.6502, min/sndc.6502 sq_del:
+\     when that slot does not step and the tail's jobs left SQ_ROOM of the units' columns; a tail-less field with nothing to draw
+\     always does); in a field that is only its frame (a display end that came while sp_exec ran) from the stub, with I set.
+\     (TK: the channels' tables, the envelope table and the volume are in main memory, the cold area's head, for the items' bank.)
 \     It writes no hardware: it leaves the divider (snd_s1), whether it must be written (snd_wx), and the second (snd_s2)
 \     for the next field's snd_w1 and snd_w2.  A tick that finds another under way (a display end nested into it) adds
 \     one to snd_q and the one under way runs it when it is done: one tick a field, always, the clock with them;
@@ -46,8 +49,8 @@ SND_B = &0100
 ORG SND_A
 GUARD &0300
 .snd_a_start
-\ ---- snd_run: the field's tick (st): from snd_rx (interrupts on, cur_bank the game's) or from the stub in a field that is
-\ only its frame (I set).  If a tick is under way (this is a display end nested into it) it is owed: snd_q counts it and
+\ ---- snd_run: the field's tick (st): from the stub in a field that is only its frame (I set), or in a tail-less field that
+\ finds the last tick's items still owed (min/lowsd.6502).  If a tick is under way (this is a display end nested into it) it is owed: snd_q counts it and
 \ the tick under way runs it when it is done.  The game's bank is left paged; A, X, Y lost
 .sr_x
     RTS

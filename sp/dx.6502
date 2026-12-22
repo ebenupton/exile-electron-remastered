@@ -68,12 +68,8 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
 \ enabled, the queue is drawn, and low2's lw_ep pages the foreground's bank, pulls them and returns: nothing after the
 \ drawing has interrupts off.  While the playfield bank's pf_hold is raised (low2 raises it before it comes here; lw_ep
 \ lowers it) a display end runs only its frame: no tail, no step in its long slot, no drawing
-.sp_exec2                       \ (T1) a tail-less field with a slot dirty: the stub has run the sound tick (I set)
-    SEC
-    BCS sx_p                    \ (always)
+.sp_exec2                       \ (TK: the stub's entry in a tail-less field is the same now: the tick is the tail's end's, sq_end)
 .sp_exec
-    CLC
-.sx_p
     LDA &FC
     PHA
     LDA LW_RXI
@@ -82,15 +78,8 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     PHA
     LDA TH_CUR
     PHA
-    BCC sx_t
-    LDA TH_SPB                  \ (T1) this bank current before interrupts are enabled (as snd_rx leaves it)
+    LDA TH_SPB                  \ this bank current before interrupts are enabled
     STA TH_CUR
-    BCS sx_c                    \ (always)
-.sx_t
-    JSR SND_RX                  \ (st, plan section 58: the game's bank current, interrupts enabled, the sound driver's tick (min/sndl.6502),
-                                \ then this bank paged and current again, interrupts on; low's stub comes here in every field with a tail
-                                \ now, and with nothing queued the drawing below ends at once.  s48: xe_run is not called: it goes on from
-                                \ here and ends at LW_EP itself)
 .sx_c
     SEI                         \ (pm, plan section 65) the tick's time charged to the tail's (xb) now that it has run: SND_C0, and SND_CC (or
     LDA xb                      \ one more) each channel it ticked (snd_n, min/snd.6502 st_go), xb at least 0; snd_n begun again.  With I set:
@@ -335,10 +324,10 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     STA W_w
     LDA #XB_NT                  \ (s47: a tail with no sp_field has the most time)
 .xr_xk
-    STA xb
-    LDA #JQ_G                   \ (fj, plan section 72: a tail with no sp_field has a long slot before it that does not step: sp_field says
-    STA jq_g                    \ otherwise when there is one)
-    JMP LW_EP
+    LDX jq_g                    \ (TK) the units' room this tail left: the sound tick is the tail's last act (min/sndl.6502 sq_end: A = the next tail's time,
+    LDY #JQ_G                   \ X = the room): left to the next long slot's units if SQ_ROOM of their columns are free, else run there; then LW_EP
+    STY jq_g                    \ (fj, plan section 72: a tail with no sp_field has a long slot before it that does not step: sp_field says otherwise when there is one)
+    JMP SQ_END
 .xr_o
     STA xr_lc
     CMP xb

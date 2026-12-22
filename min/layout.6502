@@ -17,7 +17,7 @@ ORG SPLOW2_ORG                  \ (s48: the sprite bank's rare code after low's,
 INCBIN "build/sp/SPLOW2.bin"
 INCLUDE "min/uilow2.6502"        \ (ui: SHIFT+f9's f9_arm, in what was free after SPLOW2)
 ASSERT P% <= SND_W1
-INCLUDE "min/sndl.6502"          \ (st: the sound driver's snd_w1 and snd_rx, at SND_W1 and SND_RX: pf/ipc.6502)
+INCLUDE "min/sndl.6502"          \ (st: the sound driver's snd_w1 and (TK) sq_end, at SND_W1 and SQ_END: pf/ipc.6502)
 ASSERT P% <= COLD_ORG
 ORG COLD_ORG
 GUARD &3000

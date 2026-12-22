@@ -143,6 +143,78 @@ ENDMACRO
 \ ==== fixed time ===========================================================================================
 .kp_tbeg                        \ (sp/tcheck.py: from here to kp_tend no branch may cross a page; the blocks, marked #BLOCK, are in the
                                 \ order sp/place.py found to make that so: any order is right)
+\ #BLOCK keys
+.kb_keys
+\ kp_kbd: slot 7's keyboard way, after low's lw_kbd has read the columns (docs/minimal-port-plan.md section 24): what the game's
+\ process_keys tests first, worked out here, once a read, in main memory for the game (pf/ipc.6502): KB_SO, the summary (high
+\ four bits: the OR of the columns that hold no movement key, 0-2 and 5-10, and column 13's bits 1 and 2 -- Shift, its bit 3, has
+\ no function; low four: the OR of the movement columns 3, 4, 11 and 12, AND 9: their keys that are not among the eight below);
+\ KB_PK, the eight keys the game's few-keys way tests, down, one bit each in its order (37 L, 36 P, 35 P, 34 W, 33 Q, 31 S,
+\ 21 ;, 20 O: bit 7 to 0; P is two of the game's keys); KB_PKH, those held: down in this read and the one before (KB_PK as it
+\ was).  One way through, no branch: the slot stays one length (832 from the inter-bank area's JSR: min/h/pslot_t.mjs)
+.ss_7su
+    JSR kj_first
+    JSR kj_first
+    KBOXJ KP_S7S
+.ss_7s                          \ (section 32: slot 7 of a field whose window has not moved: the strip was built in the slot below the
+    LDA KB_REQ                  \ window, and its 399 cycles are this slot's: a second unit; or a unit and the keyboard's read, which
+    BEQ ss_7su                  \ fits with four cycles over: so here, and falling into kp_kbd)
+    JSR kj_first
+.kp_kbc                         \ (the keyboard's way of both kinds of field from here: ss_7k jumps in)
+    LDA #0                      \ the game's request answered
+    STA KB_REQ
+    FOR c, 0, 13                \ the columns as they were read before, for the keys' history (section 38: here, 12 cycles a column; it was
+        LDA KB_BUF + c          \ low's lw_kbd's, in main memory, at 16)
+        STA KB_PREV + c
+    NEXT
+    JSR LW_KBD
+.kp_kbd
+    LDA KB_BUF+3                \ the eight keys: columns 3 and 4 (bits 1 and 2 each), by kb_tk's interleaved tables
+    AND #6
+    TAX
+    LDA KB_BUF+4
+    AND #6
+    TAY
+    LDA kb_tk,X
+    ORA kb_tk+1,Y
+    STA kb_p
+    LDA KB_BUF+11               \ ... columns 11 (bits 1, 2) and 12 (bit 1)
+    AND #6
+    TAX
+    LDA KB_BUF+12
+    AND #2
+    TAY
+    LDA kb_t2,X
+    ORA kb_t2+1,Y
+    ORA kb_p
+    TAX
+    AND KB_PK                   \ held: down now and at the read before
+    STA KB_PKH
+    STX KB_PK
+    LDA KB_BUF+13               \ the summary: the columns with no movement key, into the high four bits
+    AND #6
+    ORA KB_BUF+0
+    ORA KB_BUF+1
+    ORA KB_BUF+2
+    ORA KB_BUF+5
+    ORA KB_BUF+6
+    ORA KB_BUF+7
+    ORA KB_BUF+8
+    ORA KB_BUF+9
+    ORA KB_BUF+10
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    STA kb_p
+    LDA KB_BUF+3                \ ... the movement columns' other keys (bits 0 and 3), the low four
+    ORA KB_BUF+4
+    ORA KB_BUF+11
+    ORA KB_BUF+12
+    AND #9
+    ORA kb_p
+    STA KB_SO
+    KBOXJ KP_S7K
 \ #BLOCK job
 .kb_job
 \ ---- (fj, plan section 72) a line-loop job: one byte column of one cell row of a hot image, the queue's head (jq_*: the tail's qg_u, qg_d
@@ -249,78 +321,6 @@ ENDIF
     KBOX KJ_P + 15
 .kj_pt
     FOR m, 0, 7 : EQUB KJ_N * (7 - m) + 1 : NEXT
-\ #BLOCK keys
-.kb_keys
-\ kp_kbd: slot 7's keyboard way, after low's lw_kbd has read the columns (docs/minimal-port-plan.md section 24): what the game's
-\ process_keys tests first, worked out here, once a read, in main memory for the game (pf/ipc.6502): KB_SO, the summary (high
-\ four bits: the OR of the columns that hold no movement key, 0-2 and 5-10, and column 13's bits 1 and 2 -- Shift, its bit 3, has
-\ no function; low four: the OR of the movement columns 3, 4, 11 and 12, AND 9: their keys that are not among the eight below);
-\ KB_PK, the eight keys the game's few-keys way tests, down, one bit each in its order (37 L, 36 P, 35 P, 34 W, 33 Q, 31 S,
-\ 21 ;, 20 O: bit 7 to 0; P is two of the game's keys); KB_PKH, those held: down in this read and the one before (KB_PK as it
-\ was).  One way through, no branch: the slot stays one length (832 from the inter-bank area's JSR: min/h/pslot_t.mjs)
-.ss_7su
-    JSR kj_first
-    JSR kj_first
-    KBOXJ KP_S7S
-.ss_7s                          \ (section 32: slot 7 of a field whose window has not moved: the strip was built in the slot below the
-    LDA KB_REQ                  \ window, and its 399 cycles are this slot's: a second unit; or a unit and the keyboard's read, which
-    BEQ ss_7su                  \ fits with four cycles over: so here, and falling into kp_kbd)
-    JSR kj_first
-.kp_kbc                         \ (the keyboard's way of both kinds of field from here: ss_7k jumps in)
-    LDA #0                      \ the game's request answered
-    STA KB_REQ
-    FOR c, 0, 13                \ the columns as they were read before, for the keys' history (section 38: here, 12 cycles a column; it was
-        LDA KB_BUF + c          \ low's lw_kbd's, in main memory, at 16)
-        STA KB_PREV + c
-    NEXT
-    JSR LW_KBD
-.kp_kbd
-    LDA KB_BUF+3                \ the eight keys: columns 3 and 4 (bits 1 and 2 each), by kb_tk's interleaved tables
-    AND #6
-    TAX
-    LDA KB_BUF+4
-    AND #6
-    TAY
-    LDA kb_tk,X
-    ORA kb_tk+1,Y
-    STA kb_p
-    LDA KB_BUF+11               \ ... columns 11 (bits 1, 2) and 12 (bit 1)
-    AND #6
-    TAX
-    LDA KB_BUF+12
-    AND #2
-    TAY
-    LDA kb_t2,X
-    ORA kb_t2+1,Y
-    ORA kb_p
-    TAX
-    AND KB_PK                   \ held: down now and at the read before
-    STA KB_PKH
-    STX KB_PK
-    LDA KB_BUF+13               \ the summary: the columns with no movement key, into the high four bits
-    AND #6
-    ORA KB_BUF+0
-    ORA KB_BUF+1
-    ORA KB_BUF+2
-    ORA KB_BUF+5
-    ORA KB_BUF+6
-    ORA KB_BUF+7
-    ORA KB_BUF+8
-    ORA KB_BUF+9
-    ORA KB_BUF+10
-    ASL A
-    ASL A
-    ASL A
-    ASL A
-    STA kb_p
-    LDA KB_BUF+3                \ ... the movement columns' other keys (bits 0 and 3), the low four
-    ORA KB_BUF+4
-    ORA KB_BUF+11
-    ORA KB_BUF+12
-    AND #9
-    ORA kb_p
-    STA KB_SO
-    KBOXJ KP_S7K
 \ #BLOCK slot
 .kb_slot
 \ The playfield's fixed-time slots (section 32: each has its own gate in the inter-bank area, pf/ipc.6502, which pages this bank
@@ -362,18 +362,26 @@ ENDIF
 .ss_lf                          \ (pt: the burn is KP_LN particle units: with every particle given its life, the five or six units of
     LDA #KP_LN                  \ the slots above the window could not step them all once a loop)
     STA sl_n
+.sl_0
+    LDX SQ_N                    \ (TK) the sound tick's items first, when the tail or the stub left the tick to this slot (min/sndl.6502 sq_end): a unit each,
+    BNE sl_it                   \ in the spr bank (min/sndk.6502); they are done before snd_w1 below writes the divider they work out
 .sl_1
     JSR kj_first                \ (fj, plan section 72: the tail's queued line-loop jobs first, here only: the next long slot is the one the tail
                                 \ counted on, sp/dx.6502 jq_g; the particles' unit when none is queued)
+.sl_r
     KD KP_LI
     DEC sl_n
-    BNE sl_1
+    BNE sl_0
     JSR SND_W1                  \ (st, plan section 58: the sound driver's divider written, a field whose window has not moved: here, at the
                                 \ slot's end, out of its burn; slot 7 when it has)
 \ ---- the pads (sp/costs.6502), last: what comes before them is where it is whatever they are
     KBOXJ KP_LP
 .sm_2
     JMP ipc_back                \ (fpl, plan section 73: KP_MV's pad is in the compare's time)
+.sl_it                          \ (TK) a unit that is one of the sound tick's items: as long as any other (the items' end pads: min/sndk.6502 SK_PC, SK_PD)
+    DEC SQ_N
+    JSR sq_in
+    JMP sl_r
 .ss_6
     JSR kj_first
     JSR kj_first

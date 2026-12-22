@@ -25,7 +25,7 @@ LW_KBD = int(re.search(r'^LW_KBD\s*=\s*&(\w+)', open(os.path.join(os.path.dirnam
 SND_W1 = int(re.search(r'^SND_W1\s*=\s*&(\w+)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'pf', 'ipc.6502')).read(), re.M).group(1), 16)   # (st: the sound driver's fixed-time write, one way through, no branch, in main memory: min/sndl.6502)
 maxidx = lambda a: 0xFF
 _ipc = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'pf', 'ipc.6502')).read()
-TPA = (int(re.search(r'^TH_PA\s*=\s*&(\w+)', _ipc, re.M).group(1), 16), int(re.search(r'^TH_PA\s*=\s*&(\w+)', _ipc, re.M).group(1), 16) + 50) if re.search(r'^TH_PA\s', _ipc, re.M) else (0, 0)     # (the greatest index: taken as any; bases must then be page starts, or listed below)
+TPA = (int(re.search(r'^TH_PA\s*=\s*&(\w+)', _ipc, re.M).group(1), 16), int(re.search(r'^TH_PA\s*=\s*&(\w+)', _ipc, re.M).group(1), 16) + 58) if re.search(r'^TH_PA\s', _ipc, re.M) else (0, 0)     # (the greatest index: taken as any; bases must then be page starts, or listed below)
 # indexed bases that are not page starts: the greatest index each is ever given (sp/part.6502)
 OKBASE = {}
 for k in range(8): OKBASE[Y['kp_s'] + k] = 0xF8; OKBASE[Y['kp_c'] + k] = 0xF8
