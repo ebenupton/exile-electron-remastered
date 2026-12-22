@@ -65,9 +65,6 @@ GUARD IPC
 .r576l      FOR r, -6, 25 : EQUB LO(576 * r) : NEXT             \ 576 x (rows from the window's top one), for -6 to 25
 .r576h      FOR r, -6, 25 : EQUB HI(576 * r) : NEXT
 \ (pa: the particles' tables kp_gadd, kp_ptx, kc_amod are AUX's: spr/pa.6502)
-.sp_x       EQUB &00, &02, &20, &22, &04, &06, &24, &26, &40, &42, &60, &62, &44, &46, &64, &66   \ two pixels (left's two bits, right's) at bits 6 2, 5 1: a colour table's index
-.sp_ptv     SKIP 16             \ primary colour -> a pixel pair of it; pair -> its two colours (hot/mksp.py)
-.sp_pvv     SKIP 16
 .sp_bank    EQUB 0
 \ the views Exile's plotter clips to (hot/po.6502 gfx_view works them out; hot/plot.6502 reads them), in the game's
 \ units (a square and its 256ths), by the plotter's own index: 0 across, the new image; 1 across, the old; 2 down, the
@@ -180,6 +177,7 @@ MACRO WRAPA                     \ a ring address's high byte in A, back into &30
 ENDMACRO
 \ ==== the foreground's: Exile's plotter (plot_sprite and all under it), on the rectangles ==================
 INCLUDE "hot/plot.6502"
+INCLUDE "hot/bf.6502"            \ (E42: the buffers)
 INCLUDE "hot/po.6502"
 INCLUDE "hot/dx.6502"
 

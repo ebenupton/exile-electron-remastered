@@ -142,4 +142,88 @@ ASSERT HI(d_re) = HI(a_eor + 3) AND HI(d_re) = HI(a_st) AND LO(d_re) <> 0
 IF AX_U
 ASSERT HI(u_re) = HI(u_eor + 3) AND HI(u_re) = HI(u_st) AND LO(u_re) <> 0
 ENDIF
+\ ax_bf (E42, hot/bf.6502): one byte column of a sheet image, coloured, in the screen's bytes, to BF_ST (its rows from the first), from the pair
+\ BF_K (a_hf's cases, as the loops above: place 0 is the last pixel of the stored column before and the first of this one); then
+\ BF_K, BF_CP on to the next.  Foreground, cur_bank this bank's; the tail may draw from the sheet meanwhile: nothing here is its
+.ax_bf
+    LDA BF_CT
+    STA ab_c + 1
+    STA ab_d + 1
+    LDA BF_K
+    AND #3
+    TAX
+    LDA BF_CP
+    LDY BF_CP + 1
+    CPX #0
+    BEQ ab_2
+    STA ab_a + 1
+    STY ab_a + 2
+    LDA a_op - 1,X
+    STA ab_hf
+    LDY BF_H
+    DEY
+.ab_a
+    LDA &FFFF,Y
+.ab_hf
+    NOP
+    AND #&66
+    TAX
+.ab_c
+    LDA a_ctp,X
+    STA BF_ST,Y
+    DEY
+    BPL ab_a
+.ab_n
+    LDA BF_K                    \ the next pair: its place carries into, or out of, another stored column
+    TAX
+    CLC
+    ADC BF_KD
+    STA BF_K
+    STX ab_o + 1
+.ab_o
+    EOR #0
+    AND #4
+    BEQ ab_x
+    LDA BF_KD
+    BPL P% + 5
+    JMP ab_b                    \ (spr/ax.6502)
+    CLC
+    LDA BF_CP
+    ADC BF_H
+    STA BF_CP
+    BCC ab_x
+    INC BF_CP + 1
+.ab_x
+    RTS
+.ab_2
+    STA ab_e + 1
+    STY ab_e + 2
+    SEC
+    SBC BF_H
+    STA ab_p + 1
+    TYA
+    SBC #0
+    STA ab_p + 2
+    LDY BF_H
+    DEY
+.ab_e
+    LDA &FFFF,Y
+    LSR A
+    LSR A
+    AND #&22
+    STA ab_r + 1
+.ab_p
+    LDA &FFFF,Y
+    ASL A
+    ASL A
+    AND #&44
+.ab_r
+    ORA #0
+    TAX
+.ab_d
+    LDA a_ctp,X
+    STA BF_ST,Y
+    DEY
+    BPL ab_e
+    BMI ab_n                    \ (always)
 .ax2_end

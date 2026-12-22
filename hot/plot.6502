@@ -195,6 +195,9 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
     LDA q_odd
     BEQ P% + 4
     LDY #2
+    LDA #&FF                    \ (E42: in no buffer)
+    STA R_k,X
+.qh_a
     LDA q_b,Y
     STA R_cpl,X
     LDA q_b + 1,Y
@@ -203,12 +206,23 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
     ORA #&80
     STA R_f,X
     LDY q_c0
-    BNE qm_1
-    BEQ dw_dn                   \ (always)
+    BEQ dw_dn
+    JSR qm_1
+    JMP dw_dn
     \ ---- cold: the sheet's image is kept once, from the second pixel of its first stored byte (section 34).  The
     \ rectangle's first byte column is the pair of stored pixels whose higher one is q_k: upright 2 x the byte column
     \ + 2 - the alignment, and 2 on a column; across, pixels + the alignment - 2 x the byte column, and 2 back
 .q_cold
+    LDY q_ks                    \ (E42) one that may be made hot?
+    LDA sp_sh,Y
+    ASL A
+    BPL q_c0s
+    JSR bf_get
+    BCC qh_a
+.q_c0s
+    JSR qc_s
+    JMP dw_dn
+.qc_s
     LDA q_ud
     ORA q_ka
     STA R_f,X
@@ -260,6 +274,7 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
     DEY
     BNE qm_1
 .qm_x
+    RTS
 .dw_dn
 .dw_mark
     LDX current_object
@@ -480,6 +495,7 @@ ENDIF
     LDA sp_sl,X
     STA q_b
     LDA sp_sh,X
+    AND #&BF                    \ (E42: bit 6 its mark)
     STA q_b + 1
     LDA #0
     STA q_hot

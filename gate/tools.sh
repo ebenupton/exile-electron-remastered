@@ -1,14 +1,15 @@
 #!/bin/bash
+. /Users/ebenupton/exile/port4/bench/limit.sh
 # gate/tools.sh NAME: the banks' own tools on the build as it stands (as the last study's gate.sh): the sprite bank's lwtest, tcheck, ebtest,
 # kftest; the units' pslot_t, pstep_t, pmake_t, pcal, jcal; the keyboard test; the playfield's sim (four ways), sqcheck, memcheck, pftb
 # (eight ways); the hot set's report -> build/stage/gate/NAME/tools/*.log and a line each
 R=/Users/ebenupton/exile/port4; G=$R/build/stage/gate/$1/tools; mkdir -p $G; cd $R; PX=/Users/ebenupton/exile/port/elkemu/elkx
 export BUILD=$R/build/min/e SPSYM=$R/build/sp/symbols.txt PFSYM=$R/build/pf/symbols.txt PFENG=$R/build/pf/engine.6502
-( python3 hot/lwtest.py > $G/lwtest.log 2>&1; python3 hot/tcheck.py > $G/tcheck.log 2>&1; python3 hot/ebtest.py 20000 > $G/ebtest.log 2>&1; python3 hot/kftest.py 20000 8000 /Users/ebenupton/exile/port/build/min/stage/s22/sp-before > $G/kftest.log 2>&1 ) &
-( node gate/h/pslot_t.mjs > $G/pslot.log 2>&1; node gate/h/pstep_t.mjs 2000 > $G/pstep.log 2>&1; node gate/h/pmake_t.mjs > $G/pmake.log 2>&1; ELKX=/Users/ebenupton/exile/port/build/min/grind/elkx-kb node gate/h/kbtest.mjs > $G/kbtest.log 2>&1; node gate/h/pcal.mjs 6 > $G/pcal.log 2>&1; SHEET=0 node gate/h/jcal.mjs > $G/jcal.log 2>&1 ) &
-( python3 tile/sim.py 20000 7 > $G/sim.log 2>&1; KMASK=12 python3 tile/sim.py 20000 7 > $G/sim-k12.log 2>&1; NEAR=1 python3 tile/sim.py 20000 7 > $G/sim-near.log 2>&1; X0=255 Y0=255 python3 tile/sim.py 20000 7 > $G/sim-corner.log 2>&1 ) &
-( python3 tile/sqcheck.py > $G/sqcheck.log 2>&1; python3 tile/memcheck.py 3000 > $G/memcheck.log 2>&1 ) &
-( for k in "" "KFIX=2" "KFIX=8" "KFIX=10" "PFX0=255 PFY0=255" "PFY0=85" "PFY0=85 KFIX=8" "PFY0=85 KMASK=12"; do env ELKX=$PX PF=1 PICTMP=$G $k node gate/h/pftb.mjs 20000 2>&1 | tail -4 | cut -c1-900; done > $G/pftb.log 2>&1 ) &
+lim; ( python3 hot/lwtest.py > $G/lwtest.log 2>&1; python3 hot/tcheck.py > $G/tcheck.log 2>&1; python3 hot/ebtest.py 20000 > $G/ebtest.log 2>&1; python3 hot/kftest.py 20000 8000 /Users/ebenupton/exile/port/build/min/stage/s22/sp-before > $G/kftest.log 2>&1 ) &
+lim; ( node gate/h/pslot_t.mjs > $G/pslot.log 2>&1; node gate/h/pstep_t.mjs 2000 > $G/pstep.log 2>&1; node gate/h/pmake_t.mjs > $G/pmake.log 2>&1; ELKX=/Users/ebenupton/exile/port/build/min/grind/elkx-kb node gate/h/kbtest.mjs > $G/kbtest.log 2>&1; node gate/h/pcal.mjs 6 > $G/pcal.log 2>&1; SHEET=0 node gate/h/jcal.mjs > $G/jcal.log 2>&1 ) &
+lim; ( python3 tile/sim.py 20000 7 > $G/sim.log 2>&1; KMASK=12 python3 tile/sim.py 20000 7 > $G/sim-k12.log 2>&1; NEAR=1 python3 tile/sim.py 20000 7 > $G/sim-near.log 2>&1; X0=255 Y0=255 python3 tile/sim.py 20000 7 > $G/sim-corner.log 2>&1 ) &
+lim; ( python3 tile/sqcheck.py > $G/sqcheck.log 2>&1; python3 tile/memcheck.py 3000 > $G/memcheck.log 2>&1 ) &
+lim; ( for k in "" "KFIX=2" "KFIX=8" "KFIX=10" "PFX0=255 PFY0=255" "PFY0=85" "PFY0=85 KFIX=8" "PFY0=85 KMASK=12"; do env ELKX=$PX PF=1 PICTMP=$G $k node gate/h/pftb.mjs 20000 2>&1 | tail -4 | cut -c1-900; done > $G/pftb.log 2>&1 ) &
 wait
 python3 hot/mksp.py report > $G/hot.log 2>&1
 for f in lwtest tcheck ebtest kftest pslot pstep pmake kbtest pcal jcal sim sim-k12 sim-near sim-corner sqcheck memcheck hot; do echo "== $f: $(tail -${TL:-2} $G/$f.log | cut -c1-300 | tr '\n' ' ')"; done

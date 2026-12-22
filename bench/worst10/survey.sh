@@ -13,7 +13,7 @@ for K in "$@"; do
     if [ $K = pt ]; then P=$R/bench/pos-b2/$L.pos; [ -f $P ] || P=$A/pos/$L.pos; fi
     [ -f $P ] || { echo "no position $L"; continue; }
     [ -f $SV/$K/$L/log ] && grep -q done $SV/$K/$L/log && continue
-    while [ $(jobs -rp | wc -l) -ge $J ]; do sleep 0.5; done
+    . /Users/ebenupton/exile/port4/bench/limit.sh; while [ $(jobs -rp | wc -l) -ge $EMU ]; do sleep 0.5; done
     one $K $L $P $n &
   done
 done; wait; echo "survey $NAME $* done"

@@ -1,7 +1,7 @@
 #!/bin/bash
 # gate/edge.sh NAME [A B [J]]: the edge test (gate/edgetest) on the build as it stands, seeds A..B (default 301 360; particles 0.5, 6000
 # fields), J at a time -> build/stage/gate/NAME/edge.txt: a line a seed (border-lit fields, display-mismatched fields, G, g); all 0 is the gate
-R=/Users/ebenupton/exile/port4; G=$R/build/stage/gate/$1; A=${2:-301}; B=${3:-360}; J=${4:-6}; mkdir -p $G/et; cd $R; O=$G/edge.txt; : > $O
+R=/Users/ebenupton/exile/port4; G=$R/build/stage/gate/$1; A=${2:-301}; B=${3:-360}; . /Users/ebenupton/exile/port4/bench/limit.sh; J=${4:-$EMU}; [ $J -gt $EMU ] && J=$EMU; mkdir -p $G/et; cd $R; O=$G/edge.txt; : > $O
 python3 gate/edgetest/mkdrv.py > $G/et/mkdrv.log 2>&1 || { echo "mkdrv failed"; tail -3 $G/et/mkdrv.log; exit 1; }
 one() { sd=$1; python3 gate/edgetest/etrun.py --seed $sd --particles 0.5 --fields 6000 --tag g-$sd > $G/et/et-$sd.log 2>&1
   l=$(grep "g-.*: @ok" $G/et/et-$sd.log | tail -1)

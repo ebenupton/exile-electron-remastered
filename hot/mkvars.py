@@ -19,7 +19,7 @@ q_kp 1
 q_ka 1
 q_kz 1      (s48: q_locate's key: the sprite + &80 across)
 q_hot 1     ... a hot image (1) or the sheet's (0); its rectangle at each pixel alignment; its width (pixels less one, top
-q_b 4       four bits), its rows
+q_b 6       four bits), its rows
 q_w 1
 q_h 1
 q_t 2       (scratch)
@@ -31,7 +31,9 @@ d_w 1       (clip) the whole image's width, height, first pixel, first row (dp_n
 d_h 1       leaves them (d_t*)
 d_a 1
 d_b 1
-q_pal 4     (ct_get: colours of the palette)
+bf_i 1      (E42, hot/bf.6502) the buffer last filled; scratch: a count, the image's across + alignment
+bf_c 1
+bf_t 1
 ct_n 1      colour tables: the next to be made anew
 sl_n 1      (pt) the long slot's units still to run
 kb_p 1      (slot 7's keyboard way, kp_kbd: scratch)

@@ -1,0 +1,149 @@
+\ bf.6502 (E42) -- the buffers: a sheet image of BF_MIN to 133 bytes (hot/mksp.py marks its sprite: sp_sh's bit 6) is made a hot one when it is
+\ published: coloured, at the alignment and way round it is wanted, in one of BF_N buffers among the hot images, by the game (about 7,000 cycles);
+\ from then on it is a hot image to the executor: its rows go to the units, and an op of two fits a tail, where one from
+\ the sheet seldom did and was shown half drawn.  Found again while no other has taken its buffer.  A buffer is taken when no record shows it
+\ and no queued job reads it; none to be had: the sheet's image, as before.
+BF_N = 4
+.bk_s       EQUB &FF, &FF, &FF, &FF     \ each buffer's image: sprite, palette, across + alignment
+.bk_p       SKIP BF_N
+.bk_a       SKIP BF_N
+.bk_l       SKIP BF_N                   \ its address (hot/mksp.py): within a page
+.bk_h       SKIP BF_N
+\ bf_get: X = the record: C = 0: the image is in a buffer, its address at q_b + 4 (Y = 4), R_k the buffer's mark; C = 1: none.  X kept
+.bg_hit
+    TYA
+    ORA #&80
+    STA R_k,X
+    LDA bk_l,Y
+    STA q_b + 4
+    LDA bk_h,Y
+    STA q_b + 5
+    LDY #4
+    CLC
+    RTS
+.bf_get
+    LDA q_odd
+    ORA q_ka
+    STA bf_t
+    LDY #BF_N - 1
+.bg_1
+    LDA bk_s,Y
+    CMP q_ks
+    BNE bg_2
+    LDA bk_p,Y
+    CMP q_kp
+    BNE bg_2
+    LDA bk_a,Y
+    CMP bf_t
+    BEQ bg_hit
+.bg_2
+    DEY
+    BPL bg_1
+    LDA #BF_N                   \ not there: the first that is free after the last one filled
+    STA bf_c
+    LDY bf_i
+.bg_3
+    DEY
+    BPL P% + 4
+    LDY #BF_N - 1
+    TYA
+    ORA #&80
+    LDX #31
+.bg_4
+    CMP R_k,X
+    BEQ bg_5
+.bg_6
+    DEX
+    BPL bg_4
+    LDA jq_n                    \ (its last record may be off the queue's list but its jobs still in it: by the page)
+    BEQ bf_fill
+    LDX jq_rd
+.bg_7
+    LDA jq_ih,X
+    CMP bk_h,Y
+    BEQ bg_8
+    INX
+    TXA
+    AND #JQN - 1
+    TAX
+    CPX jq_wr
+    BNE bg_7
+    BEQ bf_fill                 \ (always)
+.bg_5
+    LDA R_n,X
+    BNE bg_8
+    TYA
+    ORA #&80
+    BNE bg_6                    \ (always)
+.bg_8
+    DEC bf_c
+    BNE bg_3
+    LDX q_ri
+    SEC
+    RTS
+.bf_fill
+    STY bf_i
+    LDA q_ks
+    STA bk_s,Y
+    LDA q_kp
+    STA bk_p,Y
+    LDA bf_t
+    STA bk_a,Y
+    LDA bk_l,Y
+    STA bf_s + 1
+    LDA bk_h,Y
+    STA bf_s + 2
+    LDX q_ri                    \ the sheet's first pair and stored column for the whole image (the record's own fields: made again after)
+    LDA q_c0
+    PHA
+    LDA #0
+    STA q_c0
+    JSR qc_s
+    PLA
+    STA q_c0
+    LDA R_k,X
+    STA BF_K
+    LDA R_cpl,X
+    STA BF_CP
+    LDA R_cph,X
+    STA BF_CP + 1
+    LDA q_ctv
+    STA BF_CT
+    LDA q_h
+    STA BF_H
+    LDY #2
+    LDA q_ka
+    BEQ P% + 4
+    LDY #&FE
+    STY BF_KD
+    LDA q_w                     \ its byte columns: (pixels + alignment + 1) / 2
+    CLC
+    ADC q_odd
+    ROR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    TAX
+    INX
+    STX bf_c
+.bf_1
+    LDY #2
+    JSR TH_CT
+    LDY q_h
+    DEY
+.bf_2l
+    LDA BF_ST,Y
+.bf_s
+    STA &FFFF,Y
+    DEY
+    BPL bf_2l
+    CLC
+    LDA bf_s + 1
+    ADC q_h
+    STA bf_s + 1
+    DEC bf_c
+    BNE bf_1
+    LDX q_ri
+    LDY bf_i
+    JMP bg_hit

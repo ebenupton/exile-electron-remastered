@@ -36,6 +36,8 @@ ASSERT ax_iq = AX_IQ
 .a_pvv      SKIP 16
 \ ax_ct: A = the palette, X = the table, Y = across (0, 1): the table made (as ct_get's was, hot/plot.6502).  Foreground, cur_bank AUX
 .ax_ct
+    CPY #2                      \ (E42) Y = 2: a buffer's column (the thunk is this one's)
+    BEQ ax_bfj
     STY a_ka
     STA a_kp
     AND #15                     \ the palette's four colours, each as a right-hand pixel
@@ -87,6 +89,8 @@ ASSERT ax_iq = AX_IQ
     DEY
     BPL a_c3
     RTS
+.ax_bfj
+    JMP ax_bf
 .axb_end
 SAVE "build/sp/AXB.bin", AXB_LO, AXB_HI
 PRINT "aux tables and ax_ct", ~axb_lo, "-", ~axb_end, " free", AXB_HI - axb_end
@@ -291,6 +295,15 @@ ASSERT u_two - (u_bk + 2) < 128 AND (u_bk + 2) - u_cd <= 128
     LDY a_m
     JMP u_two
 ENDIF
+\ (E42: ax_bf's way back, spr/ax2.6502)
+.ab_b
+    SEC
+    LDA BF_CP
+    SBC BF_H
+    STA BF_CP
+    BCS P% + 5
+    DEC BF_CP + 1
+    RTS
 .ax_c1
 ASSERT P% <= AX_LO + &199
 ORG AX_LO + &199            \ (&8C00: AX_DATA, hot/mksp.py, is a page on)
