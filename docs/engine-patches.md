@@ -131,3 +131,13 @@ The hot set gives 150 bytes for it (`HOTBYTES` 9,250 -> 9,100: 95 images, 89.9% 
 3.263 / 5.164 / 11.634 / 14.250 -> 3.254 / 5.153 / 11.671 / 14.312 (-0.29% mean random, -0.24% worst windows; measured
 against the E11 build); the 112 positions 0 not identical; `jcal` 0 wrong (units 506, slots, 1,156 screen bytes, the
 queue); 3,000-loop gate PASS (3.12 fields a loop: 3.28 at the baseline); ops half drawn 1.41%.
+
+## E13 The particles' clip staged by registers, its first cell worked out once (an-tail 08)
+`sp_clp` (sp_field's, at each window step) stored seven bytes in main memory for the spr bank's `pa_clpa`, which read
+eight back and did the sum again: the clip's column and row now go in X and Y (the thunk keeps them) and the first
+cell is worked out once, in the hot bank. The particles' timed blocks re-placed (`sp/paplace.py`): `patcheck` 0 wrong,
+`pslot_t` 1,040 / 0, `pstep_t` 0, `pmake_t` 0, `kftest` 0 differences.
+3.254 / 5.153 / 11.671 / 14.312 -> 3.251 / 5.149 / 11.634 / 14.250 (-0.08% mean); the 112 positions 0 not identical.
+
+Whole measurement at E11 (set fin1): windows -4.73% / -4.12% / -2.44% / -3.00%; B2 (112 underground positions) 4.098 ->
+3.920 (-4.33%), own worst 1% -2.25%, 0.1% -1.72%; B4 (30 endgame positions) 6.248 -> 6.073 (-2.80%), -2.35%, -1.56%.

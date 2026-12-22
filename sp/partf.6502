@@ -16,22 +16,33 @@
     STA PA_WY + 1
     JMP TH_PFG
 \ sp_clp: the clip (cl_x, cl_w, cl_r, cl_n) and the window's first cell (w_x, w_pa) staged for AUX's pa_clpa, which makes the step's forms
-.sp_clp
-    JSR sp_stg
+.sp_clp                         \ (E13: its column and row in X and Y (the thunk keeps them), its first cell worked out here at 2 MHz)
+    JSR sp_st2
+    LDX cl_x
+    LDY cl_r
     JMP TH_PCL
-.sp_stg
+.sp_st2                         \ the clip's first cell, not wrapped: w_pa + 8 x (cl_x - w_x); its width and rows
+    SEC
     LDA cl_x
-    STA PA_CX
-    LDA cl_w
-    STA PA_CW
-    LDA cl_r
-    STA PA_CR
-    LDA cl_n
-    STA PA_CN
-    LDA w_x
-    STA PA_WX
-    LDA w_pa
+    SBC w_x
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC w_pa
     STA PA_WP
     LDA w_pa + 1
+    ADC #0
     STA PA_WP + 1
+    LDA cl_w
+    STA PA_CW
+    LDA cl_n
+    STA PA_CN
+    RTS
+.sp_stg                         \ (sp_init's kp_init only: X and Y by main memory)
+    JSR sp_st2
+    LDA cl_x
+    STA PA_CX
+    LDA cl_r
+    STA PA_CR
     RTS

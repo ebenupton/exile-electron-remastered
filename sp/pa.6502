@@ -194,36 +194,26 @@ NEXT
     RTS
 \ ---- pa_clpa: the clip as staged (PA_CX, PA_CW, PA_CR, PA_CN, PA_WX, PA_WP: sp_clp), and its forms: cl_pa = the clip's first cell (the
 \ window's first, or, the window stepping left, the one after); cl_c = cl_pa's low byte / 8; cl_r4 = 4 x cl_r
-.pa_clpa
-    LDA PA_CX
-    STA pc_x
-    LDA PA_CW
-    STA pc_w
-    LDA PA_CR
-    STA pc_r
+.pa_clpa                        \ (E13) X = cl_x, Y = cl_r; PA_CW, PA_CN and PA_WP (the clip's first cell, not wrapped) staged
+    STX pc_x
+    STY pc_r
+    TYA
     ASL A
     ASL A
     STA cl_r4
+    LDA PA_CW
+    STA pc_w
     LDA PA_CN
     STA pc_n
-    SEC
-    LDA PA_CX
-    SBC PA_WX
-    ASL A
-    ASL A
-    ASL A
-    CLC
-    ADC PA_WP
+    LDA PA_WP
     STA cl_pa
-    LDA PA_WP + 1
-    ADC #0
-    WRAPA
-    STA cl_pa + 1
-    LDA cl_pa
     LSR A
     LSR A
     LSR A
     STA cl_c
+    LDA PA_WP + 1
+    WRAPA
+    STA cl_pa + 1
     RTS
 \ ---- pa_init (sp_init's kp_init, AUX paged, interrupts off): no particles, nothing being made, no request from before it; every kept pixel
 \ none; the clip (staged)
@@ -247,6 +237,8 @@ NEXT
     ADC #8
     TAX
     BNE pi_1
+    LDX PA_CX                   \ (E13: sp_init's: the clip's column and row by main memory, sp_stg)
+    LDY PA_CR
     JMP pa_clpa
 \ ==== fixed time (sp/patcheck.py: from pa_tbeg to pa_tend no branch may cross a page; sp/paplace.py's pads before the blocks make it so)
 .pa_tbeg
