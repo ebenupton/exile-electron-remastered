@@ -303,3 +303,10 @@ never buy an easy-loop gain at a worst-loop cost).
  4. bench/worst10: the ten loops as a standing bench.
  Final report: the ten loops' before/after table beside the usual one.
 - RUNNING (3): worst-ten setup helper: picks the ten, makes bench/worst10/ (run.sh, positions, ref tables) and traces in build/stage/an-worst/NN (trace.txt, trace-annot.txt, README, summary). WHEN IT REPORTS: launch ~5 read-only reader helpers in parallel (two loops each, write only an-worst/NN/FINDINGS.md), then merge into docs/audits/worst-ten.md and implement one at a time (posab, pfid, wm, bench/worst10/run.sh).
+- Worst-ten setup DONE: bench/worst10/ (run.sh NAME [PREV]: needs tree-NAME and tree-NAMEv; refs for base and fin7), traces in
+  build/stage/an-worst/01..10.  Sum of the ten: 113 fields at base -> 102 at fin7; TN logic 866,657 -> 830,653.  Vertical-scroll
+  clusters are 44% of the worst 1%; logic is the largest variable term in all ten; the playfield's tail next in vscroll loops.
+- RUNNING: five trace readers (pairs 01+06, 02+05, 03+08, 04+07, 09+10) -> an-worst/NN/FINDINGS.md (brief: bench/worst10/
+  reader-brief.txt).  Also still running: handlers-hot grind (gt-h2), B1 ordinary-loop study (gt-b1, an-b1).
+  NEXT: merge findings -> docs/audits/worst-ten.md (ranked by worst-loop saving); implement one at a time; every kept patch:
+  posab, pfid, wm, bench/worst10/run.sh NAME fin7.
