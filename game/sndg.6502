@@ -197,6 +197,37 @@
     STX snd_bx
 .st_nxj
     JMP st_nx
+\ ---- sq_gend, nx_g (E40): the rest of main/sndl.6502's sq_end and of main/lowsd.6502's lw_nxi once they have paged this bank: 2 MHz code (it ran
+\ on in main memory).  sq_gend: A (the next tail's time) is on the stack, X = the units' columns the tail left.  nx_g: a field with nothing to
+\ draw, I set, cur_bank not written
+.sq_gend
+    CPX #SQ_ROOM
+    BCC sq_tk
+    JSR sq_del                  \ (C = 1: an earlier tick's items are still owed: this one here)
+    BCC sq_x
+.sq_tk
+    INC snd_q                   \ (&FF -> 0: none under way, this one runs; else owed to the one under way)
+    BNE sq_x
+    JSR snd_tick_g
+.sq_x
+    PLA
+    STA XB_Z
+    JMP lw_ep
+.nx_g
+    JSR sq_del
+    BCC nx_d
+    JSR snd_run                 \ (the last tick's items are still owed: this one here, I set)
+    LDA #SND_C0                 \ as sp_exec leaves them when it finds nothing: the tick's charge begun again, the next field's time
+    STA snd_n
+.nx_d
+    LDA #XB_NT
+    STA XB_Z
+    LDA cur_bank                \ (AF) the foreground's bank is the game's, which is paged: straight out; else lw_iq (it pages cur_bank and looks
+    CMP lw_gm                   \ for an interrupted read-modify-write in the hot or the spr bank)
+    BNE nx_q
+    JMP lw_ix
+.nx_q
+    JMP lw_iq
 \ ---- sq_del (TK; E23: here, in the game bank, which both its callers have paged: 2 MHz code): the field's tick left to the coming long slot's units (the game's bank paged; from sq_end, main/sndl.6502, and the
 \ stub's lw_ntx, main/lowsd.6502): SQ_N = its items (the four channels and the divider; the divider alone while every channel is at
 \ rest, snd_act 0: E8), and the game clock stepped as the tick's head steps it (game/sndg.6502).  C = 0: done.  C = 1: not: the last

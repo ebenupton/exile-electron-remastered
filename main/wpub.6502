@@ -17,7 +17,3 @@
     INC WP_SEQ
 .lp_x
     RTS
-\ lw_plk: pf_start's (main/low.6502), a jump's or a start's: the playfield linked, its first window published
-.lw_plk
-    JSR PF_LINK
-    JMP lw_pp

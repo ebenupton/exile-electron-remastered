@@ -1,5 +1,28 @@
-# The sound tick in stepping fields (worst-ten finding 6): what it is worth, and a design. NOT BUILT
+# The sound tick in stepping fields (worst-ten finding 6): counted, and dropped
 
+**Round four's verdict.** The figure this page first gave (3,474 cycles a loop over the ten worst loops, "about 3%, perhaps 2% in practice") was wrong: it took every tick the tail
+runs for one before a stepping field. Counted at the tail's end over the 108 windows (`xr_xk`: the units' room, the jobs queued, the keyboard's request, the channels):
+
+| a loop | worst windows | random windows |
+|---|---|---|
+| ticks run in the tail | 1.44 | 1.28 |
+| of them, the long slot full of drawing jobs (this design does nothing for them) | 0.85 | 0.78 |
+| of them, the next slot steps | 0.60 | 0.50 |
+| ... with a channel sounding and no key request pending | 0.40 | 0.13 |
+| ... and one or two channels, so three items or fewer | 0.21 | 0.08 |
+
+| form | worst windows | random | heaviest quarter | the ten windows it helps most |
+|---|---|---|---|---|
+| full (the design below): at most | 227 cycles, 0.40% | 58, 0.15% | 310, 0.43% | 764, 1.26% |
+| safe (three items, the write at slot 7's end): at most | 92, 0.16% | 25, 0.06% | 96, 0.13% | 175, 0.29% |
+
+- **The full form shrinks a margin.** Its write can only go at display end, inside the span with interrupts masked: about 50 cycles longer in those fields and a test in every one;
+  after the tail would put a noise's second divider before its first. It would also put a noise's two dividers back to back. The brief's rule: margins shrink, drop it.
+- **The safe form does not pay**: at most 0.16% where it does best, before what it loses to a key pressed after the hand-over and to the particles (up to three of a stepping
+  field's units), for new code in slots with 0 to 4 cycles of slack that no real machine is here to check.
+Nothing was built, so there are no before-and-after margins to state: the raster-timed code is unchanged.
+
+## The design as first written (for the record)
 On P56's predecessor (c2) the tick run in the tail costs 34,740 cycles over the ten worst loops, 3,474 a loop, 0.29 of a field in 9.2: a ceiling of about 3%, perhaps 2%
 in practice, on the vertical-scroll clusters. It is the largest single item left. Why the tail runs it: in a field whose window steps the long
 slot has 0-2 units, and the divider's write (`SND_W1`) is at slot 7's start, before the other five.

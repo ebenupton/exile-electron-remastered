@@ -36,17 +36,6 @@ ORG SQ_END
     LDA lw_gm
     STA cur_bank
     STA ROMSEL
-    CPX #SQ_ROOM
-    BCC sq_tk
-    JSR sq_del                  \ (C = 1: an earlier tick's items are still owed: this one here)
-    BCC sq_x
-.sq_tk
-    INC snd_q                   \ (&FF -> 0: none under way, this one runs; else owed to the one under way)
-    BNE sq_x
-    JSR snd_tick_g
-.sq_x
-    PLA
-    STA XB_Z
-    JMP lw_ep
+    JMP sq_gend                 \ (E40: the rest is in the game's bank, now paged: game/sndg.6502)
 .sndl_end
 ASSERT sndl_end <= COLD_ORG

@@ -391,3 +391,9 @@ them all. (`hot/ebtest.py` read a label E32 had removed.)
 `hot/pot.6502` (`mx_turn`, main memory), `hot/po.6502` `mx_go`, `hot/mksp.py` `HOTCAP` 9,228 -> 9,332: the turn runs twice in 101,301 loops, and its loop and
 64-byte table held 100 bytes of the bank: the table is arithmetic now, the loop is in main memory, and the bytes are images' (121 -> 125).
 `docs/byte-budget.md` has the ranking and the figures (with P55: -0.08% / -0.17%, 0.1% -1.01%). `hot/mxtest.py` 0 wrong.
+
+## E40 (round four's climb, with P58) The glue's paged halves in the game bank
+`main/sndl.6502` `sq_end` (every tail's end) and `main/lowsd.6502` `lw_nxi` (a field with nothing to draw) page the game's bank and then ran on in main memory:
+what follows the paging is `game/sndg.6502` `sq_gend` and `nx_g` now, at 2 MHz (56 game-bank bytes at about 1 cycle a byte, five times the bank's margin). The
+bytes are P58's swap (the fireball's, plasma ball's and collectable's handlers out, the bird's and the doors' in: 6 cycles a loop by the model); `lw_pp` moved into the room left.
+3.001 / 4.661 -> 2.999 / 4.658 (-0.07% / -0.08%), own worst 1% -0.31%, 0.1% +0.51% (one field among 16 loops); posab 0 of 112; sound sequences identical.

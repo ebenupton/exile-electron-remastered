@@ -68,4 +68,9 @@ listed byte. The 20 there are, and why none reaches one:
 ## Dropped
 - **Finding 25** (random wind leaves before its division): `angle` (&B5) would be left stale, and it is live: `create_bullet_particle_trail` reads and turns it,
   and the particle kinds that take the caller's angle get it from the request. No static argument, so no patch (W01 forgoes 2,775 cycles).
+- **Finding 25, guarded** (round four; the coordinator's reading, checked: the test needs only the larger of the two speeds, and only `angle` goes stale; a bullet
+  that explodes before `move_bullet`'s calculation, and a suck, read it). Counted at `do_wind_motion` over the 108 windows: 5,686 calls, 2,127 rejected by the test: 0.13 a
+  loop; the division is about 90 cycles (`velocity_signs` is real state and must be made either way): **12 cycles a loop at most, 0.03%**, in 24 windows of 108. By type:
+  &35 (engine fire) 3,801 calls, 1,493 rejected; hover ball 699 / 189; the man 541 / 193; the rest under 160 each. A guard for &35 alone nets about 6 cycles a loop and
+  needs 30 to 50 game-bank bytes, which are worth 5 to 9 at the margin. Dropped: it does not pay for itself.
 - `square_orientation` in the wall lookups' quick ways, `wall_collision_angle` in `process_object`: live, as above.

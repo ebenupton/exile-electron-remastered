@@ -38,3 +38,7 @@
     STA PQ_WL+2
     STA PQ_LOOP                 \ (the first loop's tick gives the waterline: pq_tick, every eighth)
     RTS
+\ lw_plk: pf_start's (main/low.6502), a jump's or a start's: the playfield linked, its first window published
+.lw_plk
+    JSR PF_LINK
+    JMP lw_pp
