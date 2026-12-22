@@ -77,6 +77,15 @@ commits only): the tidy, faster rebuild of the Acorn Electron port of BBC Exile,
    SEQUENCE: full gates on HEAD -> the logic patches (helpers', dead-scratch) -> the climb on settled code (short climbs between if
    bytes block a patch).  Placement stays expressed by the Area tags (extended to name any bank), with a generated map in
    docs/memory-map.md: the source stays the original plus tags plus named patches.
+11. (2026-12-22, relayed by the coordinator; the user's words, on the rule that all sprite drawing happens in interrupt context:)
+   "You can relax 6 if you have to (but suspect you can't/shouldn't)".  ("6" is the coordinator's list's number for that rule, not
+   ruling 6 here.)  The coordinator's reading: interrupt-context drawing stays the default; foreground drawing is a last resort,
+   only if a MEASURED heavy-scene bottleneck cannot be fixed another way; it must then pass the picture, never-shown, half-drawn
+   and man-never-torn checks unchanged and be reported as a named exception with its numbers.
+12. Two corrections from the coordinator (2026-12-22): (a) "all handlers hot unless proven dead" (ruling 7) was never absolute: on
+   2026-12-14 the user, shown that all 82 in was 6-8% slower, chose "BEST now, grow"; (b) the half-drawn ("torn") limit of 1.38%
+   (the baseline's figure) is the COORDINATOR'S bar, not the user's: keep reporting it; a clear heavy-scene win that would push
+   it over is not dropped: bring the numbers to the coordinator.
 8. Coordinator's process rules: one implementation stream; helpers only read-only or in private copies; merge helpers
    strictly one at a time with gates; if merges need rework, stop spawning parallel implementers; commit each kept step;
    a patch that saves on the worst loops and is neutral or slightly negative on the mean is acceptable (say so).
