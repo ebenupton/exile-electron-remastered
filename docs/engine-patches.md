@@ -276,3 +276,8 @@ most 0.03 executions a loop in every profile: the whole recording, the windows, 
 one 255-byte table moved. posab 0 of 112; windows 3.099 / 4.857 -> 3.099 / 4.859 (0 / +0.04%); pfid thrust 0.96, wind
 0.86. Known price: `handle_chatter_active` never runs in any profile, so it is cold: if a player wakes Chatter his
 handler runs at 1 MHz.
+
+## E23 `sq_del` in the game bank (the tick round two's C1, now that the bank has bytes)
+The tick's hand-over routine runs at 2 MHz (39 game-bank bytes; both callers have the bank paged).
+3.099 / 4.859 -> 3.095 / 4.848 (-0.16% / -0.21%), own worst 1% 10.665; sound sequences identical; tkcal 0 wrong.
+Against the baseline: -9.67% / -10.00% / -10.81% / -10.30%.

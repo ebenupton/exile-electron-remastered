@@ -197,3 +197,30 @@
     STX snd_bx
 .st_nxj
     JMP st_nx
+\ ---- sq_del (TK; E23: here, in the game bank, which both its callers have paged: 2 MHz code): the field's tick left to the coming long slot's units (the game's bank paged; from sq_end, min/sndl.6502, and the
+\ stub's lw_ntx, min/lowsd.6502): SQ_N = its items (the four channels and the divider; the divider alone while every channel is at
+\ rest, snd_act 0: E8), and the game clock stepped as the tick's head steps it (min/sndg.6502).  C = 0: done.  C = 1: not: the last
+\ tick's items are still owed (a long slot that ran no units: a start's first fields): the caller runs this one itself.  A, X lost
+.sq_del
+    LDA SQ_N
+    BNE sd_no
+    LDX #1
+    LDA snd_act
+    BEQ sd_1
+    LDX #5
+.sd_1
+    STX SQ_N                    \ (one store: a display end from here on runs them)
+    BIT game_paused             \ (fx) the game clock: a field more, unless the game is paused
+    BPL sd_x
+    INC game_time
+    BNE sd_x
+    LDX #1
+    JSR increment_game_time_X
+.sd_x
+    LDA #SQ_CH                  \ (E17) a tick handed over is charged to the next tail's time as its hand-over only
+    STA snd_n
+    CLC
+    RTS
+.sd_no
+    SEC
+    RTS
