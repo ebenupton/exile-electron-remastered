@@ -247,3 +247,10 @@ Coordinator's reading; fold in at safe points; write the four evaluations up in 
 - LEFT: run relayout on the live tree (md5 proof), docs (repick.md code section from docs/audits/P35-placement-repick.md; memory-map:
   exceptions + 121 images; mapreport text; patches.md: carried patches' verdicts from docs/audits/P28-P34-byte-grind.md), final gates
   after the move, REPORT.md rewrite (table, kept/dropped, open), dist ssd, clean build/stage.
+- THE TREE IS RE-LAID (commit "The tree re-laid by role"): game/ tile/ spr/ hot/ main/ common/ tools/ gate/ (h/, edgetest/, oracle/,
+  elkemu/) bench/ docs/.  Old names min/ pf/ sp/ src/ world/ harness/ ek/ are GONE (ek is tile/ek; harnesses gate/h/*.mjs; costs in
+  hot/costs.6502; ipc in common/ipc.6502; the link step main/build.sh; streams game/streams.py).  build/ output names unchanged.
+  Images identical across the move.  Old helper copies (gt-*) and notes above use the OLD paths: translate.
+  Checkpoint before the move (fin5 = same images): ALL GATES PASS; W -10.45 / -10.85 / -11.12 / -9.87%; B2 -9.96 / -10.53 / -10.32;
+  B4 -12.89 / -11.56 / -7.81; B1 -8.81 / -4.86 / -7.35; TN free cycles 2,905,273,249 (-9.20%); torn 1.06%; waits 0.009 a loop.
+- RUNNING: final gates on the moved tree (fin6).  LEFT: REPORT.md rewrite, dist ssd, clean build/stage, final message.
