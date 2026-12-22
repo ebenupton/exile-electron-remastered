@@ -34,6 +34,17 @@ commits only): the tidy, faster rebuild of the Acorn Electron port of BBC Exile,
 2. The logic is flat: no routine over 3.7% of the ten loops' logic. The line of sight's open steps could skip the water test's jump (about 0.2%, 12 bytes).
 3. The one 12 x 19 sprite in fourteen palettes and ways (&17) is most of what still comes from the sheet: 247 bytes each: no room.
 
+## ROUND FOUR (coordinator's brief, 2026-12-22, after round three was accepted; same rulings, gates, one stream; commit each kept step)
+f0861b6 and its dist/ image stay the good build until something beats them AND is fully gated.  Lateness: the coordinator accepts it was the tool.
+1. The climb over ALL banks (tile, spr, hot too): real thunk cost by kind of crossing, clusters moved together, support code into the game bank,
+   glue out.  Say the ceiling first (all of main memory's game code costs 191 cycles a loop); if the arithmetic shows it cannot pay, showing that with
+   numbers is a complete answer.
+2. Hot images re-ranked on the final code, heavy scenes first, part of the scenes HELD OUT, against any bytes 1 frees; held-out gain next to in-sample.
+3. The sound tick in stepping fields (docs/audits/tick-in-stepping-fields.md): in a PRIVATE COPY first; before any speed figure: unit timing tools, edge,
+   pictures, sound sequence, lateness, pfid, and the raster margins (masked span, interrupt entry) before and after.  Margins shrink or not exact: drop it.
+4. B1's fairness: how much of -10.63% is the measuring build alone; the like-for-like figure into REPORT.md.
+Then final gates, REPORT.md, dist/, explainer, notes.  Stop after this round unless something clearly worthwhile is left; report plainly.
+
 ## The directive and every user ruling (verbatim where quoted)
 1. The original (2026-12-21): "time to tidy up; we want this project to have four banks (game - hot code and data from
    the original game, tile - just the things required to implement the scrolling tiled background, spr - the slow path
