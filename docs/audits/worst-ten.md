@@ -51,3 +51,19 @@ playfield tail's decisions, idle units (nothing can use them as the engine stand
 Finding 1 is the largest and the only one that cannot be exact: it leaves scratch zero-page bytes different from
 the reference trace (bytes written before they are next read, by the readers' analysis). The gates compare all of
 zero page; changing what the gate compares is a weakening of a gate and is not done here without the user's ruling.
+
+## Added from the fifth reader (W01, W06: the earthquake's vertical and diagonal scroll)
+
+| # | finding | where | saved (loops) | recurs | bytes | state risk | status |
+|---|---|---|---|---|---|---|---|
+| 21 | The playfield tail's own vertical step (catching up when more than 8 lines behind, or a diagonal): 8,546 and 6,336 cycles in two fields that left the foreground 696 and 2,690 | `pt_h7` -> `vj_do`, `tile/pf.6502` | 13,186 (W01: 10%) | every field the window is far behind or moves diagonally | 0-10 tile | none to state: a policy (how fast the window catches up) | to evaluate: picture and scroll rules |
+| 22 | `rd_gen` tests all 40 squares of the spawning view to find the 8 that entered (1 MHz) | `main/redraw.6502` | ~3,400 (W01) | loops where the view moves while the window lags | ~35 main | low | to build |
+| 23 | The quake re-makes the wanted rectangle every tail, unchanged (448 of a quiet quake tail's 848) | `pq_t`, `tile/pf.6502` | ~2,360 (W01), ~1,685 (W06) | every earthquake field with an offset out | ~40 tile | none (engine) | to build |
+| 24 | The explosion's scan: the start square's slow wall lookup repeated for each of ten lines of sight | game | ~3,800 (W06) | per candidate when the source square is not plain | ~40 game | medium: a design | later, with 17 |
+| 25 | Random wind works out the wind, then leaves on a test it could make first | game | 2,775 (W01) | per object per wind square, half the loops | ~12 game | medium: scratch left stale (&B4-&B6, &9D): same class as finding 1 | with finding 1's ruling |
+| 26 | Off-screen full plots go on to the hot bank to hide nothing | `psf_rts`, `dw_hide` | ~910 (W01), ~390 (W06) | per edge-row object with nothing drawn | ~27 spr/hot/main | none | to build |
+| 27 | Small: `xl_rt` by JSR (640, W01: with finding 7), `increment_timers` by JSR in the find loop (314; 56 bytes), `pwl_e1` runs the range body twice (238; 9 bytes), `calculate_object_centre_deltas`' call chain (110-242; 4 bytes), `count_objects_of_type_a_in_stack` through the general loop (~800; 30 bytes; medium) | game / hot | as given | | | none-medium | as bytes allow |
+
+The fifth reader confirms finding 6 from the stepping slot's own side: in W01 and W06 the tick ran in the tail
+(766-1,714 cycles) just before stepping long slots that then burnt 5-7 units with nothing due: W06's largest item
+in the tail (7,537 of 16,909). It moves up the list: second only to the logic findings 2-4 across the scroll clusters.
