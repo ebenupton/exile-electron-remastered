@@ -386,3 +386,8 @@ own worst 1% +0.31%, 0.1% +0.50%: dropped.)
 now takes its keys from there (it read the baseline's: every bench would have shown nothing). With P54: 3.006 / 4.675 -> 3.006 / 4.673, own
 worst 1% 10.068 -> 10.031 (-0.37%); ten loops' logic -0.17%. tcheck, pcal, tkcal, jcal, pslot_t, pstep_t, pmake_t, kbtest 0 wrong. `gate/unit.sh` runs
 them all. (`hot/ebtest.py` read a label E32 had removed.)
+
+## E39 (the climb, with P55) The man's palette turn out of the hot bank
+`hot/pot.6502` (`mx_turn`, main memory), `hot/po.6502` `mx_go`, `hot/mksp.py` `HOTCAP` 9,228 -> 9,332: the turn runs twice in 101,301 loops, and its loop and
+64-byte table held 100 bytes of the bank: the table is arithmetic now, the loop is in main memory, and the bytes are images' (121 -> 125).
+`docs/byte-budget.md` has the ranking and the figures (with P55: -0.08% / -0.17%, 0.1% -1.01%). `hot/mxtest.py` 0 wrong.

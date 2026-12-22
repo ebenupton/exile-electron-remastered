@@ -1165,5 +1165,14 @@
   "desc": "process_keys: fire held no longer sends every loop through the 38-key scan: kp_kbd leaves it out of the summary byte, and it is taken at pk_none, in its place in the original's order (after key 20). With the engine's half, E38.",
   "worth": "ten loops' logic -0.17%",
   "hunks": 2
+ },
+ {
+  "id": "P55",
+  "name": "placement-climb",
+  "group": "P",
+  "title": "The placement climb: the game bank and main memory re-picked",
+  "desc": "Blocks moved between the game bank and main memory by tools/climb.py: an exact solution of the model fitted on per-window profiles, weighted to the heaviest windows, checked on held-out windows (docs/byte-budget.md).",
+  "worth": "about 39 cycles a loop in the heavy windows",
+  "hunks": 29
  }
 ]

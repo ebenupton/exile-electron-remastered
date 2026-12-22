@@ -599,6 +599,7 @@ ORG SPLOW_ORG                   \ (s47: main memory, the game's low image: main/
 .dr_x
     RTS
 \ (s48) object_needs_redrawing's strip (hot/dx.6502): the full clip set up, then Exile's strip's width, the game's
+INCLUDE "hot/pot.6502"           \ (E39: the man's block's palette turn)
 SAVE "build/sp/SPLOW.bin", SPLOW_ORG, P%
 ASSERT P% <= LOW2_ORG
 \ (s48) more rare code in main memory, after low's (main/layout.6502): xe_img's two rare cuts (hot/dx.6502), and ct_used

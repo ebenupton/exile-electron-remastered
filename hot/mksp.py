@@ -74,7 +74,7 @@ def _env(n, d): v = os.environ.get(n); return d if v is None or v == '' else int
 # once.  ROOMS: the bank's spare runs outside sp_data ([from, to), each within a page) hold rectangles too (image checks they are spare).
 # HOTCAP: the hot set is the best images, by rank, whose rectangles as placed (sp_data's length) and tables (6 bytes an image) fit in it:
 # what the bank really has (sp_data + the tables + the spare before the timed code); 0: by HOTBYTES, as before.
-DEDUP = _env('SP_DEDUP', 1); ROOMS = [(0x8093, 0x80F3), (0x82B2, 0x8300)] if _env('SP_ROOMS', 1) else []; HOTCAP = _env('SP_CAP', 9228); MANSEL = _env('SP_MANSEL', 0)
+DEDUP = _env('SP_DEDUP', 1); ROOMS = [(0x8093, 0x80F3), (0x82B2, 0x8300)] if _env('SP_ROOMS', 1) else []; HOTCAP = _env('SP_CAP', 9332); MANSEL = _env('SP_MANSEL', 0)
 # (the set before the re-pick: SP_DEDUP=0 SP_ROOMS=0 SP_CAP=0 SP_LAM=0 with hot/hotuse.json.orig0: HOTBYTES 9100, 95 images)
 U = mxu(use()); hot = U[:int(os.environ.get('SP_NHOT') or NHOT)]
 DATA_AT = 0x8520                    # (fj, plan section 72) sp_data's address (hot/sp.6502): the hot rectangles are placed by page from it
@@ -187,5 +187,7 @@ elif cmd == 'image':
     ca, cb = D.colours(MXA), D.colours(MXB); t = list(range(64))      # (g91: the involution between the two palettes' screen bytes)
     for a in range(4):
         for b in range(4): x, y = (ca[a] << 1) | ca[b], (cb[a] << 1) | cb[b]; assert x < 64 and y < 64; t[x], t[y] = y, x
-    assert all(t[t[v]] == v for v in range(64)); put(Y['mx_t'], bytes(t))
+    assert all(t[t[v]] == v for v in range(64))
+    for a in range(4):                                                # (E39: hot/pot.6502's arithmetic is it, for every pair of his colours)
+        for b in range(4): v = (ca[a] << 1) | ca[b]; w = (cb[a] << 1) | cb[b]; g = lambda v: v ^ (((v & ~(v >> 2)) & 3) << 4 | ((v >> 2) & (v >> 4) & 3)); assert g(v) == w and g(w) == v
     open(f'{B}/SP.bin', 'wb').write(X); print(f'mksp: data &{Y["sp_data"]:04X}-&{Y["sp_data"] + len(blob) - 1:04X}; {Y["sp_dend"] - Y["sp_data"] - len(blob)} bytes spare')

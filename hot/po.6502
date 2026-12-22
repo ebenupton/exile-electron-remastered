@@ -69,7 +69,7 @@
     JMP dw_show
 \ po_init: (sp_init, a jump: in main memory, SPLOW) the views are worked out afresh at the next plot
 \ mx_go (g91, plan section 91): the man's hot block (MX_LO-MX_HI: hot/mksp.py, his sixteen images, nothing else) turned over to his
-\ other palette (&3E <-> &33: mx_t, an involution of the screen bytes; sp_hp's entries for sprites 0-7 in either), if no record holds
+\ other palette (&3E <-> &33: mx_turn, an involution of the screen bytes; sp_hp's entries for sprites 0-7 in either), if no record holds
 \ an image in the block and no job is queued (the foreground is here: nothing is published meanwhile, and a tail draws only what is
 \ queued); else at a later loop.  About 23 cycles a byte, interrupts on (tails go on)
 .mx_go
@@ -94,25 +94,7 @@
 .mx_n
     DEX
     BPL mx_c
-    LDA #HI(MX_LO)
-    STA mx_rd + 2
-    STA mx_wr + 2
-    LDX #LO(MX_LO)
-.mx_rd
-    LDY &FF00,X
-    LDA mx_t,Y
-.mx_wr
-    STA &FF00,X
-    INX
-    BNE mx_e
-    INC mx_rd + 2
-    INC mx_wr + 2
-.mx_e
-    CPX #LO(MX_HI)
-    BNE mx_rd
-    LDA mx_rd + 2
-    CMP #HI(MX_HI)
-    BNE mx_rd
+    JSR mx_turn                 \ (E39: the block's bytes, in main memory: hot/pot.6502)
     LDX #SP_NHOT - 1
 .mx_p
     LDA sp_hs,X
@@ -136,4 +118,3 @@
     RTS
 .mx_tg      EQUB 0
 .mx_in      EQUB 0              \ (bit 7: the block is in &33)
-.mx_t       SKIP 64

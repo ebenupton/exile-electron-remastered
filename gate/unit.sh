@@ -12,6 +12,7 @@ node gate/h/pstep_t.mjs 2000
 node gate/h/pmake_t.mjs
 python3 hot/lwtest.py
 python3 hot/ebtest.py
+python3 hot/mxtest.py
 python3 spr/fatest.py
 env ELKX=/Users/ebenupton/exile/port/build/min/grind/elkx-kb node gate/h/kbtest.mjs
 L
