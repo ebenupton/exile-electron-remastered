@@ -285,3 +285,20 @@ Coordinator's reading; fold in at safe points; write the four evaluations up in 
     coordinator the page changed; (b) REPORT.md: the re-pick's in-sample caveat with an out-of-sample figure.
  Final: all gates, full table incl. fresh B1, REPORT.md, dist, clean stage; say plainly what was and was not reached.
 - Round three: helpers RUNNING: (1) grind 2 + handlers hot in build/stage/gt-h2 -> H2.patch-NN-*.diff, H2-REPORT.md; (2) B1 ordinary-loop study in gt-b1 -> build/stage/an-b1/REPORT.md + patches. REPORT caveat (3b) done. TODO at the end: 3a explainer-memory regen + mapreport totals; fresh B1 on the final build.
+
+## NEW USER DIRECTIVE (verbatim): "pick ten disparate frames from the worst 1% and go through them instruction by instruction
+## looking for opportunities to save; in general a 10% saving on a worst frame is worth more than a 10% increase on an easy frame"
+Re-weights round three: the HEAVY END FIRST, ahead of B1's ordinary loops (keep handlers-hot and housekeeping; B1's mean after;
+never buy an easy-loop gain at a worst-loop cost).
+ 1. Ten loops from the worst 1% (fields a loop, final build, whole playthrough + B2/B4), genuinely different: cluster by what makes
+    them heavy; one from each of ten clusters; list loop number, scene, fields, cycle split (logic / tail / slots / waits / idle).
+ 2. Full instruction trace of each loop (every instruction, cycles, foreground/interrupt, bank), read instruction by instruction
+    by read-only helpers in parallel (one or two loops each; they write only build/stage/an-worst/NN): repeated work, calls to
+    in-line, invariants, early exits, work for off-screen/unchanged objects, 1 MHz executions, crossings in bursts, erase+draw
+    pairs that cancel, draws of unchanged images, cold-sheet draws, waits/idle while work is queued, discarded results.  Each
+    finding: label, instructions and cycles saved in THIS loop, recurrence in the worst 1% and in all loops, bytes, risk.
+ 3. One ranked list docs/audits/worst-ten.md (weighted by worst-loop saving); implement one at a time (posab, pfid, windows;
+    report own worst 1% / 0.1% and the ten loops' before/after fields and cycles for every kept patch); worst-loop savings that
+    are neutral or slightly negative on the mean are acceptable: say so.
+ 4. bench/worst10: the ten loops as a standing bench.
+ Final report: the ten loops' before/after table beside the usual one.
