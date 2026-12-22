@@ -113,3 +113,10 @@ own view (the old image against the old view): its square's place in the view fr
 two (`pl_lim`, made by `e_view` from the views' sizes). `sp/fatest.py` (views worked out by `e_view` itself from random
 motions): 40,000 plots, 0 wrong. 3.272 / 5.177 / 11.689 / 14.188 -> 3.263 / 5.164 / 11.634 / 14.250 (-0.26% mean
 random, -0.25% worst windows); the 112 positions 0 not identical; ops half drawn 1.37%.
+
+## E11 Two start-up routines of the game bank's glue to the cold area
+`p_es_forget` and `pq_init` run only at a start, a jump or a redraw: `min/gfxc.6502`, in main memory. 47 game-bank
+bytes (the `VWM=1` and `SUBSQ=1` builds need 12 more than the product build). No measurable change.
+Tried with it and dropped: a "settled silence" fast path at the tick's head (clock and pseudo-random byte only when
+every channel is at rest and the last tick left nothing to write): -0.07% and the effects' write sequences differed
+(946 writes against 942): not kept.

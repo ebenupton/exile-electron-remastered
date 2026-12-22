@@ -229,22 +229,7 @@ vm_n = VM_N                     \ (E6: main memory, pf/ipc.6502: the spr bank's 
 vm_m = VM_M                     \ (cam) S_s worked out (the same layout)
 vm_b = VM_B                     \ (cam) bit 7: S_v beyond its lead on an axis; bit 6: S_s (not T)
 .vm_ds      EQUD 0              \ (cam) S_s's motion at this refocus (x low, x, y low, y), for redraw_screen
-\ ---- p_es_forget: plot_object's skip of unchanged objects (min/exile.6502) forgets every slot's last plot (a jump,
-\ a redraw).  A, X used
-.p_es_forget
-    LDX #15
-    LDA #0
-.pef_1
-    STA p_es_st,X
-    DEX
-    BPL pef_1
-    LDX #3                      \ (cam: a jump, a start, a restore, a re-centred view: until the next refocus the screen's motion is the
-.pef_2                          \ target's, from zero page, which a saved position carries: the plots before it see the same old view
-    LDA scroll_square_x_velocity_low,X   \ whether the game was restored or went on from its save)
-    STA VW_DV,X
-    DEX
-    BPL pef_2
-    RTS
+\ (E11: p_es_forget is in the cold area, min/gfxc.6502: it runs at a jump or a redraw)
 \ ---- the particles do not run in this version (docs/minimal-port-plan.md section 2); what is kept of theirs
 \ needs these names.  particle_rng: four bytes of the particle tables' unused row, as in the oracle (its &027F)
 particle_rng = particle_tables + &79
