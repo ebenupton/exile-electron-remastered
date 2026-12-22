@@ -1093,5 +1093,14 @@
   "desc": "At los_dir, a start 33 or more rows from the water's level clears los_consider_water (the game's own switch, which every exit sets back).",
   "worth": "ten loops -0.20% of the logic",
   "hunks": 7
+ },
+ {
+  "id": "P47",
+  "name": "los-water-by-length",
+  "group": "P",
+  "title": "... bounded by the line's own length",
+  "desc": "The water test is skipped when 8 x the rows between is at least distance_left.",
+  "worth": "ten loops -0.42% of the logic",
+  "hunks": 4
  }
 ]

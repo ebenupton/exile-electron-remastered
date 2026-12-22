@@ -1,0 +1,84 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -8772,8 +8772,7 @@
+ .p_sq_lim
+     CPX #$10                    ; SMC: the third live slot from 0, + 1
+     BCC p_sq_full
+-    LDA object_stack_y,X
+-    SEC
++    LDA object_stack_y,X        ; (C = 1: the BCC fell through)
+     SBC this_object_y
+     BCS P%+4
+     EOR #$FF                    ; (C = 0: the SBC below takes one more: the difference less one, the safe way)
+\ No newline at end of file
+@@ -9218,11 +9217,20 @@
+     ; change only where the line crosses the level or the map's top/bottom wrap: with the start 33 rows or more from the level
+     ; (X = square_y - water_level less the borrow: 33 or more, or -35 or less) and square_y in 32 .. 223 it cannot, so the test would
+     ; pass at every step: it is skipped by the game's own switch, which every exit sets back to &FF
++    ; (WG-b2) by the line's own length: m = the whole rows between (X, or its complement below the level); the line moves at most
++    ; distance_left / 8 rows; 8m >= distance_left and it cannot reach the level (at exactly the level from below-side the carry
++    ; is as at the start).  32 rows or more: always
+     TXA
+-    CLC
+-    ADC #34
+-    CMP #67
++    BPL P%+4
++    EOR #$FF
++    CMP #32
++    BCS p_lg_los_wf
++    ASL A
++    ASL A
++    ASL A
++    CMP this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
+     BCC p_lg_los_wk
++.p_lg_los_wf
+     LDA square_y
+     SBC #32                     ; (C = 1)
+     CMP #192
+\ No newline at end of file
+@@ -9346,22 +9354,7 @@
+ .L3683
+     RTS
+ .p_lg_los_wet                   ; (LOS) the water stops the line: the column and square_y_low_max as the original's step left them
+-    PHP                         ; (V from the SBC: leave_with_carry_set hands it back, as the original's)
+-    JSR p_lg_los_col
+-    BPL p_lg_los_ob1            ; (always: Y = 0-7)
+-.p_lg_los_col
+-    LDA support_overlap_y_OR_wall_y_start_base_4
+-    AND #$F8
+-    ORA #$04
+-    STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4
+-    LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4
+-    AND #$E0
+-    ASL A
+-    ROL A
+-    ROL A
+-    ROL A
+-    TAY
+-    RTS
++    JSR p_lg_los_col            ; (V from the SBC is kept through it: no ADC, SBC or BIT there; the PHP below takes it)
+ .p_lg_los_wall                  ; (LOS) a wall: Y and &81 are the original's already
+     PHP                         ; (V from the wall test's ADC)
+ .p_lg_los_ob1
+\ No newline at end of file
+@@ -9376,6 +9369,19 @@
+ .p_lg_los_ob2
+     LDX #$00                    ; SMC: the object
+     JMP leave_with_carry_set
++.p_lg_los_col
++    LDA support_overlap_y_OR_wall_y_start_base_4
++    AND #$F8
++    ORA #$04
++    STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4
++    LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4
++    AND #$E0
++    ASL A
++    ROL A
++    ROL A
++    ROL A
++    TAY
++    RTS
+ .p_lg_los_yo                    ; (LOS) after the y step's get_wall_start: the new square's open flag, then the x step
+     LDA support_overlap_x_low_OR_wall_sprite ; (LOS) open square?  wall_sprite's bit 7 to C
+     ASL A
+\ No newline at end of file
