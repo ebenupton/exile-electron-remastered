@@ -135,3 +135,4 @@
 - **P46 los-water-test** — The line of sight's water test skipped when the line cannot reach the water. At los_dir, a start 33 or more rows from the water's level clears los_consider_water (the game's own switch, which every exit sets back). *Worth: ten loops -0.20% of the logic.*
 - **P47 los-water-by-length** — ... bounded by the line's own length. The water test is skipped when 8 x the rows between is at least distance_left. *Worth: ten loops -0.42% of the logic.*
 - **P48 play-sound-php-plp** — play_sound's PHP / PLP off the common way. They stood round a removed SEI: only the too-far exit needs its PLP. *Worth: ten loops -0.03%.*
+- **P49 pwl-e1-direct** — The endgame's water level loaded directly. pwl_e1 ran the range body a second time to choose the endgame level: it loads its two bytes. *Worth: ten loops -0.14% of the logic.*

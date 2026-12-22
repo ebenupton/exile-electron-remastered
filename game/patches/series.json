@@ -1111,5 +1111,14 @@
   "desc": "They stood round a removed SEI: only the too-far exit needs its PLP.",
   "worth": "ten loops -0.03%",
   "hunks": 4
+ },
+ {
+  "id": "P49",
+  "name": "pwl-e1-direct",
+  "group": "P",
+  "title": "The endgame's water level loaded directly",
+  "desc": "pwl_e1 ran the range body a second time to choose the endgame level: it loads its two bytes.",
+  "worth": "ten loops -0.14% of the logic",
+  "hunks": 1
  }
 ]

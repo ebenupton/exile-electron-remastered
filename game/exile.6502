@@ -3771,9 +3771,12 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     STA water_level
     SBC water_level_by_x_range+1
     BCC pwl_done                ; C=0: range 2's level stands (the routine's RTS path)
-.pwl_e1
-    LDX #$01                    ; the endgame level (range 1) is the lower: use it (the routine's wl_clc path)
-    EQUB &2C                    ; BIT abs skips the LDX #$03 below (operand &03A2, not I/O; N V Z dead)
+.pwl_e1                         ; (W27) the endgame level (range 1) is the lower: its two bytes loaded directly (the routine's wl_clc path
+    LDA water_level_low_by_x_range+1 ; ran the range body again with X = 1: the same two stores after two subtractions of the level from
+    STA water_level_low         ; itself; A, X, flags are dead at pwl_done).  C = 1 on every way in (the BCC above not taken, pwl_body's
+    LDA water_level_by_x_range+1 ; BCS, pwl_lo's BCS) and the loads and stores keep it
+    STA water_level
+    BCS pwl_done                ; (always)
 .pwl_hi
     LDX #$03                    ; A >= &A0 (C=1 here, cleared below)
     CLC
