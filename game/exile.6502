@@ -7540,7 +7540,7 @@ equb $FF                        ; 11111111 15 15
 .csl1_99
     SEC
     SBC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
-    BCC csl1_a6
+    BCC csl1_a6z                ; (P09: the commonest way's constant result, below)
     CMP this_object_height
     BCC csl1_a4
     LDA this_object_height
@@ -7551,6 +7551,14 @@ equb $FF                        ; 11111111 15 15
 .p_csl1_ff
     LDA #$FF
     BCS csl1_99                 ; (always: C = 1)
+.csl1_a6z                       ; (P09) zp_various_a2 = 0 (stored at the top, not rewritten on this way)
+    LDA this_object_height
+    BIT object_spans_two_squares_y
+    BMI csl1_sec2               ; the second square: as before
+    BIT support_overlap_x_low_OR_wall_sprite
+    BPL csl1_nd7                ; A = the height, a2 = a3 = 0: the subtracting way as before
+    LDA #$00                    ; a2 = a3 = 0: csl1_dc's result is 0
+    BEQ csl1_done               ; (always)
 .csl1_a4
     STA zp_various_a2
 .csl1_a6
@@ -7754,7 +7762,7 @@ equb $FF                        ; 11111111 15 15
 .csr_99
     SEC
     SBC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
-    BCC csr_a6
+    BCC csr_a6z                 ; (P09: as the left side's)
     CMP this_object_height
     BCC csr_a4
     LDA this_object_height
@@ -7764,6 +7772,7 @@ equb $FF                        ; 11111111 15 15
     LDA this_object_height
     BIT object_spans_two_squares_y
     BPL csr_nosecond
+.csr_sec
     LDA (support_overlap_x_OR_wall_y_start_lookup_pointer_4),Y
     CLC
     ADC support_overlap_y_OR_wall_y_start_base_4
@@ -7788,6 +7797,7 @@ equb $FF                        ; 11111111 15 15
 .csr_nosecond
     BIT support_overlap_x_low_OR_wall_sprite
     BMI csr_d7
+.csr_sub
     SEC
     SBC zp_various_a2
     STA zp_various_a2
@@ -7813,6 +7823,14 @@ equb $FF                        ; 11111111 15 15
     BNE from_do_wall_collision
 .csr_dwj
     BNE do_wall_collision
+.csr_a6z                        ; (P09) zp_various_a2 = 0
+    LDA this_object_height
+    BIT object_spans_two_squares_y
+    BMI csr_sec
+    BIT support_overlap_x_low_OR_wall_sprite
+    BPL csr_sub
+    LDA #$00                    ; a2 = a3 = 0: csr_dc's result is 0
+    BEQ csr_done                ; (always)
 .csr_d7
     LDA zp_various_a2
 .csr_dc

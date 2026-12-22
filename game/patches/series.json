@@ -751,5 +751,14 @@
   "desc": "plot_object's code sits between L1DFA and pon_cpx (its one caller's JMP is gone) and no longer reloads X: the write-back before it left the slot in X, and the man's path, which zeroes X, reloads it.",
   "worth": "-0.14% (3.410 -> 3.405); posab 0 of 112; -3 bank bytes",
   "hunks": 2
+ },
+ {
+  "id": "P09",
+  "name": "side-collision-constant",
+  "group": "P",
+  "title": "The side collisions' commonest way gives its constant",
+  "desc": "In both in-line copies of consider_side_collisions, when the bumped y's subtraction borrows, there is no second square and the wall sprite's bit 7 is set, the sums work on 0 and give 0: csl1_a6z and csr_a6z test that and load 0 (the other ways unchanged: two labels added on the right side).",
+  "worth": "-0.31% mean random (3.336 -> 3.326), -0.29% worst windows; posab 0 of 112; +30 bank bytes",
+  "hunks": 6
  }
 ]
