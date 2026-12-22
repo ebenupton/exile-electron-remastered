@@ -205,3 +205,23 @@ update REPORT.md and dist/exile-electron.ssd at the end.  In this order:
   While they run: nothing in the live tree is in flight.  Next for me: merge (1) step by step (posab + wm + pfid), then C1 from
   build/stage/gt-e17c/TK2.patch (sq_del in the game bank), then logic round four on the fin tree; then (2), (3); then the
   directory re-layout (step 4) LAST before the final gates (it touches every path: do it when no helper copy is outstanding).
+
+## NEW RULINGS (user, 2026-12-22, verbatim): "Relax particle fidelity bar in worst scenes; eval if we can squeeze to (say) 12
+## particles in long slot; eval padding of other jobs to particle size; eval cross bank thunk approach; relax my stipulation about
+## plot logic location."
+Coordinator's reading; fold in at safe points; write the four evaluations up in docs/evals-1222.md (numbers, decision, built):
+ 1. Fidelity bar relaxed in the worst scenes: a concrete rule, gate/pfid changed to it, E18 guard / E19 wait re-evaluated; report
+    fidelity per scene before/after and the speed bought; ordinary scenes must not degrade.
+ 2. 12+ particle units in the long slot instead of 11: where the cycles come from; build and measure if it fits.
+ 3. Padding of other jobs to particle size: real work per unit by job type against 506; alternatives; build the best if it pays.
+ 4. Cross-bank thunks: crossings a loop / a field by pair of banks, their cost, cheaper schemes; build what pays.
+ 5. Plot logic (and any support function) wherever fastest overall, by measurement incl. the hot-set consequence; document each
+    exception to the roles in docs/memory-map.md.
+ Everything in ROUND TWO still stands.  Target 10%+.
+ My plan: (1) myself now (wind is the particle-worst scene: fast scrolling loops, not heavy loops; heavy loops have many fields so
+ the pass keeps up); (2)(3)(4) added to the field helper's brief; (5) cost model from the field helper's thunk counts + the re-pick
+ helper's bytes-for-images figures, then build.
+- User ruling (verbatim): "Apply anything you find autonomously": build, gate, measure and keep whatever pays, without asking;
+  record each in docs and the final report.
+- Evals 2, 3, 4 (12 units, job padding, thunks incl. the plot logic's place) sent to the field helper as additions (it builds in gt-af).
+- Eval 1 in hand (live tree): wind's bar 0.85 -> 0.70 in min/h/pfid.mjs (thrust stays 0.9), PQ_WT 20 (the wait a safety net).

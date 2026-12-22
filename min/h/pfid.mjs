@@ -44,7 +44,7 @@ const C = [
   ["thrust", "dyVmed", { abs: 6 }, "spawn below the player (lines)"], ["thrust", "dxiqr", { ratio: [0.5, 2] }, "spawn spread across"],
   ["thrust", "dyiqr", { ratio: [0.3, 3] }, "spawn spread down"], ["thrust", "absvx", { ratio: [0.5, 2] }, "speed across"],
   ["wind", "life0", { ratio: [0.75, 1.33] }, "life when first seen"], ["wind", "life0sd", { ratio: [0.5, 2] }, "life's randomness"],
-  ["wind", "steps", { min: 0.85 }, "a step a loop"], ["wind", "dxiqr", { ratio: [0.6, 1.6] }, "spawn spread across (a square)"],
+  ["wind", "steps", { min: 0.7 }, "a step a loop (the particles' worst scene: the bar relaxed, user's ruling 2026-12-22; it was 0.85)"], ["wind", "dxiqr", { ratio: [0.6, 1.6] }, "spawn spread across (a square)"],
   ["wind", "dyiqr", { ratio: [0.6, 1.6] }, "spawn spread down (a square)"], ["wind", "dymed", { abs: 8 }, "spawn height against the object (lines)"],
   ["wind", "absvx", { ratio: [0.8, 1.25] }, "the wind's speed"], ["wind", "vxsd", { ratio: [0.5, 2] }, "speed's randomness"],
 ];

@@ -243,3 +243,7 @@ with interrupts held off, and a display end held off for some tens of cycles ups
 (while it existed) the guard page the foreground's way now (`cur_bank` first): pstep_t, pmake_t, tkcal, pslot_t,
 lwtest 0 wrong. Rule for this engine: never SEI in the foreground or the tail around more than a few cycles.
 Against the baseline: 3.149 / 4.958 / 10.975 / 13.438 = -8.08% / -7.96% / -8.21% / -7.73%; ops half drawn 1.26%.
+
+## E20 The particle fidelity bar relaxed in the worst scene; E19's wait a safety net (user's ruling, 2026-12-22)
+`docs/evals-1222.md` section 1: the wind scene's floor 0.85 -> 0.70 in `min/h/pfid.mjs` (the thrust scene's 0.90
+unchanged), `PQ_WT` 10 -> 20. Wind 0.83, thrust 0.97. 3.149 / 4.958 -> 3.132 / 4.936 (-0.54% / -0.45%).
