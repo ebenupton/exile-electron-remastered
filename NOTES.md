@@ -1,3 +1,183 @@
+# HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
+
+You are the single implementation agent for `port4` (/Users/ebenupton/exile/port4, its own git repository, local
+commits only): the tidy, faster rebuild of the Acorn Electron port of BBC Exile, against the baseline
+`/Users/ebenupton/exile/port` @ `5968c52` (never modify it). The log below this section is the full history.
+
+## Where things stand
+- HEAD = "E28" plus notes commits; tree clean; HEAD builds (`./build.sh`). HEAD is NOT fully gated: the last full gate
+  set was on fin7 (commit "Final: the gated image of fin7 in dist/"); since then E26, E27, E28 were kept on: windows
+  (`bench/wm.sh`), the ten worst loops (`bench/worst10/run.sh`), posab 0 of 112 (E27), sound identical (E27), the unit
+  timing tools. RUN THE FULL GATES before trusting HEAD further (commands below).
+- Numbers at HEAD (fields a loop; baseline -> now): windows mean random 3.426 -> 3.043 (-11.18%), worst windows 5.387 ->
+  4.765 (-11.55%), own worst 1% 11.957 -> 10.460 (-12.52%), 0.1% 14.562 -> 12.812 (-12.02%); the ten worst loops 113 -> 97
+  fields; ops half drawn 0.99% (limit 1.38%); never shown 0. At fin5/fin7 (before E26-E28): B2 -9.96 / -10.53 / -10.32%,
+  B4 -12.89 / -11.56 / -7.81%, B1 (whole recording, real time) -8.81 / -4.86 / -7.35%, TN free cycles -9.20%.
+  B1 has NOT been rerun on HEAD (a helper measured -9.34% with E27 in its copy). REPORT.md describes fin7, not HEAD.
+- dist/exile-electron.ssd is fin7's gated image (older than HEAD).
+
+## The directive and every user ruling (verbatim where quoted)
+1. The original (2026-12-21): "time to tidy up; we want this project to have four banks (game - hot code and data from
+   the original game, tile - just the things required to implement the scrolling tiled background, spr - the slow path
+   sheet ops and other support funcitons, hot - just the hot blitter and associated data); this is a change from the
+   current status quo where lots of support functions get put in a bank with the hot functions; then we have main 1MHz
+   memory which contains cold code and data for the whole system; we want this to look like a human-comprehensible set
+   of changes to the original, with the code emitted twice (once as hot to game bank, once as cold to main memory) as
+   our Solid Elite does; so start with the original source and do this; then a bunch of perf patches; re-pick the hot
+   code and sprites base on the enhanced edition playthrough; do not attempt to rearchitect as we did last week with v2
+   and v3; same basic approach, but cleaner and smoother; if there are performance enhancement suggestions knocking
+   around in memos or memories pick them up; aim to be 10% faster than the current build; be autonomous; don't stop
+   believing".
+2. "Relax particle fidelity bar in worst scenes; eval if we can squeeze to (say) 12 particles in long slot; eval
+   padding of other jobs to particle size; eval cross bank thunk approach; relax my stipulation about plot logic
+   location." (done: docs/evals-1222.md; the wind scene's floor is 0.70 steps a loop, thrust keeps 0.90).
+3. "Apply anything you find autonomously".
+4. "water is big; can you squeeze it somehow to fit the map lookup in there" (done: E25; the lookup still 1,745 bytes
+   short; docs/audits/water-and-map-lookup.md).
+5. "pick ten disparate frames from the worst 1% and go through them instruction by instruction looking for
+   opportunities to save; in general a 10% saving on a worst frame is worth more than a 10% increase on an easy frame"
+   (the heavy end comes FIRST; never buy an easy-loop gain at a worst-loop cost).
+6. On worst-ten findings 1 and 25 (not bit-identical: dead scratch): "yes do that please; and look for other
+   opportunities to do the same sort of thing". Method: prove the scratch bytes dead, then exclude them from the trace
+   compare. Rules (the coordinator's, binding): (a) proof per byte: a read-before-write TAINT run over the whole
+   115,570-loop recording and B2/B4 (taint at divergence from the reference, fault on a read before the next write)
+   PLUS a static argument (every reader dominated by a write); no static argument -> restore the byte or drop the
+   patch; (b) an explicit minimal ignore list, documented in docs/audits/dead-scratch.md (byte, patch, static
+   argument, taint result); save files must stay byte-identical unless the byte is excluded scratch (check the saved
+   block; restore before saving if needed); (c) the taint check runs with the whole-recording gate from then on;
+   (d) each such patch its own named patch, marked "state identical but for dead scratch". NOTHING of this is built yet.
+7. Standing rules of the user: all object handlers in the game bank unless PROVEN dead (27 cold handler groups remain:
+   the handlers-hot work, gt-h2, was to fix that); scrolling only through the engine, no big jumps; every screen write
+   of a sprite in interrupt context; call the player "the man", never "the ship"; when a bank is full, grind bytes
+   rather than redesign; "Move all agents to opus" (why this handover exists).
+8. Coordinator's process rules: one implementation stream; helpers only read-only or in private copies; merge helpers
+   strictly one at a time with gates; if merges need rework, stop spawning parallel implementers; commit each kept step;
+   a patch that saves on the worst loops and is neutral or slightly negative on the mean is acceptable (say so).
+
+## Hard rules (no approval prompts may be raised)
+No `git push`; no deletes outside port4; never pkill / killall / pattern kills (only `kill <PID>` of your own
+processes); no sudo; no network; no chmod/chown of shared files; no interactive commands; no SD-card writes; never
+`rm -rf` through a symlink (`build/min/otrace.bin` is a symlink to the baseline's 128 MB file; unlink symlinks before
+removing a copy: `find DIR -type l -delete`); never jsbeeb; do not modify /Users/ebenupton/exile/port,
+autoplay/pin3, or anything outside port4; never write a bank number with bits 4-7 set to &FE05; exactly four banks;
+the web server on port 8643 (PID 58524 when last seen) is the coordinator's: leave it; disk: stop under 15 GB free
+(`df -h /`; 34 GB when written). Foreground shell commands are cut off after about 3 minutes: run long jobs in the
+background and wait with `until [ -f X ]; do sleep 15; done`.
+
+## The tree
+game/ (orig.6502 + patches/ = exile.6502: `python3 tools/series.py check|new|doc`; the game-bank glue gfx.6502,
+part.6502, sndg.6502; streams.py splits the source by `; Area:` tags: hot = game bank at 2 MHz, cold = main memory at
+1 MHz), tile/ (pf.6502, water.6502, eqw.6502, mkpf.py, ek/ = elkgame), spr/ (aux = map lookup, ax = sheet loop, pa =
+particles (FIXED TIME), pl = plot logic, vw, sndk = the tick's items, uiaux), hot/ (sp.6502 top file, plot, po, dx =
+the tail's executor, loops, part = the units' dispatch (FIXED TIME), costs.6502 pads, mksp.py + hotuse.json = the hot
+image set), main/ (layout.6502, build.sh, low*.6502 stubs, lowsd, lwaft (E27: laid into the tile bank), snd*, cold
+glue gfxc, sndc, wpub, redraw; vwe is in the bank; mkbanks.py, mkgame.py, sizes.py), common/ipc.6502 (shared
+addresses: one writer a byte), tools/, gate/ (h/ = harnesses, edgetest/, oracle/, snd/), bench/ (worst10/ = the ten
+worst loops), docs/ (engine-api, memory-map, patches, carried-patches, engine-patches (E1-E28: READ the last ten
+entries), evals-1222, repick, audits/ (worst-ten.md = the ranked findings), explainer-memory/), dist/, experiments/.
+Output directories under build/ keep old names (build/min/e = the product build, build/sp = hot + spr, build/pf = tile).
+Bytes free at HEAD: game 64 (the gates' VWM=1 build uses 12), hot 1 + 3, spr about 486, tile about 370, main about 627
+in its largest run.
+
+## Build, gate, measure (exact commands; times on a quiet machine)
+- `./build.sh` (40 s): everything -> build/min/e/exile-min.ssd. After `python3 hot/place.py` ALWAYS `./build.sh`.
+- `bench/snap.sh NAME` (5 s): snapshot of the build -> build/stage/bench/tree-NAME. `bench/vbuild.sh NAME` (1 min):
+  the VWM=1 variant -> tree-NAMEv (it rebuilds the LIVE tree as VWM=1: run `./build.sh` after it).
+- State identity: `gate/posab.sh NAME` (needs tree-NAMEv; 4 min): must print "0 not identical" (112 positions).
+- Windows: `bench/wm.sh NAME PREV` (snapshots itself; 4 min): mean random / worst windows / own worst 1% / 0.1%, "torn"
+  (ops half drawn, limit 1.38%), "never" (must be 0). `NOSNAP=1` to reuse a snapshot.
+- The ten worst loops: `bench/worst10/run.sh NAME PREV` (needs tree-NAME and tree-NAMEv; 2 min): TN logic column is the
+  exact measure for logic changes; field counts flip by a field on tiny timing changes: trust tail and TN columns.
+- Particle fidelity: `gate/pfid.sh` (rebuilds the live tree; 3 min): thrust >= 0.90, wind >= 0.70; noisy by 0.03.
+- Full set: `bench/snap.sh NAME; gate/all.sh NAME` (25 min; wait for build/stage/gate/NAME/live.done before touching
+  the live tree, all.done at the end; results in build/stage/gate/NAME/*.out: tn (whole recording IDENTICAL), posab,
+  tools, edge 301-360, quick (eqstick, forced effects, uiflow x4), proofs); `gate/whole.sh` (20 min; uses the LIVE
+  tree throughout: must end "GATE PASS"); `bench/measure.sh NAME` (W, B2, B4 table; 8 min); `gate/snd.sh NAME fin2`
+  ("register and value sequences identical"; fin2's reference is in build/stage/snd); `bench/b1.sh NAME; python3
+  bench/b1an.py NAME base` (whole recording in real time on tree-NAMEv; 10 min).
+- Unit timing tools (0 wrong each): `python3 hot/tcheck.py; python3 spr/patcheck.py; UNIT=506 node gate/h/pcal.mjs 6;
+  node gate/h/tkcal.mjs 300; SHEET=0 node gate/h/jcal.mjs; node gate/h/pslot_t.mjs; node gate/h/pstep_t.mjs 2000;
+  node gate/h/pmake_t.mjs; python3 hot/lwtest.py; python3 hot/ebtest.py; python3 spr/fatest.py`.
+- A private copy for a helper or a slow gate: `gate/gcopy.sh NAME` -> build/stage/gt-NAME (complete, built).
+- Recording a game patch: edit game/exile.6502, then `python3 tools/series.py new Pnn-name "title" "description"
+  "worth"`, `series.py check`, `series.py doc`. Engine changes: an entry in docs/engine-patches.md (next is E29; next
+  game patch is P42).
+
+## The queue, in order
+1. FULL GATES ON HEAD (above), then merge the waiting helper work ONE AT A TIME, each gated (posab when game code
+   changed; wm; worst10; pfid; the unit tools its files touch). All four copies below were taken at commit "E26";
+   since then E27 changed main/low2.6502, main/lowsd.6502, main/layout.6502, main/mkgame.py, common/ipc.6502,
+   tile/pf.6502 and added main/lwaft.6502, and E28 changed hot/dx.6502, hot/part.6502, hot/sp.6502, hot/mksp.py: expect
+   rework where a patch touches those. Each copy has (or should have: the helpers were told to stop and write it)
+   STATE.txt, RESULT.txt and PATCH-NN-*.diff (apply with `patch -p0` from the root after replacing the copy's
+   absolute path by /Users/ebenupton/exile/port4):
+   - build/stage/gt-wg (game logic, state-identical): PATCH-01 far-object reject in the suck / blow loop (first build
+     failed posab: bit 7 of &99 is real state; corrected), PATCH-02 and -03 the line of sight's water test: TN logic
+     of the ten loops 830,653 -> 819,149, ten loops 100 -> 97 in its copy; uses 43 game-bank bytes + 127 main: leaves
+     the game bank 13 free (12 reserved). Its final gates (whole 3000, pfid, edge, quick) may not have finished.
+   - build/stage/gt-wk (engine): four steps incl. the quake's rectangle, rd_gen's row test, pwl_e1, and an evaluation
+     of the playfield tail's own vertical step (PF_TV variants 12 and 10); the sound tick in stepping fields was its
+     first item: read its STATE for what became of it.
+   - build/stage/gt-ws (sheet loop rewrite in spr/ax.6502 + cost model; pq_push; small ones): state unknown: read STATE.
+   - build/stage/gt-wt (fast accept per axis in spr/pl.6502; the fire key; pq_push size stores; play_sound): read STATE.
+   - build/stage/gt-wh is DONE and merged (E28).
+   - build/stage/gt-h2 (handlers hot: a second byte grind and every cold handler back in the game bank): steps built,
+     final gates were running: read STATE. CONFLICT: gt-wg's patches and the handlers both want the game bank's bytes:
+     decide with gt-h2's ledger (the user's rule on handlers is standing; the worst loops come first for speed).
+2. DEAD-SCRATCH (ruling 6): build the taint instrument and the ignore list first, then finding 1 (the line of sight
+   walked before the suck loop's tests make it moot: 11,242 cycles in W08, 8,371 in W03) and finding 25 (random
+   wind's early exit: 2,775 in W01; medium risk), then look for more of the class (docs/audits/worst-ten.md items
+   marked not exact; the &13 / &3F `_old` stores; the duplicate line of sight; the far-object exits in targeting).
+   The gt-wg helper declined to start this on a ruling relayed by another agent: a fresh agent told by its launcher
+   has the ruling directly.
+3. The rest of docs/audits/worst-ten.md by worst-loop saving (the tick in stepping fields is the largest engine item
+   left across the vertical-scroll clusters; the images the hot set lacks need hot bytes: the hot bank has 4 free).
+4. Handlers hot (if not merged in 1); report which handlers stay cold with proof of death or the cycles at stake.
+5. B1: rerun on the final build (`bench/b1.sh`); it lags the windows because its measuring build (VWM=1) runs
+   vw_make's long way every loop; build/stage/an-b1/vwm-measuring-build.patch would flatter it (speeds only the
+   measuring build): NOT applied; report like for like (docs/audits/b1-ordinary-loops.md).
+6. Housekeeping: docs/explainer-memory (rerun its snap.sh + gen.py on the final build; the water helper's gen.py edit
+   was not applied: its diff was in a deleted copy: redo: gen.py needs the new free row at &B98E-&B9FF and tolerates
+   mapreport's new wording); tools/mapreport.py to compute its totals itself, not read check.txt; tell the
+   coordinator the page changed.
+7. Final: all gates, the full table incl. a fresh B1 and the ten loops' before/after, REPORT.md (rewrite: it describes
+   fin7), dist/exile-electron.ssd from the gated build, clean build/stage (your own files), say plainly what was and
+   was not reached.
+
+## Traps
+- Two shared bytes once clashed at &2F03 (SQ_N and MX_ST): check common/ipc.6502 before taking an address (&2F05
+  MX_ST; PF_AFT &BA00 a page of the tile bank; pf_ki the page below the tails).
+- Never hold interrupts off (SEI) in the foreground or the tail for more than a few cycles: it upsets the fixed-time
+  units (pstep_t / pmake_t go wrong). Page banks from the foreground through cur_bank.
+- Do not edit or rebuild the live tree while a gate is using it (gate/whole.sh, gate/pfid.sh, bench/vbuild.sh rebuild
+  it; gate/all.sh until live.done). A snapshot taken mid-build measures the wrong thing.
+- Particle fidelity falls as the game gets faster and wanders with layout (wind 0.77-0.86); the floor is 0.70.
+- A fixed-time change (hot/part.6502, spr/pa.6502, spr/sndk.6502) needs the pads recalibrated (pcal with UNIT=506)
+  and place.py / paplace.py; the tile bank's code must not change length casually (raster-locked: E26 kept lengths).
+- The trace compare covers all of zero page: "scratch" bytes such as &99 (velocity_signs: a shift register whose bit 7
+  feeds later results) are real state: a helper's far-object reject failed posab on exactly that.
+- The ten loops' field counts are real-time and flip on tiny timing changes; the windows' own worst 0.1% is 16 loops.
+- The sprite re-pick's gain is partly in-sample (REPORT.md has the out-of-sample figures).
+- The Write tool refuses report-like .md files from a subagent ("return findings as text"); helpers will not work
+  around it and should not be asked to; project documents the user asked for (REPORT.md, docs/) were written with
+  shell heredocs by the implementation agent itself.
+- game/exile.6502 has comments naming old paths (min/, pf/, sp/): harmless.
+- `gate/gtree.sh` / `gcopy.sh` copies made before the re-layout or before a commit do not match later gates.
+- BSD sed has no `\b`; `patch` wants `diff -u` output; delete `*.orig` / `*.rej` after patching.
+
+## In my head, not written elsewhere
+- E27's stub-in-tile and E26's pf_ki share the tile bank's free room: pf_end &B98E, PF_AFT &BA00-&BAFF, pf_ki
+  &BB00-&BBFF, the tails at &BC00: the tile bank's real free room is now about &B98E-&B9FF (114 bytes) plus rows.
+- `tools/mapreport.py`'s game line reads build/b-min.log; `main/sizes.py` counts to the thunks (TH_SPDRAW).
+- bench/wm.sh's "vs base" needs build/stage/bench/w-base (kept); helpers' copies lack it (harmless).
+- The windows' "W most fields" is 14 now (16 at the baseline).
+- docs/evals-1222.md section 6 lists what more bytes would buy (fast accept in the game bank 55 cycles / 355 bytes:
+  experiments/fast-accept-game-bank; object_gravity_flags in the bank; the wall-sums table; redraw in the bank).
+- Disk: build/stage is about 5 GB with the six helper copies (0.6 GB each): delete a copy once its patches are merged.
+
+
+# ---- the working log (history; oldest first) ----
+
 # port4 NOTES (running log for the implementation agent; read this first after any restart)
 
 Directive (user, 2026-12-21): tidy rebuild of Electron Exile: four banks by role (game / tile / spr / hot) + cold in main 1 MHz RAM,
