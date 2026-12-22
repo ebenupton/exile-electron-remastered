@@ -302,3 +302,4 @@ never buy an easy-loop gain at a worst-loop cost).
     are neutral or slightly negative on the mean are acceptable: say so.
  4. bench/worst10: the ten loops as a standing bench.
  Final report: the ten loops' before/after table beside the usual one.
+- RUNNING (3): worst-ten setup helper: picks the ten, makes bench/worst10/ (run.sh, positions, ref tables) and traces in build/stage/an-worst/NN (trace.txt, trace-annot.txt, README, summary). WHEN IT REPORTS: launch ~5 read-only reader helpers in parallel (two loops each, write only an-worst/NN/FINDINGS.md), then merge into docs/audits/worst-ten.md and implement one at a time (posab, pfid, wm, bench/worst10/run.sh).
