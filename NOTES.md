@@ -197,3 +197,11 @@ update REPORT.md and dist/exile-electron.ssd at the end.  In this order:
     sentence each; say which are not individually buildable.
  5. FINAL: all gates, full table vs 5968c52, REPORT.md, dist/exile-electron.ssd; clean build/stage (own files); disk > 15 GB.
  Report: table, kept/dropped with numbers, what is open; say plainly if 10% is not reached and what the gap would take.
+- Round two started.  Three helpers RUNNING (do not duplicate; the live tree is mine, they work in copies / read-only):
+  (1) byte grind of the game bank in build/stage/gt-by -> BY.patch-NN-*.diff + BY-REPORT.md (incl. a verdict on each carried patch);
+  (2) field-cycle breakdown, publish waits, particle capacity -> build/stage/an-field/REPORT.md (+ patches; may use gt-af);
+  (3) hot sprite re-pick in build/stage/gt-rp -> RP-REPORT.md (to become docs/repick.md) + RP.patch.
+  gate/gcopy.sh NAME makes a complete built private copy (build/stage/gt-NAME).
+  While they run: nothing in the live tree is in flight.  Next for me: merge (1) step by step (posab + wm + pfid), then C1 from
+  build/stage/gt-e17c/TK2.patch (sq_del in the game bank), then logic round four on the fin tree; then (2), (3); then the
+  directory re-layout (step 4) LAST before the final gates (it touches every path: do it when no helper copy is outstanding).
