@@ -1,0 +1,7 @@
+# zero-page bytes the state compare leaves out as DEAD SCRATCH (docs/audits/dead-scratch.md has each one's proof): address, patch, name
+24 P52 object_static
+0f P52 f3_xy
+10 P52 f2_xy
+a4 P52 map_address
+a5 P52 map_address_high
+be P52 new_object_type_pointer

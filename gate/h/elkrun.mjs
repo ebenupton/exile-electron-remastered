@@ -80,6 +80,8 @@ const IGN = new Map([
   // it reads in every plot and nothing else reads (min/grind/analyse.py --memlive: none is live after plot_object's JSR plot_sprite)
   ...[0x4c, 0x4d, 0x4e, 0x57, 0x5e, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5f, 0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66].map((a) => [a, "plot_sprite's variable: written before read in every plot; a skipped plot leaves the last plot's"]),
 ]);
+// (P52, the user's ruling: docs/audits/dead-scratch.md: gate/taint/taint.sh proves each unread before its next write)
+for (const l of fs.readFileSync(new URL("../dead-scratch.txt", import.meta.url), "utf8").split("\n")) if (/^[0-9a-f]{2} /.test(l)) IGN.set(parseInt(l, 16), "dead scratch: gate/dead-scratch.txt");
 // pointers' high bytes: equal, or the oracle's page moved by where the table is here
 const DELTA = new Map([
   [0x7d, [(P.wall_base_y_lookup >> 8) - (O.wall_base_y_lookup >> 8), "wall_y_start_lookup_pointer's page (wall_base_y_lookup's); shares the byte with support_delta_y_low"]],
