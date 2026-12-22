@@ -5,6 +5,7 @@ import sys, os, json
 W = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, W); import tan
 R = '/Users/ebenupton/exile/port4'; A = R + '/build/stage/an-worst'; NAME = sys.argv[1]; PREV = sys.argv[2] if len(sys.argv) > 2 else None
 OUT = os.environ.get('W10OUT', f'{A}/w10-{NAME}'); T = f'{R}/build/stage/bench/tree-{NAME}'
+DEAD = [int(l.split()[0], 16) for l in open('/Users/ebenupton/exile/port4/gate/dead-scratch.txt') if l[:1] not in '#\n']   # (docs/audits/dead-scratch.md)
 def tnread(f, n):
     """the TN run's cb at main_loop: record k holds what ran from fetch k - 1 to fetch k -> the foreground's nominal cycles and instructions of iteration n"""
     d = open(f, 'rb').read(); p = 0; k = 0
@@ -26,7 +27,7 @@ for ln in open(W + '/list.txt'):
         import hashlib, re as _re
         _g = {m.group(1): int(m.group(2)) for m in _re.finditer(r"'(\w+)':(\d+)L?", open(T + '/build/min/e/symbols.txt').read())}; _d = X.dump; _a = _g['background_strip_cache_sprite'] - 0x8000
         _zp = bytearray(_d[:0xE0])
-        for _k in (0x26, 0x6a, 0x6b, 0x67, 0x68, 0x8f, 0x90, 0x9b, 0x9c, 0x7d, 0x81, 0xa5, 0x4c, 0x4d, 0x4e, 0x57, 0x5e, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5f, 0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66): _zp[_k] = 0   # (the bytes the gates except: stack pointers, pointers' pages, the plot's scratch)
+        for _k in (0x26, 0x6a, 0x6b, 0x67, 0x68, 0x8f, 0x90, 0x9b, 0x9c, 0x7d, 0x81, 0xa5, 0x4c, 0x4d, 0x4e, 0x57, 0x5e, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5f, 0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, *DEAD): _zp[_k] = 0   # (the bytes the gates except: stack pointers, pointers' pages, the plot's scratch)
         _blk = bytearray(_d[0x8000 + _a:0x8000 + _a + 0x383]); _gt = _g['game_time'] - 0x8000 - _a
         _blk[_gt:_gt + 4] = b'\0\0\0\0'   # (game_time counts real time: not the game's state; the gates leave it out too)
         r['state'] = hashlib.md5(bytes(_blk) + bytes(_zp)).hexdigest()[:8]   # (the game's state at the loop's start: the block and zero page)
