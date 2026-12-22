@@ -331,3 +331,4 @@ never buy an easy-loop gain at a worst-loop cost).
   measuring build runs vw_make's long way every loop.  stub-in-tile.patch: B1 -0.58%, windows -0.53% / -0.52% (applying now).
   vwm-measuring-build.patch speeds only the measuring build: NOT applied (would flatter B1: report like for like instead).
 - Handlers-hot (gt-h2) still running.  Merge order when things report: whatever is ready, one at a time: posab, wm, worst10, pfid.
+- HEAD E27 (stub in tile): W 3.048 / 4.775 / 10.528 / 12.750 = -11.02 / -11.37 / -11.95 / -12.45%; ten loops 100 fields; torn 1.01%. Note: the five implementers' copies are of E26 (before E27): their patches touching main/low2, lowsd, layout, ipc, tile/pf.6502 may need care on merge.
