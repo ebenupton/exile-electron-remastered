@@ -137,3 +137,4 @@
 - **P48 play-sound-php-plp** — play_sound's PHP / PLP off the common way. They stood round a removed SEI: only the too-far exit needs its PLP. *Worth: ten loops -0.03%.*
 - **P49 pwl-e1-direct** — The endgame's water level loaded directly. pwl_e1 ran the range body a second time to choose the endgame level: it loads its two bytes. *Worth: ten loops -0.14% of the logic.*
 - **P50 rare-runs-out** — Rare runs to main memory: the whistles, the scream, the misfire test, the tertiary pull-in. Four routines that cost under 10 cycles a loop together in every profile leave the game bank, for code that heavy loops run (vw_make's long way whole: engine E29). *Worth: about 150 game-bank bytes.*
+- **P51 l1761-explosion-mark** — L1761's reload and the explosion's mark in line. A load of a value already in A removed; the explosion's write mark in line. *Worth: ten loops -0.10% of the logic.*

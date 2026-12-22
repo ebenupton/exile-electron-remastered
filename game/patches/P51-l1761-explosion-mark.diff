@@ -1,0 +1,24 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2612,7 +2612,7 @@
+ 
+ ; Separate out orientation and sprite.
+ 
+-    LDA square_sprite
++                                ; (worst-ten 18: A is still square_sprite: no reload)
+     AND #$C0
+     STA square_orientation
+     EOR square_sprite
+\ No newline at end of file
+@@ -13772,7 +13772,9 @@
+     JSR add_particles
+     LDA this_object_data_pointer                      ; data_pointer is used as a timer
+     BEQ explosion_remove_object                     ; when it runs out, remove the explosion
+-    JSR p_wbd_dp                ; (P19: DEC this_object_data_pointer, marked)
++    DEC this_object_data_pointer ; (P19: marked; worst-ten 18: in line: A, N, Z and C are all made again below, so no PHP/PHA: p_wb_mk's store alone)
++    LDA #$00
++    STA p_wb_j+1
+     LDA timer_4
+     AND #$07
+     CMP this_object_data_pointer                      ; towards the end of the explosion,
+\ No newline at end of file
