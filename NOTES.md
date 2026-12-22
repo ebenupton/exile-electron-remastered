@@ -162,8 +162,17 @@ in its largest run.
   read +0.20% / +0.17% on the windows (unexplained).  Game bank 33 free, cold 687 in its copy.  About 2,430 bytes of
   handler code still cold: it does not fit without a bigger lever (e.g. the in-tail sound tick out of the game bank).
   H2-REPORT.md not written; STATE.txt has the ledger, the handler tool and the commands.
-- gt-ws, gt-wk: see their STATE.txt (they had not reported when this was written; see the last lines of this section
-  if they were added).
+- gt-wk (engine): PATCH-01 the quake's rectangle not re-made (finding 23; 146 tile bytes: check the tile bank's room
+  after E26/E27: about &B98E-&B9FF is free), PATCH-02 rd_gen's row test (finding 22; 39 main bytes; W01 logic -3,115),
+  PATCH-03 pwl_e1 (11 game bytes; TN logic -0.14% on the ten loops): against E26, all posab 0 of 112.  The copy's tree
+  ALSO has PF_TV = 12 (the playfield tail's own vertical step taken less eagerly: ten loops 100 -> 99, cycles -0.84%;
+  eqstick passes at 10 lines behind in real time, 18 timing-neutral): measured but NOT gated (no tools, quick, whole,
+  pfid, edge on it; its s4.log lines are PF_TV = 10's).  NOT built: the tick in stepping fields (finding 6): the
+  premise was wrong: the stepping long slot has only 0-2 units; the idle ones are in slots 6-8, mostly after the
+  divider write: it needs a redesign; the hidden-plot skip (finding 26) not started.  No RESULT.txt; STATE.txt has the
+  commands.
+- gt-ws (sheet loop): was still running a ten-loop measurement of its step "s8" when this was written: read its
+  STATE.txt / RESULT.txt.
 - BYTES ARE THE BINDING CONSTRAINT: wg wants 43 game bytes (+ a margin the SUBSQ build needs), wt 12, the handlers
   about 246 for step 04 and 2,430 more for the rule to be met; the game bank has 64.  Decide the order by the user's
   rulings: worst loops first for speed (5), handlers hot is a standing rule (7): the honest position is that both
