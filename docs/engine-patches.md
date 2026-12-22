@@ -281,3 +281,12 @@ handler runs at 1 MHz.
 The tick's hand-over routine runs at 2 MHz (39 game-bank bytes; both callers have the bank paged).
 3.099 / 4.859 -> 3.095 / 4.848 (-0.16% / -0.21%), own worst 1% 10.665; sound sequences identical; tkcal 0 wrong.
 Against the baseline: -9.67% / -10.00% / -10.81% / -10.30%.
+
+## E24 `vw_make`'s long way, the game's part, in the bank again (placement re-pick)
+`min/vwe.6502` (E9 had moved it to the cold area for bytes) runs in a third of the loops and pages nothing: 151
+game-bank bytes. 3.077 / 4.815 -> 3.073 / 4.811 (-0.14% / -0.09%); posab 0 of 112.
+
+## The plot logic's fast accept and dry plot in the game bank: built, not merged
+`experiments/fast-accept-game-bank/` (the helper's patch and report): state-identical, gates passed in its copy, but
+55 cycles a loop (0.14%, timing-neutral) for 355 game-bank bytes; the same bytes gave 0.3-0.5% as P37-P41 and E24.
+So the plot logic stays in the spr bank (`docs/evals-1222.md` sections 4 and 5).

@@ -126,3 +126,5 @@
 - **P37 wall-slow-inline** — gw_slow in line for the first square. The wall lookup's slow way for the first square without the call. *Worth: -0.19% (3.093 -> 3.087), -0.25% worst windows, -0.52% own worst 1%; posab 0 of 112; +72 bank bytes.*
 - **P38 memo-hit-second-square** — The memo hit makes L2F2D's three copies itself.  *Worth: -0.08% (3.087 -> 3.084); posab 0 of 112; +11 bank bytes.*
 - **P39 mx-sync-test-hot** — mx_sync's test in the bank; only the call stays cold. The loop's start decides in the game bank whether the hot bank must be entered (P18's test); main memory is entered only for the call. *Worth: -0.23% (3.084 -> 3.077), -0.17% worst windows; posab 0 of 112; +24 bank bytes.*
+- **P40 offscreen-inline** — is_object_offscreen in line in process_object.  *Worth: -0.08% (3.073 -> 3.071), -0.10% worst windows, -0.53% own worst 1%; posab 0 of 112; +57 bank bytes.*
+- **P41 second-square-inline** — get_wall_start_80_83's memo hit in line at L2F19.  *Worth: -0.10% (3.071 -> 3.068), -0.06% worst windows; posab 0 of 112; +81 bank bytes.*

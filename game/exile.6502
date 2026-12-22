@@ -4034,7 +4034,7 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     LSR A
     LSR A
     TAX
-    BEQ L1BF9
+    BEQ p_so_f9                     ; (R4-04: L1BF9 is out of reach now: by a JMP below)
     CPX #$08                        ; (section 92: X = 4 * the original's)
     BNE L1BDB
     LDA this_object_vel_y           ; get_biggest_velocity inlined (Y is reloaded below by LDY L19A6,X)
@@ -4062,6 +4062,8 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     BPL L1BDB
     LDX #$0C                        ; (section 92: X = 4 * 3, for the original's INX from 2)
     BCC L1BDB
+.p_so_f9
+    JMP L1BF9
 .gbi2_out
     STY zp_various_9d               ; the smaller (Y) goes to zp_various_9d (the compare no longer stores it)
     CMP #$05
@@ -4082,8 +4084,62 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     AND player_teleporting_flag
     BNE not_teleporting
     LDY p_gfh4t-4,X                 ; (section 92: funny_table_19a7's bytes at X = 4, 8, 12: the radius, for the call only)
-    JSR is_object_offscreen
-    BCC not_teleporting             ; onscreen: bit 7 stays clear
+                                    ; (R4-04) is_object_offscreen in line (its text, the two returns become the two ways on)
+    TYA                             ; standard version's short view does: radius+2 in one store
+    CLC
+    ADC #2
+    STA zp_various_9b ; radius
+;; Port: the y direction, then the x direction, unrolled (immediate sizes -- screen_size_*, below, are unused --
+;; direct zero page, no X; X is dead on return)
+    LDA screen_offset_x+2
+    SEC
+    SBC this_object_x+2
+    STA zp_various_9d ; tmp_9d                                        ; screen_offset - object
+    CLC
+    SBC zp_various_9b ; radius                                        ; is (screen_offset - object - radius) > 0
+    BPL p_io_off                         ; if so, object is offscreen
+IF SUBSQ                        ; (section 77: SUBSQ=1, the measuring build, keeps the original's sub-square term; VWM=1 implies it)
+    LDA screen_offset_x_low+2
+    CMP #$40                        ; C = carry of (low + &C0)
+    LDA #VH-1
+    ADC zp_various_9d
+    CLC
+    ADC zp_various_9b ; radius                                        ; is (screen_size + screen_offset - object + radius) < 0
+ELSE                            ; (section 77: whole squares only, as the 1988 Electron original: no carry from the view's sub-square
+    TYA                         ; part; (VH-1) + d + (R+2) = d + R + VH+1, the same byte; C = 0 after the ADC #: R + VH+1 < 256)
+    CLC
+    ADC #VH+1
+    ADC zp_various_9d
+ENDIF
+    BMI p_io_off                         ; if so, object is offscreen
+    STY zp_various_9b ; radius (= Y: the +2 and the -2 cancel; Y is still the entry radius)
+    LDA screen_offset_x+0
+    SEC
+    SBC this_object_x+0
+    STA zp_various_9d ; tmp_9d                                        ; screen_offset - object
+    CLC
+    SBC zp_various_9b ; radius                                        ; is (screen_offset - object - radius) > 0
+    BPL p_io_off                         ; if so, object is offscreen
+IF SUBSQ
+    LDA screen_offset_x_low+0
+    CMP #$20                        ; C = carry of (low + &E0)
+    LDA #VW-1
+    ADC zp_various_9d
+    CLC
+    ADC zp_various_9b ; radius                                        ; is (screen_size + screen_offset - object + radius) < 0
+ELSE                            ; (section 77: whole squares: (VW-1) + d + R)
+    TYA
+    CLC
+    ADC #VW-1
+    ADC zp_various_9d
+ENDIF
+    BMI p_io_off                         ; if so, object is offscreen
+    TYA                                                               ; (9b = Y here: the first block's value)
+    SEC
+    SBC #2                                                            ; smaller radius in x direction
+    STA zp_various_9b ; radius
+    JMP not_teleporting             ; on the screen: bit 7 stays clear
+.p_io_off
     LDA this_object_offscreen
     ORA #$80                        ; offscreen: set bit 7 (the old ROR with C=1)
     STA this_object_offscreen
@@ -7459,14 +7515,11 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4
     STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4    ; (P06: p_wl_got's store; intro_one is 0 here: its ASL and BCS do nothing)
     BIT object_spans_two_squares_y                  ; (R4-03) L2F19's test, here: one square: the copies are made
-    BPL L2F39
-    BMI p_wl_two                                    ; (always)
+    BMI p_wl_two                                    ; (R4-06: L2F39 is out of a branch's reach now)
+    JMP L2F39
 .p_wl_dex2                      ; (section 20's rare ways of the two tests below, here within their branches' reach; C = 1, C = 0 on entry)
     DEX
     BCS L2F19                   ; (always)
-.p_wl_ldx
-    LDX this_object_water_level
-    BCC L2F3F                   ; (always)
 .p_wl_m                         ; (GWMB) the probe failed on x or y: C = 0 for gw_slow
     CLC
 .p_wl_slow                      ; (GWM-lite) X = 0, Y = the place: get_wall_start_7c_7f's own STX, then its slow way, the place not made again
@@ -7520,7 +7573,51 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     BPL L2F2D
 .p_wl_two
     INC square_y
-    JSR get_wall_start_80_83
+    LDA square_y                ; (R4-06) get_wall_start_80_83's memo hit in line (as the first square's: P08): same stores, to &80-&83 by name;
+    ASL A                       ; X is not touched (the routine kept it in L248F+1 and gave it back)
+    ASL A
+    ASL A
+    ASL A
+    EOR square_x
+    AND #$7F
+    TAY
+    LDA square_x
+    CMP mm_x,Y
+    BNE p_w2_m
+    LDA square_y
+    CMP mm_y,Y
+    BNE p_w2_m
+    LDA mm_wv,Y
+    BEQ p_w2_s                  ; (GWMB: C = 1 here, the CMP above was equal)
+    AND #$C0
+    STA square_orientation
+    EOR mm_wv,Y
+    STA square_sprite
+    LDA #0
+    STA new_object_data_pointer
+    LDA mm_m,Y
+    STA square_is_mapped_data
+    LDA mm_d,Y
+    STA zp_various_9d
+    LDA mm_w0,Y
+    STA support_overlap_y_OR_wall_y_start_base_4
+    LDA mm_w1,Y
+    STA distance_OR_wall_sprite_4
+    LDA mm_w2,Y
+    STA support_overlap_x_OR_wall_y_start_lookup_pointer_4
+    LDA #HI(wall_base_y_lookup)
+    STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4
+    BNE p_w2_got                ; (always: the table's page is not 0)
+.p_wl_ldx                       ; (moved here from before p_wl_m, to stay within its two branches' reach)
+    LDX this_object_water_level
+    BCC L2F3F                   ; (always)
+.p_w2_m                         ; the probe failed on x or y: C = 0 for gw_slow
+    CLC
+.p_w2_s                         ; the routine's slow way: its own STX and TAX, then gw_slow with the place in Y
+    STX L248F+1
+    LDX #$04
+    JSR gw_slow
+.p_w2_got
     ASL intro_one
     BCC L2F39
     TXA

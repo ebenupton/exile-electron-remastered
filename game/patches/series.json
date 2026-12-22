@@ -1030,5 +1030,23 @@
   "desc": "The loop's start decides in the game bank whether the hot bank must be entered (P18's test); main memory is entered only for the call.",
   "worth": "-0.23% (3.084 -> 3.077), -0.17% worst windows; posab 0 of 112; +24 bank bytes",
   "hunks": 1
+ },
+ {
+  "id": "P40",
+  "name": "offscreen-inline",
+  "group": "P",
+  "title": "is_object_offscreen in line in process_object",
+  "desc": "",
+  "worth": "-0.08% (3.073 -> 3.071), -0.10% worst windows, -0.53% own worst 1%; posab 0 of 112; +57 bank bytes",
+  "hunks": 3
+ },
+ {
+  "id": "P41",
+  "name": "second-square-inline",
+  "group": "P",
+  "title": "get_wall_start_80_83's memo hit in line at L2F19",
+  "desc": "",
+  "worth": "-0.10% (3.071 -> 3.068), -0.06% worst windows; posab 0 of 112; +81 bank bytes",
+  "hunks": 2
  }
 ]

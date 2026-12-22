@@ -1,0 +1,74 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -7515,14 +7515,11 @@
+     STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4
+     STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4    ; (P06: p_wl_got's store; intro_one is 0 here: its ASL and BCS do nothing)
+     BIT object_spans_two_squares_y                  ; (R4-03) L2F19's test, here: one square: the copies are made
+-    BPL L2F39
+-    BMI p_wl_two                                    ; (always)
++    BMI p_wl_two                                    ; (R4-06: L2F39 is out of a branch's reach now)
++    JMP L2F39
+ .p_wl_dex2                      ; (section 20's rare ways of the two tests below, here within their branches' reach; C = 1, C = 0 on entry)
+     DEX
+     BCS L2F19                   ; (always)
+-.p_wl_ldx
+-    LDX this_object_water_level
+-    BCC L2F3F                   ; (always)
+ .p_wl_m                         ; (GWMB) the probe failed on x or y: C = 0 for gw_slow
+     CLC
+ .p_wl_slow                      ; (GWM-lite) X = 0, Y = the place: get_wall_start_7c_7f's own STX, then its slow way, the place not made again
+\ No newline at end of file
+@@ -7576,7 +7573,51 @@
+     BPL L2F2D
+ .p_wl_two
+     INC square_y
+-    JSR get_wall_start_80_83
++    LDA square_y                ; (R4-06) get_wall_start_80_83's memo hit in line (as the first square's: P08): same stores, to &80-&83 by name;
++    ASL A                       ; X is not touched (the routine kept it in L248F+1 and gave it back)
++    ASL A
++    ASL A
++    ASL A
++    EOR square_x
++    AND #$7F
++    TAY
++    LDA square_x
++    CMP mm_x,Y
++    BNE p_w2_m
++    LDA square_y
++    CMP mm_y,Y
++    BNE p_w2_m
++    LDA mm_wv,Y
++    BEQ p_w2_s                  ; (GWMB: C = 1 here, the CMP above was equal)
++    AND #$C0
++    STA square_orientation
++    EOR mm_wv,Y
++    STA square_sprite
++    LDA #0
++    STA new_object_data_pointer
++    LDA mm_m,Y
++    STA square_is_mapped_data
++    LDA mm_d,Y
++    STA zp_various_9d
++    LDA mm_w0,Y
++    STA support_overlap_y_OR_wall_y_start_base_4
++    LDA mm_w1,Y
++    STA distance_OR_wall_sprite_4
++    LDA mm_w2,Y
++    STA support_overlap_x_OR_wall_y_start_lookup_pointer_4
++    LDA #HI(wall_base_y_lookup)
++    STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4
++    BNE p_w2_got                ; (always: the table's page is not 0)
++.p_wl_ldx                       ; (moved here from before p_wl_m, to stay within its two branches' reach)
++    LDX this_object_water_level
++    BCC L2F3F                   ; (always)
++.p_w2_m                         ; the probe failed on x or y: C = 0 for gw_slow
++    CLC
++.p_w2_s                         ; the routine's slow way: its own STX and TAX, then gw_slow with the place in Y
++    STX L248F+1
++    LDX #$04
++    JSR gw_slow
++.p_w2_got
+     ASL intro_one
+     BCC L2F39
+     TXA
+\ No newline at end of file
