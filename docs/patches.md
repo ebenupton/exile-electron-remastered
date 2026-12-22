@@ -130,3 +130,4 @@
 - **P41 second-square-inline** — get_wall_start_80_83's memo hit in line at L2F19.  *Worth: -0.10% (3.071 -> 3.068), -0.06% worst windows; posab 0 of 112; +81 bank bytes.*
 - **P42 key-stubs** — The key functions' stubs gone. function_table and its high bytes hold each key function's own address: the 23 stubs are gone; the 'not while held' flag is a 39-byte cold table (function_table_f) that pk_down reads. *Worth: 68 game-bank bytes.*
 - **P43 hash-memo-cold** — The square memo's hash table in main memory. mm_h (128 bytes, 3 to 8 accesses a loop) moves to the cold area, within a page. *Worth: 128 game-bank bytes.*
+- **P44 square-helper-cold** — set_object_x_y_tx_ty_to_square_x_y in main memory. A 19-byte helper that runs when an object is pulled in from the map: cold. *Worth: 19 game-bank bytes.*

@@ -452,9 +452,9 @@ org base_address
     JMP &8000                   ; SMC: operand patched above; tail call, the routine's RTS returns to pk_down's caller (call_function inlined)
 .key_just_rts                   ; Port: the unused keys' function, in the hot bank (just_rts is
     RTS                         ; in main RAM, and the table needs a hot address); also pk_ret's RTS
+; Area: cold
                                 ; ORs in the eighth: a key's function must be in the bank.  So the tables name these
                                 ; stubs, and the functions themselves, run only when a key goes down, may be cold)
-; Area: cold
 ; (TK: the sound driver's tables at the cold area's head, at fixed places in main memory: the envelope table within a page (&0518-&05E7),
 ;  then the channels' state, each table within a page, and the volume: the tick's fixed-time items in the spr bank read them: min/sndk.6502)
 .sound_data_big_lookup_table
@@ -1804,10 +1804,10 @@ RTS
 .L0CEF
     RTS
 
+; Area: hot
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; Area: hot
 .mx_sync                                          ; (g91, plan section 91: main memory, the cold area) gfx_sync's call of the sprite bank's sp_dr
                                                   ; (R4-05: the test runs in the bank; mx_go, which pages the hot bank itself, MUST stay in the cold area)
     LDA weapon_energy_h+5                         ; suit's if he has it and its energy is &200 or more (he then wears &33 at least half the
@@ -6310,6 +6310,7 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
     STA this_object_extra
 .L2866
     RTS
+; Area: cold
 .set_object_x_y_tx_ty_to_square_x_y
     LDA square_x
     STA object_stack_x,Y
@@ -6318,6 +6319,7 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
     STA object_stack_y,Y
     STA object_stack_ty,Y
     JMP p_wb_mark_y             ; (P19: slot Y's tx and ty are written; was RTS)
+; Area: hot
 .store_object_x_y_in_stack
     JSR p_dws_set               ; (R3-06) slot Y is reserved: its block of the support scan compares again (A is loaded below; X is reserve_object_in_this_slot's, reloaded there)
     LDA this_object_x
