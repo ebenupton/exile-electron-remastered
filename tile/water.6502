@@ -78,41 +78,49 @@ IF BG8
     LDA pw_sh
     SBC pw_tq
     TAX                         \ n = D >> 3 if D's high byte is 0-3, else &80+ (below: class 3); a borrow (the waterline above the
-    LDA pw_dh,X                 \ window: class 0) &C0
-    BCS pw_3
-    LDA #&C0
-    JMP pw_4
-.pw_3
+    BCC pw_b                    \ window: class 0) &C0.  (wm: no tables of 256: the three ways, each 13 cycles to pw_m with X = D's high
+    CPX #4                      \ byte 0-3, 4 for below, 5 for the borrow; then 32 more: the same 45 cycles as the two tables' way)
+    BCS pw_h
     NOP
+    BCC pw_m                    \ (always: D's high byte under 4)
+.pw_b
+    LDX #5
+    BNE pw_b2                   \ (always: three cycles, and the JMP's three)
+.pw_b2
+    JMP pw_m
+.pw_h
+    LDX #4
     NOP
-.pw_4
-    STA pw_tq
+.pw_m
     LDA pw_l
     LSR A
     LSR A
     LSR A
-    ORA pw_tq
+    ORA pw_d6,X
     STA pw_l
-    TAX
-    LDA pw_cls,X                \ the class: 0 the window's top under water, 1 the surface on its first line, 2 on lines 1-127, 3 below
+    CMP #1                      \ the class, twice: 0 the window's top under water, 1 the surface on its first line (n = 0), 2 on lines
+    LDA pw_c6,X                 \ 1-127, 3 below: (pw_c6 + (n >= 1)) x 2.  C = 0 after the ASL (the next ADC's)
+    ADC #0
+    ASL A
     STA pw_c
+ASSERT HI(pw_b - 9) = HI(pw_m)          \ (no branch of the three ways crosses a page)
     LDA ENG_WY                  \ the first window line's block, idx (the engine's build: 8 x its row's parity + (wy & 7) + 1);
     AND #15                     \ window line m is first touched by iteration 29 + m, whose tail is (idx - 2 + m) mod 16: tail B's
-    TAX                         \ (m = n + 1) is (idx - 1 + n) mod 16, A's the one before
-    LDA pw_idx1,X
-    CLC
-    ADC pw_l
-    TAY
+    TAY                         \ (m = n + 1) is (idx - 1 + n) mod 16, A's the one before
+    LDA pw_idx1,Y
+    ADC pw_l                    \ (C = 0, and after: idx - 1 + n is under &F0)
+    TAX
     AND #15
     STA pw_ti
-    LDA pw_g,Y                  \ Y there (hrow): hrow0 + 8 x the A0 and B6 blocks among the n before it from idx (pw_g's page: any
-    CLC                         \ index)
-    ADC pw_k,X
+    TXA                         \ Y there (hrow): hrow0 + 8 x the A0 and B6 blocks among the n before it from idx: w + pw_gh (w mod 16)
+    LDX pw_ti                   \ (wm: pw_g's 144 bytes were 8 x the blocks among 0 .. w, which is w - w mod 16 + its first sixteen)
+    ADC pw_k,Y
+    CLC
+    ADC pw_gh,X
     CLC
     ADC ENG_HROW
     STA pw_yb
-    LDX pw_ti                   \ ... and at tail A: 8 less if tail B's block is A0 or B6
-    SEC
+    SEC                         \ ... and at tail A: 8 less if tail B's block is A0 or B6 (X: pw_ti)
     SBC pw_d8,X
     STA pw_ya
     CMP #PW_YA                  \ (fx: its table's range, for pf_haw: 1 if Y >= PW_YA)
@@ -245,32 +253,35 @@ PW_YB = 140
 \ (win: pw_ra is in tile/pf.6502's first gap now)
 \ (win: pw_fx is in tile/pf.6502's first gap now, for pf_fl's room)
 ASSERT HI(pw_16x) = HI(pw_16x + 6) AND HI(pw_fl) = HI(pw_sh)
-ALIGN 32                        \ (fx: mkpf.py fills them; by pw_b4, 2 x the kind (cy: 2 x (cp + 8 x the flash): cp the class code,
-.pw_p8      SKIP 32                             \ pf_haw), and for the step tables + the range: the palette line's &FE08 (and at + 1,
+\ (wm: the tables, in an order that needs no pad as the code stands: none may cross a page (each is read by X or Y in timed code:
+\ the ASSERTs); mkpf.py fills the SKIPs.  pw_cls and pw_dh, a page each, and pw_g's 144 bytes are gone: pf_water)
+.pw_rt      SKIP 16                             \ by 2 x pf_x's high byte + (low byte >= &A0): the range
+.pw_bbx     SKIP 8                              \ by wx & 7: (cy) 1 if the blip is MODE 5 (u = 0), else 0
+.pw_idx1    SKIP 16                             \ by wy & 15: idx - 1
+.pw_k       SKIP 16                             \ ... -8 x the A0 and B6 blocks among blocks 0 .. idx - 1
+\ (fx: by pw_b4, 2 x the kind (cy: 2 x (cp + 8 x the flash): cp the class code, pf_haw), and for the step tables + the range:
+.pw_p8      SKIP 32                             \ the palette line's &FE08 (and at + 1,
 pw_p9 = pw_p8 + 1                               \ &FE09); tail A's step tables' steps; tail B's (cy: by pw_b4 + the range); the two
 .pw_cc      SKIP 32                             \ tails' stores (A's, and at + 1, B's)
 .pw_cb      SKIP 32
 .pw_sva     SKIP 32
 pw_svb = pw_sva + 1
 .pw_tcx     SKIP 64                             \ (cy) by 16 x the class + tail B's block: u = 0's class code, 2 x cp
-ASSERT HI(pw_p8) = HI(pw_p8 + 31) AND HI(pw_cc) = HI(pw_cc + 31) AND HI(pw_cb) = HI(pw_cb + 31) AND HI(pw_sva) = HI(pw_sva + 31) AND HI(pw_tcx) = HI(pw_tcx + 63)
-ALIGN 64
 .pw_tla     SKIP 64                             \ by 16 x the class + tail B's block: tail A's place in the tails' page, or the dummy's
 .pw_tlb     SKIP 64                             \ ... and tail B's
-ASSERT HI(pw_tla) = HI(pw_tla + 63) AND HI(pw_tlb) = HI(pw_tlb + 63)
-ALIGN &100                      \ (mkpf.py fills the tables; each of the first two indexed by any byte, so a page each, then pw_g's)
-.pw_cls     SKIP 256                            \ the class by n (0: 1; 1-127: 2; &80-&BF: 3; &C0-&FF: 0)
-.pw_dh      SKIP 256                            \ by D's high byte: 0-3: 32 x it; else &80
 .pw_y8l     SKIP 128                            \ by the window's line's low byte / 2: the low byte of 8 x it + 1
-.pw_y8h     SKIP 128                            \ ... its high part from the low byte: (lo >> 5)
-.pw_g       SKIP 144                            \ 8 x the A0 and B6 blocks among blocks 0 .. w (w = idx - 1 + n): any index, its page
-.pw_rt      SKIP 16                             \ by 2 x pf_x's high byte + (low byte >= &A0): the range
-.pw_bbx     SKIP 8                              \ by wx & 7: (cy) 1 if the blip is MODE 5 (u = 0), else 0
-.pw_idx1    SKIP 16                             \ by wy & 15: idx - 1
-.pw_k       SKIP 16                             \ ... -8 x the A0 and B6 blocks among blocks 0 .. idx - 1
 .pw_d8      SKIP 16                             \ by tail B's block: 8 if it is A0 or B6 (tail A's Y is 8 less)
 .pw_t0o     SKIP 32                             \ (cy) by pw_b4: the u = 0 variant's branch offset (to vw0pc, vw0pb or vw0pf)
-ASSERT HI(pw_g) = HI(pw_t0o + 31) AND LO(pw_g) = 0 AND LO(pw_cls) = 0 AND LO(pw_dh) = 0 AND LO(pw_y8l) = 0
+.pw_gh      SKIP 16                             \ (wm) by w mod 16 (w = idx - 1 + n): 8 x the A0 and B6 blocks among blocks 0 .. w, less w mod 16
+.pw_y8h     SKIP 128                            \ by the window's line's low byte / 2: 8 x it + 1's high part from the low byte: (lo >> 5)
+.pw_d6      EQUB 0, 32, 64, 96, &80, &C0        \ (wm) n's high bits: by D's high byte 0-3; 4: below; 5: the borrow
+.pw_c6      EQUB 1, 1, 1, 1, 2, &FF             \ (wm) the class less (n >= 1): 1 or 2; 3; 0
+MACRO PW_1P t, n
+ASSERT HI(t) = HI(t + n - 1)
+ENDMACRO
+PW_1P pw_rt, 16 : PW_1P pw_bbx, 8 : PW_1P pw_idx1, 16 : PW_1P pw_k, 16 : PW_1P pw_p8, 32 : PW_1P pw_cc, 32 : PW_1P pw_cb, 32 : PW_1P pw_sva, 32
+PW_1P pw_tcx, 64 : PW_1P pw_tla, 64 : PW_1P pw_tlb, 64 : PW_1P pw_y8l, 128 : PW_1P pw_d8, 16 : PW_1P pw_t0o, 32 : PW_1P pw_gh, 16 : PW_1P pw_y8h, 128
+PW_1P pw_d6, 6 : PW_1P pw_c6, 6
 ELSE
 .pf_slw                         \ the engine's long slot (pfslot_j, mkpf.py): the slot, then the water
     JSR pf_slot

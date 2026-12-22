@@ -17,7 +17,7 @@ Date: 2026-12-22 (second round). Disc image: `dist/exile-electron.ssd` (= `build
 | bank | role | free |
 |---|---|---|
 | game | hot code and data of the original game, and the glue it runs every loop or field | 64 (the gate's VWM=1 build uses 12 more) |
-| tile | the scrolling tiled background: elkgame's engine, the playfield, its map and tiles, the water's split | 33 |
+| tile | the scrolling tiled background: elkgame's engine, the playfield and its tiles, the water's split | 887 (33 before the water was squeezed, E25) |
 | spr | slow-path sheet ops and support: map lookup, sheet, particles, plot logic, the sound tick's items, UI | 486 (and 524 of pads inside structures) |
 | hot | the hot blitter and its data: 121 hot images, records, executor, line loops, the units' dispatch | 2 + 56 |
 | main memory (1 MHz) | cold code and data of the whole system; the sound tables; shared bytes | 688 in several runs |
@@ -42,7 +42,7 @@ against the commit before and state-identical on the 112 positions:
 | P35 | the placement re-pick: eleven cold groups back in the bank | 0 (-0.05% worst) |
 | P36-P41 | logic round four (wall lookup in line, loop-start test in the bank ...) | -0.9% |
 
-Engine changes E1-E24 (`docs/engine-patches.md`, each with its measurement). Second round: E20 the fidelity bar
+Engine changes E1-E25 (`docs/engine-patches.md`, each with its measurement). Second round: E20 the fidelity bar
 relaxed and E19's wait made a safety net (-0.54%); E21 the man's op waits one tail, the wait removed (-0.67%);
 E22 the hot sprite set re-picked, 95 -> 121 images (-0.38% mean, -1.09% worst windows, -2.3% own worst 1%);
 E23 the tick's hand-over in the game bank (-0.16%); E24 `vw_make`'s long way in the bank (-0.14%).
@@ -95,6 +95,16 @@ gate; the save proofs compare game_time and pass.
 5. **Plot logic's place**: stays in spr, by those measurements.
 6. **The audit's extra room** (section 6): candidates of 0.1-0.3% each, none built.
 
+## The user's question: "water is big; can you squeeze it somehow to fit the map lookup in there"
+
+The water was squeezed (E25): 620 tile-bank bytes freed at exactly the same cycle counts (two page tables turned into
+balanced code, one table into a sum, pads removed), and 234 more found never used: the tile bank has 887 bytes free.
+**The lookup still does not fit**: it needs 2,662 (961 code, 676 tables, 1,024 map); short by 1,745; with the water
+deleted outright still 302 short. Nearest variant (code in tile, tables shared with the game's copy in main memory,
+map bytes in spr): about 100 short and it needs new shared state between the game and the interrupt: not built. The
+move would save 18 cycles a loop (0.014%). Budget table: `docs/audits/water-and-map-lookup.md`. Speed after the
+squeeze: unchanged to the digit; the game's image byte-identical.
+
 ## The re-pick (`docs/repick.md`)
 
 Sprites: measured on the whole playthrough in 99 pieces; cost per draw measured; benefit per byte weighted to the
@@ -130,7 +140,7 @@ half-drawn limit).
 
 ## Decisions taken here, for review
 
-Plot logic in spr; map lookup in spr (see the addendum if the water question changed that); the oracle frozen from
+Plot logic in spr; map lookup in spr (it does not fit in tile even after the water's squeeze); the oracle frozen from
 the previous build; output directories under `build/` keep their old names; `main/` holds the link step and
 `layout.6502`; `min/stim/` (the previous build's stimulus workshop, 390 files) was removed from this tree with the
 other leftovers (it is in `../port` and in this repository's history).

@@ -290,3 +290,18 @@ game-bank bytes. 3.077 / 4.815 -> 3.073 / 4.811 (-0.14% / -0.09%); posab 0 of 11
 `experiments/fast-accept-game-bank/` (the helper's patch and report): state-identical, gates passed in its copy, but
 55 cycles a loop (0.14%, timing-neutral) for 355 game-bank bytes; the same bytes gave 0.3-0.5% as P37-P41 and E24.
 So the plot logic stays in the spr bank (`docs/evals-1222.md` sections 4 and 5).
+
+## E25 The water squeezed: 620 tile-bank bytes freed at the same cycle counts (the user's question about the map lookup)
+`docs/audits/water-and-map-lookup.md` (the byte budget). The water's two page tables (`pw_cls`, `pw_dh`) became
+balanced code in `pf_water`, `pw_g` (144 bytes) became `w + pw_gh[w mod 16]`, the tables were reordered to need no
+pads; the water's second page was found never reached by the step tables. The tile bank's free rows go 33 -> 887
+(the playfield ends at &B98C). Same cycles on every way (`tile/weq.py`: 48,192 cases old against new: 294 / 93 / 161,
+0 different in what the screen or the particles see); the game's image is byte-identical; windows unchanged to the
+digit (3.068 / 4.803 / 10.627 / 13.125).
+
+**The map lookup still does not fit in the tile bank**: it needs 2,662 bytes (961 code and variables, 676 tables,
+1,024 map) and the bank now has 917 with the map thunk's 30: short by 1,745. Even with the water deleted outright it
+would be 302 short. The nearest variant (the code in tile, its tables shared with the game's copy in main memory, the
+map's bytes left in spr) is about 100 short and needs new shared state between the game's search and the interrupt:
+not built. The crossing it would save is 18 cycles a loop (0.014%): the playfield calls the lookup 0.6 times a loop.
+So the lookup stays in spr; the tile bank's 887 free bytes are available for something else.

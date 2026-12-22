@@ -155,9 +155,11 @@ if 'pf_wpage' in Y and BG8:   # (section 50) the water's page: the two tails' st
     print(f'mkpf: the water page: the flash\'s steps A {FA9}, B {FB8}')
     assert EV['ENG_T9X'] == Y['pf_wpage'] and EV['ENG_T9X5'] == Y['pf_wpage'] + 0xF0, 'the engine\'s WPAGE is not the bank\'s pf_wpage'
     put('pf_wpage', bytes(wp), 512)
-    put('pw_g', bytes(8 * F(w + 1) & 255 for w in range(144)), 144)
-    put('pw_cls', bytes([2] + [4] * 127 + [6] * 64 + [0] * 64), 256)   # (fx: twice the class, for pw_b4)
-    put('pw_dh', bytes((h << 5) if h < 4 else 0x80 for h in range(256)), 256)
+    assert not any(wp[278:]), 'the water page: a step table reaches past &115: its free bytes (the audit\'s row at pf_wpage + 278) are not free'   # (wm)
+    # (wm: pw_g was 8 x F(w + 1) for w to 143; it is w + pw_gh[w mod 16].  pw_cls (twice the class by n) and pw_dh (n's high bits by D's
+    # high byte) are pf_water's code now, with pw_d6 and pw_c6 (tile/water.6502))
+    for w in range(256): assert 8 * F(w + 1) & 255 == (w + (8 * F(w % 16 + 1) - w % 16)) & 255, w
+    put('pw_gh', bytes((8 * F(i + 1) - i) & 255 for i in range(16)), 16)
     put('pw_y8l', bytes(((2 * i) << 3 | 1) & 255 for i in range(128)), 128); put('pw_y8h', bytes((2 * i) >> 5 for i in range(128)), 128)
     xr = (0, 0x54, 0x74, 0xA0); rng = lambda sx: max(i for i in range(4) if sx >= xr[i])
     put('pw_rt', bytes(rng(((k >> 1) << 5) | (0x14 if k & 1 else 0)) for k in range(16)), 16)
