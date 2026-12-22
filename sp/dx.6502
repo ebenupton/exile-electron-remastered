@@ -30,7 +30,7 @@ XB_SQ  = 124                    \ a map square made
 XB_LD  = 8                      \ an L job's draw: this + 8 a column + its record's cost (xr_ci), a record it drew (pm, plan section 65: a bound)
 XB_TV  = 24                     \ the tail's own vertical step
 ASSERT XB_NT = 189               \ no tail (no sp_field): pf/ipc.6502's (the stub sets it too: T1)
-XB_BIG = 150                    \ an op this big never waits: no tail would hold it
+XB_BIG = 165                    \ an op this big never waits: no tail would hold it
 XB_SAFE = 150                   \ an op is not costed when this much is left and it is the only one queued
 \ (pm, plan section 65) the player first, never shown half drawn: its op (slot 0's) starts only if its cost with a margin fits the time
 \ left; else it waits for the next tail, whole, and this tail goes on with the ring.  The margin covers the cost model's error for the

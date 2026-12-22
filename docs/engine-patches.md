@@ -141,3 +141,8 @@ cell is worked out once, in the hot bank. The particles' timed blocks re-placed 
 
 Whole measurement at E11 (set fin1): windows -4.73% / -4.12% / -2.44% / -3.00%; B2 (112 underground positions) 4.098 ->
 3.920 (-4.33%), own worst 1% -2.25%, 0.1% -1.72%; B4 (30 endgame positions) 6.248 -> 6.073 (-2.80%), -2.35%, -1.56%.
+
+## E14 A bigger op waits for a tail that holds it (`XB_BIG` 150 -> 165)
+An op whose cost was 150 units (of 64 cycles) or more "fits no tail" and was drawn at once, shown half done. Tails
+have up to 168 (189 without a playfield tail), so ops of 150 to 164 now wait for one that holds them.
+Ops half drawn 1.41% -> 1.30%; fields a loop unchanged (3.251 / 5.154 / 11.634 / 14.250).
