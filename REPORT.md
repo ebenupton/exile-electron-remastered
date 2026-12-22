@@ -64,7 +64,7 @@ E23 the tick's hand-over in the game bank (-0.16%); E24 `vw_make`'s long way in 
 | ops half drawn (limit 1.38%) | 1.38% | 1.06% (the man's 0.14%) | |
 | publish waits a loop | 0.040 | 0.009 | |
 
-## Gates on the final tree (fin6: after the re-layout)
+## Gates on the final tree (fin7: after the re-layout and the water's squeeze)
 
 | gate | result |
 |---|---|

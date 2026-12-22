@@ -265,3 +265,7 @@ Coordinator's reading; fold in at safe points; write the four evaluations up in 
 - fin6 (the moved tree): ALL GATES PASS (TN identical, posab 0, whole.sh GATE PASS + pfid PASS, tools, edge 301-360, quick, proofs, snd); same figures as fin5. dist/exile-electron.ssd updated. REPORT.md NOT yet rewritten (still the -8.08% text).
 - RUNNING: water / map-lookup-into-tile helper in build/stage/gt-wm -> WM-REPORT.md, WM.patch. REPORT.md rewritten for fin6 meanwhile (add the result after).
 - E25 merged (water squeeze; tile 887 free; lookup stays in spr: 1,745 short). RUNNING: final gates fin7. Then: dist ssd from fin7, REPORT gate section says fin7, clean build/stage, final message.
+- ROUND TWO DONE.  HEAD: E25 + final docs.  fin7: ALL GATES PASS.  W -10.45 / -10.85 / -11.12 / -9.87%; B2 -9.96 / -10.53 / -10.32;
+  B4 -12.89 / -11.56 / -7.81; B1 (fin5, same game image) -8.81 / -4.86 / -7.35; TN free cycles -9.20%.  dist/exile-electron.ssd = fin7.
+  build/stage cleaned (kept: base and fin5/fin7 sets, prof-by, the analyses an-*, lp/).  Helper copies gt-* deleted.
+  Open list: REPORT.md "Open" and docs/evals-1222.md section 6.
