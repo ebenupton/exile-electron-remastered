@@ -114,3 +114,11 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
   priority), build/stage/an-scan (scan: ~500/580 cycles).
 - TO DO NEXT: tail proposals 05 (rows queued directly), 08 (particle staging), 10 (short rows), 02 (sheet jobs), 04 (tick in units);
   torn% watch (limit 1.38%); WST; then full gates (gate/all.sh), B2/B4 (bench/measure.sh), re-pick (hot set + tags), tree layout, docs.
+- 01:3x STATE.  Committed: E9 (vw game part cold), P11 (scan unrolled, -1.08%), E10 (fast accept moved views, -0.26%), E11 (glue to cold).
+  Now: 3.261 / 5.166 / 11.720 / 14.188 = -4.81% / -4.11% / -1.97% / -2.58% vs base; torn 1.37%; game bank 78 free (VWM=1 build needs 12
+  more than the product build: keep >= 20 free), cold 780ish free, spr 268 free, hot 19 + gap (~76 at &82B3, 56 at &80BB).
+  Sound gate fixed (LFSR pinned in gate/snd/fxcap.py); e8, e11b identical to base.
+  Tried/dropped: settled-silence tick fast path (-0.07%); moving warm cold routines to the bank (blocked by cross-area branches;
+  mx_sync must stay in main memory since P02: it pages banks).  WST (an-wst) needs 822 B of main (not enough room now): dropped.
+- NEXT: an-tail 05 (qu_nx part) + 10, 08; sheet jobs 02; then full gates (gate/all.sh NAME) + bench/measure.sh; HOTBYTES tune; tree
+  layout by bank; docs (README, memory-map, engine-api, REPORT).  If budget remains: tick in units (an-tail 04).
