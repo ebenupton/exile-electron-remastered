@@ -1,0 +1,31 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -1855,19 +1855,23 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
++; Area: hot
+ .mx_sync                                          ; (g91, plan section 91: main memory, the cold area) gfx_sync's call of the sprite bank's sp_dr
+-                                                  ; (P02: it pages the hot bank itself, so it MUST stay in the cold area, main memory: never tag it hot)
++                                                  ; (R4-05: the test runs in the bank; mx_go, which pages the hot bank itself, MUST stay in the cold area)
+     LDA weapon_energy_h+5                         ; suit's if he has it and its energy is &200 or more (he then wears &33 at least half the
+     CMP #2                                        ; time: change_palettes_for_player_like_objects)
+     ROR A
+     AND protection_suit_collected
+     TAY
+     EOR MX_ST                   ; port: ok (P12: the man's hot block is in the other palette (bit 7): the hot bank turns it over)
+-    BMI p_mx_go
++    BMI p_mx_j
+     LDA LW_WW                   ; port: ok (P12: no slot dirty: no op is outstanding, so none is two loops old and the loop's tag need
+-    BNE p_mx_go                 ; not turn: the hot bank is not entered)
++    BNE p_mx_j                  ; not turn: the hot bank is not entered)
+     RTS
+-.p_mx_go
++.p_mx_j
++    JMP mx_go
++; Area: cold
++.mx_go                          ; (the hot bank's sp_dr: main memory: never tag it hot)
+     LDX #&80
+     LDA TH_SPB                  ; port: ok (the hot bank paged from here, in main memory: its sp_act, X = &80: sp_dr; the plot's
+     STA TH_CUR                  ; port: ok   thunk TH_SPDRAW would go by way of the spr bank's plot logic)
+\ No newline at end of file

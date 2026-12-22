@@ -1,0 +1,80 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -5627,6 +5627,13 @@
+     LDA square_sprite           ; background object's with no entry (lookup_for_unmatched_hash's sprite)
+     CMP #$10
+     BCC gw_x
++    JSR p_gw_keep               ; (R4-02: the memo's store, shared with the copy in do_object_wall_collisions)
++.gw_x
++    LDA #HI(wall_base_y_lookup)
++.L248F
++    LDX #$00 ; modified by &2456; actually LDX #X
++    RTS
++.p_gw_keep                      ; (R4-02) X = 0 or 4: the square's three wall bytes kept with it (o3-memo); A, Y lost
+     LDA zp_various_9d           ; (f_xy for a plain square, as kept; the type for a background object's)
+     LDY gw_i                    ; (the square's place: determine_background has just put it there, or found it there)
+     STA mm_d,Y
+\ No newline at end of file
+@@ -5639,10 +5646,6 @@
+     STA mm_w1,Y
+     LDA support_delta_x_OR_wall_y_start_lookup_pointer,X
+     STA mm_w2,Y
+-.gw_x
+-    LDA #HI(wall_base_y_lookup)
+-.L248F
+-    LDX #$00 ; modified by &2456; actually LDX #X
+     RTS
+ .scream_if_damaged
+     JSR is_this_object_damaged                      ; is the object damaged?
+\ No newline at end of file
+@@ -7458,8 +7461,47 @@
+ .p_wl_m                         ; (GWMB) the probe failed on x or y: C = 0 for gw_slow
+     CLC
+ .p_wl_slow                      ; (GWM-lite) X = 0, Y = the place: get_wall_start_7c_7f's own STX, then its slow way, the place not made again
+-    STX L248F+1
+-    JSR gw_slow
++    STY gw_i                    ; (R4-02) gw_slow in line for X = 0 (this call's only value): no JSR / RTS, no X to keep, plain zero-page stores
++    STX new_object_data_pointer
++    JSR p_gwb_e                 ; (GWMB) determine_background past its place and its compares
++    TAY ; Y = background
++    LDX #$00                    ; (X = 0 again: this call's value, as gw_slow's own reload; p_gwb_e does not keep it)
++    LDA background_wall_y_start_base_lookup,Y
++    BIT square_orientation
++    BVC p_ws_a ; is the square flipped vertically? (&40)
++    ASL A ; if so, consider lowest nibble
++    ASL A
++    ASL A
++    ASL A
++.p_ws_a
++    AND #$F0 ; otherwise use highest nibble
++    BEQ p_ws_b
++    ORA #$0F
++.p_ws_b
++    STA support_delta_y_OR_wall_y_start_base ; X = 0, &7e wall_y_start_base; X = 4, &82 wall_y_start_base_4
++    LDA square_orientation
++    ASL A ; carry set if horizontally flipped
++    STA zp_various_9c ; v_flipped
++    EOR background_sprite_lookup,Y                 ; sprite_lookup ^ &80 if vertically flipped
++    STA support_overlap_x_low_OR_wall_sprite ; X = 0, &7f wall_sprite; X = 4, &83 wall_sprite_4
++    LDA background_y_offset_lookup,Y               ; offset_lookup * 4
++    ROL A ; + h_flipped * 2
++    ASL zp_various_9c ; v_flipped
++    ROL A ; + v_flipped
++    AND #$3F
++    TAY
++    LDA background_wall_y_start_lookup,Y
++    STA support_delta_x_OR_wall_y_start_lookup_pointer ; X = 0, &7c wall_y_start_lookup_pointer; X = 4, &80 wall_y_start_lookup_pointer_4
++    LDA #HI(wall_base_y_lookup) ; Port: was LDA #$01 (the table was at &0100)
++    STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4 ; X = 0, &7d wall_y_start_lookup_pointer_h; X = 4, &81 wall_y_start_lookup_pointer_h_4
++    LDA new_object_data_pointer ; (o3-memo) the outcome a function of the square alone?  No hash entry found (a found entry's
++    BNE p_ws_x                    ; pointer is never 0) and a sprite of &10 or more (no handler ran): a plain square, or a
++    LDA square_sprite           ; background object's with no entry (lookup_for_unmatched_hash's sprite)
++    CMP #$10
++    BCC p_ws_x
++    JSR p_gw_keep               ; (X = 0)
++.p_ws_x
++    LDA #HI(wall_base_y_lookup) ; (A as gw_slow returns it; X is 0 still)
+ .p_wl_got
+     STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4
+     ASL intro_one
+\ No newline at end of file

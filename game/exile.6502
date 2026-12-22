@@ -1502,8 +1502,6 @@ particles_unused=10*11
     equb $00
 .sprite_and
     equb $FF
-; Area: cold
-; Area: low
 .screen_offset_x_low
     equb $EA
 .screen_offset_x_low_old
@@ -1857,19 +1855,23 @@ RTS
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Area: hot
 .mx_sync                                          ; (g91, plan section 91: main memory, the cold area) gfx_sync's call of the sprite bank's sp_dr
-                                                  ; (P02: it pages the hot bank itself, so it MUST stay in the cold area, main memory: never tag it hot)
+                                                  ; (R4-05: the test runs in the bank; mx_go, which pages the hot bank itself, MUST stay in the cold area)
     LDA weapon_energy_h+5                         ; suit's if he has it and its energy is &200 or more (he then wears &33 at least half the
     CMP #2                                        ; time: change_palettes_for_player_like_objects)
     ROR A
     AND protection_suit_collected
     TAY
     EOR MX_ST                   ; port: ok (P12: the man's hot block is in the other palette (bit 7): the hot bank turns it over)
-    BMI p_mx_go
+    BMI p_mx_j
     LDA LW_WW                   ; port: ok (P12: no slot dirty: no op is outstanding, so none is two loops old and the loop's tag need
-    BNE p_mx_go                 ; not turn: the hot bank is not entered)
+    BNE p_mx_j                  ; not turn: the hot bank is not entered)
     RTS
-.p_mx_go
+.p_mx_j
+    JMP mx_go
+; Area: cold
+.mx_go                          ; (the hot bank's sp_dr: main memory: never tag it hot)
     LDX #&80
     LDA TH_SPB                  ; port: ok (the hot bank paged from here, in main memory: its sp_act, X = &80: sp_dr; the plot's
     STA TH_CUR                  ; port: ok   thunk TH_SPDRAW would go by way of the spr bank's plot logic)
@@ -2097,8 +2099,6 @@ equb ((HI(p_kf_move_up) AND $7F)<<1) OR 0  ; Port: AND $7F
 equb ((HI(p_kf_p_pressed) AND $7F)<<1) OR 1  ; Port: AND $7F
 equb ((HI(move_down) AND $7F)<<1) OR 0  ; Port: AND $7F (g84: the function itself, in the bank)
 equb ((HI(key_just_rts) AND $7F)<<1) OR 0  ; Port: AND $7F
-; Area: cold
-; Area: low
 ctrl_key_index=22
 shift_key_index=38
 boost_key_index=21
@@ -4920,7 +4920,6 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
 ; Area: cold
 .water_orientation_lookup
     equb $00,$80,$07,$70
-; Area: low
 ; Area: hot
 .reserve_object_high_priority
     LDY #$00
@@ -5282,7 +5281,6 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
 .L1FC7
     TYA
     RTS
-; Area: cold
 .does_it_collide_with_bullets_2
     JSR convert_object_to_range
     CPX #$04 ; is it range 4? (grenades and bullets)
@@ -5296,7 +5294,6 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
 .L1FDA
     RTS ; if so, no collision
 
-; Area: hot
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -5634,6 +5631,13 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
     LDA square_sprite           ; background object's with no entry (lookup_for_unmatched_hash's sprite)
     CMP #$10
     BCC gw_x
+    JSR p_gw_keep               ; (R4-02: the memo's store, shared with the copy in do_object_wall_collisions)
+.gw_x
+    LDA #HI(wall_base_y_lookup)
+.L248F
+    LDX #$00 ; modified by &2456; actually LDX #X
+    RTS
+.p_gw_keep                      ; (R4-02) X = 0 or 4: the square's three wall bytes kept with it (o3-memo); A, Y lost
     LDA zp_various_9d           ; (f_xy for a plain square, as kept; the type for a background object's)
     LDY gw_i                    ; (the square's place: determine_background has just put it there, or found it there)
     STA mm_d,Y
@@ -5646,10 +5650,6 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
     STA mm_w1,Y
     LDA support_delta_x_OR_wall_y_start_lookup_pointer,X
     STA mm_w2,Y
-.gw_x
-    LDA #HI(wall_base_y_lookup)
-.L248F
-    LDX #$00 ; modified by &2456; actually LDX #X
     RTS
 .scream_if_damaged
     JSR is_this_object_damaged                      ; is the object damaged?
@@ -6296,7 +6296,6 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
     STA this_object_extra
 .L2866
     RTS
-; Area: cold
 .set_object_x_y_tx_ty_to_square_x_y
     LDA square_x
     STA object_stack_x,Y
@@ -6305,7 +6304,6 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
     STA object_stack_y,Y
     STA object_stack_ty,Y
     JMP p_wb_mark_y             ; (P19: slot Y's tx and ty are written; was RTS)
-; Area: hot
 .store_object_x_y_in_stack
     JSR p_dws_set               ; (R3-06) slot Y is reserved: its block of the support scan compares again (A is loaded below; X is reserve_object_in_this_slot's, reloaded there)
     LDA this_object_x
@@ -6806,8 +6804,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     CMP #$03
     BCS dws_ra ; is the other object near us? if not, continue loop (X is untouched: only A to reload)
     LDX object_stack_sprite,Y
-    LDA sprite_width_lookup,X
-    STA zp_various_9b ; supporting_object_width
+                                                ; (R4-01: the width is loaded at p_lb3's one use of it, not here)
     LDA sprite_height_lookup,X
     STA zp_various_9d ; supporting_object_height
     LDA object_stack_y,Y
@@ -6884,7 +6881,8 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     SBC this_object_x_max+0
     BPL p_lg_inl_cns         ; (INL) the JMP consider_next_support above: L2B2F is out of reach once increment_timers is in line
     STA support_delta_x_OR_wall_y_start_lookup_pointer+0
-    LDA zp_various_9b+0
+    LDX object_stack_sprite,Y           ; (R4-01) the supporting object's width, here where the y test and the first x test have passed
+    LDA sprite_width_lookup,X           ; (X is free: its last use was the CPX above; zero page &9B, which held this, is not written: nothing else reads it)
     ORA #$0F
     SEC
     ADC this_object_width+0
@@ -7176,7 +7174,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .move_down
     INC acceleration_y
     RTS
-; Area: cold
 .move_up
     DEC acceleration_y
     BIT player_can_move                             ; can the player move?
@@ -7220,7 +7217,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     JSR play_sound                                  ; sound a note
     equb $B0,$24,$B6,$B3; sound data
     RTS
-; Area: hot
 .get_water_level_for_x
     LDX #$02                                       ; test the commonest range (X=2, A in &74..&9F) first, falling into L2CC4
     CMP #$74
@@ -7357,6 +7353,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STA weapon_energy_h,X
 .L2D91
     RTS
+; Area: hot
 .make_firing_erratic_at_low_energy
     LDA weapon_energy_h,X
     CMP #$04 ; does the weapon have &400 of energy?
@@ -7370,7 +7367,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     CMP timer_2                                       ; random probability of it not working
 .L2DA2
     RTS ; carry clear = weapon failed
-; Area: hot
 .lookup_and_store_object_energy
     LDX #$0A                                        ; Port: convert_object_to_range_a inlined (A = object type, as at its one caller)
 .p_leo_rng
@@ -7383,7 +7379,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .p_wl_dex                       ; (do_object_wall_collisions' first rare way: section 20; C = 1 on entry.  The other two are in the routine: section 28)
     DEX
     BCS L2F01                   ; (always)    ; port: ok (always taken)
-; Area: cold
 .convert_object_to_range
     LDA object_stack_type,Y
 .convert_object_to_range_a
@@ -7453,14 +7448,19 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STA zp_various_9d
     LDA mm_w0,Y
     STA support_delta_y_OR_wall_y_start_base
+    STA support_overlap_y_OR_wall_y_start_base_4   ; (R4-03: L2F2D's copy, made here: the second square's way overwrites it)
     LDA mm_w1,Y
     STA support_overlap_x_low_OR_wall_sprite
+    STA distance_OR_wall_sprite_4   ; (R4-03: L2F2D's copy, made here: the second square's way overwrites it)
     LDA mm_w2,Y
     STA support_delta_x_OR_wall_y_start_lookup_pointer
+    STA support_overlap_x_OR_wall_y_start_lookup_pointer_4   ; (R4-03: L2F2D's copy, made here: the second square's way overwrites it)
     LDA #HI(wall_base_y_lookup)
     STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4
     STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4    ; (P06: p_wl_got's store; intro_one is 0 here: its ASL and BCS do nothing)
-    BNE L2F19                                       ; (always: the table's page is not 0)
+    BIT object_spans_two_squares_y                  ; (R4-03) L2F19's test, here: one square: the copies are made
+    BPL L2F39
+    BMI p_wl_two                                    ; (always)
 .p_wl_dex2                      ; (section 20's rare ways of the two tests below, here within their branches' reach; C = 1, C = 0 on entry)
     DEX
     BCS L2F19                   ; (always)
@@ -7470,8 +7470,47 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .p_wl_m                         ; (GWMB) the probe failed on x or y: C = 0 for gw_slow
     CLC
 .p_wl_slow                      ; (GWM-lite) X = 0, Y = the place: get_wall_start_7c_7f's own STX, then its slow way, the place not made again
-    STX L248F+1
-    JSR gw_slow
+    STY gw_i                    ; (R4-02) gw_slow in line for X = 0 (this call's only value): no JSR / RTS, no X to keep, plain zero-page stores
+    STX new_object_data_pointer
+    JSR p_gwb_e                 ; (GWMB) determine_background past its place and its compares
+    TAY ; Y = background
+    LDX #$00                    ; (X = 0 again: this call's value, as gw_slow's own reload; p_gwb_e does not keep it)
+    LDA background_wall_y_start_base_lookup,Y
+    BIT square_orientation
+    BVC p_ws_a ; is the square flipped vertically? (&40)
+    ASL A ; if so, consider lowest nibble
+    ASL A
+    ASL A
+    ASL A
+.p_ws_a
+    AND #$F0 ; otherwise use highest nibble
+    BEQ p_ws_b
+    ORA #$0F
+.p_ws_b
+    STA support_delta_y_OR_wall_y_start_base ; X = 0, &7e wall_y_start_base; X = 4, &82 wall_y_start_base_4
+    LDA square_orientation
+    ASL A ; carry set if horizontally flipped
+    STA zp_various_9c ; v_flipped
+    EOR background_sprite_lookup,Y                 ; sprite_lookup ^ &80 if vertically flipped
+    STA support_overlap_x_low_OR_wall_sprite ; X = 0, &7f wall_sprite; X = 4, &83 wall_sprite_4
+    LDA background_y_offset_lookup,Y               ; offset_lookup * 4
+    ROL A ; + h_flipped * 2
+    ASL zp_various_9c ; v_flipped
+    ROL A ; + v_flipped
+    AND #$3F
+    TAY
+    LDA background_wall_y_start_lookup,Y
+    STA support_delta_x_OR_wall_y_start_lookup_pointer ; X = 0, &7c wall_y_start_lookup_pointer; X = 4, &80 wall_y_start_lookup_pointer_4
+    LDA #HI(wall_base_y_lookup) ; Port: was LDA #$01 (the table was at &0100)
+    STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4 ; X = 0, &7d wall_y_start_lookup_pointer_h; X = 4, &81 wall_y_start_lookup_pointer_h_4
+    LDA new_object_data_pointer ; (o3-memo) the outcome a function of the square alone?  No hash entry found (a found entry's
+    BNE p_ws_x                    ; pointer is never 0) and a sprite of &10 or more (no handler ran): a plain square, or a
+    LDA square_sprite           ; background object's with no entry (lookup_for_unmatched_hash's sprite)
+    CMP #$10
+    BCC p_ws_x
+    JSR p_gw_keep               ; (X = 0)
+.p_ws_x
+    LDA #HI(wall_base_y_lookup) ; (A as gw_slow returns it; X is 0 still)
 .p_wl_got
     STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4
     ASL intro_one
@@ -7479,6 +7518,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .L2F19
     BIT object_spans_two_squares_y                  ; does the object span a y square boundary?
     BPL L2F2D
+.p_wl_two
     INC square_y
     JSR get_wall_start_80_83
     ASL intro_one
@@ -8375,7 +8415,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .L326F
     LDA zp_various_9d
     RTS
-; Area: common
 ; Area: hot
 .prevent_overflow
     BVC L3285
@@ -9912,6 +9951,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     JSR L322D ; dampen_this_object_vel_x
     JSR L322D ; dampen_this_object_vel_x
     JMP L322D ; dampen_this_object_vel_x
+; Area: hot
 .compare_extra_with_1_and_f
     JSR compare_extra_with_a_and_f
     CMP #$01
@@ -9939,7 +9979,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STA this_object_vel_y
     LSR something_about_player_angle
     RTS
-; Area: hot
 .compare_wall_collision_angle_with_3962
     LDA wall_collision_angle
     {                               ; make_positive inline, CLC moved into the negating path (carry is dead: CPX #35 sets it next)
@@ -9956,7 +9995,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .p_cw_past                      ; Port: past the two tables (35 bytes) the original reads its own
     CMP port_orig_3962_code-35,X   ; code, whose bytes hold its own addresses (&39EC-&3AC8 of the
     RTS                         ; enhanced binary): a copy of them
-; Area: cold
 .get_biggest_velocity
     LDA this_object_vel_y
     {                               ; make_positive inline, CLC moved into the negating path (carry is dead at the join)
@@ -9990,6 +10028,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     BCS L3BCC
     LDA #$01
     RTS
+; Area: cold
 .can_we_pick_up_object
     LDX this_object_supporting                  ; are we touching anything?
     BMI L3BE0 ; if not, leave
@@ -10201,6 +10240,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     equb $00
 .route_chooser_loop
     equb $00
+; Area: hot
 ;;  returns X = target
 .do_we_have_a_target
     LDX this_object_target_object                     ; consider our target object
@@ -10212,7 +10252,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .L3CF3
     CPX current_object                                ; do we have a target?
     RTS
-; Area: hot
 ;;  if our target is close, flag with &80 and &40; if avoiding, flee
 ;;  if too far and &80 set, unflag both &80 and &40
 .set_targetting_flags
@@ -10889,6 +10928,7 @@ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
     JMP L403F                   ; (g84: back)
 .p_ob17_t0
     JMP L403F
+; Area: hot
 .handle_explosion_type_00
     LDX current_object                                ; is it the player?
     BNE L4095 ; if not, it's an indestructible object - leave
@@ -10905,6 +10945,7 @@ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
     JSR actually_retrieve_object                    ; retrieve an object from pocket
 .L40B8
     JMP drop_object                                 ; drop whatever we're holding
+; Area: cold
 .o_c32                         ; (g84: outlined from lines 14508-14514 of the installed source: rare on every profile; a block of its own for the placement)
     INC this_object_energy
     JSR increment_timers                            ; a 50% chance to either:
@@ -10947,6 +10988,7 @@ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
     LDA #$CE
     STA explosion_timer
     RTS
+; Area: hot
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
@@ -10962,6 +11004,7 @@ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
 .L40FC
     LDA #$0F ; 1 in 15 chance to rotate cannon
     JMP flip_object_in_direction_of_travel_on_random_a
+; Area: cold
 .unused_object_handler
     BMI L4111
     JSR does_it_collide_with_bullets_2
@@ -11140,6 +11183,7 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
 ;;  Y = this_object_supporting ; CPY #&00
 .handle_maggot_machine
     JMP o_c12a                   ; (g84: outlined, rare: o_c12a)
+; Area: hot
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
@@ -11161,6 +11205,7 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
     JMP p_oc24_L41E5
 .L41E8                         ; (g84: an entry from outside: into the moved copy)
     JMP p_oc24_L41E8
+; Area: cold
 .o_c12a                         ; (g84: outlined from lines 14700-14716 of the installed source: rare on every profile; a block of its own for the placement)
     LDA loop_counter
     AND #$3F
@@ -11181,6 +11226,7 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
     JMP flash_palette
 .p_oc12a_t0
     JMP L41E5
+; Area: hot
 .no_explosion
     LDA timer_2
     AND #$C0 ; a one in four chance
@@ -11209,6 +11255,7 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
     LDX #$00 ; no damage from worms
     JSR from_handle_worm                            ; behave like a maggot, except
     JMP flag_target_as_avoid                        ; worms avoid targets
+; Area: cold
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
@@ -12410,12 +12457,10 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
 .deactivate_chatter
     LDA #$38 ; &38 = inactive chatter
     JMP convert_object_to_another
-; Area: hot
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
 ;;  Y = this_object_supporting ; CPY #&00
-; Area: cold
 .handle_chatter_active
     JMP o_c36b                   ; (g84: outlined, rare: o_c36b)
 .p_oc36b_r                    ; (g84: o_c36b returns here)
@@ -12449,8 +12494,6 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
     STA this_object_target
 .L4954
     JMP thrust_towards_player
-; Area: hot
-; Area: cold
     ; (unreachable RTS after JMP removed)
 .switch_effects_table
     equb $00,$B0,$BB,$84,$00,$0F,$29,$00,$C5,$00,$E7,$8F,$00,$8A,$00,$13
@@ -13650,6 +13693,7 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
     equb $22,$D3,$22,$E1,$05,$64,$65,$2D,$70,$19,$62,$06,$22,$63,$63,$BB
     equb $64,$63,$53,$04,$22,$72,$63,$7E,$64,$63,$64,$05,$22,$65,$5B,$A1
 
+; Area: cold
 ;; ##############################################################################
 ;; 
 ;;    Sprites
@@ -13796,7 +13840,6 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
 ;; at the end of process_keys (scan_keys), not by the next vsync IRQ, so where the IRQ
 ;; lands -- the CPU's speed -- no longer changes the inputs: the harness's sample point is
 ;; scan_keys_read.  (Assembled in both builds; only DEFERRED calls it.)
-; Area: cold
 .port_deferred_helpers          ; (a label, so that the IFs below are this area's)
 .particles_update               ; (Port: this must be the cold bank's label in every build: a main-RAM routine of this name in
     RTS

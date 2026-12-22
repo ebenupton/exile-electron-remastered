@@ -1,0 +1,221 @@
+\ fa.6502 (FA) -- the plot's front door, in the game bank.  plot_object's two calls of the plotter (game/exile.6502 p_po_no,
+\ p_po_first) come here instead of to the thunk TH_SPDRAW.  The spr bank's plot logic (sp/pl.6502) is reached through two bank
+\ crossings for a plot that ends in an act (game -> spr -> hot) and one for a dry plot; its two commonest short ways are made here,
+\ instruction for instruction, on the same zero page:
+\   the fast accept (sp/pl.6502 ps_fast, C1/C2: the skip flags 0, neither image teleporting, each image's square clear inside its
+\     own view) and then consider_whether_object_has_changed: one crossing, game -> hot, by TH_SPDRAW + 2 with A = the hot bank (the
+\     hot bank's copy of the thunk calls its own sp_act there: sp/sp.6502) and X = the act (0 show, 1 ensure);
+\   the dry plot (sp/pl.6502 sp_eb: the skip flags &A0, not teleporting, far along one axis: the other worked out): no crossing.
+\ Both need the plot logic's views to be current (ev_g = E_GEN: e_view, in the spr bank, has run since the view last moved): then
+\ the new view is the game's own VW_XL .. VW_Y, the old view's first squares and the four limits are in main memory (FA_OX, FA_OY,
+\ FA_L: e_view's copies).  Everything else goes to the spr bank as before: by TH_SPDRAW with X = the slot (the views stale, or a
+\ teleporting object's dry plot), or with X = &82 (the views current and neither way taken: the plotter's loop at once, ps_slow,
+\ which is where the spr bank's own tests would have sent it).  A, X, Y and the flags are the plotter's to spoil.
+\ The size tables are the game's own (sprite_width_lookup, sprite_height_lookup: the spr bank's pl_swl, pl_shl are copies of them).
+FA_FAST = 1                     \ (each way can be left out: 0)
+FA_DRY = 1
+.fb_ui      EQUB &F0, 0, &F8    \ (the dry plot's, by X = 0 across, 2 down: used_in_redraw_0ba1's)
+.fb_ah      EQUB 7, 0, 4        \ (the new view's size in squares)
+.fb_bb      EQUB &0E, 0, &0B    \ (the skip flags with this axis on the screen; what is added, with the carry, off it)
+.fb_bd      EQUB 0, 0, 3
+.fb_s       EQUB 0
+.p_fa
+    LDA E_GEN
+    CMP ev_g
+    BNE fa_th                   \ (the views are stale: the spr bank, X the slot)
+    LDA skip_sprite_calculation_flags
+IF FA_FAST
+    BEQ fa_t
+ELSE
+    BEQ fa_th
+ENDIF
+    CMP #&A0
+    BNE fa_sl
+IF FA_DRY
+    JMP fb_dry
+ELSE
+    BEQ fa_th
+ENDIF
+.fa_sl
+    LDX #&82                    \ (the spr bank's plotter's loop at once)
+.fa_th
+    JMP TH_SPDRAW
+IF FA_FAST
+\ ---- the fast accept (sp/pl.6502 ps_fast)
+.fa_t
+    LDA this_object_flags
+    ORA this_object_flags_old
+    AND #&10
+    BNE fa_sl
+    LDA this_object_x
+    CLC
+    SBC VW_X
+    CMP FA_L
+    BCS fa_sl
+    LDA this_object_x_old
+    SBC FA_OX                   \ (C = 0)
+    CMP FA_L + 1
+    BCS fa_sl
+    LDA this_object_y
+    SBC VW_Y
+    CMP FA_L + 2
+    BCS fa_sl
+    LDA this_object_y_old
+    SBC FA_OY
+    CMP FA_L + 3
+    BCS fa_sl
+    LDY this_object_sprite_old
+    LDA sprite_width_lookup,Y
+    AND #%11110000
+    STA this_sprite_width_old
+    LDA sprite_height_lookup,Y
+    AND #%11111000
+    STA this_sprite_height_old
+    LDY this_object_sprite
+    LDA sprite_height_lookup,Y  \ (ps_size's way round for the new image: straight into SH_FLIP, which is all that reads it)
+    LSR A
+    LDA sprite_width_lookup,Y
+    ROR A
+    AND #&80
+    ROR A
+    EOR this_object_flipping_flags
+    STA SH_FLIP
+    LDA sprite_width_lookup,Y
+    AND #%11110000
+    STA this_sprite_width
+    LDA sprite_height_lookup,Y
+    AND #%11111000
+    STA this_sprite_height
+\ ---- consider_whether_object_has_changed (sp/pl.6502)
+    LDA this_object_y_low
+    EOR this_object_y_low_old
+    AND #&F8
+    BNE fa_redo
+    LDA this_object_x_low
+    EOR this_object_x_low_old
+    AND #&F0
+    BNE fa_redo
+    LDA this_object_y
+    EOR this_object_y_old
+    BNE fa_redo
+    LDA this_object_x
+    EOR this_object_x_old
+    BNE fa_redo
+    LDA this_object_sprite
+    EOR this_object_sprite_old
+    BNE fa_redo
+    LDA this_object_palette
+    EOR this_object_palette_old
+    BNE fa_redo
+    LDA this_object_flipping_flags
+    EOR this_object_flipping_flags_old
+    BNE fa_redo
+    LDA this_sprite_width_old   \ (neither is teleporting: tested above)
+    CMP this_sprite_width
+    BCC fa_st
+    LDA this_sprite_height_old
+    CMP this_sprite_height
+    BCC fa_sd
+.fa_ens
+    LDX #1                      \ the hot bank's dw_ensure
+    BNE fa_act                  \ (always)
+.fa_st
+    LDA this_sprite_width
+    SEC
+    SBC this_sprite_width_old
+    SBC #&10
+    STA this_sprite_width
+.fa_sd
+    LDA #&0A
+    STA skip_sprite_calculation_flags
+    LDA #&FF
+    STA plotter_x
+    BNE fa_ens                  \ (always)
+.fa_redo
+    LDA #&FF                    \ (the original's loop leaves plotter_x &FF)
+    STA plotter_x
+    LDX #0                      \ the hot bank's dw_show
+.fa_act
+    LDA TH_SPB                  \ (the hot bank paged by the thunk's own STA TH_CUR, STA &FE05; its copy's JSR is sp_act's; back by TH_RET)
+    JMP TH_SPDRAW + 2
+ENDIF
+IF FA_DRY
+\ ---- the dry plot (sp/pl.6502 sp_eb, eb_go, eb_c)
+.fb_dry
+    LDX #0                      \ far down: the axis to work out is across
+    LDA this_object_y
+    SEC
+    SBC VW_Y
+    SEC
+    SBC #6
+    CMP #&F9
+    BCC fb_go
+    LDX #2                      \ far across: down
+    LDA this_object_x
+    SEC
+    SBC VW_X
+    SEC
+    SBC #8
+    CMP #&F7
+    BCS fb_sl                   \ (neither axis far: the real plotter)
+.fb_go
+    LDA this_object_flags
+    AND #&10
+    BNE fb_tp
+    LDY this_object_sprite
+    LDA sprite_width_lookup,Y
+    AND #%11110000
+    STA this_sprite_width
+    LDA sprite_height_lookup,Y
+    AND #%11111000
+    STA this_sprite_height
+    LDA this_object_y_low-2,X
+    AND fb_ui,X
+    SEC
+    SBC VW_XL,X
+    STA fb_s
+    LDA this_object_y-2,X
+    SBC VW_X,X
+    TAY
+    LDA fb_s
+    CLC
+    ADC this_sprite_height-2,X
+    STA fb_s
+    TYA
+    ADC #&00
+    BMI fb_offs                 \ (before the view)
+    BCS fb_cut                  \ (the view's first edge cuts it)
+    SEC                         \ (the view's size: its low byte is 0)
+    SBC fb_ah,X
+    BEQ fb_d3
+    BCS fb_fl                   \ (beyond the view)
+    BCC fb_on                   \ (inside)
+.fb_d3
+    LDA fb_s
+    SBC this_sprite_height-2,X
+    BCS fb_fl
+    EOR fb_ui,X                 \ (the far edge cuts it)
+    BCC fb_w                    \ (always)
+.fb_cut
+    LDA fb_s
+.fb_w
+    STA this_sprite_height-2,X
+.fb_on
+    CLC
+    BCC fb_fl                   \ (always)
+.fb_offs
+    SEC
+.fb_fl                          \ C: off the screen along this axis
+    LDA fb_bb,X
+    BCC fb_st
+    ADC fb_bd,X
+.fb_st
+    STA skip_sprite_calculation_flags
+    RTS
+.fb_tp
+    LDX #0                      \ (a teleporting object's dry plot: the spr bank's own sp_eb: any X under &80)
+    EQUB &2C                    \ (BIT abs: the next instruction skipped)
+.fb_sl
+    LDX #&82
+    JMP TH_SPDRAW
+ENDIF
