@@ -1102,5 +1102,14 @@
   "desc": "The water test is skipped when 8 x the rows between is at least distance_left.",
   "worth": "ten loops -0.42% of the logic",
   "hunks": 4
+ },
+ {
+  "id": "P48",
+  "name": "play-sound-php-plp",
+  "group": "P",
+  "title": "play_sound's PHP / PLP off the common way",
+  "desc": "They stood round a removed SEI: only the too-far exit needs its PLP.",
+  "worth": "ten loops -0.03%",
+  "hunks": 4
  }
 ]

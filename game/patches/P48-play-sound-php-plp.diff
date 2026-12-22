@@ -1,0 +1,43 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2126,7 +2126,7 @@
+     PHA               ; push processor status
+     JSR get_object_distance_from_screen_centre
+     CMP #$10                    ; is it too far away?
+-    BCS play_sound_out          ; if so, it makes no noise
++    BCS play_sound_far          ; if so, it makes no noise (WT18: its PLP out of line)
+     ASL A
+     ASL A
+     ASL A
+\ No newline at end of file
+@@ -2164,6 +2164,9 @@
+     BEQ play_sound_out2         ; taken if couldn't find a slot
+     BPL find_sound_slot_loop    ; taken if more slots left
+     BMI play_sound_out2         ; JMP, in effect
++.play_sound_far                 ; (WT18) too far: the status pushed at the entry pulled, as play_sound_out did
++    PLP
++    JMP play_sound_out2
+ .L145E
+     DEX                         ; next channel
+     BNE sound_slot_found        ; taken if more channels left
+\ No newline at end of file
+@@ -2175,7 +2178,6 @@
+     STA sound_channel_data_ls,X   ; store sound_data_l
+ 
+     LDY #$01                      ; offset=1 - JSR pushes PC-1...
+-    PHP
+     STY snd_act                 ; port: ok (P10: set before the writes too, so that a tick that comes among them scans)
+ .L1471
+     LDA (zp_various_9b),Y ; sound_data+0, sound_data+2 - pitch
+\ No newline at end of file
+@@ -2198,8 +2200,7 @@
+     CPX #$08                    ; 
+     BCC L1471                   ; taken if X<8
+     STY snd_act                 ; port: ok (P10: a channel written (Y = 5): the sound driver's tick scans the channels again: min/sndg.6502)
+-.play_sound_out
+-    PLP                         ; restore processor status
++                                ; (WT18: the PHP / PLP that stood round these writes were the removed SEI's: P at the exit is the same without them: nothing here writes V, D or I)
+ .play_sound_out2
+     LDA temp_a_OR_supporting_object_xy ; temp_a                ; restore registers
+     LDX velocity_signs_OR_pixel_colour ; temp_x
+\ No newline at end of file
