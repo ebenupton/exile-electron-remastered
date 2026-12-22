@@ -13,7 +13,7 @@ N = int(sys.argv[1]) if len(sys.argv) > 1 else 20000
 S = ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open(f'{R}/build/sp/symbols.txt').read()))[0]
 Z = {m[1]: int(m[2], 16) for m in re.finditer(r'^(\w+)=&(\w+)', open(f'{R}/build/sp/gzp.6502').read(), re.M)}
 ipc = open(f'{R}/pf/ipc.6502').read(); eq = lambda n: int(re.search(rf'^{n}\s*=\s*&(\w+)', ipc, re.M).group(1), 16)
-E_GEN = eq('E_GEN'); EVG = eq('ev_g'); SHF = eq('SH_FLIP')
+E_GEN = eq('E_GEN'); EVG = eq('ev_g'); SHF = eq('SH_FLIP'); VW_DV = eq('VW_DV')
 IGN = {0x26, 0x6a, 0x6b, 0x67, 0x68, 0x8f, 0x90, 0x9b, 0x9c, 0x57, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5e, 0x5f, 0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66}
 sprs = json.load(open(f'{R}/build/sprite-combos.json'))['sprites']
 class M:
@@ -44,10 +44,12 @@ for case in range(N):
     tp = rng.random() < 0.05; zp[Z['this_object_flags']] = (rng.randrange(256) & 0xEF) | (0x10 if tp else 0); zp[Z['this_object_flags_old']] = (rng.randrange(256) & 0xEF) | (0x10 if rng.random() < 0.05 else 0)
     zp[Z['skip_sprite_calculation_flags']] = rng.choice([0] * 12 + [0xA0, 0x50, 0x80, 0x20, 0xF0, 0x40, 0x10])
     g = rng.randrange(256)
+    dv = [0, 0, 0, 0] if rng.random() < 0.4 else [rng.choice([0, 0x10, 0xF0, 0x40, 0xC0, 0x80, rng.randrange(256)]), rng.choice([0, 0, 0xFF, 0xFF, 1, 0xFE]), rng.choice([0, 0x20, 0xE0, 0x80, rng.randrange(256)]), rng.choice([0, 0, 0xFF, 0xFF, 1, 0xFE])]
+    zp[0x57] = vxl; zp[0x58] = vx; zp[0x59] = vyl; zp[0x5A] = vy
     for m in (A, B):
-        m.mem[0:256] = zp; m.mem[E_GEN] = g; m.mem[EVG] = g; m.mem[S['ev_mv']] = m.mv
-        for k, (lo, hi, a) in enumerate(((vxl, vx, 7), (vxl, vx, 7), (vyl, vy, 4), (vyl, vy, 4))):
-            m.mem[S['P_VL'] + k] = lo; m.mem[S['P_VH'] + k] = hi; m.mem[S['P_AL'] + k] = 0; m.mem[S['P_AH'] + k] = a; m.mem[S['P_LL'] + k] = 0; m.mem[S['P_LH'] + k] = 0
+        m.mem[0:256] = zp; m.mem[E_GEN] = g; m.mem[EVG] = g ^ 1        # (the views are worked out afresh by e_view, from the zero page's view and its motion)
+        for k, v in enumerate(dv): m.mem[VW_DV + k] = v
+        if m.mv: a = S['plot_sprite']; m.mem[a:a + 3] = bytes([0x4C, S['ps_slow'] & 255, S['ps_slow'] >> 8])   # (this machine: every plot by the loop)
         m.call(slot)
     fast += A.fast; acts[A.act] = acts.get(A.act, 0) + 1
     d = [a for a in range(256) if a not in IGN and A.mem[a] != B.mem[a]]

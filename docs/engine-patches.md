@@ -106,3 +106,10 @@ own worst 1%, -0.87% own worst 0.1%); the 112 positions 0 not identical; 3,000-l
 The rest of the long way (the views stored, their motions, the counts: `min/vwe.6502`) runs in a third of the loops and
 is in main memory now, for the room P11 needs. Game bank 338 bytes free, cold area 815.
 3.302 / 5.207 / 11.652 / 14.188 -> 3.308 / 5.212 / 11.658 / 14.125 (+0.15% mean); the 112 positions 0 not identical.
+
+## E10 The fast accept for a view that moved too (C2)
+E5 took the fast accept only when the view had not moved at the last refocus. Each image is now tested against its
+own view (the old image against the old view): its square's place in the view from 1 to the view's whole squares less
+two (`pl_lim`, made by `e_view` from the views' sizes). `sp/fatest.py` (views worked out by `e_view` itself from random
+motions): 40,000 plots, 0 wrong. 3.272 / 5.177 / 11.689 / 14.188 -> 3.263 / 5.164 / 11.634 / 14.250 (-0.26% mean
+random, -0.25% worst windows); the 112 positions 0 not identical; ops half drawn 1.37%.
