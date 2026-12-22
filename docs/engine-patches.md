@@ -305,3 +305,10 @@ would be 302 short. The nearest variant (the code in tile, its tables shared wit
 map's bytes left in spr) is about 100 short and needs new shared state between the game's search and the interrupt:
 not built. The crossing it would save is 18 cycles a loop (0.014%): the playfield calls the lookup 0.6 times a loop.
 So the lookup stays in spr; the tile bank's 887 free bytes are available for something else.
+
+## E26 (worst-ten 9, 11) The palette's number by table; `pf_try` only where a vertical step can need it
+`tile/pf.6502`, both at unchanged code length: `ppl_2`'s search of the 34 palettes (11 cycles a turn, up to 650 a
+square) is a 256-byte inverse table `pf_ki` (`tile/mkpf.py`); `pt_v1` tries the grid only from line 14 going down or
+16 going up (it tried at lines 12-19 either way: three tries in four could not fail). The ten worst loops: 102 -> 100
+fields (W07 10 -> 9; W04's playfield tail -1,660 cycles); windows 3.068 / 4.803 -> 3.065 / 4.800 (-0.11% / -0.06%),
+own worst 1% -0.53%, 0.1% -1.43%. The game's state at each of the ten loops' start unchanged.
