@@ -108,8 +108,15 @@ squeeze: unchanged to the digit; the game's image byte-identical.
 ## The re-pick (`docs/repick.md`)
 
 Sprites: measured on the whole playthrough in 99 pieces; cost per draw measured; benefit per byte weighted to the
-heavy end; 47 images in, 21 out; data tightened. Part of the heavy-end gain is the pick having seen its scenes (about
-1% expected on unseen stretches). Code: eleven groups back in the bank (four handler groups), `vw_make`'s long way;
+heavy end; 47 images in, 21 out; data tightened.
+
+**The sprite re-pick's figures are in-sample, and plainly so:** the installed set was picked with the benchmark
+windows and every piece of the playthrough among its votes, and then measured on those windows (-0.38% mean, -1.09%
+worst windows, -2.3% own worst 1%). The out-of-sample test (`docs/repick.md`, variant rp13): the same method given only
+the 50 odd-thousand pieces and no windows, measured on what it never saw: on the 49 even-thousand pieces +0.02% mean
+and -0.75% own worst 1% (-1.05% outside the windows); on the 108 windows -0.27% mean random, -0.57% worst windows,
+-0.23% own worst 1%, -0.47% own worst 0.1%. So of the re-pick's share of the table above, expect roughly a quarter to
+a half on play the pick has not seen: about 0.3% of the windows' means and well under 1% of the heavy end. Code: eleven groups back in the bank (four handler groups), `vw_make`'s long way;
 the game's cold code costs 288 / 477 cycles a loop now (483 / 755 before). "Handlers hot unless proven dead" is not
 met in full: 27 cold handler groups run somewhere (1,957 bytes for 45 / 67 cycles a loop); two groups are dead in
 every profile.
