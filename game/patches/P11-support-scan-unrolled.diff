@@ -1,6 +1,15 @@
 --- a/exile.6502
 +++ b/exile.6502
-@@ -6727,40 +6727,184 @@
+@@ -1877,6 +1877,7 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+ .mx_sync                                          ; (g91, plan section 91: main memory, the cold area) gfx_sync's call of the sprite bank's sp_dr
++                                                  ; (P02: it pages the hot bank itself, so it MUST stay in the cold area, main memory: never tag it hot)
+     LDA weapon_energy_h+5                         ; suit's if he has it and its energy is &200 or more (he then wears &33 at least half the
+     CMP #2                                        ; time: change_palettes_for_player_like_objects)
+     ROR A
+\ No newline at end of file
+@@ -6727,40 +6728,184 @@
      ROR object_spans_two_squares_x
      LDX #$FE ; same exit X, N, Z as the old DEX:DEX loop exit
      RTS

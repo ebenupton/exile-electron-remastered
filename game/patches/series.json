@@ -777,6 +777,6 @@
   "title": "The support search's x test unrolled over the sixteen slots",
   "desc": "determine_what_supporting's loop looked at each slot's x through an indexed, page-crossing read and two self-modified compares (95 iterations a loop). Now X = this x - 2 and A = this x + 1 are compared against each slot's x by absolute CPX and CMP, sixteen in a chain; a slot in range calls the unchanged body (dws_body), whose every 'next slot' exit reloads the two registers and returns into the chain. The object's own slot is passed over by making its CMP a BIT (patched on entry, undone at the next). this_object_x of 0, 1, &FE or &FF, where the original's 8-bit sums wrap, takes the original loop, kept as dws_wrap. Checked on a bare 6502 against the old scan (build/stage/an-scan/test.py: 89,985 random scans and two exhaustive sweeps, 0 differ).",
   "worth": "-1.08% mean random (3.308 -> 3.272), -0.67% worst windows; posab 0 of 112; +307 bank bytes",
-  "hunks": 1
+  "hunks": 2
  }
 ]
