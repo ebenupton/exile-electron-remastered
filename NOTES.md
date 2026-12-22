@@ -264,3 +264,4 @@ Coordinator's reading; fold in at safe points; write the four evaluations up in 
   alternative.  Do it AFTER the final gate set in hand (fin6) completes; then final gates + report again on the result.
 - fin6 (the moved tree): ALL GATES PASS (TN identical, posab 0, whole.sh GATE PASS + pfid PASS, tools, edge 301-360, quick, proofs, snd); same figures as fin5. dist/exile-electron.ssd updated. REPORT.md NOT yet rewritten (still the -8.08% text).
 - RUNNING: water / map-lookup-into-tile helper in build/stage/gt-wm -> WM-REPORT.md, WM.patch. REPORT.md rewritten for fin6 meanwhile (add the result after).
+- E25 merged (water squeeze; tile 887 free; lookup stays in spr: 1,745 short). RUNNING: final gates fin7. Then: dist ssd from fin7, REPORT gate section says fin7, clean build/stage, final message.
