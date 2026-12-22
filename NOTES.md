@@ -262,3 +262,4 @@ Coordinator's reading; fold in at safe points; write the four evaluations up in 
   twice?); (d) cycles (crossings saved vs game-side calls paging tile).  Byte budget table; build the best if it closes (neutral
   speed that moves it is a win; a small measured cost may be acceptable: report); else say by how many bytes and the nearest
   alternative.  Do it AFTER the final gate set in hand (fin6) completes; then final gates + report again on the result.
+- fin6 (the moved tree): ALL GATES PASS (TN identical, posab 0, whole.sh GATE PASS + pfid PASS, tools, edge 301-360, quick, proofs, snd); same figures as fin5. dist/exile-electron.ssd updated. REPORT.md NOT yet rewritten (still the -8.08% text).
