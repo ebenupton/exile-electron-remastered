@@ -1,6 +1,6 @@
 mkvars: 101 bytes of variables from &8100
-mksp: 121 hot images of 82 pairs (8500 bytes); data 8500 bytes
-sprite bank&8000 -&BC96  free2 and51 ; timed code&BC98 -&BEE0 
-mksp: data &8520-&A653; 0 bytes spare
+mksp: 125 hot images of 83 pairs (8581 bytes); data 8581 bytes
+sprite bank&8000 -&BC95  free2 and3 ; timed code&BC97 -&BEE0 
+mksp: data &8520-&A6A4; 0 bytes spare
 patcheck: 708 instructions from &A267 to &A978, 46 branches, 135 indexed accesses: 0 wrong
-tcheck: 256 instructions from &BC98 to &BEE0, 23 branches, 26 indexed accesses: 0 wrong
+tcheck: 259 instructions from &BC97 to &BEE0, 23 branches, 26 indexed accesses: 0 wrong

@@ -43,7 +43,6 @@ Stores no path reads before the next write, found by `tools/deadstores.py`, each
 | byte | store removed | who reads it, and the write before |
 |---|---|---|
 | &3F `this_object_target_old` | `process_object` | **nothing**: no instruction in any bank names it |
-| &13 `this_object_timer_old` | `process_object` | **nothing** |
 | &A0 `zp_various_a0` | `L2FC1` (the compare's operand has the value) | `in_enemy_fire`, `do_momentum_exchange` and what it calls, the suck, `in_find_nearest_object`: each after its own store in the same routine |
 | &AB | `p_lg_cwo_next`, `collision_width_loop_done` | `p_ob2_L15B8` and the supporting-object scan: each after its own store |
 | &98 | `p_lb3`, `sup_j0` | `L2A8C` / `sup_b2` after `L2A8C`'s store; `play_sound_out2` after `play_sound`'s |
@@ -51,7 +50,20 @@ Stores no path reads before the next write, found by `tools/deadstores.py`, each
 | &BD `new_object_data_pointer` | the three quick ways of the wall lookup | the handlers and the slow way, after `determine_background`'s or `gw_slow`'s store; an emerging object writes it first |
 | &26 `copy_of_stack_pointer` | `no_background_object` (`TSX`, `STX`) | `restore_stack_pointer`, reached only inside a handler, after `handle_background_object`'s own store, or after `store_stack_pointer_and_pull_in_tertiary_object`'s (the byte was already left out: a stack pointer) |
 
-Taint: 0 faults for all of these together on the 142 positions (38,860 samples); the whole recording: with the gate's run on the final build.
+**One was wrong.** P53 also dropped the store of &13 `this_object_timer_old`, on the ground that no instruction names it, and the 142 positions agreed (0 faults
+in 38,860 samples, the trace identical). The whole recording's run did not: 664 faults, the first after sample 2: `spr/pl.6502` `tpr_loop`, the teleport
+shrink, reads it for an object's old image as `this_object_timer,Y` with Y = 1. P57 stores it again, and it is off the list. The lesson is in the
+method now: a search by name is not a static argument. `gate/taint/indexed.py` lists every indexed read, in any bank, whose base is 1 to 8 below a
+listed byte. The 20 there are, and why none reaches one:
+
+| read | index | reaches |
+|---|---|---|
+| `L1CAB`: `&0A,X`, `&0B,X` | X = 2, 0 (two `DEX` a turn) | &0A-&0D |
+| `process_collision_velocities`, `L2BE0`, `L2BE5`: `&A0,X`, `&A2,X` | X = 0, 1 (set by `LDX #1`, `BEQ` on the `DEX`) | &A0-&A3: after `do_momentum_exchange`'s own stores of &A0 and &A2 |
+| `L400F` and `add_to_mushroom_daze`: `&BA,X` and below | X = the mushroom's flavour, 0 or 1 | &BA, &BB |
+| `L42DB`: `&37,X` | X = `timer_2` AND 2 | &37, &39 |
+| `los_dir`, `p_ob8b_L1C20`: `&3A,X` | X = 2, 0 | &3A, &3C |
+| `o_y03`: `&95,X` | X = 0, 2 (`ASL` of 0 or 1) | &95, &97 |
 
 ## Dropped
 - **Finding 25** (random wind leaves before its division): `angle` (&B5) would be left stale, and it is live: `create_bullet_particle_trail` reads and turns it,

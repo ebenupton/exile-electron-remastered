@@ -103,10 +103,9 @@ REG['game'] = R('game', [
  ('background_objects_range_minus_one', 'background object ranges', 'd', "Ten bytes the background-object search reads."),
  ('get_object_velocities', 'stacks: hits and moves', 'c', "<code>has_object_been_hit_by_other</code>, and the moves between the secondary and primary stacks (<code>push_near_objects_*</code>, <code>copy_object_onto_secondary_stack</code>)."),
  ('tp_dry', 'tp_dry', 'c', "The teleporting object's shrunk rectangle worked out without a plot. Brought back from main memory: there it was the warmest cold code."),
- ('mm_h', 'memo: mm_h', 'v', "The square memo's one table in the bank: the background-object search's index for each of the 128 places. The other nine are in main memory (&amp;2A80)."),
  ('p_es_st', 'plot skip memory', 'v', "Twelve arrays of sixteen: each slot's last plot (state, view count, position, sprite, palette, flags), so that an unchanged object's plot can be skipped."),
  ('mx_sync', 'mx_sync', 'c', "Once a loop: does the hot bank need entering (the man's palette block to turn over, or a slot dirty)? If so <code>mx_go</code> in main memory pages it."),
- ('plot_sprite_resize_if_teleporting', 'plot stubs', 'c', "What is left of the original's own plotter in the game: a few entries that now do nothing or little (<code>change_display_mode</code>, <code>is_object_offscreen</code>)."),
+ ('change_display_mode', 'plot stubs', 'c', "What is left of the original's own plotter in the game: entries that now do nothing or little (<code>change_display_mode</code>, <code>is_object_offscreen</code>, <code>plot_background_square</code>)."),
  ('focus_on_player_maybe', 'camera', 'c', "<code>focus_on_player_maybe</code>, <code>refocus_on_player</code>, <code>elk_soff_done</code>: the scroll target the game publishes."),
  ('dbg_eor', 'background object search', 'c', "The hash search for a background object in a square, with the memo's fast way in."),
  ('determine_background', 'map generator', 'c', "<code>determine_background</code> and <code>calculate_background</code>: what is in a map square, as the original works it out (surface, mushrooms, the mapped area)."),
@@ -119,16 +118,16 @@ REG['game'] = R('game', [
  ('create_jetpack_thrust', 'jetpack, small entries', 'c', "<code>create_jetpack_thrust</code>, the flash, <code>add_particles</code> (to <code>pq_push</code>), collision tests against bullets."),
  ('get_object_centre', 'angles and centres', 'c', "<code>get_angle_between_objects</code>, <code>calculate_angle</code>, <code>determine_velocities_from_angle</code>, centre deltas."),
  ('get_wall_start_7c_7f', 'get_wall_start', 'c', "Where a square's wall starts, with the memo's kept result."),
- ('scream', 'energy and damage', 'c', "<code>scream_if_damaged</code>, <code>gain_one_energy_point</code>, <code>get_sprite_from_velocity</code>, flips."),
+ ('is_this_object_damaged', 'energy and damage', 'c', "<code>is_this_object_damaged</code>, <code>gain_one_energy_point</code>, <code>get_sprite_from_velocity</code>, flips. (<code>scream_if_damaged</code> is in main memory.)"),
  ('pe_door_tbl', 'process_events', 'c', "Once a loop: maggots, the earthquake, the water levels (published to &amp;2F08 for the tile bank), stars, Triax, the clawed robots."),
  ('get_random_square_near_player', 'NPC helpers', 'c', "<code>find_a_target_and_fire_at_it</code>, <code>npc_targetting</code>, positions stored to the stack."),
  ('particle_stack', 'collision scratch', 'v', "Collision variables and the <code>object_type_ranges</code> table."),
- ('force_object_offscreen', 'move_object', 'c', "<code>move_object</code> in one direction, <code>calculate_object_maxes</code>."),
+ ('move_object_in_one_direction_with_given_velocity', 'move, maxes', 'c', "<code>move_object_in_one_direction_with_given_velocity</code>, <code>calculate_object_maxes</code>. (<code>move_object</code> and its siblings are in main memory.)"),
  ('dws_wrap', 'object collision, first part', 'c', "<code>determine_what_supporting</code>: each object against the others."),
  ('sup_c0', 'object collision, second part', 'c', "The support and overlap cases."),
  ('alter_velocity_in_collision', 'collision velocities', 'c', "<code>process_collision_velocities</code>, <code>do_momentum_exchange</code>."),
  ('move_right', 'key moves, whistles, water', 'c', "<code>move_right</code>, <code>move_left</code>, <code>move_down</code>, the booster, the whistles, <code>get_water_level_for_x</code>."),
- ('make_firing_erratic_at_low_energy', 'energy lookups', 'c', "<code>lookup_and_store_object_energy</code>, <code>convert_object_to_range</code>."),
+ ('bullet_types', 'energy lookups', 'c', "Six bytes of bullet types, <code>lookup_and_store_object_energy</code>, <code>convert_object_to_range</code>."),
  ('do_object_wall_collisions', 'wall collisions: scan', 'c', "<code>do_object_wall_collisions</code>: the squares an object touches."),
  ('csl1_nosecond', 'wall collisions: width loops', 'c', "<code>collision_width_loop</code> with its self-modified compares."),
  ('from_do_wall_collision', 'wall collisions: response', 'c', "<code>do_wall_collision</code>."),
@@ -144,7 +143,7 @@ REG['game'] = R('game', [
  ('absorb_object', 'find a target', 'c', "<code>find_target</code>, <code>find_nearest_object</code>."),
  ('target_too_far', 'target and route', 'c', "<code>target_processing</code>, <code>choose_route_to_target</code>."),
  ('handlers_start', 'handlers: background objects', 'c', "Doors, the engine thruster, teleport beams, switches, wind, water, mushrooms; objects pulled in from the tertiary stack."),
- ('handle_explosion_type_00', 'handlers: explosion to imp', 'c', "Explosion, cannon, grenade, coronium, worm, bullets, the imp."),
+ ('handle_cannon', 'handlers: cannon to imp', 'c', "Cannon, grenade, bullets, the imp. (The coronium's, the worm's and a kind of explosion's are in main memory: <code>docs/byte-budget.md</code>.)"),
  ('bullet_with_particle_trail', 'handlers: bullets to chatter', 'c', "Trails, big fish, sucker, engine fire, red drop, robots, <code>thrust_towards_player</code>, Chatter's inactive case."),
  ('switch_effects', 'handlers: the man, fire', 'c', "<code>switch_effects</code>, <code>handle_player_object</code>, plasma ball, fireball."),
  ('handle_placeholder', 'handlers: collectables, doors', 'c', "Placeholder, collectable, bush, <code>handle_door</code>."),
@@ -186,8 +185,7 @@ REG['hot'] = R('hot', [
  ('x_span', 'x_span', 'c', "A span of a record."),
  ('q_locate', 'locate an image', 'c', "<code>q_locate</code>, <code>ct_get</code>: hot image or sheet, and the colour table for the palette."),
  ('sp_dr', "a loop's start", 'c', "<code>sp_dr</code>, <code>sp_act</code>: every op published two loops ago is drawn before the loop goes on."),
- ('mx_go', "the man's palette swap", 'c', "<code>mx_go</code>: the man's block turned over."),
- ('mx_t', 'swap table', 'd', "The 64-byte involution between the two palettes' screen bytes."),
+ ('mx_go', "the man's palette swap", 'c', "<code>mx_go</code>: may the man's block be turned over? The turn itself, which runs twice in a hundred thousand loops, is <code>mx_turn</code> in main memory."),
  ('R_cl', 'records', 'v', "Twelve arrays of 32 (two records a slot: drawn and pending), the queue <code>D_q</code>, <code>D_l</code>, <code>xl_h</code>, each record's cost <code>R_cs</code>."),
  ('sp_exec', 'executor: the queue', 'c', "<code>hot/dx.6502</code>. <code>sp_exec</code>, <code>xe_run</code>, <code>xr_*</code>: the dirty slots drawn in order within the tail's time."),
  ('xe_slot', 'executor: a slot', 'c', "<code>xe_slot</code>: the drawn record off, the pending one on."),
@@ -196,7 +194,7 @@ REG['hot'] = R('hot', [
  ('xe_img', 'executor: an image', 'c', "<code>xe_img</code>: a record cut to the window's columns and the ring's rows."),
  ('xe_rn', 'executor: runs of columns', 'c', "<code>xe_rn</code>, <code>xn_run</code>: cut by class, a run of columns at a time."),
  ('xe_cut', 'executor: column by column', 'c', "<code>xe_cut</code>."),
- ('xl_rt', 'executor: strip tests', 'c', "<code>xl_rt</code>, <code>xm_st</code>, <code>xs_up</code>."),
+ ('xm_st', 'executor: strip tests', 'c', "<code>xm_st</code>, <code>xs_up</code>. (The scroll job's scan is in <code>xe_run</code>.)"),
  ('ss_f', 'sp_field', 'c', "The field's end as the tile bank reports it: the window's step taken into this bank's view."),
  ('xl_mk', 'the L job', 'c', "<code>xl_mk</code>: what a step uncovers of images already drawn."),
  ('sp_fgt', 'particle staging', 'c', "<code>hot/partf.6502</code>: the step and the clip staged to page 1 for the spr bank's particles."),
@@ -205,9 +203,9 @@ REG['hot'] = R('hot', [
  ('kb_job', 'timed: a job unit', 't', "<code>kj_go</code>: one queued cell row drawn in a unit's fixed time."),
  ('kb_slot', 'timed: slot dispatch', 't', "<code>ss_mv</code>, <code>ss_lq</code>, <code>ss_lf</code> (the long slot), <code>ss_6</code>, <code>ss_7</code>, <code>ss_8</code>."),
  (TH_AX, 'thunks to spr (TH_AX)', 'x', "<code>TH_SPAN</code>, <code>TH_CT</code>, <code>TH_ACT</code>: the same bytes in the hot and spr banks."),
- ('th_act+12', 'free', 'f', "Free."),
+ ('xl_tc', "scroll job: class test", 'c', "Has a record a byte column of the strip's class? Called by <code>xe_run</code>'s scan; here for the room."),
  (TH_PA, 'thunks to spr (TH_PA)', 'x', "The particles' and sound items' thunks: <code>TH_PO</code>, <code>TH_PFG</code>, <code>TH_PCL</code>, <code>TH_KJ</code>, <code>TH_PU</code>, <code>TH_PI</code>, <code>TH_SQ</code>."),
- ('sp_tend', 'free', 'f', "Free."),
+ ('xl_t2', "scroll job: second strip", 'c', "The same scan's test against the second strip."),
  (GATE6, 'gates', 'x', "The seven gates from the tile bank's slots. This bank's copy holds each gate's <code>JMP</code>; the bytes that only the tile bank's copy runs hold small tables here."),
  (IPCA, 'IPC', 'x', "The interrupt's thunk: <code>JSR ss_f</code>, then the tile bank paged again."),
  (TH_SPDRAW, 'thunks', 'x', "The foreground's thunks (the same 37 bytes as in the game bank)."),
@@ -235,9 +233,9 @@ REG['tile'] = R('tile', [
  ('pf_start', 'step tables', 'd', "The playfield proper starts. Small tables and <code>pf_givu</code> (the long slot's time given to the hot bank)."),
  ('eng_tb', 'tiles: blocks', 'd', "<code>eng_tb</code>: each of 52 tiles as four blocks; <code>pf_kp</code>, the palettes; <code>pf_fr2</code>."),
  ('eng_bs0', 'tiles: block columns 0, 1', 'd', "Each block's four columns, 104 a sheet column."),
- ('c3_s', 'hidden-row tables, eq_add', 'c', "Tables for the three rows the window does not show, and the first piece of <code>eq_add</code>."),
+ ('c3_s', 'hidden-row tables, eq_add', 'c', "Tables for the three rows the window does not show, and small pieces."),
  ('eng_bs2', 'tiles: block columns 2, 3', 'd', "The other two lists of 104."),
- ('pt_bits', 'move tables', 'd', "A move as bits and deltas; <code>eq_add</code>'s second piece."),
+ ('pt_bits', 'move tables', 'd', "A move as bits and deltas."),
  ('es_ca', 'tiles: column pixels', 'd', "Every distinct 8-line column of four pixels (256 of them): <code>es_ca</code> its first two pixels, <code>es_cb</code> its last two, a page a line."),
  ('es_pt', 'tiles: palette tables', 'd', "68 tables of 16 bytes."),
  ('vj_ct', 'cell mask, start-up code', 'c', "<code>vj_ct</code>, then routines that are not timed: <code>pf_cprows</code>, <code>pf_want</code>, <code>eq_fresh</code>, <code>pf_hb</code>."),
@@ -259,6 +257,9 @@ REG['tile'] = R('tile', [
  ('pf_fl', 'pf_fl, water variables', 'v', "The frame's end for the stub (did the window move), and the water's working bytes."),
  ('pw_p8', 'water split: tables', 'd', "Tables made by <code>tile/mkpf.py</code>: palette values, classes, line addresses."),
  ('pf_end', 'free', 'f', "Free."),
+ (ipc('PF_AFT'), "the stub's work after the window", 'c', "<code>main/lwaft.6502</code>: what the display-end stub does with this bank paged: the window published, the tail or not. In main memory it ran at 1 MHz."),
+ (G['pfa_end'], 'free', 'f', "Free."),
+ ('pf_ki', 'palette index', 'd', "A palette byte's place in <code>pf_kp</code>, by table."),
  ('pf_tails', 'line tails', 't', "Sixteen 12-byte tails of the engine's window lines, placed here so that the water can patch two of them."),
  ('pf_tails+192', 'dummy tail', 'r', "Twelve bytes a patch goes to when the water does not need it."),
  ('pt_qe', "tail's entry, earthquake", 'c', "<code>pt_qe</code>: the tail's entry, with the earthquake's shake."),
@@ -279,10 +280,12 @@ REG['spr'] = R('spr', [
  ('background_palette_lookup', 'map lookup: tables', 'd', "Palettes, the background objects' tables, <code>background_lookup</code>, wall palettes."),
  ('map_data', 'the map', 'd', "The map's 1,024 bytes: the one copy. The tile bank's tail reads it through the lookup; the game reads single bytes by <code>rd_map</code> in main memory."),
  ('map_data+1024', 'lookup end', 'd', "Two bytes."),
- ('ax_span', 'sheet loop', 'c', "<code>spr/ax.6502</code>. A span of a sheet image drawn through a colour table: the slow path for images not in the hot set."),
+ ('ax_lo', 'sheet loop: spans, upright', 'c', "<code>spr/ax.6502</code>. A span of a sheet image drawn through a colour table: the slow path for images not in the hot set. The cell set-up and the upright loop <code>u_*</code>."),
+ ('ax_c1', 'free', 'f', "Free."),
  ('a_ctp', 'colour tables', 'v', "Sixteen tables of sixteen, interleaved, made on demand by <code>ax_ct</code>."),
  ('ax_data', 'the sheet', 'i', "86 images, one each of the sprites, in the game's own two-bits-a-pixel form."),
- ('ax_dend', 'free', 'f', "Free."),
+ ('ax_dend', 'sheet loop: entry', 'c', "<code>ax_span</code> (from <code>TH_SPAN</code>): a span set up, its direction patched in."),
+ ('ax_hi', 'free', 'f', "Free."),
  ('kp_c', 'particles: kept pixels', 'v', "Each particle's screen address and the bits it changed, so it can be taken off."),
  ('kp_s', 'particles: table', 'v', "The particles: velocity, position, life, type."),
  ('pa_rol3', 'particles: byte tables', 'd', "Four pages: two rotations and two flag tables."),
@@ -305,8 +308,8 @@ REG['spr'] = R('spr', [
  ('tpr_loop', 'plot logic: teleport', 'c', "A teleporting object's rectangle shrunk, as the original."),
  ('plot_sprite', 'plot logic: plot_sprite', 'c', "Exile's <code>plot_sprite</code> cut to what the logic reads: sizes, on or off the view, has the object changed. Ends in <code>TH_ACT</code> into the hot bank."),
  ('ps_fast', 'plot logic: fast accept', 'c', "The commonest case decided early."),
- ('vw_go', "vw_make's part", 'c', "<code>spr/vw.6502</code>: the long way's first part. Reads the published window, writes <code>VM_N</code>, <code>VM_M</code>, <code>VM_B</code>."),
- ('vm_k+1', 'free', 'f', "Free. The Supervisor's overlay uses everything from &amp;8A67 to here while it runs."),
+ ('ax2_lo', 'sheet loop: up-down', 'c', "<code>spr/ax2.6502</code>: the up-down loop <code>d_*</code>, and <code>aq_2</code>, which puts an interrupted store right."),
+ (S['ax2_end'], 'free', 'f', "Free. The Supervisor's overlay uses everything from &amp;8A67 to here while it runs."),
  (0xB000, 'UI: control block', 'v', "<code>AUX_CTL</code>: the position's kind and state, has the game bank run, was the Supervisor entered from the game, the file's name."),
  (0xB020, 'unused', 'r', "Left for the control block."),
  ('aux_f9', 'UI: the way out', 'c', "<code>aux_f9</code>: SHIFT+f9. The position copied out, main memory wiped, the OS reset, <code>*RUN SUPER</code>."),
@@ -373,23 +376,20 @@ REG['main'] = R('main', [
  ('vm_fc_c', 'glue: rare gfx', 'c', "<code>main/gfxc.6502</code>: <code>p_es_forget</code>, <code>gs_far_c</code>, <code>pq_init</code>; a piece of <code>vw_make</code>; <code>snd_nr</code>."),
  ('snd_nr+14', 'free', 'f', "Free, written as zeros. The Supervisor is assembled over it."),
  ('sp_init', "hot bank's start-up", 'c', "<code>sp_init</code>, <code>po_init</code>, <code>kp_init</code>, and two rare executor routines (<code>xl_run</code>, <code>dl_rm</code>): the hot bank's code that need not be fast."),
+ ('mx_turn', "the man's palette turn", 'c', "<code>hot/pot.6502</code>: the man's hot block turned over from one of his palettes' colours to the other's, by arithmetic. The hot bank calls it."),
  ('f9_save', 'f9_save, lw_clr, lw_ntx', 'c', "SHIFT+f9's second piece; the display end cleared after the window; the field with no tail."),
- ('nx_w+51', 'free', 'f', "Free, zeros."),
+ ('lw_nxw+9', 'free', 'f', "Free, zeros."),
  ('lw_ix', "the interrupt's stub", 'c', "<code>main/low2.6502</code>: the exit, <code>lw_ep</code>, <code>lw_irq</code>, and <code>lw_iq</code>, which restarts an interrupted screen byte."),
- ('low2_end', 'free', 'f', "Free."),
+ ('p_ls_st', "the line of sight's memo", 'c', "<code>main/losmemo.6502</code>: game code in the room between the stub and the memo: the line of sight's start square kept in the operands of the code that uses it."),
+ ('p_ls_s9+3', 'free', 'f', "Free."),
  ('mm_x', 'square memo', 'v', "Nine tables of 128: the map generator's result for the last square at each of 128 places."),
  (0x2F00, 'shared page', 'v', "One writer a byte. See the table below."),
 ], 0x3000)
 
-FREE_REPORT = {}   # what mapreport.py says is free, by bank
-def _mr(pat, line):
-    m = re.search(pat, line); return [int(x) for x in m.groups()] if m else None
+FREE_REPORT = {}   # the free bytes of each bank by tools/mapreport.py's own reckoning: back from each fixed place, over bytes no listing line assembles into
 for l in MAPREPORT:
-    if l.startswith('game bank'): FREE_REPORT['game'] = _mr(r'(\d+) free', l)
-    if l.startswith('tile bank'): FREE_REPORT['tile'] = _mr(r'(\d+) \+ (\d+) bytes free', l)
-    if l.startswith('hot bank'): FREE_REPORT['hot'] = _mr(r'(\d+) \+ (\d+) bytes free', l)
-    if l.startswith('spr bank'): FREE_REPORT['spr'] = _mr(r'(\d+) bytes free', l)
-    if l.startswith('main memory'): FREE_REPORT['main'] = _mr(r'(\d+) bytes free', l)
+    m = re.match(r'  (game|tile|spr|hot|main): (\d+)', l)
+    if m: FREE_REPORT[m[1]] = int(m[2])
 
 # ---------------------------------------------------------------- the checks
 CHK = []
@@ -413,25 +413,11 @@ for bank in ('game', 'tile', 'spr', 'hot', 'main'):
             if any(img): bad.append(f'&{a:04X} holds bytes')
             if any(x in COV[bank] for x in range(a, z + 1)): bad.append(f'&{a:04X} is assembled to')
     ALLOK &= chk(not bad, f'{bank}: every free row is zeros on the disc and no listing line assembles into it' + (': ' + '; '.join(bad) if bad else ''))
-# the free bytes against mapreport.py
-fg = free_of('game'); rg = FREE_REPORT['game'][0]
-ALLOK &= chk(fg == G['game_end'] and False or fg == TH_SPDRAW - G['game_end'], f"game: free {fg} = TH_SPDRAW - game_end; mapreport says {rg} (it counts to &BFE0: {0xBFE0 - G['game_end']}); difference {rg - fg} = the thunks' first {0xBFE0 - TH_SPDRAW} bytes")
-ALLOK &= chk(rg - fg == 0xBFE0 - TH_SPDRAW, 'game: the difference from mapreport is explained exactly')
-ft = free_of('tile'); rt = FREE_REPORT['tile']
-ALLOK &= chk(rt[1] == REG['tile'][[r[2] for r in REG['tile']].index('pf_target') - 1][1] - LAB['tile']['pf_g1free'] + 1, f"tile: mapreport's second figure, {rt[1]}, is the free row at &{LAB['tile']['pf_g1free']:04X}")
-PF_TOP = GATE6 - 77
-span = [r for r in REG['tile'] if P['pf_end'] <= r[0] < PF_TOP]
-ALLOK &= chk(rt[0] == PF_TOP - P['pf_end'] == sum(r[1] - r[0] + 1 for r in span), f"tile: mapreport's first figure, {rt[0]}, is the span &{P['pf_end']:04X}-&{PF_TOP - 1:04X}, of which {sum(r[1] - r[0] + 1 for r in span if r[3] == 'f')} bytes are free rows and {sum(r[1] - r[0] + 1 for r in span if r[3] != 'f')} are in use; free rows in the whole bank {ft}")
-fh = free_of('hot'); rh = FREE_REPORT['hot']
-hf = [r for r in REG['hot'] if r[3] == 'f']
-ALLOK &= chk(hf[0][1] - hf[0][0] + 1 == rh[0], f"hot: mapreport's first figure, {rh[0]}, is the free row before the timed code")
-ALLOK &= chk(True, f"hot: mapreport's second figure, {rh[1]}; the free rows in the thunks' page are {hf[1][1] - hf[1][0] + 1} + {hf[2][1] - hf[2][0] + 1} = {sum(r[1] - r[0] + 1 for r in hf[1:])} (its formula takes 121 bytes of thunks; the listing has {(hf[1][0] - TH_AX) + (hf[2][0] - TH_PA)})")
-fs = free_of('spr'); rs_ = FREE_REPORT['spr']
-big = max((r[1] - r[0] + 1 for r in REG['spr'] if r[3] == 'f'))
-ALLOK &= chk(big == rs_[0], f"spr: mapreport's figure, {rs_[0]}, is the free row to &AFFF; all free rows {fs}; unused-but-spoken-for rows {free_of('spr', 'r')}")
-fm = free_of('main'); rm = FREE_REPORT['main']
-big = max((r[1] - r[0] + 1 for r in REG['main'] if r[3] == 'f'))
-ALLOK &= chk(big == rm[0], f"main: mapreport's figure, {rm[0]}, is the free row below &2800; all free rows {fm}")
+# the free bytes against mapreport.py: two reckonings, the rows named here and its scan back from each fixed place (runs of 4 bytes or more)
+def free4(bank): return sum(z - a + 1 for a, z, n, k, d in REG[bank] if k == 'f' and z - a + 1 >= 4)
+for bank in ('game', 'tile', 'spr', 'hot', 'main'):
+    ALLOK &= chk(free4(bank) == FREE_REPORT[bank], f"{bank}: free rows of 4 bytes or more {free4(bank)}; tools/mapreport.py, by its own scan, {FREE_REPORT[bank]}; all free rows {free_of(bank)}" + (f"; unused but spoken for {free_of(bank, 'r')}" if free_of(bank, 'r') else ''))
+PF_TOP = GATE6 - 77; span = [r for r in REG['tile'] if P['pf_end'] <= r[0] < PF_TOP]
 # the thunks are the same bytes
 t0 = IMG['game'][TH_SPDRAW - 0x8000:]
 ALLOK &= chk(all(IMG[b][TH_SPDRAW - 0x8000:] == t0 for b in ('tile', 'hot')), f'thunks &{TH_SPDRAW:04X}-&BFFF: the same {len(t0)} bytes in the game, tile and hot banks')
@@ -512,7 +498,7 @@ def bankfig(bank, title, lo=0x8000, hi=0xC000, cut=None, H=1000):
 GROUPS = {   # for the overview: coarse groups (first region's name -> label), by bank
  'game': [('common: wall tables', 'common tables'), ('low: strip cache', "low: the original's state and tables"), ('keys', "hot: Exile's hot routines"), ('handlers: background objects', 'hot: object handlers'), ('glue: gfx_sync', 'glue: gfx_sync, vw_make, pq_push, sound tick'), ('free', 'free'), ('thunks', 'thunks &BFDB')],
  'tile': [('elkgame: entries', 'elkgame: frame, raster lock, window lines, slots'), ('step tables', 'tiles'), ('cell mask, start-up code', 'the grid, start-up'), ('the slot', 'slot, column and vertical steps (fixed time)'), ('the tail', 'the tail, init'), ('water split: code', 'water split, line tails'), ('map thunk', "map thunk, slot jobs' entries, gates, thunks")],
- 'spr': [('map lookup: entry', 'map lookup and the map'), ('sheet loop', 'sheet loop, colour tables'), ('the sheet', 'the sheet: 86 images'), ('particles: kept pixels', 'particles: tables'), ('timed unit: step', 'particles: timed unit'), ('plot logic: views, tables', "plot logic, vw_make's part"), ('free', 'free'), ('UI: control block', 'UI area: way out, positions, sound items'), ('thunks to hot (TH_AX)', 'thunks')],
+ 'spr': [('map lookup: entry', 'map lookup and the map'), ('sheet loop: spans, upright', 'sheet loop, colour tables'), ('the sheet', 'the sheet: 86 images'), ('particles: kept pixels', 'particles: tables'), ('timed unit: step', 'particles: timed unit'), ('plot logic: views, tables', "plot logic, vw_make's part"), ('free', 'free'), ('UI: control block', 'UI area: way out, positions, sound items'), ('thunks to hot (TH_AX)', 'thunks')],
  'hot': [('entry vectors', 'vectors, tables, variables'), ('line loops: upright', 'line loops'), ('slot arrays', 'job queue'), ('hot images: pool', 'hot images: pool'), ("hot images: the man's block", "hot images: the man's block"), ('sheet rectangle table', 'image tables'), ('records: show and new', 'record building'), ('records', 'records'), ('executor: the queue', 'executor, sp_field'), ('timed: keyboard', 'timed code'), ('thunks to spr (TH_AX)', 'thunks, gates')],
 }
 def coarse(bank):
@@ -667,10 +653,10 @@ SH = [
  ('&amp;2F13', "flash's copy", "-", "-", "Used only by a tile bank built without the colour-8 background."),
  ('&amp;2F20-&amp;2F2D', '<code>KB_PREV</code>', "hot bank's slot 7", "game's <code>process_keys</code>", "The fourteen keyboard columns as read the time before."),
  ('&amp;2F2E', '<code>KB_PKH</code>', "hot bank's slot 7", "game", "Keys held."),
- ('&amp;2F30-&amp;2F33', '<code>WP_X</code>, <code>WP_Y</code>', "the stub's <code>lw_pp</code>, from the tile bank's window", "<code>vw_make</code> (spr bank's <code>vw_rd</code>)", "The window as last displayed: byte column, line."),
+ ('&amp;2F30-&amp;2F33', '<code>WP_X</code>, <code>WP_Y</code>', "the stub's <code>lw_pp</code>, from the tile bank's window", "<code>vw_make</code> (<code>vm_rd</code>)", "The window as last displayed: byte column, line."),
  ('&amp;2F34', '<code>WP_SEQ</code>', "<code>lw_pp</code>", "the same readers", "Counted after each write; the reader reads it before and after."),
  ('&amp;2F36-&amp;2F3A', '<code>VW_D</code>', "debug builds only", "-", "Not written in this build."),
- ('&amp;2F3C-&amp;2F44', '<code>VM_N</code>, <code>VM_M</code>, <code>VM_B</code>', "spr bank's <code>vw_rd</code>", "game bank's <code>vw_make</code>", "The two views as worked out, four bytes each, and a flag."),
+ ('&amp;2F3C-&amp;2F44', '<code>VM_N</code>, <code>VM_M</code>, <code>VM_B</code>', "game bank's <code>vm_rd</code>", "game bank's <code>vw_make</code>", "The two views as worked out, four bytes each, and a flag."),
  ('&amp;2F4A', '<code>P_EP</code>', "-", "-", "Unused."),
  ('&amp;2F50-&amp;2F5D', '<code>KB_BUF</code>', "<code>lw_kbd</code> in main memory", "hot slot 7; game (shifts each key's bit out)", "The fourteen columns as just read."),
  ('&amp;2F5E, &amp;2F5F', '<code>KB_SO</code>, <code>KB_PK</code>', "hot bank's slot 7", "game", "Summaries of the columns."),
@@ -751,11 +737,11 @@ free_rows = []
 for bank, nm in (('game', 'game bank'), ('tile', 'tile bank'), ('spr', 'spr bank'), ('hot', 'hot bank'), ('main', 'main memory &amp;0400-&amp;2FFF')):
     fr = [r for r in REG[bank] if r[3] == 'f']; un = [r for r in REG[bank] if r[3] == 'r']
     free_rows.append((nm, sum(r[1] - r[0] + 1 for r in fr), ', '.join(f'{A(r[0])} ({r[1] - r[0] + 1})' for r in sorted(fr, key=lambda r: r[0] - 99999 * (r[1] - r[0]))[:4]) + (f' and {len(fr) - 4} smaller' if len(fr) > 4 else ''),
-                      sum(r[1] - r[0] + 1 for r in un) if un else '-', ' + '.join(str(x) for x in FREE_REPORT[bank])))
+                      sum(r[1] - r[0] + 1 for r in un) if un else '-', str(FREE_REPORT[bank])))
 hotimg_total = sum(r[1] - r[0] + 1 for r in rooms)
 MATRIX_HEAD = ['from \\ to', 'game', 'tile', 'spr', 'hot']
 MATRIX = [
- ['game (foreground)', '-', '<code>TH_PFTARGET</code>: the scroll target', '<code>TH_SPDRAW</code>: the plot logic and <code>vw_make</code>\'s part; <code>rd_map</code> (in main memory): one map byte', '<code>mx_go</code> (in main memory): a loop\'s start'],
+ ['game (foreground)', '-', '<code>TH_PFTARGET</code>: the scroll target', '<code>TH_SPDRAW</code>: the plot logic; <code>rd_map</code> (in main memory): one map byte', '<code>mx_go</code> (in main memory): a loop\'s start'],
  ['tile (interrupt)', '-', '-', '<code>TH_MAP</code>: the map lookup, from the tail', 'the seven gates: slots 6, 7, 8 and the long slot; <code>IPC</code>: <code>sp_field</code>'],
  ['spr', 'returns by <code>TH_RET</code>', 'returns by <code>TH_MAP</code>', '-', '<code>TH_ACT</code>: show or ensure a slot; <code>TH_PO</code>: a unit\'s end'],
  ['hot', '<code>sq_end</code> (in main memory) pages it for the sound tick', '<code>ipc_back</code>: a slot\'s or <code>sp_field</code>\'s end', '<code>TH_SPAN</code>: a sheet span; <code>TH_CT</code>: a colour table; <code>TH_PFG</code>, <code>TH_PCL</code>: particles\' forget and clip; <code>TH_PU</code>, <code>TH_PI</code>: a particle unit; <code>TH_SQ</code>: a sound item', '-'],
@@ -773,7 +759,7 @@ body = f"""
 <div class="fig"><b>{n(G['game_end'] - 0x8000)}</b><span>bytes of the game bank's 16,384 in use before the thunks; {free_of('game')} free</span></div>
 <div class="fig"><b>{NHOT}</b><span>hot images in the hot bank, {n(hotimg_total)} bytes with the two rooms</span></div>
 <div class="fig"><b>{n(A_COLD[1] - A_COLD[0])}</b><span>bytes of the game's cold pass in main memory, in {nblocks('lowhot')} blocks</span></div>
-<div class="fig"><b>{n(free_of('main'))}</b><span>bytes free in main memory, the only place with room</span></div>
+<div class="fig"><b>{n(free_of('main'))}</b><span>bytes free in main memory</span></div>
 </div>
 </div></header>
 <nav class="scroll"><a href="#space">Address space</a><a href="#game">Game bank</a><a href="#tile">Tile bank</a><a href="#spr">Spr bank</a><a href="#hot">Hot bank</a><a href="#main">Main memory</a><a href="#zp">Zero page</a><a href="#shared">Shared page</a><a href="#passes">Two passes</a><a href="#paging">Bank switching</a><a href="#load">Loading</a><a href="#free">Free space</a><a href="#checks">Checks</a></nav>
@@ -815,18 +801,17 @@ body = f"""
 <figcaption>The tile bank to scale. Pale blue is elkgame; dark blue is the playfield's fixed-time code.</figcaption></figure>
 {LEGEND}
 {regtable('tile')}
-<div class="note"><p><b>The report's "839 bytes free" is not free.</b> <code>tools/mapreport.py</code> prints the distance from the playfield's end ({A(P['pf_end'])}) to its last page (&amp;BF3F). In this build that span holds the line tails, the tail's entry, the water's two pages, <code>eq_rnd</code> and the map thunk: {sum(r[1] - r[0] + 1 for r in span if r[3] != 'f')} of its {rt[0]} bytes. The rows above that no listing line or generated table occupies come to {free_of('tile')} bytes in the whole bank. elkgame's line-loop blocks also contain padding (each block is aligned to 64 bytes), which is the engine's and is not counted.</p></div>
+<div class="note"><p><b>Room.</b> The rows that no listing line or generated table occupies come to {free_of('tile')} bytes in the whole bank. elkgame's line-loop blocks also contain padding (each block is aligned to 64 bytes), which is the engine's and is not counted.</p></div>
 </div></section>
 
 <section class="band alt" id="spr"><div class="in">
 <h2>The spr bank: the slow sprite path and other support</h2>
-<p>The spr bank holds what must be at 2 MHz but is not hot enough for the other three. Six tenants share it:</p>
+<p>The spr bank holds what must be at 2 MHz but is not hot enough for the other three. Five tenants share it:</p>
 <ul>
 <li><b>The map lookup</b> (&amp;8000-&amp;8A66): Exile's own map generator and the map's 1,024 bytes. It is the tile bank's function, called from the tile bank's tail, but it does not fit there. The game reads the same copy of the map.</li>
 <li><b>The sheet</b>: one copy of each of 86 sprite images in the game's compact form, with the loop that draws a span of one through a colour table. This is the <b>slow path</b> for any image that is not in the hot bank's set.</li>
 <li><b>The particles</b>: their table, the pixels they have changed, and a fixed-time unit that moves one particle.</li>
 <li><b>The plot logic</b>: Exile's <code>plot_sprite</code>, cut down to the decisions the game's logic reads back (is the object on the view, has it changed, how big is it). It draws nothing; it ends by telling the hot bank to show a slot.</li>
-<li><b>The first part of <code>vw_make</code>'s long way</b>, which works out the visibility view from the published window.</li>
 <li><b>The UI area</b> (&amp;B000-&amp;BEDF): the Supervisor's control block, the way out of the game on SHIFT+f9, a saved position and the default position. The sound tick's fixed-time <b>items</b> are assembled into four free runs of this area.</li>
 </ul>
 <figure><div class="scroll">{bankfig('spr', 'The spr bank')}</div>
@@ -947,15 +932,15 @@ body = f"""
 <h2>Free space, and where the layout is not pure</h2>
 <p>Free here means rows that no listing line assembles into and that are zeros in the disc image. "Unused, spoken for" is pads and gaps inside structures, which could be reclaimed only by moving something.</p>
 {table(['place', 'free bytes', 'largest free rows', 'unused, spoken for', '<code>mapreport.py</code> says'], free_rows, 'wide')}
-<p>The report's figures differ from the table's in four places, all explained by how it counts: the game bank's limit is taken as &amp;BFE0, five bytes into the thunks; the tile bank's is a span, as noted above; the hot bank's second figure assumes 121 bytes of thunks where the listing has {(hf[1][0] - TH_AX) + (hf[2][0] - TH_PA)}; and the spr bank's and main memory's count only the largest run. Main memory is the only place with real room, and it is the slow place.</p>
+<p>The last column is <code>tools/mapreport.py</code>'s own reckoning, a scan back from each fixed place over bytes that nothing assembles into; it leaves out runs under four bytes. The two are made separately and the generator fails if they disagree. There is no real room left anywhere but in the spr bank, whose bytes the game cannot use without a crossing.</p>
 <h3>Departures from the roles</h3>
-<p>The four roles are not kept strictly. Each exception was measured (<code>docs/memory-map.md</code>, <code>docs/evals-1222.md</code>):</p>
+<p>The four roles describe the layout; they no longer constrain it. Since the placement climb (<code>docs/byte-budget.md</code>) a block goes where it costs the heavy scenes least. Each exception was measured (<code>docs/memory-map.md</code>, <code>docs/evals-1222.md</code>):</p>
 <ul>
 <li><b>The plot logic is in spr</b>, not with the blitter and not with the game. In the hot bank it would push out hot images worth more than the bank crossings it saves; its commonest paths were tried in the game bank and gave 55 cycles a loop for 355 bytes.</li>
 <li><b>The map lookup is in spr</b>, though it is the tile bank's function: its 2,662 bytes do not fit beside the engine.</li>
 <li><b>The sound tick's items run in spr</b>, in free runs of the UI area: the game bank had no room for 693 bytes of fixed-time code, and the units page spr for the particles anyway. Its tables are in main memory so that both banks can reach them.</li>
 <li><b>The tick's hand-over and <code>vw_make</code>'s long way are in the game bank</b> as glue: they run every field, or in a third of the loops, and page nothing, so 2 MHz pays.</li>
-<li><b>Rare runs of hot routines are in main memory</b>, with one table: bytes bought for the bank at under 0.03 executions a loop. Chatter's active handler is among them; it never ran in any profile.</li>
+<li><b>Rare runs of hot routines are in main memory</b>, with one table: bytes bought for the bank at under 0.03 executions a loop. Whole handlers are among them (the doors', the coronium's, the worm's, Chatter's): the list with sizes is in <code>docs/byte-budget.md</code>.</li>
 <li><b>The keyboard's dispatch is in the hot bank's timed code</b>, because it is part of the slot schedule. The read itself is in main memory.</li>
 <li><b>Record building is in the hot bank</b>, not with the plot logic that calls it: it writes the records the executor reads at 2 MHz.</li>
 <li><b>The hot bank's start-up code is in main memory</b> (&amp;2800): it runs only at a start or a jump.</li>

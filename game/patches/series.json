@@ -1183,5 +1183,14 @@
   "desc": "Every line of sight from an object starts by looking up the square it stands in; when that square holds a background object whose handler does not run here, the lookup went the slow way (some 275 cycles) to the same answer each time. The last such square's answer is kept in the code's operands, every byte the lookup leaves; doors, whose answer varies, are not kept. The bytes come from the door handlers, now in main memory (9 cycles a loop in the worst windows).",
   "worth": "own worst 1% -1.49%",
   "hunks": 4
+ },
+ {
+  "id": "P57",
+  "name": "timer-old-kept",
+  "group": "P",
+  "title": "this_object_timer_old stored again (a fault of P53)",
+  "desc": "The plot logic's teleport shrink reads it for the old image as this_object_timer,Y with Y = 1: no instruction names it, and P53 took it for write-only. Found by the taint run over the whole recording (the 142 positions have no such case).",
+  "worth": "2 game-bank bytes, 3 cycles an object",
+  "hunks": 1
  }
 ]

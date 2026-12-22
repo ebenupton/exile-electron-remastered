@@ -1,5 +1,4 @@
-mkwmap: equates 220 data runs [(1204, 1211), (1212, 1217), (1218, 1223), (1244, 1245), (1246, 1248), (1249, 1251), (1252, 1254), (1264, 1285), (1308, 1324), (4208, 4213), (4214, 4217), (4218, 4224), (
-playfield bank&8CAD -&BBF8  free839 and21 
+playfield bank&8CAD -&BA40  free1279 and24 
 aux bank &8000 -&8A66 map lookup2662 bytes; free to TH_MAP13498 
 mkpf: the water page: the flash's steps A (136, 163), B (137, 164)
-mkpf: 1032 bytes free at the top; /Users/ebenupton/exile/port4/tile/../build/pf/PF.bin
+mkpf: 1472 bytes free at the top; /Users/ebenupton/exile/port4/tile/../build/pf/PF.bin

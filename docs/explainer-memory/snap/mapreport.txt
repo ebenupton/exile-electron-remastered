@@ -1,5 +1,11 @@
-game bank: 16283 of 16352 bytes used, 69 free (the VWM=1 / SUBSQ=1 builds use 12 more)
-tile bank: the engine &8000-&8CAC, the playfield &8CAD-&BBF8; 839 + 21 bytes free
-hot bank: code and data to &BC96, 2 + 51 bytes free (and the gap before the loops' page: &82AF-&82FF); hot images 121 of 82 pairs, 8500 bytes; timed code &BC98-&BEE0
-spr bank: map lookup &8000-&8A66; sheet loop &8A67-, colour tables &8C00, sheet &8D00-&976B; particles &9800-&A978; plot logic and vw_make's part &A978-&AEF8; 264 bytes free to &AFFF; UI &B000-&BEDF
-main memory: low &0400-&04AD; cold area &0518-&2403 and glue to &2800: 627 bytes free; the hot bank's start-up code &2800-; the stub &29C6-&2A7E; the square memo &2A80-&2EFF; shared bytes &2F00-&2FFF
+game bank: 16308 of 16347 bytes used, 39 free below the thunks (the SUBSQ=1 build needs 24 of them, the VWM=1 build fewer)
+tile bank: the engine &8000-&8CAC, the playfield &8CAD-&BA40; from there to its last page 1279 (mostly in use: the stub's half page, the palette index, the line tails, the tail's entry, the water's pages; the free rows are below) and 24 before pf_target
+hot bank: code and data to &BC95, 2 + 3 bytes free (and the gap before the loops' page: &82AF-&82FF); hot images 125 of 83 pairs, 8581 bytes; timed code &BC97-&BEE0
+spr bank: map lookup &8000-&8A66; sheet loop &8A67-, colour tables &8C00, sheet &8D00-&976B; particles &9800-&A978; plot logic and vw_make's part &A978-&AF5D; 163 bytes free to &AFFF; UI &B000-&BEDF
+main memory: low &0400-&04AD; cold area &0518-&2632 and glue to &2800: 29 bytes free; the hot bank's start-up code &2800-; the stub &29C6-&2A48; the square memo &2A80-&2EFF; shared bytes &2F00-&2FFF
+free rows in all, from this build (no listing line assembles into them; zeros on the disc):
+  game: 39 = 39 at &BFB4 (before the thunks)
+  tile: 88 = 24 at &8BDF (before pf_target), 64 at &BA40 (before the stub's half page)
+  spr: 282 = 43 at &8BD5 (before the colour tables), 4 at &97FC (before the particles), 163 at &AF5D (before the UI), 8 at &B1F8 (before the way out's copier), 40 at &B3D8 (before the saved position), 10 at &B9F6 (before the default position), 6 at &BF1A (before TH_MAP), 8 at &BFD3 (before the thunks)
+  hot: 0
+  main: 68 = 35 at &04B9 (before snd_w1), 29 at &27E3 (before the hot bank's start-up code), 4 at &29C2 (before the stub)

@@ -1,0 +1,12 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -3759,7 +3759,7 @@
+     STA this_object_extra
+     LDA object_stack_timer,X
+     STA this_object_timer
+-                                ; (P53) nor this_object_timer_old
++    STA this_object_timer_old   ; (read by the teleport shrink as this_object_timer,Y: spr/pl.6502 tpr_loop)
+     TXA                         ; (X = current_object here, as the object_times_17 lookup above relies on)
+     TAY
+     LDA object_stack_x,X        ; (P05: loaded last, X still the slot: the range test below needs no reload)
+\ No newline at end of file
