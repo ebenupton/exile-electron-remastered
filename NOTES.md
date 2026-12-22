@@ -310,3 +310,10 @@ never buy an easy-loop gain at a worst-loop cost).
   reader-brief.txt).  Also still running: handlers-hot grind (gt-h2), B1 ordinary-loop study (gt-b1, an-b1).
   NEXT: merge findings -> docs/audits/worst-ten.md (ranked by worst-loop saving); implement one at a time; every kept patch:
   posab, pfid, wm, bench/worst10/run.sh NAME fin7.
+- Reader 04+07 DONE (files being saved to an-worst/04,07/FINDINGS.md).  Top: (1) the tail's L-job record test after a vertical
+  step (hot/dx.6502 xq_1/xl_rt): 82 cycles a drawn record, all misses; straight loop 37: ~1,100-1,260 a loop, 43 hot bytes;
+  (2) ppl_2 (tile/pf.6502): palette number by linear search of 34 -> 256-byte inverse table: 1,060 in W04; (3) pt_v1: pf_try run
+  at 4 window positions of 16 where 1 can fail: 570 a loop, -3 bytes; (4) closeness_loop first 8 turns = a byte move: 286-480, 22
+  game bytes; (5) line-of-sight's first square the slow way 11 times (imp targeting): 1,900-2,850, ~120 bytes (cache of one);
+  (6) q_locate's list order (mksp.py sort): ~100-300, free; (7) in-tail sounding ticks in stepping fields: up to 3,378 (design);
+  (8) small JSR bodies; snd_nr at 1 MHz.  Idle long-slot units 24-48 a loop but not in the stepping fields.
