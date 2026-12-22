@@ -144,6 +144,32 @@ in its largest run.
    fin7), dist/exile-electron.ssd from the gated build, clean build/stage (your own files), say plainly what was and
    was not reached.
 
+## Helpers' states at the handover (they stopped and wrote STATE.txt in their copies; this corrects the queue above)
+- gt-wg (game logic): PATCH-01/02/03 against E26, each posab 0 not identical; ten loops' TN logic 830,653 -> 819,149;
+  windows 3.062 / 4.789 / 10.466 / 12.688 in its copy.  NOT MERGEABLE AS IT STANDS: `gate/whole.sh 3000` FAILS on its
+  final state: the SUBSQ=1 build overflows the game bank with 13 bytes free (guard at game/sndg.6502:218): so the
+  gates' builds need MORE than 12 spare: find the real figure (the earlier states with 21 and 17 free were not tried)
+  or free bytes first.  pfid passes, edge 0 not clean, quick only partly seen.  STATE.txt holds its RESULT.
+- gt-wt: PATCH-01 (per-axis fast accept), PATCH-02 (fire key: it ALSO repoints bench/h/elkrun.mjs's keys.mjs import to
+  gate/h/keys.mjs and changes the summary formula there: without that the benches never run the new path), PATCH-03
+  (play_sound PHP/PLP), against E26, all posab 0; ten loops' TN logic 830,653 -> 822,400, fields 100 -> 98; windows'
+  own worst 1% 10.571 -> 10.453, 0.1% 12.938 -> 12.562; bytes: game 12, hot 1 (the hot bank has 1 + 3 free at HEAD:
+  check it still fits after E28), spr 161.  End gates NOT run on its final state (whole, pfid, edge, quick, snd,
+  lwtest: commands in its STATE.txt).  Dropped: the pq_push size-store skip (kept as a diff in wt-steps/).
+- gt-h2 (handlers hot): H2.patch-01..04 against the commit before E26 ("dist: the gated image of the re-laid tree" /
+  fin7): 01-03 pass posab; 04 (Chatter's group, destinator, giant wall, energy capsule, remote control back in the
+  bank: 246 bytes) is built, NOT gated; an earlier form of 04 failed whole.sh 3000 the same way (SUBSQ=1 overflow) and
+  read +0.20% / +0.17% on the windows (unexplained).  Game bank 33 free, cold 687 in its copy.  About 2,430 bytes of
+  handler code still cold: it does not fit without a bigger lever (e.g. the in-tail sound tick out of the game bank).
+  H2-REPORT.md not written; STATE.txt has the ledger, the handler tool and the commands.
+- gt-ws, gt-wk: see their STATE.txt (they had not reported when this was written; see the last lines of this section
+  if they were added).
+- BYTES ARE THE BINDING CONSTRAINT: wg wants 43 game bytes (+ a margin the SUBSQ build needs), wt 12, the handlers
+  about 246 for step 04 and 2,430 more for the rule to be met; the game bank has 64.  Decide the order by the user's
+  rulings: worst loops first for speed (5), handlers hot is a standing rule (7): the honest position is that both
+  cannot be had without freeing more bytes (candidates: the in-tail tick `snd_tick_g` to spr (about 600 bytes),
+  `main/vwe.6502` back to main memory (151 bytes, costs 0.14%), `sq_del` (39 bytes, 0.16%)).
+
 ## Traps
 - Two shared bytes once clashed at &2F03 (SQ_N and MX_ST): check common/ipc.6502 before taking an address (&2F05
   MX_ST; PF_AFT &BA00 a page of the tile bank; pf_ki the page below the tails).
