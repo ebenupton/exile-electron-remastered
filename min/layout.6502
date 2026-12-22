@@ -26,6 +26,7 @@ INCLUDE "build/min/e/exile-lowhot.6502"
 .cold_x_end                     \ (the end of the source's cold blocks: min/grind/refill.py)
 INCLUDE "min/wpub.6502"         \ (win: the window published, for the game's visibility view)
 INCLUDE "min/redraw.6502"       \ (cam, plan section 76: redraw_screen's squares, from the screen)
+INCLUDE "min/vwe.6502"          \ (E9: vw_make's long way, the game's part)
 INCLUDE "min/sndc.6502"          \ (st: the sound driver's snd_nr in the cold area's last free bytes)
 ASSERT P% <= SPLOW_ORG
 PRINT "cold free", SPLOW_ORG - P%

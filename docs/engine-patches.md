@@ -101,3 +101,8 @@ tick does not scan the four channels (its result is known: none audible). The fo
 baseline's (`gate/snd.sh`, with the flag set as `play_sound` would: `gate/snd/fxcap.py`).
 3.311 / 5.209 / 11.708 / 14.312 -> 3.302 / 5.207 / 11.652 / 14.188 (-0.25% mean random, -0.03% worst windows, -0.48%
 own worst 1%, -0.87% own worst 0.1%); the 112 positions 0 not identical; 3,000-loop gate PASS.
+
+## E9 vw_make's long way, the game's part, to the cold area: 145 more game-bank bytes
+The rest of the long way (the views stored, their motions, the counts: `min/vwe.6502`) runs in a third of the loops and
+is in main memory now, for the room P11 needs. Game bank 338 bytes free, cold area 815.
+3.302 / 5.207 / 11.652 / 14.188 -> 3.308 / 5.212 / 11.658 / 14.125 (+0.15% mean); the 112 positions 0 not identical.

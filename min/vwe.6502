@@ -1,0 +1,80 @@
+\ vwe.6502 (E9) -- vw_make's long way, the game's part (min/gfx.6502 has the quick way; sp/vw.6502, in the spr bank, reads the window
+\ and works the two views out: X = &80 or &81 from vm_go / vm_rd).  In the cold area (main memory): it runs in a third of the loops,
+\ and its 150 bytes in the game bank are worth more to code that runs every object.  The views stored (the spawning view is the game
+\ bank's own bytes), their motions, E_GEN and E_VL counted; back to vw_make's vm_s2 with A = vm_pb+1
+.vm_ep
+    JSR TH_SPDRAW
+IF VWDBG
+    LDA vm_b
+    ORA VW_F
+    STA VW_D+4
+ENDIF
+IF VWM = 0
+    BIT VW_F                    \ forced: both views T until S_v is within its lead on both axes (S_s's is the larger)
+    BPL vm_nf
+    BIT vm_b
+    BMI vm_fc
+    LDA #0
+    STA VW_F
+ENDIF
+.vm_fc
+    JMP vm_fc_c                 \ (forced: min/redraw.6502, the cold area: rare)
+.vm_nf
+IF VWM = 0
+    LDX #2                      \ each view's motion: it less itself at the last refocus
+.vm_dl
+    SEC
+    LDA vm_n,X
+    SBC VW_XL,X
+    STA VW_DV,X
+    LDA vm_n+1,X
+    SBC VW_XL+1,X
+    STA VW_DV+1,X
+    SEC
+    LDA vm_m,X
+    SBC screen_offset_x_low,X
+    STA vm_ds,X
+    LDA vm_m+1,X
+    SBC screen_offset_x,X
+    STA vm_ds+1,X
+    DEX
+    DEX
+    BPL vm_dl
+    LDA vm_b
+    AND #&40
+ENDIF
+.vm_st
+    TAY                         \ (A = S_s beyond its lead (bit 6), 0 forced)
+    ORA vm_pb
+    STY vm_pb
+    STA vm_pb+1                 \ (now OR the last: for vm_fz)
+    LDX #2                      \ the views stored
+.vm_c1
+    LDA vm_n,X
+    STA VW_XL,X
+    LDA vm_n+1,X
+    STA VW_XL+1,X
+    LDA vm_m,X
+    STA screen_offset_x_low,X
+    LDA vm_m+1,X
+    STA screen_offset_x,X
+    DEX
+    DEX
+    BPL vm_c1
+    LDA vm_ds                   \ vm_sm: S_s moved
+    ORA vm_ds+1
+    ORA vm_ds+2
+    ORA vm_ds+3
+    STA vm_sm
+    LDA VW_DV                   \ E_GEN: S_v moved, or moved at the last refocus (forced: counted above); E_VL: S_v moved
+    ORA VW_DV+1
+    ORA VW_DV+2
+    ORA VW_DV+3
+    TAY
+    ORA E_VL
+    BEQ vm_cs
+    INC E_GEN
+.vm_cs
+    STY E_VL
+    LDA vm_pb+1                 \ (S_s is T if it was beyond neither now nor then)
+    JMP vm_s2
