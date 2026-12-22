@@ -2427,6 +2427,7 @@ num_keys=39
 
     LDY #$01                      ; offset=1 - JSR pushes PC-1...
     PHP
+    STY snd_act                 ; port: ok (P10: set before the writes too, so that a tick that comes among them scans)
 .L1471
     LDA (zp_various_9b),Y ; sound_data+0, sound_data+2 - pitch
                           ; increase?
@@ -2447,6 +2448,7 @@ num_keys=39
     INX
     CPX #$08                    ; 
     BCC L1471                   ; taken if X<8
+    STY snd_act                 ; port: ok (P10: a channel written (Y = 5): the sound driver's tick scans the channels again: min/sndg.6502)
 .play_sound_out
     PLP                         ; restore processor status
 .play_sound_out2

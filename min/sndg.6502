@@ -8,10 +8,12 @@
     LDX #1
     JSR increment_game_time_X   \ (the carry into the next bytes: the game's own routine)
 .st_t
-    LDA #SND_THR - 1
-    STA snd_bv
     LDA #&FF
     STA snd_bx
+    LDA snd_act                 \ (E8) every channel at rest since the last scan that ticked none: no scan (its result: none audible)
+    BEQ st_div
+    LDA #SND_THR - 1
+    STA snd_bv
     LDX sound_max_channels
 .st_lp
     LDA sound_duration_low,X
@@ -34,6 +36,10 @@
     STA snd_rnd
     LDY #0                      \ (S = 0: silence)
     STY snd_s2
+    LDA snd_n                   \ (E8) no channel ticked (the charge as it was begun): at rest until play_sound writes one
+    CMP #SND_C0
+    BNE P% + 4
+    STY snd_act
     LDX snd_bx
     BMI st_out
     LDA sound_duration + 4,X    \ the channel's pitch -> the SN's N (the original's map): A low, snd_used bits 8-9

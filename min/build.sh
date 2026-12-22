@@ -25,7 +25,7 @@ fi
 B=build/min/e
 mkdir -p $B
 python3 min/mkbanks.py ${PFBIN:-build/pf/PF.bin} ${SPBIN:-build/sp/SP.bin} $B ${PFSYM:-build/pf/symbols.txt}
-FLAT=1 SRAM=0 KERN=0 AREAMAP=cold=lowhot python3 min/streams.py game/exile.6502 $B min/low.6502 min/gfx.6502 min/defs.6502 min/part.6502 min/memo.6502 pf/ipc.6502 min/uilow.6502 min/uilow2.6502 min/snd.6502 min/redraw.6502 $B/banks.6502 > $B/streams.log 2>&1 || true
+FLAT=1 SRAM=0 KERN=0 AREAMAP=cold=lowhot python3 min/streams.py game/exile.6502 $B min/low.6502 min/gfx.6502 min/defs.6502 min/part.6502 min/memo.6502 pf/ipc.6502 min/uilow.6502 min/uilow2.6502 min/snd.6502 min/sndz.6502 min/redraw.6502 $B/banks.6502 > $B/streams.log 2>&1 || true
 grep -v "^  .*port: ok" $B/streams.log | head -40
 ! grep -q "^streams: [0-9]* errors" $B/streams.log || { echo "min/build.sh: streams errors (above): not built"; exit 1; }   # (section 20: a fall-through across areas once built silently)
 $BEEBASM $D -D MIN=1 -D ELK=0 -D NOGUARD=${NOGUARD:-0} -D VWMX=${VWMX:-5} -D VWMY=${VWMY:-20} -D VWSX=${VWSX:-8} -D VWSY=${VWSY:-32} -D VWM=${VWM:-0} -D SUBSQ=${SUBSQ:-${VWM:-0}} -D VWDBG=${VWDBG:-0} -i min/layout.6502 -v > $B/compile.txt 2>&1 || { grep -B3 -A6 -i "error" $B/compile.txt | head -30; exit 1; }

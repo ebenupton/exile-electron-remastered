@@ -26,3 +26,5 @@ snd_ls   = &F5                  \ (st) four bytes: snd_w1 stores snd_s1 at snd_l
 snd_last = snd_ls + 2           \ goes to snd_last (&F7): the divider last written; the other three take nothing
                                 \ (&F1-&FB: no code of the game's, the banks' or the MOS's writes them once the game runs: plan 47.4's
                                 \ watch; &F4 is the MOS's copy of the paged ROM and is left alone)
+snd_act  = &F9                  \ (E8) not 0: a channel may be sounding: the tick scans them.  play_sound sets it after writing a channel (game/exile.6502); a tick
+                                \ whose scan ticked none clears it (min/sndg.6502); min_start sets it

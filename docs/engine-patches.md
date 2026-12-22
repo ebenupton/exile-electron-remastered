@@ -93,3 +93,11 @@ The same instructions on the same bytes in the same order: the forty effects' wr
 (`gate/snd.sh`: 942 writes, identical). +60 game-bank bytes (209 free).
 3.326 / 5.247 / 11.870 / 14.625 -> 3.311 / 5.209 / 11.708 / 14.312 (-0.46% mean random, -0.72% worst windows, -1.36%
 own worst 1%, -2.14% own worst 0.1%); ops half drawn 1.37%; the 112 positions 0 not identical; 3,000-loop gate PASS.
+
+## E8 The tick's channel scan skipped while every channel is at rest (an-tail 06; game patch P10)
+`snd_act` (zero page &F9): `play_sound` sets it before and after it writes a channel (P10), the loader sets it (a start
+or a restore may bring channels in mid-sound), and a tick whose scan ticked no channel clears it; while it is 0 the
+tick does not scan the four channels (its result is known: none audible). The forty effects' write sequences are the
+baseline's (`gate/snd.sh`, with the flag set as `play_sound` would: `gate/snd/fxcap.py`).
+3.311 / 5.209 / 11.708 / 14.312 -> 3.302 / 5.207 / 11.652 / 14.188 (-0.25% mean random, -0.03% worst windows, -0.48%
+own worst 1%, -0.87% own worst 0.1%); the 112 positions 0 not identical; 3,000-loop gate PASS.
