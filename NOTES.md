@@ -87,3 +87,17 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
 - T1 (an-tail 01, tail-less stub) implemented in the working tree: sp/mkvars.py (W_w @&2F01), pf/ipc.6502 (SP_EXEC2 &80F3, LW_WW, XB_NT),
   sp/dx.6502 (sp_exec2, sx_p/sx_t/sx_c), sp/sp.6502 (JMP sp_exec2 at &80F3), min/low2.6502 (lw_nt -> lw_ntx), min/lowsd.6502 (lw_ntx).
   Builds; gating (3000 + lwtest) in background.  Then: tools (pslot/pcal/kbtest), windows, edge sweep (late fields), commit as E3.
+- 00:1x (22 Dec) STATE.  Committed through E4: -1.97% vs base (3.358 / 5.290 / 11.907 / 14.562; torn 1.43% - limit 1.38%: to fix).
+  Series: P01..P08 (check passes).  docs/engine-patches.md has E1..E4.  TN e2v: identical to reference + oracle variant.
+  gate/all.sh t23 running: tools ALL PASS, quick (eqstick/fxt/uiflow) see build/stage/gate/t23/quick.out, TN t23v + posab t23 running,
+  edge 301-360 running on the LIVE tree (do not rebuild until build/stage/gate/t23/live.done).
+  NEW: gate/gtree.sh NAME makes a private re-rooted copy (build/stage/gt-NAME) so tools+edge no longer block the live tree; gate/all.sh
+  uses it from now on (live.done appears after ~1 min).  Old gt-* copies can be deleted (rm -rf build/stage/gt-NAME: they are inside port4).
+- Applied to the SOURCE but not built/measured yet: C1 fast accept in sp/pl.6502 (build/stage/lp/apply_c.py), test sp/fatest.py (new).
+  Next in line: build -> python3 sp/fatest.py -> gate 3000 -> bench/wm.sh c1 t23 -> commit as E5.  Then apply.py 04 (P09 side collision).
+- Ideas queue (with my estimates): S = support scan x-prefilter unrolled with CPX/CPY abs (design in my head: X = x-2, Y = x+1, chain of 16
+  "CPX object_stack_x+k : BCS next : CPY object_stack_x+k : BCC next : LDY #&F0+k : JMP sk_hit"; re-entry after a rejected hit through a
+  16-entry jump table from consider_next_support; wrap cases x<2 or x>=&FE fall back to the rolled loop by patching; ~350 cycles a loop,
+  ~290 bank bytes); an-logic 01 sound tick inline (208/485; needs a sound-identity check: tools/sndcmp.py in port's stage "st"?), 03
+  (support scan page crossing: superseded by S), 04 (ready), 10 (gw_slow SMC: medium risk, skip unless needed); an-tail 05, 08, 06, 10,
+  02 (sheet jobs), 04 (tick in units).  WST tables (768 B main: 966 free now), gravity tables (300 B).
