@@ -1,0 +1,30 @@
+worst10 on tree-base against fin7: THE loop of each (main_loop to main_loop), real time; cycles are 2 MHz cycles; a field is 40,000
+fields: field boundaries crossed (and cycles / 40,000).  logic: foreground but the wait.  wait: the spin at sd_w.  tail: sp_exec to its RTI.
+frame+slots: the rest of the interrupt (of which pf tail: under PF_TAIL; units: the slots' units and pads).  TN logic: the foreground's nominal
+cycles (bus cycles + 1 for each 1 MHz one) of the same loop number on tree-NAMEv with the TN emulator: comparable across builds exactly.
+
+id  scene                           fields    cycles    logic    wait     tail frame+slots  (pf tail   units)  TN logic
+01  quake-vscroll                14 (13.85)   553,972   89,127       0   44,764     420,081    19,772   91,601    86,617
+      fin7 -> base               +2 (+1.92)   +76,618   -2,882      +0  +24,505     +54,995      -398  +17,080    +2,901
+02  hscroll-crowd                13 (13.09)   523,502  103,973   3,027   44,545     371,957     8,370  108,559    99,430
+      fin7 -> base               +1 (+1.33)   +53,290   +4,752  +3,027  +17,673     +27,838        +0   +9,498    +5,510
+03  still-crowd                  12 (12.02)   480,692  112,535       0   35,432     332,725         0  104,278   110,249
+      fin7 -> base               +2 (+1.95)   +78,040   +3,969      +0  +18,783     +55,288        +0  +17,727    +3,781
+04  vscroll-draw                 10 ( 9.85)   393,962   64,331       0   34,690     294,941    10,176   67,763    62,223
+      fin7 -> base               +1 (+0.91)   +36,248   +2,971      +0   +5,354     +27,923        +0   +9,285    +2,867
+05  quake-hscroll                10 (10.07)   403,000   80,493       0   32,667     289,840     8,816   82,298    78,214
+      fin7 -> base               +0 (+0.18)    +7,112   +2,591      +0   +6,570      -2,049    -1,298   +5,891    +2,771
+06  quake-diag                   10 (10.11)   404,534   83,514       0   24,328     296,692    11,692   64,267    80,917
+      fin7 -> base               +0 (+0.24)    +9,470   +2,110      +0   +7,419         -59        +0     +489    +2,001
+07  vscroll-ai                   11 (10.97)   438,966   89,402       0   35,791     313,773     2,216   75,617    87,544
+      fin7 -> base               +1 (+1.17)   +46,664   +5,560      +0  +13,479     +27,625        +0   +9,223    +5,297
+08  logic-wall-ai                12 (12.00)   479,928  106,421       0   37,132     336,375       890  100,507   103,338
+      fin7 -> base               +1 (+1.04)   +41,488   +3,111      +0  +11,141     +27,236        +0   +9,311    +2,837
+09  sheet-draw                   10 (10.03)   401,222   76,591       0   46,209     278,422         0   87,496    74,705
+      fin7 -> base               +1 (+1.05)   +42,082   +4,597      +0   +9,804     +27,681        +0   +9,316    +4,501
+10  quake-flood                  11 (11.02)   440,914   85,900       0   43,387     311,627     3,164   86,790    83,420
+      fin7 -> base               +2 (+1.99)   +79,462   +3,684      +0  +20,483     +55,295        +0  +17,857    +3,538
+sum                             113 (113.0) 4,520,692  892,287   3,027  378,945   3,246,433                      866,657
+sum, fin7                       102 (101.3) 4,050,218  861,824       0  243,734   2,944,660                      830,653
+the game's state at THE loop's start (block and zero page, but game_time and the gates' excepted bytes) is fin7's in 10 of 10 loops
+change                          +11  +10.78%   +11.62%   +3.53%          +55.47%     +10.25%                       +4.33%

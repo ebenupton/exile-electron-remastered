@@ -1,0 +1,11 @@
+# NN id L N tag description   (pos/NN.pos is the recording's loop L by the keys; THE loop: main_loop fetch N to N + 1)
+01 W01 97013 13 quake-vscroll the endgame's earthquake at square (64, 188): the man with the destinator, four engine fires, three clawed robots, five icer bullets (15 objects); the window steps down 18 lines in the loop
+02 W02 72470 13 hscroll-crowd square (75, 160): the man prone, six icer bullets, a magenta clawed robot, three mushroom balls, two explosions (13 objects); the window steps one column left; eight publishes
+03 W03 26023 13 still-crowd square (179, 128): still window; the man, four icer bullets, two hover balls, an explosion, a bush, a teleport beam, a worm, a flask (13 objects); nine publishes
+04 W04 21559 13 vscroll-draw square (155, 106): the man by two vertical doors, a blue robot, an energy capsule, an explosion, three icer bullets (11 objects); the window steps up 8 lines
+05 W05 97827 13 quake-hscroll the endgame's earthquake at square (57, 153): the man carrying the destinator, four engine fires, a bird, the robots far off (11 objects); the window a column right and two lines down
+06 W06 95866 13 quake-diag the endgame's earthquake at square (103, 217): the man, the destinator, a cannon, robots, a maggot, engine fires, nearly all off screen (12 objects); the window up 8 lines and a column left
+07 W07 5464 13 vscroll-ai square (141, 120): the man among four imps (four wasps off screen), a mushroom ball, a bush, a chest (13 objects); the window steps down 8 lines
+08 W08 64342 13 logic-wall-ai square (210, 157): the man with a coronium boulder and two deadly suckers, one on screen as an 8x10 sheet image (9 objects); the window steps one column left
+09 W09 69221 13 sheet-draw square (72, 129): still window; an explosion drawn as a 7x19 sheet image, the man, a cyan clawed robot, four engine fires, two icer bullets (12 objects)
+10 W10 97529 13 quake-flood the endgame's earthquake and flood at square (75, 193): the man with the destinator, five plasma balls, a gargoyle, two clawed robots, icer bullets, a bush (16 objects: every slot); the window a column left and two lines down
