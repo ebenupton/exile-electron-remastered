@@ -778,5 +778,68 @@
   "desc": "determine_what_supporting's loop looked at each slot's x through an indexed, page-crossing read and two self-modified compares (95 iterations a loop). Now X = this x - 2 and A = this x + 1 are compared against each slot's x by absolute CPX and CMP, sixteen in a chain; a slot in range calls the unchanged body (dws_body), whose every 'next slot' exit reloads the two registers and returns into the chain. The object's own slot is passed over by making its CMP a BIT (patched on entry, undone at the next). this_object_x of 0, 1, &FE or &FF, where the original's 8-bit sums wrap, takes the original loop, kept as dws_wrap. Checked on a bare 6502 against the old scan (build/stage/an-scan/test.py: 89,985 random scans and two exhaustive sweeps, 0 differ).",
   "worth": "-1.08% mean random (3.308 -> 3.272), -0.67% worst windows; posab 0 of 112; +307 bank bytes",
   "hunks": 2
+ },
+ {
+  "id": "P12",
+  "name": "skip-flags-by-branches",
+  "group": "P",
+  "title": "The skip flags made by two branches",
+  "desc": "L1D61 made the skip flags by two rotates, a mask and an OR through zero page &9C (26 cycles); two tests and loads give the same byte (&A0 for the old flags' bit 0, &50 for the carry). &9C is no longer written there (nothing read that value).",
+  "worth": "-0.15% mean random (3.251 -> 3.247); posab 0 of 112",
+  "hunks": 1
+ },
+ {
+  "id": "P13",
+  "name": "memo-hit-keeps-a",
+  "group": "P",
+  "title": "The wall memo's hits keep the byte in A",
+  "desc": "At the square memo's two hits the kept byte is still in A when it is needed again: one main-memory read less at each, five independent stores reordered.",
+  "worth": "-0.06% (3.247 -> 3.245), -0.43% own worst 1%; posab 0 of 112; -6 bank bytes",
+  "hunks": 3
+ },
+ {
+  "id": "P14",
+  "name": "offscreen-test-order",
+  "group": "P",
+  "title": "L1BDB's tests reordered",
+  "desc": "The flags test goes first, the main-memory LDY moves to just before the call that needs it, and the ways with bit 4 clear skip L1BF9's test: 5 cycles on every way.",
+  "worth": "-0.06% (3.245 -> 3.242); posab 0 of 112; +5 bank bytes",
+  "hunks": 1
+ },
+ {
+  "id": "P15",
+  "name": "plot-chain-teleport-third",
+  "group": "P",
+  "title": "plot_object's skip chain tests teleporting third",
+  "desc": "Of the three tests that send a plot to the real plotter, the rarest (either image teleporting) ran first; third, it runs 2.4 times a loop instead of 4.3.",
+  "worth": "-0.09% (3.242 -> 3.240); posab 0 of 112",
+  "hunks": 1
+ },
+ {
+  "id": "P16",
+  "name": "rotator-before-carry",
+  "group": "P",
+  "title": "The object's rotator summed while C is known clear",
+  "desc": "C is 0 at p_found on every way in but the loop's first, so the rotator's sum moves to the top of the load: one CLC a loop instead of one an object.",
+  "worth": "-0.01% (3.240 -> 3.239); posab 0 of 112",
+  "hunks": 3
+ },
+ {
+  "id": "P17",
+  "name": "support-body-by-slot",
+  "group": "P",
+  "title": "The support search's body indexed by the slot",
+  "desc": "Since P11 the chain loads Y for each slot that passes, so it loads the slot itself and the body reads table,Y instead of table-&F0,Y (ten reads that always crossed a page). Zero page &AB still gets &F0 + slot.",
+  "worth": "-0.11% (3.239 -> 3.236), -0.16% worst windows; posab 0 of 112; +6 bank bytes",
+  "hunks": 8
+ },
+ {
+  "id": "P18",
+  "name": "loop-start-only-when-needed",
+  "group": "P",
+  "title": "mx_sync enters the hot bank only when it must",
+  "desc": "The loop's start called the hot bank every loop (the loop's tag, the ops two loops old, the man's hot block's palette). When no slot is dirty (LW_WW 0) no op is outstanding, so none is two loops old and the tag need not turn; and the block needs turning only when MX_ST (the hot bank's copy of its state) differs from the palette he wears. mx_sync tests both and returns.",
+  "worth": "-0.02% (3.236 -> 3.235), -0.06% worst windows; posab 0 of 112",
+  "hunks": 1
  }
 ]

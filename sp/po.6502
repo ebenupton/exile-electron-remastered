@@ -131,6 +131,7 @@
     LDA mx_in
     EOR #&80
     STA mx_in
+    STA MX_ST                   \ (M1: the game's copy, main memory: mx_sync calls only when it must)
 .mx_r
     RTS
 .mx_tg      EQUB 0

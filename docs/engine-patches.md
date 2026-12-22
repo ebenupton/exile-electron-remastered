@@ -151,3 +151,13 @@ Tried and dropped after E14: the slot the foreground waits for brought to the ri
 are not drawn whatever their time to reach it): +0.02% mean, ops half drawn 1.33% against 1.30%, the loop-start
 drain waited 54 times against 30. Not kept. (A publish wait costs about 43,000 cycles, a whole field, and there are
 0.040 a loop: about 1.3% of all fields. No design here shortens one.)
+
+## E15 The hot bank's copy of the man's block's state for the game (with game patch P18)
+`mx_go` (the man's hot block turned over to his other palette) stores its state in main memory too (`MX_ST`, &2F03),
+so that the game's `mx_sync` can tell whether the block needs turning without entering the hot bank; with `LW_WW`
+(no slot dirty) the loop's start then skips the hot bank altogether. 3.236 / 5.127 -> 3.235 / 5.124 (-0.02%, -0.06%).
+
+Whole-recording gate on E14 (`gate/whole.sh`): GATE PASS at 115,570 loops (the oracle's binaries and trace, the keyboard
+test, the VWM=1 build identical to the reference throughout, 1,983 + 2,003 pictures 0 wrong, particle fidelity PASS).
+Save and restore proofs at 3,000, 20,000, 60,000, 100,000 on E11: PROOF PASS. B1 (whole recording, VWM=1, real
+time) at E14: mean 2.789 -> 2.678 (-3.99%), own worst 1% -1.81%, 0.1% -3.15%, most 11 -> 10.

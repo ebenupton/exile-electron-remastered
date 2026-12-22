@@ -1883,6 +1883,12 @@ RTS
     ROR A
     AND protection_suit_collected
     TAY
+    EOR MX_ST                   ; port: ok (P12: the man's hot block is in the other palette (bit 7): the hot bank turns it over)
+    BMI p_mx_go
+    LDA LW_WW                   ; port: ok (P12: no slot dirty: no op is outstanding, so none is two loops old and the loop's tag need
+    BNE p_mx_go                 ; not turn: the hot bank is not entered)
+    RTS
+.p_mx_go
     LDX #&80
     LDA TH_SPB                  ; port: ok (the hot bank paged from here, in main memory: its sp_act, X = &80: sp_dr; the plot's
     STA TH_CUR                  ; port: ok   thunk TH_SPDRAW would go by way of the spr bank's plot logic)
@@ -3927,6 +3933,7 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     equb LO(handle_explosion_type_c0)
 ; Area: hot
 .process_objects
+    CLC                         ; (08: the scan leaves C = 0 at p_found on every other way in already)
     LDX #$00 ; start with object 0
 .L1A0D
     LDA object_stack_y,X        ; is there an object here?
@@ -3961,6 +3968,11 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
 .process_object
     STA this_object_y ; pull object's details from object stack into registers
     STA this_object_y_old ; keeping a copy of them before they're changed
+    LDA object_times_17,X     ; X = current_object (0..15): current_object * 17; calculate current_object_rotator[_low]
+    ADC loop_counter         ; current_object * 17 + loop_counter, ie:  (08: C = 0 at p_found on every way in: no CLC)
+    STA current_object_rotator ; random number from &00-&ff, unique for each object
+    AND #$0F
+    STA current_object_rotator_low ; random number from &00-&0f, unique for each object
     LDA object_stack_flags,X
     STA this_object_flags
     STA this_object_flags_old
@@ -4007,12 +4019,6 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     LDA object_stack_timer,X
     STA this_object_timer
     STA this_object_timer_old
-    LDA object_times_17,X     ; X = current_object (0..15): current_object * 17; calculate current_object_rotator[_low]
-    CLC                       ; (the ORA left C clear)
-    ADC loop_counter         ; current_object * 17 + loop_counter, ie:
-    STA current_object_rotator ; random number from &00-&ff, unique for each object
-    AND #$0F
-    STA current_object_rotator_low ; random number from &00-&0f, unique for each object
     TXA                         ; (X = current_object here, as the object_times_17 lookup above relies on)
     TAY
     LDA object_stack_x,X        ; (P05: loaded last, X still the slot: the range test below needs no reload)
@@ -4277,23 +4283,26 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     BPL L1BDB
     LDX #$0C                        ; (section 92: X = 4 * 3, for the original's INX from 2)
 .L1BDB
-    LDY p_gfh4t-4,X                 ; (section 92: funny_table_19a7's bytes at X = 4, 8, 12)
+    LDA this_object_flags           ; (05: the three tests' order is free; the flags' first, so that the others know bit 4 is clear)
+    AND #$14
+    BNE p_l1bdb_t                   ; teleporting or bit 2: by L1BF9 with Y from the table, as before
     LDA current_object_rotator_low
     AND #$03
     CMP #$03
-    BCC L1BF9
-    LDA this_object_flags
-    AND #$14
-    BNE L1BF9
+    BCC not_teleporting             ; (bit 4 clear: L1BF9's test would fall through; Y is dead there)
     LDA number_particles_OR_this_object_gravity_flags
     AND #$08
     AND player_teleporting_flag
-    BNE L1BF9
+    BNE not_teleporting
+    LDY p_gfh4t-4,X                 ; (section 92: funny_table_19a7's bytes at X = 4, 8, 12: the radius, for the call only)
     JSR is_object_offscreen
-    BCC L1BF9                       ; onscreen: bit 7 stays clear
+    BCC not_teleporting             ; onscreen: bit 7 stays clear
     LDA this_object_offscreen
     ORA #$80                        ; offscreen: set bit 7 (the old ROR with C=1)
     STA this_object_offscreen
+    BNE not_teleporting             ; (always: bit 7 is set)
+.p_l1bdb_t
+    LDY p_gfh4t-4,X                 ; (Y as it was on this way: the teleport block's play_sound keeps it in zero page)
 .L1BF9
     LDA this_object_flags
     AND #$10 ; is the object teleporting?
@@ -4705,14 +4714,14 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     BIT object_is_invisible
     BPL p_inv_sec               ; is the object invisible? (section 20, branch sense: the rare way out of line)
 .L1D61
-    LDA this_object_flags_old
-    ROR A
-    ROR A
-    AND #$C0
-    STA zp_various_9c
-    LSR A
-    LSR A
-    ORA zp_various_9c
+    LDA this_object_flags_old   ; (P12) the skip flags: &A0 if the old flags' bit 0 is set, &50 if C is (invisible, or removed)
+    AND #$01
+    BEQ p_sk_z
+    LDA #$A0
+.p_sk_z
+    BCC p_sk_s
+    ORA #$50
+.p_sk_s
     STA skip_sprite_calculation_flags
     LDA this_object_angle
     ASL A
@@ -4855,16 +4864,16 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     ; is left as it is.  Forgotten (p_es_st 0) at the slot's off-screen dry plot, at a jump (gfx.6502 gs_jump) and at
     ; a redraw (narrow_clear_screen), where the sprite bank used to forget it
 .p_po_sp                        ; on the screen, or maybe
-    LDA this_object_flags
-    ORA this_object_flags_old
-    AND #&10
-    BNE p_po_no
     LDA E_GEN                   ; port: ok (MIN only: main memory, pf/ipc.6502)
     CMP p_es_g,X
     BNE p_po_no
     LDA this_object_x_low       ; (section 27, worklist item 29: the low bytes compared as the plotter reads them: sp/plot.6502
     EOR this_object_x_low_old   ; takes them only through used_in_redraw_0ba1 (&F0 across, &F8 down) when nothing is teleporting,
     AND #$F0                    ; and consider_whether_object_has_changed compares the same bits: a move within a pixel is no change)
+    BNE p_po_no
+    LDA this_object_flags       ; (06: third of the three tests that all go to p_po_no: the rarest last)
+    ORA this_object_flags_old
+    AND #&10
     BNE p_po_no
     LDA this_object_x_low
     EOR p_es_xl,X
@@ -5771,6 +5780,10 @@ equb $FF                        ; 11111111 15 15
     BNE p_gwb_m
     LDA mm_wv,Y
     BEQ gw_slow                 ; (GWMB: C = 1 here, the CMP above was equal)
+    AND #$C0                 ; (04: A is still the square's final byte: no reload)
+    STA square_orientation
+    EOR mm_wv,Y
+    STA square_sprite
                                 ; (section 20: an ASL A here was dead: A and every flag are dead to the exit)
     LDA #0
     STA new_object_data_pointer
@@ -5778,11 +5791,6 @@ equb $FF                        ; 11111111 15 15
     STA square_is_mapped_data
     LDA mm_d,Y
     STA zp_various_9d
-    LDA mm_wv,Y                 ; (o3-memo: the square's final byte)
-    AND #$C0
-    STA square_orientation
-    EOR mm_wv,Y
-    STA square_sprite
     LDA mm_w0,Y
     STA support_delta_y_OR_wall_y_start_base,X
     LDA mm_w1,Y
@@ -6735,23 +6743,25 @@ equb $FF                        ; 11111111 15 15
     STA L2A85+1 ; self modifying code
     SBC #$02
     STA L2A81+1 ; self modifying code
-    LDY #$EF
+    LDY #$FF                                    ; (02: Y is the slot, 0..15)
 .dws_wn
     INY
+    CPY #$10
     BEQ leave_supporting                        ; have we looked at all sixteen objects? if so, get out
-    LDA background_objects_handler_lookup+179,Y
+    LDA object_stack_x,Y
 .L2A81
     CMP #$52 ; modified to be CMP #(this_object_x - 1)
     BCC dws_wn ; is the other object near us? if not, continue loop
 .L2A85
     CMP #$54 ; modified to be CMP #(this_object_x + 2)
     BCS dws_wn ; is the other object near us? if not, continue loop
-    TYA                                         ; an object does not support itself! (the original's test, here before the y
-    ADC #$10                                    ; test: neither has a side effect.  C = 0 from the BCS)
-    SBC current_object
+    CPY current_object                          ; an object does not support itself! (02: the slot itself; A and the flags are dead: SEC and the body's LDA follow)
     BEQ dws_wn
     SEC                                         ; dws_body wants C = 1
-    JSR dws_body                                ; comes back with Y kept (A and X are the unrolled scan's reloads: not used here)
+    JSR dws_body                                ; (02: comes back with Y the slot, or &F0 + slot after a collision's LDY)
+    TYA
+    AND #$0F
+    TAY
     JMP dws_wn
 .leave_supporting
     JMP do_object_wall_collisions
@@ -6782,112 +6792,112 @@ equb $FF                        ; 11111111 15 15
     BCS dws_n1
     CMP object_stack_x+0                       ; (the opcode dws_unp and the patch above write: dws_chain+5+15*slot)
     BCC dws_n1
-    LDY #$F0
+    LDY #$00
     JSR dws_body
 .dws_n1
     CPX object_stack_x+1
     BCS dws_n2
     CMP object_stack_x+1
     BCC dws_n2
-    LDY #$F1
+    LDY #$01
     JSR dws_body
 .dws_n2
     CPX object_stack_x+2
     BCS dws_n3
     CMP object_stack_x+2
     BCC dws_n3
-    LDY #$F2
+    LDY #$02
     JSR dws_body
 .dws_n3
     CPX object_stack_x+3
     BCS dws_n4
     CMP object_stack_x+3
     BCC dws_n4
-    LDY #$F3
+    LDY #$03
     JSR dws_body
 .dws_n4
     CPX object_stack_x+4
     BCS dws_n5
     CMP object_stack_x+4
     BCC dws_n5
-    LDY #$F4
+    LDY #$04
     JSR dws_body
 .dws_n5
     CPX object_stack_x+5
     BCS dws_n6
     CMP object_stack_x+5
     BCC dws_n6
-    LDY #$F5
+    LDY #$05
     JSR dws_body
 .dws_n6
     CPX object_stack_x+6
     BCS dws_n7
     CMP object_stack_x+6
     BCC dws_n7
-    LDY #$F6
+    LDY #$06
     JSR dws_body
 .dws_n7
     CPX object_stack_x+7
     BCS dws_n8
     CMP object_stack_x+7
     BCC dws_n8
-    LDY #$F7
+    LDY #$07
     JSR dws_body
 .dws_n8
     CPX object_stack_x+8
     BCS dws_n9
     CMP object_stack_x+8
     BCC dws_n9
-    LDY #$F8
+    LDY #$08
     JSR dws_body
 .dws_n9
     CPX object_stack_x+9
     BCS dws_n10
     CMP object_stack_x+9
     BCC dws_n10
-    LDY #$F9
+    LDY #$09
     JSR dws_body
 .dws_n10
     CPX object_stack_x+10
     BCS dws_n11
     CMP object_stack_x+10
     BCC dws_n11
-    LDY #$FA
+    LDY #$0A
     JSR dws_body
 .dws_n11
     CPX object_stack_x+11
     BCS dws_n12
     CMP object_stack_x+11
     BCC dws_n12
-    LDY #$FB
+    LDY #$0B
     JSR dws_body
 .dws_n12
     CPX object_stack_x+12
     BCS dws_n13
     CMP object_stack_x+12
     BCC dws_n13
-    LDY #$FC
+    LDY #$0C
     JSR dws_body
 .dws_n13
     CPX object_stack_x+13
     BCS dws_n14
     CMP object_stack_x+13
     BCC dws_n14
-    LDY #$FD
+    LDY #$0D
     JSR dws_body
 .dws_n14
     CPX object_stack_x+14
     BCS dws_n15
     CMP object_stack_x+14
     BCC dws_n15
-    LDY #$FE
+    LDY #$0E
     JSR dws_body
 .dws_n15
     CPX object_stack_x+15
     BCS dws_n16
     CMP object_stack_x+15
     BCC dws_n16
-    LDY #$FF
+    LDY #$0F
     JSR dws_body
 .dws_n16
     JMP do_object_wall_collisions               ; (leave_supporting, for the unrolled scan)
@@ -6901,19 +6911,19 @@ equb $FF                        ; 11111111 15 15
     RTS
 .dws_body                                       ; Y = &F0 + slot, C = 1; the other's x is in range
 .p_ws_body
-    LDA background_objects_handler_lookup+214,Y
+    LDA object_stack_y,Y
 .L2A8C
     SBC #$53 ; modified to be SBC #(this_object_y - 1)
     CMP #$03
     BCS dws_ra ; is the other object near us? if not, continue loop (X is untouched: only A to reload)
-    LDX background_objects_handler_lookup+146,Y
+    LDX object_stack_sprite,Y
     LDA sprite_width_lookup,X
     STA zp_various_9b ; supporting_object_width
     LDA sprite_height_lookup,X
     STA zp_various_9d ; supporting_object_height
-    LDA background_objects_handler_lookup+214,Y
+    LDA object_stack_y,Y
     STA temp_a_OR_supporting_object_xy
-    LDA background_objects_handler_lookup+197,Y
+    LDA object_stack_y_low,Y
 ;; the y direction, then the x direction, unrolled (Port): immediate granularities, direct zero page
     ORA #$07                           ; (support_granularity_y_or)
     SEC
@@ -6969,7 +6979,7 @@ equb $FF                        ; 11111111 15 15
 .p_lg_inl_cns                    ; (INL) also the target of the BPL below sup_j2 for MIN (L2B2F is out of its reach)
     JMP consider_next_support
 .p_lb3
-    LDA background_objects_handler_lookup+162,Y
+    LDA object_stack_x_low,Y
     ORA #$0F                           ; (support_granularity_x_or)
     TAX                                ; Port: X (dead here) holds A, so C1 can be re-made by CPX below (no PHP/PLP)
     SEC
@@ -6978,7 +6988,7 @@ equb $FF                        ; 11111111 15 15
     CLC
     SBC #$0F
     STA support_delta_x_low+0
-    LDA background_objects_handler_lookup+179,Y
+    LDA object_stack_x,Y
     STA temp_a_OR_supporting_object_xy ; Port: loaded after the low byte, so no reload of the temp (it is still stored: gated state at &98)
     SBC #$00 ; is support_y > this_y_max ?
     CPX this_object_x_max_low+0         ; C = (X >= x_max_low) = the carry the first SBC produced (was PLP)
@@ -7009,12 +7019,12 @@ equb $FF                        ; 11111111 15 15
     STA support_overlap_x_OR_wall_y_start_lookup_pointer_4+0
     ORA support_overlap_x_low_OR_wall_sprite+0
     BEQ L2B2F ; (a JMP consider_next_support, in range)
-    LDA background_objects_handler_lookup+179,Y
+    LDA object_stack_x,Y
     STA temp_a_OR_supporting_object_xy
     LDX current_object                          ; we've found two objects which overlap
-    TYA ; X = current_object
-    CLC
-    ADC #$10 ; A = supporting_object
+    TYA                                         ; (02: Y is the slot)
+    SEC                                         ; A = supporting_object, with Z, N, C = 1 and V = 0 as the ADC #$10 of &F0 + slot left them
+    SBC #$00
     BNE L2B03 ; is the player being supported
     CPX object_held                                     ; by the object they're holding?
     BEQ L2B2F ; if so, ignore this and continue loop
@@ -7049,12 +7059,12 @@ equb $FF                        ; 11111111 15 15
     STA timer_2
     ADC timer_4
     STA timer_4
-    ORA weapon_energy_h+2,Y
+    ORA object_stack_supporting,Y
     BPL L2B27 ; only note the support in the stack half the time
     LDA current_object
-    STA weapon_energy_h+2,Y
+    STA object_stack_supporting,Y
 .L2B27
-    LDX background_objects_handler_lookup+130,Y
+    LDX object_stack_type,Y
     LDA object_gravity_flags,X
     BPL L2B32 ; is the other object intangible?
 .L2B2F
@@ -7071,7 +7081,9 @@ equb $FF                        ; 11111111 15 15
     ROR zp_various_9e ; support_weight_direction
     JSR make_negative
     STA other_object_weight_OR_support_weight_delta
-    STY other_object_minus_10_OR_this_object_width_divided_32 ; other_object_minus_10
+    TYA                                         ; (02: zero page &AB keeps the original's &F0 + slot; A is dead: LDA #$FF below)
+    ORA #$F0
+    STA other_object_minus_10_OR_this_object_width_divided_32 ; other_object_minus_10
     LDX #$06 ; in y direction first (X = 6), then x direction (X = 4)
     LDA #$FF
     STA zp_various_9c ; biggest_overlap
@@ -7557,16 +7569,15 @@ equb $FF                        ; 11111111 15 15
     BNE p_wl_m
     LDA mm_wv,Y
     BEQ p_wl_slow               ; (GWMB: C = 1 here, the CMP above was equal)
+    AND #$C0                 ; (04: A is still the square's final byte: no reload)
+    STA square_orientation
+    EOR mm_wv,Y
+    STA square_sprite
     STX new_object_data_pointer
     LDA mm_m,Y
     STA square_is_mapped_data
     LDA mm_d,Y
     STA zp_various_9d
-    LDA mm_wv,Y                 ; (o3-memo: the square's final byte)
-    AND #$C0
-    STA square_orientation
-    EOR mm_wv,Y
-    STA square_sprite
     LDA mm_w0,Y
     STA support_delta_y_OR_wall_y_start_base
     LDA mm_w1,Y

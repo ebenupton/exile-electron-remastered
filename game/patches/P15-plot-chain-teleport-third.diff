@@ -1,0 +1,24 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4858,16 +4858,16 @@
+     ; is left as it is.  Forgotten (p_es_st 0) at the slot's off-screen dry plot, at a jump (gfx.6502 gs_jump) and at
+     ; a redraw (narrow_clear_screen), where the sprite bank used to forget it
+ .p_po_sp                        ; on the screen, or maybe
+-    LDA this_object_flags
+-    ORA this_object_flags_old
+-    AND #&10
+-    BNE p_po_no
+     LDA E_GEN                   ; port: ok (MIN only: main memory, pf/ipc.6502)
+     CMP p_es_g,X
+     BNE p_po_no
+     LDA this_object_x_low       ; (section 27, worklist item 29: the low bytes compared as the plotter reads them: sp/plot.6502
+     EOR this_object_x_low_old   ; takes them only through used_in_redraw_0ba1 (&F0 across, &F8 down) when nothing is teleporting,
+     AND #$F0                    ; and consider_whether_object_has_changed compares the same bits: a move within a pixel is no change)
++    BNE p_po_no
++    LDA this_object_flags       ; (06: third of the three tests that all go to p_po_no: the rarest last)
++    ORA this_object_flags_old
++    AND #&10
+     BNE p_po_no
+     LDA this_object_x_low
+     EOR p_es_xl,X
+\ No newline at end of file

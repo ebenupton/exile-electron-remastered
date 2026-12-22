@@ -157,6 +157,7 @@ VM_ML   = &02D1                 \ (E6) vw_make's main-memory block (min/snd.6502
 VM_N    = &2F3C                 \ (E6) vw_make's views as worked out, S_v and S_s (x low, x, y low, y each), and vm_b: written by the spr
 VM_M    = &2F40                 \ bank's vw_rd (sp/vw.6502), read by the game bank's part (min/gfx.6502)
 VM_B    = &2F44
+MX_ST   = &2F03                 \ (M1) the hot bank's mx_in (bit 7: the man's hot block is in palette &33), for the game's mx_sync
 LW_WW   = &2F01                 \ (T1) the sprite bank's W_w (not 0: a slot dirty), in main memory for the stub's test (sp/mkvars.py; sp/sp.6502 asserts it)
 XB_NT   = 189                   \ (T1; sp/dx.6502's) the tail's time, 64-cycle units, in a field with no sp_field
 SND_W1  = &04DC                 \ (st, plan section 58) the sound driver's fixed-time write, which the sprite bank's slots call (min/sndl.6502)

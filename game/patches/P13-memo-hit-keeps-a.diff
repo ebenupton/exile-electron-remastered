@@ -1,0 +1,49 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -5771,6 +5771,10 @@
+     BNE p_gwb_m
+     LDA mm_wv,Y
+     BEQ gw_slow                 ; (GWMB: C = 1 here, the CMP above was equal)
++    AND #$C0                 ; (04: A is still the square's final byte: no reload)
++    STA square_orientation
++    EOR mm_wv,Y
++    STA square_sprite
+                                 ; (section 20: an ASL A here was dead: A and every flag are dead to the exit)
+     LDA #0
+     STA new_object_data_pointer
+\ No newline at end of file
+@@ -5778,11 +5782,6 @@
+     STA square_is_mapped_data
+     LDA mm_d,Y
+     STA zp_various_9d
+-    LDA mm_wv,Y                 ; (o3-memo: the square's final byte)
+-    AND #$C0
+-    STA square_orientation
+-    EOR mm_wv,Y
+-    STA square_sprite
+     LDA mm_w0,Y
+     STA support_delta_y_OR_wall_y_start_base,X
+     LDA mm_w1,Y
+\ No newline at end of file
+@@ -7557,16 +7556,15 @@
+     BNE p_wl_m
+     LDA mm_wv,Y
+     BEQ p_wl_slow               ; (GWMB: C = 1 here, the CMP above was equal)
++    AND #$C0                 ; (04: A is still the square's final byte: no reload)
++    STA square_orientation
++    EOR mm_wv,Y
++    STA square_sprite
+     STX new_object_data_pointer
+     LDA mm_m,Y
+     STA square_is_mapped_data
+     LDA mm_d,Y
+     STA zp_various_9d
+-    LDA mm_wv,Y                 ; (o3-memo: the square's final byte)
+-    AND #$C0
+-    STA square_orientation
+-    EOR mm_wv,Y
+-    STA square_sprite
+     LDA mm_w0,Y
+     STA support_delta_y_OR_wall_y_start_base
+     LDA mm_w1,Y
+\ No newline at end of file
