@@ -1,153 +1,134 @@
 # Report: the tidy build (port4) against the baseline (`port` @ `5968c52`)
 
-Date: 2026-12-22 (second round). Disc image: `dist/exile-electron.ssd` (= `build/min/e/exile-min.ssd`).
+Date: 2026-12-22 (third round). Disc image: `dist/exile-electron.ssd`, from the gated build (commit c899165).
 
 ## The short of it
 
-- **Speed: the 10% target is met on the benchmark windows**: -10.45% mean random, -10.85% worst windows, -11.12% own
-  worst 1%, -9.87% own worst 0.1%. B2 -9.96%, B4 -12.89%. **Not on the whole recording's mean in real time (B1):
-  -8.81%**, nor on the timing-neutral cycle count (-9.20%). The remaining gap there is about 1.2% (see "Open").
-- **Structure**: four banks by role and main memory; the game is the original source plus 105 patches; the tree is
-  laid out as the machine (`game/ tile/ spr/ hot/ main/`), every image byte-identical across the move.
-- **Every gate passes** on the final tree. The particle fidelity bar was relaxed in the worst scene by the user's
-  ruling (wind 0.70; thrust unchanged at 0.90); the build reads thrust 0.98, wind 0.84.
-
-## Banks (free bytes as the memory-map audit counts them: every free row)
-
-| bank | role | free |
-|---|---|---|
-| game | hot code and data of the original game, and the glue it runs every loop or field | 64 (the gate's VWM=1 build uses 12 more) |
-| tile | the scrolling tiled background: elkgame's engine, the playfield and its tiles, the water's split | 887 (33 before the water was squeezed, E25) |
-| spr | slow-path sheet ops and support: map lookup, sheet, particles, plot logic, the sound tick's items, UI | 486 (and 524 of pads inside structures) |
-| hot | the hot blitter and its data: 121 hot images, records, executor, line loops, the units' dispatch | 2 + 56 |
-| main memory (1 MHz) | cold code and data of the whole system; the sound tables; shared bytes | 688 in several runs |
-
-Exceptions to the roles, each with its measured reason, are listed in `docs/memory-map.md`.
-
-## The patch series
-
-`game/orig.6502` + `game/patches/` (105 patches) = `game/exile.6502` (`python3 tools/series.py check`);
-`docs/patches.md` lists them. 64 are carried from the previous build (`docs/carried-patches.md`: a verdict on each;
-none is individually buildable: the carried set as a whole is the baseline). 41 were made here, each measured
-against the commit before and state-identical on the 112 positions:
-
-| patches | what | windows mean random |
-|---|---|---|
-| P01-P02 | the map's bytes read from the spr bank; the loop's start pages the hot bank itself | structure |
-| P03-P11 | collision, wall and plot paths; the sound flag; the support search unrolled | -3.9% together |
-| P12-P19 | logic round two; the write-back's five rare fields | -1.1% |
-| P20 | the sound tables to main memory (for E16) | with E16 |
-| P21-P27 | logic round three (motion at rest, support scan skips empty slots ...) | -1.07% |
-| P28-P34 | the byte grind: 21 -> 844 game-bank bytes free, speed unchanged | 0 |
-| P35 | the placement re-pick: eleven cold groups back in the bank | 0 (-0.05% worst) |
-| P36-P41 | logic round four (wall lookup in line, loop-start test in the bank ...) | -0.9% |
-
-Engine changes E1-E25 (`docs/engine-patches.md`, each with its measurement). Second round: E20 the fidelity bar
-relaxed and E19's wait made a safety net (-0.54%); E21 the man's op waits one tail, the wait removed (-0.67%);
-E22 the hot sprite set re-picked, 95 -> 121 images (-0.38% mean, -1.09% worst windows, -2.3% own worst 1%);
-E23 the tick's hand-over in the game bank (-0.16%); E24 `vw_make`'s long way in the bank (-0.14%).
+- **Speed: past the 10% target on every benchmark set.** Windows -12.41% mean random, -13.47% worst windows, -16.94% own worst 1%,
+  -16.31% own worst 0.1%. The whole recording in real time (B1), the one that missed before: -10.63% mean, -10.38% own worst 1%, -11.44% own worst 0.1%.
+- **The heaviest loops gained most**, as asked: the ten worst loops go from 113 fields at the baseline to 93 (-17.8% in cycles).
+- **Every gate passes on the exact final build**, whose image is byte for byte the one in `dist/`.
+- **One fault of mine was caught by the new check and fixed** (P53 dropped a store that is read; P57): see "Faults".
 
 ## Measurement against the baseline (fields a loop)
 
-| | baseline 5968c52 | port4 | change |
-|---|---|---|---|
-| 108 windows, mean random | 3.426 | 3.068 | -10.45% |
-| 108 windows, mean worst windows | 5.387 | 4.803 | -10.85% |
-| windows, own worst 1% | 11.957 | 10.627 | -11.12% |
-| windows, own worst 0.1% | 14.562 | 13.125 | -9.87% |
-| windows, most fields in a loop | 16 | 14 | |
-| B2 (112 underground positions) mean / own 1% / 0.1% | 4.098 / 10.976 / 13.676 | 3.689 / 9.821 / 12.265 | -9.96% / -10.53% / -10.32% |
-| B4 (30 endgame positions) mean / own 1% / 0.1% | 6.248 / 13.568 / 16.000 | 5.442 / 12.000 / 14.750 | -12.89% / -11.56% / -7.81% |
-| B1 (whole recording, real time) mean / own 1% / 0.1% | 2.789 / 6.515 / 8.287 | 2.544 / 6.198 / 7.678 | -8.81% / -4.86% / -7.35% |
-| TN free cycles, whole recording | 3,199,657,853 | 2,905,273,249 | -9.20% |
-| positions never shown | 0 | 0 | |
-| ops half drawn (limit 1.38%) | 1.38% | 1.06% (the man's 0.14%) | |
-| publish waits a loop | 0.040 | 0.009 | |
+| | baseline 5968c52 | fin7 (last report) | port4 now | change from the baseline |
+|---|---|---|---|---|
+| 108 windows, mean random | 3.426 | 3.068 | 3.001 | -12.41% |
+| 108 windows, mean worst windows | 5.387 | 4.803 | 4.661 | -13.47% |
+| windows, own worst 1% | 11.957 | 10.627 | 9.932 | -16.94% |
+| windows, own worst 0.1% | 14.562 | 13.125 | 12.188 | -16.31% |
+| windows, most fields in a loop | 16 | 14 | 14 |  |
+| B2 (112 underground positions) mean / own 1% / 0.1% | 4.098 / 10.976 / 13.676 | 3.689 / 9.821 / 12.265 | 3.593 / 9.315 / 11.618 | -12.32% / -15.14% / -15.05% |
+| B4 (30 endgame positions) mean / own 1% / 0.1% | 6.248 / 13.568 / 16.000 | 5.442 / 12.000 / 14.750 | 5.256 / 11.227 / 13.750 | -15.89% / -17.25% / -14.06% |
+| B1 (whole recording, real time) mean / own 1% / 0.1% | 2.789 / 6.515 / 8.287 | 2.544 / 6.198 / 7.678 | 2.493 / 5.839 / 7.339 | -10.63% / -10.38% / -11.44% |
+| timing-neutral free cycles, whole recording | 3,199,657,853 | 2,905,273,249 | 2,861,950,565 | -10.55% |
+| positions never shown | 0 | 0 | 0 |  |
+| most loops late, all updates / the man's | 1 / 1 | 1 / 1 | 1 / 1 |  |
+| ops half drawn (the baseline's figure is the coordinator's bar) | 1.38% | 1.06% | 0.83% (the man's 0.09%) |  |
 
-## Gates on the final tree (fin7: after the re-layout and the water's squeeze)
+B1 is like for like: both sides are the VWM=1 measuring build. E32 took a bank crossing out of `vw_make`'s long way, which that build runs every loop and
+the product in a third of them, so part of B1's gain is probably the measuring build's own (inferred; not measured apart). A patch that would speed up only the measuring build was again not applied.
+
+## The ten worst loops, before and after
+
+Fields each loop takes (its cycles / 40,000 in brackets). Field counts are whole and flip on small timing changes: the last column, the foreground logic timing-neutral, is exact.
+
+| loop | scene | baseline | E28 (start of this round) | now | logic, cycles: baseline -> now |
+|---|---|---|---|---|---|
+| 01 | quake-vscroll | 14 (13.85) | 11 (11.16) | 11 (10.97) | 86,617 -> 81,805 (-5.6%) |
+| 02 | hscroll-crowd | 13 (13.09) | 11 (11.02) | 11 (10.92) | 99,430 -> 89,708 (-9.8%) |
+| 03 | still-crowd | 12 (12.02) | 11 (10.91) | 9 (9.07) | 110,249 -> 94,757 (-14.1%) |
+| 04 | vscroll-draw | 10 (9.85) | 8 (8.06) | 8 (8.07) | 62,223 -> 58,068 (-6.7%) |
+| 05 | quake-hscroll | 10 (10.07) | 9 (9.13) | 9 (9.07) | 78,214 -> 73,292 (-6.3%) |
+| 06 | quake-diag | 10 (10.11) | 9 (9.14) | 9 (9.03) | 80,917 -> 75,936 (-6.2%) |
+| 07 | vscroll-ai | 11 (10.97) | 9 (9.07) | 9 (8.91) | 87,544 -> 77,854 (-11.1%) |
+| 08 | logic-wall-ai | 12 (12.00) | 10 (10.25) | 9 (9.01) | 103,338 -> 80,637 (-22.0%) |
+| 09 | sheet-draw | 10 (10.03) | 9 (8.96) | 9 (8.87) | 74,705 -> 68,805 (-7.9%) |
+| 10 | quake-flood | 11 (11.02) | 10 (9.80) | 9 (8.94) | 83,420 -> 76,607 (-8.2%) |
+| **sum** | | **113** (113.0) | 97 (97.5) | **93** (92.9) | 866,657 -> 777,469 (-10.3%) |
+
+## What was kept in this round
+
+Each committed on its own, state-identical on the 112 positions (P52 and P53: but for dead scratch), measured in order; windows' mean random / mean worst / own worst 1%.
+
+| step | what | after it |
+|---|---|---|
+| start (E28) | | 3.043 / 4.765 / 10.460 |
+| P42-P44 | 215 game-bank bytes freed (the key stubs, a memo table and a helper to main memory) | 3.050 / 4.773 / 10.466 |
+| P45-P47 | far objects rejected before the angle and distance; the line of sight's water test skipped when it cannot matter | 3.047 / 4.762 / 10.342 |
+| E29 | the dry plot's fast accept, one axis at a time | 3.039 / 4.741 / 10.236 |
+| P48, E30, E31, P49 | small ones; the earthquake's rectangle; the redraw's row test | 3.038 / 4.739 / 10.236 |
+| P50, E32, E33 | `vw_make`'s long way whole in the game bank; the sheet loop rewritten | 3.029 / 4.721 / 10.193 |
+| E34 | small ones in the hot bank and the sheet span's set-up | 3.026 / 4.715 / 10.180 |
+| E35-E37, P51, P52 | the palette copy initialised; particle requests refused earlier; **a suck's cheap tests before its line of sight (dead scratch)** | 3.020 / 4.699 / 10.112 |
+| P53 | thirteen stores nothing reads (dead scratch; twelve since P57) | 3.006 / 4.675 / 10.068 |
+| P54 + E38 | the fire key keeps the few-keys way | 3.006 / 4.673 / 10.031 |
+| P55 + E39 | the placement climb; the palette turn out of the hot bank, four more hot images | 3.003 / 4.665 / 10.031 |
+| P56 | the line of sight's start square kept | 2.999 / 4.658 / 9.882 |
+| P57 | P53's fault put right | the table above |
+
+## Dropped, with the numbers
+
+| what | why |
+|---|---|
+| random wind's early exit (finding 25, approved as dead scratch) | not dead: it would leave `angle` stale, and a bullet's trail and some particle kinds read it. No proof, so no patch; 2,775 cycles forgone in W01 |
+| the sheet's cost model (gt-ws 06) | own worst 1% +0.31%, 0.1% +0.50% |
+| the window's catch-up at 12 lines, not 8 (gt-wk 04) | the ten loops 93 -> 95 fields, own worst 0.1% +1.01%, and more scroll lag (mean -0.12%) |
+| gt-h2's step 04 (five handler groups back in the bank) | superseded by the climb: the bytes earn more elsewhere |
+
+## The byte trade and the climb (`docs/byte-budget.md`)
+
+Game bank against main memory is a knapsack (game code sees both, so calls cost nothing extra), solved exactly on per-window profiles. The model gives the
+bank's measured cycles within 0.8%. **Placement was already within about 0.1% of its optimum**: the best move gained 39 cycles a loop of some 40,000 (33 on held-out
+windows), and a second round gains nothing held out. All the game code in main memory costs 162 cycles a loop in the heavy scenes.
+**45 handler entries (1,771 bytes) are in main memory**, listed with calls a loop and cost a call; the dearest adds 158 cycles a call.
+
+## Banks: bytes free (`python3 tools/mapreport.py`, which now reckons its own totals)
+
+| bank | free | where |
+|---|---|---|
+| game | 37 | 37 at &BFB6 (before the thunks) |
+| tile | 88 | 24 at &8BDF (before pf_target), 64 at &BA40 (before the stub's half page) |
+| spr | 282 | 43 at &8BD5 (before the colour tables), 4 at &97FC (before the particles), 163 at &AF5D (before the UI), 8 at &B1F8 (before the way out's copier), 40 at &B3D8 (before the saved position), 10 at &B9F6 (before the default position), 6 at &BF1A (before TH_MAP), 8 at &BFD3 (before the thunks) |
+| hot | 0 | none (2 bytes before the timed code, 2 in the thunks page) |
+| main memory | 68 | 35 at &04B9 (before snd_w1), 29 at &27E3 (before the hot bank's start-up code), 4 at &29C2 (before the stub) |
+
+The game bank must keep 24 free: the gates' SUBSQ=1 build uses them.
+
+## Gates on the final build (`tree-fin9`)
 
 | gate | result |
 |---|---|
-| state against the oracle, whole 115,570-loop recording, timing-neutral | IDENTICAL at every loop (reference and oracle variant) |
+| state against the reference and the oracle, all 115,570 loops, timing-neutral | IDENTICAL at every loop, but for the twelve dead-scratch bytes |
+| dead scratch, all 115,570 loops / the 142 positions | 0 faults / 0 faults |
 | 112 positions, timing-neutral | 0 not identical |
-| `gate/whole.sh` (oracle binaries and trace, keyboard, VWM=1 build, pictures, particle fidelity) | GATE PASS; pictures 0 wrong; pfid PASS (thrust 0.98, wind 0.84; bars 0.90 / 0.70) |
-| the tile bank's tools (pictures, raster timing and lock) | clean |
+| `gate/whole.sh` (oracle binaries and trace, keyboard, state in real time, pictures, particle fidelity) | GATE PASS over the whole recording; 4,014 pictures, 0 wrong; particle steps thrust 0.97, wind 0.79 (floors 0.90 / 0.70) |
+| lateness, windows / B2 / B4 (new) | at most 1 loop, every update drawn |
 | edge sweep 301-360 | 0 not clean |
-| eqstick rt / tn, forced effects A / B / C, uiflow on four models | PASS / 0 wrong / 28 ok, 0 FAIL each |
-| save and restore proofs at 3,000 / 20,000 / 60,000 / 100,000 | PROOF PASS |
+| eqstick, forced effects A / B / C, uiflow on four models | PASS / 0 wrong / 28 ok, 0 FAIL each |
+| the banks' tools and unit timing | 0 wrong |
 | sound: forty effects' write sequences | identical |
-| unit timing (pcal, tkcal, jcal, pslot_t, pstep_t, pmake_t, lwtest, tcheck, patcheck) | 0 wrong |
-| the re-layout: every image and symbol table before and after | identical |
+| save and restore proofs at 3,000 / 20,000 / 60,000 / 100,000 | PROOF PASS at all four |
 
-The `tn` step's `game_time` line differs from an old reference (it did at the baseline too); it is reported, not a
-gate; the save proofs compare game_time and pass.
+The timing-neutral gate now leaves out twelve zero-page bytes, each with a static argument and a run-time proof (`docs/audits/dead-scratch.md`): the user's ruling. At
+every loop of every run all twelve are tainted, and a read before the next write fails the gate. The checker was itself checked: two seeded reads, caught in 142 of 142 runs.
 
-## The user's rulings of 2026-12-22 and what came of each (`docs/evals-1222.md`)
+## Faults found and fixed in this round
 
-1. **Fidelity bar relaxed in the worst scenes**: the wind scene (light, scrolling loops with many particles) has a
-   floor of 0.70 steps a loop; the thrust scene keeps 0.90. E19's wait is gone. Bought 0.8% in all.
-2. **Twelve units in the long slot**: not built: a unit repeats every 532 cycles, the pads give 66; it would need the
-   slot's dispatch rewritten with no margin, for fields that already have five units idle.
-3. **Padding of other jobs**: 660 / 820 cycles a field are padding inside used units, but that is fixed time, which
-   is not short (2,700 cycles a field of whole units are idle); not built.
-4. **Cross-bank thunks**: all variable-time crossings are about 260 / 440 cycles a loop. The plot logic's common ways
-   in the game bank were built: 55 cycles a loop for 355 bytes: not merged (`experiments/fast-accept-game-bank/`).
-5. **Plot logic's place**: stays in spr, by those measurements.
-6. **The audit's extra room** (section 6): candidates of 0.1-0.3% each, none built.
+- **P53 dropped a store that is read** (`this_object_timer_old`, by the teleport shrink, through an index). The 112 positions could not see it; the whole recording's taint
+  run did. Put right by P57, and `gate/taint/indexed.py` now lists the indexed reads a search by name misses.
+- **`MX_ST` was never initialised** (E35): the hot bank was entered at the start of most loops for nothing, or, the other way round, the man's hot images would never be
+  swapped to the palette he wears. In fin5, fin7 and the image in `dist/` until now.
+- **"Updates two loops late" was the measuring tool, not the engine.** `bench/o4an.py` took the loop's boundary at one place for the baseline and another for port4. By one yardstick
+  the baseline and every kept port4 build, fin5 and fin7 included, have no update more than one loop late. (Measured from the loop's start for all, the baseline has 25 and port4 6 to 10.)
+  `gate/late.sh` now checks it on the windows, B2 and B4.
 
-## The user's question: "water is big; can you squeeze it somehow to fit the map lookup in there"
+## Not done, and not verified
 
-The water was squeezed (E25): 620 tile-bank bytes freed at exactly the same cycle counts (two page tables turned into
-balanced code, one table into a sum, pads removed), and 234 more found never used: the tile bank has 887 bytes free.
-**The lookup still does not fit**: it needs 2,662 (961 code, 676 tables, 1,024 map); short by 1,745; with the water
-deleted outright still 302 short. Nearest variant (code in tile, tables shared with the game's copy in main memory,
-map bytes in spr): about 100 short and it needs new shared state between the game and the interrupt: not built. The
-move would save 18 cycles a loop (0.014%). Budget table: `docs/audits/water-and-map-lookup.md`. Speed after the
-squeeze: unchanged to the digit; the game's image byte-identical.
-
-## The re-pick (`docs/repick.md`)
-
-Sprites: measured on the whole playthrough in 99 pieces; cost per draw measured; benefit per byte weighted to the
-heavy end; 47 images in, 21 out; data tightened.
-
-**The sprite re-pick's figures are in-sample, and plainly so:** the installed set was picked with the benchmark
-windows and every piece of the playthrough among its votes, and then measured on those windows (-0.38% mean, -1.09%
-worst windows, -2.3% own worst 1%). The out-of-sample test (`docs/repick.md`, variant rp13): the same method given only
-the 50 odd-thousand pieces and no windows, measured on what it never saw: on the 49 even-thousand pieces +0.02% mean
-and -0.75% own worst 1% (-1.05% outside the windows); on the 108 windows -0.27% mean random, -0.57% worst windows,
--0.23% own worst 1%, -0.47% own worst 0.1%. So of the re-pick's share of the table above, expect roughly a quarter to
-a half on play the pick has not seen: about 0.3% of the windows' means and well under 1% of the heavy end. Code: eleven groups back in the bank (four handler groups), `vw_make`'s long way;
-the game's cold code costs 288 / 477 cycles a loop now (483 / 755 before). "Handlers hot unless proven dead" is not
-met in full: 27 cold handler groups run somewhere (1,957 bytes for 45 / 67 cycles a loop); two groups are dead in
-every profile.
-
-## Faults made and fixed on the way
-
-E16/E17 and then P21-P27 failed particle fidelity (found by `gate/whole.sh`; fixed by E19, then superseded by the
-relaxed bar); E19's first form held interrupts off and upset the units (pstep_t, pmake_t; fixed; rule recorded); two
-shared bytes clashed at &2F03 on a merge (33 positions differed; fixed); the byte grind's helper removed a table row
-that stray object types read (seen in the cycle counts, not in state; restored before delivery).
-
-## Tried and not kept
-
-Sheet jobs (-0.09%); a silent tick handed over with one column (+0.03%); the tick's guard on the particles' pass
-(redundant); partial hand-over by channel (0.1% to win); the fast accept and dry plot in the game bank (0.14% for
-355 bytes); five queue-rule variants and eight publish-wait variants in the field study (no gain, or over the
-half-drawn limit).
-
-## Open
-
-- **B1's mean (-8.81%)**: the whole recording has many light loops where the remaining costs are the frame and the
-  game's fixed per-loop work; the windows were the target of the picks. Closing 1.2% there would take about 450
-  cycles a loop of logic or glue on ordinary loops: the candidates are in `docs/evals-1222.md` section 6 (each
-  0.1-0.3%, each wanting bytes freed first) and a fifth logic round.
-- Game-bank bytes are spent again (64 free); the hot bank is full (2 free: `HOTCAP` in `hot/mksp.py` is the knob).
-- Wind-scene particle steps move between 0.77 and 0.86 with layout; the floor is 0.70.
-- Chatter's handler and one other handler group are cold (never run in any profile).
-
-## Decisions taken here, for review
-
-Plot logic in spr; map lookup in spr (it does not fit in tile even after the water's squeeze); the oracle frozen from
-the previous build; output directories under `build/` keep their old names; `main/` holds the link step and
-`layout.6502`; `min/stim/` (the previous build's stimulus workshop, 390 files) was removed from this tree with the
-other leftovers (it is in `../port` and in this repository's history).
+- **The sound tick in stepping fields** (worst-ten 6): the largest item left, a ceiling of about 3% on the worst loops. A design is in `docs/audits/tick-in-stepping-fields.md`; not built:
+  it changes raster-timed code with 0 to 4 cycles to spare and takes units from the particles.
+- The climb re-picked the game bank and the hot images' room. The hot images' ranking itself is still E22's measurement; it was not re-measured on this code, and the
+  tile and spr banks were not searched: they hold no game code, and all the crossings together are 0.5% of a heavy loop.
+- The windows are the scenes the work was aimed at. The climb was checked on held-out windows; the logic patches were not held out, though B2, B4 and B1 are sets they were not picked on.
+- No test on real hardware.

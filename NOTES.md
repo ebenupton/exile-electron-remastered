@@ -5,13 +5,13 @@ commits only): the tidy, faster rebuild of the Acorn Electron port of BBC Exile,
 `/Users/ebenupton/exile/port` @ `5968c52` (never modify it). The log below this section is the full history.
 
 ## Where things stand (2026-12-22, after the third round; this replaces the E28 figures below)
-- HEAD = P57 + E39 plus documents; the tree builds with `./build.sh`; the final gates run as **fin9**: `build/stage/gate/fin9/`, `build/stage/gate-whole-fin9.out`,
-  `build/stage/log/fin9.{snd,w10,b1}`; the results are in REPORT.md. dist/ has fin9's image once those pass (see the last commit).
-- Fields a loop: windows 3.426 -> about 3.00 random, 5.387 -> 4.66 worst, own worst 1% 11.957 -> 9.9; the ten worst loops 113 -> about 93. REPORT.md has the table.
+- HEAD = P57 + E39 plus documents; the tree builds with `./build.sh`; ALL GATES PASSED on it (**fin9**, 2026-12-22): `build/stage/gate/fin9/`, `build/stage/gate-whole-fin9.out`,
+  `build/stage/log/fin9.{snd,w10,b1}`; the results are in REPORT.md. dist/ has fin9's image, byte for byte.
+- Fields a loop: windows 3.426 -> 3.001 random, 5.387 -> 4.661 worst, own worst 1% 11.957 -> 9.932; B1 2.789 -> 2.493 (-10.63%); the ten worst loops 113 -> 93. REPORT.md has the table.
 - Every step, its figures and what was dropped: REPORT.md; each patch's own commit; docs/patches.md (P42-P57), docs/engine-patches.md (E29-E39).
 - Docs new in this round: docs/byte-budget.md (the trade and the climb, the cold handlers), docs/audits/dead-scratch.md (the ignore list's proofs),
   docs/audits/tick-in-stepping-fields.md (a design for the largest item left, not built).
-- The helpers' copies are gone (merged or dropped) but gt-h2 and gt-wk, which can go too: h2's steps 01-03 are P42-P44, its 04 is superseded by the
+- The helpers' copies are gone (merged or dropped): h2's steps 01-03 are P42-P44, its 04 is superseded by the
   climb; wk's 01-03 are E30, E31, P49, its 04 (PF_TV 12) was measured and dropped.
 
 ### New tools and gates (all in the tree)
