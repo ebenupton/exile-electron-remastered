@@ -150,15 +150,7 @@ GF_FAR_Y = 33                   \ ... or this many lines
 \ loop jumps to wherever the target is then, far or not.  A teleport moves the view twice in two loops: to the player's hidden
 \ place (y = &11) for one loop, then to where he arrives; each was a jump, and the first one's picture was up for one loop only.
 \ gf_up = 0 is "jump at this loop": the start, and the loop after a far target)
-    LDA gf_up
-    BNE gsf_n
-    JMP gs_jump                 \ (fpl: page 2)
-.gsf_n
-    LDA #&80                    \ (win: the visibility view is the game's this loop and until the window is within its margin)
-    STA VW_F
-    LDA #0
-    STA gf_up
-    RTS
+    JMP gs_far_c                \ (BY: a far target is rare (0.003 a loop): its code is in the cold area, min/gfxc.6502)
 \ ---- a jump: both banks started afresh at the target's square; what was on the screen is forgotten (every
 \ slot's record: its next plot is not preceded by an unplot); then the rest of the way (within the square) by
 \ seeking

@@ -1,0 +1,119 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -294,14 +294,7 @@
+     ; same map).  V at each key's function is what section 14's code left there (its BIT pk_q: the CLVs)
+     LSR KB_REQ
+     BCC pk_srv
+-    LDX #13
+-.pk_age
+-    LDA KB_BUF,X
+-    STA KB_PREV,X
+-    DEX
+-    BPL pk_age
+-    LDA KB_PK                   ; (the packed keys too: all held)
+-    STA KB_PKH
++    JMP o_y30                   ; (BY: rare (the slot's copy not made), outlined to the cold area: after the sound tables, which keep their places)
+ .pk_srv
+     ; which keys can be down at all: the movement keys (33 to 37) are bits 1 and 2 of columns 3, 4, 11 and 12, with keys 20,
+     ; 21 and 31; every other key is in another column (KB_SO's high four bits), or is bit 0 or 3 of those four (its low four)
+\ No newline at end of file
+@@ -565,6 +558,17 @@
+ .pk_hc                          ; (g85: pk_all) each key's held byte, KB_PREV + this: KB_PREV + its column, KB_PKH (&0E), PK_FH (&4D)
+     EQUB $00, $03, $0C, $0B, $0A, $09, $08, $07, $06, $05, $04, $04, $08, $4D, $05, $01, $00, $02, $01, $05, $0E, $0E, $0D, $0D, $07, $06, $08, $09, $04, $06, $05, $0E, $09, $0E, $0E, $0E, $0E, $0E
+ 
++.o_y30                          ; (BY: process_keys' own copy of the columns, when the slot made none)
++    LDX #13
++.pk_age
++    LDA KB_BUF,X
++    STA KB_PREV,X
++    DEX
++    BPL pk_age
++    LDA KB_PK                   ; (the packed keys too: all held)
++    STA KB_PKH
++    JMP pk_srv
++
+ .intro2
+ 
+ ;;  &01ff and descending is the 6502 stack
+\ No newline at end of file
+@@ -2440,6 +2444,7 @@
+     BRK
+     BRK
+     BRK                         ; port: ok (data: nothing falls through)
++; Area: cold
+ .elk_ssk_blk                    ; (a label, so that the tag starts a block)
+ .elk_ring_hot                   ; (a label, so that the IF below is the hot copy's)
+ .elk_cold_start                 ; (a label, so that the IF below is the cold copy's)
+\ No newline at end of file
+@@ -2455,6 +2460,7 @@
+     STA screen_address
+     STX screen_address+1
+     RTS
++; Area: hot
+ .refocus_on_player
+     LDA scroll_x_direction+2                          ; y direction (was X = 2): use the scroll direction to:
+     CMP #$80                                          ; C = bit 7, as the ASL A gave
+\ No newline at end of file
+@@ -8682,14 +8688,21 @@
+     BCS suck_loop_next                              ; is it too far away? if so, ignore it
+     BIT sucking_damage
+     BPL suck_no_damage                              ; only damage objects if sucking_damage set
++    JMP o_y24                   ; (BY: rare, outlined to the cold area)
++; Area: cold
++.o_y24
+     CMP #$04
+-    BCC suck_no_damage
++    BCC q_y24
+     STX zp_various_9d
+     LDY zp_various_9d
+     PHA
+     ASL A ; damage based on distance
+     JSR take_damage                                 ; damage object
+     PLA
++.q_y24
++    JMP r_y24
++; Area: hot
++.r_y24
+ .suck_no_damage
+     BIT object_static
+     BMI suck_loop_next                              ; don't suck it if it's fixed
+\ No newline at end of file
+@@ -12000,10 +12013,15 @@
+     PLA
+     CPY #$00
+     BMI L46D6 ; has the bullet hit anything?
++    JMP o_y23                   ; (BY: rare, outlined to the cold area)
++; Area: cold
++.o_y23
+     JSR explode_object                              ; if so, explode, doing damage from A
+     TXA
+     JSR take_damage                                 ; bullet damage is X
+     JMP zero_velocities ; zero_velocites
++; Area: hot
++.r_y23                          ; (BY: a named label, so that the tag above starts a block)
+ .L46D6
+     JSR move_bullet                                 ; if bullet hasn't hit anything, move it
+ .create_bullet_particle_trail
+\ No newline at end of file
+@@ -12625,6 +12643,9 @@
+ .L4A70
+     LDA player_bullet                                   ; has the player fired the discharge device?
+     BPL L4A87 ; if not, leave
++    JMP o_y22                   ; (BY: rare, outlined to the cold area)
++; Area: cold
++.o_y22
+     INC player_bullet
+     JSR explode_without_sound_or_damage         ; discharge device
+     LDA #$0A
+\ No newline at end of file
+@@ -12632,6 +12653,9 @@
+     JSR play_sound2                                     ; play sound for discharge device
+     equb $17,$03,$11,$04; sound data
+     JSR handle_explosion                                ; create particles for discharge device
++    RTS                         ; (BY: the bank's next instruction is an RTS)
++; Area: hot
++.r_y22                          ; (BY: a named label, so that the tag above starts a block)
+ .L4A87
+     RTS
+ 
+\ No newline at end of file

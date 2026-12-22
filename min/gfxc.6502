@@ -16,6 +16,17 @@
     DEX
     BPL pef_2
     RTS
+\ ---- gs_far_c (BY: gs_far's code, from min/gfx.6502, as it was): a far target is not taken at once (see gs_far)
+.gs_far_c
+    LDA gf_up
+    BNE gsf_n
+    JMP gs_jump                 \ (fpl: page 2)
+.gsf_n
+    LDA #&80                    \ (win: the visibility view is the game's this loop and until the window is within its margin)
+    STA VW_F
+    LDA #0
+    STA gf_up
+    RTS
 .pq_init
     STY PQ_HEAD
     STY PQ_TAIL

@@ -922,5 +922,68 @@
   "desc": "Indexed reads of the two sprite size tables and of object_stack_sprite crossed a page for some indices; five bytes of padding move them clear.",
   "worth": "-0.07% (3.142 -> 3.140), -0.45% own worst 1%; posab 0 of 112; +5 bank bytes",
   "hunks": 1
+ },
+ {
+  "id": "P28",
+  "name": "dead-cold-data",
+  "group": "P",
+  "title": "Unread data out of the cold area",
+  "desc": "Data nothing reads any more (283 bytes of it the low copies that patch 198 kept) leaves main memory.",
+  "worth": "+407 cold bytes; state identical",
+  "hunks": 7
+ },
+ {
+  "id": "P29",
+  "name": "dead-bank-data",
+  "group": "P",
+  "title": "Unread data and four dead stores out of the bank's low area",
+  "desc": "keys_pressed, palette_register_data, plotter and sound-chip tables the port does not read.",
+  "worth": "116 bank bytes freed",
+  "hunks": 10
+ },
+ {
+  "id": "P30",
+  "name": "rare-code-outlined",
+  "group": "P",
+  "title": "Twelve rare runs to the cold area",
+  "desc": "Runs executed at most 0.03 times a loop in every profile (the whole recording, the windows, B2, B4) are outlined to main memory as patch 550 did; handle_chatter_active whole.",
+  "worth": "330 bank bytes freed, 387 cold used",
+  "hunks": 21
+ },
+ {
+  "id": "P31",
+  "name": "dead-code",
+  "group": "P",
+  "title": "Unreachable code removed",
+  "desc": "The four shift_right_* routines, scroll_screen's test, retrieve_object_if_marked's entry.",
+  "worth": "24 bank bytes freed",
+  "hunks": 5
+ },
+ {
+  "id": "P32",
+  "name": "rare-code-outlined-2",
+  "group": "P",
+  "title": "Six more rare runs to the cold area",
+  "desc": "With pk_age and gs_far of the glue (min/gfx.6502 to min/gfxc.6502).",
+  "worth": "81 bank bytes freed, 103 cold used",
+  "hunks": 8
+ },
+ {
+  "id": "P33",
+  "name": "handler-table-cold",
+  "group": "P",
+  "title": "background_objects_handler_lookup to the cold area",
+  "desc": "A 255-byte table read 1.0 to 4.7 times a loop.",
+  "worth": "256 bank bytes freed, 255 cold used",
+  "hunks": 3
+ },
+ {
+  "id": "P34",
+  "name": "remnants-and-table-pages",
+  "group": "P",
+  "title": "The two 255-byte cold tables each within a page; remnants",
+  "desc": "Two JMPs to branches; 5 dead cold bytes.",
+  "worth": "2 bank bytes freed",
+  "hunks": 9
  }
 ]

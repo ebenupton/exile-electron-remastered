@@ -268,3 +268,11 @@ Only `sp/mksp.py` and `sp/hotuse.json` change; the hot bank has 2 bytes free.
 (-1.89%); ops half drawn 1.28% -> 1.05%. tcheck, ebtest, pslot_t, jcal 0 wrong; pfid thrust 0.97, wind 0.77.
 The helper's caution holds: part of the heavy-end gain is the pick having seen those scenes (about 1% expected on
 unseen stretches). Against the baseline: -9.53% / -9.85% / -10.39% / -10.73%.
+
+## P28-P34 (game patches): the game bank's byte grind
+21 -> 844 bytes free in the game bank; main memory's cold area 407 -> 75 free (`docs/audits/P28-P34-byte-grind.md`,
+with a keep / shrink / drop verdict on each of the 64 carried patches). Dead data and code removed; rare runs (at
+most 0.03 executions a loop in every profile: the whole recording, the windows, B2, B4) outlined to the cold area;
+one 255-byte table moved. posab 0 of 112; windows 3.099 / 4.857 -> 3.099 / 4.859 (0 / +0.04%); pfid thrust 0.96, wind
+0.86. Known price: `handle_chatter_active` never runs in any profile, so it is cold: if a player wakes Chatter his
+handler runs at 1 MHz.

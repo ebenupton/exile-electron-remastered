@@ -1,0 +1,69 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -3144,8 +3144,6 @@
+     INC explosion_timer
+ .L19E7
+     JMP main_loop               ; go round the loop again
+-.object_times_17                ; Port: current_object * 17 (current_object is 0..15), for current_object_rotator
+-    equb 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
+ ; Area: cold
+ .do_wind_motion_hot             ; Port: the particle part of do_wind_motion and add_wind_like_particles (copied: the
+     LDY #$6E                    ; original is in the cold bank); the call site tests the wind. &6e = wind particles
+\ No newline at end of file
+@@ -5200,10 +5198,7 @@
+ 
+ .scroll_screen
+ {
+-    LDA can_we_scroll_screen
+-    BNE L1F91                   ; if not, leave (the RTS just after the DEC below)
+ .ss_go
+-    DEC can_we_scroll_screen                        ; don't scroll again until we've redrawn objects
+ }
+ .set_screen_start_address
+ {
+\ No newline at end of file
+@@ -8370,19 +8365,6 @@
+     LDA zp_various_9d
+     RTS
+ ; Area: common
+-.shift_right_four_while_keeping_sign
+-    CMP #$80
+-    ROR A
+-.shift_right_three_while_keeping_sign
+-    CMP #$80
+-    ROR A
+-.shift_right_two_while_keeping_sign
+-    CMP #$80
+-    ROR A
+-.shift_right_one_while_keeping_sign
+-    CMP #$80
+-    ROR A
+-    RTS
+ ; Area: hot
+ .prevent_overflow
+     BVC L3285
+\ No newline at end of file
+@@ -8781,9 +8763,6 @@
+     JSR store_object_five_pockets
+     ROR retrieve_object_marker                      ; mark us as due to retrieve an object
+     RTS
+-.retrieve_object_if_marked
+-    BIT retrieve_object_marker                      ; are we due to retrieve an object?
+-    BMI L352D ; if not, leave
+ .actually_retrieve_object
+     LDA this_object_angle                             ; get our angle, but reduce it to either
+     AND #$80 ; &00 = straight left, &80 = straight right
+\ No newline at end of file
+@@ -13823,8 +13802,10 @@
+     equb $18,$10,$08,$20,$9C,$39,$38,$F0,$02,$C9,$FF,$60,$20
+     equb $86,$3B,$B0,$FA,$A5,$04,$A8,$86,$AE,$20,$D8,$31,$A6
+ ; Area: common
++.object_times_17                ; Port: current_object * 17 (current_object is 0..15), for current_object_rotator
++    equb 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
+ .sprite_tables_pad                ; (R3-07) five bytes, so that sprite_width_lookup starts a page (&8100) and neither it nor sprite_height_lookup is read across
+-    equb 0,0,0,0,0              ; a page edge; the low area after it moves up 5 with it: object_stack_sprite then lies in one page too
++    equb 0,0              ; a page edge; the low area after it moves up 5 with it: object_stack_sprite then lies in one page too
+ .sprite_data_align                ; Port: sprite rows 32-byte aligned, so the line kernel's reads never
+ .sprite_data                    ; (MIN: no sheet: the label is all the dry plot needs)
+ 
+\ No newline at end of file
