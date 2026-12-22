@@ -16,7 +16,7 @@ export const KB_BUF = eq("KB_BUF"), KB_REQ = eq("KB_REQ"), KB_PREV = /^KB_PREV/m
 // held (KB_PK AND the KB_PK of the read before).  A build without them: null.
 export const KB_SO = /^KB_SO/m.test(ipc) ? eq("KB_SO") : null, KB_PK = KB_SO === null ? null : eq("KB_PK"), KB_PKH = KB_SO === null ? null : eq("KB_PKH");
 export const kbpack = (c) => ((c[4] & 4) << 5) | ((c[3] & 2) ? 0x60 : 0) | ((c[11] & 2) << 3) | ((c[12] & 2) << 2) | (c[11] & 4) | ((c[3] & 4) >> 1) | ((c[4] & 2) >> 1);
-export const kbsum = (c) => ((((c[13] & 6) | c[0] | c[1] | c[2] | c[5] | c[6] | c[7] | c[8] | c[9] | c[10]) << 4) & 0xf0) | ((c[3] | c[4] | c[11] | c[12]) & 9);
+export const kbsum = (c) => ((((((c[13] & 6) | c[0]) << 1) | c[1] | c[2] | c[5] | c[6] | c[7] | c[8] | c[9] | c[10]) << 4) & 0xf0) | ((c[3] | c[4] | c[11] | c[12]) & 9);   // (WT10: column 0's bit 3, the fire key, shifted out: kp_kbd's ASL)
 // the Electron's matrix: column * 16 + bit (the emulator's key codes), and the key each of the game's 39 is on (keys_to_check's order)
 export const EK = { SPACE: 0x08, COPY: 0x02, RIGHT: 0x01, DELETE: 0x18, RETURN: 0x14, DOWN: 0x12, LEFT: 0x11, COLON: 0x24, UP: 0x22, MINUS: 0x21, SLASH: 0x38, SEMICOLON: 0x34, P: 0x32, 0: 0x31,
   FULLSTOP: 0x48, L: 0x44, O: 0x42, 9: 0x41, COMMA: 0x58, K: 0x54, I: 0x52, 8: 0x51, M: 0x68, J: 0x64, U: 0x62, 7: 0x61, N: 0x78, H: 0x74, Y: 0x72, 6: 0x71, B: 0x88, G: 0x84, T: 0x82, 5: 0x81,

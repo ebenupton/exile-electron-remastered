@@ -379,3 +379,10 @@ is now a gate, in `gate/all.sh`, and `bench/wm.sh` prints it.
 `game/part.6502`: an off-screen particle request is refused from zero page alone (30 game-bank bytes). E36, P51, E37 on E34: windows 3.026 /
 4.715 -> 3.024 / 4.708, own worst 1% +0.2%, 0.1% -0.5%; ten loops' logic -0.26%. (The sheet's cost model, gt-ws PATCH-06, measured with them:
 own worst 1% +0.31%, 0.1% +0.50%: dropped.)
+
+## E38 (worst-ten 10) The fire key out of the keyboard's summary byte
+`hot/part.6502` `kp_kbd` (fixed time, two units fewer: `KP_S7K` 64 -> 62, `KP_TB` &BC97): the fire key's column bit is shifted out of `KB_SO`, so
+`process_keys` (P54) keeps its few-keys way while fire is held. `gate/h/keys.mjs` makes the same summary for the benches, and `bench/h/elkrun.mjs`
+now takes its keys from there (it read the baseline's: every bench would have shown nothing). With P54: 3.006 / 4.675 -> 3.006 / 4.673, own
+worst 1% 10.068 -> 10.031 (-0.37%); ten loops' logic -0.17%. tcheck, pcal, tkcal, jcal, pslot_t, pstep_t, pmake_t, kbtest 0 wrong. `gate/unit.sh` runs
+them all. (`hot/ebtest.py` read a label E32 had removed.)

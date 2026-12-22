@@ -1156,5 +1156,14 @@
   "desc": "Thirteen stores, most of them once an object, whose byte is always written again before it is read: found by tools/deadstores.py, each with its proof in docs/audits/dead-scratch.md.",
   "worth": "34 game-bank bytes",
   "hunks": 13
+ },
+ {
+  "id": "P54",
+  "name": "fire-key-fast-path",
+  "group": "P",
+  "title": "The fire key alone keeps the few-keys way",
+  "desc": "process_keys: fire held no longer sends every loop through the 38-key scan: kp_kbd leaves it out of the summary byte, and it is taken at pk_none, in its place in the original's order (after key 20). With the engine's half, E38.",
+  "worth": "ten loops' logic -0.17%",
+  "hunks": 2
  }
 ]

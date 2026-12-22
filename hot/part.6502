@@ -194,7 +194,8 @@ ENDMACRO
     LDA KB_BUF+13               \ the summary: the columns with no movement key, into the high four bits
     AND #6
     ORA KB_BUF+0
-    ORA KB_BUF+1
+    ASL A                       \ (WT10: column 0's bit 3, the fire key, to bit 4: lost by the four shifts below; its other keys and column 13's
+    ORA KB_BUF+1                \ two stay in bits 1-3.  Only "the high four bits are 0" is read: process_keys' CMP #&10)
     ORA KB_BUF+2
     ORA KB_BUF+5
     ORA KB_BUF+6

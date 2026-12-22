@@ -14,7 +14,7 @@
 //        per-address profile of the run), SHOWZ (list the ignored bytes that differed), TRACEOUT (file: this run's
 //        own trace, in the oracle's format), ELKX, BUILD, FORCEPAN ("x,y": the pan held there, the cursor keys not given), PVIS (file: at every process_keys the player (slot 0) against the
 //        window as it is and as targeted, a line of numbers a loop: gate/h/pvis.py sums it)
-import { keycmds, keysetup } from "/Users/ebenupton/exile/port/min/h/keys.mjs"; import * as WA from "/Users/ebenupton/exile/port/harness/water.mjs";
+import { keycmds, keysetup } from "../../gate/h/keys.mjs"; import * as WA from "/Users/ebenupton/exile/port/harness/water.mjs";
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline"; import crypto from "crypto";
 const RINGDIG = process.env.RINGDIG ? fs.openSync(process.env.RINGDIG, "w") : null;   // (section 50: a digest of the window's and the gap's bytes at each picture check)
 const ROOT = "/Users/ebenupton/exile/port", R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
