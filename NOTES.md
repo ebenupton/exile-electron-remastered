@@ -171,8 +171,15 @@ in its largest run.
   premise was wrong: the stepping long slot has only 0-2 units; the idle ones are in slots 6-8, mostly after the
   divider write: it needs a redesign; the hidden-plot skip (finding 26) not started.  No RESULT.txt; STATE.txt has the
   commands.
-- gt-ws (sheet loop): was still running a ten-loop measurement of its step "s8" when this was written: read its
-  STATE.txt / RESULT.txt.
+- gt-ws (sheet loop and small ones): PATCH-01..08 against E26 (`patch -p0` in order reproduces its tree): 01, 02, 04
+  the sheet loop rewrite (spr/ax.6502 and a NEW spr/ax2.6502), 03 small hot-bank fixes (the hot bank has 1 + 3 free at
+  HEAD after E28: check they still fit; E28 also edited hot/dx.6502), 05 eq_add in one piece (tile), 06 the sheet cost
+  formula in xr_ci (changes scheduling: its "torn" figure is UNCHECKED), 07 L1761 and the explosion's mark in line
+  (a direct edit of game/exile.6502: needs a series patch), 08 pq_push tests before it stores (30 game bytes).  Game
+  bank 32 free in its copy.  Measured: W09's sheet spans 17,406 -> 14,855 cycles; windows through 04: 3.055 / 4.777 /
+  10.472 / 12.812, torn 0.81% (from 3.065 / 4.800 / 10.571 / 12.938, 1.04%); posab 0 of 112 for 07 and 08; on the final
+  state gate/whole.sh 3000 GATE PASS and pfid PASS.  NOT done: windows for 06 and 08; edge, quick, snd, tools on the
+  final state.  Dropped: p_wb_mark into the bank.  No RESULT.txt: STATE.txt stands in.
 - BYTES ARE THE BINDING CONSTRAINT: wg wants 43 game bytes (+ a margin the SUBSQ build needs), wt 12, the handlers
   about 246 for step 04 and 2,430 more for the rule to be met; the game bank has 64.  Decide the order by the user's
   rulings: worst loops first for speed (5), handlers hot is a standing rule (7): the honest position is that both
