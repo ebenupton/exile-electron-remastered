@@ -133,6 +133,12 @@ the web server on port 8643 (PID 58524 when last seen) is the coordinator's: lea
 (`df -h /`; 34 GB when written). Foreground shell commands are cut off after about 3 minutes: run long jobs in the
 background and wait with `until [ -f X ]; do sleep 15; done`.
 
+**The machine is shared (the coordinator, 2026-12-22; Solid Elite's gates run on it too): at most FOUR emulators at once in total over benches and gates together, at `nice -n 10`;
+no bench set while a gate set runs.** Let what is in flight finish rather than restarting it.  Built in: bench/env.sh and gate/all.sh renice themselves, posset / prof / rppt /
+taint / worst10 cap at four, gate/all.sh runs one stage after another; `python3 tools/govern.py 4 PID...` holds job scripts already running to four (it pauses the newest emulators
+under the PIDs given and resumes them).  Results are emulated cycles and do not depend on load; no gate or bench tool has a wall-clock timeout (checked), so a pause changes nothing.
+Run gate/whole.sh, bench/b1.sh and the bench sets AFTER gate/all.sh, not beside it.
+
 ## The tree
 game/ (orig.6502 + patches/ = exile.6502: `python3 tools/series.py check|new|doc`; the game-bank glue gfx.6502,
 part.6502, sndg.6502; streams.py splits the source by `; Area:` tags: hot = game bank at 2 MHz, cold = main memory at
