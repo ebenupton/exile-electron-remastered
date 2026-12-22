@@ -40,7 +40,7 @@ window) -> `lw_clr` -> then:
 Slots (fixed time, the tile bank's schedule): units of exactly 506 cycles: in the long slot first the sound tick's
 items when the tail handed the tick over (`SQ_N`; the spr bank's `sk_item` by `TH_SQ`: E16), then a line-loop job of
 the hot bank (`kj_go`), else a particles' unit in the spr bank (`kp_unit`, by `TH_PU`); the keyboard's read in slot 7.
-The game's side of the particles: `pq_tick` once a loop, which waits for a pass far behind (`pq_wait`, E19).
+The game's side of the particles: `pq_tick` once a loop. (E19's wait for a pass far behind was removed in E21.)
 Never hold interrupts off in the foreground or the tail for more than a few cycles: page with `cur_bank`.
 Rules unchanged: every published position is drawn, at most a loop late; the man first and never half drawn but
 when forced; every screen write of a sprite in interrupt context; scrolling only by the tile bank.
@@ -49,7 +49,7 @@ when forced; every screen write of a sprite in interrupt context; scrolling only
 
 `TH_HOME`, `TH_CUR`, `TH_PFB`, `TH_SPB` (&0400-&0403); `AX_BANK` &2F00; `LW_WW` &2F01 (the hot bank's `W_w`: a slot
 dirty); `LW_PRE`, `LW_XD`; the water levels `WL_*`; `FL_W`, `QK_EQ`; the keyboard `KB_*`; the published window
-`WP_*`; `VM_N`, `VM_M`, `VM_B` &2F3C-&2F44; `SQ_N` &2F03 (the tick's items owed), `MX_ST` &2F05, `PQ_PS` &2F06; `E_GEN`, `E_VL`, `VW_DV`; the particles' ring `PQ_*`; the sheet span's
+`WP_*`; `VM_N`, `VM_M`, `VM_B` &2F3C-&2F44; `SQ_N` &2F03 (the tick's items owed), `MX_ST` &2F05; `E_GEN`, `E_VL`, `VW_DV`; the particles' ring `PQ_*`; the sheet span's
 staged variables `xz_*` &0118-&011F and the particles' staged clip `PA_*` &0124-&012E; `VM_ML` &02D1 (vw_make's
 leads and flags). All in `common/ipc.6502`.
 

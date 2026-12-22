@@ -1,0 +1,9 @@
+banks: pf_x at &8AE4; pf_tail at &BCCC; the engine's frame at &881A: low's stub calls them itself
+streams: 1009 blocks; low 116, hot 590, cold 0, common 14, none 1, kern 0, lowhot 288, hot0 0, elkhot 0, lowcold 0, kernlo 0; stubs: 0 into cold, 0 out of cold, 0 into kern, 0 out of kern
+low&400 -&4AD  cold&518 -&2F00  game&8000 -&BF9B 
+bank &8000-&BF9B: 16283 bytes of 16352 (69 free); low &0400-&04AD: 173 bytes; cold &0518-&2F00: 10728 bytes
+cold blocks: particles_add 3034, object_handler_lo 256, object_handler_hi 256, background_objects_x_lookup 256, background_objects_handler_lookup 255, get_object_x_y_to_tx_ty 250, sound_data_big_lookup_table 208, accelerate_object 168, intro2 132, object_handler_table_h 121, object_handler_table 121, create_child_object 119 ... (288 blocks; -v lists all)
+sv main&1D00 -&2C1C  free868  tail to&2FC0 
+sva&8A67 -&AEB8  free326 
+SVA 9625 bytes, checksum 48 58
+disc: build/min/e/exile-min.ssd (loader 735 bytes at &5D00; LOW 11232 bytes)

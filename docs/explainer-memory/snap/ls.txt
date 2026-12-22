@@ -1,0 +1,83 @@
+    
+    
+1376 22 Dec 08:46 .
+384 22 Dec 08:46 ..
+16384 22 Dec 08:46 AUX.bin
+16384 22 Dec 08:46 AUXD.bin
+1024 22 Dec 08:46 AUXUI.bin
+630 22 Dec 08:46 BOOT.bin
+16283 22 Dec 08:46 GAME.bin
+16384 22 Dec 08:46 GAME.rom
+735 22 Dec 08:46 LOADER.bin
+11008 22 Dec 08:46 LOW.bin
+11458 22 Dec 08:46 LOWIMG
+16384 22 Dec 08:46 PF.bin
+99 22 Dec 08:46 SK3.bin
+41 22 Dec 08:46 SK4.bin
+202 22 Dec 08:46 SND.bin
+24 22 Dec 08:46 SND1.bin
+16384 22 Dec 08:46 SP.bin
+4601 22 Dec 08:46 SUPER.bin
+4800 22 Dec 08:46 SV.bin
+9625 22 Dec 08:46 SVA.bin
+9297 22 Dec 08:46 SVA0.bin
+37 22 Dec 08:46 THUNKS.bin
+224 22 Dec 08:46 ZP.bin
+386 22 Dec 08:46 banks.6502
+511746 22 Dec 08:46 compile.txt
+14029 22 Dec 08:46 exile-cold.6502
+19827 22 Dec 08:46 exile-common.6502
+7993 22 Dec 08:46 exile-config.6502
+288317 22 Dec 08:46 exile-hot.6502
+14029 22 Dec 08:46 exile-hot0.6502
+14029 22 Dec 08:46 exile-kern.6502
+14029 22 Dec 08:46 exile-kernlo.6502
+58252 22 Dec 08:46 exile-low.6502
+14029 22 Dec 08:46 exile-lowcold.6502
+167354 22 Dec 08:46 exile-lowhot.6502
+204800 22 Dec 08:46 exile-min.ssd
+413 22 Dec 08:46 exile-stubs.6502
+99 22 Dec 08:46 exile-stubsc.6502
+188 22 Dec 08:46 streams.log
+55053 22 Dec 08:46 streams.txt
+224949 22 Dec 08:46 sv-compile.txt
+48624 22 Dec 08:46 symbols.txt
+558910 22 Dec 08:46 xrefs.json
+    
+    
+    
+576 22 Dec 08:46 .
+896 22 Dec 08:46 ..
+16181 22 Dec 08:46 AUX.bin
+2662 22 Dec 08:46 AUXT.bin
+16384 22 Dec 08:46 PF.bin
+19989 22 Dec 08:46 PFDEMO
+2085 22 Dec 08:46 aux-symbols.txt
+41905 22 Dec 08:46 aux.txt
+41525 22 Dec 08:46 auxt.txt
+76758 22 Dec 08:46 compile.txt
+731 22 Dec 08:46 demo-symbols.txt
+768 22 Dec 08:46 demo.bin
+10004 22 Dec 08:46 demo.txt
+1172 22 Dec 08:46 engine.6502
+204800 22 Dec 08:46 pf.ssd
+31351 22 Dec 08:46 pfmap.6502
+16384 22 Dec 08:46 pfx.bin
+5588 22 Dec 08:46 symbols.txt
+    
+    
+    
+448 22 Dec 08:46 .
+896 22 Dec 08:46 ..
+256 22 Dec 08:46 AXB.bin
+3481 22 Dec 08:46 AXC.bin
+6144 22 Dec 08:46 PAX.bin
+16384 22 Dec 08:46 SP.bin
+306 22 Dec 08:46 SPLOW.bin
+1 22 Dec 08:46 SPLOW2.bin
+172345 22 Dec 08:46 compile.txt
+73 22 Dec 08:46 data.6502
+998 22 Dec 08:45 gzp.6502
+1394 22 Dec 08:46 swl.6502
+11182 22 Dec 08:46 symbols.txt
+6393 22 Dec 08:45 vars.6502

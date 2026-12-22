@@ -110,3 +110,21 @@ at best, not built); in the game bank (no room for all of it); **split: the comm
 before any crossing** (the byte grind freed the bytes): see E24 in `docs/engine-patches.md` for what was built and
 measured. `docs/memory-map.md` lists each exception to the banks' roles with its reason.
 
+
+## 6. The room the memory-map audit found (docs/explainer-memory, 2026-12-22)
+
+The audit corrected the free-space figures (`tools/mapreport.py` reported largest runs, and for the tile bank a span
+in use): game 64 free, tile 33, hot 2 + 56, spr 486 (and 524 of pads and gaps inside structures), main 688 in several
+runs. What that room could buy, from the measurements already made:
+
+| use | needs | worth (cycles a loop, random / worst) | status |
+|---|---|---|---|
+| the plot logic's dry plot, or both common ways, in the game bank | 135 / 355 game-bank bytes | 34 / 63, or 55 in all (0.14%) | built (`experiments/fast-accept-game-bank/`); needs the bytes: about 300 more of rare runs could be outlined into main's 688 (the grind's "what is left") |
+| `object_gravity_flags` in the bank with its read-past tail | 255 game-bank bytes | 32 / 47 | not built |
+| the wall-sums table (`an-wst`) | 822 bytes of main memory in one piece | 73 / 134 | does not fit: main's 688 is in several runs |
+| `main/redraw.6502` in the bank | 280 game-bank bytes | 35 / 34 | not built |
+| cold routines in spr at 2 MHz | a crossing each call (about 40 cycles) | negative for anything called from the game without a crossing already paid; `rd_map` is already there | nothing found |
+| hot-bank relief (spr's room for hot data) | the blitter reads its data at 2 MHz from its own bank | none: spr is not paged when the hot loops run | no |
+
+Decision: none of these was built in this round: each is 0.1-0.3% and the first three need a further byte grind or a
+re-packing of main memory first. They are the next round's list, in that order.
