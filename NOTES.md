@@ -353,3 +353,4 @@ Rules for "dead-scratch" patches (coordinator):
  saving; build one at a time.
  PROCESS: merge the five implementers strictly one at a time with gates; if merges need rework, stop spawning parallel
  implementers and go back to one stream.
+- HEAD E28 (gt-wh merged): W 3.043 / 4.765 / 10.460 / 12.812; ten loops 97 fields (base 113); torn 0.99%. Hot bank 1 + 3 free. NEXT MERGES in order as they finish: gt-wg (3 game patches: far reject, LOS water x2; game bank left 13), gt-wk (4 steps), gt-ws, gt-wt; then H2 (handlers) - CONFLICT on game-bank bytes: wg used 43, handlers want all: decide with H2's ledger.
