@@ -9,4 +9,5 @@ if [ -n "$7" ]; then python3 $R/bench/mkblog.py $T $O > $O/cmds.txt; export ELKC
 if [ -n "$TAINT" ]; then X=$R/build/stage/taint/elkx-taint; python3 $R/gate/taint/mkcmd.py $T/build/min/e $O/taint.log > $O/cmds.txt; [ -z "$DEAD" ] || echo "dead $O/dead.txt" >> $O/cmds.txt; export ELKCMDS=$O/cmds.txt; fi
 env KEYS=$R/bench/p20-full.keys.bin KEYOFF=$((L+1)) BUILD=$PD SPSYM=$T/build/sp/symbols.txt PFSYM=$T/build/pf/symbols.txt ELKX=$X ${TNV:+TN="$TNV"} PIC=0 MAXBAD=0 PICTMP=$O TRACEOUT=$O/trace GTOUT=$O/gt.bin FIELDSOUT=$O/fields.bin \
   node $R/bench/h/elkrun.mjs $N > $O/log 2> $O/err
+[ ! -f $O/t.bin ] || python3 $R/bench/blmerge.py $O
 rm -f $PD/*; rmdir $PD; echo done >> $O/log

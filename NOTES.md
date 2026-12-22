@@ -29,6 +29,27 @@ commits only): the tidy, faster rebuild of the Acorn Electron port of BBC Exile,
 - `git add -A` only in a directory that is all yours: once it swept a stranger's files into local commits (rebuilt without them, unpushed).
 - gate/h/keys.mjs makes `KB_SO` as E38 does: a build from before E38 must be measured with the older file (the stored sets of base, fin5, fin7, e28 are fine).
 
+## ROUND FIVE (the user, 2026-12-22, verbatim: "can we get rid of some flicker by making some room in the hot bank and selectively adding a few large sprites to the
+hot set?")  THE OBJECTIVE IS HALF-DRAWN OPS, NOT CYCLES.  Same gates, rulings, one stream, at most 4 emulators at nice 10.  a048243 / fin10 stays the good build.
+The coordinator's measurements (fin10, RP=1 logs build/stage/flk/{w,b2,b4}.npz, bench/torn.py): 98% of torn ops involve a sheet image: &17 (12x19, the explosion, 18
+palette/way combinations) sheet both sides 111 / 168 (windows / B2), hot + sheet 35 / 61, both hot 2 of 1,097; &39 (16x32, the boulder) 61 / 167; &5D 34 / 74; &4B 22 / 44.
+Evaluate FIRST an INDEXED hot image: one copy of &17 (247 B, both alignments), coloured through a 16-entry table as drawn; the other way round from the same copy (columns
+reversed, other alignment, pixel-exchanged table: check odd and even widths); then &5D hot (221 B), &4B indexed (160).  Check, not assume: (a) indexed images in the
+unit line jobs, else what today's hot &17 loses; (b) the cost model and restart rule (xr_ci, lw_iq); (c) other multi-palette sprites sharing one copy; (d) code bytes (hot: 0 free).
+The boulder separately: does a hot pair fit a tail at all (10-11K cycles against 11.6K; an earlier note 14.6K)?  If not: old and new in one pass over their union.
+Measure before / after on windows, B2, B4: torn ops by sprite and in total, displayed fields showing a half-drawn sprite, speed table, lateness, ten loops.  Evicting small hot
+images is allowed.  A small mean cost is acceptable, stated; own worst 1% more than about 0.5% worse: STOP and bring the numbers.  Then final gates, dist/, REPORT.md, explainer, notes.
+
+### Round five, state: STOPPED at the coordinator's limit (own worst 1% more than about 0.5% worse); nothing kept, fin10 stands
+Built out of the brief's order: the split exchange (E41, branch `e41-split`, snapshot bx1), not the indexed hot image, which is still NOT evaluated.
+An op no tail holds is done in horizontal parts, both images' share of each, the next display waited for between parts.  bench/flick.py counts:
+fields showing a sprite with a part missing, fin10 -> bx1: windows 389 -> 102, B2 838 -> 209, B4 21 -> 12.  Sheared fields (new above a line, old
+below it, nothing missing) 0 -> 703, 1,462, 26.  posab 0 of 112 not identical.  Not run: whole recording, taint, tools, edge, sound, proofs.
+Against it: windows mean +0.49%, worst windows +0.94%, own worst 1% +3.89%, 0.1% +3.57%; ten loops 93 -> 92; late.sh FAILS (B2: 1 op, the man's,
+2 loops late).  Cause: the wait spins in the tail, about 0.8 of a field each, and the waits add up to the whole mean cost.
+Idea, untested: leave the tail between parts and go on in the next one, so the game runs meanwhile (state to keep; the hot bank has 0 bytes free).
+bx1's hot set is 118 images against 125 (the code's bytes).
+
 ## ROUND FOUR: DONE (coordinator's brief, 2026-12-22, after round three was accepted; same rulings, gates, one stream; commit each kept step)
 f0861b6 and its dist/ image stay the good build until something beats them AND is fully gated.  Lateness: the coordinator accepts it was the tool.
 1. The climb over ALL banks (tile, spr, hot too): real thunk cost by kind of crossing, clusters moved together, support code into the game bank,
