@@ -1048,5 +1048,14 @@
   "desc": "",
   "worth": "-0.10% (3.071 -> 3.068), -0.06% worst windows; posab 0 of 112; +81 bank bytes",
   "hunks": 2
+ },
+ {
+  "id": "P42",
+  "name": "key-stubs",
+  "group": "P",
+  "title": "The key functions' stubs gone",
+  "desc": "function_table and its high bytes hold each key function's own address: the 23 stubs are gone; the 'not while held' flag is a 39-byte cold table (function_table_f) that pk_down reads.",
+  "worth": "68 game-bank bytes",
+  "hunks": 2
  }
 ]

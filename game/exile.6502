@@ -439,70 +439,21 @@ org base_address
 .pk_cmp
     CMP #1
 .pk_down
-    LDA function_table_h,X      ; get routine pointer MSB (plus
-                                ; flag... see table)
-    ROR A                       ; put held flag into bit 7; put table
-                                ; flag into C
+    LDA function_table_f,X      ; (H2) the table's flag into C, held (C on entry) into bit 7
+    ROR A
     BPL L01BF                   ; branch taken if newly pressed
     BCS key_just_rts            ; if held, and table flag set, skip it
 .L01BF
-    ORA #$80                    ; Port: was AND #$7F before L01BF; the targets are in the hot
-                                ; bank (&8000-&BFFF), whose addresses' top bit the table drops
-    STA cf_jmp+2                ; SMC: operand high byte (the hot-bank address's high byte, A on entry)
+    LDA function_table_h,X      ; (H2) the function's address, whole: it may be anywhere (the cold area or the bank)
+    STA cf_jmp+2                ; SMC: operand high byte
     LDA function_table,X
-    STA cf_jmp+1                ; SMC: operand low byte (the tables now hold the routine's address, not address-1)
+    STA cf_jmp+1                ; SMC: operand low byte
 .cf_jmp
     JMP &8000                   ; SMC: operand patched above; tail call, the routine's RTS returns to pk_down's caller (call_function inlined)
 .key_just_rts                   ; Port: the unused keys' function, in the hot bank (just_rts is
     RTS                         ; in main RAM, and the table needs a hot address); also pk_ret's RTS
                                 ; ORs in the eighth: a key's function must be in the bank.  So the tables name these
                                 ; stubs, and the functions themselves, run only when a key goes down, may be cold)
-.p_kf_change_to_weapon
-    JMP change_to_weapon
-.p_kf_drop_object
-    JMP drop_object
-.p_kf_f9_pressed
-    JMP f9_pressed
-.p_kf_fire_weapon
-    JMP fire_weapon
-.p_kf_lower_gun_aim
-    JMP lower_gun_aim
-.p_kf_move_up
-    JMP move_up
-.p_kf_or_extra_with_0f
-    JMP or_extra_with_0f
-.p_kf_p_pressed
-    JMP p_pressed
-.p_kf_pause
-    JMP pause
-.p_kf_pick_up_object
-    JMP pick_up_object
-.p_kf_play_whistle_1
-    JMP play_whistle_1
-.p_kf_play_whistle_2
-    JMP play_whistle_2
-.p_kf_raise_gun_aim
-    JMP raise_gun_aim
-.p_kf_reset_gun_aim
-    JMP reset_gun_aim
-.p_kf_retrieve_object
-    JMP retrieve_object
-.p_kf_scroll_viewpoint
-    JMP scroll_viewpoint
-.p_kf_store_object
-    JMP store_object
-.p_kf_store_teleport
-    JMP store_teleport
-.p_kf_swap_direction
-    JMP swap_direction
-.p_kf_teleport_player
-    JMP teleport_player
-.p_kf_throw_object
-    JMP throw_object
-.p_kf_use_booster
-    JMP use_booster
-.p_kf_volume_control
-    JMP volume_control
 ; Area: cold
 ; (TK: the sound driver's tables at the cold area's head, at fixed places in main memory: the envelope table within a page (&0518-&05E7),
 ;  then the channels' state, each table within a page, and the volume: the tick's fixed-time items in the spr bank read them: min/sndk.6502)
@@ -2019,86 +1970,92 @@ CMP #$18                        ; clear if object has been hit
     equb $E0,$10,$4A,$80
 .sound_channel_data_ls
     equb $00,$00,$00,$00
-.function_table
-equb LO(p_kf_pause)
-equb LO(p_kf_change_to_weapon)
-equb LO(p_kf_change_to_weapon)
-equb LO(p_kf_change_to_weapon)
-equb LO(p_kf_change_to_weapon)
-equb LO(p_kf_change_to_weapon)
-equb LO(p_kf_change_to_weapon)
-equb LO(p_kf_change_to_weapon)
-equb LO(p_kf_change_to_weapon)
-equb LO(p_kf_change_to_weapon)
-equb LO(p_kf_change_to_weapon)
-equb LO(p_kf_f9_pressed)
-equb LO(p_kf_retrieve_object)
-equb LO(p_kf_fire_weapon)
-equb LO(p_kf_reset_gun_aim)
-equb LO(p_kf_scroll_viewpoint)
-equb LO(p_kf_scroll_viewpoint)
-equb LO(p_kf_scroll_viewpoint)
-equb LO(p_kf_scroll_viewpoint)
-equb LO(p_kf_lower_gun_aim)
-equb LO(p_kf_raise_gun_aim)
-equb LO(p_kf_use_booster)
-equb LO(p_kf_or_extra_with_0f)
-equb LO(p_kf_swap_direction)
-equb LO(p_kf_play_whistle_2)
-equb LO(p_kf_play_whistle_1)
-equb LO(p_kf_teleport_player)
-equb LO(p_kf_store_teleport)
-equb LO(p_kf_throw_object)
-equb LO(p_kf_drop_object)
-equb LO(p_kf_pick_up_object)
-equb LO(p_kf_store_object)
-equb LO(p_kf_volume_control)
+.function_table                 ; (H2: the tables hold each function's own address, both bytes, so the p_kf_* stubs are gone; the 'not while
+                                ; held' flag has its own table, in the cold area.  These two stay in the bank: gate/h/kbtest.mjs uses them there)
+equb LO(pause)
+equb LO(change_to_weapon)
+equb LO(change_to_weapon)
+equb LO(change_to_weapon)
+equb LO(change_to_weapon)
+equb LO(change_to_weapon)
+equb LO(change_to_weapon)
+equb LO(change_to_weapon)
+equb LO(change_to_weapon)
+equb LO(change_to_weapon)
+equb LO(change_to_weapon)
+equb LO(f9_pressed)
+equb LO(retrieve_object)
+equb LO(fire_weapon)
+equb LO(reset_gun_aim)
+equb LO(scroll_viewpoint)
+equb LO(scroll_viewpoint)
+equb LO(scroll_viewpoint)
+equb LO(scroll_viewpoint)
+equb LO(lower_gun_aim)
+equb LO(raise_gun_aim)
+equb LO(use_booster)
+equb LO(or_extra_with_0f)
+equb LO(swap_direction)
+equb LO(play_whistle_2)
+equb LO(play_whistle_1)
+equb LO(teleport_player)
+equb LO(store_teleport)
+equb LO(throw_object)
+equb LO(drop_object)
+equb LO(pick_up_object)
+equb LO(store_object)
+equb LO(volume_control)
 equb LO(move_left)               ; (g84: in the bank: no stub)
 equb LO(move_right)               ; (g84: in the bank: no stub)
-equb LO(p_kf_move_up)
-equb LO(p_kf_p_pressed)
+equb LO(move_up)
+equb LO(p_pressed)
 equb LO(move_down)               ; (g84: in the bank: no stub)
 equb LO(key_just_rts)
 .function_table_h
-equb ((HI(p_kf_pause) AND $7F)<<1) OR 0  ; Port: AND $7F
-equb ((HI(p_kf_change_to_weapon) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_change_to_weapon) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_change_to_weapon) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_change_to_weapon) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_change_to_weapon) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_change_to_weapon) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_change_to_weapon) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_change_to_weapon) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_change_to_weapon) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_change_to_weapon) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_f9_pressed) AND $7F)<<1) OR 0  ; Port: AND $7F
-equb ((HI(p_kf_retrieve_object) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_fire_weapon) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_reset_gun_aim) AND $7F)<<1) OR 0  ; Port: AND $7F
-equb ((HI(p_kf_scroll_viewpoint) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_scroll_viewpoint) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_scroll_viewpoint) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_scroll_viewpoint) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_lower_gun_aim) AND $7F)<<1) OR 0  ; Port: AND $7F
-equb ((HI(p_kf_raise_gun_aim) AND $7F)<<1) OR 0  ; Port: AND $7F
-equb ((HI(p_kf_use_booster) AND $7F)<<1) OR 0  ; Port: AND $7F
-equb ((HI(p_kf_or_extra_with_0f) AND $7F)<<1) OR 0  ; Port: AND $7F
-equb ((HI(p_kf_swap_direction) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_play_whistle_2) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_play_whistle_1) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_teleport_player) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_store_teleport) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_throw_object) AND $7F)<<1) OR 0  ; Port: AND $7F
-equb ((HI(p_kf_drop_object) AND $7F)<<1) OR 0  ; Port: AND $7F
-equb ((HI(p_kf_pick_up_object) AND $7F)<<1) OR 0  ; Port: AND $7F
-equb ((HI(p_kf_store_object) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(p_kf_volume_control) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(move_left) AND $7F)<<1) OR 0  ; Port: AND $7F (g84: the function itself, in the bank)
-equb ((HI(move_right) AND $7F)<<1) OR 0  ; Port: AND $7F (g84: the function itself, in the bank)
-equb ((HI(p_kf_move_up) AND $7F)<<1) OR 0  ; Port: AND $7F
-equb ((HI(p_kf_p_pressed) AND $7F)<<1) OR 1  ; Port: AND $7F
-equb ((HI(move_down) AND $7F)<<1) OR 0  ; Port: AND $7F (g84: the function itself, in the bank)
-equb ((HI(key_just_rts) AND $7F)<<1) OR 0  ; Port: AND $7F
+equb HI(pause)
+equb HI(change_to_weapon)
+equb HI(change_to_weapon)
+equb HI(change_to_weapon)
+equb HI(change_to_weapon)
+equb HI(change_to_weapon)
+equb HI(change_to_weapon)
+equb HI(change_to_weapon)
+equb HI(change_to_weapon)
+equb HI(change_to_weapon)
+equb HI(change_to_weapon)
+equb HI(f9_pressed)
+equb HI(retrieve_object)
+equb HI(fire_weapon)
+equb HI(reset_gun_aim)
+equb HI(scroll_viewpoint)
+equb HI(scroll_viewpoint)
+equb HI(scroll_viewpoint)
+equb HI(scroll_viewpoint)
+equb HI(lower_gun_aim)
+equb HI(raise_gun_aim)
+equb HI(use_booster)
+equb HI(or_extra_with_0f)
+equb HI(swap_direction)
+equb HI(play_whistle_2)
+equb HI(play_whistle_1)
+equb HI(teleport_player)
+equb HI(store_teleport)
+equb HI(throw_object)
+equb HI(drop_object)
+equb HI(pick_up_object)
+equb HI(store_object)
+equb HI(volume_control)
+equb HI(move_left)
+equb HI(move_right)
+equb HI(move_up)
+equb HI(p_pressed)
+equb HI(move_down)
+equb HI(key_just_rts)
+; Area: cold
+.function_table_f               ; (H2) bit 0: the function is not called while its key is held
+    equb 0,1,1,1,1,1,1,1,1,1,1,0,1,1,0,1,1,1,1,0,0,0,0,1,1,1,1,1,0,0,0,1,1,0,0,0,1,0,0
+; Area: low
+.key_tables_end                 ; (H2: a named label, so that the tag above starts a block)
 ctrl_key_index=22
 shift_key_index=38
 boost_key_index=21
