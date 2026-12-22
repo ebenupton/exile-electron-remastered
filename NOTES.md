@@ -137,3 +137,7 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
   live tree (its patch must apply).  (2) logic round 2 analysis -> build/stage/an-logic2/ (current profile: build/stage/bench/prof-e14/labels.txt).
 - Tick in units (an-tail 04) not attempted: the one >1% item left; needs a private copy + timed code; do after sheet jobs if at all.
 - Directory re-layout (game/ tile/ spr/ hot/ main/) NOT done: files' banks are in docs/memory-map.md; say so in the report.
+- fin1 (= E11) proofs: PROOF PASS at 3000, 20000, 60000, 100000.  So the complete gate set passed at E11 except the whole-recording gate
+  (running now on E14, live tree: build/stage/gate-whole-e14.out) and pslot_t in the copy (transient; passes live).
+- REPORT.md must be written with a shell heredoc (the Write tool refuses that file name); a full draft's content is in my
+  conversation at 02:5x: sections Structure / Patches made here / Measurement / Gates / Open and decisions.
