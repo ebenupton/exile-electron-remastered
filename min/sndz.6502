@@ -9,6 +9,7 @@ snd_susp = &E0                  \ the sample player's: non-zero, the driver keep
 snd_sync = &E1                  \ bit 0: the divider must be written at the next snd_w1 (snd_w1 leaves it = suspended)
 snd_n    = &E2                  \ (pm, plan section 65) the tick's charge to the tail's time: SND_C0, + SND_CC (or one more) each channel the tick ticks
 SND_C0   = 8                    \ (pm) measured from snd_rx to its return (plan 61.3): no channel 476 cycles at most (7.4 units); each channel ticked
+SQ_CH    = 2                    \ (E17) the charge of a tick handed to the units (sq_end's hand-over: about 100 cycles)
 SND_CC   = 11                   \ at most 680 more (1: 1,156; 2: 1,526; 3: 1,992; 4: 2,292 cycles: 18.1, 23.8, 31.1, 35.8 units)
 XB_Z     = &FB                  \ (pm) the sprite bank's xb, the tail's time left (64-cycle units): zero page, so that the stub can zero it (pm_nst)
 snd_rnd  = &E3                  \ the noise's pseudo-random byte (an 8-bit LFSR: never 0)

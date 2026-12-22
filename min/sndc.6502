@@ -30,6 +30,8 @@
     LDX #1
     JSR increment_game_time_X
 .sd_x
+    LDA #SQ_CH                  \ (E17) a tick handed over is charged to the next tail's time as its hand-over only
+    STA snd_n
     CLC
     RTS
 .sd_no

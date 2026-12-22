@@ -28,9 +28,9 @@
     JSR sq_del
     BCC nx_d
     JSR snd_run                 \ (the last tick's items are still owed: this one here, I set)
-.nx_d
     LDA #SND_C0                 \ as sp_exec leaves them when it finds nothing: the tick's charge begun again, the next field's time
     STA snd_n
+.nx_d
     LDA #XB_NT
     STA XB_Z
     JMP lw_iq                   \ cur_bank paged, the foreground's X, Y, A, RTI

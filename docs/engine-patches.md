@@ -189,3 +189,11 @@ Full gates at P19 (`gate/all.sh fin2`): TN identical at every loop for the whole
 2,960,706,905: -7.47% against the baseline's 3,199,657,853), posab 0, tools clean, edge 301-360 0 not clean, eqstick,
 forced effects, uiflow on four models PASS, proofs PASS at 3,000 / 20,000 / 60,000 / 100,000; `gate/whole.sh`:
 GATE PASS at 115,570 loops.
+
+## E17 A handed-over tick charges the next tail only its hand-over
+The tail's time is charged for the tick (`snd_n`: 8 units, and 11 a channel). A tick handed to the units (E16) costs the
+tail about 100 cycles, so `sq_del` leaves `snd_n` at `SQ_CH` (2). 3.163 / 4.963 -> 3.161 / 4.963 (-0.08% / 0), own
+worst 1% -0.28%, 0.1% -1.84%; ops half drawn 1.26% -> 1.30%.
+
+Tried after it, not kept (`experiments/silent-tick-one-column.diff`): a tick with every channel at rest handed over
+when one column of the units' room is free (the stepping slot flagged apart): 3.164 / 4.971, worse than without.
