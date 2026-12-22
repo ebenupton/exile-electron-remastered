@@ -92,6 +92,13 @@ ASSERT scroll_square_offset_x = scroll_square_offset_x_low + 2 AND scroll_square
     DEX
     DEX
     BPL ax
+    LDA rg_ln                   \ (W22) the across spans now and before equal (rg_xs, ro's operand: 0): a row that was in S has no square that entered
+    EOR rg_lp
+    STA ro+1
+    LDA rg_wn
+    EOR rg_wp
+    ORA ro+1
+    STA ro+1
     LDA rg_ln+2                    \ every square of S, down then across
     STA rg_sy
     LDA rg_wn+2
@@ -101,6 +108,15 @@ ASSERT scroll_square_offset_x = scroll_square_offset_x_low + 2 AND scroll_square
     STA rg_sx
     LDA rg_wn
     STA rg_ci
+    LDA rg_sy                   \ (W22, docs/audits/worst-ten.md finding 22: the row's test made once a row: a row in S before, the spans equal: none of
+    SEC                         \ its squares passes cl's tests (each is within the old span across, and the row within it down): the next row.
+    SBC rg_lp+2                 \ The squares that do enter go to L3767 in the same order as before)
+    CMP rg_wp+2
+    BEQ ro
+    BCS cl
+.ro
+    LDA #0                      \ (SMC: rg_xs)
+    BEQ rn
 .cl
     LDA rg_sx                      \ in S before: (x - lo) <= w both ways
     SEC
@@ -130,6 +146,7 @@ ASSERT scroll_square_offset_x = scroll_square_offset_x_low + 2 AND scroll_square
     INC rg_sx
     DEC rg_ci
     BPL cl
+.rn
     INC rg_sy
     DEC rg_cj
     BPL rl

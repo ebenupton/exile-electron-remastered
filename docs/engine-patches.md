@@ -344,3 +344,6 @@ half drawn 0.99%. tcheck, lwtest, pslot_t, jcal 0 wrong. Against the baseline: -
 ## E30 (worst-ten 23) The earthquake's rectangle made again only when its squares change
 `tile/pf.6502` pq_chk (146 tile bytes): an earthquake's tail re-made the wanted rectangle (448 cycles) every field, nearly always the
 same. PF_AFT moves to &BA80 (the stub's part is 126 bytes: half a page reserved, not a page).
+
+## E31 (worst-ten 22) rd_gen's row test once a row
+`main/redraw.6502`: a row of the spawning view that was in it before, with the same columns, is passed over whole (39 main bytes).
