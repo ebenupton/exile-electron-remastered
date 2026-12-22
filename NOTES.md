@@ -122,3 +122,18 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
   mx_sync must stay in main memory since P02: it pages banks).  WST (an-wst) needs 822 B of main (not enough room now): dropped.
 - NEXT: an-tail 05 (qu_nx part) + 10, 08; sheet jobs 02; then full gates (gate/all.sh NAME) + bench/measure.sh; HOTBYTES tune; tree
   layout by bank; docs (README, memory-map, engine-api, REPORT).  If budget remains: tick in units (an-tail 04).
+- 02:3x STATE (22 Dec).  HEAD: E14.  3.251 / 5.154 / 11.634 / 14.250 = -5.09% / -4.33% / -2.70% / -2.15% vs base; torn 1.30%; never 0.
+  Since the last note: E12 (rows queued directly + others' short rows, HOTBYTES 9100, -0.29%), E13 (particles' clip, -0.08%),
+  E14 (XB_BIG 165: torn 1.41 -> 1.30).  Dropped: waited-op-first (E15), XB_SAFE 165, settled-silence tick.
+  fin1 (= E11) full gates: TN identical, free cycles 3,005,982,233 (-6.05%); posab 0; quick all PASS; edge 301-360 clean; tools OK except
+  pslot_t in the gate COPY ("no slot: @timeout": rerun live: at E13 live it was 1040/0); proofs running (build/stage/gate/fin1/proof-*).
+  fin1 full measure: B2 -4.33% / -2.25% / -1.72%; B4 -2.80% / -2.35% / -1.56%.
+  gate/whole.sh must be run on the LIVE tree at the end (it is not in gate/all.sh); the ORACLE build needs min/gfxc.6502 min/vwe.6502
+  in its glue list (done).
+  Docs written: README.md, docs/memory-map.md, docs/engine-api.md, docs/engine-patches.md, docs/patches.md (auto), docs/plan.md.
+  STILL TO WRITE: REPORT.md (final table, gates, decisions, open items).
+- HELPERS RUNNING: (1) sheet jobs implementation in the private copy build/stage/gt-sj (will leave SJ.patch + SJ-REPORT.md there):
+  UNTIL IT REPORTS DO NOT EDIT sp/part.6502 sp/pa.6502 sp/ax.6502 sp/plot.6502 sp/sp.6502 sp/path.6502 sp/costs*.6502 sp/dx.6502 in the
+  live tree (its patch must apply).  (2) logic round 2 analysis -> build/stage/an-logic2/ (current profile: build/stage/bench/prof-e14/labels.txt).
+- Tick in units (an-tail 04) not attempted: the one >1% item left; needs a private copy + timed code; do after sheet jobs if at all.
+- Directory re-layout (game/ tile/ spr/ hot/ main/) NOT done: files' banks are in docs/memory-map.md; say so in the report.
