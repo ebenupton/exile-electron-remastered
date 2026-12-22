@@ -6740,7 +6740,7 @@ cold free13
      27FD   00
      27FE   00
      27FF   00
-     2800   8D 92 80 ... INCBIN "build/sp/SPLOW.bin"
+     2800   8D 62 80 ... INCBIN "build/sp/SPLOW.bin"
 Including file main/lowfx.6502
 Processed file 'main/lowfx.6502' ok
 Including file main/uilow.6502

@@ -161,20 +161,20 @@ REG['hot'] = R('hot', [
  ('sp_start', 'entry vectors', 'c', "Four jumps: <code>sp_init</code>, <code>sp_act</code> (show, ensure, a loop's start), <code>sp_exec</code> (the tail's drawing), <code>sp_field</code>."),
  ('w_x', 'window and colour-table slots', 'v', "The window as this bank keeps it (<code>w_x</code>, <code>w_y</code>, <code>w_pa</code>) and <code>ct_a</code>, which sixteen colour tables are made."),
  ('r576l', 'row tables', 'd', "576 times a row, low and high, for rows -6 to 25: a cell row's place in the ring."),
- ('sp_x', 'pixel-pair tables', 'd', "<code>sp_x</code>, <code>sp_ptv</code>, <code>sp_pvv</code> and <code>sp_bank</code>."),
- (0x8093, 'hot images: room 1', 'i', "Hot images placed in a gap by the generator (<code>hot/mksp.py</code> ROOMS)."),
+ ('sp_bank', 'bank number', 'v', "<code>sp_bank</code>."),
+ (0x8063, 'hot images: room 1', 'i', "Hot images placed in a gap by the generator (<code>hot/mksp.py</code> ROOMS)."),
  (0x80F3, 'stub entry, restart table', 'd', "<code>JMP sp_exec2</code> (the stub's entry in a field with no tail) and <code>sp_rw</code>, the five addresses the stub uses to restart an interrupted screen byte."),
- (0x8100, 'single variables', 'v', "101 bytes of single variables, laid out by <code>hot/mkvars.py</code>."),
+ (0x8100, 'single variables', 'v', "102 bytes of single variables, laid out by <code>hot/mkvars.py</code>."),
  ('sprite_width_lookup', 'sprite size tables', 'd', "Copies of the game's width and height tables, 125 bytes each."),
  ('xs_stg', 'xs_stg, ct_used', 'c', "A sheet span's variables staged to page 1 before the thunk to the spr bank; is a colour table still in use."),
- (0x82B2, 'hot images: room 2', 'i', "More hot images, in the gap before the loops' page."),
+ (0x82B3, 'hot images: room 2', 'i', "More hot images, in the gap before the loops' page."),
  ('qu_y', 'line loops: upright', 'c', "<code>qu_*</code>: one cell row of a hot image exclusive-ored into the ring. All five loops are in one page."),
  ('qd_y', 'line loops: upside down', 'c', "<code>qd_*</code>: the same for an image drawn bottom up."),
  ('qh_nc', 'line loops: next cell row', 'c', "<code>qh_nc</code>, <code>qh_cell</code>: on to the image's next cell row."),
  ('qu_cell', 'line loops: first lines', 'c', "<code>qu_cell</code>, <code>qd_cell</code>: a cell's first line, upright and upside down."),
  ('ct_p', 'slot arrays', 'v', "<code>ct_p</code> (each colour table's palette), <code>D_c</code>, <code>D_b</code>, <code>D_lp</code>: one byte a slot."),
  ('jq_n', 'job queue', 'v', "The line-loop jobs: counters, then seven arrays of sixteen (<code>jq_sl</code> to <code>jq_c</code>). The tail queues cell rows here; the long slot's units draw them."),
- ('sp_data', 'hot images: pool', 'i', "The hot images other than the man's block, each a plain rectangle at both pixel alignments, none crossing a page."),
+ ('sp_data', 'hot images: pool', 'i', "Four buffers of 133 bytes, at the start of the first four pages, that the game fills with coloured sheet images as it publishes them (<code>hot/bf.6502</code>); and the hot images other than the man's block, each a plain rectangle at both pixel alignments, none crossing a page."),
  (MX_LO, "hot images: the man's block", 'i', "The man's sixteen images in one palette and nothing else. <code>mx_go</code> turns the whole block over to his other palette (&amp;3E and &amp;33) in place."),
  ('sp_sl', 'sheet rectangle table', 'd', "<code>sp_sl</code>, <code>sp_sh</code>: where each of the 125 sprites is in the spr bank's sheet."),
  ('sp_xt', 'hot image tables', 'd', "<code>sp_xt</code>; <code>sp_hx</code> (each sprite's first hot image); <code>sp_hs</code>, <code>sp_hp</code>, <code>sp_hl</code>, <code>sp_hh</code>: each hot image's sprite, palette and two addresses."),
@@ -184,6 +184,7 @@ REG['hot'] = R('hot', [
  ('qu_nx', 'cell row set-up', 'c', "<code>qu_nx</code>, <code>qn_q</code>, <code>qn_d</code>: a cell row after the first, drawn or queued."),
  ('x_span', 'x_span', 'c', "A span of a record."),
  ('q_locate', 'locate an image', 'c', "<code>q_locate</code>, <code>ct_get</code>: hot image or sheet, and the colour table for the palette."),
+ ('bk_s', 'image buffers', 'c', "<code>hot/bf.6502</code>: which image is in each of the four buffers, <code>bf_get</code> (find it, or fill a free one a column at a time)."),
  ('sp_dr', "a loop's start", 'c', "<code>sp_dr</code>, <code>sp_act</code>: every op published two loops ago is drawn before the loop goes on."),
  ('mx_go', "the man's palette swap", 'c', "<code>mx_go</code>: may the man's block be turned over? The turn itself, which runs twice in a hundred thousand loops, is <code>mx_turn</code> in main memory."),
  ('R_cl', 'records', 'v', "Twelve arrays of 32 (two records a slot: drawn and pending), the queue <code>D_q</code>, <code>D_l</code>, <code>xl_h</code>, each record's cost <code>R_cs</code>."),
@@ -309,6 +310,7 @@ REG['spr'] = R('spr', [
  ('plot_sprite', 'plot logic: plot_sprite', 'c', "Exile's <code>plot_sprite</code> cut to what the logic reads: sizes, on or off the view, has the object changed. Ends in <code>TH_ACT</code> into the hot bank."),
  ('ps_fast', 'plot logic: fast accept', 'c', "The commonest case decided early."),
  ('ax2_lo', 'sheet loop: up-down', 'c', "<code>spr/ax2.6502</code>: the up-down loop <code>d_*</code>, and <code>aq_2</code>, which puts an interrupted store right."),
+ ('ax_bf', 'buffer fill', 'c', "<code>ax_bf</code>: one column of a sheet image coloured into page 1 for the hot bank's buffers (from <code>TH_CT</code>)."),
  (S['ax2_end'], 'free', 'f', "Free. The Supervisor's overlay uses everything from &amp;8A67 to here while it runs."),
  (0xB000, 'UI: control block', 'v', "<code>AUX_CTL</code>: the position's kind and state, has the game bank run, was the Supervisor entered from the game, the file's name."),
  (0xB020, 'unused', 'r', "Left for the control block."),
@@ -825,6 +827,7 @@ body = f"""
 <h2>The hot bank: the fast blitter and its images</h2>
 <p>The hot bank draws sprites. The game never calls it to draw; the plot logic in the spr bank tells it to <b>show</b> an object's image in a <b>slot</b> (one of sixteen, one for each of the game's object slots), and the bank writes a <b>record</b>: the image's rectangle in world coordinates. Later, in the tail, the <b>executor</b> turns dirty records into pixels, cutting each to the window as it then is. Rows it has no time for are queued as <b>jobs</b> for the long slot's units.</p>
 <p>The <b>hot set</b> is the {NHOT} images (a sprite, a palette and a way round) that a recorded playthrough showed to be worth the most cycles. Each is stored as a plain rectangle of screen bytes at both pixel alignments, so drawing one is an exclusive-or loop with no colour lookup. They take {n(hotimg_total)} bytes, over half the bank. Everything else comes from the sheet in the spr bank, at about 700 cycles more a draw (<code>docs/repick.md</code>).</p>
+<p>A sheet image was also what flickered: too slow to be taken off and put back between two displays. So one of 40 to 133 bytes is coloured once, by the game, into one of <b>four buffers</b> among the hot images when it is published, and is a hot image from then on. Smaller ones are quick enough from the sheet; the four larger ones (16 by 32 pixels, the boulder among them) still come from it.</p>
 <p>The images are in four places, read here from the bank's own address tables: {', '.join(f"{w[3]} rectangles in {w[0][12:]} ({A(w[1])}-{A(w[2])})" for w in HOTWHERE)}. The man's sixteen images have a block to themselves so that the whole block can be converted in place when his palette changes.</p>
 <figure><div class="scroll">{bankfig('hot', 'The hot bank')}</div>
 <figcaption>The hot bank to scale. Pink is image data.</figcaption></figure>
@@ -852,6 +855,7 @@ body = f"""
  ('&amp;0118-&amp;011F', '<code>xz_a</code>, <code>xz_cnt</code>, <code>xz_r</code>, <code>xz_ud</code>, <code>xz_cp</code>, <code>xz_nc</code>', 'hot <code>xs_stg</code>', "spr bank's sheet loop", "A sheet span: screen address, line count, row, direction, the image's pointer, columns."),
  ('&amp;0120, &amp;0123', '<code>x_k</code>, <code>x_ct</code>', 'hot executor', "spr bank's sheet loop", "The span's key and the record's colour table."),
  ('&amp;0124-&amp;0128', '<code>PA_IQ</code>, <code>PA_WX</code>, <code>PA_WY</code>', 'hot <code>sp_fgt</code>', "spr <code>pa_forget</code>", "The step about to be made and the window's place."),
+ ('&amp;0130-&amp;0155', '<code>BF_ST</code>, <code>BF_K</code>, <code>BF_CP</code>, <code>BF_H</code>, <code>BF_CT</code>, <code>BF_KD</code>', 'hot <code>bf_get</code>, spr <code>ax_bf</code>', 'each other', "A column of an image on its way from the sheet to a buffer (32 bytes), and where in the image it is."),
  ('&amp;0129-&amp;012E', '<code>PA_CX</code>, <code>PA_CW</code>, <code>PA_CR</code>, <code>PA_CN</code>, <code>PA_WP</code>', 'hot <code>sp_clp</code>', "spr <code>pa_clpa</code>", "The clip: column, width, row, rows, the window's first cell."),
 ], 'wide')}
 <h3>Page 2</h3>
