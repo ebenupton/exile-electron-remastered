@@ -85,3 +85,11 @@ Game bank 23 -> 299 bytes free; spr 268 free. 3.333 / 5.258 / 11.882 / 14.375 ->
 (+0.09% mean: a thunk in a third of the loops); the 112 positions 0 not identical; 3,000-loop gate PASS.
 Sound: E3's tick from the stub checked with the forty effects alone (`gate/snd.sh`): 942 writes, every register and
 value the same in the same order as the baseline's, each within 6 us of its time.
+
+## E7 The sound tick's channel step in line, twice (an-logic 01)
+Each ticked channel called `snd_proc` twice, the second time between four INX and four DEX. Both bodies are in line in
+`st_go` (the pitch half with every table at + 4), out of the loop's line; an idle channel falls through to the next.
+The same instructions on the same bytes in the same order: the forty effects' write sequences are the baseline's
+(`gate/snd.sh`: 942 writes, identical). +60 game-bank bytes (209 free).
+3.326 / 5.247 / 11.870 / 14.625 -> 3.311 / 5.209 / 11.708 / 14.312 (-0.46% mean random, -0.72% worst windows, -1.36%
+own worst 1%, -2.14% own worst 0.1%); ops half drawn 1.37%; the 112 positions 0 not identical; 3,000-loop gate PASS.

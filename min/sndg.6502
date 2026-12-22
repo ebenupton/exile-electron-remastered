@@ -14,50 +14,11 @@
     STA snd_bx
     LDX sound_max_channels
 .st_lp
-    LDA sound_duration_low,X    \ a channel at rest (amplitude envelope done, amplitude under 2) is passed over: its level
-    BNE st_go                   \ is 0 and nothing of it changes (the original's tick would leave it as it is)
+    LDA sound_duration_low,X
+    BNE st_go
     LDA sound_duration,X
     CMP #2
-    BCC st_nx
-.st_go
-    LDA snd_n                   \ (tb) each channel ticked: its share of the next tail's charge (C either way: SND_CC or one more)
-    ADC #SND_CC
-    STA snd_n
-    JSR snd_proc                \ the amplitude envelope
-    BCS st_h2
-    LDA sound_duration,X        \ (ended: it falls by 2 a field, C = 0)
-    SBC #1
-    BCC st_lv
-    STA sound_duration,X
-.st_h2
-    INX
-    INX
-    INX
-    INX
-    JSR snd_proc                \ the pitch envelope: C as the original's volume write had it
-    DEX
-    DEX
-    DEX
-    DEX
-.st_lv
-    LDA sound_duration,X        \ the level: amplitude less distance, AND volume
-    SBC sound_channel_distances,X
-    BCS P% + 4
-    LDA #0
-    AND volume
-    CPX #0
-    BNE st_cmp
-    CMP #SND_NTHR               \ (the noise channel's bonus, for a noise that is heard at all)
-    BCC st_nx
-    ADC #SND_NB - 1
-    BCC st_cmp
-    LDA #&FF
-.st_cmp
-    CMP snd_bv
-    BCC st_nx
-    BEQ st_nx
-    STA snd_bv
-    STX snd_bx
+    BCS st_go                   \ (C = 1 into st_go's ADC, as the fall-through had it)
 .st_nx
     DEX
     BPL st_lp
@@ -128,42 +89,105 @@
     JMP snd_tick_g
 .so_x
     RTS
-.snd_proc
-    CLC
+.st_go                          \ (P10: a ticked channel, out of line; both halves' snd_proc in line)
+    LDA snd_n
+    ADC #SND_CC
+    STA snd_n
+    CLC                         \ ---- snd_proc for the amplitude half, in line
     LDA sound_duration_low,X
-    BEQ sp_out
+    BEQ spa_out
     LDY sound_channel_table_indexes,X
     LDA sound_channel_counters,X
-    BNE sp_add
+    BNE spa_add
     LDA sound_data_11c4,X
-    BNE sp_nx
+    BNE spa_nx
     DEC sound_duration_low,X
-    BEQ sp_out
-.sp_nx
+    BEQ spa_out
+.spa_nx
     INY
     LDA sound_data_big_lookup_table,Y
-    BPL sp_st
+    BPL spa_st
     DEC sound_data_11c4,X
-    BPL sp_rp
+    BPL spa_rp
     AND #&7F
     STA sound_data_11c4,X
     INY
     TYA
     STA sound_data_11d4,X
-.sp_rp
+.spa_rp
     LDY sound_data_11d4,X
     LDA sound_data_big_lookup_table,Y
-.sp_st
+.spa_st
     STA sound_channel_counters,X
     INY
     TYA
     STA sound_channel_table_indexes,X
-.sp_add
+.spa_add
     LDA sound_duration,X
-                                \ (ZPMOVE-lite) the original's STA used_in_sound: snd_used is written by st_div before any read: dead
     ADC sound_data_big_lookup_table,Y
     STA sound_duration,X
     DEC sound_channel_counters,X
     SEC
-.sp_out
-    RTS
+.spa_out
+    BCS st_h2
+    LDA sound_duration,X
+    SBC #1
+    BCC st_lv
+    STA sound_duration,X
+.st_h2
+    CLC                         \ ---- snd_proc for the pitch half: every table at + 4, X not moved
+    LDA sound_duration_low + 4,X
+    BEQ st_lv
+    LDY sound_channel_table_indexes + 4,X
+    LDA sound_channel_counters + 4,X
+    BNE spp_add
+    LDA sound_data_11c4 + 4,X
+    BNE spp_nx
+    DEC sound_duration_low + 4,X
+    BEQ st_lv
+.spp_nx
+    INY
+    LDA sound_data_big_lookup_table,Y
+    BPL spp_st
+    DEC sound_data_11c4 + 4,X
+    BPL spp_rp
+    AND #&7F
+    STA sound_data_11c4 + 4,X
+    INY
+    TYA
+    STA sound_data_11d4 + 4,X
+.spp_rp
+    LDY sound_data_11d4 + 4,X
+    LDA sound_data_big_lookup_table,Y
+.spp_st
+    STA sound_channel_counters + 4,X
+    INY
+    TYA
+    STA sound_channel_table_indexes + 4,X
+.spp_add
+    LDA sound_duration + 4,X
+    ADC sound_data_big_lookup_table,Y
+    STA sound_duration + 4,X
+    DEC sound_channel_counters + 4,X
+    SEC
+.st_lv
+    LDA sound_duration,X
+    SBC sound_channel_distances,X
+    BCS P% + 4
+    LDA #0
+    AND volume
+    CPX #0
+    BNE st_cmp
+    CMP #SND_NTHR
+    BCC st_nxj
+    ADC #SND_NB - 1
+    BCC st_cmp
+    LDA #&FF
+.st_cmp
+    CMP snd_bv
+    BCC st_nxj
+    BEQ st_nxj
+    STA snd_bv
+    STX snd_bx
+.st_nxj
+    JMP st_nx
