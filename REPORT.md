@@ -1,138 +1,136 @@
 # Report: the tidy build (port4) against the baseline (`port` @ `5968c52`)
 
-Date: 2026-12-22. Build: HEAD of this repository (P27 + E19). Disc image: `dist/exile-electron.ssd`
-(= `build/min/e/exile-min.ssd`).
+Date: 2026-12-22 (second round). Disc image: `dist/exile-electron.ssd` (= `build/min/e/exile-min.ssd`).
 
 ## The short of it
 
-- **Structure: done.** Four banks by role, main memory for cold code and data, the game as the original source plus a
-  numbered patch series, emitted once per area. Parity with the baseline was proved before any performance work
-  (images byte-identical).
-- **Speed: 8% faster, not the 10% aimed at.** Windows: -8.08% mean random, -7.96% worst windows, -8.21% own worst 1%,
-  -7.73% own worst 0.1%. Whole recording in real time (B1): -7.01% mean.
-- **Every gate passes** on the final build. Two faults were introduced on the way, caught by the gates and fixed
-  (below): neither is in the final build.
+- **Speed: the 10% target is met on the benchmark windows**: -10.45% mean random, -10.85% worst windows, -11.12% own
+  worst 1%, -9.87% own worst 0.1%. B2 -9.96%, B4 -12.89%. **Not on the whole recording's mean in real time (B1):
+  -8.81%**, nor on the timing-neutral cycle count (-9.20%). The remaining gap there is about 1.2% (see "Open").
+- **Structure**: four banks by role and main memory; the game is the original source plus 105 patches; the tree is
+  laid out as the machine (`game/ tile/ spr/ hot/ main/`), every image byte-identical across the move.
+- **Every gate passes** on the final tree. The particle fidelity bar was relaxed in the worst scene by the user's
+  ruling (wind 0.70; thrust unchanged at 0.90); the build reads thrust 0.98, wind 0.84.
 
-## Banks
+## Banks (free bytes as the memory-map audit counts them: every free row)
 
-| bank | role | used / free |
+| bank | role | free |
 |---|---|---|
-| game | hot code and data of the original game (and the hot glue it calls every loop) | 16,331 of 16,352; 21 free (the gate's VWM=1 build uses 12 more) |
-| tile | the scrolling tiled background: elkgame's engine, the playfield, its map and tiles | 839 + 21 free |
-| spr | slow-path sheet ops and support: map lookup, sheet, particles, plot logic, vw_make's long way, the sound tick's items, UI | 264 free to &AFFF, small runs in the UI area |
-| hot | the hot blitter and its data: hot images (95), records, executor, line loops, timed units' dispatch | 38 + 51 free |
-| main memory (1 MHz) | cold code and data of the whole system; the sound driver's tables; shared bytes | cold area 375 free |
+| game | hot code and data of the original game, and the glue it runs every loop or field | 64 (the gate's VWM=1 build uses 12 more) |
+| tile | the scrolling tiled background: elkgame's engine, the playfield, its map and tiles, the water's split | 33 |
+| spr | slow-path sheet ops and support: map lookup, sheet, particles, plot logic, the sound tick's items, UI | 486 (and 524 of pads inside structures) |
+| hot | the hot blitter and its data: 121 hot images, records, executor, line loops, the units' dispatch | 2 + 56 |
+| main memory (1 MHz) | cold code and data of the whole system; the sound tables; shared bytes | 688 in several runs |
 
-Not as pure as the roles say (see `docs/memory-map.md`): the map lookup lives in spr (it does not fit beside the
-engine in tile); record building and the units' dispatch are in hot; the directories keep the previous build's names
-(`min/`, `pf/`, `sp/`).
+Exceptions to the roles, each with its measured reason, are listed in `docs/memory-map.md`.
 
 ## The patch series
 
-`game/orig.6502` + `game/patches/` (91 patches, `series.json`) = `game/exile.6502`; `python3 tools/series.py check`
-proves it; `docs/patches.md` lists them. 64 are carried from the previous build (classified by idea; their
-intermediate states are not individually buildable). 27 were made here, each measured against the commit before and
-state-identical on the 112 positions:
+`game/orig.6502` + `game/patches/` (105 patches) = `game/exile.6502` (`python3 tools/series.py check`);
+`docs/patches.md` lists them. 64 are carried from the previous build (`docs/carried-patches.md`: a verdict on each;
+none is individually buildable: the carried set as a whole is the baseline). 41 were made here, each measured
+against the commit before and state-identical on the 112 positions:
 
 | patches | what | windows mean random |
 |---|---|---|
-| P01-P02 | the map's bytes read from the spr bank; the loop's start pages the hot bank itself | structure (+0.1%, +0.2%) |
-| P03-P09 | collision width loop, wall counts, load order, wall memo, wall probe, plot fallen into, side collisions | -1.2% together |
-| P10 | play_sound tells the driver a channel was written (with E8) | -0.25% |
-| P11 | the support search's x test unrolled over the sixteen slots | -1.08% |
-| P12-P18 | round two: skip flags, memo hits, test orders, rotator, support body by slot, loop start only when needed | -0.5% together |
-| P19 | five fields written back only when something wrote them | -0.60% |
-| P20 | the sound driver's tables to main memory (for E16) | with E16 |
-| P21-P27 | round three: x half of the move and x acceleration skipped at rest, gw_slow's X, biggest velocity, no object hit, support scan skips empty slots, tables off page edges | -1.07% together |
+| P01-P02 | the map's bytes read from the spr bank; the loop's start pages the hot bank itself | structure |
+| P03-P11 | collision, wall and plot paths; the sound flag; the support search unrolled | -3.9% together |
+| P12-P19 | logic round two; the write-back's five rare fields | -1.1% |
+| P20 | the sound tables to main memory (for E16) | with E16 |
+| P21-P27 | logic round three (motion at rest, support scan skips empty slots ...) | -1.07% |
+| P28-P34 | the byte grind: 21 -> 844 game-bank bytes free, speed unchanged | 0 |
+| P35 | the placement re-pick: eleven cold groups back in the bank | 0 (-0.05% worst) |
+| P36-P41 | logic round four (wall lookup in line, loop-start test in the bank ...) | -0.9% |
 
-Engine changes E1-E19 are in `docs/engine-patches.md`, each with its measurement. The larger ones: E2 the plot logic
-out of the hot bank into spr (structure); E3 tail-less fields skip the hot bank (-0.82%); E4 span variables at 2 MHz
-(-0.56%); E5/E10 the plot logic's fast accept (-1.0%); E7/E8 the sound tick's channel step in line and skipped at
-rest (-0.7%); E12-E14 queue and budget tuning; E16 the sound tick moved into the long slot's idle units (-1.64%);
-E19 the loop waits for a particle pass that is far behind (+0.3%, bought back particle fidelity).
+Engine changes E1-E24 (`docs/engine-patches.md`, each with its measurement). Second round: E20 the fidelity bar
+relaxed and E19's wait made a safety net (-0.54%); E21 the man's op waits one tail, the wait removed (-0.67%);
+E22 the hot sprite set re-picked, 95 -> 121 images (-0.38% mean, -1.09% worst windows, -2.3% own worst 1%);
+E23 the tick's hand-over in the game bank (-0.16%); E24 `vw_make`'s long way in the bank (-0.14%).
 
-## Measurement against the baseline (fields a loop; lower is better)
+## Measurement against the baseline (fields a loop)
 
 | | baseline 5968c52 | port4 | change |
 |---|---|---|---|
-| 108 windows, mean random | 3.426 | 3.149 | -8.08% |
-| 108 windows, mean worst windows | 5.387 | 4.958 | -7.96% |
-| windows, own worst 1% | 11.957 | 10.975 | -8.21% |
-| windows, own worst 0.1% | 14.562 | 13.438 | -7.73% |
-| windows, most fields in a loop | 16 | 15 | |
-| B2 (112 underground positions) mean / own 1% / 0.1% | 4.098 / 10.976 / 13.676 | 3.788 / 10.188 / 12.706 | -7.55% / -7.18% / -7.10% |
-| B4 (30 endgame positions) mean / own 1% / 0.1% | 6.248 / 13.568 / 16.000 | 5.728 / 12.750 / 15.500 | -8.32% / -6.03% / -3.12% |
-| B1 (whole recording, real time) mean / own 1% / 0.1% | 2.789 / 6.515 / 8.287 | 2.594 / 6.330 / 7.852 | -7.01% / -2.84% / -5.25% |
-| B1 most fields in a loop | 11 | 11 | |
-| TN free cycles, whole recording | 3,199,657,853 | 2,954,587,967 | -7.66% |
+| 108 windows, mean random | 3.426 | 3.068 | -10.45% |
+| 108 windows, mean worst windows | 5.387 | 4.803 | -10.85% |
+| windows, own worst 1% | 11.957 | 10.627 | -11.12% |
+| windows, own worst 0.1% | 14.562 | 13.125 | -9.87% |
+| windows, most fields in a loop | 16 | 14 | |
+| B2 (112 underground positions) mean / own 1% / 0.1% | 4.098 / 10.976 / 13.676 | 3.689 / 9.821 / 12.265 | -9.96% / -10.53% / -10.32% |
+| B4 (30 endgame positions) mean / own 1% / 0.1% | 6.248 / 13.568 / 16.000 | 5.442 / 12.000 / 14.750 | -12.89% / -11.56% / -7.81% |
+| B1 (whole recording, real time) mean / own 1% / 0.1% | 2.789 / 6.515 / 8.287 | 2.544 / 6.198 / 7.678 | -8.81% / -4.86% / -7.35% |
+| TN free cycles, whole recording | 3,199,657,853 | 2,905,273,249 | -9.20% |
 | positions never shown | 0 | 0 | |
-| ops half drawn (limit 1.38%) | 1.38% | 1.26% (the man's 0.21%) | |
-| publish waits a loop | 0.040 | 0.021 | |
+| ops half drawn (limit 1.38%) | 1.38% | 1.06% (the man's 0.14%) | |
+| publish waits a loop | 0.040 | 0.009 | |
 
-The baseline's figures were reproduced from this tree before any change (identical images).
-
-## Gates on the final build
+## Gates on the final tree (fin6: after the re-layout)
 
 | gate | result |
 |---|---|
-| state against the oracle, whole 115,570-loop recording, timing-neutral (`gate/all.sh`: tn) | IDENTICAL at every loop (reference and oracle variant) |
-| 112 positions, timing-neutral (posab) | 0 not identical |
-| `gate/whole.sh` (oracle binaries and trace, keyboard test, VWM=1 build against the reference, pictures, particle fidelity) | GATE PASS, 115,570 loops; pictures 0 wrong; pfid PASS (wind 0.89, thrust 0.98 steps a loop) |
-| the banks' tools (pftb pictures, raster timing and lock, margins) | clean; lock 0 not on line 0 |
-| edge sweep 301-360 | 60 seeds, 0 not clean |
-| eqstick rt / tn | PASS |
-| forced effects A / B / C | 0 wrong |
-| uiflow on four machine models | 28 ok, 0 FAIL each |
+| state against the oracle, whole 115,570-loop recording, timing-neutral | IDENTICAL at every loop (reference and oracle variant) |
+| 112 positions, timing-neutral | 0 not identical |
+| `gate/whole.sh` (oracle binaries and trace, keyboard, VWM=1 build, pictures, particle fidelity) | GATE PASS; pictures 0 wrong; pfid PASS (thrust 0.98, wind 0.84; bars 0.90 / 0.70) |
+| the tile bank's tools (pictures, raster timing and lock) | clean |
+| edge sweep 301-360 | 0 not clean |
+| eqstick rt / tn, forced effects A / B / C, uiflow on four models | PASS / 0 wrong / 28 ok, 0 FAIL each |
 | save and restore proofs at 3,000 / 20,000 / 60,000 / 100,000 | PROOF PASS |
-| sound: forty effects' write sequences against the P19 build | register and value sequences identical |
-| unit timing (tcheck, patcheck, tkpage, pcal, tkcal, jcal, pslot_t, pstep_t, pmake_t, lwtest) | 0 wrong |
+| sound: forty effects' write sequences | identical |
+| unit timing (pcal, tkcal, jcal, pslot_t, pstep_t, pmake_t, lwtest, tcheck, patcheck) | 0 wrong |
+| the re-layout: every image and symbol table before and after | identical |
 
-`tn` also prints a `game_time` comparison against an old reference: it differs (as it did at the baseline from loop
-93; from loop 0 since E16, which steps the clock where the tick is handed over). It is reported, not a gate; the
-save proofs compare game_time and pass.
+The `tn` step's `game_time` line differs from an old reference (it did at the baseline too); it is reported, not a
+gate; the save proofs compare game_time and pass.
 
-## What went wrong on the way (and is fixed)
+## The user's rulings of 2026-12-22 and what came of each (`docs/evals-1222.md`)
 
-1. **E16 + E17 failed particle fidelity** (found by `gate/whole.sh` on E17; I had measured and reported -7.7% on a
-   build that did not pass): the sound tick's items took units the particles' pass needed.
-2. **P21-P27 failed it again**, and showed the real cause: the game itself was now fast enough, in scrolling scenes,
-   to start a new loop before the particles' pass of the last was done. E19 makes the new loop wait when ten or more
-   particles are still to step. Cost about 0.3% on the mean. The check is noisy (about +-0.03) and its margin is thin
-   (0.89 against 0.85): **any further speed-up must rerun `gate/pfid.sh`.**
-3. **E19's first form held interrupts off while paging the spr bank**: pstep_t and pmake_t went wrong (4 of 2,000,
-   16 of 1,800). It pages the foreground's way now. Rule recorded in `docs/engine-patches.md`.
-4. **A merge clash**: E15's `MX_ST` and E16's `SQ_N` at &2F03 (33 of 112 positions differed); `MX_ST` moved to &2F05.
+1. **Fidelity bar relaxed in the worst scenes**: the wind scene (light, scrolling loops with many particles) has a
+   floor of 0.70 steps a loop; the thrust scene keeps 0.90. E19's wait is gone. Bought 0.8% in all.
+2. **Twelve units in the long slot**: not built: a unit repeats every 532 cycles, the pads give 66; it would need the
+   slot's dispatch rewritten with no margin, for fields that already have five units idle.
+3. **Padding of other jobs**: 660 / 820 cycles a field are padding inside used units, but that is fixed time, which
+   is not short (2,700 cycles a field of whole units are idle); not built.
+4. **Cross-bank thunks**: all variable-time crossings are about 260 / 440 cycles a loop. The plot logic's common ways
+   in the game bank were built: 55 cycles a loop for 355 bytes: not merged (`experiments/fast-accept-game-bank/`).
+5. **Plot logic's place**: stays in spr, by those measurements.
+6. **The audit's extra room** (section 6): candidates of 0.1-0.3% each, none built.
 
-## Step 4: hot code and sprites re-picked
+## The re-pick (`docs/repick.md`)
 
-- Hot sprites: the ranking from the enhanced playthrough (fields-weighted, out-of-sample check) was kept; the hot
-  set is 95 images in 8,620 bytes; the budget was retuned after the plot logic left the hot bank.
-- Hot code: the area tags were checked against the profile of the 108 windows: cold code costs about 1,100 cycles a
-  loop of 39,000, most of it the sound driver and redraw glue that must be in main memory. Moves the other way are
-  blocked by block chaining (a branch or fall-through may not cross areas) and by the game bank's 21 free bytes.
-  All object handlers stay hot.
+Sprites: measured on the whole playthrough in 99 pieces; cost per draw measured; benefit per byte weighted to the
+heavy end; 47 images in, 21 out; data tightened. Part of the heavy-end gain is the pick having seen its scenes (about
+1% expected on unseen stretches). Code: eleven groups back in the bank (four handler groups), `vw_make`'s long way;
+the game's cold code costs 288 / 477 cycles a loop now (483 / 755 before). "Handlers hot unless proven dead" is not
+met in full: 27 cold handler groups run somewhere (1,957 bytes for 45 / 67 cycles a loop); two groups are dead in
+every profile.
+
+## Faults made and fixed on the way
+
+E16/E17 and then P21-P27 failed particle fidelity (found by `gate/whole.sh`; fixed by E19, then superseded by the
+relaxed bar); E19's first form held interrupts off and upset the units (pstep_t, pmake_t; fixed; rule recorded); two
+shared bytes clashed at &2F03 on a merge (33 positions differed; fixed); the byte grind's helper removed a table row
+that stray object types read (seen in the cycle counts, not in state; restored before delivery).
 
 ## Tried and not kept
 
-Settled-silence tick (-0.07%); waited-op-first ring rotation (+0.02%); `XB_SAFE` 165 (worse); warm cold routines to
-the bank (blocked); sheet jobs (`experiments/sheet-jobs/`: -0.09%, uses nearly all spare hot and spr bytes); a
-silent tick handed over with one free column (+0.03%); the tick round two's `sq_del` in the game bank (-0.16% for 39
-game-bank bytes: the bytes went to P21-P27); partial hand-over by sounding channel (counted: about 0.1% to win).
+Sheet jobs (-0.09%); a silent tick handed over with one column (+0.03%); the tick's guard on the particles' pass
+(redundant); partial hand-over by channel (0.1% to win); the fast accept and dry plot in the game bank (0.14% for
+355 bytes); five queue-rule variants and eight publish-wait variants in the field study (no gain, or over the
+half-drawn limit).
 
-## Open, for a next round
+## Open
 
-- The remaining 2%: the wait of E19 costs 0.3% and the particles' capacity in scrolling fields (five or six units a
-  field) is what forces it: a pass started from the foreground (saves a unit a loop) or two particles a unit would
-  buy it back. Publish waits are 883 cycles a loop still.
-- Game-bank bytes are nearly gone (21; 9 in the gate's build). More logic patches need bytes freed first.
-- The wall-sums table (`build/stage/an-wst`: 73 / 134 cycles a loop) wants 822 bytes of main memory; 375 are free.
+- **B1's mean (-8.81%)**: the whole recording has many light loops where the remaining costs are the frame and the
+  game's fixed per-loop work; the windows were the target of the picks. Closing 1.2% there would take about 450
+  cycles a loop of logic or glue on ordinary loops: the candidates are in `docs/evals-1222.md` section 6 (each
+  0.1-0.3%, each wanting bytes freed first) and a fifth logic round.
+- Game-bank bytes are spent again (64 free); the hot bank is full (2 free: `HOTCAP` in `hot/mksp.py` is the knob).
+- Wind-scene particle steps move between 0.77 and 0.86 with layout; the floor is 0.70.
+- Chatter's handler and one other handler group are cold (never run in any profile).
 
 ## Decisions taken here, for review
 
-1. The plot logic went to **spr**, not game (it is support for the blitter and the game bank had no room).
-2. The map lookup stays in **spr** although it is the tile bank's function (2,662 bytes; tile has 839 free).
-3. Directories were not renamed to the banks' names; `docs/memory-map.md` maps files to banks.
-4. The carried 64 patches are a classified series, not individually buildable states.
-5. The oracle is the previous build's, frozen (its binaries and trace are what the gates compare with).
-6. `HOTBYTES` 9100; `XB_BIG` 165; `snd_act` flag at &F9; the sound tables in main memory; `PQ_WT` 10.
-7. E19 trades speed for particle fidelity at the bar's level, not the original's (0.89 against the BBC's 0.98).
+Plot logic in spr; map lookup in spr (see the addendum if the water question changed that); the oracle frozen from
+the previous build; output directories under `build/` keep their old names; `main/` holds the link step and
+`layout.6502`; `min/stim/` (the previous build's stimulus workshop, 390 files) was removed from this tree with the
+other leftovers (it is in `../port` and in this repository's history).
