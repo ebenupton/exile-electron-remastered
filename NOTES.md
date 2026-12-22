@@ -241,3 +241,9 @@ Coordinator's reading; fold in at safe points; write the four evaluations up in 
   A-placement.md), tools/mapreport.py text (121 images, gap), the directory re-layout (step 4; do it with NO helper outstanding;
   prove images byte-identical before/after), carried patches' regroup/verdicts into docs/patches.md, final gates + REPORT + dist.
 - RUNNING too: (3) directory re-layout SCRIPT developed on build/stage/gt-rl -> build/stage/an-layout/relayout.py + REPORT.md (run it on the live tree LAST, with no helper outstanding; then git add -A; prove md5s with an-layout/md5all.sh before/after).
+- HEAD P41 + E24: 3.068 / 4.803 / 10.627 / 13.125 = -10.45 / -10.85 / -11.12 / -9.87%; torn 1.06%; pfid 0.98 / 0.84.  Game bank 69
+  free, cold 627.  Round four all applied (P35 placement, P36-P41, E24 vwe).  FA (fast accept in game bank) NOT merged (experiments/).
+- RUNNING: checkpoint gates fin5 (gate/all.sh, whole.sh, measure, snd, b1); the re-layout script helper (an-layout).
+- LEFT: run relayout on the live tree (md5 proof), docs (repick.md code section from docs/audits/P35-placement-repick.md; memory-map:
+  exceptions + 121 images; mapreport text; patches.md: carried patches' verdicts from docs/audits/P28-P34-byte-grind.md), final gates
+  after the move, REPORT.md rewrite (table, kept/dropped, open), dist ssd, clean build/stage.
