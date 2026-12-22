@@ -1,0 +1,21 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -1750,7 +1750,6 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-.mm_h       FOR i, 0, 127 : EQUB 0 : NEXT       ; the background-object search's index for the place's square, EOR &FF (0: none kept): bg_lt16, section 28
+ .p_es_st    SKIP 16             ; 1: the slot's last plot was of an unchanged object in an unscrolled view
+ .p_es_g     SKIP 16             ; E_GEN then
+ .p_es_x     SKIP 16             ; its inputs
+\ No newline at end of file
+@@ -1768,6 +1767,8 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
++.mm_h       FOR i, 0, 127 : EQUB 0 : NEXT       ; the background-object search's index for the place's square, EOR &FF (0: none kept): bg_lt16, section 28   (H2: in the cold area: 3 to 8 accesses a loop)
++
+ .teleport_player
+ {
+     LDY object_held             ; are we holding something?
+\ No newline at end of file
