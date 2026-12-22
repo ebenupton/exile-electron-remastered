@@ -240,3 +240,4 @@ Coordinator's reading; fold in at safe points; write the four evaluations up in 
 - THEN: docs/evals-1222.md sections 2-5 (from docs/audits/field-cycles-1222.md + FA report), docs/repick.md code section (from
   A-placement.md), tools/mapreport.py text (121 images, gap), the directory re-layout (step 4; do it with NO helper outstanding;
   prove images byte-identical before/after), carried patches' regroup/verdicts into docs/patches.md, final gates + REPORT + dist.
+- RUNNING too: (3) directory re-layout SCRIPT developed on build/stage/gt-rl -> build/stage/an-layout/relayout.py + REPORT.md (run it on the live tree LAST, with no helper outstanding; then git add -A; prove md5s with an-layout/md5all.sh before/after).
