@@ -57,3 +57,19 @@ spr bank's loop reads) before its thunk. `ct_used` (a colour table's 32-record s
 bank's gap before the loops' page, compared against an immediate; its main-memory place (`SPLOW2`) is one byte now.
 3.377 / 5.310 / 11.888 / 14.438 -> 3.358 / 5.290 / 11.907 / 14.562 (-0.56% mean random, -0.38% worst windows; own
 worst 0.1% +0.87%: one loop's worth); ops half drawn 1.43% (to be brought back under 1.38%).
+
+Gates on E4 (set t23): timing-neutral whole recording identical at all 115,570 loops to the reference and the oracle
+variant, free cycles 3,072,837,651 (-3.96% against the baseline's 3,199,657,853); the 112 positions 0 not identical; the banks'
+tools all clean (lwtest, tcheck, ebtest, kftest, pslot 1,040 / 0, pstep, pmake, kbtest, jcal, sim x4, sqcheck, memcheck, pftb x8 0
+wrong); edge sweep 301-360 clean; eqstick rt/tn PASS; fxt A/B/C 0 wrong; uiflow PASS on the four models.
+
+## E5 The plot logic's fast accept (C1)
+`plot_sprite` (`sp/pl.6502`) first asks whether all four calculations are wanted (skip flags 0), neither image is
+teleporting, the view did not move at the last refocus (`ev_mv`, kept by `e_view`: the old view is then the new one)
+and both the old and the new place are clear inside the view by whole squares (x - view x in 1..5, y - view y in 1..2).
+Then every calculation would end "on the view, nothing cut" whatever the low bytes and sizes are, so the loop of four
+is skipped: the two images' sizes and the new one's way round are stored and the plot goes on at
+`consider_whether_object_has_changed`. `sp/fatest.py`: 30,000 random plots on two bare machines (one forced to the
+loop): the game's zero page (with &4B-&4E), the act and `SH_FLIP` the same, 0 wrong; 3,301 took the fast accept.
+3.358 / 5.290 / 11.907 / 14.562 -> 3.333 / 5.258 / 11.882 / 14.375 (-0.75% mean random, -0.59% worst windows);
+3,000-loop gate PASS; ops half drawn 1.45%.

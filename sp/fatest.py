@@ -25,7 +25,7 @@ class M:
         while m.pc != STOP:
             if m.pc == S['th_act']: s.act = m.x; break
             if m.pc == S['consider_whether_object_has_changed'] and s.last == 'fa': s.fast = True
-            s.last = 'fa' if S['plot_sprite'] <= m.pc < S['ps_slow'] else ''
+            s.last = 'fa' if S['ps_fast'] <= m.pc < S['ps_sj'] else ''
             m.step(); n += 1
             assert n < 100000, f'no end: {m.pc:04X}'
 rng = random.Random(int(os.environ.get('SEED', 1))); A, B = M(0), M(1)

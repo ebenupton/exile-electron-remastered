@@ -22,6 +22,7 @@
 .P_LH       SKIP 4
 .pz         SKIP 16             \ the plotter's own sixteen bytes (the original's zero page &57-&66)
 .eb_s       EQUB 0
+.ev_mv      EQUB 1              \ (C1) not 0: the view moved at the last refocus (e_view)
 .pl_uir     EQUB &F0, &F0, &F8, &F8     \ (the game's used_in_redraw_0ba1)
 .pl_ebb     EQUB &0E, 0, &0B    \ (sp_eb: the skip flags with this axis on the screen: across (far down), -, down (far across); what it
 .pl_ebd     EQUB 0, 0, 3        \ adds, with the carry, off it (1, 4))
@@ -43,6 +44,7 @@ ORG SPR_PO
 \ e_view: the views from the game's zero page (above); A, X, Y used.  P_AL's 0 and 2 (0) and P_AH's 0 and 2 (7, 4), P_LL's
 \ and P_LH's 0 and 2 (0) are constants in the image
 .e_view
+    JSR ev_m                    \ (C1: ev_mv, below)
     LDA E_GEN
     STA ev_g
     LDA VW_XL
@@ -320,7 +322,19 @@ this_sprite_vertflip_old = pz + 15
     LDX #2
 .L0D4A
     BNE plot_sprite_continued   \ (always: X = 2)
+\ (C1) The fast accept.  All four calculations wanted (the skip flags 0), neither image teleporting, the old view the new one (ev_mv 0),
+\ and both images' squares clear inside the view: x - the view's x in 1..5 and y - the view's y in 1..2, for the new place and the
+\ old.  Then each calculation below ends at L0DBC whatever the low bytes and the sizes are (the image begins at least a square after the
+\ view's first edge, and ends, less than a square on, at least a square before its last), so nothing is cut and all four are on the
+\ view: ps_size's sizes for both images and the new one's way round are stored (what the game, consider_whether_object_has_changed and
+\ the hot bank's dw_show read: this_sprite_a and _b, the old image's way round and the sums' scratch are read by nothing then), the
+\ skip flags stay 0, and the plot goes on at consider_whether_object_has_changed, as plot_sprite_after_calculations sends flags of 0
 .plot_sprite
+    LDA skip_sprite_calculation_flags
+    ORA ev_mv
+    BNE ps_slow
+    JMP ps_fast                 \ (the fast accept's tests, out of line: the loop's branches must reach)
+.ps_slow
     LDX #&03
     ASL skip_sprite_calculation_flags
 .plot_sprite_calculation_loop
@@ -452,4 +466,58 @@ this_sprite_vertflip_old = pz + 15
     STA SH_FLIP
     LDX #1
     JMP TH_ACT
+.ps_fast
+    LDA this_object_flags
+    ORA this_object_flags_old
+    AND #&10
+    BNE ps_sj
+    LDA this_object_x
+    CLC
+    SBC P_VH                    \ (x - the view's x - 1: 0..4)
+    CMP #5
+    BCS ps_sj
+    LDA this_object_x_old
+    SBC P_VH                    \ (C = 0)
+    CMP #5
+    BCS ps_sj
+    LDA this_object_y
+    SBC P_VH + 2
+    CMP #2
+    BCS ps_sj
+    LDA this_object_y_old
+    SBC P_VH + 2
+    CMP #2
+    BCS ps_sj
+    LDY this_object_sprite_old
+    LDA pl_swl,Y
+    AND #%11110000
+    STA this_sprite_width_old
+    LDA pl_shl,Y
+    AND #%11111000
+    STA this_sprite_height_old
+    LDY this_object_sprite
+    LDA pl_shl,Y                \ (ps_size's way round for the new image)
+    LSR A
+    LDA pl_swl,Y
+    ROR A
+    AND #&80
+    ROR A
+    EOR this_object_flipping_flags
+    STA this_sprite_flipping_flags
+    LDA pl_swl,Y
+    AND #%11110000
+    STA this_sprite_width
+    LDA pl_shl,Y
+    AND #%11111000
+    STA this_sprite_height
+    JMP consider_whether_object_has_changed
+.ps_sj
+    JMP ps_slow
+.ev_m                           \ (C1) ev_mv: 0 when the view did not move at the last refocus: the old view is then the new one (its
+    LDA VW_DV                   \ first column and line the same, its size the whole 7 by 4: e_view's sums with a velocity of 0)
+    ORA VW_DV + 1
+    ORA VW_DV + 2
+    ORA VW_DV + 3
+    STA ev_mv
+    RTS
 .pl_end
