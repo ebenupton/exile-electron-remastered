@@ -231,3 +231,12 @@ Coordinator's reading; fold in at safe points; write the four evaluations up in 
   to hot = a wash; fast accept in the GAME bank ~75/125 a loop for ~200 bytes (wants the byte grind).  Game bank now 35 free.
   Still running: byte grind (gt-by), sprite re-pick (gt-rp).  To write: docs/evals-1222.md sections 2-4 from the audit file.
 - HEAD E22 (sprite re-pick merged; docs/repick.md): 3.099 / 4.857 / 10.714 / 13.000 = -9.53 / -9.85 / -10.39 / -10.73%; torn 1.05%; pfid 0.97 / 0.77. Hot bank 2 bytes free (HOTCAP in sp/mksp.py is the knob). Waiting: byte grind (gt-by). gt-rp, gt-af, gt-e17c, gt-fin4 can be deleted.
+- HEAD E23: 3.095 / 4.848 / 10.665 / 13.062 = -9.67 / -10.00 / -10.81 / -10.30%; torn 1.08%.  P28-P34 byte grind merged (game bank
+  805 free; cold area 114; docs/audits/P28-P34-byte-grind.md has the verdicts on the carried patches).  E23 = C1.
+- RUNNING: (1) logic round four + placement re-pick analysis -> build/stage/an-logic4/ (A-placement.diff/.md, NN-*.diff);
+  (2) fast accept / plot logic in the game bank, built in build/stage/gt-fa -> FA.patch, FA-REPORT.md.
+  Both compete for the game bank's bytes: apply (2) first if it pays (cycles per byte), then A, then B's diffs through bench/lpq.sh
+  (add pN functions for an-logic4 in build/stage/lp/apply.py as for an-logic3: _diff with the directory changed).
+- THEN: docs/evals-1222.md sections 2-5 (from docs/audits/field-cycles-1222.md + FA report), docs/repick.md code section (from
+  A-placement.md), tools/mapreport.py text (121 images, gap), the directory re-layout (step 4; do it with NO helper outstanding;
+  prove images byte-identical before/after), carried patches' regroup/verdicts into docs/patches.md, final gates + REPORT + dist.
