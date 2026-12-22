@@ -14,3 +14,12 @@ L = [("p", 5, S['dw_mark'], f"r:aa:1,5:{h(S['D_c'])}:10" if not os.environ.get("
 if 'dw_bw' in S and 'sd_wt' not in S: L += [("w", 5, S['dw_bw'], "r:aa:1"), ("v", 5, S['dw_bx'], "r:aa:1"), ("d", 5, S['sp_dr'], "r:2f02:1"), ("x", 5, S['sd_x'], "r:2f02:1")]
 if 'sd_wt' in S: L += [("w", 5, S['sd_wt'], "r:aa:1"), ("v", 5, S['sw_x'], "r:aa:1"), ("d", 5, S['sp_dr'], "r:2f02:1"), ("x", 5, S['sd_x'], "r:2f02:1")]
 for k, (n, sl, pc, it) in enumerate(L): print(f"blog {k} {O}/{n}.bin {sl} {h(pc)} {it}")
+# (repick: RP=1) the hot set's study: every op with its two records (q: at xe_slot), its end with the jobs' room (f: at xr_7), every
+# record built (b: at dw_bs, a show's start; c: at q_all, the image found) -> bench/rpan.py
+if os.environ.get("RP"):
+    arr = ",".join(f"5:{h(S[n])}:20" for n in ("R_n", "R_f", "R_hc", "R_cpl", "R_cph", "R_h", "R_ct", "R_k"))
+    X = [("q", 5, S['xe_slot'], f"5:{h(S['xe_k'])}:1,5:{h(S['xe_d'])}:1,5:{h(S['xr_lc'])}:1,r:fb:1,r:2f02:1,5:{h(S['mx_in'])}:1,5:{h(S['jq_g'])}:1,5:{h(S['jq_n'])}:1,5:{h(S['ct_p'])}:10,5:{h(S['ct_a'])}:10,{arr}"),
+         ("f", 5, S['xr_7'], f"5:{h(S['xe_k'])}:1,r:2f02:1,5:{h(S['jq_g'])}:1,5:{h(S['jq_n'])}:1,r:fb:1"),
+         ("b", 5, S['dw_bs'], "r:aa:1"),
+         ("c", 5, S['q_all'], f"r:aa:1,5:{h(S['q_ks'])}:1,5:{h(S['q_kp'])}:1,5:{h(S['q_ka'])}:1,5:{h(S['q_hot'])}:1")]
+    for k, (n, sl, pc, it) in enumerate(X): print(f"blog {10 + k} {O}/{n}.bin {sl} {h(pc)} {it}")

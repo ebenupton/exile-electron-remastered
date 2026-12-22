@@ -29,6 +29,8 @@ def full(s):
     """The sprite's pixel values, rows of W, the game's own number of rows (rows beyond the sheet's end are empty)."""
     px = D.pixels(s); W = (D.tab('sprite_width_lookup', s) >> 4) + 1; H = (D.tab('sprite_height_lookup', s) >> 3) + 1
     assert len(px[0]) == W and len(px) <= H; return px + [[0] * W] * (H - len(px))
+import functools
+@functools.lru_cache(None)
 def hotrect(s, pal, across, odd):
     px = full(s); c = D.colours(pal); W = len(px[0]); wb = (W + odd + 1) // 2; cols = [bytearray() for _ in range(wb)]
     for row in px:
@@ -47,12 +49,13 @@ def coldorder():
     one, for at least as many rows (build() checks it, and pads after the last)."""
     return sorted(sprs, key=lambda s: (D.tab('sprite_height_lookup', s) >> 3, s))
 def hotsize(s): W = (D.tab('sprite_width_lookup', s) >> 4) + 1; H = (D.tab('sprite_height_lookup', s) >> 3) + 1; return ((W + 1) // 2 + (W + 2) // 2) * H
+LAM = int(os.environ.get('SP_LAM') or 20)     # (repick) an image's price in the ranking: its stored bytes + LAM (its tables, and its place among the 127 images the tables can index)
 def use():
     """[(sprite, palette, across, plotted bytes)], best first: sp/hotuse.json; without it, the old hot set's order."""
-    f = f'{here}/hotuse.json'
+    f = os.environ.get('SP_HOTUSE') or f'{here}/hotuse.json'      # (repick: SP_HOTUSE: another ranking's file, for trials)
     if os.path.exists(f):
         u = [(q['sprite'], q['palette'], q['across'], q['bytes']) for q in json.load(open(f))['use'] if q['sprite'] in sprs]
-        return sorted(u, key=lambda q: -q[3] / hotsize(q[0]))
+        return sorted(u, key=lambda q: -q[3] / (hotsize(q[0]) + LAM))
     out = []
     for p in json.load(open(f'{R}/tools/sprites/hotset.json'))['pairs']:
         for ac in ((0, 1) if p['both_ways'] else (0,)): out.append((p['sprite'], p['palette'], ac, 0))
@@ -64,7 +67,15 @@ def mxu(u):                          # the block to the other when he wears it: 
         if s < 8 and p in (MXA, MXB): w[(s, ac)] += n
         else: o.append((s, p, ac, n))
     m = sorted(((s, MXA, ac, w[(s, ac)]) for s in range(8) for ac in (0, 1)), key=lambda q: -q[3])
-    return m + sorted(o, key=lambda q: -q[3] / hotsize(q[0]))
+    if MANSEL: m = [q for q in m if q[3] > 0]         # (repick: a man's image the use file gives no use is not kept)
+    return m + sorted(o, key=lambda q: -q[3] / (hotsize(q[0]) + LAM))
+def _env(n, d): v = os.environ.get(n); return d if v is None or v == '' else int(v, 0)
+# (repick, docs/repick.md) DEDUP: a rectangle whose bytes are another's (a sprite that is its own mirror image, kept both ways round) is stored
+# once.  ROOMS: the bank's spare runs outside sp_data ([from, to), each within a page) hold rectangles too (image checks they are spare).
+# HOTCAP: the hot set is the best images, by rank, whose rectangles as placed (sp_data's length) and tables (6 bytes an image) fit in it:
+# what the bank really has (sp_data + the tables + the spare before the timed code); 0: by HOTBYTES, as before.
+DEDUP = _env('SP_DEDUP', 1); ROOMS = [(0x8093, 0x80F3), (0x82B2, 0x8300)] if _env('SP_ROOMS', 1) else []; HOTCAP = _env('SP_CAP', 9228); MANSEL = _env('SP_MANSEL', 0)
+# (the set before the re-pick: SP_DEDUP=0 SP_ROOMS=0 SP_CAP=0 SP_LAM=0 with sp/hotuse.json.orig0: HOTBYTES 9100, 95 images)
 U = mxu(use()); hot = U[:int(os.environ.get('SP_NHOT') or NHOT)]
 DATA_AT = 0x8520                    # (fj, plan section 72) sp_data's address (sp/sp.6502): the hot rectangles are placed by page from it
 HOTB = int(os.environ.get('SP_HOTB') or HOTBYTES)   # (0: by NHOT.  Else the hot set is the best images, by rank, whose stored
@@ -74,26 +85,32 @@ if HOTB:                                            # bytes and tables (s48: 6 b
         c = hotsize(q[0]) + 6
         W_ = (D.tab('sprite_width_lookup', q[0]) >> 4) + 1; H_ = (D.tab('sprite_height_lookup', q[0]) >> 3) + 1
         if ((W_ + 2) // 2) * H_ > 256: continue      # (port4: a rectangle must lie within a page: a sprite too big for one stays on the sheet)
-        if used + c <= HOTB: hot.append(q); used += c
+        if used + c <= HOTB and len(hot) < 127: hot.append(q); used += c      # (repick: 127 images at most: the tables' index and sp_hs's end mark)
+if HOTCAP:                                          # (repick: by what the placed data really takes; build() is below: the pick is made after it, pick())
+    hot = []
 pairs = sorted({(s, p) for s, p, ac, _ in hot})
 imgs = sorted((s, p, ac) for s, p, ac, _ in hot); assert len(imgs) < 128     # (s48: the tables by image: sprite + 128 x across, palette, two rectangles)
 AX_DATA = 0x8D00                    # (o5) the sheet's address in AUX (sp/ax.6502 ax_data; image checks it)
+EXTRA = {}                          # (repick) the rectangles placed in ROOMS: address -> bytes (image writes them)
 def build(base, cbase=None):
     """(fj, plan section 72) The hot rectangles each within a page (the line-loop jobs read a column indexed and must not cross one: sp/part.6502
     kj_go): placed largest first, each in the first room left in a page that holds it; then the sheet's after the last."""
-    blob = bytearray(); where = {}; free = []                 # (rooms: [start, end) in one page, relative to base)
+    blob = bytearray(); where = {}; free = [[a - base, b - base] for a, b in ROOMS]   # (rooms: [start, end) in one page, relative to base; ROOMS' are below it)
+    EXTRA.clear(); seen = {}
     rs = sorted(((len(r), k, r) for k, r in (((s, p, ac, odd), hotrect(s, p, ac, odd)) for s, p, ac, _ in hot for odd in (0, 1))), key=lambda q: (-q[0], q[1]))
     top = 0
     for n, k, r in rs:
         if k[0] < 8 and k[1] == MXA: continue
         assert n <= 256
+        if DEDUP and r in seen: where[('hot',) + k] = seen[r]; continue
         for f in free:
             if f[1] - f[0] >= n: at = f[0]; f[0] += n; break
         else:                                               # (a new page's room: from the top to its page's end; the next page if it does not hold it)
             pe = ((base + top) | 255) + 1 - base
             if pe - top < n: free.append([top, pe]); top = pe; pe = top + 256
             at = top; free.append([top + n, pe]); top = pe
-        where[('hot',) + k] = base + at
+        where[('hot',) + k] = seen[r] = base + at
+        if at < 0: EXTRA[base + at] = r; continue
         if len(blob) < at + n: blob += bytes(at + n - len(blob))
         blob[at:at + n] = r
     mrs = [q for q in rs if q[1][0] < 8 and q[1][1] == MXA]; p = mlo = len(blob)     # (g91: the man's block after the rest: each page
@@ -122,12 +139,21 @@ def build(base, cbase=None):
             if e + H > len(cb): cb += bytes(e + H - len(cb))
             assert not any(b & 0x88 for b in cb[e:e + H]), f'sprite &{s:02X}: the column after its last is not empty'
     return bytes(blob), where, hs, bytes(cb)
+if HOTCAP:                          # (repick) pick(): greedy by rank against the placed size
+    for q in U:
+        W_ = (D.tab('sprite_width_lookup', q[0]) >> 4) + 1; H_ = (D.tab('sprite_height_lookup', q[0]) >> 3) + 1
+        if ((W_ + 2) // 2) * H_ > 256: continue
+        hot.append(q)
+        if len(hot) > 127 or len(build(DATA_AT)[0]) + 6 * len(hot) > HOTCAP: hot.pop()
+    pairs = sorted({(s, p) for s, p, ac, _ in hot}); imgs = sorted((s, p, ac) for s, p, ac, _ in hot)
 cmd = sys.argv[1] if len(sys.argv) > 1 else 'report'
 if cmd == 'report':
     blob, where, hs, cb = build(0x8000); tot = sum(q[3] for q in U); got = sum(q[3] for q in hot)
     print(f'hot: {len(hot)} images (sprite, palette, way round) of {len(pairs)} pairs, at both alignments: {hs} bytes; cold: {len(sprs)} sprites, each once: {len(cb)} bytes (AUX); tables {2 * NSPR + NSPR + 6 * len(imgs) + 1 + 2 * NSPR}')
     if tot: print(f'the recorded game plots {tot} bytes of rectangles; the hot set covers {got} ({100 * got / tot:.1f}%)')
     for s, p, ac, n in U[:70]: print(f"  {'*' if (s, p, ac, n) in hot else ' '} sprite &{s:02X} palette &{p:02X} {'across' if ac else 'as it is'}: {n} bytes plotted, {hotsize(s)} stored ({n / hotsize(s):.0f} a byte)")
+elif cmd == 'pick':                                  # (repick: the hot set as picked, for bench/rptab.py)
+    print(json.dumps(dict(hot=[[s, p, ac] for s, p, ac, _ in hot], data=len(build(DATA_AT)[0]), rooms=sum(len(v) for v in EXTRA.values()))))
 elif cmd == 'prep':                                  # (fj: the data's size at its address, DATA_AT: the hot rectangles' rooms depend on it; image checks it)
     os.makedirs(B, exist_ok=True); blob, where, hs, cb = build(DATA_AT)
     open(f'{B}/data.6502', 'w').write(f'SP_NHOT = {len(imgs)}\nSP_DATA = {len(blob)}\nSP_CDATA = {len(cb)}\nMX_LO = {MX[0]}\nMX_HI = {MX[1]}\n')
@@ -140,6 +166,8 @@ elif cmd == 'image':
     assert Y['sp_data'] == DATA_AT, f"sp_data is &{Y['sp_data']:04X}: DATA_AT (sp/mksp.py) must be it"
     assert Y['ax_data'] == AX_DATA, f"ax_data is &{Y['ax_data']:04X}: AX_DATA (sp/mksp.py) must be it"
     blob, where, hs, cb = build(Y['sp_data']); assert Y['ax_data'] + len(cb) <= Y['ax_dend'], 'the sheet does not fit in AUX'; assert Y['sp_data'] + len(blob) <= Y['sp_dend'], 'the data does not fit'; put(Y['sp_data'], blob)
+    if ROOMS: assert Y['sp_bank'] + 1 <= ROOMS[0][0] and ROOMS[0][1] <= 0x80F3 and Y['cu_3'] + 12 <= ROOMS[1][0] and ROOMS[1][1] <= Y['qh_cell'] & 0xFF00, 'ROOMS (sp/mksp.py) are not spare'
+    for a, data in EXTRA.items(): assert X[a - 0x8000:a - 0x8000 + len(data)] in (bytes(len(data)), data), 'a room is not empty'; put(a, data)
     put(Y['sp_hs'], bytes(s | ac << 7 for s, p, ac in imgs) + b'\xff'); put(Y['sp_hp'], bytes(p for s, p, ac in imgs))
     hx = bytearray(b'\xff' * NSPR)
     for n, (s, p, ac) in reversed(list(enumerate(imgs))): hx[s] = n

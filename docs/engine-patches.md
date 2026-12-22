@@ -256,3 +256,15 @@ waits 0.021 -> 0.008 a loop, the man half drawn 0.22% -> 0.13% of his ops. And E
 (with `PQ_PS`, `KP_NEW` back to 384): at the relaxed bar it bought 0.02-0.06 of a wind step for 0.3%.
 3.132 / 4.936 -> 3.111 / 4.910 (-0.67% / -0.52%), own worst 1% 10.969, 0.1% 13.250; ops half drawn 1.28%; pfid thrust
 0.98, wind 0.81. Unit timing tests 0 wrong. Against the baseline: -9.18% / -8.86% / -8.26% / -9.01%.
+
+## E22 The hot sprite set re-picked on the final code, weighted to the heaviest frames (`docs/repick.md`)
+The whole playthrough run in 99 real-time pieces with op loggers; a measured cost per draw (hot 571 + 16.9 a byte,
+sheet 959 + 58.9 a byte, all variable time); benefit per placed byte with the mean loop five votes and the heavy
+ends (the pieces' worst 1%, the worst windows, the windows' own worst 1%) one each. Data tightened: identical
+rectangles stored once (248 bytes), rectangles placed in the two spare runs (174), the pick made against the placed
+size (`HOTCAP` 9,228). 95 -> 121 hot images, 47 in, 21 out (the man's rare palettes among them: his block stays).
+Only `sp/mksp.py` and `sp/hotuse.json` change; the hot bank has 2 bytes free.
+3.111 / 4.910 -> 3.099 / 4.857 (-0.38% / -1.09%), own worst 1% 10.969 -> 10.714 (-2.32%), 0.1% 13.250 -> 13.000
+(-1.89%); ops half drawn 1.28% -> 1.05%. tcheck, ebtest, pslot_t, jcal 0 wrong; pfid thrust 0.97, wind 0.77.
+The helper's caution holds: part of the heavy-end gain is the pick having seen those scenes (about 1% expected on
+unseen stretches). Against the baseline: -9.53% / -9.85% / -10.39% / -10.73%.
