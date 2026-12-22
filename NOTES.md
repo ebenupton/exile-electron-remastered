@@ -4,18 +4,6 @@ You are the single implementation agent for `port4` (/Users/ebenupton/exile/port
 commits only): the tidy, faster rebuild of the Acorn Electron port of BBC Exile, against the baseline
 `/Users/ebenupton/exile/port` @ `5968c52` (never modify it). The log below this section is the full history.
 
-## Where things stood at the handover (E28: history)
-- HEAD = "E28" plus notes commits; tree clean; HEAD builds (`./build.sh`). HEAD is NOT fully gated: the last full gate
-  set was on fin7 (commit "Final: the gated image of fin7 in dist/"); since then E26, E27, E28 were kept on: windows
-  (`bench/wm.sh`), the ten worst loops (`bench/worst10/run.sh`), posab 0 of 112 (E27), sound identical (E27), the unit
-  timing tools. RUN THE FULL GATES before trusting HEAD further (commands below).
-- Numbers at HEAD (fields a loop; baseline -> now): windows mean random 3.426 -> 3.043 (-11.18%), worst windows 5.387 ->
-  4.765 (-11.55%), own worst 1% 11.957 -> 10.460 (-12.52%), 0.1% 14.562 -> 12.812 (-12.02%); the ten worst loops 113 -> 97
-  fields; ops half drawn 0.99% (limit 1.38%); never shown 0. At fin5/fin7 (before E26-E28): B2 -9.96 / -10.53 / -10.32%,
-  B4 -12.89 / -11.56 / -7.81%, B1 (whole recording, real time) -8.81 / -4.86 / -7.35%, TN free cycles -9.20%.
-  B1 has NOT been rerun on HEAD (a helper measured -9.34% with E27 in its copy). REPORT.md describes fin7, not HEAD.
-- dist/exile-electron.ssd is fin7's gated image (older than HEAD).
-
 ## Where things stand (2026-12-22, after the third round; this replaces the E28 figures below)
 - HEAD = P57 + E39 plus documents; the tree builds with `./build.sh`; the final gates run as **fin9**: `build/stage/gate/fin9/`, `build/stage/gate-whole-fin9.out`,
   `build/stage/log/fin9.{snd,w10,b1}`; the results are in REPORT.md. dist/ has fin9's image once those pass (see the last commit).
@@ -251,6 +239,18 @@ in its largest run.
   rulings: worst loops first for speed (5), handlers hot is a standing rule (7): the honest position is that both
   cannot be had without freeing more bytes (candidates: the in-tail tick `snd_tick_g` to spr (about 600 bytes),
   `main/vwe.6502` back to main memory (151 bytes, costs 0.14%), `sq_del` (39 bytes, 0.16%)).
+
+## Where things stood at the handover (E28: history)
+- HEAD = "E28" plus notes commits; tree clean; HEAD builds (`./build.sh`). HEAD is NOT fully gated: the last full gate
+  set was on fin7 (commit "Final: the gated image of fin7 in dist/"); since then E26, E27, E28 were kept on: windows
+  (`bench/wm.sh`), the ten worst loops (`bench/worst10/run.sh`), posab 0 of 112 (E27), sound identical (E27), the unit
+  timing tools. RUN THE FULL GATES before trusting HEAD further (commands below).
+- Numbers at HEAD (fields a loop; baseline -> now): windows mean random 3.426 -> 3.043 (-11.18%), worst windows 5.387 ->
+  4.765 (-11.55%), own worst 1% 11.957 -> 10.460 (-12.52%), 0.1% 14.562 -> 12.812 (-12.02%); the ten worst loops 113 -> 97
+  fields; ops half drawn 0.99% (limit 1.38%); never shown 0. At fin5/fin7 (before E26-E28): B2 -9.96 / -10.53 / -10.32%,
+  B4 -12.89 / -11.56 / -7.81%, B1 (whole recording, real time) -8.81 / -4.86 / -7.35%, TN free cycles -9.20%.
+  B1 has NOT been rerun on HEAD (a helper measured -9.34% with E27 in its copy). REPORT.md describes fin7, not HEAD.
+- dist/exile-electron.ssd was fin7's gated image then.
 
 ## Traps
 - Two shared bytes once clashed at &2F03 (SQ_N and MX_ST): check common/ipc.6502 before taking an address (&2F05
