@@ -230,3 +230,4 @@ Coordinator's reading; fold in at safe points; write the four evaluations up in 
   next window); evals: 12 units not worth (532 a unit, pads 66), padding is fixed time, crossings 260/440 a loop; plot logic back
   to hot = a wash; fast accept in the GAME bank ~75/125 a loop for ~200 bytes (wants the byte grind).  Game bank now 35 free.
   Still running: byte grind (gt-by), sprite re-pick (gt-rp).  To write: docs/evals-1222.md sections 2-4 from the audit file.
+- HEAD E22 (sprite re-pick merged; docs/repick.md): 3.099 / 4.857 / 10.714 / 13.000 = -9.53 / -9.85 / -10.39 / -10.73%; torn 1.05%; pfid 0.97 / 0.77. Hot bank 2 bytes free (HOTCAP in sp/mksp.py is the knob). Waiting: byte grind (gt-by). gt-rp, gt-af, gt-e17c, gt-fin4 can be deleted.
