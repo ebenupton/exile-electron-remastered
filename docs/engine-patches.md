@@ -397,3 +397,22 @@ them all. (`hot/ebtest.py` read a label E32 had removed.)
 what follows the paging is `game/sndg.6502` `sq_gend` and `nx_g` now, at 2 MHz (56 game-bank bytes at about 1 cycle a byte, five times the bank's margin). The
 bytes are P58's swap (the fireball's, plasma ball's and collectable's handlers out, the bird's and the doors' in: 6 cycles a loop by the model); `lw_pp` moved into the room left.
 3.001 / 4.661 -> 2.999 / 4.658 (-0.07% / -0.08%), own worst 1% -0.31%, 0.1% +0.51% (one field among 16 loops); posab 0 of 112; sound sequences identical.
+
+## E41 (round five) The split exchange: NOT kept
+Branch `e41-split`: an op no tail holds drawn in horizontal parts, a display waited for between them.  Flicker fields down 74%, but own worst 1% +3.89%, a man's
+op two loops late on B2, and a shear in place of the gap.
+
+## E42 (round five) The buffers: a sheet image made hot when it is published
+Nearly every half-drawn op was a sheet image's: 59 cycles a byte in the tail, and no jobs.  `hot/bf.6502`: four buffers of 133 bytes among the hot images.
+When the game publishes a sheet image of 40 to 133 bytes (`hot/mksp.py` `bfok`: bit 6 of its `sp_sh`), `bf_get` looks for it in the buffers (sprite, palette, way round,
+alignment) and, if it is not there, fills one a column at a time: `spr/ax2.6502` `ax_bf` colours the column into `BF_ST` (stack page, &0130), through the colour
+tables' own thunk (`TH_CT`, Y = 2).  From then on it is a hot image to everything: line jobs, cost model, clipping.  A buffer is taken only when no record shows it
+(`R_k` = &80 + its number) and no queued job reads its page; with none free the image comes from the sheet as before.  A fill is 2,900 to 7,400 cycles, once; before,
+the image was drawn from the sheet twice, on and off, at up to 8,800 each time.
+Room: `sp_x`, `sp_ptv`, `sp_pvv` (48 bytes nothing read) and 15 small hot images (125 -> 110; HOTCAP 9332 -> 8990).
+Flicker fields: windows 389 -> 164, B2 838 -> 449, B4 21 -> 1; torn ops 306 -> 78, 627 -> 230, 21 -> 1.  Windows 2.999 / 4.658 -> 2.997 / 4.641, own worst 1% 9.901 -> 9.888,
+0.1% 12.250 -> 12.375; ten loops 93 -> 91; lateness max 1.  `hot/bftest.py`: 1,140 fills, 0 wrong.
+**The indexed image it replaces** (one copy, 18 combinations, coloured as drawn; mirrored = columns reversed, exact): an &17 pair is 8.7K cycles upright, 9.4K up-down,
+because an indexed row cannot be a line job; that fits a stepped tail (9.9K) by 5-12% and not one that made a map square (7.9K).  A buffered pair is 5.8K median, 8.5K p99.
+**What remains: the boulder (&39)**: 61 of the 71 torn ops on the windows.  Hot, its pair is 10.9K (both alignments even, 16 job columns) to 12.3K cycles against 12.0K at the
+very most, usually far less, for 544 bytes; one pass over the union of old and new is about 11K and needs the same 544 bytes.  Neither fits: not built.

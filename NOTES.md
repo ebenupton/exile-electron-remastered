@@ -40,15 +40,9 @@ The boulder separately: does a hot pair fit a tail at all (10-11K cycles against
 Measure before / after on windows, B2, B4: torn ops by sprite and in total, displayed fields showing a half-drawn sprite, speed table, lateness, ten loops.  Evicting small hot
 images is allowed.  A small mean cost is acceptable, stated; own worst 1% more than about 0.5% worse: STOP and bring the numbers.  Then final gates, dist/, REPORT.md, explainer, notes.
 
-### Round five, state: STOPPED at the coordinator's limit (own worst 1% more than about 0.5% worse); nothing kept, fin10 stands
-Built out of the brief's order: the split exchange (E41, branch `e41-split`, snapshot bx1), not the indexed hot image, which is still NOT evaluated.
-An op no tail holds is done in horizontal parts, both images' share of each, the next display waited for between parts.  bench/flick.py counts:
-fields showing a sprite with a part missing, fin10 -> bx1: windows 389 -> 102, B2 838 -> 209, B4 21 -> 12.  Sheared fields (new above a line, old
-below it, nothing missing) 0 -> 703, 1,462, 26.  posab 0 of 112 not identical.  Not run: whole recording, taint, tools, edge, sound, proofs.
-Against it: windows mean +0.49%, worst windows +0.94%, own worst 1% +3.89%, 0.1% +3.57%; ten loops 93 -> 92; late.sh FAILS (B2: 1 op, the man's,
-2 loops late).  Cause: the wait spins in the tail, about 0.8 of a field each, and the waits add up to the whole mean cost.
-Idea, untested: leave the tail between parts and go on in the next one, so the game runs meanwhile (state to keep; the hot bank has 0 bytes free).
-bx1's hot set is 118 images against 125 (the code's bytes).
+### Round five, state: E42 (the buffers, hot/bf.6502) KEPT, full gates running as fin11; then dist/, REPORT.md, explainer
+docs/engine-patches.md E41 (split exchange: parked on branch `e41-split`, do not repair) and E42 have the figures, the indexed loop's count and the boulder's sums.
+Measure flicker with `bench/flick.py NAME...` (sets from gate/late.sh), by sprite with an RP=1 windows set, bench/rpan.py, bench/torn.py.
 
 ## ROUND FOUR: DONE (coordinator's brief, 2026-12-22, after round three was accepted; same rulings, gates, one stream; commit each kept step)
 f0861b6 and its dist/ image stay the good build until something beats them AND is fully gated.  Lateness: the coordinator accepts it was the tool.

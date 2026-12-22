@@ -21,7 +21,7 @@ for k, (n, sl, pc, it) in enumerate(L): print(f"blog {k} {O}/{n}.bin {sl} {h(pc)
 # record built (b: at dw_bs, a show's start; c: at q_all, the image found) -> bench/rpan.py
 if os.environ.get("RP"):
     arr = ",".join(f"5:{h(S[n])}:20" for n in ("R_n", "R_f", "R_hc", "R_cpl", "R_cph", "R_h", "R_ct", "R_k"))
-    X = [("q", 5, S['xe_slot'], f"5:{h(S['xe_k'])}:1,5:{h(S['xe_d'])}:1,5:{h(S['xr_lc'])}:1,r:fb:1,r:2f02:1,5:{h(S['mx_in'])}:1,5:{h(S['jq_g'])}:1,5:{h(S['jq_n'])}:1,5:{h(S['ct_p'])}:10,5:{h(S['ct_a'])}:10,{arr}"),
+    X = [("q", 5, S['xe_slot'], f"5:{h(S['xe_k'])}:1,5:{h(S['xe_d'])}:1,5:{h(S['xr_lc'])}:1,r:fb:1,r:2f02:1,5:{h(S['mx_in'])}:1,5:{h(S['jq_g'])}:1,5:{h(S['jq_n'])}:1,5:{h(S['ct_p'])}:10,5:{h(S['ct_a'])}:10,{arr}" + (f",5:{h(S['bk_s'])}:4,5:{h(S['bk_p'])}:4,5:{h(S['bk_a'])}:4" if 'bk_s' in S else '')),
          ("f", 5, S['xr_7'], f"5:{h(S['xe_k'])}:1,r:2f02:1,5:{h(S['jq_g'])}:1,5:{h(S['jq_n'])}:1,r:fb:1"),
          ("b", 5, S['dw_bs'], "r:aa:1"),
          ("c", 5, S['q_all'], f"r:aa:1,5:{h(S['q_ks'])}:1,5:{h(S['q_kp'])}:1,5:{h(S['q_ka'])}:1,5:{h(S['q_hot'])}:1")]
