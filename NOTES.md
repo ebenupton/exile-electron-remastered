@@ -141,3 +141,14 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
   (running now on E14, live tree: build/stage/gate-whole-e14.out) and pslot_t in the copy (transient; passes live).
 - REPORT.md must be written with a shell heredoc (the Write tool refuses that file name); a full draft's content is in my
   conversation at 02:5x: sections Structure / Patches made here / Measurement / Gates / Open and decisions.
+- 03:0x.  Sheet jobs helper DONE: built and gated in build/stage/gt-sj, only -0.09% mean / -0.13% worst (torn 1.26%, most fields 16 -> 15),
+  uses nearly all spare bytes (hot 42 -> 16, AUX 264 -> 36).  NOT MERGED (my call: tiny gain, a second queue and a new timed way);
+  patch + report kept in experiments/sheet-jobs/.  The copy build/stage/gt-sj can be deleted when disk is needed.
+- Tick-in-units helper RUNNING in build/stage/gt-tk (will leave TK.patch + TK-REPORT.md).  Until it reports avoid editing: sp/part.6502
+  sp/dx.6502 sp/sp.6502 sp/path.6502 sp/costs*.6502 min/sndg.6502 min/snd*.6502 min/lowsd.6502 min/low2.6502 (small additions to
+  pf/ipc.6502 are fine).
+- Logic round 2 helper RUNNING (build/stage/an-logic2).
+- Idea ready to build when the live tree is free (it is locked while build/stage/gate-whole-e14.out is being made): "M1" skip the
+  loop start's hot-bank call when nothing is dirty: mx_sync (game, cold) calls the hot bank only if LW_WW != 0 or the man's block
+  is in the other palette (new main-memory byte MX_ST = mx_in, written by sp/po.6502 mx_go); the loop tag flip in sp_dr is only
+  needed while ops are outstanding (reasoned in my notes: no outstanding D_c tags when W_w = 0).  Est. ~95 cycles a loop.
