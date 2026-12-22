@@ -9,7 +9,7 @@ if [ "${ORACLE:-0}" = 1 ]; then
   D="$D -D MIN=0 -D SUBSQ=1"                  # (section 77: the oracle keeps the sub-square term: it is the original)
   B=build/min/o
   mkdir -p $B
-  SRAM=0 KERN=0 python3 min/streams.py min/exile.6502 $B src/glue.6502 src/glue-common.6502 src/kernels.6502 src/fused.6502 min/low.6502 min/gfx.6502 min/part.6502 min/memo.6502 pf/ipc.6502 min/uilow.6502 min/uilow2.6502 min/redraw.6502 min/snd.6502
+  SRAM=0 KERN=0 python3 min/streams.py min/exile.6502 $B src/glue.6502 src/glue-common.6502 src/kernels.6502 src/fused.6502 min/low.6502 min/gfx.6502 min/part.6502 min/memo.6502 pf/ipc.6502 min/uilow.6502 min/uilow2.6502 min/redraw.6502 min/snd.6502 min/gfxc.6502 min/vwe.6502
   sed -e "s#build/EXMC#$B/EXMC#" src/loader.6502 > $B/loader.6502
   sed -e "s#build/exile-#$B/exile-#g" -e "s#\"build/EX#\"$B/EX#g" -e "s#src/loader.6502#$B/loader.6502#" src/layout.6502 > $B/layout.6502
   $BEEBASM $D -D ELK=0 -i $B/layout.6502 -v > $B/compile.txt 2>&1 || { grep -B3 -A6 -i "error" $B/compile.txt | head -30; exit 1; }

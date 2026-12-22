@@ -83,6 +83,8 @@ xz_ud @&011C
 xz_cp @&011D
 xz_nc @&011F
 x_n8 1
+jq_t 1      (E12: qg_u's, qg_d's scratch)
+jq_m0 1     (E12) the lines less one from which a cell row of the op under way is queued (xr_g0)
 x_cc 1
 x_kw 1
 x_cw 2

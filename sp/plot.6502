@@ -316,45 +316,77 @@ ENDIF
     JMP dw_bs
 \ qu_nx: upright, a cell row after the first (A = the lines left, C = 1): qu_cell's work for a cell's first line
 \ (sp/loops.6502's qh_nc comes here; section 26)
-.qu_nx
-    CMP #8                      \ the cell's lines, or all that are left: less one
+.qu_nx                          \ (E12: decided first, so that a queued row is written straight into the queue: the loop's operands are
+    CMP #8                      \ loaded only for a row the tail draws.)  The cell's lines, or all that are left: less one (X)
     BCC P% + 4
     LDA #8
     TAY
     DEY
     STY x_m
-    STY qu_y + 1
-    LDA x_a                     \ the screen: 576 bytes on, the ring wrapped (only its end, down)
-    CLC
+    CLC                         \ the screen: 576 bytes on, the ring wrapped (only its end, down)
+    LDA x_a
     ADC #&40
     STA x_a
-    STA qu_eor + 1
-    STA qu_st + 1
     LDA x_a + 1
     ADC #2
     CMP #&80
     BCC P% + 4
     SBC #&50
     STA x_a + 1
-    STA qu_eor + 2
-    STA qu_st + 2
-    LDA x_a                     \ the screen's low byte after the last column
+    CPY jq_m0                   \ a job?  (jq_m0 + 1 lines or more: JQ_M for the man's op, JQ_S for the others': sp/dx.6502 xr_g0)
+    BCC qn_d
+    LDA jq_g                    \ ... and room for its columns
+    SBC x_nc                    \ (C = 1)
+    BCC qn_d
+    CPY #JQ_M                   \ (a long row: any room)
+    BCS qn_q
+    CMP #JQ_R                   \ (a short one: only if JQ_R columns are left after it)
+    BCC qn_d
+.qn_q
+    STA jq_g
+    TYA
+    LDY jq_wr
+    STA jq_m,Y
+    LDA x_a
+    STA jq_sl,Y
+    LDA x_a + 1
+    STA jq_sh,Y
+    CLC                         \ the image's bytes from row x_r
+    LDA x_r
+    ADC x_cp
+    STA jq_il,Y
+    LDA x_cp + 1
+    ADC #0
+    STA jq_ih,Y
+    LDA x_m                     \ the next cell row's: from x_r + lines
+    SEC
+    ADC x_r
+    STA x_r
+    LDA qu_h + 1
+    JMP qg_c
+.qn_d                           \ drawn by the tail: the loop's operands
+    STY qu_y + 1
+    LDA x_a
+    STA qu_eor + 1
+    STA qu_st + 1
     CLC
     ADC x_n8
     STA qu_end + 1
-    TYA                         \ the image's bytes from row x_r; the next cell's from x_r + lines
-    SEC
-    ADC x_r
-    LDY x_r
-    STA x_r
-    TYA
+    LDA x_a + 1
+    STA qu_eor + 2
+    STA qu_st + 2
     CLC
+    LDA x_r
     ADC x_cp
     STA qu_ld + 1
     LDA x_cp + 1
     ADC #0
     STA qu_ld + 2
-    JMP qg_u                    \ (fj, plan section 72)
+    TYA
+    SEC
+    ADC x_r
+    STA x_r
+    JMP qu_y
 .x_span                         \ (s46: a span of a record: sp/dx.6502 sets x_*)
     LDA x_l0
     LSR A

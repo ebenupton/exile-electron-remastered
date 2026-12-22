@@ -282,6 +282,11 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
 .xr_g0
     CPX W_own
     BEQ xr_w
+    LDA #JQ_M                   \ (E12) the man's op: long rows only (they fill the units' room); the others': short rows too, while room
+    CPX #0                      \ is left (JQ_S + 1 lines or more, JQ_R columns left after it)
+    BEQ P% + 4
+    LDA #JQ_S
+    STA jq_m0
     STX xe_k                    \ (s47) the op's cost (xr_cost) against the time left before display end: worked out only when
     TXA                         \ the time is short or another op follows
     ASL A
@@ -426,10 +431,17 @@ ENDIF
 \ never has bits 6 and 7: the background test is the byte's own) leaves the same picture in any order
 .qg_u
     LDA qu_y + 1
-    CMP #JQ_M
+    CMP jq_m0                   \ (E12: as qu_nx)
     BCC qg_ud
     LDA jq_g
     SBC x_nc                    \ (C = 1)
+    BCC qg_ud
+    STA jq_t
+    LDA qu_y + 1
+    CMP #JQ_M
+    LDA jq_t
+    BCS P% + 6
+    CMP #JQ_R
     BCC qg_ud
     STA jq_g
     LDY jq_wr
@@ -458,10 +470,17 @@ ENDIF
     JMP qu_y
 .qg_d
     LDA qd_y + 1
-    CMP #JQ_M
+    CMP jq_m0                   \ (E12: as qu_nx)
     BCC qg_dd
     LDA jq_g
     SBC x_nc                    \ (C = 1)
+    BCC qg_dd
+    STA jq_t
+    LDA qd_y + 1
+    CMP #JQ_M
+    LDA jq_t
+    BCS P% + 6
+    CMP #JQ_R
     BCC qg_dd
     STA jq_g
     LDY jq_wr

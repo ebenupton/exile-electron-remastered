@@ -46,6 +46,8 @@ JQN     = 16                    \ (fj, plan section 72) the line-loop jobs' queu
                                 \ at least JQ_G (an entry is a byte column or more: never more queued than that)
 JQ_G    = 16                    \ the jobs a tail may queue when the next long slot does not step: its units (KP_LN) and slots 6-8's (two, at least
 JQ_GS   = 4                     \ one, two); when it steps, slots 6 and 8's (sp/part.6502: every unit takes a job first)
+JQ_S    = 2                     \ (E12) a short cell row of the other objects' ops is queued too if it has JQ_S + 1 lines or more and
+JQ_R    = 4                     \ JQ_R columns of the units' room are left after it
 JQ_M    = 5                     \ a cell row of fewer lines than this + 1 is drawn, not queued (its loop is cheaper than the queuing)
 JS_M    = 3                     \ (fpl, plan section 75) a sheet column of fewer lines than this + 1 is drawn, not queued
 ORG &8000

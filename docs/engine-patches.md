@@ -120,3 +120,14 @@ bytes (the `VWM=1` and `SUBSQ=1` builds need 12 more than the product build). No
 Tried with it and dropped: a "settled silence" fast path at the tick's head (clock and pseudo-random byte only when
 every channel is at rest and the last tick left nothing to write): -0.07% and the effects' write sequences differed
 (946 writes against 942): not kept.
+
+## E12 A queued cell row written straight into the queue; the other objects' short rows queued too (an-tail 05, 10)
+`qu_nx` (a hot image's cell row after the first) wrote the line loop's eleven operand bytes and `qg_u` read six back
+into the job's entry: it now decides first and writes the entry directly; the operands are loaded only for a row the
+tail draws. And where only rows of six lines or more were queued (the man's own long rows fill the units' sixteen
+columns), the other objects' ops, which come after his or in tails without him, queue rows of three lines or more
+while four columns of room would be left (`jq_m0`, set by `xr_g0`: `JQ_M` for the man, `JQ_S` for the others; `JQ_R`).
+The hot set gives 150 bytes for it (`HOTBYTES` 9,250 -> 9,100: 95 images, 89.9% of the playthrough's bytes).
+3.263 / 5.164 / 11.634 / 14.250 -> 3.254 / 5.153 / 11.671 / 14.312 (-0.29% mean random, -0.24% worst windows; measured
+against the E11 build); the 112 positions 0 not identical; `jcal` 0 wrong (units 506, slots, 1,156 screen bytes, the
+queue); 3,000-loop gate PASS (3.12 fields a loop: 3.28 at the baseline); ops half drawn 1.41%.
