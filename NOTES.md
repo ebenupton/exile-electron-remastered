@@ -101,3 +101,16 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
   ~290 bank bytes); an-logic 01 sound tick inline (208/485; needs a sound-identity check: tools/sndcmp.py in port's stage "st"?), 03
   (support scan page crossing: superseded by S), 04 (ready), 10 (gw_slow SMC: medium risk, skip unless needed); an-tail 05, 08, 06, 10,
   02 (sheet jobs), 04 (tick in units).  WST tables (768 B main: 966 free now), gravity tables (300 B).
+- 00:5x STATE.  Committed through E8 + P10: -3.60% / -3.35% / -2.55% / -2.58% vs base (3.302 / 5.207 / 11.652 / 14.188), torn 1.37%.
+  Kept so far: E1 P01 map-in-spr (+0.10); E2 P02 plot logic to spr (+0.21); P03..P08 logic (-0.9 together); E3 tail-less stub (-0.82);
+  E4 span vars 2 MHz + ct_used (-0.56); E5 fast accept (-0.75); E6 vw_make first part to spr (+0.09, +276 bank bytes); P09 side collision
+  (-0.31); E7 sound tick inline (-0.46/-0.72/-1.36/-2.14); E8+P10 quiet tick (-0.25).
+  Full gates passed on t23 (=E4): TN identical (free cycles -3.96%), posab 0, tools, edge 301-360, eqstick, fxt, uiflow x4.
+  gate/snd.sh NAME [REF] = sound write-sequence gate (gate/snd/fxcap.py pokes &F9 = snd_act).
+- IN FLIGHT: lpq e9 (vw_make's game part to the cold area: min/vwe.6502; bank 338 free, cold 815 free) and lpq p11 (the unrolled
+  support scan from build/stage/an-scan: new_scan.inc replaced old_scan.inc in game/exile.6502; bank 31 free; pre-scan source saved as
+  build/stage/lp/before-scan.6502).  Results: build/stage/bench/lp-e9.txt, lp-p11.txt.  If p11 is kept: series new P11-support-scan-unrolled.
+- Helpers' outputs: build/stage/an-wst (WST ready: apply.py/wst.diff/layout.diff/mkwst.py; only ~73/134 cycles for 822 B of main: low
+  priority), build/stage/an-scan (scan: ~500/580 cycles).
+- TO DO NEXT: tail proposals 05 (rows queued directly), 08 (particle staging), 10 (short rows), 02 (sheet jobs), 04 (tick in units);
+  torn% watch (limit 1.38%); WST; then full gates (gate/all.sh), B2/B4 (bench/measure.sh), re-pick (hot set + tags), tree layout, docs.
