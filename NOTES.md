@@ -62,6 +62,21 @@ commits only): the tidy, faster rebuild of the Acorn Electron port of BBC Exile,
    cost a call; (d) the same for the hot bank's image set and the other banks: one ranking each, re-run once the code settles.
    Gates, fidelity floors, state identity (with ruling 6's rules) and like-for-like measurement are NOT part of the trade.
    The ranking table, what moved each way and the measured result: docs/byte-budget.md.
+10. (2026-12-22, relayed by the coordinator; the user's words:) "Relax all code placement constraints and hill climb".  It SUPERSEDES
+   the bank roles (ruling 1) and handlers-hot (ruling 7) as CONSTRAINTS on where code and data go.  The coordinator's reading (NOT
+   the user's words): any code or data in any of the four banks or main memory, wherever it scores best; cold handlers still
+   LISTED with size and cost a call, as information.  What stays: exactly four banks; what hardware or correctness forces (code
+   that pages a bank visible while it does, interrupt code finds its bank, the keyboard read hides every bank, fixed-time and
+   raster-locked code keeps its exact cycles, page alignment where timing needs it); all gates, state identity, fidelity floors.
+   The climb is an automated search: (1) MODEL: blocks (split / merged where fall-through and branches demand) with sizes, fetches,
+   data accesses and the call / data graph from profiles; cost = 1 MHz penalties + crossings by thunk kind + long-branch fix-ups;
+   objective weighted to the heavy scenes, a small weight on the mean; (2) VALIDATE it on moves already measured (E2, E23, E24, the
+   H2 patches) until its ranking agrees; (3) SEARCH: moves, swaps, cluster moves, restarts or annealing, the hot image set
+   competing for hot-bank bytes; (4) build and measure the best for real, keep only measured, gated wins, re-profile, repeat until
+   a round gains less than the noise; (5) HOLD OUT part of the heavy loops and report held-out next to in-sample gain.
+   SEQUENCE: full gates on HEAD -> the logic patches (helpers', dead-scratch) -> the climb on settled code (short climbs between if
+   bytes block a patch).  Placement stays expressed by the Area tags (extended to name any bank), with a generated map in
+   docs/memory-map.md: the source stays the original plus tags plus named patches.
 8. Coordinator's process rules: one implementation stream; helpers only read-only or in private copies; merge helpers
    strictly one at a time with gates; if merges need rework, stop spawning parallel implementers; commit each kept step;
    a patch that saves on the worst loops and is neutral or slightly negative on the mean is acceptable (say so).
