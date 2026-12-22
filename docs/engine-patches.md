@@ -340,3 +340,7 @@ half drawn 0.99%. tcheck, lwtest, pslot_t, jcal 0 wrong. Against the baseline: -
 `spr/pl.6502` ps_xf, ps_yf: an object clear of the view's edge along one axis only takes the plotter's two passes of the other axis
 (161 spr bytes; `spr/fatest.py` covers both ways). 3.047 / 4.762 -> 3.039 / 4.741 (-0.25% / -0.44%), own worst 1% 10.342 -> 10.236
 (-1.02%), 0.1% -1.48%; ten loops' logic -0.77%.
+
+## E30 (worst-ten 23) The earthquake's rectangle made again only when its squares change
+`tile/pf.6502` pq_chk (146 tile bytes): an earthquake's tail re-made the wanted rectangle (448 cycles) every field, nearly always the
+same. PF_AFT moves to &BA80 (the stub's part is 126 bytes: half a page reserved, not a page).

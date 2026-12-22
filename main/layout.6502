@@ -89,10 +89,10 @@ SAVE "build/min/e/THUNKS.bin", TH_SPDRAW, &C000
 SAVE "build/min/e/LOW.bin", low_start, cold_end
 INCLUDE "main/loader.6502"
 SAVE "build/min/e/GAME.bin", game_start, game_end
-CLEAR PF_AFT, PF_AFT + &100        \ (AF: the stub's work after the window, the tile bank's: main/lwaft.6502; main/mkgame.py lays it into PF.bin)
+CLEAR PF_AFT, PF_AFT + &80        \ (AF: the stub's work after the window, the tile bank's: main/lwaft.6502; main/mkgame.py lays it into PF.bin)
 ORG PF_AFT
 INCLUDE "main/lwaft.6502"
-ASSERT pfa_end <= PF_AFT + &100
+ASSERT pfa_end <= PF_AFT + &80
 SAVE "build/min/e/PFAFT.bin", PF_AFT, pfa_end
 CLEAR AUX_CTL, AUX_P             \ (ui: what follows is the AUX bank's and the Supervisor's, after the game bank and LOW are saved)
 INCLUDE "spr/uiaux.6502"         \ (ui: the AUX bank's share: the way out of the game)
