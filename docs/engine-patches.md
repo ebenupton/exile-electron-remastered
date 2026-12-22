@@ -146,3 +146,8 @@ Whole measurement at E11 (set fin1): windows -4.73% / -4.12% / -2.44% / -3.00%; 
 An op whose cost was 150 units (of 64 cycles) or more "fits no tail" and was drawn at once, shown half done. Tails
 have up to 168 (189 without a playfield tail), so ops of 150 to 164 now wait for one that holds them.
 Ops half drawn 1.41% -> 1.30%; fields a loop unchanged (3.251 / 5.154 / 11.634 / 14.250).
+
+Tried and dropped after E14: the slot the foreground waits for brought to the ring's head (so that the ops before it
+are not drawn whatever their time to reach it): +0.02% mean, ops half drawn 1.33% against 1.30%, the loop-start
+drain waited 54 times against 30. Not kept. (A publish wait costs about 43,000 cycles, a whole field, and there are
+0.040 a loop: about 1.3% of all fields. No design here shortens one.)
