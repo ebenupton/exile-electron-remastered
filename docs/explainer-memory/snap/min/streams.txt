@@ -341,674 +341,674 @@
  340   5272-  5285 lowhot code       o_y08
  341   5286-  5289 hot    code       r_y08
  342   5290-  5306 hot    code       is_it_supporting_anything_collidable
- 343   5307-  5311 lowhot code falls does_it_collide_with_bullets_2
- 344   5312-  5319 lowhot code       does_it_collide_with_bullets
- 345   5320-  5331 hot    code falls plot_pixel plot_particle_in plot_particle_in_2 particle_evolution
- 346   5332-  5333 hot    code       add_particles
- 347   5334-  5350 hot    code       get_object_centre
- 348   5351-  5373 hot    code       get_angle_between_objects
- 349   5374-  5379 hot    code falls calculate_angle_from_this_object_velocities
- 350   5380-  5387 hot    code falls calculate_angle_from_velocities
- 351   5388-  5395 hot    code falls gov_y
- 352   5396-  5397 hot    code falls gov_x
- 353   5398-  5405 hot    code falls calculate_angle
- 354   5406-  5440 hot    code       no_xy_swap
- 355   5441-  5442 hot    data       ca_tmp
- 356   5443-  5492 hot    code       calculate_object_centre_deltas
- 357   5493-  5555 hot    code       get_opposite_velocities determine_velocities_from_angle
- 358   5556-  5557 hot    data       dva_tmp
- 359   5558-  5565 hot    code falls setup_background_sprite_values get_wall_start_80_83
- 360   5566-  5612 hot    code       get_wall_start_7c_7f
- 361   5613-  5615 hot    code falls gw_i
- 362   5616-  5658 hot    code falls gw_slow
- 363   5659-  5677 hot    code       gw_x
- 364   5678-  5681 lowhot code falls scream_if_damaged
- 365   5682-  5688 lowhot code       scream
- 366   5689-  5699 lowhot code falls take_damage
- 367   5700-  5709 lowhot code falls no_daze
- 368   5710-  5718 lowhot code falls no_protection_suit
- 369   5719-  5728 lowhot code falls suit_working
- 370   5729-  5743 lowhot code falls not_player_being_damaged
- 371   5744-  5748 lowhot code       set_stack_object_energy_to_one
- 372   5749-  5755 lowhot code       damage_object
- 373   5756-  5760 lowhot code       mark_stack_object_for_removal
- 374   5761-  5769 common code       reduce_object_energy_by_one
- 375   5770-  5778 lowhot code       mark_this_object_for_removal
- 376   5779-  5784 hot    code falls is_this_object_damaged
- 377   5785-  5787 hot    code       is_damaged_a
- 378   5788-  5793 hot    code       gain_one_energy_point
- 379   5794-  5798 hot    code       gain_one_energy_point_if_not_immortal
- 380   5799-  5812 hot    code falls get_sprite_from_velocity
- 381   5813-  5823 hot    code       gsv_sh
- 382   5824-  5832 lowhot code       change_angle_if_wall_collision
- 383   5833-  5835 hot    code falls flip_object_in_direction_of_travel_on_random_3
- 384   5836-  5838 hot    code falls flip_object_in_direction_of_travel_on_random_a
- 385   5839-  5845 hot    code       flip_object_in_direction_of_travel
- 386   5846-  5857 common code       increment_timers
- 387   5858-  5860 hot    data       pe_door_tbl
- 388   5861-  5868 hot    code       process_events
- 389   5869-  5879 hot    code falls no_maggots
- 390   5880-  5887 hot    code falls L25D5_ns
- 391   5888-  5911 hot    code falls no_maggot_machine
- 392   5912-  5915 hot    code falls no_earthquake
- 393   5916-  5917 hot    code falls ne_1
- 394   5918-  5928 hot    code falls ne_2
- 395   5929-  5938 hot    code falls no_waterfall_sound
- 396   5939-  5943 hot    code falls water_level_loop
- 397   5944-  5950 hot    code falls wl_chg
- 398   5951-  5957 hot    code falls wl_clamp_neg
- 399   5958-  5961 hot    code falls wl_clamp_pos
- 400   5962-  5966 hot    code falls wl_pos
- 401   5967-  5976 hot    code falls wl_pubh
- 402   5977-  5989 hot    code       wl_pubx
- 403   5990-  6004 hot    code falls no_emerging_objects
- 404   6005-  6015 hot    code       no_stars
- 405   6016-  6026 hot    code       no_triax no_triax2
- 406   6027-  6031 hot    code falls setup_triax
- 407   6032-  6033 hot    code       no_clawed_robots
- 408   6034-  6080 lowhot code       o_b1
- 409   6081-  6094 lowhot code       o_b6a
- 410   6095-  6108 lowhot code       o_b12
- 411   6109-  6124 lowhot code       o_b13
- 412   6125-  6149 hot    code       get_random_square_near_player
- 413   6150-  6155 lowhot code       store_stack_pointer_and_pull_in_tertiary_object
- 414   6156-  6178 hot    code       find_a_target_and_fire_at_it
- 415   6179-  6185 lowhot code falls enemy_fire
- 416   6186-  6217 lowhot code       in_enemy_fire
- 417   6218-  6224 hot    code falls npc_fast_absorb
- 418   6225-  6232 hot    code       npc_targetting
- 419   6233-  6243 lowhot code falls o_y07
- 420   6244-  6258 lowhot code falls no_target_27e7
- 421   6259-  6264 lowhot code falls no_second_find
- 422   6265-  6271 lowhot code falls no_absorb_find
- 423   6272-  6273 lowhot code       q_y07
- 424   6274-  6322 hot    code       r_y07
- 425   6323-  6330 hot    code       set_object_x_y_tx_ty_to_square_x_y
- 426   6331-  6337 hot    code       store_object_x_y_in_stack
- 427   6338-  6423 lowhot code       get_object_x_y_to_tx_ty
- 428   6424-  6434 hot    code       store_object_tx_ty_to_seventeenth_stack_slot
- 429   6435-  6440 lowhot code       zero_velocities
- 430   6441-  6452 common code       copy_object_values_from_old
- 431   6453-  6460 lowhot code falls zero_memory_and_loop_endlessly
- 432   6461-  6469 hot    data       particle_stack autofire_timeout
- 433   6470-  6472 low    data       object_being_fired
- 434   6473-  6474 low    data       whistle2_played
- 435   6475-  6478 hot    data       object_spans_two_squares_x
- 436   6479-  6480 hot    data       object_spans_two_squares_y
- 437   6481-  6484 lowhot data       collision_velocity_flags_x
- 438   6485-  6486 lowhot data       collision_velocity_flags_y
- 439   6487-  6489 lowhot data       support_granularity_x_or
- 440   6490-  6491 lowhot data       support_granularity_y_or
- 441   6492-  6494 lowhot data       support_granularity_x_and
- 442   6495-  6496 lowhot data       support_granularity_y_and
- 443   6497-  6499 low    data       object_collision_with_other_object_top_bottom
- 444   6500-  6506 hot    data       object_collision_with_other_object_sides
- 445   6507-  6509 hot    data       something_used_in_collision_x
- 446   6510-  6511 hot    data       something_used_in_collision_y
- 447   6512-  6513 hot    data       object_type_ranges
- 448   6514-  6516 lowhot data       energy_by_range
- 449   6517-  6547 lowhot code falls move_npc
- 450   6548-  6571 lowhot code falls force_object_offscreen
- 451   6572-  6575 lowhot code falls move_object
- 452   6576-  6581 lowhot code falls move_object_y_pos
- 453   6582-  6585 lowhot code falls move_object_y_nc
- 454   6586-  6591 lowhot code falls move_object_x_pos
- 455   6592-  6594 lowhot code       move_object_x_nc
- 456   6595-  6610 hot    code       move_object_in_one_direction_with_given_velocity
- 457   6611-  6619 hot    code falls calculate_object_maxes
- 458   6620-  6630 hot    code falls calc_maxes_nc_y
- 459   6631-  6635 hot    code       calc_maxes_nc
- 460   6636-  6637 hot    code       dws_wrap
- 461   6638-  6646 lowhot code falls o_y06
- 462   6647-  6665 lowhot code       dws_wn
- 463   6666-  6667 lowhot code       leave_supporting
- 464   6668-  6672 hot    code falls determine_what_supporting
- 465   6673-  6690 hot    code falls dws_unp
- 466   6691-  6697 hot    code falls dws_chain
- 467   6698-  6704 hot    code falls dws_n1
- 468   6705-  6711 hot    code falls dws_n2
- 469   6712-  6718 hot    code falls dws_n3
- 470   6719-  6725 hot    code falls dws_n4
- 471   6726-  6732 hot    code falls dws_n5
- 472   6733-  6739 hot    code falls dws_n6
- 473   6740-  6746 hot    code falls dws_n7
- 474   6747-  6753 hot    code falls dws_n8
- 475   6754-  6760 hot    code falls dws_n9
- 476   6761-  6767 hot    code falls dws_n10
- 477   6768-  6774 hot    code falls dws_n11
- 478   6775-  6781 hot    code falls dws_n12
- 479   6782-  6788 hot    code falls dws_n13
- 480   6789-  6795 hot    code falls dws_n14
- 481   6796-  6802 hot    code falls dws_n15
- 482   6803-  6814 hot    code       dws_n16
- 483   6815-  6816 hot    data       dws_off
- 484   6817-  6819 hot    code falls consider_next_support dws_rx
- 485   6820-  6822 hot    code       dws_ra
- 486   6823-  6850 hot    code falls dws_body
- 487   6851-  6859 hot    code falls sup_b2
- 488   6860-  6866 hot    code falls sup_c2
- 489   6867-  6873 hot    code falls sup_a2
- 490   6874-  6876 hot    code falls sup_j2
- 491   6877-  6920 hot    code       sup_c0
- 492   6921-  6927 hot    code falls sup_a0
- 493   6928-  7017 hot    code falls sup_j0
- 494   7018-  7057 hot    code       no_bigger
- 495   7058-  7065 hot    code       alter_velocity_in_collision
- 496   7066-  7110 hot    code       process_collision_velocities
- 497   7111-  7137 hot    code       do_momentum_exchange
- 498   7138-  7140 lowhot data       scroll_offset_deltas
- 499   7141-  7143 lowhot data       scroll_offset_limits minimum_scroll_x_offset
- 500   7144-  7145 lowhot data       maximum_scroll_x_offset
- 501   7146-  7147 lowhot data       minimum_scroll_y_offset
- 502   7148-  7149 lowhot data       maximum_scroll_y_offset
- 503   7150-  7165 lowhot code       scroll_viewpoint
- 504   7166-  7182 lowhot code falls store_teleport
- 505   7183-  7188 lowhot code       fix_teleport_last
- 506   7189-  7192 hot    code       move_right
- 507   7193-  7195 hot    code       move_left
- 508   7196-  7198 hot    code       move_down
- 509   7199-  7202 hot    code falls move_up
- 510   7203-  7207 hot    code       or_extra_with_0f
- 511   7208-  7216 hot    code falls use_booster
- 512   7217-  7221 hot    code       double_acceleration
- 513   7222-  7226 lowhot code falls play_whistle_2
- 514   7227-  7232 lowhot code falls whistle_sound
- 515   7233-  7238 lowhot code falls play_whistle_1
- 516   7239-  7243 lowhot code       play_whistle_sound
- 517   7244-  7260 hot    code       get_water_level_for_x
- 518   7261-  7263 hot    code falls wl_range3
- 519   7264-  7269 hot    code falls wl_below_74
- 520   7270-  7272 hot    code falls wl_clc
- 521   7273-  7279 hot    data       bullet_types
- 522   7280-  7304 lowhot code       change_to_weapon
- 523   7305-  7327 lowhot code       transfer_energy
- 524   7328-  7335 lowhot code       reduce_weapon_energy_high
- 525   7336-  7358 lowhot code falls fire_weapon
- 526   7359-  7362 lowhot code falls fire_icer
- 527   7363-  7365 lowhot code falls fire_pistol
- 528   7366-  7367 lowhot code falls reduce_weapon_energy
- 529   7368-  7380 lowhot code       reduce_weapon_energy_for_x
- 530   7381-  7393 lowhot code       make_firing_erratic_at_low_energy
- 531   7394-  7406 hot    code falls lookup_and_store_object_energy
- 532   7407-  7408 hot    code falls convert_object_to_range
- 533   7409-  7415 hot    code       convert_object_to_range_a
- 534   7416-  7418 low    data       can_we_scroll_screen
- 535   7419-  7652 hot    code falls do_object_wall_collisions
- 536   7653-  7675 hot    code falls not_underwater
- 537   7676-  7689 hot    code falls csl1_99
- 538   7690-  7697 hot    code falls csl1_a6z
- 539   7698-  7699 hot    code falls csl1_a4
- 540   7700-  7703 hot    code falls csl1_a6
- 541   7704-  7709 hot    code falls csl1_sec2
- 542   7710-  7713 hot    code falls csl1_b6
- 543   7714-  7721 hot    code falls csl1_bc
- 544   7722-  7725 hot    code falls csl1_c9
- 545   7726-  7730 hot    code       csl1_nosecond
- 546   7731-  7733 hot    code falls csl1_nd7
- 547   7734-  7743 hot    code falls csl1_dc
- 548   7744-  7757 hot    code falls csl1_done
- 549   7758-  7777 hot    code falls collision_width_loop_with_recalc
- 550   7778-  7779 hot    code falls collision_width_loop
- 551   7780-  7786 hot    code falls smc_cmp_a0
- 552   7787-  7805 hot    code       smc_cmp_fc
- 553   7806-  7808 hot    code       cwl_top_wall
- 554   7809-  7852 hot    code       cwl_bottom_wall
- 555   7853-  7861 hot    code falls cwld_open
- 556   7862-  7889 hot    code falls collision_width_loop_done
- 557   7890-  7896 hot    code falls cwld_join
- 558   7897-  7903 hot    code falls csr_99
- 559   7904-  7905 hot    code falls csr_a4
- 560   7906-  7909 hot    code falls csr_a6
- 561   7910-  7915 hot    code falls csr_sec
- 562   7916-  7919 hot    code falls csr_b6
- 563   7920-  7927 hot    code falls csr_bc
- 564   7928-  7931 hot    code falls csr_c9
- 565   7932-  7934 hot    code falls csr_nosecond
- 566   7935-  7956 hot    code       csr_sub
- 567   7957-  7958 hot    code falls csr_fdw
- 568   7959-  7960 hot    code falls csr_dwj
- 569   7961-  7968 hot    code falls csr_a6z
- 570   7969-  7970 hot    code falls csr_d7
- 571   7971-  7979 hot    code falls csr_dc
- 572   7980-  7989 hot    code falls csr_done
- 573   7990-  8011 hot    code       from_do_wall_collision
- 574   8012-  8052 hot    code falls do_wall_collision
- 575   8053-  8054 hot    code falls mn_s1
- 576   8055-  8057 hot    code falls mn_j
- 577   8058-  8063 hot    code falls mn_ip
- 578   8064-  8081 hot    code       mn_ic
- 579   8082-  8121 hot    code       wc_xtab
- 580   8122-  8140 hot    code falls process_gun_aim
- 581   8141-  8144 hot    code falls gp_pos
- 582   8145-  8146 hot    code falls gp_done
- 583   8147-  8155 hot    code       gp_ok
- 584   8156-  8160 lowhot code falls reset_gun_aim
- 585   8161-  8163 lowhot code falls raise_gun_aim
- 586   8164-  8165 lowhot code falls lower_gun_aim
- 587   8166-  8170 lowhot code falls display_gun_particles
- 588   8171-  8176 lowhot code falls invert_angle
- 589   8177-  8183 lowhot data       teleport_destinations_x
- 590   8184-  8185 lowhot data       teleport_destinations_y
- 591   8186-  8188 hot    data       retrieve_object_marker
- 592   8189-  8191 lowhot data       npc_find_a
- 593   8192-  8193 lowhot data       npc_find_y
- 594   8194-  8195 lowhot data       npc_absorb_lookup
- 595   8196-  8197 lowhot data       npc_find_ay
- 596   8198-  8199 lowhot data       npc_bit_flags_lookup
- 597   8200-  8201 lowhot data       npc_weapon_lookup
- 598   8202-  8203 lowhot data       imp_energy_lookup
- 599   8204-  8205 lowhot data       imp_gift_lookup
- 600   8206-  8266 lowhot code       toggle_door_locked_state
- 601   8267-  8269 hot    code falls move_towards_target
- 602   8270-  8288 hot    code       move_towards_target_with_probability_x
- 603   8289-  8294 hot    code falls speed_up
- 604   8295-  8296 hot    code falls su_nv
- 605   8297-  8299 hot    code falls su_p1
- 606   8300-  8303 hot    code falls su_p3
- 607   8304-  8308 hot    code falls su_p2
- 608   8309-  8312 hot    code       su_pok
- 609   8313-  8316 hot    code falls su_neg
- 610   8317-  8319 hot    code falls su_n1
- 611   8320-  8323 hot    code falls su_n3
- 612   8324-  8328 hot    code falls su_n2
- 613   8329-  8333 hot    code falls su_nok
- 614   8334-  8337 hot    code falls speed_limit
- 615   8338-  8339 hot    code falls spl_nv
- 616   8340-  8348 hot    code falls spl_p1
- 617   8349-  8350 hot    code       spl_pok
- 618   8351-  8354 hot    code falls spl_neg
- 619   8355-  8363 hot    code falls spl_n1
- 620   8364-  8389 hot    code falls spl_nok
- 621   8390-  8392 hot    code       L3225_st
- 622   8393-  8410 hot    code       L3225_neg
- 623   8411-  8418 hot    code falls seven_eights
- 624   8419-  8424 hot    code       se_tail
- 625   8425-  8434 hot    code       se_neg
- 626   8435-  8442 common code       make_negative
- 627   8443-  8448 common code falls make_positive_cmp_0
- 628   8449-  8457 common code       make_positive
- 629   8458-  8476 lowhot code falls keep_within_range
- 630   8477-  8481 lowhot code       keep_within_range_rts
- 631   8482-  8488 hot    code       prevent_overflow
- 632   8489-  8496 hot    code falls convert_object_to_another
- 633   8497-  8502 hot    code falls change_sprite
- 634   8503-  8516 hot    code falls convert_object_keeping_palette
- 635   8517-  8522 hot    code falls cok_y_a
- 636   8523-  8527 hot    code falls cok_y_nc change_object_width
- 637   8528-  8532 hot    code falls change_object_size
- 638   8533-  8538 hot    code falls cok_x_a
- 639   8539-  8541 hot    code       cok_x_nc
- 640   8542-  8552 lowhot code       pick_up_object
- 641   8553-  8558 lowhot code       drop_object
- 642   8559-  8560 lowhot data       throw_velocities
- 643   8561-  8586 lowhot code       throw_object
- 644   8587-  8595 lowhot code falls setup_bullet_velocities
- 645   8596-  8609 lowhot code       setup_bullet_velocities_with_velocities
- 646   8610-  8614 hot    code falls get_object_centre_and_determine_velocities_from_angle_quarter
- 647   8615-  8623 hot    code       get_object_centre_and_determine_velocities_from_angle
- 648   8624-  8671 lowhot code       enemy_fire_velocity_calculation
- 649   8672-  8674 lowhot code falls generate_lightning
- 650   8675-  8678 lowhot code falls add_weapon_discharge
- 651   8679-  8681 lowhot code       add_weapon_discharge_y_velocity
- 652   8682-  8754 lowhot code       create_child_object
- 653   8755-  8760 lowhot code       store_velocities_in_stack
- 654   8761-  8763 hot    code falls suck_or_blow_all_objects
- 655   8764-  8780 hot    code       suck_or_blow_all_objects_limited_angle
- 656   8781-  8783 hot    code falls suck_loop_next
- 657   8784-  8836 hot    code falls suck_loop_over_objects
- 658   8837-  8868 hot    code       suck_object_ok
- 659   8869-  8878 lowhot code falls o_y24
- 660   8879-  8880 lowhot code       q_y24
- 661   8881-  8897 hot    code       r_y24 suck_no_damage
- 662   8898-  8956 hot    code       wg_sq_set
- 663   8957-  8997 hot    code       wg_sq_far
- 664   8998-  9006 lowhot code       o_c30c
- 665   9007-  9009 lowhot code falls store_object
- 666   9010-  9025 lowhot code       store_object_five_pockets
- 667   9026-  9044 lowhot code       pocket_object
- 668   9045-  9048 lowhot code       retrieve_object
- 669   9049-  9068 lowhot code       actually_retrieve_object
- 670   9069-  9079 hot    code falls give_minimum_energy
- 671   9080-  9083 hot    code       gme_store
- 672   9084-  9094 hot    code falls gain_energy_or_flash_if_damaged_minimum_1e
- 673   9095-  9100 hot    code falls give_minimum_energy_and_flash_if_damaged
- 674   9101-  9102 hot    code falls gmf_store
- 675   9103-  9115 hot    code falls gmf_none
- 676   9116-  9119 hot    code       gmf_pal
- 677   9120-  9123 hot    code falls gmf_swap
- 678   9124-  9152 low    code       get_object_distance_from_screen_centre
- 679   9153-  9173 lowhot code       pause
- 680   9174-  9176 hot    data       player_can_move
- 681   9177-  9179 lowhot data       scroll_square_offset_x_low
- 682   9180-  9181 lowhot data       scroll_square_offset_x
- 683   9182-  9183 lowhot data       scroll_square_offset_y_low
- 684   9184-  9186 lowhot data       scroll_square_offset_y
- 685   9187-  9189 hot    data       los_consider_water
- 686   9190-  9192 low    data       door_data_pointer_store
- 687   9193-  9196 hot    code falls is_object_close_enough_80
- 688   9197-  9210 hot    code falls is_object_close_enough
- 689   9211-  9218 hot    code falls not_door
- 690   9219-  9237 hot    code falls closeness_loop
- 691   9238-  9241 hot    code falls line_of_sight_without_obstructions
- 692   9242-  9372 hot    code falls los_dir
- 693   9373-  9437 hot    code falls los_loop
- 694   9438-  9449 hot    code falls los_ignore_water
- 695   9450-  9498 hot    code       leave_with_carry_set
- 696   9499-  9514 lowhot code       o_c37
- 697   9515-  9550 hot    code falls redraw_screen elk_cleared_column not_scrolling_x elk_cleared_rows
- 698   9551-  9556 hot    code       done_strip_plotting
- 699   9557-  9559 hot    code falls dps_daze
- 700   9560-  9562 hot    code falls dps_hurt
- 701   9563-  9566 hot    code falls dps_nothrust
- 702   9567-  9635 hot    code falls do_player_stuff
- 703   9636-  9676 hot    code       jt_flags
- 704   9677-  9751 hot    code falls L3882r
- 705   9752-  9767 hot    code falls change_palettes_for_player_like_objects
- 706   9768-  9775 hot    code falls suit_type0
- 707   9776-  9789 hot    code falls suit_erratic_done
- 708   9790-  9841 hot    code       something_from_player
- 709   9842-  9865 lowhot code       o_b7
- 710   9866-  9872 lowhot code falls null_function
- 711   9873-  9874 lowhot data       unknown_lookup_3962
- 712   9875-  9879 lowhot data       unknown_lookup_3969
- 713   9880-  9898 hot    code falls find_wall_underneath_y
- 714   9899-  9921 hot    code falls recalc_called_from_bob_up_and_down
- 715   9922-  9975 hot    code falls no_recalculate_centres
- 716   9976-  9979 hot    code       bob_wall_present
- 717   9980-  9998 hot    code falls bob_up_and_down
- 718   9999- 10099 hot    code falls no_wall_underneath
- 719  10100- 10136 hot    code       something_motion_related
- 720  10137- 10150 hot    code       some_other_npc_stuff
- 721  10151- 10163 lowhot code       o_b20
- 722  10164- 10178 hot    code falls snp_go
- 723  10179- 10217 hot    code       snp_pos
- 724  10218- 10230 lowhot code       o_b9
- 725  10231- 10235 hot    code       compare_extra_with_1_and_f
- 726  10236- 10258 hot    code       compare_extra_with_a_and_f
- 727  10259- 10274 hot    code       compare_wall_collision_angle_with_3962
- 728  10275- 10292 hot    code falls get_biggest_velocity
- 729  10293- 10301 hot    code       get_biggest_of_a_and_y
- 730  10302- 10307 hot    code       return_sign_as_01_or_ff
- 731  10308- 10316 lowhot code       can_we_pick_up_object
- 732  10317- 10324 hot    code       absorb_object
- 733  10325- 10334 lowhot code       o_b22
- 734  10335- 10340 hot    code falls find_target_occasionally
- 735  10341- 10346 hot    code falls find_target
- 736  10347- 10349 hot    code falls avoid_fireballs
- 737  10350- 10352 hot    code falls avoid_a
- 738  10353- 10359 hot    code       flag_target_as_avoid
- 739  10360- 10368 lowhot code       count_objects_of_type_a_in_stack
- 740  10369- 10370 lowhot data       find_object_probabilities
- 741  10371- 10373 hot    data       nearest_object
- 742  10374- 10375 hot    data       find_first_7f
- 743  10376- 10377 hot    data       find_second
- 744  10378- 10380 low    data       nearest_distance
- 745  10381- 10383 lowhot data       find_first
- 746  10384- 10397 hot    code falls find_nearest_object
- 747  10398- 10413 hot    code falls in_find_nearest_object
- 748  10414- 10426 hot    code falls find_object_object_loop
- 749  10427- 10433 hot    code falls find_object_object_not_player
- 750  10434- 10437 hot    code falls find_object_not_special
- 751  10438- 10443 hot    code falls find_object_rng
- 752  10444- 10448 hot    code falls find_object_y_positive
- 753  10449- 10470 hot    code falls find_object_found_one
- 754  10471- 10474 hot    code falls find_object_store_distance
- 755  10475- 10476 hot    code falls find_object_next_object
- 756  10477- 10486 hot    code       find_object_skip
- 757  10487- 10499 lowhot code       o_b23
- 758  10500- 10508 hot    code       compare_this_object_x_y_tx_ty
- 759  10509- 10511 lowhot data       angle_randomness
- 760  10512- 10513 lowhot data       angle_minus_half_angle_randomness
- 761  10514- 10515 lowhot data       best_distance
- 762  10516- 10517 lowhot data       best_angle
- 763  10518- 10519 lowhot data       route_chooser_loop
- 764  10520- 10530 lowhot code       do_we_have_a_target
- 765  10531- 10544 hot    code       set_targetting_flags
- 766  10545- 10546 hot    code       avoiding_target
- 767  10547- 10553 lowhot code       o_y05
- 768  10554- 10561 hot    code       target_too_far
- 769  10562- 10565 hot    code falls target_processing
- 770  10566- 10574 hot    code falls tp_flags_done
- 771  10575- 10614 hot    code falls no_target_3d36
- 772  10615- 10616 hot    code falls L3D68_ne
- 773  10617- 10618 hot    code falls L3D68_y7
- 774  10619- 10642 hot    code       L3D68_t
- 775  10643- 10645 hot    code falls possibly_get_speed_to_y_based_on_same_square_with_bit_1b
- 776  10646- 10657 hot    code       possibly_get_speed_to_y_based_on_same_square
- 777  10658- 10668 hot    code falls choose_route_to_target_a
- 778  10669- 10700 hot    code falls choose_route_loop
- 779  10701- 10707 hot    code       store_square_x_y_in_tx_ty
- 780  10708- 10744 hot    code       push_palette_register_data handlers_start handle_background_object_emerging
- 781  10745- 10762 lowhot code       o_y20
- 782  10763- 10764 lowhot code       q_y20
- 783  10765- 10779 hot    code falls r_y20
- 784  10780- 10789 hot    code       into_tertiary_pull_in
- 785  10790- 10810 lowhot code       o_y04
- 786  10811- 10817 hot    code       r_y04
- 787  10818- 10824 hot    code       handle_background_engine_thruster
- 788  10825- 10827 lowhot data       door_square_sprite_lookup
- 789  10828- 10833 lowhot code falls handle_background_stone_door
- 790  10834- 10874 lowhot code       handle_background_door
- 791  10875- 10885 lowhot code       o_y03
- 792  10886- 10888 lowhot code       r_y03
- 793  10889- 10901 hot    code       handle_background_teleport_beam
- 794  10902- 10926 hot    code       handle_background_invisible_switch
- 795  10927- 10955 hot    code       handle_background_object_random_wind
- 796  10956- 10993 hot    code falls handle_background_object_fixed_wind
- 797  10994- 11000 hot    code falls do_wind_motion
- 798  11001- 11024 hot    code falls add_wind_like_particles
- 799  11025- 11042 hot    code       handle_background_object_water
- 800  11043- 11049 hot    code       handle_background_object_from_type
- 801  11050- 11060 lowhot code       handle_background_object_from_data
- 802  11061- 11067 hot    code       handle_background_switch
- 803  11068- 11091 hot    code falls handle_background_mushrooms
- 804  11092- 11100 hot    code falls consider_mushrooms_and_player
- 805  11101- 11107 hot    code falls handle_lightning
- 806  11108- 11120 hot    code       add_to_mushroom_daze
- 807  11121- 11122 hot    code falls reserve_object_for_background
- 808  11123- 11138 hot    code       reserve_object_for_background_type_X
- 809  11139- 11148 hot    code falls pull_objects_in_from_tertiary_stack
- 810  11149- 11181 hot    code       pull_objects_in_from_tertiary_stack_alt
- 811  11182- 11193 low    code       restore_stack_pointer
- 812  11194- 11205 lowhot code       o_b17
- 813  11206- 11221 lowhot code       handle_explosion_type_00
- 814  11222- 11231 lowhot code       o_c32
- 815  11232- 11233 lowhot code       handle_explosion_type_80
- 816  11234- 11236 lowhot code falls handle_explosion_type_40
- 817  11237- 11247 lowhot code falls handle_explosion_type_c0
- 818  11248- 11252 lowhot code falls explode_object
- 819  11253- 11257 lowhot code falls explode_without_sound
- 820  11258- 11261 lowhot code       explode_without_sound_or_damage
- 821  11262- 11277 hot    code       handle_cannon
- 822  11278- 11329 lowhot code       unused_object_handler
- 823  11330- 11339 hot    code falls handle_grenade_inactive
- 824  11340- 11343 hot    code falls L4BA5_hg
- 825  11344- 11360 hot    code       L4BA8_hg
- 826  11361- 11379 lowhot code       handle_gargoyle
- 827  11380- 11381 lowhot data       gargoyle_frequency_lookup
- 828  11382- 11383 lowhot data       gargoyle_x_velocity_lookup
- 829  11384- 11386 lowhot data       gargoyle_y_velocity_lookup
- 830  11387- 11392 lowhot data       sucker_attracted_lookup
- 831  11393- 11394 lowhot data       sucker_sucking_distances
- 832  11395- 11396 lowhot data       sucker_palettes
- 833  11397- 11412 lowhot code       o_b14
- 834  11413- 11422 lowhot code       o_c20a
- 835  11423- 11449 lowhot code falls o_c20b
- 836  11450- 11456 lowhot code       handle_maggot_machine
- 837  11457- 11465 lowhot code falls handle_coronium_crystal
- 838  11466- 11477 lowhot code       handle_coronium_boulder
- 839  11478- 11497 lowhot code       o_c12a
- 840  11498- 11503 lowhot code falls no_explosion
- 841  11504- 11510 lowhot code falls coronium_on_player
- 842  11511- 11515 lowhot code       no_damage_from_coronium
- 843  11516- 11525 lowhot code       handle_worm
- 844  11526- 11550 lowhot code       o_c24
- 845  11551- 11559 lowhot code       handle_mysterious_weapon
- 846  11560- 11577 lowhot code       handle_green_slime
- 847  11578- 11592 lowhot code       unfed_slime
- 848  11593- 11619 lowhot code       handle_yellow_ball
- 849  11620- 11677 lowhot code       handle_fluffy
- 850  11678- 11688 lowhot code       handle_active_grenade
- 851  11689- 11698 lowhot code       grenade_still_active
- 852  11699- 11707 lowhot code       grenade_still_ticking
- 853  11708- 11713 lowhot code       handle_cannonball
- 854  11714- 11719 lowhot code       handle_death_ball_blue
- 855  11720- 11727 lowhot code       handle_red_bullet
- 856  11728- 11738 lowhot code       handle_remote_control
- 857  11739- 11751 lowhot code       handle_energy_capsule
- 858  11752- 11773 lowhot code       handle_destinator
- 859  11774- 11785 lowhot code       handle_giant_wall
- 860  11786- 11795 lowhot code       handle_flask
- 861  11796- 11817 lowhot code       handle_flask_full
- 862  11818- 11824 lowhot code falls handle_hover_ball
- 863  11825- 11844 lowhot code falls handle_hover_ball_invisible
- 864  11845- 11851 lowhot code       play_teleport_noise
- 865  11852- 11868 hot    code       handle_pistol_bullet
- 866  11869- 11898 hot    code       move_bullet
- 867  11899- 11912 lowhot code falls handle_frogman_red
- 868  11913- 11918 lowhot code falls handle_frogman_cyan
- 869  11919- 11931 lowhot code falls handle_frogman_green
- 870  11932- 11933 lowhot code falls not_touching_player
- 871  11934- 11975 lowhot code       red_frogman
- 872  11976- 12004 lowhot code       o_c23
- 873  12005- 12041 hot    code       handle_imp
- 874  12042- 12043 hot    code       no_imp_gift
- 875  12044- 12057 lowhot code       o_b15a
- 876  12058- 12071 hot    code falls not_in_flowerpot
- 877  12072- 12167 hot    code       unfed_imp
- 878  12168- 12188 lowhot code       o_c22
- 879  12189- 12199 lowhot code       handle_tracer_bullet
- 880  12200- 12209 lowhot code       handle_bird_red
- 881  12210- 12221 lowhot code falls handle_bird_invisible
- 882  12222- 12231 lowhot code falls handle_bird
- 883  12232- 12263 lowhot code falls no_sound_from_bird
- 884  12264- 12276 lowhot code       one_in_four_towards_player
- 885  12277- 12278 lowhot data       bird_damage_lookup
- 886  12279- 12280 lowhot data       bird_minimum_energy_lookup
- 887  12281- 12306 lowhot code       handle_mushroom_ball
- 888  12307- 12320 lowhot code       o_b18
- 889  12321- 12324 hot    code falls handle_icer_bullet
- 890  12325- 12331 hot    code       bullet_with_particle_trail
- 891  12332- 12337 lowhot code       o_y23
- 892  12338- 12341 hot    code falls r_y23
- 893  12342- 12355 hot    code       create_bullet_particle_trail
- 894  12356- 12360 lowhot data       bullet_particle_colour_table
- 895  12361- 12373 lowhot code       handle_crew_member
- 896  12374- 12381 lowhot code falls crew_pal_go
- 897  12382- 12384 lowhot code falls crew_pal_neg
- 898  12385- 12407 lowhot code falls crew_pal_set
- 899  12408- 12410 lowhot code falls crew_pal_3948
- 900  12411- 12413 lowhot code       crew_pal_394B
- 901  12414- 12424 lowhot code falls handle_triax
- 902  12425- 12466 lowhot code       no_destinator_for_triax
- 903  12467- 12491 hot    code       handle_big_fish
- 904  12492- 12500 hot    code       handle_sucker
- 905  12501- 12508 hot    code       handle_engine_fire
- 906  12509- 12524 hot    code       handle_red_drop
- 907  12525- 12540 lowhot code       o_c35
- 908  12541- 12546 hot    code       red_drop_not_touching
- 909  12547- 12550 lowhot code       convert_to_coronium_boulder
- 910  12551- 12579 lowhot code falls handle_red_slime
- 911  12580- 12581 lowhot code falls no_red_drop
- 912  12582- 12589 lowhot code       no_red_drop2
- 913  12590- 12609 hot    code falls handle_hovering_robot
- 914  12610- 12645 hot    code falls handle_clawed_robot
- 915  12646- 12653 hot    code falls gain_energy_fire_and_thrust_towards_player
- 916  12654- 12659 hot    code falls thrust_and_home_in_on_player
- 917  12660- 12668 hot    code       thrust_towards_player
- 918  12669- 12673 lowhot code       teleport_object_near_player
- 919  12674- 12677 hot    code       teleport_away
- 920  12678- 12680 lowhot data       clawed_robot_minimum_energy_lookup
- 921  12681- 12696 lowhot code       chatter_subroutine
- 922  12697- 12708 lowhot code       o_c28a
- 923  12709- 12713 lowhot code       handle_chatter_inactive
- 924  12714- 12718 lowhot code       o_y21
- 925  12719- 12721 lowhot code falls q_y21
- 926  12722- 12724 lowhot code       deactivate_chatter
- 927  12725- 12751 lowhot code falls handle_chatter_active
- 928  12752- 12753 lowhot code       no_enemies_for_chatter
- 929  12754- 12755 lowhot code       no_chatter_song
- 930  12756- 12761 lowhot code       no_whistle2
- 931  12762- 12769 lowhot data       switch_effects_table
- 932  12770- 12792 lowhot code falls handle_switch
- 933  12793- 12797 lowhot code       switch_not_pressed
- 934  12798- 12821 lowhot code       can_object_trigger_switch
- 935  12822- 12833 lowhot code       o_c36b
- 936  12834- 12855 lowhot code       o_c14b
- 937  12856- 12870 lowhot code       o_c14c
- 938  12871- 12904 hot    code       switch_effects
- 939  12905- 12914 hot    code falls handle_player_object
- 940  12915- 12922 hot    code falls not_supporting_fluffy
- 941  12923- 12939 hot    code       rom_skip
- 942  12940- 12955 hot    code       not_holding_anything
- 943  12956- 12965 lowhot code       o_y22
- 944  12966- 12969 hot    code       r_y22
- 945  12970- 12981 lowhot code       o_b19
- 946  12982- 13014 hot    code falls handle_plasma_ball
- 947  13015- 13017 hot    code falls turn_to_fireball_energy_7
- 948  13018- 13025 hot    code       turn_to_fireball_energy_2
- 949  13026- 13029 hot    code       plasma_ball_in_water
- 950  13030- 13032 lowhot data       fireball_palettes
- 951  13033- 13047 hot    code falls handle_fireball
- 952  13048- 13068 hot    code falls check_fireball_collision
- 953  13069- 13082 hot    code       no_fireball_collision
- 954  13083- 13102 hot    code falls handle_moving_fireball
- 955  13103- 13126 hot    code       handle_placeholder
- 956  13127- 13134 hot    code falls handle_collectable
- 957  13135- 13144 hot    code falls keep_object_floating_until_disturbed
- 958  13145- 13161 hot    code       handle_bush
- 959  13162- 13182 lowhot code       o_c21
- 960  13183- 13189 hot    code       hc_collect
- 961  13190- 13244 lowhot code       handle_nest
- 962  13245- 13302 lowhot code falls handle_engine_thruster
- 963  13303- 13311 lowhot code       turn_thruster_off
- 964  13312- 13319 lowhot code       o_c39
- 965  13320- 13342 hot    code       handle_door
- 966  13343- 13353 lowhot code       o_y01
- 967  13354- 13358 hot    code falls r_y01 L4CA8h
- 968  13359- 13446 hot    code falls L4CA8d
- 969  13447- 13463 hot    code       dd_data
- 970  13464- 13484 lowhot code       o_b5
- 971  13485- 13494 lowhot code       o_b24
- 972  13495- 13497 hot    data       unknown_doors_two
- 973  13498- 13499 hot    data       unknown_doors_lookup
- 974  13500- 13502 lowhot data       door_palettes
- 975  13503- 13504 lowhot data       teleport_beam_palettes
- 976  13505- 13521 hot    code       handle_teleport_beam
- 977  13522- 13530 hot    code falls deal_with_the_beam_itself
- 978  13531- 13537 hot    code falls stationary_beam
- 979  13538- 13541 hot    code falls mn_s3
- 980  13542- 13546 hot    code falls no_beam_motion
- 981  13547- 13548 hot    code falls rotate_colour_6
- 982  13549- 13557 hot    code       rotate_colour
- 983  13558- 13568 lowhot code       o_b16
- 984  13569- 13573 lowhot code falls flash_palette
- 985  13574- 13578 lowhot code       flash_palette_eor
- 986  13579- 13602 hot    code falls handle_sucker_deadly
- 987  13603- 13608 hot    code       no_attraction
- 988  13609- 13616 hot    code       no_attraction_2
- 989  13617- 13629 lowhot code falls handle_maggot
- 990  13630- 13681 lowhot code falls from_handle_worm
- 991  13682- 13692 lowhot code       maggot_moved
- 992  13693- 13702 hot    code falls handle_turret
- 993  13703- 13709 hot    code falls handle_robot
- 994  13710- 13723 hot    code falls handle_robot_blue
- 995  13724- 13738 hot    code falls turret_firing
- 996  13739- 13742 hot    code       no_firing
- 997  13743- 13745 lowhot data       robot_energy_lookup
- 998  13746- 13747 lowhot data       robot_bullet_lookup
- 999  13748- 13821 hot    code       handle_nest_dweller
-1000  13822- 13831 hot    code falls handle_explosion
-1001  13832- 13835 hot    code falls explosion_loop_x
-1002  13836- 13867 hot    code       explosion_loop_y
-1003  13868- 13869 hot    code       explosion_remove_object
-1004  13870- 13895 lowhot code       rd_map
-1005  13896- 13961 none   data       map_data_bytes
-1006  13962- 14112 lowhot code       port_deferred_helpers particles_update
-1007  14113- 14138 lowhot data       particles_add port_deferred_helpers_end scan_keys port_orig_3962_code
-1008  14139- 14141 common data       object_times_17
-1009  14142- 14143 common data       sprite_tables_pad
-1010  14144- 14164 common data       sprite_data_align sprite_data sprite_width_lookup
-1011  14165- 14181 common data       sprite_height_lookup
-1012  14182- 14196 common data       sprite_offset_a_lookup
-1013  14197- 14199 common data       sprite_offset_b_lookup
+ 343   5307-  5310 hot    code falls does_it_collide_with_bullets_2
+ 344   5311-  5318 hot    code       does_it_collide_with_bullets
+ 345   5319-  5329 hot    code falls plot_pixel plot_particle_in plot_particle_in_2 particle_evolution
+ 346   5330-  5331 hot    code       add_particles
+ 347   5332-  5348 hot    code       get_object_centre
+ 348   5349-  5371 hot    code       get_angle_between_objects
+ 349   5372-  5377 hot    code falls calculate_angle_from_this_object_velocities
+ 350   5378-  5385 hot    code falls calculate_angle_from_velocities
+ 351   5386-  5393 hot    code falls gov_y
+ 352   5394-  5395 hot    code falls gov_x
+ 353   5396-  5403 hot    code falls calculate_angle
+ 354   5404-  5438 hot    code       no_xy_swap
+ 355   5439-  5440 hot    data       ca_tmp
+ 356   5441-  5490 hot    code       calculate_object_centre_deltas
+ 357   5491-  5553 hot    code       get_opposite_velocities determine_velocities_from_angle
+ 358   5554-  5555 hot    data       dva_tmp
+ 359   5556-  5563 hot    code falls setup_background_sprite_values get_wall_start_80_83
+ 360   5564-  5610 hot    code       get_wall_start_7c_7f
+ 361   5611-  5613 hot    code falls gw_i
+ 362   5614-  5656 hot    code falls gw_slow
+ 363   5657-  5675 hot    code       gw_x
+ 364   5676-  5679 lowhot code falls scream_if_damaged
+ 365   5680-  5686 lowhot code       scream
+ 366   5687-  5697 lowhot code falls take_damage
+ 367   5698-  5707 lowhot code falls no_daze
+ 368   5708-  5716 lowhot code falls no_protection_suit
+ 369   5717-  5726 lowhot code falls suit_working
+ 370   5727-  5741 lowhot code falls not_player_being_damaged
+ 371   5742-  5746 lowhot code       set_stack_object_energy_to_one
+ 372   5747-  5753 lowhot code       damage_object
+ 373   5754-  5758 lowhot code       mark_stack_object_for_removal
+ 374   5759-  5767 common code       reduce_object_energy_by_one
+ 375   5768-  5776 hot    code       mark_this_object_for_removal
+ 376   5777-  5781 hot    code falls is_this_object_damaged
+ 377   5782-  5784 hot    code       is_damaged_a
+ 378   5785-  5790 hot    code       gain_one_energy_point
+ 379   5791-  5795 hot    code       gain_one_energy_point_if_not_immortal
+ 380   5796-  5809 hot    code falls get_sprite_from_velocity
+ 381   5810-  5820 hot    code       gsv_sh
+ 382   5821-  5829 lowhot code       change_angle_if_wall_collision
+ 383   5830-  5832 hot    code falls flip_object_in_direction_of_travel_on_random_3
+ 384   5833-  5835 hot    code falls flip_object_in_direction_of_travel_on_random_a
+ 385   5836-  5842 hot    code       flip_object_in_direction_of_travel
+ 386   5843-  5854 common code       increment_timers
+ 387   5855-  5857 hot    data       pe_door_tbl
+ 388   5858-  5865 hot    code       process_events
+ 389   5866-  5876 hot    code falls no_maggots
+ 390   5877-  5884 hot    code falls L25D5_ns
+ 391   5885-  5908 hot    code falls no_maggot_machine
+ 392   5909-  5912 hot    code falls no_earthquake
+ 393   5913-  5914 hot    code falls ne_1
+ 394   5915-  5925 hot    code falls ne_2
+ 395   5926-  5935 hot    code falls no_waterfall_sound
+ 396   5936-  5940 hot    code falls water_level_loop
+ 397   5941-  5947 hot    code falls wl_chg
+ 398   5948-  5954 hot    code falls wl_clamp_neg
+ 399   5955-  5958 hot    code falls wl_clamp_pos
+ 400   5959-  5963 hot    code falls wl_pos
+ 401   5964-  5973 hot    code falls wl_pubh
+ 402   5974-  5986 hot    code       wl_pubx
+ 403   5987-  6001 hot    code falls no_emerging_objects
+ 404   6002-  6012 hot    code       no_stars
+ 405   6013-  6023 hot    code       no_triax no_triax2
+ 406   6024-  6028 hot    code falls setup_triax
+ 407   6029-  6030 hot    code       no_clawed_robots
+ 408   6031-  6077 lowhot code       o_b1
+ 409   6078-  6091 lowhot code       o_b6a
+ 410   6092-  6105 lowhot code       o_b12
+ 411   6106-  6121 lowhot code       o_b13
+ 412   6122-  6146 hot    code       get_random_square_near_player
+ 413   6147-  6152 lowhot code       store_stack_pointer_and_pull_in_tertiary_object
+ 414   6153-  6175 hot    code       find_a_target_and_fire_at_it
+ 415   6176-  6182 lowhot code falls enemy_fire
+ 416   6183-  6214 lowhot code       in_enemy_fire
+ 417   6215-  6221 hot    code falls npc_fast_absorb
+ 418   6222-  6229 hot    code       npc_targetting
+ 419   6230-  6240 lowhot code falls o_y07
+ 420   6241-  6255 lowhot code falls no_target_27e7
+ 421   6256-  6261 lowhot code falls no_second_find
+ 422   6262-  6268 lowhot code falls no_absorb_find
+ 423   6269-  6270 lowhot code       q_y07
+ 424   6271-  6319 hot    code       r_y07
+ 425   6320-  6327 hot    code       set_object_x_y_tx_ty_to_square_x_y
+ 426   6328-  6334 hot    code       store_object_x_y_in_stack
+ 427   6335-  6420 lowhot code       get_object_x_y_to_tx_ty
+ 428   6421-  6431 hot    code       store_object_tx_ty_to_seventeenth_stack_slot
+ 429   6432-  6437 lowhot code       zero_velocities
+ 430   6438-  6449 common code       copy_object_values_from_old
+ 431   6450-  6457 lowhot code falls zero_memory_and_loop_endlessly
+ 432   6458-  6466 hot    data       particle_stack autofire_timeout
+ 433   6467-  6469 low    data       object_being_fired
+ 434   6470-  6471 low    data       whistle2_played
+ 435   6472-  6475 hot    data       object_spans_two_squares_x
+ 436   6476-  6477 hot    data       object_spans_two_squares_y
+ 437   6478-  6481 lowhot data       collision_velocity_flags_x
+ 438   6482-  6483 lowhot data       collision_velocity_flags_y
+ 439   6484-  6486 lowhot data       support_granularity_x_or
+ 440   6487-  6488 lowhot data       support_granularity_y_or
+ 441   6489-  6491 lowhot data       support_granularity_x_and
+ 442   6492-  6493 lowhot data       support_granularity_y_and
+ 443   6494-  6496 low    data       object_collision_with_other_object_top_bottom
+ 444   6497-  6503 hot    data       object_collision_with_other_object_sides
+ 445   6504-  6506 hot    data       something_used_in_collision_x
+ 446   6507-  6508 hot    data       something_used_in_collision_y
+ 447   6509-  6510 hot    data       object_type_ranges
+ 448   6511-  6513 lowhot data       energy_by_range
+ 449   6514-  6544 lowhot code falls move_npc
+ 450   6545-  6568 lowhot code falls force_object_offscreen
+ 451   6569-  6572 lowhot code falls move_object
+ 452   6573-  6578 lowhot code falls move_object_y_pos
+ 453   6579-  6582 lowhot code falls move_object_y_nc
+ 454   6583-  6588 lowhot code falls move_object_x_pos
+ 455   6589-  6591 lowhot code       move_object_x_nc
+ 456   6592-  6607 hot    code       move_object_in_one_direction_with_given_velocity
+ 457   6608-  6616 hot    code falls calculate_object_maxes
+ 458   6617-  6627 hot    code falls calc_maxes_nc_y
+ 459   6628-  6632 hot    code       calc_maxes_nc
+ 460   6633-  6634 hot    code       dws_wrap
+ 461   6635-  6643 lowhot code falls o_y06
+ 462   6644-  6662 lowhot code       dws_wn
+ 463   6663-  6664 lowhot code       leave_supporting
+ 464   6665-  6669 hot    code falls determine_what_supporting
+ 465   6670-  6687 hot    code falls dws_unp
+ 466   6688-  6694 hot    code falls dws_chain
+ 467   6695-  6701 hot    code falls dws_n1
+ 468   6702-  6708 hot    code falls dws_n2
+ 469   6709-  6715 hot    code falls dws_n3
+ 470   6716-  6722 hot    code falls dws_n4
+ 471   6723-  6729 hot    code falls dws_n5
+ 472   6730-  6736 hot    code falls dws_n6
+ 473   6737-  6743 hot    code falls dws_n7
+ 474   6744-  6750 hot    code falls dws_n8
+ 475   6751-  6757 hot    code falls dws_n9
+ 476   6758-  6764 hot    code falls dws_n10
+ 477   6765-  6771 hot    code falls dws_n11
+ 478   6772-  6778 hot    code falls dws_n12
+ 479   6779-  6785 hot    code falls dws_n13
+ 480   6786-  6792 hot    code falls dws_n14
+ 481   6793-  6799 hot    code falls dws_n15
+ 482   6800-  6811 hot    code       dws_n16
+ 483   6812-  6813 hot    data       dws_off
+ 484   6814-  6816 hot    code falls consider_next_support dws_rx
+ 485   6817-  6819 hot    code       dws_ra
+ 486   6820-  6847 hot    code falls dws_body
+ 487   6848-  6856 hot    code falls sup_b2
+ 488   6857-  6863 hot    code falls sup_c2
+ 489   6864-  6870 hot    code falls sup_a2
+ 490   6871-  6873 hot    code falls sup_j2
+ 491   6874-  6917 hot    code       sup_c0
+ 492   6918-  6924 hot    code falls sup_a0
+ 493   6925-  7014 hot    code falls sup_j0
+ 494   7015-  7054 hot    code       no_bigger
+ 495   7055-  7062 hot    code       alter_velocity_in_collision
+ 496   7063-  7107 hot    code       process_collision_velocities
+ 497   7108-  7134 hot    code       do_momentum_exchange
+ 498   7135-  7137 lowhot data       scroll_offset_deltas
+ 499   7138-  7140 lowhot data       scroll_offset_limits minimum_scroll_x_offset
+ 500   7141-  7142 lowhot data       maximum_scroll_x_offset
+ 501   7143-  7144 lowhot data       minimum_scroll_y_offset
+ 502   7145-  7146 lowhot data       maximum_scroll_y_offset
+ 503   7147-  7162 lowhot code       scroll_viewpoint
+ 504   7163-  7179 lowhot code falls store_teleport
+ 505   7180-  7185 lowhot code       fix_teleport_last
+ 506   7186-  7189 hot    code       move_right
+ 507   7190-  7192 hot    code       move_left
+ 508   7193-  7195 hot    code       move_down
+ 509   7196-  7199 hot    code falls move_up
+ 510   7200-  7204 hot    code       or_extra_with_0f
+ 511   7205-  7213 hot    code falls use_booster
+ 512   7214-  7218 hot    code       double_acceleration
+ 513   7219-  7223 lowhot code falls play_whistle_2
+ 514   7224-  7229 lowhot code falls whistle_sound
+ 515   7230-  7235 lowhot code falls play_whistle_1
+ 516   7236-  7240 lowhot code       play_whistle_sound
+ 517   7241-  7257 hot    code       get_water_level_for_x
+ 518   7258-  7260 hot    code falls wl_range3
+ 519   7261-  7266 hot    code falls wl_below_74
+ 520   7267-  7269 hot    code falls wl_clc
+ 521   7270-  7276 hot    data       bullet_types
+ 522   7277-  7301 lowhot code       change_to_weapon
+ 523   7302-  7324 lowhot code       transfer_energy
+ 524   7325-  7332 lowhot code       reduce_weapon_energy_high
+ 525   7333-  7355 lowhot code falls fire_weapon
+ 526   7356-  7359 lowhot code falls fire_icer
+ 527   7360-  7362 lowhot code falls fire_pistol
+ 528   7363-  7364 lowhot code falls reduce_weapon_energy
+ 529   7365-  7377 lowhot code       reduce_weapon_energy_for_x
+ 530   7378-  7390 lowhot code       make_firing_erratic_at_low_energy
+ 531   7391-  7403 hot    code falls lookup_and_store_object_energy
+ 532   7404-  7405 hot    code falls convert_object_to_range
+ 533   7406-  7412 hot    code       convert_object_to_range_a
+ 534   7413-  7415 low    data       can_we_scroll_screen
+ 535   7416-  7649 hot    code falls do_object_wall_collisions
+ 536   7650-  7672 hot    code falls not_underwater
+ 537   7673-  7686 hot    code falls csl1_99
+ 538   7687-  7694 hot    code falls csl1_a6z
+ 539   7695-  7696 hot    code falls csl1_a4
+ 540   7697-  7700 hot    code falls csl1_a6
+ 541   7701-  7706 hot    code falls csl1_sec2
+ 542   7707-  7710 hot    code falls csl1_b6
+ 543   7711-  7718 hot    code falls csl1_bc
+ 544   7719-  7722 hot    code falls csl1_c9
+ 545   7723-  7727 hot    code       csl1_nosecond
+ 546   7728-  7730 hot    code falls csl1_nd7
+ 547   7731-  7740 hot    code falls csl1_dc
+ 548   7741-  7754 hot    code falls csl1_done
+ 549   7755-  7774 hot    code falls collision_width_loop_with_recalc
+ 550   7775-  7776 hot    code falls collision_width_loop
+ 551   7777-  7783 hot    code falls smc_cmp_a0
+ 552   7784-  7802 hot    code       smc_cmp_fc
+ 553   7803-  7805 hot    code       cwl_top_wall
+ 554   7806-  7849 hot    code       cwl_bottom_wall
+ 555   7850-  7858 hot    code falls cwld_open
+ 556   7859-  7886 hot    code falls collision_width_loop_done
+ 557   7887-  7893 hot    code falls cwld_join
+ 558   7894-  7900 hot    code falls csr_99
+ 559   7901-  7902 hot    code falls csr_a4
+ 560   7903-  7906 hot    code falls csr_a6
+ 561   7907-  7912 hot    code falls csr_sec
+ 562   7913-  7916 hot    code falls csr_b6
+ 563   7917-  7924 hot    code falls csr_bc
+ 564   7925-  7928 hot    code falls csr_c9
+ 565   7929-  7931 hot    code falls csr_nosecond
+ 566   7932-  7953 hot    code       csr_sub
+ 567   7954-  7955 hot    code falls csr_fdw
+ 568   7956-  7957 hot    code falls csr_dwj
+ 569   7958-  7965 hot    code falls csr_a6z
+ 570   7966-  7967 hot    code falls csr_d7
+ 571   7968-  7976 hot    code falls csr_dc
+ 572   7977-  7986 hot    code falls csr_done
+ 573   7987-  8008 hot    code       from_do_wall_collision
+ 574   8009-  8049 hot    code falls do_wall_collision
+ 575   8050-  8051 hot    code falls mn_s1
+ 576   8052-  8054 hot    code falls mn_j
+ 577   8055-  8060 hot    code falls mn_ip
+ 578   8061-  8078 hot    code       mn_ic
+ 579   8079-  8118 hot    code       wc_xtab
+ 580   8119-  8137 hot    code falls process_gun_aim
+ 581   8138-  8141 hot    code falls gp_pos
+ 582   8142-  8143 hot    code falls gp_done
+ 583   8144-  8152 hot    code       gp_ok
+ 584   8153-  8157 lowhot code falls reset_gun_aim
+ 585   8158-  8160 lowhot code falls raise_gun_aim
+ 586   8161-  8162 lowhot code falls lower_gun_aim
+ 587   8163-  8167 lowhot code falls display_gun_particles
+ 588   8168-  8173 lowhot code falls invert_angle
+ 589   8174-  8180 lowhot data       teleport_destinations_x
+ 590   8181-  8182 lowhot data       teleport_destinations_y
+ 591   8183-  8185 hot    data       retrieve_object_marker
+ 592   8186-  8188 lowhot data       npc_find_a
+ 593   8189-  8190 lowhot data       npc_find_y
+ 594   8191-  8192 lowhot data       npc_absorb_lookup
+ 595   8193-  8194 lowhot data       npc_find_ay
+ 596   8195-  8196 lowhot data       npc_bit_flags_lookup
+ 597   8197-  8198 lowhot data       npc_weapon_lookup
+ 598   8199-  8200 lowhot data       imp_energy_lookup
+ 599   8201-  8202 lowhot data       imp_gift_lookup
+ 600   8203-  8263 lowhot code       toggle_door_locked_state
+ 601   8264-  8266 hot    code falls move_towards_target
+ 602   8267-  8285 hot    code       move_towards_target_with_probability_x
+ 603   8286-  8291 hot    code falls speed_up
+ 604   8292-  8293 hot    code falls su_nv
+ 605   8294-  8296 hot    code falls su_p1
+ 606   8297-  8300 hot    code falls su_p3
+ 607   8301-  8305 hot    code falls su_p2
+ 608   8306-  8309 hot    code       su_pok
+ 609   8310-  8313 hot    code falls su_neg
+ 610   8314-  8316 hot    code falls su_n1
+ 611   8317-  8320 hot    code falls su_n3
+ 612   8321-  8325 hot    code falls su_n2
+ 613   8326-  8330 hot    code falls su_nok
+ 614   8331-  8334 hot    code falls speed_limit
+ 615   8335-  8336 hot    code falls spl_nv
+ 616   8337-  8345 hot    code falls spl_p1
+ 617   8346-  8347 hot    code       spl_pok
+ 618   8348-  8351 hot    code falls spl_neg
+ 619   8352-  8360 hot    code falls spl_n1
+ 620   8361-  8386 hot    code falls spl_nok
+ 621   8387-  8389 hot    code       L3225_st
+ 622   8390-  8407 hot    code       L3225_neg
+ 623   8408-  8415 hot    code falls seven_eights
+ 624   8416-  8421 hot    code       se_tail
+ 625   8422-  8431 hot    code       se_neg
+ 626   8432-  8439 common code       make_negative
+ 627   8440-  8445 common code falls make_positive_cmp_0
+ 628   8446-  8454 common code       make_positive
+ 629   8455-  8473 lowhot code falls keep_within_range
+ 630   8474-  8478 lowhot code       keep_within_range_rts
+ 631   8479-  8485 hot    code       prevent_overflow
+ 632   8486-  8493 hot    code falls convert_object_to_another
+ 633   8494-  8499 hot    code falls change_sprite
+ 634   8500-  8513 hot    code falls convert_object_keeping_palette
+ 635   8514-  8519 hot    code falls cok_y_a
+ 636   8520-  8524 hot    code falls cok_y_nc change_object_width
+ 637   8525-  8529 hot    code falls change_object_size
+ 638   8530-  8535 hot    code falls cok_x_a
+ 639   8536-  8538 hot    code       cok_x_nc
+ 640   8539-  8549 lowhot code       pick_up_object
+ 641   8550-  8555 lowhot code       drop_object
+ 642   8556-  8557 lowhot data       throw_velocities
+ 643   8558-  8583 lowhot code       throw_object
+ 644   8584-  8592 lowhot code falls setup_bullet_velocities
+ 645   8593-  8606 lowhot code       setup_bullet_velocities_with_velocities
+ 646   8607-  8611 hot    code falls get_object_centre_and_determine_velocities_from_angle_quarter
+ 647   8612-  8620 hot    code       get_object_centre_and_determine_velocities_from_angle
+ 648   8621-  8668 lowhot code       enemy_fire_velocity_calculation
+ 649   8669-  8671 lowhot code falls generate_lightning
+ 650   8672-  8675 lowhot code falls add_weapon_discharge
+ 651   8676-  8678 lowhot code       add_weapon_discharge_y_velocity
+ 652   8679-  8751 lowhot code       create_child_object
+ 653   8752-  8757 lowhot code       store_velocities_in_stack
+ 654   8758-  8760 hot    code falls suck_or_blow_all_objects
+ 655   8761-  8777 hot    code       suck_or_blow_all_objects_limited_angle
+ 656   8778-  8780 hot    code falls suck_loop_next
+ 657   8781-  8833 hot    code falls suck_loop_over_objects
+ 658   8834-  8865 hot    code       suck_object_ok
+ 659   8866-  8875 lowhot code falls o_y24
+ 660   8876-  8877 lowhot code       q_y24
+ 661   8878-  8894 hot    code       r_y24 suck_no_damage
+ 662   8895-  8953 hot    code       wg_sq_set
+ 663   8954-  8994 hot    code       wg_sq_far
+ 664   8995-  9003 lowhot code       o_c30c
+ 665   9004-  9006 lowhot code falls store_object
+ 666   9007-  9022 lowhot code       store_object_five_pockets
+ 667   9023-  9041 lowhot code       pocket_object
+ 668   9042-  9045 lowhot code       retrieve_object
+ 669   9046-  9065 lowhot code       actually_retrieve_object
+ 670   9066-  9076 hot    code falls give_minimum_energy
+ 671   9077-  9080 hot    code       gme_store
+ 672   9081-  9091 hot    code falls gain_energy_or_flash_if_damaged_minimum_1e
+ 673   9092-  9097 hot    code falls give_minimum_energy_and_flash_if_damaged
+ 674   9098-  9099 hot    code falls gmf_store
+ 675   9100-  9112 hot    code falls gmf_none
+ 676   9113-  9116 hot    code       gmf_pal
+ 677   9117-  9120 hot    code falls gmf_swap
+ 678   9121-  9149 low    code       get_object_distance_from_screen_centre
+ 679   9150-  9170 lowhot code       pause
+ 680   9171-  9173 hot    data       player_can_move
+ 681   9174-  9176 lowhot data       scroll_square_offset_x_low
+ 682   9177-  9178 lowhot data       scroll_square_offset_x
+ 683   9179-  9180 lowhot data       scroll_square_offset_y_low
+ 684   9181-  9183 lowhot data       scroll_square_offset_y
+ 685   9184-  9186 hot    data       los_consider_water
+ 686   9187-  9189 low    data       door_data_pointer_store
+ 687   9190-  9193 hot    code falls is_object_close_enough_80
+ 688   9194-  9207 hot    code falls is_object_close_enough
+ 689   9208-  9215 hot    code falls not_door
+ 690   9216-  9234 hot    code falls closeness_loop
+ 691   9235-  9238 hot    code falls line_of_sight_without_obstructions
+ 692   9239-  9369 hot    code falls los_dir
+ 693   9370-  9434 hot    code falls los_loop
+ 694   9435-  9446 hot    code falls los_ignore_water
+ 695   9447-  9495 hot    code       leave_with_carry_set
+ 696   9496-  9511 lowhot code       o_c37
+ 697   9512-  9547 hot    code falls redraw_screen elk_cleared_column not_scrolling_x elk_cleared_rows
+ 698   9548-  9553 hot    code       done_strip_plotting
+ 699   9554-  9556 hot    code falls dps_daze
+ 700   9557-  9559 hot    code falls dps_hurt
+ 701   9560-  9563 hot    code falls dps_nothrust
+ 702   9564-  9632 hot    code falls do_player_stuff
+ 703   9633-  9673 hot    code       jt_flags
+ 704   9674-  9748 hot    code falls L3882r
+ 705   9749-  9764 hot    code falls change_palettes_for_player_like_objects
+ 706   9765-  9772 hot    code falls suit_type0
+ 707   9773-  9786 hot    code falls suit_erratic_done
+ 708   9787-  9838 hot    code       something_from_player
+ 709   9839-  9862 lowhot code       o_b7
+ 710   9863-  9869 lowhot code falls null_function
+ 711   9870-  9871 lowhot data       unknown_lookup_3962
+ 712   9872-  9876 lowhot data       unknown_lookup_3969
+ 713   9877-  9895 hot    code falls find_wall_underneath_y
+ 714   9896-  9918 hot    code falls recalc_called_from_bob_up_and_down
+ 715   9919-  9972 hot    code falls no_recalculate_centres
+ 716   9973-  9976 hot    code       bob_wall_present
+ 717   9977-  9995 hot    code falls bob_up_and_down
+ 718   9996- 10096 hot    code falls no_wall_underneath
+ 719  10097- 10133 hot    code       something_motion_related
+ 720  10134- 10147 hot    code       some_other_npc_stuff
+ 721  10148- 10160 lowhot code       o_b20
+ 722  10161- 10175 hot    code falls snp_go
+ 723  10176- 10214 hot    code       snp_pos
+ 724  10215- 10227 lowhot code       o_b9
+ 725  10228- 10231 lowhot code       compare_extra_with_1_and_f
+ 726  10232- 10255 hot    code       compare_extra_with_a_and_f
+ 727  10256- 10271 hot    code       compare_wall_collision_angle_with_3962
+ 728  10272- 10289 hot    code falls get_biggest_velocity
+ 729  10290- 10298 hot    code       get_biggest_of_a_and_y
+ 730  10299- 10304 hot    code       return_sign_as_01_or_ff
+ 731  10305- 10313 lowhot code       can_we_pick_up_object
+ 732  10314- 10321 hot    code       absorb_object
+ 733  10322- 10331 lowhot code       o_b22
+ 734  10332- 10337 hot    code falls find_target_occasionally
+ 735  10338- 10343 hot    code falls find_target
+ 736  10344- 10346 hot    code falls avoid_fireballs
+ 737  10347- 10349 hot    code falls avoid_a
+ 738  10350- 10356 hot    code       flag_target_as_avoid
+ 739  10357- 10365 lowhot code       count_objects_of_type_a_in_stack
+ 740  10366- 10367 lowhot data       find_object_probabilities
+ 741  10368- 10370 hot    data       nearest_object
+ 742  10371- 10372 hot    data       find_first_7f
+ 743  10373- 10374 hot    data       find_second
+ 744  10375- 10377 low    data       nearest_distance
+ 745  10378- 10380 lowhot data       find_first
+ 746  10381- 10394 hot    code falls find_nearest_object
+ 747  10395- 10410 hot    code falls in_find_nearest_object
+ 748  10411- 10423 hot    code falls find_object_object_loop
+ 749  10424- 10430 hot    code falls find_object_object_not_player
+ 750  10431- 10434 hot    code falls find_object_not_special
+ 751  10435- 10440 hot    code falls find_object_rng
+ 752  10441- 10445 hot    code falls find_object_y_positive
+ 753  10446- 10467 hot    code falls find_object_found_one
+ 754  10468- 10471 hot    code falls find_object_store_distance
+ 755  10472- 10473 hot    code falls find_object_next_object
+ 756  10474- 10483 hot    code       find_object_skip
+ 757  10484- 10496 lowhot code       o_b23
+ 758  10497- 10505 hot    code       compare_this_object_x_y_tx_ty
+ 759  10506- 10508 lowhot data       angle_randomness
+ 760  10509- 10510 lowhot data       angle_minus_half_angle_randomness
+ 761  10511- 10512 lowhot data       best_distance
+ 762  10513- 10514 lowhot data       best_angle
+ 763  10515- 10516 lowhot data       route_chooser_loop
+ 764  10517- 10527 lowhot code       do_we_have_a_target
+ 765  10528- 10541 hot    code       set_targetting_flags
+ 766  10542- 10543 hot    code       avoiding_target
+ 767  10544- 10550 lowhot code       o_y05
+ 768  10551- 10558 hot    code       target_too_far
+ 769  10559- 10562 hot    code falls target_processing
+ 770  10563- 10571 hot    code falls tp_flags_done
+ 771  10572- 10611 hot    code falls no_target_3d36
+ 772  10612- 10613 hot    code falls L3D68_ne
+ 773  10614- 10615 hot    code falls L3D68_y7
+ 774  10616- 10639 hot    code       L3D68_t
+ 775  10640- 10642 hot    code falls possibly_get_speed_to_y_based_on_same_square_with_bit_1b
+ 776  10643- 10654 hot    code       possibly_get_speed_to_y_based_on_same_square
+ 777  10655- 10665 hot    code falls choose_route_to_target_a
+ 778  10666- 10697 hot    code falls choose_route_loop
+ 779  10698- 10704 hot    code       store_square_x_y_in_tx_ty
+ 780  10705- 10741 hot    code       push_palette_register_data handlers_start handle_background_object_emerging
+ 781  10742- 10759 lowhot code       o_y20
+ 782  10760- 10761 lowhot code       q_y20
+ 783  10762- 10776 hot    code falls r_y20
+ 784  10777- 10786 hot    code       into_tertiary_pull_in
+ 785  10787- 10807 lowhot code       o_y04
+ 786  10808- 10814 hot    code       r_y04
+ 787  10815- 10821 hot    code       handle_background_engine_thruster
+ 788  10822- 10824 lowhot data       door_square_sprite_lookup
+ 789  10825- 10831 hot    code falls handle_background_stone_door
+ 790  10832- 10872 hot    code       handle_background_door
+ 791  10873- 10884 lowhot code       o_y03
+ 792  10885- 10888 hot    code       r_y03
+ 793  10889- 10900 hot    code       handle_background_teleport_beam
+ 794  10901- 10925 hot    code       handle_background_invisible_switch
+ 795  10926- 10954 hot    code       handle_background_object_random_wind
+ 796  10955- 10992 hot    code falls handle_background_object_fixed_wind
+ 797  10993- 10999 hot    code falls do_wind_motion
+ 798  11000- 11023 hot    code falls add_wind_like_particles
+ 799  11024- 11041 hot    code       handle_background_object_water
+ 800  11042- 11048 hot    code       handle_background_object_from_type
+ 801  11049- 11059 lowhot code       handle_background_object_from_data
+ 802  11060- 11066 hot    code       handle_background_switch
+ 803  11067- 11090 hot    code falls handle_background_mushrooms
+ 804  11091- 11099 hot    code falls consider_mushrooms_and_player
+ 805  11100- 11106 hot    code falls handle_lightning
+ 806  11107- 11119 hot    code       add_to_mushroom_daze
+ 807  11120- 11121 hot    code falls reserve_object_for_background
+ 808  11122- 11137 hot    code       reserve_object_for_background_type_X
+ 809  11138- 11147 hot    code falls pull_objects_in_from_tertiary_stack
+ 810  11148- 11180 hot    code       pull_objects_in_from_tertiary_stack_alt
+ 811  11181- 11192 low    code       restore_stack_pointer
+ 812  11193- 11204 lowhot code       o_b17
+ 813  11205- 11220 lowhot code       handle_explosion_type_00
+ 814  11221- 11230 lowhot code       o_c32
+ 815  11231- 11232 lowhot code       handle_explosion_type_80
+ 816  11233- 11235 lowhot code falls handle_explosion_type_40
+ 817  11236- 11246 lowhot code falls handle_explosion_type_c0
+ 818  11247- 11251 lowhot code falls explode_object
+ 819  11252- 11256 lowhot code falls explode_without_sound
+ 820  11257- 11260 lowhot code       explode_without_sound_or_damage
+ 821  11261- 11276 hot    code       handle_cannon
+ 822  11277- 11328 lowhot code       unused_object_handler
+ 823  11329- 11338 hot    code falls handle_grenade_inactive
+ 824  11339- 11342 hot    code falls L4BA5_hg
+ 825  11343- 11359 hot    code       L4BA8_hg
+ 826  11360- 11378 lowhot code       handle_gargoyle
+ 827  11379- 11380 lowhot data       gargoyle_frequency_lookup
+ 828  11381- 11382 lowhot data       gargoyle_x_velocity_lookup
+ 829  11383- 11385 lowhot data       gargoyle_y_velocity_lookup
+ 830  11386- 11391 lowhot data       sucker_attracted_lookup
+ 831  11392- 11393 lowhot data       sucker_sucking_distances
+ 832  11394- 11395 lowhot data       sucker_palettes
+ 833  11396- 11411 lowhot code       o_b14
+ 834  11412- 11421 lowhot code       o_c20a
+ 835  11422- 11448 lowhot code falls o_c20b
+ 836  11449- 11455 lowhot code       handle_maggot_machine
+ 837  11456- 11464 lowhot code falls handle_coronium_crystal
+ 838  11465- 11476 lowhot code       handle_coronium_boulder
+ 839  11477- 11496 lowhot code       o_c12a
+ 840  11497- 11502 lowhot code falls no_explosion
+ 841  11503- 11509 lowhot code falls coronium_on_player
+ 842  11510- 11514 lowhot code       no_damage_from_coronium
+ 843  11515- 11524 lowhot code       handle_worm
+ 844  11525- 11549 lowhot code       o_c24
+ 845  11550- 11558 lowhot code       handle_mysterious_weapon
+ 846  11559- 11576 lowhot code       handle_green_slime
+ 847  11577- 11591 lowhot code       unfed_slime
+ 848  11592- 11618 lowhot code       handle_yellow_ball
+ 849  11619- 11676 lowhot code       handle_fluffy
+ 850  11677- 11687 lowhot code       handle_active_grenade
+ 851  11688- 11697 lowhot code       grenade_still_active
+ 852  11698- 11706 lowhot code       grenade_still_ticking
+ 853  11707- 11712 lowhot code       handle_cannonball
+ 854  11713- 11718 lowhot code       handle_death_ball_blue
+ 855  11719- 11726 lowhot code       handle_red_bullet
+ 856  11727- 11737 lowhot code       handle_remote_control
+ 857  11738- 11750 lowhot code       handle_energy_capsule
+ 858  11751- 11772 lowhot code       handle_destinator
+ 859  11773- 11784 lowhot code       handle_giant_wall
+ 860  11785- 11794 lowhot code       handle_flask
+ 861  11795- 11816 lowhot code       handle_flask_full
+ 862  11817- 11823 lowhot code falls handle_hover_ball
+ 863  11824- 11843 lowhot code falls handle_hover_ball_invisible
+ 864  11844- 11850 lowhot code       play_teleport_noise
+ 865  11851- 11867 hot    code       handle_pistol_bullet
+ 866  11868- 11897 hot    code       move_bullet
+ 867  11898- 11911 lowhot code falls handle_frogman_red
+ 868  11912- 11917 lowhot code falls handle_frogman_cyan
+ 869  11918- 11930 lowhot code falls handle_frogman_green
+ 870  11931- 11932 lowhot code falls not_touching_player
+ 871  11933- 11974 lowhot code       red_frogman
+ 872  11975- 12003 lowhot code       o_c23
+ 873  12004- 12040 hot    code       handle_imp
+ 874  12041- 12043 lowhot code       no_imp_gift
+ 875  12044- 12056 lowhot code       o_b15a
+ 876  12057- 12070 hot    code falls not_in_flowerpot
+ 877  12071- 12166 hot    code       unfed_imp
+ 878  12167- 12187 lowhot code       o_c22
+ 879  12188- 12198 lowhot code       handle_tracer_bullet
+ 880  12199- 12209 hot    code       handle_bird_red
+ 881  12210- 12221 hot    code falls handle_bird_invisible
+ 882  12222- 12231 hot    code falls handle_bird
+ 883  12232- 12263 hot    code falls no_sound_from_bird
+ 884  12264- 12276 hot    code       one_in_four_towards_player
+ 885  12277- 12279 lowhot data       bird_damage_lookup
+ 886  12280- 12281 lowhot data       bird_minimum_energy_lookup
+ 887  12282- 12308 hot    code       handle_mushroom_ball
+ 888  12309- 12323 lowhot code       o_b18
+ 889  12324- 12327 hot    code falls handle_icer_bullet
+ 890  12328- 12334 hot    code       bullet_with_particle_trail
+ 891  12335- 12340 lowhot code       o_y23
+ 892  12341- 12344 hot    code falls r_y23
+ 893  12345- 12358 hot    code       create_bullet_particle_trail
+ 894  12359- 12363 lowhot data       bullet_particle_colour_table
+ 895  12364- 12376 lowhot code       handle_crew_member
+ 896  12377- 12384 lowhot code falls crew_pal_go
+ 897  12385- 12387 lowhot code falls crew_pal_neg
+ 898  12388- 12410 lowhot code falls crew_pal_set
+ 899  12411- 12413 lowhot code falls crew_pal_3948
+ 900  12414- 12416 lowhot code       crew_pal_394B
+ 901  12417- 12427 lowhot code falls handle_triax
+ 902  12428- 12469 lowhot code       no_destinator_for_triax
+ 903  12470- 12494 hot    code       handle_big_fish
+ 904  12495- 12503 hot    code       handle_sucker
+ 905  12504- 12511 hot    code       handle_engine_fire
+ 906  12512- 12527 hot    code       handle_red_drop
+ 907  12528- 12543 lowhot code       o_c35
+ 908  12544- 12549 hot    code       red_drop_not_touching
+ 909  12550- 12553 lowhot code       convert_to_coronium_boulder
+ 910  12554- 12582 lowhot code falls handle_red_slime
+ 911  12583- 12584 lowhot code falls no_red_drop
+ 912  12585- 12592 lowhot code       no_red_drop2
+ 913  12593- 12612 hot    code falls handle_hovering_robot
+ 914  12613- 12648 hot    code falls handle_clawed_robot
+ 915  12649- 12656 hot    code falls gain_energy_fire_and_thrust_towards_player
+ 916  12657- 12662 hot    code falls thrust_and_home_in_on_player
+ 917  12663- 12671 hot    code       thrust_towards_player
+ 918  12672- 12676 lowhot code       teleport_object_near_player
+ 919  12677- 12680 hot    code       teleport_away
+ 920  12681- 12683 lowhot data       clawed_robot_minimum_energy_lookup
+ 921  12684- 12699 lowhot code       chatter_subroutine
+ 922  12700- 12711 lowhot code       o_c28a
+ 923  12712- 12716 lowhot code       handle_chatter_inactive
+ 924  12717- 12721 lowhot code       o_y21
+ 925  12722- 12724 lowhot code falls q_y21
+ 926  12725- 12727 lowhot code       deactivate_chatter
+ 927  12728- 12754 lowhot code falls handle_chatter_active
+ 928  12755- 12756 lowhot code       no_enemies_for_chatter
+ 929  12757- 12758 lowhot code       no_chatter_song
+ 930  12759- 12764 lowhot code       no_whistle2
+ 931  12765- 12772 lowhot data       switch_effects_table
+ 932  12773- 12795 lowhot code falls handle_switch
+ 933  12796- 12800 lowhot code       switch_not_pressed
+ 934  12801- 12824 lowhot code       can_object_trigger_switch
+ 935  12825- 12836 lowhot code       o_c36b
+ 936  12837- 12858 lowhot code       o_c14b
+ 937  12859- 12873 lowhot code       o_c14c
+ 938  12874- 12907 hot    code       switch_effects
+ 939  12908- 12917 hot    code falls handle_player_object
+ 940  12918- 12925 hot    code falls not_supporting_fluffy
+ 941  12926- 12942 hot    code       rom_skip
+ 942  12943- 12958 hot    code       not_holding_anything
+ 943  12959- 12968 lowhot code       o_y22
+ 944  12969- 12972 hot    code       r_y22
+ 945  12973- 12984 lowhot code       o_b19
+ 946  12985- 13016 lowhot code falls handle_plasma_ball
+ 947  13017- 13019 lowhot code falls turn_to_fireball_energy_7
+ 948  13020- 13027 lowhot code       turn_to_fireball_energy_2
+ 949  13028- 13031 lowhot code       plasma_ball_in_water
+ 950  13032- 13033 lowhot data       fireball_palettes
+ 951  13034- 13047 lowhot code falls handle_fireball
+ 952  13048- 13068 lowhot code falls check_fireball_collision
+ 953  13069- 13082 lowhot code       no_fireball_collision
+ 954  13083- 13102 lowhot code falls handle_moving_fireball
+ 955  13103- 13126 lowhot code       handle_placeholder
+ 956  13127- 13134 lowhot code falls handle_collectable
+ 957  13135- 13144 lowhot code falls keep_object_floating_until_disturbed
+ 958  13145- 13161 lowhot code       handle_bush
+ 959  13162- 13181 lowhot code       o_c21
+ 960  13182- 13187 lowhot code       hc_collect
+ 961  13188- 13241 lowhot code       handle_nest
+ 962  13242- 13299 lowhot code falls handle_engine_thruster
+ 963  13300- 13308 lowhot code       turn_thruster_off
+ 964  13309- 13316 lowhot code       o_c39
+ 965  13317- 13339 hot    code       handle_door
+ 966  13340- 13350 lowhot code       o_y01
+ 967  13351- 13355 hot    code falls r_y01 L4CA8h
+ 968  13356- 13443 hot    code falls L4CA8d
+ 969  13444- 13460 hot    code       dd_data
+ 970  13461- 13481 lowhot code       o_b5
+ 971  13482- 13491 lowhot code       o_b24
+ 972  13492- 13494 hot    data       unknown_doors_two
+ 973  13495- 13496 hot    data       unknown_doors_lookup
+ 974  13497- 13499 lowhot data       door_palettes
+ 975  13500- 13501 lowhot data       teleport_beam_palettes
+ 976  13502- 13518 hot    code       handle_teleport_beam
+ 977  13519- 13527 hot    code falls deal_with_the_beam_itself
+ 978  13528- 13534 hot    code falls stationary_beam
+ 979  13535- 13538 hot    code falls mn_s3
+ 980  13539- 13543 hot    code falls no_beam_motion
+ 981  13544- 13545 hot    code falls rotate_colour_6
+ 982  13546- 13554 hot    code       rotate_colour
+ 983  13555- 13565 lowhot code       o_b16
+ 984  13566- 13570 lowhot code falls flash_palette
+ 985  13571- 13575 lowhot code       flash_palette_eor
+ 986  13576- 13599 hot    code falls handle_sucker_deadly
+ 987  13600- 13605 hot    code       no_attraction
+ 988  13606- 13613 hot    code       no_attraction_2
+ 989  13614- 13626 lowhot code falls handle_maggot
+ 990  13627- 13678 lowhot code falls from_handle_worm
+ 991  13679- 13689 lowhot code       maggot_moved
+ 992  13690- 13699 hot    code falls handle_turret
+ 993  13700- 13706 hot    code falls handle_robot
+ 994  13707- 13720 hot    code falls handle_robot_blue
+ 995  13721- 13735 hot    code falls turret_firing
+ 996  13736- 13739 hot    code       no_firing
+ 997  13740- 13742 lowhot data       robot_energy_lookup
+ 998  13743- 13744 lowhot data       robot_bullet_lookup
+ 999  13745- 13818 hot    code       handle_nest_dweller
+1000  13819- 13828 hot    code falls handle_explosion
+1001  13829- 13832 hot    code falls explosion_loop_x
+1002  13833- 13864 hot    code       explosion_loop_y
+1003  13865- 13866 hot    code       explosion_remove_object
+1004  13867- 13892 lowhot code       rd_map
+1005  13893- 13958 none   data       map_data_bytes
+1006  13959- 14109 lowhot code       port_deferred_helpers particles_update
+1007  14110- 14135 lowhot data       particles_add port_deferred_helpers_end scan_keys port_orig_3962_code
+1008  14136- 14138 common data       object_times_17
+1009  14139- 14140 common data       sprite_tables_pad
+1010  14141- 14161 common data       sprite_data_align sprite_data sprite_width_lookup
+1011  14162- 14178 common data       sprite_height_lookup
+1012  14179- 14193 common data       sprite_offset_a_lookup
+1013  14194- 14196 common data       sprite_offset_b_lookup

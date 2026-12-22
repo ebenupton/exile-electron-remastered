@@ -4,20 +4,20 @@ You are the single implementation agent for `port4` (/Users/ebenupton/exile/port
 commits only): the tidy, faster rebuild of the Acorn Electron port of BBC Exile, against the baseline
 `/Users/ebenupton/exile/port` @ `5968c52` (never modify it). The log below this section is the full history.
 
-## Where things stand (2026-12-22, after the third round; this replaces the E28 figures below)
-- HEAD = P57 + E39 plus documents; the tree builds with `./build.sh`; ALL GATES PASSED on it (**fin9**, 2026-12-22): `build/stage/gate/fin9/`, `build/stage/gate-whole-fin9.out`,
-  `build/stage/log/fin9.{snd,w10,b1}`; the results are in REPORT.md. dist/ has fin9's image, byte for byte.
-- Fields a loop: windows 3.426 -> 3.001 random, 5.387 -> 4.661 worst, own worst 1% 11.957 -> 9.932; B1 2.789 -> 2.493 (-10.63%); the ten worst loops 113 -> 93. REPORT.md has the table.
-- Every step, its figures and what was dropped: REPORT.md; each patch's own commit; docs/patches.md (P42-P57), docs/engine-patches.md (E29-E39).
-- Docs new in this round: docs/byte-budget.md (the trade and the climb, the cold handlers), docs/audits/dead-scratch.md (the ignore list's proofs),
-  docs/audits/tick-in-stepping-fields.md (a design for the largest item left, not built).
-- The helpers' copies are gone (merged or dropped): h2's steps 01-03 are P42-P44, its 04 is superseded by the
-  climb; wk's 01-03 are E30, E31, P49, its 04 (PF_TV 12) was measured and dropped.
+## Where things stand (2026-12-22, after the fourth round)
+- HEAD = P58 + E40 plus documents; ALL GATES PASSED on it as **fin10**; dist/ has that image, byte for byte; the explainer and REPORT.md describe it.
+- Fields a loop: windows 3.426 -> 2.999 random, 5.387 -> 4.658 worst, own worst 1% 11.957 -> 9.901; B1 2.789 -> 2.492 (-10.65%; -11.0% with the measuring
+  build's own extra work taken out of both sides); B2 -12.40%, B4 -15.99%; the ten worst loops 113 -> 93.
+- **Round four in a line: about 0.1%.**  Built: E40 / P58.  Counted and not built: the tick in stepping fields (at most 0.40%, and a margin shrinks; my 2-3% was wrong),
+  finding 25 guarded (0.03% at most), other banks for game code (13.5 cycles a loop in all).  The images re-ranked and left alone: every re-rank loses on held-out scenes.
+- REPORT.md: every step with its figures, everything dropped with its reason.  docs/byte-budget.md: the ceilings, the climb, the images, the cold handlers.
+- NOTHING IS QUEUED.  Placement is at its optimum, the banks are full, the logic is flat: more speed needs a new idea, not another pass.
 
 ### New tools and gates (all in the tree)
 - `gate/late.sh NAME`: at most one loop late, always drawn (windows, B2, B4); `bench/wm.sh` prints it. `gate/unit.sh`: the unit timing tools on the live build.
 - `bench/tn.sh NAME v` runs on the taint emulator (`gate/taint/mktaint.sh`): the dead-scratch check on the whole recording; `gate/taint/taint.sh NAME pos` on B2 and B4;
   `gate/taint/indexed.py`: indexed reads near a listed byte (RUN IT when adding to `gate/dead-scratch.txt`: a search by name is not a proof).
+- `tools/imgcv.py PT.npz WIN.npz`: image re-ranks cross-validated on held-out scenes (logs by `RP=1 bench/posset.sh w`, `bench/rppt.sh`, `bench/rpan.py`). `tools/govern.py`: running jobs held to four emulators.
 - `tools/deadstores.py` (with `DEAD=1 gate/taint/taint.sh NAME pos`): stores overwritten unread. `tools/climb.py` (after `bench/prof.sh NAME` and
   `tools/climb_prof.py NAME`, 3 GB while it runs): the placement optimum. `tools/coldhandlers.py PROFILED NOW`.
 - Step scripts (not in git): build/stage/steps/a.sh NAME (build, snapshots, the SUBSQ=1 build), b.sh NAME PREV [NAME PREV ...] (posab, windows, ten loops), killmine.sh PATTERN.
@@ -29,12 +29,7 @@ commits only): the tidy, faster rebuild of the Acorn Electron port of BBC Exile,
 - `git add -A` only in a directory that is all yours: once it swept a stranger's files into local commits (rebuilt without them, unpushed).
 - gate/h/keys.mjs makes `KB_SO` as E38 does: a build from before E38 must be measured with the older file (the stored sets of base, fin5, fin7, e28 are fine).
 
-### What to do next, if anything
-1. The sound tick in stepping fields (the design above): about 2% in practice on the scrolling worst loops.
-2. The logic is flat: no routine over 3.7% of the ten loops' logic. The line of sight's open steps could skip the water test's jump (about 0.2%, 12 bytes).
-3. The one 12 x 19 sprite in fourteen palettes and ways (&17) is most of what still comes from the sheet: 247 bytes each: no room.
-
-## ROUND FOUR (coordinator's brief, 2026-12-22, after round three was accepted; same rulings, gates, one stream; commit each kept step)
+## ROUND FOUR: DONE (coordinator's brief, 2026-12-22, after round three was accepted; same rulings, gates, one stream; commit each kept step)
 f0861b6 and its dist/ image stay the good build until something beats them AND is fully gated.  Lateness: the coordinator accepts it was the tool.
 1. The climb over ALL banks (tile, spr, hot too): real thunk cost by kind of crossing, clusters moved together, support code into the game bank,
    glue out.  Say the ceiling first (all of main memory's game code costs 191 cycles a loop); if the arithmetic shows it cannot pay, showing that with
