@@ -269,3 +269,18 @@ Coordinator's reading; fold in at safe points; write the four evaluations up in 
   B4 -12.89 / -11.56 / -7.81; B1 (fin5, same game image) -8.81 / -4.86 / -7.35; TN free cycles -9.20%.  dist/exile-electron.ssd = fin7.
   build/stage cleaned (kept: base and fin5/fin7 sets, prof-by, the analyses an-*, lp/).  Helper copies gt-* deleted.
   Open list: REPORT.md "Open" and docs/evals-1222.md section 6.
+
+## ROUND THREE (coordinator, after the -10.45% report).  Same rules, gates, apply what pays, one implementation stream.
+ 1. HANDLERS HOT (standing user rule: all object handlers in the game bank unless PROVEN dead; Chatter's at 1 MHz is forbidden).
+    27 cold handler groups (1,957 bytes).  Free the bytes: another game-bank grind; rare non-handler hot code/data to main (688) or
+    tile (887) / spr (486) where a crossing is already paid or the code is glue (E23/E24, gfx/part/sndg pieces: by cycles per
+    byte); carried patches with poor verdicts.  Bring handlers back in order of run count and worst-case cost if woken (Chatter
+    first among the never-profiled).  Report which stay cold with proof of death or the cycles at stake.
+ 2. B1 (whole-recording mean) is -8.8%: target 10% there too: ~450 cycles a loop on ORDINARY loops: profile B1's ordinary loops
+    (logic, tail, fixed costs in a light loop; loops held at the two-field minimum; what pushes a loop that would fit two fields
+    into a third; per-loop fixed overheads: loop start, publish, sync, keyboard, tick).  Then evals section 6's candidates and
+    what the profile shows; tile's 887 bytes too.  RERUN B1 on the final build.
+ 3. HOUSEKEEPING: (a) docs/explainer-memory is mine now: re-run its snap.sh + gen.py on the final build (apply the helper's
+    gen.py edit from the water work if needed), tools/mapreport.py computes totals itself (not from check.txt), tell the
+    coordinator the page changed; (b) REPORT.md: the re-pick's in-sample caveat with an out-of-sample figure.
+ Final: all gates, full table incl. fresh B1, REPORT.md, dist, clean stage; say plainly what was and was not reached.
