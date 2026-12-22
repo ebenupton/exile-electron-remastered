@@ -49,6 +49,7 @@ NEXT
 ENDIF
 ORG LOW2_ORG
 INCLUDE "main/low2.6502"          \ (s44: the interrupt's stub)
+INCLUDE "main/losmemo.6502"       \ (P56: the line of sight's start square kept: game code)
 MEMO_ORG = &2A80                \ (section 38: the memo's tables at the top of main memory, to &2F00: the edge test's driver no longer has &2D20-&2F1F)
 ASSERT P% <= MEMO_ORG
 IF MEMO_ORG > P%                \ (ui: as above)

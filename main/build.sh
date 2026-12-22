@@ -9,7 +9,7 @@ if [ "${ORACLE:-0}" = 1 ]; then
   D="$D -D MIN=0 -D SUBSQ=1"                  # (section 77: the oracle keeps the sub-square term: it is the original)
   B=build/min/o
   mkdir -p $B
-  SRAM=0 KERN=0 python3 game/streams.py gate/oracle/exile.6502 $B gate/oracle/glue.6502 gate/oracle/glue-common.6502 gate/oracle/kernels.6502 gate/oracle/fused.6502 main/low.6502 game/gfx.6502 game/part.6502 main/memo.6502 common/ipc.6502 main/uilow.6502 main/uilow2.6502 main/redraw.6502 main/snd.6502 main/gfxc.6502 main/vwe.6502
+  SRAM=0 KERN=0 python3 game/streams.py gate/oracle/exile.6502 $B gate/oracle/glue.6502 gate/oracle/glue-common.6502 gate/oracle/kernels.6502 gate/oracle/fused.6502 main/low.6502 game/gfx.6502 game/part.6502 main/memo.6502 main/losmemo.6502 common/ipc.6502 main/uilow.6502 main/uilow2.6502 main/redraw.6502 main/snd.6502 main/gfxc.6502 main/vwe.6502
   sed -e "s#build/EXMC#$B/EXMC#" gate/oracle/loader.6502 > $B/loader.6502
   sed -e "s#build/exile-#$B/exile-#g" -e "s#\"build/EX#\"$B/EX#g" -e "s#gate/oracle/loader.6502#$B/loader.6502#" gate/oracle/layout.6502 > $B/layout.6502
   $BEEBASM $D -D ELK=0 -i $B/layout.6502 -v > $B/compile.txt 2>&1 || { grep -B3 -A6 -i "error" $B/compile.txt | head -30; exit 1; }
@@ -25,7 +25,7 @@ fi
 B=build/min/e
 mkdir -p $B
 python3 main/mkbanks.py ${PFBIN:-build/pf/PF.bin} ${SPBIN:-build/sp/SP.bin} $B ${PFSYM:-build/pf/symbols.txt}
-FLAT=1 SRAM=0 KERN=0 AREAMAP=cold=lowhot python3 game/streams.py game/exile.6502 $B main/low.6502 game/gfx.6502 main/defs.6502 game/part.6502 main/memo.6502 common/ipc.6502 main/uilow.6502 main/uilow2.6502 main/snd.6502 main/sndz.6502 main/redraw.6502 main/vwe.6502 main/gfxc.6502 $B/banks.6502 > $B/streams.log 2>&1 || true
+FLAT=1 SRAM=0 KERN=0 AREAMAP=cold=lowhot python3 game/streams.py game/exile.6502 $B main/low.6502 game/gfx.6502 main/defs.6502 game/part.6502 main/memo.6502 main/losmemo.6502 common/ipc.6502 main/uilow.6502 main/uilow2.6502 main/snd.6502 main/sndz.6502 main/redraw.6502 main/vwe.6502 main/gfxc.6502 $B/banks.6502 > $B/streams.log 2>&1 || true
 grep -v "^  .*port: ok" $B/streams.log | head -40
 ! grep -q "^streams: [0-9]* errors" $B/streams.log || { echo "main/build.sh: streams errors (above): not built"; exit 1; }   # (section 20: a fall-through across areas once built silently)
 $BEEBASM $D -D MIN=1 -D ELK=0 -D NOGUARD=${NOGUARD:-0} -D VWMX=${VWMX:-5} -D VWMY=${VWMY:-20} -D VWSX=${VWSX:-8} -D VWSY=${VWSY:-32} -D VWM=${VWM:-0} -D SUBSQ=${SUBSQ:-${VWM:-0}} -D VWDBG=${VWDBG:-0} -i main/layout.6502 -v > $B/compile.txt 2>&1 || { grep -B3 -A6 -i "error" $B/compile.txt | head -30; exit 1; }

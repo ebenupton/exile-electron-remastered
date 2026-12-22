@@ -1174,5 +1174,14 @@
   "desc": "Blocks moved between the game bank and main memory by tools/climb.py: an exact solution of the model fitted on per-window profiles, weighted to the heaviest windows, checked on held-out windows (docs/byte-budget.md).",
   "worth": "about 39 cycles a loop in the heavy windows",
   "hunks": 29
+ },
+ {
+  "id": "P56",
+  "name": "los-start-kept",
+  "group": "P",
+  "title": "The line of sight's start square kept",
+  "desc": "Every line of sight from an object starts by looking up the square it stands in; when that square holds a background object whose handler does not run here, the lookup went the slow way (some 275 cycles) to the same answer each time. The last such square's answer is kept in the code's operands, every byte the lookup leaves; doors, whose answer varies, are not kept. The bytes come from the door handlers, now in main memory (9 cycles a loop in the worst windows).",
+  "worth": "own worst 1% -1.49%",
+  "hunks": 4
  }
 ]
