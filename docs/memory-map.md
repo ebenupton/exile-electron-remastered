@@ -1,0 +1,47 @@
+# Memory map: four banks by role, and main memory
+
+`python3 tools/mapreport.py` prints the sizes from the last build. Bank numbers are the loader's choice (defaults:
+game 4, hot 5, tile 6, spr 7); only plain bank numbers (bits 4-7 clear) are ever written to `&FE05`.
+
+## The four banks
+
+| bank | role | contents | source files |
+|---|---|---|---|
+| **game** (16K, 2 MHz) | hot code and data of the original game | the source's `hot` pass (Exile's hot routines), its `low` pass (the original's tables and state block, in the original's order) and `common` pass (page-aligned tables); the hot glue the game calls every loop or field: `gfx_sync`, `vw_make`'s quick way, `pq_push`, the sound tick; the foreground thunks at &BFDB | `game/exile.6502` (areas hot, low, common), `min/gfx.6502`, `min/part.6502`, `min/sndg.6502` |
+| **tile** (16K) | the scrolling tiled background only | elkgame's engine (&8000-&8CAC: the frame, the raster lock, the window, the slots it owns), the playfield (map to ring, steps, edge blitters, the tail), the playfield's map and tiles, the water's raster split, the line tails | `ek/` (elkgame), `pf/pf.6502`, `pf/water.6502`, `pf/eqw.6502`, `pf/mkpf.py`, `pf/mkpfmap.py` |
+| **spr** (16K) | slow-path sheet ops and other support | the map lookup (&8000-&8A66: the playfield's, and since E1 the game's one copy of the map's bytes); the sheet's loop, the colour tables, the sheet (86 images); the particles (their table, kept pixels, timed unit); **the plot logic** (Exile's `plot_sprite` cut to what the logic reads, with the fast accept: E2, E5, E10); `vw_make`'s long way, first part (E6); the UI's share (the Supervisor's control block, the way out, the saved and default positions); thunks | `pf/aux.6502`, `sp/ax.6502`, `sp/pa.6502`, `sp/pl.6502`, `sp/vw.6502`, `sp/axth.6502`, `sp/path.6502`, `min/uiaux.6502` |
+| **hot** (16K) | the hot blitter and its data only | the hot images (95, with the man's block) and their tables; the records and their building (the blitter's front door: show, ensure, a loop's start); the executor (the tail's drawing); `sp_field`; the hot line loops; the timed units' jobs and the slots' dispatch (with the keyboard's way) | `sp/sp.6502`, `sp/plot.6502`, `sp/po.6502`, `sp/dx.6502`, `sp/loops.6502`, `sp/part.6502`, `sp/partf.6502`, `sp/mksp.py`, `sp/mkvars.py` |
+
+What is not as pure as the roles say, and why:
+- The **map lookup** is the tile bank's function but lives in spr: 2,662 bytes do not fit beside the engine (839 free).
+- The **keyboard's dispatch** is in the hot bank's timed code: it is part of the slot schedule (the read itself is in
+  main memory: the keyboard hides every bank).
+- **Record building** (`dw_show`, `dp_new`) is in the hot bank: it writes the records the executor reads at 2 MHz.
+- The directories are still `min/`, `pf/`, `sp/` (the previous build's names); the table above says which bank each file
+  is assembled into. `sp/sp.6502` assembles the hot bank and, after it, the spr bank's sprite side (`ax`, `pa`, `pl`, `vw`).
+
+## Main memory (1 MHz): cold code and data of the whole system
+
+| range | contents |
+|---|---|
+| zero page &00-&DF | the game's (Exile's own); &57-&5A the visibility view; &5B-&5F what the plot logic leaves for the hot bank (`SH_FLIP`, `SH_TW..SH_TB`); &60 `ev_g` |
+| zero page &E0-&FB | the sound driver (&F9 `snd_act`), &FB the tail's time left |
+| &0100-&012E | the sound driver's `snd_w2`, `pm_nst`; the sheet span's staged variables (`xz_*`), the particles' staged clip |
+| &0236-&02FF | `snd_run`, `min_start`, redraw's variables, `vw_make`'s leads and flags (`VM_ML`) |
+| &0400-&0517 | low: the banks' numbers, `lw_kbd`, `pf_start`; `f9_arm`; `snd_w1`, `snd_rx` |
+| &0518-&27FF | **the game's cold pass** (`; Area: cold`), then cold glue: `wpub`, `redraw`, `vwe` (vw_make's long way, the game's part), `gfxc`, `sndc` |
+| &2800-&29C5 | the hot bank's start-up code (`sp_init`), `f9_save`, `lw_clr`, `lw_ntx` |
+| &29C6-&2A7F | the interrupt's stub |
+| &2A80-&2EFF | the square memo's tables |
+| &2F00-&2FFF | shared bytes, one writer each: `AX_BANK`, `LW_WW` (a slot dirty), the water levels, flash and earthquake flags, the keyboard's columns, the published window, `VM_N`/`VM_M`/`VM_B`, the particles' request ring |
+| &3000-&7FFF | the screen's ring (the tile and hot banks' and the particles') |
+
+## The two passes of the game source
+
+`game/exile.6502` carries `; Area:` tags (a tag holds until the next): `hot` (the game bank), `cold` (main memory),
+`low` (the original's tables and state, game bank, original order), `common` (page-aligned tables, game bank), `none`
+(not assembled: the map's bytes, kept for the build's check). `min/streams.py` writes one copy of the source for each
+area, the other areas' lines blanked, and checks that no branch and no fall-through crosses areas; `min/layout.6502`
+places the copies. Cold is main memory, visible with every bank paged, so a call between the passes is a plain JSR
+(no stubs, unlike a cold *bank*); its only cost is 1 MHz. `tools/cold.py add|del NAME` moves a block; `tools/retag.py`
+rewrites all tags from a list.
