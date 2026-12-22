@@ -332,3 +332,24 @@ never buy an easy-loop gain at a worst-loop cost).
   vwm-measuring-build.patch speeds only the measuring build: NOT applied (would flatter B1: report like for like instead).
 - Handlers-hot (gt-h2) still running.  Merge order when things report: whatever is ready, one at a time: posab, wm, worst10, pfid.
 - HEAD E27 (stub in tile): W 3.048 / 4.775 / 10.528 / 12.750 = -11.02 / -11.37 / -11.95 / -12.45%; ten loops 100 fields; torn 1.01%. Note: the five implementers' copies are of E26 (before E27): their patches touching main/low2, lowsd, layout, ipc, tile/pf.6502 may need care on merge.
+
+## USER RULING on worst-ten findings 1 and 25 (dead scratch): APPROVED: "yes do that please; and look for other opportunities
+## to do the same sort of thing".  Method: prove the scratch bytes dead, then exclude them from the trace compare.
+Rules for "dead-scratch" patches (coordinator):
+ 1. Proof per byte: a read-before-write TAINT trace over the WHOLE 115,570-loop recording (and B2/B4) on the patched build and the
+    oracle: from every point the patched value differs from the oracle's, no instruction reads the byte before it is next
+    written (instrumented emulator: taint at divergence, fault on read).  PLUS a static argument (every reader dominated by a
+    write).  No static argument -> do not exclude: restore the byte (write what the skipped code would have left, where cheap)
+    or drop the patch.
+ 2. The ignore list is explicit, minimal, documented: docs/audits/dead-scratch.md (byte, patch, static argument, trace result).
+    Save files must stay byte-identical to the oracle's unless the byte is excluded scratch: check the saved block: if an
+    excluded byte is in it, restore it before saving (or at the loop's end).
+ 3. Standing gate: the taint check runs with the whole-recording gate from now on.
+ 4. Each such patch its own named patch, marked "state identical but for dead scratch".
+ Then build findings 1 and 25 (wind: medium risk: the proof matters), gate, measure incl. the ten loops.
+ And look for more of the same (work before a test that makes it moot; results discarded; exact patches made costlier by
+ scratch: &13/&3F stores (an-logic2), finding 3's long-way bytes, worst-ten.md items marked not exact (6 of W01: far objects
+ in targeting; 24), an-logic..4, perf-inventory).  Ask the trace readers for this class in the ten loops.  Rank by worst-loop
+ saving; build one at a time.
+ PROCESS: merge the five implementers strictly one at a time with gates; if merges need rework, stop spawning parallel
+ implementers and go back to one stream.
