@@ -11,14 +11,16 @@ R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); B = f'{R}/bu
 S = ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open(f'{B}/symbols.txt').read()))[0]
 K = {m.group(1): int(m.group(2), 16) for m in re.finditer(r'^(\w+) = &(\w+)', open(f'{B}/banks.6502').read(), re.M)}
 SP = ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open(f'{R}/build/sp/symbols.txt').read()))[0]
-assert K['SP_QK'] == SP['qu_ld'] and K['SP_QD'] == SP['qd_ld'] and K['SP_QE'] == SP['a_eor'] + 3 and K['SP_QS'] == SP['a_st'] and K['SP_QC'] == SP['a_cd']   # (o5: the sheet loop's in AUX)
+assert K['SP_QK'] == SP['qu_ld'] and K['SP_QD'] == SP['qd_ld'] and K['SP_QE'] == SP['a_eor'] + 3 and K['SP_QS'] == SP['a_st'] and K['SP_QC'] == SP['a_cd']
+AXW = {SP['a_eor'] + 3: SP['d_re'], SP['a_st']: SP['d_re']}   # (worst-ten 5: the sheet's two loops: each window's restart, ax_iq)
+if 'u_re' in SP: AXW.update({SP['u_eor'] + 3: SP['u_re'], SP['u_st']: SP['u_re']})   # (o5: the sheet loop's in AUX)
 low = open(f'{B}/LOW.bin', 'rb').read()
 sp = open(f'{R}/build/sp/SP.bin', 'rb').read()
 ax = open(f'{B}/AUX.bin', 'rb').read(); AXB = 0x2F00     # (o5: AUX, bank 7, AX_BANK: common/ipc.6502)
 qc = K['SP_QC'] & 0xFF00
 qk = K['SP_QK']; n = bad = back = 0; pg = qk & 0xFF00
 for bank in (S and 5, 4, 7):
-    pcs = list(range(pg - 64, pg + 256 + 64)) + list(range(qc - 64, qc + 256 + 64)) + [(p + d) & 0xFFFF for d in (-0x100, 0x100, 0x200, -0x2C00, 0x3000) for p in (qk, qk + 8, qk + 10, K['SP_QD'] + 8, K['SP_QD'] + 10, K['SP_QE'], K['SP_QS'])] + [0x0400 + (qk & 255) + 8, 0x0500 + (K['SP_QS'] & 255)]
+    pcs = list(range(pg - 64, pg + 256 + 64)) + list(range(qc - 64, qc + 256 + 64)) + [a for w in AXW for a in range((w & 0xFF00) - 64, (w & 0xFF00) + 320)] + [(w + d) & 0xFFFF for w in AXW for d in (-0x100, 0x100)] + [(p + d) & 0xFFFF for d in (-0x100, 0x100, 0x200, -0x2C00, 0x3000) for p in (qk, qk + 8, qk + 10, K['SP_QD'] + 8, K['SP_QD'] + 10, K['SP_QE'], K['SP_QS'])] + [0x0400 + (qk & 255) + 8, 0x0500 + (K['SP_QS'] & 255)]
     for pc in pcs:
         mem = bytearray(65536); mem[S['low_start']:S['low_start'] + len(low)] = low; mem[0x8000:0xC000] = ax if bank == 7 else sp; mem[AXB] = 7
         mem[S['cur_bank']] = bank; mem[S['lw_sp']] = 5
@@ -34,7 +36,7 @@ for bank in (S and 5, 4, 7):
         want = pc
         if bank == 5 and pc in (qk + 8, qk + 10): want = qk; back += 1
         if bank == 5 and pc in (K['SP_QD'] + 8, K['SP_QD'] + 10): want = K['SP_QD']; back += 1
-        if bank == 7 and pc in (K['SP_QE'], K['SP_QS']): want = K['SP_QC']; back += 1
+        if bank == 7 and pc in AXW: want = AXW[pc]; back += 1
         ok = m.pc == want and m.x == 0xA5 and m.y == 0x5A and m.a == 0x3C and (m.p & 0xCF) == (0x31 & 0xCF) and m.sp == 0xF0
         n += 1; bad += not ok
         if not ok: print(f'bank {bank} pc {pc:04X}: returned to {m.pc:04X} (want {want:04X}) A {m.a:02X} X {m.x:02X} Y {m.y:02X} P {m.p:02X} S {m.sp:02X}')

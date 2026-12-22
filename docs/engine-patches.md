@@ -351,3 +351,9 @@ same. PF_AFT moves to &BA80 (the stub's part is 126 bytes: half a page reserved,
 ## E32 `vw_make`'s long way whole in the game bank
 `main/vwe.6502` takes back its first part (E6 had put it in the spr bank for the game bank's bytes): no crossing, and no test for it at
 every plot's entry in `spr/pl.6502`. About 250 game-bank bytes, paid for by P42-P44 and P50; the spr bank's room goes to E33.
+
+## E33 (worst-ten 5) The sheet loop rewritten
+`spr/ax.6502`, new `spr/ax2.6502`: the stored column kept in the loop's own operand, the two-read column a body of its own, upright
+spans by a Y-only loop, the span's direction patched once a span; an interrupted store's restart worked out again by the column's body.
+W09's sheet spans 17,406 -> 14,855 cycles (helper's figure). P50, E32 and E33 together on P49: windows 3.038 / 4.739 -> 3.029 / 4.721
+(-0.28% / -0.39%), own worst 1% 10.236 -> 10.193, the ten loops' tail -2.25%; ops half drawn 1.02% -> 0.82%.

@@ -1,0 +1,145 @@
+\ ax2.6502 (worst-ten 5): the sheet X/Y loop and its column step, in the room after the plot logic
+.ax2_lo
+.d_pg
+    LDA a_eor + 2              \ (C = 1)
+    ADC #0
+    BPL P% + 4
+    LDA #&30
+    STA a_eor + 2
+    STA a_st + 2
+    JMP d_col                   \ (C = 0)
+.d_nx
+    DEC a_cc                    \ the next byte column: the screen 8 bytes on (round the ring's end)
+    BNE P% + 5
+    JMP a_nc
+    CLC
+    LDA a_eor + 1
+    ADC #8
+    STA a_eor + 1
+    STA a_st + 1
+    BCS d_pg
+.d_col
+    LDA a_kw                    \ (C = 0) its pair two pixels on (across: back)
+.d_kd
+    ADC #2
+    STA a_kw
+    AND #2
+.d_wr
+    BNE d_nw                    \ (SMC a span: BNE going on, BEQ across) a new stored column when the pair's place has gone round:
+    CLC                         \ the image's operand moved in place
+    LDA a_cd + 1
+.d_dl
+    ADC #0
+    STA a_cd + 1
+    LDA a_cd + 2
+.d_dh
+    ADC #0
+    STA a_cd + 2
+.d_nw
+    LDA a_kw
+.d_ent
+    AND #3                      \ A = the pair's place: 1 to 3 one read (a_hf by a_op); 0 the two-read body
+    TAX
+    BEQ d_e2
+    LDA a_op - 1,X
+    STA a_hf
+    CPX #2                      \ (only place 2 follows a two-read column)
+    BNE P% + 7
+    LDA #LO(a_cd - (d_bk + 2))
+    STA d_bk + 1
+    LDY a_m
+    LDX a_x0
+.a_cd
+    LDA &FFFF,X
+.a_hf
+    NOP
+    AND #&66
+    BEQ a_s
+.a_ct
+    ORA #0
+    STA a_cv + 1
+.a_cv
+    LDA a_ctp
+.a_eor
+    EOR &FFFF,Y
+IF BG8
+    BPL a_s
+ELSE
+    BMI a_s
+ENDIF
+.a_st
+    STA &FFFF,Y
+.a_s
+.a_dir
+    DEX                         \ (SMC a span: DEX upright, INX up-down)
+    DEY
+.d_bk
+    BPL a_cd                    \ (SMC: a_cd or d_two)
+    BMI d_nx                    \ (always)
+.d_re
+    INY                         \ (ax_iq: an interrupted store's byte again: Y and X as they were, then a_s)
+.d_ru
+    INX                         \ (SMC a span: a_dir's opposite)
+    JMP a_s
+.d_two
+    LDA &FFFF,X                 \ the two-read column: the last pixel of one stored byte and the first of the next
+    LSR A
+    LSR A
+    AND #&22
+    STA d_xo + 1
+.d_xp
+    LDA &FFFF,X
+    ASL A
+    ASL A
+    AND #&44
+.d_xo
+    ORA #0
+    BNE a_ct
+    BEQ a_s                      \ (always)
+ASSERT d_two - (d_bk + 2) < 128 AND (d_bk + 2) - a_cd <= 128
+.d_e2
+    LDA #LO(d_two - (d_bk + 2))
+    STA d_bk + 1
+    SEC
+    LDA a_cd + 1
+    STA d_two + 1
+.d_h2
+    SBC #0                      \ (SMC a span: the image's rows: the stored column before)
+    STA d_xp + 1
+    LDA a_cd + 2
+    STA d_two + 2
+    SBC #0
+    STA d_xp + 2
+    LDY a_m
+    LDX a_x0
+    JMP d_two
+.aq_2
+IF AX_U
+    CPY #HI(u_st)
+    BNE aq_d
+    CMP #LO(u_eor + 3)
+    BEQ aq_u
+    CMP #LO(u_st)
+    BNE aq_d
+.aq_u
+    LDA #LO(u_re)
+    BNE aq_s                    \ (always)
+ENDIF
+.aq_d
+    CPY #HI(a_st)
+    BNE aq_x
+    CMP #LO(a_eor + 3)
+    BEQ aq_b
+    CMP #LO(a_st)
+    BNE aq_x
+.aq_b
+    LDA #LO(d_re)
+.aq_s
+    STA &0102,X
+.aq_x
+    JMP LOW2_ORG
+ASSERT HI(d_re) = HI(a_eor + 3) AND HI(d_re) = HI(a_st) AND LO(d_re) <> 0
+IF AX_U
+ASSERT HI(u_re) = HI(u_eor + 3) AND HI(u_re) = HI(u_st) AND LO(u_re) <> 0
+ENDIF
+.ax2_end

@@ -610,6 +610,7 @@ INCLUDE "spr/ax.6502"
 CLEAR PA_LO, PA_HI               \ (pa) AUX's particles
 INCLUDE "spr/pa.6502"
 INCLUDE "spr/pl.6502"            \ (port4: the plot logic, after the particles)
+INCLUDE "spr/ax2.6502"           \ (worst-ten 5: the sheet's X/Y loop)
 PRINT "aux particles", ~pa_lo, "-", ~pa_end, "; timed", ~pa_tbeg, "-", ~pa_tend, "; plot logic", ~pl_start, "-", ~P%, " free", PA_HI - P%
 SAVE "build/sp/PAX.bin", PA_LO, PA_HI
 PRINT "sprite bank", ~sp_start, "-", ~sp_end, " free", KP_TB - sp_end, "and", (TH_PA - kp_x1) + (GATE6 - kp_x2), "; timed code", ~kp_tbeg, "-", ~kp_tend

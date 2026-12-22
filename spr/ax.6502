@@ -4,6 +4,7 @@
 \ again from the disc's AUXC (CT_COLD, main/loader.6502).  The span's state is in main memory (xz_a .. x_ct, &0118-&0123: hot/mkvars.py);
 \ the loop's own working state is AUX's (a_m, a_cw, a_cc, a_kw).  The screen is main memory: drawn from here directly.
 AX_LO = &8A67
+AX_U = 1                        \ (worst-ten 5, A1: upright spans by the Y-only loop u_*)
 AX_HI = &9800
 AXB_LO = &B900                  \ (the tables and ax_ct: AUX's &B900-&B9FF, between the position AUX_P (its five pages) and AUX_D;
 AXB_HI = &BA00                  \ the Supervisor's overlay leaves it, so it is not loaded again)
@@ -14,27 +15,18 @@ GUARD AXB_HI
 \ read of a screen byte and its store (its return address the BMI or the STA), the return address goes back to a_cd, so that the
 \ byte is worked out again against the screen as the interrupt left it; then low2's lw_ix (LOW2_ORG): the interrupt's exit
 .ax_iq
-    TSX                         \ (the return address: under the interrupt's P)
-    LDA &0103,X
-    CMP #HI(a_cd)
-    BNE aq_x
+    TSX                         \ (the return address: under the interrupt's P; X and Y are the exit's to restore)
     LDA &0102,X
-    CMP #LO(a_eor + 3)
-    BEQ aq_b
-    CMP #LO(a_st)
-    BNE aq_x
-.aq_b
-    LDA #LO(a_cd)
-    STA &0102,X
-.aq_x
-    JMP LOW2_ORG
-ASSERT ax_iq = AX_IQ AND HI(a_cd) = HI(a_eor + 3) AND HI(a_cd) = HI(a_st)
+    LDY &0103,X
+    JMP aq_2                    \ (spr/ax2.6502: in the room the Supervisor's overlay leaves, as this is)
+ASSERT ax_iq = AX_IQ
 .a_pal      EQUB 0, 0, 0, 0     \ (ax_ct's: colour 0's is never written: 0)
 .a_t        EQUB 0
 .a_kp       EQUB 0
 .a_ka       EQUB 0
 .a_m        EQUB 0              \ (the loop's: a cell's lines less one; the stored column; the byte columns to go; the pair's place)
-.a_cw       EQUW 0
+.a_x0       EQUB 0              \ (the X/Y loop's X at a column's start)
+            EQUB 0
 .a_cc       EQUB 0
 .a_kw       EQUB 0
 .a_op       EQUB &4A, &EA, &0A  \ (a_hf by the pair's place in its stored byte, 1 to 3: LSR A, NOP, ASL A)
@@ -105,19 +97,12 @@ GUARD AX_HI
 \ ax_span: A = the span's first line's place in its cell; xz_a its cell's screen address; xz_cnt lines, xz_r the image's row for the
 \ first, xz_ud up-down, xz_cp the stored column, xz_nc byte columns, x_k the first pair, x_h the image's rows, x_kd 2 or -2 (across),
 \ x_ct the colour table (main memory: hot/dx.6502 sets them).  The executor's, interrupts on, cur_bank AUX
-.ax_span
-    TAY
-    LDA x_ct                    \ the loop's operands for the record (the executor wrote them into the sprite bank's loop before)
-    STA a_ct + 1
-    LDA x_kd
-    STA a_kd + 1
-    LDA #&CA                    \ (DEX: upright; INX: up-down)
-    LDX xz_ud
-    BEQ P% + 4
-    LDA #&E8
-    STA a_dir
-    TYA
-    JMP a_cell
+.a_nc
+    CLC                         \ the next cell row: 576 bytes on, the ring wrapped
+    LDA xz_cnt
+    SBC a_m
+    BEQ a_rt
+    STA xz_cnt
 .a_down                         \ the next cell row: 576 bytes on, the ring wrapped; into a_cell at the cell's first line
     CLC
     LDA xz_a
@@ -133,9 +118,17 @@ GUARD AX_HI
     ORA xz_a
     STA a_eor + 1
     STA a_st + 1
+IF AX_U
+    STA u_eor + 1
+    STA u_st + 1
+ENDIF
     LDA xz_a + 1
     STA a_eor + 2
     STA a_st + 2
+IF AX_U
+    STA u_eor + 2
+    STA u_st + 2
+ENDIF
     TYA                         \ the cell's lines from there, or all that are left: less one
     EOR #7
     CMP xz_cnt
@@ -143,10 +136,9 @@ GUARD AX_HI
     LDA xz_cnt
     SBC #1
     STA a_m
-    STA a_y + 1
     LDX xz_ud
     BNE a_f
-    STA a_x0 + 1                \ upright: the image's bytes from row xz_r; X as Y
+    STA a_x0                    \ upright: the image's bytes from row xz_r; X as Y
     LDA xz_r
     TAX
     SEC
@@ -154,9 +146,11 @@ GUARD AX_HI
     STA xz_r
     TXA
     BCC a_d                     \ (always)
+.a_rt
+    RTS
 .a_f
     LDA #0                      \ up-down: the cell's last line is row xz_r less the lines; X counts up from it
-    STA a_x0 + 1
+    STA a_x0
     SEC
     LDA xz_r
     SBC a_m
@@ -164,162 +158,197 @@ GUARD AX_HI
     DEX
     STX xz_r
 .a_d
-    CLC                         \ (A = the image's row for the operand)
+    CLC                         \ (A = the image's row for the operand) the stored column into the loop's operand
     ADC xz_cp
-    STA a_cw
+    TAY
     LDA xz_cp + 1
     ADC #0
-    STA a_cw + 1
+    TAX
     LDA xz_nc
     STA a_cc
     LDA x_k
     STA a_kw
-\ a_ph: A = the byte column's pair (the stored place of its higher pixel): 1 to 3 of four: one read (a_hf by a_op); 0: the
-\ two-read head, a_cd a JMP to it (the restart of an interrupted store is still a_cd)
-.a_ph
-    AND #3
-    TAX
-    BEQ a_px
-    LDA a_op - 1,X
-    STA a_hf
-    LDA #&BD                    \ (LDA abs,X)
-    STA a_cd
-    LDA a_cw
-    STA a_cd + 1
-    LDA a_cw + 1
-    STA a_cd + 2
-    JMP a_y
-.a_px
-    LDA #&4C                    \ (JMP)
-    STA a_cd
-    LDA #LO(a_xd)
-    STA a_cd + 1
-    LDA #HI(a_xd)
-    STA a_cd + 2
-    LDA a_cw                    \ (the pair's stored column, and the one before)
-    STA a_xd + 1
-    SEC
-    SBC x_h
-    STA a_xp + 1
-    LDA a_cw + 1
-    STA a_xd + 2
-    SBC #0
-    STA a_xp + 2
-    JMP a_y
-\ a_col: the next byte column in the cell row: its pair two pixels on (across: back); a new stored column when the pair's place has
-\ gone round
-.a_col
-    CLC
-    LDA a_kw
-.a_kd
-    ADC #2
-    STA a_kw
-    AND #2
-    LDY x_kd
-    BMI a_ca
-    TAY
-    BNE a_cy
-    CLC
-    LDA a_cw
-    ADC x_h
-    STA a_cw
-    BCC a_cy
-    INC a_cw + 1
-    BCS a_cy                    \ (always)
-.a_ca
-    TAY
-    BEQ a_cy
-    SEC
-    LDA a_cw
-    SBC x_h
-    STA a_cw
-    BCS a_cy
-    DEC a_cw + 1
-.a_cy
-    LDA a_kw
-    JMP a_ph
-\ the two-read head: the pair is the last pixel of one stored byte and the first of the next
-.a_xd
-    LDA &FFFF,X
-    LSR A
-    LSR A
-    AND #&22
-    STA a_xo + 1
-.a_xp
-    LDA &FFFF,X
-    ASL A
-    ASL A
-    AND #&44
-.a_xo
-    ORA #0
-    BEQ a_xz
-    JMP a_ct
-.a_xz
-    JMP a_s
-\ the loop (hot/loops.6502's sheet loop as it was): a stored byte is four pixels of a row (pixel 0's two bits at bits 7 and 3, ...).
-\ A byte column is two pixels next to each other: (0, 1) by LSR A, (1, 2) as they are, (2, 3) by ASL A (a_hf), then bits 6, 5, 2, 1
-\ index the colour table (a_ct: its place in a_ctp); or pixel 3 of one stored byte and pixel 0 of the next: a_cd is JMP a_xd.
-\ The screen's read-modify-write is a_eor .. a_st: an interrupt that lands inside it (its return address the BMI or the STA) is sent
-\ back to a_cd by low's lw_iq (cur_bank AUX; X, Y and the patched operands are the byte's own until a_dir)
-.a_y
-    LDY #0
-.a_x0
-    LDX #0
-.a_cd
-    LDA &FFFF,X
-.a_hf
-    NOP
-    AND #&66
-    BEQ a_s                     \ (two pixels of no colour)
-.a_ct
-    ORA #0
-    STA a_cv + 1
-.a_cv
-    LDA a_ctp
-.a_eor
-    EOR &FFFF,Y
-IF BG8
-    BPL a_s                     \ (the background's: left alone.  BG8: its bit flipped, so the test is)
-ELSE
-    BMI a_s
+IF AX_U
+    BIT xz_ud
+    BVS a_dd
+    STY u_cd + 1
+    STX u_cd + 2
+    JMP u_ent
+.a_dd
 ENDIF
-.a_st
-    STA &FFFF,Y
-.a_s
-.a_dir
-    DEX
-    DEY
-    BPL a_cd
-    DEC a_cc
-    BEQ a_nc
-    CLC                         \ the next column: 8 bytes on (round the ring's end)
-    LDA a_eor + 1
-    ADC #8
-    STA a_eor + 1
-    STA a_st + 1
-    BCC a_cs2
-    LDA a_eor + 2
+    STY a_cd + 1
+    STX a_cd + 2
+    JMP d_ent
+IF AX_U
+.u_pg
+    LDA u_eor + 2              \ (C = 1)
     ADC #0
     BPL P% + 4
     LDA #&30
-    STA a_eor + 2
-    STA a_st + 2
-.a_cs2
-    JMP a_col
-.a_nc
-    CLC                         \ the next cell row: 576 bytes on, the ring wrapped
-    LDA xz_cnt
-    SBC a_m
-    BEQ a_rt
-    STA xz_cnt
-    JMP a_down
-.a_rt
-    RTS
-ASSERT HI(a_cd) = HI(a_st + 2)  \ (low's lw_iq: the restart and the read-modify-write in one page)
-ALIGN &100
+    STA u_eor + 2
+    STA u_st + 2
+    JMP u_col                   \ (C = 0)
+.u_nx
+    DEC a_cc                    \ the next byte column: the screen 8 bytes on (round the ring's end)
+    BNE P% + 5
+    JMP a_nc
+    CLC
+    LDA u_eor + 1
+    ADC #8
+    STA u_eor + 1
+    STA u_st + 1
+    BCS u_pg
+.u_col
+    LDA a_kw                    \ (C = 0) its pair two pixels on (across: back)
+.u_kd
+    ADC #2
+    STA a_kw
+    AND #2
+.u_wr
+    BNE u_nw                    \ (SMC a span: BNE going on, BEQ across) a new stored column when the pair's place has gone round:
+    CLC                         \ the image's operand moved in place
+    LDA u_cd + 1
+.u_dl
+    ADC #0
+    STA u_cd + 1
+    LDA u_cd + 2
+.u_dh
+    ADC #0
+    STA u_cd + 2
+.u_nw
+    LDA a_kw
+.u_ent
+    AND #3                      \ A = the pair's place: 1 to 3 one read (a_hf by a_op); 0 the two-read body
+    TAX
+    BEQ u_e2
+    LDA a_op - 1,X
+    STA u_hf
+    CPX #2                      \ (only place 2 follows a two-read column)
+    BNE P% + 7
+    LDA #LO(u_cd - (u_bk + 2))
+    STA u_bk + 1
+    LDY a_m
+.u_cd
+    LDA &FFFF,Y
+.u_hf
+    NOP
+    AND #&66
+    BEQ u_s
+.u_tx
+    TAX
+.u_cv
+    LDA a_ctp,X                 \ (operand's low byte: the table's number, bits 7, 4, 3, 0; the pixels are bits 6, 5, 2, 1: within the page)
+.u_eor
+    EOR &FFFF,Y
+IF BG8
+    BPL u_s
+ELSE
+    BMI u_s
+ENDIF
+.u_st
+    STA &FFFF,Y
+.u_s
+    DEY
+.u_bk
+    BPL u_cd                    \ (SMC: u_cd or u_two)
+    BMI u_nx                    \ (always)
+.u_re
+    INY                         \ (ax_iq: an interrupted store's byte again: Y as it was, then u_s's DEY and the branch to the column's body)
+    BPL u_s                     \ (always)
+.u_two
+    LDA &FFFF,Y                 \ the two-read column: the last pixel of one stored byte and the first of the next
+    LSR A
+    LSR A
+    AND #&22
+    STA u_xo + 1
+.u_xp
+    LDA &FFFF,Y
+    ASL A
+    ASL A
+    AND #&44
+.u_xo
+    ORA #0
+    BNE u_tx
+    BEQ u_s                      \ (always)
+ASSERT u_two - (u_bk + 2) < 128 AND (u_bk + 2) - u_cd <= 128
+.u_e2
+    LDA #LO(u_two - (u_bk + 2))
+    STA u_bk + 1
+    SEC
+    LDA u_cd + 1
+    STA u_two + 1
+.u_h2
+    SBC #0                      \ (SMC a span: the image's rows: the stored column before)
+    STA u_xp + 1
+    LDA u_cd + 2
+    STA u_two + 2
+    SBC #0
+    STA u_xp + 2
+    LDY a_m
+    JMP u_two
+ENDIF
+.ax_c1
+ASSERT P% <= AX_LO + &199
+ORG AX_LO + &199            \ (&8C00: AX_DATA, hot/mksp.py, is a page on)
 .a_ctp      SKIP 256            \ the colour tables: sixteen of sixteen, interleaved (a_xt, a_x)
 .ax_data    SKIP SP_CDATA       \ the sheet's images (hot/mksp.py: AX_DATA)
 .ax_dend
+.ax_span
+    PHA                         \ the loop's operands for the span, its own loop's only
+    LDY #&D0                    \ (BNE: going on)
+    LDX #0
+    LDA x_kd
+    BPL as_1
+    LDY #&F0                    \ (BEQ: across: the stored columns backwards)
+    DEX
+    SEC
+    LDA #0
+    SBC x_h
+    BNE as_2                    \ (always)
+.as_1
+    LDA x_h
+.as_2
+IF AX_U
+    BIT xz_ud                   \ (0 or &40)
+    BVS as_d
+    STA u_dl + 1
+    STX u_dh + 1
+    STY u_wr
+    LDA x_kd
+    STA u_kd + 1
+    LDA x_ct
+    STA u_cv + 1
+    LDA x_h
+    STA u_h2 + 1
+    LDA #LO(u_cd - (u_bk + 2))
+    STA u_bk + 1
+    PLA
+    JMP a_cell
+.as_d
+ENDIF
+    STA d_dl + 1
+    STX d_dh + 1
+    STY d_wr
+    LDA x_kd
+    STA d_kd + 1
+    LDA x_ct
+    STA a_ct + 1
+    LDA x_h
+    STA d_h2 + 1
+    LDA #LO(a_cd - (d_bk + 2))
+    STA d_bk + 1
+    LDA #&CA                    \ (DEX: upright; INX: up-down; d_ru the other)
+    LDX #&E8
+    BIT xz_ud
+    BVC as_3
+    LDA #&E8
+    LDX #&CA
+.as_3
+    STA a_dir
+    STX d_ru
+    PLA
+    JMP a_cell
+.ax_cend
 .ax_hi
-PRINT "aux cold area", ~ax_lo, "-", ~ax_dend, " free", AX_HI - ax_dend
+PRINT "aux cold area", ~ax_lo, "-", ~ax_dend, " free", AX_HI - ax_cend, " and", a_ctp - ax_c1
 SAVE "build/sp/AXC.bin", AX_LO, AX_HI
