@@ -225,3 +225,8 @@ Coordinator's reading; fold in at safe points; write the four evaluations up in 
   record each in docs and the final report.
 - Evals 2, 3, 4 (12 units, job padding, thunks incl. the plot logic's place) sent to the field helper as additions (it builds in gt-af).
 - Eval 1 in hand (live tree): wind's bar 0.85 -> 0.70 in min/h/pfid.mjs (thrust stays 0.9), PQ_WT 20 (the wait a safety net).
+- HEAD E21: 3.111 / 4.910 / 10.969 / 13.250 = -9.18% / -8.86% / -8.26% / -9.01%; torn 1.28%; pfid thrust 0.98 wind 0.81 (floor 0.70).
+  Field helper DONE (docs/audits/field-cycles-1222.md): idle units 2,705 cycles a field still but unusable (jobs must fit the
+  next window); evals: 12 units not worth (532 a unit, pads 66), padding is fixed time, crossings 260/440 a loop; plot logic back
+  to hot = a wash; fast accept in the GAME bank ~75/125 a loop for ~200 bytes (wants the byte grind).  Game bank now 35 free.
+  Still running: byte grind (gt-by), sprite re-pick (gt-rp).  To write: docs/evals-1222.md sections 2-4 from the audit file.
