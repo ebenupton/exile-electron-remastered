@@ -179,3 +179,21 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
 - Bytes: game bank 21 free (VWM build 9), cold 375, hot 38 + 51, spr AUX pieces small, tile 839 + 21.
 - Not done / ideas left: TK2's C1 (sq_del in the game bank, -0.16%, 39 bytes); a pass started from the foreground (saves a unit a
   loop); particles two a unit; partial hand-over; an-logic3's page pads (9-11 bytes for ~18 cycles).
+
+## ROUND TWO (coordinator's message, 2026-12-22, after the first final report at -8.08%)
+Target still 10%. Same rules and gates (pfid on every speed patch: gate/pfid.sh), one implementation stream, commit each kept step,
+update REPORT.md and dist/exile-electron.ssd at the end.  In this order:
+ 1. BYTES FIRST: grind the game bank (21 free).  (a) re-evaluate the 64 carried patches (bytes for little gain, obsolete: drop or
+    shrink); (b) data / rare code to the cold pass (main 375 free, spr 264, tile 839); (c) size optimisation of hot code, trace-
+    identical.  Then spend: C1 (sq_del in the game bank, -0.16%, 39 bytes: build/stage/gt-e17c/TK2.patch has it), byte-blocked logic
+    proposals, a fourth logic round on the heaviest windows.
+ 2. RE-PICK properly, on the FINAL code, weighted to the heaviest frames: code (placement pick on a fresh profile; before/after
+    cold-code cycles mean and worst) and sprites (re-rank by heavy-frame draw counts x (cold - hot cost per draw); tighten blitter
+    data / the man's block to admit more images; measure).  Method and tables in docs/repick.md even if little moves.
+ 3. THE OPEN 2%: publish waits (883 cycles a loop), particle capacity in scrolling fields (buys back E19's wait), where each
+    field's cycles go now (idle unit padding: was 3.7K a field), what else can use it.  No weakening of pfid or any gate.
+ 4. DIRECTORY LAYOUT by role: game/ tile/ spr/ hot/ main/ (+ tools, gate, bench, docs); builds byte-identical across the move
+    (prove); fix script paths; remove leftovers of the old build.  Carried patches: regroup where cheap into coherent diffs with a
+    sentence each; say which are not individually buildable.
+ 5. FINAL: all gates, full table vs 5968c52, REPORT.md, dist/exile-electron.ssd; clean build/stage (own files); disk > 15 GB.
+ Report: table, kept/dropped with numbers, what is open; say plainly if 10% is not reached and what the gap would take.
