@@ -607,6 +607,7 @@ INCLUDE "sp/ax.6502"
 CLEAR PA_LO, PA_HI               \ (pa) AUX's particles
 INCLUDE "sp/pa.6502"
 INCLUDE "sp/pl.6502"            \ (port4: the plot logic, after the particles)
+INCLUDE "sp/vw.6502"            \ (E6: vw_make's long way, first part)
 PRINT "aux particles", ~pa_lo, "-", ~pa_end, "; timed", ~pa_tbeg, "-", ~pa_tend, "; plot logic", ~pl_start, "-", ~P%, " free", PA_HI - P%
 SAVE "build/sp/PAX.bin", PA_LO, PA_HI
 PRINT "sprite bank", ~sp_start, "-", ~sp_end, " free", KP_TB - sp_end, "and", GATE6 - 121 - kp_tend, "; timed code", ~kp_tbeg, "-", ~kp_tend

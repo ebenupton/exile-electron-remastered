@@ -73,3 +73,15 @@ is skipped: the two images' sizes and the new one's way round are stored and the
 loop): the game's zero page (with &4B-&4E), the act and `SH_FLIP` the same, 0 wrong; 3,301 took the fast accept.
 3.358 / 5.290 / 11.907 / 14.562 -> 3.333 / 5.258 / 11.882 / 14.375 (-0.75% mean random, -0.59% worst windows);
 3,000-loop gate PASS; ops half drawn 1.45%.
+
+## E6 vw_make's long way, first part, to the spr bank: 276 game-bank bytes
+`vw_make` (the screen's two views for the logic, `min/gfx.6502`) runs its long way in a third of the loops. The part
+that reads the published window and works both views out (270 bytes with `vm_cl` and its scratch) is `sp/vw.6502` in
+the spr bank, entered by the plot's thunk with X = &80 or &81 (`spr_po` sends X >= &80 there; the loop's start no longer
+comes that way since P02). It leaves `vm_n`, `vm_m` and `vm_b` in main memory (&2F3C-&2F44); the game bank's part
+stores the views (the spawning view is the game bank's own bytes) and counts the changes, as before. `vm_ml`, `vm_s`
+and `vm_ec` are read at their main-memory places (`VM_ML`, asserted by `min/snd.6502`).
+Game bank 23 -> 299 bytes free; spr 268 free. 3.333 / 5.258 / 11.882 / 14.375 -> 3.336 / 5.262 / 11.882 / 14.438
+(+0.09% mean: a thunk in a third of the loops); the 112 positions 0 not identical; 3,000-loop gate PASS.
+Sound: E3's tick from the stub checked with the forty effects alone (`gate/snd.sh`): 942 writes, every register and
+value the same in the same order as the baseline's, each within 6 us of its time.

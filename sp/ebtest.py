@@ -22,7 +22,7 @@ class M:
         for n, a in (('SPLOW', S['sp_init']), ('SPLOW2', S.get('splow2'))):        # (s47, s48: the sprite bank's code in main memory)
             if a is not None and os.path.exists(f'{R}/build/sp/{n}.bin'): b = open(f'{R}/build/sp/{n}.bin', 'rb').read(); s.mem[a:a + len(b)] = b
         if real:
-            a = S['spr_po'] + 6   # (TXA : BPL : JMP TH_ACT first)
+            a = S['spr_plot']
             assert s.mem[a] == 0xA5 and s.mem[a + 2] == 0xC9 and s.mem[a + 3] == 0xA0 and s.mem[a + 4] == 0xF0, 'sp_po is not LDA zp : CMP #&A0 : BEQ'
             s.mem[a + 5] = 0
     def call(s, pc, x):

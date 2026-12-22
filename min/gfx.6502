@@ -212,93 +212,12 @@ VS_MY = VWSY * 8
 .vm_q
     LDA vm_pb                   \ (S_s is T if it was)
     JMP vm_s2
-.vm_go
-    LDA #0
-    STA vm_ec
+.vm_go                          \ (E6: the long way's first part is the spr bank's, sp/vw.6502 vw_go / vw_rd, by the plot's thunk:
+    LDX #&80                    \ X = &80, or &81 when vm_ec is not to be cleared.  It reads the window and works out both views:
+    BNE P% + 4                  \ vm_n, vm_m, vm_b, in main memory.  What follows stores them, with the game bank's bytes)
 .vm_rd
-    LDY WP_SEQ                  \ the window, whole: x = column / 8, x low = column * 32; y = line / 32, y low = line * 8
-    STY vm_s
-    LDA WP_X
-    STA vm_e
-    LDA WP_X+1
-    STA vm_e+1
-    LDA WP_Y
-    STA vm_e+2
-    LDA WP_Y+1
-    CPY WP_SEQ
-    BNE vm_rd
-    STA vm_e+3
-    LDA vm_e+2                  \ y
-    LSR vm_e+3
-    ROR A
-    LSR vm_e+3
-    ROR A
-    LSR vm_e+3
-    ROR A
-    LSR vm_e+3
-    ROR A
-    LSR vm_e+3
-    ROR A
-    STA vm_e+3
-    LDA vm_e+2
-    ASL A
-    ASL A
-    ASL A
-    STA vm_e+2
-    LDA vm_e                    \ x
-    LSR vm_e+1
-    ROR A
-    LSR vm_e+1
-    ROR A
-    LSR vm_e+1
-    ROR A
-    STA vm_e+1
-    LDA vm_e
-    ASL A
-    ASL A
-    ASL A
-    ASL A
-    ASL A
-    STA vm_e
-    LDA #0                      \ vm_b bit 7: S_v beyond its lead on an axis; bit 6: S_s
-    STA vm_b
-    LDX #2
-.vm_l
-    SEC                         \ d = T - W
-    LDA target_square_x_low,X
-    SBC vm_e,X
-    STA vm_d
-    LDA target_square_x,X
-    SBC vm_e+1,X
-    STA vm_d+1
-IF VWDBG
-    STA VW_D+1,X
-    LDA vm_d
-    STA VW_D,X
-ENDIF
-    TXA                         \ S_v (Y: its lead's place)
-    TAY
-    LDA #&80
-    JSR vm_cl
-    STA vm_n+1,X
-    STA vm_m+1,X
-    LDA vm_t
-    STA vm_n,X
-    STA vm_m,X
-    BIT vm_b                    \ (S_v within its lead on this axis and those before: S_s, with the larger lead, is T as S_v is)
-    BPL vm_x
-    TXA                         \ S_s
-    ORA #8
-    TAY
-    LDA #&40
-    JSR vm_cl
-    STA vm_m+1,X
-    LDA vm_t
-    STA vm_m,X
-.vm_x
-    DEX
-    DEX
-    BPL vm_l
+    LDX #&81
+    JSR TH_SPDRAW
 IF VWDBG
     LDA vm_b
     ORA VW_F
@@ -379,57 +298,10 @@ ENDIF
     EOR #&80
     STA vm_fz
     RTS
-\ vm_cl: X = the axis (0 across, 2 down), Y = the lead's place in vm_ml plus X (0 S_v's, 8 S_s's), A = its bit in vm_b: the view on that
-\ axis, W + d with d (vm_d, kept) limited to the lead, to vm_t (low) and A (high)
-.vm_cl
-    STA vm_k
-    LDA vm_d
-    STA vm_c
-    LDA vm_d+1
-    STA vm_c+1
-    BPL vc_p
-    INY
-    INY
-    INY
-    INY
-    LDA vm_c                    \ d < 0: within if d >= -m
-    CMP vm_ml,Y
-    LDA vm_c+1
-    SBC vm_ml+1,Y
-    BCS vc_ad
-    BCC vc_cp                   \ (always)
-.vc_p
-    LDA vm_ml,Y                 \ d >= 0: within if m >= d
-    CMP vm_c
-    LDA vm_ml+1,Y
-    SBC vm_c+1
-    BCS vc_ad
-.vc_cp
-    LDA vm_ml,Y                 \ beyond: d = the lead
-    STA vm_c
-    LDA vm_ml+1,Y
-    STA vm_c+1
-    LDA vm_b
-    ORA vm_k
-    STA vm_b
-.vc_ad
-    CLC                         \ W + d
-    LDA vm_e,X
-    ADC vm_c
-    STA vm_t
-    LDA vm_e+1,X
-    ADC vm_c+1
-    RTS
-
-.vm_e       EQUD 0              \ (win) the published window in the game's units (x low, x, y low, y)
-.vm_n       EQUD 0              \ (cam) S_v worked out (the same layout)
-.vm_m       EQUD 0              \ (cam) S_s worked out (the same layout)
+vm_n = VM_N                     \ (E6: main memory, pf/ipc.6502: the spr bank's vw_rd writes them) (cam) S_v worked out (x low, x, y low, y)
+vm_m = VM_M                     \ (cam) S_s worked out (the same layout)
+vm_b = VM_B                     \ (cam) bit 7: S_v beyond its lead on an axis; bit 6: S_s (not T)
 .vm_ds      EQUD 0              \ (cam) S_s's motion at this refocus (x low, x, y low, y), for redraw_screen
-.vm_d       EQUW 0              \ (win) d = T - W, one axis
-.vm_c       EQUW 0              \ (cam) d limited to a lead
-.vm_t       EQUB 0              \ (cam) a view's low byte, one axis (vm_cl)
-.vm_k       EQUB 0              \ (cam) the view's bit in vm_b (vm_cl)
-.vm_b       EQUB 0              \ (cam) bit 7: S_v beyond its lead on an axis; bit 6: S_s (not T)
 \ ---- p_es_forget: plot_object's skip of unchanged objects (min/exile.6502) forgets every slot's last plot (a jump,
 \ a redraw).  A, X used
 .p_es_forget

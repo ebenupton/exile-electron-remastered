@@ -30,9 +30,13 @@ INCLUDE "build/sp/swl.6502"     \ (pl_swl, pl_shl: the game's sprite_width_looku
 ASSERT P% <= SPR_PO
 ORG SPR_PO
 .spr_po
-    TXA                         \ X >= &80: a loop's start: the hot bank's sp_dr (Y = the man's palette)
-    BPL P% + 5
-    JMP TH_ACT
+    TXA                         \ (E6) X >= &80: vw_make's long way (sp/vw.6502): &80 vw_go, &81 vw_rd
+    BPL spr_plot
+    LSR A
+    BCS P% + 5
+    JMP vw_go
+    JMP vw_rd
+.spr_plot
     LDA skip_sprite_calculation_flags       \ (section 38, worklist item 31 (b): an object with no old image that is off the
     CMP #&A0                                \ screen for certain along one axis: sp_eb, below, makes its dry plot)
     BEQ sp_eb
