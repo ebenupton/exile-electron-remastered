@@ -247,3 +247,12 @@ Against the baseline: 3.149 / 4.958 / 10.975 / 13.438 = -8.08% / -7.96% / -8.21%
 ## E20 The particle fidelity bar relaxed in the worst scene; E19's wait a safety net (user's ruling, 2026-12-22)
 `docs/evals-1222.md` section 1: the wind scene's floor 0.85 -> 0.70 in `min/h/pfid.mjs` (the thrust scene's 0.90
 unchanged), `PQ_WT` 10 -> 20. Wind 0.83, thrust 0.97. 3.149 / 4.958 -> 3.132 / 4.936 (-0.54% / -0.45%).
+
+## E21 The man's op waits one tail, not six; the loop-start wait removed
+From the field-cycle analysis (`docs/audits/field-cycles-1222.md`): two in three publish waits were the man's op,
+alone in the queue, passed over by one to four tails because with its margin it fits no ordinary tail, until his next
+publish forced it (and the forced draw was what tore him). `XB_PWN` 6 -> 1, `XB_PMR` 10 -> 66 (`sp/dx.6502`): publish
+waits 0.021 -> 0.008 a loop, the man half drawn 0.22% -> 0.13% of his ops. And E19's `pq_wait` is removed altogether
+(with `PQ_PS`, `KP_NEW` back to 384): at the relaxed bar it bought 0.02-0.06 of a wind step for 0.3%.
+3.132 / 4.936 -> 3.111 / 4.910 (-0.67% / -0.52%), own worst 1% 10.969, 0.1% 13.250; ops half drawn 1.28%; pfid thrust
+0.98, wind 0.81. Unit timing tests 0 wrong. Against the baseline: -9.18% / -8.86% / -8.26% / -9.01%.

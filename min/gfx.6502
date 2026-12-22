@@ -22,14 +22,6 @@ GF_FAR_Y = 33                   \ ... or this many lines
 \ bank's now: its water split works the level at the window out every field, pf/water.6502.)  Everything of the game's kept but N
 \ and Z, which the caller's next instruction (a BIT) sets
 .pq_tick
-    PHP                         \ (E19) the particles' pass of the loop before, if it is far behind, waited for (min/gfxc.6502): looked at only
-    PHA                         \ when the pass in hand began with PQ_WT particles or more (the spr bank's ku_new says)
-    LDA PQ_PS
-    CMP #PQ_WT
-    BCC P% + 5
-    JSR pq_wait
-    PLA
-    PLP
     INC PQ_LOOP
     RTS
 

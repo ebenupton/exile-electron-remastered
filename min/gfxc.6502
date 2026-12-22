@@ -27,24 +27,3 @@
     STA PQ_WL+2
     STA PQ_LOOP                 \ (the first loop's tick gives the waterline: pq_tick, every eighth)
     RTS
-\ ---- pq_wait (E19; from pq_tick, the game bank; main memory because it pages the spr bank): a new loop is about to be counted.  The
-\ particles' pass (the spr bank's units) steps every particle once for a loop, and a loop that comes before the pass is done has no
-\ pass of its own: as the game gets faster the particles would fall behind it (a step a loop: min/h/pfid.mjs).  So while PQ_WT or
-\ more particles of the pass in hand are still to step (the spr bank's kp_left) the loop waits, at most 256 looks (under a field).
-\ A and the flags are pq_tick's to keep
-.pq_wait
-.pw_1
-    LDA AX_BANK                 \ (the foreground's way of paging: cur_bank first, which a display end pages again when it returns; no
-    STA cur_bank                \ interrupt is held off: the slots' timing is the raster's)
-    STA ROMSEL
-    LDA KP_LA
-    CMP #PQ_WT
-    LDA lw_gm
-    STA cur_bank
-    STA ROMSEL
-    BCC pw_x
-    DEC pw_c
-    BNE pw_1
-.pw_x
-    RTS
-.pw_c       EQUB 0
