@@ -474,13 +474,7 @@ NEXT
 EQ_A1 = (P% + &FF) AND &FF00
 \ (eq) eq_add: X = a move (0-4), Y = 0 (the aim, pf_tgx) or 5 (the target given, pf_ng): the move added to that column (1, 2) or line (3,
 \ 4); 0 adds nothing.  In five pieces, in the bank's free bytes: ea_2 .. ea_5
-.eq_add
-    CPX #3
-    BCC P% + 4
-    INY
-    INY
-    LDA pt_dxl,X
-    JMP ea_2
+\ (worst-ten 18: eq_add is whole now, before pf_end)
 ASSERT P% <= EQ_A1
 ALIGN 256
 .eng_bs2    SKIP 104
@@ -494,11 +488,6 @@ ALIGN 256
 .pt_dyl     EQUB 0, 0, 0, 2, LO(-2)
 .pt_dyh     EQUB 0, 0, 0, 0, HI(-2)
 EQ_A2 = (P% + &FF) AND &FF00
-.ea_2                           \ (eq) eq_add's second piece
-    ORA pt_dyl,X
-    CLC
-    ADC pf_tgx,Y
-    JMP ea_3
 ASSERT P% <= EQ_A2
 ALIGN 256
 .es_ca      SKIP 8 * 256
@@ -2100,9 +2089,6 @@ PL_N = 15
 .pl_s
     STX pf_spb
     RTS
-.ea_4                           \ (eq) eq_add's fourth piece: the six bytes the tail's pt_re gave up
-    ORA pt_dyh,X
-    JMP ea_5
 IF BG8
 PF_SLW_AT = &B4F9               \ (eq) the water's timed code where it was, to the byte
 ASSERT P% <= PF_SLW_AT
@@ -2183,6 +2169,21 @@ ENDIF
     STA pq_k+3
     JMP pf_trim
 .pq_k       EQUB 0, &FF, 0, &FF     \ (no position: pf_init's make sets it)
+.eq_add                         \ (worst-ten 18: in one piece: it was five, joined by JMPs, in the bank's odd bytes)
+    CPX #3
+    BCC P% + 4
+    INY
+    INY
+    LDA pt_dxl,X
+    ORA pt_dyl,X
+    CLC
+    ADC pf_tgx,Y
+    STA pf_tgx,Y
+    LDA pt_dxh,X
+    ORA pt_dyh,X
+    ADC pf_tgx+1,Y
+    STA pf_tgx+1,Y
+    RTS
 .pf_end
 IF BG8
 ASSERT P% <= PF_TAILB
@@ -2236,10 +2237,6 @@ ASSERT P% = PF_TAILB + PW_DUM
 .pq_p
     JSR pq_t                    \ the tail's own work, toward the aim (g86, plan section 86: the rectangle made again first with an offset out)
     JMP pq_d
-.ea_5                           \ (eq) eq_add's last piece
-    ADC pf_tgx+1,Y
-    STA pf_tgx+1,Y
-    RTS
 ASSERT P% <= PF_WPAGE
 ASSERT PF_TAILB = ENG_TAILB AND LO(PF_TAILB) = 0
 ELSE
@@ -2271,10 +2268,6 @@ ORG PF_WPAGE                    \ (wa) the water's page: the step tables, T9X; T
 ASSERT P% <= TH_MAP
 ORG TH_MAP
 TH_MAPX                         \ (wa: the map lookup's thunk, the same bytes in the fourth bank: common/ipc.6502)
-.ea_3                           \ (eq) eq_add's third piece
-    STA pf_tgx,Y
-    LDA pt_dxh,X
-    JMP ea_4
 PF_TOP = GATE6 - 77             \ the bank's last page: pf_slot's jobs' entries (one page: its JMP's low byte alone is looked up)
 ASSERT P% <= PF_TOP
 ASSERT pf_end <= PF_AFT AND PF_AFT + &80 <= PF_TOP     \ (AF: the stub's part in this bank, main/lwaft.6502, laid in by main/mkgame.py)

@@ -371,3 +371,6 @@ for the others (P18 on): port4 read "max 2 loops late" (4-11 of 37,500 updates: 
 (the drain's end where there is one, else `gfx_sync`) the baseline and every kept port4 set read 0 updates over one loop late; from
 `gfx_sync` alone the baseline has 25 and port4 6-10. So the rule was not broken: the figure was wrong. `gate/late.sh` (windows, B2, B4)
 is now a gate, in `gate/all.sh`, and `bench/wm.sh` prints it.
+
+## E36 (worst-ten 18) eq_add in one piece
+`tile/pf.6502`: it was five pieces joined by JMPs in the bank's odd bytes (32 tile bytes).
