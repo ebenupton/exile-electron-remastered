@@ -17,10 +17,24 @@
 .sq_del
     LDA SQ_N
     BNE sd_no
-    LDX #1
+    PHP                         \ (E18) the tick's items take units the particles' pass may need (it must keep up: a step a loop, min/h/pfid.mjs):
+    SEI                         \ the spr bank's kp_left read (the particles of this pass still to step; I set: cur_bank is not written): no
+    LDA AX_BANK                 \ hand-over when the pass's rest and the items would not fit the slot's units (SQ_P1 for the one item of a tick
+    STA ROMSEL                  \ with every channel at rest, SQ_P5 for five)
+    LDX KP_LA
+    LDA lw_gm
+    STA ROMSEL
+    PLP
     LDA snd_act
-    BEQ sd_1
+    BEQ sd_s
+    CPX #SQ_P5
+    BCS sd_no
     LDX #5
+    BNE sd_1
+.sd_s
+    CPX #SQ_P1
+    BCS sd_no
+    LDX #1
 .sd_1
     STX SQ_N                    \ (one store: a display end from here on runs them)
     BIT game_paused             \ (fx) the game clock: a field more, unless the game is paused

@@ -197,3 +197,20 @@ worst 1% -0.28%, 0.1% -1.84%; ops half drawn 1.26% -> 1.30%.
 
 Tried after it, not kept (`experiments/silent-tick-one-column.diff`): a tick with every channel at rest handed over
 when one column of the units' room is free (the stepping slot flagged apart): 3.164 / 4.971, worse than without.
+
+## E18 The tick's second write only for a noise; the silent in-tail tick's short way; the particles' pass protected
+From the helper's second round (`docs/audits/E18-tick-round-two.md`; its C2 and A; its C1, `sq_del` in the game bank,
+-0.16% for 39 game-bank bytes, not taken: the logic patches want the bytes):
+- a second divider of 0 means "no second write" (only a noise needs one): a tail-less field's test is 6 cycles, a
+  field with a tail skips the `snd_w2` call;
+- the in-tail tick with every channel at rest goes straight to `snd_out` (the pseudo-random step moved to its head).
+Together -0.26% in the helper's copy.
+
+**A fault of E16 found by the whole-recording gate on E17** (`gate/whole.sh`: GATE FAIL, particle fidelity: the wind
+scene's particles stepped 0.81 times a loop, the bar is 0.85; everything else in that gate passed): the tick's items
+took units the particles' pass needed. `sq_del` now reads the spr bank's `kp_left` (the particles of the pass still
+to step) and does not hand the tick over when the pass's rest and the items would not fit the slot's eleven units
+(`SQ_P5` 7 for five items, `SQ_P1` 11 for one). Wind 0.87, thrust 0.97: pfid PASS (`gate/pfid.sh` runs it alone).
+The price: with the round-two changes in, 3.161 / 4.963 -> 3.174 / 4.998 (+0.42% / +0.70%); own worst 1% 11.130,
+0.1% 13.625; ops half drawn 1.27%. (Other tests of the guard: by the number alive, 8: 0.86, 6: 0.89 but the whole
+gain of E16 lost.) The measurements of E16 and E17 above were of a build that failed this gate.

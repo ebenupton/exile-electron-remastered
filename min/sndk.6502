@@ -28,7 +28,7 @@ SK_BF = 110
 SK_BS = 32
 SK_BR = 14
 SK_CU = 160
-SK_DT = 82
+SK_DT = 86
 SK_DS = 114
 SK_DN = 0
 SK_PC = 80
@@ -367,8 +367,7 @@ GUARD SK3_HI
 .sk3_lo
 .kd_ts
     SKD SK_DT                   \ (the pads before Y is loaded: they spoil it)
-    STA snd_s2                  \ (a tone: its second write is the same, so none)
-    TAY
+    TAY                         \ (TK2: a tone has no second write: snd_s2 stays 0)
     JMP kd_out
 .kd_sil
     SKD SK_DS

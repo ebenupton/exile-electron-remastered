@@ -8,10 +8,17 @@
     LDX #1
     JSR increment_game_time_X   \ (the carry into the next bytes: the game's own routine)
 .st_t
+    LDA snd_rnd                 \ (the pseudo-random byte steps every field: 8-bit LFSR.  TK2: here, before the scan, with the second divider's
+    ASL A                       \ 0, so that a tick with every channel at rest goes straight to its end)
+    BCC P% + 4
+    EOR #&1D
+    STA snd_rnd
+    LDY #0                      \ (S = 0: silence)
+    STY snd_s2
+    LDA snd_act                 \ (E8) every channel at rest since the last scan that ticked none: no scan (its result: none audible): Y = 0
+    BEQ snd_out
     LDA #&FF
     STA snd_bx
-    LDA snd_act                 \ (E8) every channel at rest since the last scan that ticked none: no scan (its result: none audible)
-    BEQ st_div
     LDA #SND_THR - 1
     STA snd_bv
     LDX sound_max_channels
@@ -29,13 +36,7 @@
 \ it advanced, A = its value
 \ (the divider and the tick's end follow)
 .st_div                         \ (fpl) from the bank's tick (min/sndg.6502): the divider
-    LDA snd_rnd                 \ (the pseudo-random byte steps every field: 8-bit LFSR)
-    ASL A
-    BCC P% + 4
-    EOR #&1D
-    STA snd_rnd
-    LDY #0                      \ (S = 0: silence)
-    STY snd_s2
+    LDY #0
     LDA snd_n                   \ (E8) no channel ticked (the charge as it was begun): at rest until play_sound writes one
     CMP #SND_C0
     BNE P% + 4
@@ -65,8 +66,7 @@
     LSR snd_used
     ROR A
     ADC #&FF
-    TAY
-    STY snd_s2                  \ (a tone: its second write is the same, so none)
+    TAY                         \ (TK2: a tone has no second write: snd_s2 stays 0, which the stub takes as none: min/lowsd.6502, min/low2.6502)
     BCS st_out                  \ (always: N >= 32)
 .st_nz
     AND #3                      \ the noise register: bits 0-1 the rate (bit 2, white: Exile's noises are all white; a

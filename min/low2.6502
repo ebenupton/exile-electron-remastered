@@ -56,11 +56,14 @@ ASSERT lw_rx + 1 = LW_RXI AND lw_ry + 1 = LW_RYI AND lw_ep = LW_EP
     STA lw_nq
     JSR PF_FREND                \ (the frame's end: the sprite bank's field; its last JMP pf_fr2 is an RTS in the game's copy)
 .lw_dr                          \ (s44) the sprite bank's committed ops drawn (sp/dx.6502 sp_exec: it leaves by lw_ep)
+    LDA snd_s2                  \ (TK2: 0: no second write this field: a tone's or silence's tick; the call saved)
+    BEQ lw_dw
     JSR snd_w2                  \ (sfx) the sound driver's second write of the field, after the tail (a noise's: min/snd.6502;
                                 \ here, I set, not in lw_ep: a display end must not wait on it)
                                 \ (st, plan section 58: sp_exec in every field with a tail, drawing or not: it keeps the foreground's
                                 \ context, enables interrupts and runs the sound driver's tick, then draws what is queued, if anything
                                 \ (nothing when no slot is dirty and there is no L job: it goes straight to lw_ep))
+.lw_dw
     LDA #&FF                    \ (the playfield paged: its pf_hold raised for the drawing; lw_ep lowers it)
     STA PF_HOLD
     LDA lw_sp
@@ -107,6 +110,5 @@ ASSERT lw_rx + 1 = LW_RXI AND lw_ry + 1 = LW_RYI AND lw_ep = LW_EP
     STA &0102,X
     JMP lw_ix
 .lw_nt                          \ (s46: no tail: no step prepared, the last one made)
-    STA LW_XD
-    JMP lw_ntx                  \ (T1: a tail-less field's own way, below LOW2_ORG: min/lowsd.6502)
+    JMP lw_ntx                  \ (TK2: its STA LW_XD is lw_ntx's first instruction)                  \ (T1: a tail-less field's own way, below LOW2_ORG: min/lowsd.6502)
 .low2_end

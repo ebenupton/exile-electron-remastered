@@ -37,7 +37,7 @@ function tick(s, scan) {
   let Y = 0;
   if (bx !== 0xFF) { let a = s.dur[bx + 4] ^ 0xFF, y = 4, used = 4; const t1 = [0x00, 0x40, 0x84, 0xB6], t2 = [0xE0, 0x10, 0x4A, 0x80];
     do { y--; } while (a < t1[y]); a = (a - t2[y]) & 255; let n = (used << 8 | a) << y;
-    if (bx !== 0) { Y = ((n >> 2) + 255 + (n >> 1 & 1)) & 255; s.s2 = Y; }
+    if (bx !== 0) { Y = ((n >> 2) + 255 + (n >> 1 & 1)) & 255; }   // (TK2: a tone leaves snd_s2 0: no second write)
     else { const X = n & 3; s.s2 = step() & NM[X] | NL[X]; Y = step() & NM[X] | NL[X]; } }
   s.s1 = Y; s.wx = ((Y ^ s.last) !== 0 || (s.sync & 1)) ? 1 : 0;
 }

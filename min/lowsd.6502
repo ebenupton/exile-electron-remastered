@@ -13,11 +13,13 @@
 \ in every tail-less field: only sp_field sets it) the field ends by lw_iq: the sprite bank is not entered at all.  Else the
 \ sprite bank's tail by SP_EXEC2, which does not run the tick again.  snd_w2 is in line (the last tick's second divider)
 .lw_ntx
-    LDA snd_susp
-    BNE nx_1
-    LDA snd_s2
+    STA LW_XD                   \ (A = 0: from low2's lw_nt, which had no room for it)
+    LDA snd_s2                  \ (TK2: 0: no second write: silence, or a tone; a noise's second divider is never 0)
+    BEQ nx_1
     CMP snd_last
     BEQ nx_1
+    LDX snd_susp
+    BNE nx_1
     STA snd_last
     STA &FE06
 .nx_1

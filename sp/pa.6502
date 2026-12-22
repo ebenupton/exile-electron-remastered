@@ -60,6 +60,7 @@ ASSERT HI(pa_r5l) = HI(pa_r5h + 31)
 \ the single variables (sp/mkvars.py's before)
 .kp_n       EQUB 0              \ the last particle (&FF: none)
 .kp_left    EQUB 0              \ the particles of this pass still to step (the next: kp_left - 1)
+ASSERT kp_left = KP_LA
 .kp_seen    EQUB 0              \ the game's loop count at the last pass's start
 .kp_wl      EQUW 0              \ the waterline (the game's units), as that pass found it
 .p_hold     EQUB 0              \ (always 0: a unit no longer tests it; for the harnesses)
