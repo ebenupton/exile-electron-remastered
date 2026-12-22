@@ -161,3 +161,10 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
 - RUNNING: tick-in-units helper in build/stage/gt-tk (TK.patch, TK-REPORT.md when done).  gate/all.sh fin2 + bench/measure.sh fin2 on P19.
 - After the tick helper: decide/merge; final: gate/all.sh + gate/whole.sh (live) + bench/measure.sh + bench/b1.sh + gate/snd.sh;
   REPORT.md (by heredoc); disc image path build/min/e/exile-min.ssd (copy to port4/exile-min.ssd? it is under build/, untracked).
+- 06:xx STATE.  HEAD: E17.  3.161 / 4.963 / 11.019 / 13.312 = -7.74% / -7.87% / -7.84% / -8.58% vs base; torn 1.30%; never 0.
+  E16 + P20 (the sound tick in the long slot's idle units; tables in main memory): helper's TK.patch merged; MX_ST moved to &2F05
+  (it clashed with SQ_N at &2F03: 33 positions differed until fixed).  E17: handed-over tick's charge.  Dropped: silent tick with one column.
+  Gates at P19 (fin2): all PASS (TN identical, free cycles 2,960,706,905 = -7.47%; whole.sh GATE PASS 115,570; proofs PASS).
+- RUNNING: (1) tick round two helper in build/stage/gt-e17c (TK2.patch / TK2-REPORT.md); (2) logic round three analysis
+  (build/stage/an-logic3/*.diff); (3) gate/all.sh fin3 + whole.sh + measure fin3 on E17 (checkpoint for the final report).
+- Do not edit meanwhile: sound files, sp/part.6502, sp/dx.6502 (tick helper); game/exile.6502 is free once whole.sh is done.
