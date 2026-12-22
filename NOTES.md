@@ -317,3 +317,17 @@ never buy an easy-loop gain at a worst-loop cost).
   game bytes; (5) line-of-sight's first square the slow way 11 times (imp targeting): 1,900-2,850, ~120 bytes (cache of one);
   (6) q_locate's list order (mksp.py sort): ~100-300, free; (7) in-tail sounding ticks in stepping fields: up to 3,378 (design);
   (8) small JSR bodies; snd_nr at 1 MHz.  Idle long-slot units 24-48 a loop but not in the stepping fields.
+- WORST-TEN: findings merged in docs/audits/worst-ten.md (27 items).  E26 built (ppl_2 table, pt_v1): ten loops 102 -> 100.
+  FIVE IMPLEMENTERS RUNNING (the readers, resumed; common brief scratchpad/impl-brief.txt; each delivers PATCH-NN-*.diff +
+  RESULT.txt in its copy; `patch -p0` from the root):
+   gt-wg: game logic exact set (far reject, LOS water test, centre once, closeness, hover ball, dup-LOS memo)
+   gt-ws: sheet loop A3/A1/A2 (+ cost model), pq_push on-screen first, p_wb_mark, L1761, q_wh, executor loads, eq_add
+   gt-wh: scroll-job scan (straight loop + column class), q_locate order (mksp.py), snd_nr, cg_1
+   gt-wt: fast accept per axis (spr/pl.6502), fire key (kp_kbd pad), pq_push size stores, play_sound PHP
+   gt-wk: tick in stepping fields, quake rectangle, rd_gen rows, hidden plots, pwl_e1, EVALUATE the tail's vertical step
+  Finding 1 (LOS skipped for objects the suck loop rejects: 8-11K cycles in two loops) is NOT bit-identical: NOT built: needs
+  the user's ruling (ask via the final report).  Same for random wind's early exit.
+- B1 study DONE (build/stage/an-b1/REPORT.md): no step function, no two-field minimum; gain linear; B1 lags because the VWM=1
+  measuring build runs vw_make's long way every loop.  stub-in-tile.patch: B1 -0.58%, windows -0.53% / -0.52% (applying now).
+  vwm-measuring-build.patch speeds only the measuring build: NOT applied (would flatter B1: report like for like instead).
+- Handlers-hot (gt-h2) still running.  Merge order when things report: whatever is ready, one at a time: posab, wm, worst10, pfid.
