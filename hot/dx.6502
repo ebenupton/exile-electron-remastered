@@ -94,38 +94,50 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
 \ xe_run: every queued slot, in order, up to the one the foreground owns (if any: it and those after wait for the next tail)
 .xe_run
     LDA xl_f                    \ (s47) an L job: the drawn records that meet it (the column brought in among their columns, or
-    BEQ xr_q                    \ their lines a strip's, by xl_rt's low bytes) listed in xl_h; no job if none; and nothing to do at
-    LDA #0                      \ all without one and with the queue empty
+    BEQ xr_q                    \ their lines a strip's and one of their columns of the strip's class) listed in xl_h; no job if none;
+    LDA #0                      \ and nothing to do at all without one and with the queue empty
     STA xl_hn
+    LDY #xq_3 - xq_2b - 2       \ (w10, finding 7: with no second strip and no column, the first strip's miss goes straight to the next
+    LDA xl_cd                   \ record: the branch at xq_2b is written once a scan)
+    BNE xq_0
+    LDA xl_k2
+    BPL xq_0
+    LDY #(xq_1 - xq_2b - 2) AND &FF
+.xq_0
+    STY xq_2b + 1
     LDX D_ln
 .xq_1
     DEX
     BMI xq_n
     LDY D_l,X
+    LDA xl_k1
+    BMI xq_3
+    LDA xl_w1                   \ (xl_rt in line: the record's lines (from R_wl, R_hc of them) meet the strip's sixteen, by low bytes:
+    SEC                         \ a record 256 lines away may pass, and is then dropped or cut by xe_img)
+    SBC R_wl,Y
+    CMP R_hc,Y
+    BCC xq_a
+    LDA R_wl,Y
+    SBC xl_w1                   \ (C = 1)
+    CMP #16
+.xq_2b
+    BCS xq_3                    \ (operand written above: xq_1 when nothing else can list the record)
+.xq_a
+    LDA xl_k1                   \ (w10, finding 7: and a column of the strip's class: else xe_cut would walk every column to draw nothing)
+    JSR xl_tc
+    BCS xq_h
+.xq_3
+    LDA xl_k2                   \ (the second strip: its own lines and its own class, always: the classes differ: hot/sp.6502 xm_3)
+    BMI xq_4
+    JSR xl_t2
+    BCS xq_h
+.xq_4
     LDA xl_cd
-    BEQ xq_2
+    BEQ xq_1
     LDA xl_c
     SEC
     SBC R_cl,Y
     CMP R_n,Y
-    BCC xq_h
-.xq_2
-    LDA xl_k1
-    BMI xq_3
-    LDA xl_w1
-    JSR xl_rt
-    BCC xq_h
-.xq_3
-    LDA xl_k2                   \ (the same lines as the first strip's: tested once.  clip: only when there is a first strip: else
-    BMI xq_1                    \ xl_w1 is an earlier job's, and a second strip on those lines was never tested: the job missed)
-    LDA xl_k1
-    BMI xq_t2
-    LDA xl_w2
-    CMP xl_w1
-    BEQ xq_1
-.xq_t2
-    LDA xl_w2
-    JSR xl_rt
     BCS xq_1
 .xq_h
     TYA
@@ -1137,18 +1149,6 @@ ENDIF
 \ exactly what is there (the edge test's H2, H2m, H4b, H4m), and the image follows the window (L).
 \ xl_rt: A = a strip's first world line's low byte: C = 0 if the record Y's lines (from R_wl, R_hc of them) meet its sixteen
 \ (by low bytes: a record 256 lines away may pass, and is then dropped or cut by xe_img)
-.xl_rt
-    STA xe_t + 1
-    SEC
-    SBC R_wl,Y
-    CMP R_hc,Y
-    BCC xt_y
-    LDA R_wl,Y
-    SEC
-    SBC xe_t + 1
-    CMP #16
-.xt_y
-    RTS
 \ xm_st: A = the line before a vertical step (low byte), xe_t + 1 = its lines (2 or -2): X = the class whose rows it moved,
 \ A = the sixteen lines it brought in, from x_ol (xm_o)
 .xm_st

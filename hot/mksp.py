@@ -89,7 +89,7 @@ if HOTB:                                            # bytes and tables (s48: 6 b
 if HOTCAP:                                          # (repick: by what the placed data really takes; build() is below: the pick is made after it, pick())
     hot = []
 pairs = sorted({(s, p) for s, p, ac, _ in hot})
-imgs = sorted((s, p, ac) for s, p, ac, _ in hot); assert len(imgs) < 128     # (s48: the tables by image: sprite + 128 x across, palette, two rectangles)
+imgs = [(s, p, ac) for s, p, ac, n in sorted(hot, key=lambda q: (q[0], -q[3], q[1], q[2]))]; assert len(imgs) < 128     # (w10, finding 16: a sprite's images together, the most plotted first: q_locate's probes)     # (s48: the tables by image: sprite + 128 x across, palette, two rectangles)
 AX_DATA = 0x8D00                    # (o5) the sheet's address in AUX (spr/ax.6502 ax_data; image checks it)
 EXTRA = {}                          # (repick) the rectangles placed in ROOMS: address -> bytes (image writes them)
 def build(base, cbase=None):
@@ -145,7 +145,7 @@ if HOTCAP:                          # (repick) pick(): greedy by rank against th
         if ((W_ + 2) // 2) * H_ > 256: continue
         hot.append(q)
         if len(hot) > 127 or len(build(DATA_AT)[0]) + 6 * len(hot) > HOTCAP: hot.pop()
-    pairs = sorted({(s, p) for s, p, ac, _ in hot}); imgs = sorted((s, p, ac) for s, p, ac, _ in hot)
+    pairs = sorted({(s, p) for s, p, ac, _ in hot}); imgs = [(s, p, ac) for s, p, ac, n in sorted(hot, key=lambda q: (q[0], -q[3], q[1], q[2]))]
 cmd = sys.argv[1] if len(sys.argv) > 1 else 'report'
 if cmd == 'report':
     blob, where, hs, cb = build(0x8000); tot = sum(q[3] for q in U); got = sum(q[3] for q in hot)

@@ -324,3 +324,14 @@ below the tails to make room.) The study's other findings: no loop is held to wh
 are linear); B1 lags the windows because its measuring build (VWM=1) runs `vw_make`'s long way every loop, about 920
 cycles, some 200 of them new since the baseline; a patch that skips that work in the measuring build only would read
 B1 -11.05%: NOT applied (it does not make the product faster).
+
+## E28 (worst-ten 7, 16) The scroll job's scan; the hot image list in order of use
+From the hot-bank implementer (`build/stage/gt-wh/RESULT.txt`). `hot/dx.6502`: `xl_rt` in line, a miss in the
+one-strip case goes straight to the next record (82 -> 43 cycles a missed record); a record whose rows meet a strip
+is listed only if it has a byte column of that strip's class (checked against the definition for all classes,
+columns and widths: 0 wrong), so nothing is walked column by column to draw nothing. `hot/mksp.py`: a sprite's hot
+images most-plotted first, so `q_locate` finds the common palette at once. 49 hot-bank bytes (the bank has 1 + 3
+free). Dropped: `snd_nr` into the game bank (the ten loops read two fields worse; 14 bytes).
+On the live tree: the ten worst loops 100 -> 97 fields (cycles -2.03%, tail -1.44%, exact logic -0.17%); windows
+3.048 / 4.775 -> 3.043 / 4.765 (-0.18% / -0.20%), own worst 1% -0.65%, 0.1% +0.49% (one field among 16 loops); ops
+half drawn 0.99%. tcheck, lwtest, pslot_t, jcal 0 wrong. Against the baseline: -11.18% / -11.55% / -12.52% / -12.02%.

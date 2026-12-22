@@ -406,7 +406,42 @@ ASSERT P% <= TH_AX
 CLEAR P%, IPC
 ORG TH_AX                       \ (o5) the AUX thunks: the same bytes in AUX (main/mkbanks.py copies them there)
 INCLUDE "spr/axth.6502"
+ASSERT P% <= &BF1F              \ (main/mkbanks.py copies &BEE0-&BF1E to AUX: from &BF1F to TH_PA the bytes are this bank's alone)
+ORG &BF1F
+\ (w10, finding 7: the scroll job's scan, hot/dx.6502 xe_run: its class test, here for the room; not timed code)
+\ xl_tc: A = a class (0-7): C = 1 if the record Y has a byte column of it: ((R_cl - 8 (A + 1)) AND 63) + R_n >= 57.  X, Y kept
+.xl_tc
+    ASL A
+    ASL A
+    ASL A
+    ADC #7                      \ (C = 0)
+    EOR #&FF
+    ADC R_cl,Y                  \ (C = 0)
+    AND #&3F
+    CLC
+    ADC R_n,Y
+    CMP #57
+    RTS
+.xl_t2n
+    CLC
+    RTS
+.kp_x1
 ASSERT P% <= TH_PA
 ORG TH_PA                       \ (pa) the particles' thunks: the same bytes in AUX (main/mkbanks.py)
 INCLUDE "spr/path.6502"
+\ (w10, finding 7) xl_t2: C = 1 if the record Y's lines meet the second strip's sixteen and it has a column of that strip's class
+.xl_t2
+    LDA xl_w2
+    SEC
+    SBC R_wl,Y
+    CMP R_hc,Y
+    BCC xl_t2c
+    LDA R_wl,Y
+    SBC xl_w2                   \ (C = 1)
+    CMP #16
+    BCS xl_t2n
+.xl_t2c
+    LDA xl_k2
+    BCC xl_tc                   \ (always)
+.kp_x2
 ASSERT P% <= GATE6
