@@ -2,7 +2,7 @@
 
 ## Bottom line
 - The game's own cold code runs **483 / 755 cycles a loop** in main memory (random / worst); moving every byte of it that runs (5,177 bytes) would save only about **154 / 235**. Of that, mx_sync's call (32) and rd_map (19 / 20) page banks and must stay.
-- With the bank's 745 spendable bytes shared with part B, the pick is **341 bytes of game code (`A-placement.diff`, tags only) + `min/vwe.6502` (151 bytes, `A-glue-vwe.diff`)**: about **108 / 139 cycles a loop** less. Part B's 05 takes mx_sync's test into the bank as well (23 / 23, 24 bytes).
+- With the bank's 745 spendable bytes shared with part B, the pick is **341 bytes of game code (`A-placement.diff`, tags only) + `main/vwe.6502` (151 bytes, `A-glue-vwe.diff`)**: about **108 / 139 cycles a loop** less. Part B's 05 takes mx_sync's test into the bank as well (23 / 23, 24 bytes).
 - The other direction is finished: only 37 bytes of whole blocks in the bank run at most 0.03 times a loop in all five grind profiles and prof-by (`hotrare.py`): scream (20), plot_sprite_resize_if_teleporting (5), convert_to_coronium_boulder (5), handle_explosion_type_80 (3), no_imp_gift (3), scroll_screen (1). Not worth a tag.
 - "Handlers hot unless proven dead" cannot be met in full: 27 cold handler groups run somewhere (1,957 bytes; moving all saves 45 / 67). Four are picked (105 bytes); the table lists the rest with their executions in every profile. Dead in all seven columns: handle_chatter_active's group (61 bytes) and handle_green_slime / handle_mysterious_weapon / handle_yellow_ball's (114).
 
@@ -14,10 +14,10 @@
 | mx_go (was p_mx_go), rd_map | 78 / 77 | 78 / 77 | - | MUST stay: they page banks |
 | the other game cold blocks | 210 / 400 | 210 / 400 | (4,700) | would save about 62 / 115 more |
 | **game cold, total** | **483 / 755** | **288 / 477** | | |
-| glue: min/vwe.6502 (vw_make's long way) | 189 / 201 | 0 (122 / 130 in the bank) | 151 | `A-glue-vwe.diff`: saves 67 / 71 |
-| glue: min/redraw.6502 | 84 / 81 | 84 / 81 | (280) | pages nothing; would save 35 / 34: next in line if bytes appear |
-| glue: min/wpub.6502 (lw_pp) | 53 / 59 | same | - | MUST stay: runs in the interrupt with the playfield bank paged |
-| glue: sd_1, sq_del, sd_x (min/sndg.6502's main-memory part) | 179 / 325 | same | - | the sound queue; the live tree has already taken sq_del into the bank |
+| glue: main/vwe.6502 (vw_make's long way) | 189 / 201 | 0 (122 / 130 in the bank) | 151 | `A-glue-vwe.diff`: saves 67 / 71 |
+| glue: main/redraw.6502 | 84 / 81 | 84 / 81 | (280) | pages nothing; would save 35 / 34: next in line if bytes appear |
+| glue: main/wpub.6502 (lw_pp) | 53 / 59 | same | - | MUST stay: runs in the interrupt with the playfield bank paged |
+| glue: sd_1, sq_del, sd_x (game/sndg.6502's main-memory part) | 179 / 325 | same | - | the sound queue; the live tree has already taken sq_del into the bank |
 | glue: gfxc, sndc | 3 / 16 | same | | |
 | **cold area &0518-&27FF, total** | **991 / 1,437** | **607 / 958** | **516** | |
 | elsewhere in main memory: low &0400 (lw_kbd 248: the keyboard hides every bank), &2800+ (the interrupt's stub, the sound driver, lowsd) | 1,694 / 2,434 | same | - | MUST stay |
@@ -29,8 +29,8 @@ compare_extra_with_a_and_f, get_biggest_velocity, get_biggest_of_a_and_y, return
 
 Verified by mirror build (`bld.sh`, as before): streams accepts it (no error line), bank 805 -> 464 free, cold 114 -> 455 free. With the glue move: 313 free. With all of part B as well (`all-new.6502`, `LAYOUT=layout-new.6502`): **69 free**, cold 627 free; VWM=1 assembles (107 free).
 
-## `A-glue-vwe.diff` (against min/layout.6502: one INCLUDE moved)
-min/vwe.6502 says its 150 bytes "are worth more to code that runs every object": true when the bank was full. It runs in a third of the loops at 1 MHz (189 / 201 cycles a loop), is entered from the bank (`JMP vm_ep` in min/gfx.6502, and `JMP vm_st` from min/redraw.6502) and pages nothing itself (its `JSR TH_SPDRAW` is the thunk plot_object uses). Not sure of: nothing I ran exercises it; the gate must.
+## `A-glue-vwe.diff` (against main/layout.6502: one INCLUDE moved)
+main/vwe.6502 says its 150 bytes "are worth more to code that runs every object": true when the bank was full. It runs in a third of the loops at 1 MHz (189 / 201 cycles a loop), is entered from the bank (`JMP vm_ep` in game/gfx.6502, and `JMP vm_st` from main/redraw.6502) and pages nothing itself (its `JSR TH_SPDRAW` is the thunk plot_object uses). Not sure of: nothing I ran exercises it; the gate must.
 
 ## Data: what the bank would save on main-memory tables (`dataplace.py`, not in the diff)
 | table | bytes | reads a loop | saves | why not |

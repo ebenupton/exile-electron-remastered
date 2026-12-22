@@ -17,7 +17,7 @@ PY
   env $ENV TN="1 30" BOOTDISC=$O/r.ssd LOADPOS=P$L TNRNG=$RNG KEYOFF=$((L + 1)) TRACEOUT=$O/rest.trace GTOUT=$O/rest.gt node $EL $N > $O/b.log 2>&1
   SY=$T/build/min/e/symbols.txt
   python3 $PS/pan/tools/posfile.py $O/d.ssd P$L > $O/proof.txt; python3 $PS/pan/tools/posmatch.py $O/save-state.bin $O/d.ssd P$L $SY >> $O/proof.txt
-  echo "== restore against save-and-continue:" >> $O/proof.txt; GTA=$O/rest.gt GTB=$O/cont.gt node min/h/tracecmp.mjs $O/rest.trace $O/cont.trace $SY $SY >> $O/proof.txt 2>&1
+  echo "== restore against save-and-continue:" >> $O/proof.txt; GTA=$O/rest.gt GTB=$O/cont.gt node gate/h/tracecmp.mjs $O/rest.trace $O/cont.trace $SY $SY >> $O/proof.txt 2>&1
   n=$(grep -c 'IDENTICAL at every loop' $O/proof.txt); [ "$n" = 2 ] && echo "PROOF PASS: restore = save-and-continue (trace and game_time)" >> $O/proof.txt || echo "PROOF FAIL: restore differs from save-and-continue" >> $O/proof.txt
   rm -f $O/a.trace $O/cont.trace $O/rest.trace; echo "proof $L: $(tail -1 $O/proof.txt)"; }
 for L in ${@:-3000 20000 60000 100000}; do one $L & done; wait

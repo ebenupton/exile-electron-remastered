@@ -1,0 +1,14 @@
+\ tile/eqw.6502 (eq, plan section 63): pf_fl, moved out of the tails' page to the water's free bytes (included by tile/water.6502 under
+\ BG8, else by tile/pf.6502)
+\ (fx) pf_fl: from the stub (main/low2.6502) at the window's exit, every field, I set, this bank paged: the game's flash (FL_W: 16,
+\ colour 8 white, or 0) for the next field's window (tile/water.6502 pf_haw: pw_fx), and taken (FL_W = 0): the field after shows no flash
+\ unless the game asks again.  (pan, section 55: the shudder is no longer here: it is the tail's column target, pt_re; the stub's main-
+\ memory lw_fx and this bank's pf_qk, with its tables, are gone.)  A lost
+.pf_fl
+    LDA FL_W
+    STA pw_fx
+    LDA #0
+    STA FL_W
+    LDA pf_last                 \ (win: Z clear if the window moved for this field: this field's slot made a move, or the last field's
+    ORA pf_tv                   \ tail stepped it itself (pf_tv: the tail runs after this): the stub then publishes it, main/wpub.6502)
+    RTS

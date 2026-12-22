@@ -15,7 +15,7 @@ Variants were built in the private copy `build/stage/gt-af` and measured with `b
 | `afB255` = `afB` with the loop-start wait off (`PQ_WT` 255) | 3.114 / 4.913 | -9.11% / -8.80% | 0.79 | 1.25% (0.14%) | 0.009 |
 | the 10% target | 3.083 / 4.848 | | bar 0.70 | limit 1.38% | |
 
-- **Built and tested: `man-margin.patch`** (two constants in `sp/dx.6502`: `XB_PWN` 6 -> 1, `XB_PMR` 10 -> 66): -0.29% / -0.16%
+- **Built and tested: `man-margin.patch`** (two constants in `hot/dx.6502`: `XB_PWN` 6 -> 1, `XB_PMR` 10 -> 66): -0.29% / -0.16%
   on top of the live tree, publish waits down from 0.021 to 0.008 a loop, the man's half-drawn ops down from 0.22% to 0.13%.
 - **The loop-start wait still costs 0.3%** at `PQ_WT` 20 (3.123 -> 3.114, 4.928 -> 4.913) and buys 0.06 of wind steps, with the
   bar now at 0.70 and the wind scene at 0.79 without it.
@@ -263,17 +263,17 @@ bytes that are not there.
 
 | # | proposal | rand / worst, cycles a loop (fields) | place | bytes | risk | test |
 |---|---|---|---|---|---|---|
-| 1 | Loop-start wait off: `PQ_WT` 255, or `pq_wait` removed | 110 / 185 (3.123 -> 3.114, 4.928 -> 4.913) measured at 20; spin was 383 / 489 at 10 | `pf/ipc.6502`; `min/gfx.6502 pq_tick`, `min/gfxc.6502 pq_wait` | frees about 12 game, 31 main | wind 0.79-0.80 against the 0.70 bar; no other gate touched | `gate/pfid.sh`, `bench/wm.sh` (done in the copy) |
-| 2 | **The man's op waits one tail (built)** | 110 / 100 (3.132 -> 3.123, 4.936 -> 4.928) | `sp/dx.6502` `XB_PWN`, `XB_PMR` | 0 | low: half drawn 1.25%, the man's 0.13% | below |
-| 3 | Fast accept in the game bank | about 75 / 125, estimated | `sp/pl.6502 ps_fast` -> game | about 200 game | medium; needs bytes | `sp/fatest.py`, posab |
-| 4 | Tick items only for sounding channels | about 40 / 60 (0.1%), the project's count | `min/sndk.6502`, `sq_del` | spr | medium: re-timed items | `tkcal.mjs`, `gate/snd.sh` |
-| 5 | Pass check in slot 7's pad | 0 cycles; about +0.05 wind steps | `sp/part.6502 ss_7*`, `sp/pa.6502` | 60 spr, 20 hot | medium: new timed code | `pcal`, `pslot_t`, `pstep_t`, `gate/pfid.sh` |
+| 1 | Loop-start wait off: `PQ_WT` 255, or `pq_wait` removed | 110 / 185 (3.123 -> 3.114, 4.928 -> 4.913) measured at 20; spin was 383 / 489 at 10 | `common/ipc.6502`; `game/gfx.6502 pq_tick`, `main/gfxc.6502 pq_wait` | frees about 12 game, 31 main | wind 0.79-0.80 against the 0.70 bar; no other gate touched | `gate/pfid.sh`, `bench/wm.sh` (done in the copy) |
+| 2 | **The man's op waits one tail (built)** | 110 / 100 (3.132 -> 3.123, 4.936 -> 4.928) | `hot/dx.6502` `XB_PWN`, `XB_PMR` | 0 | low: half drawn 1.25%, the man's 0.13% | below |
+| 3 | Fast accept in the game bank | about 75 / 125, estimated | `spr/pl.6502 ps_fast` -> game | about 200 game | medium; needs bytes | `spr/fatest.py`, posab |
+| 4 | Tick items only for sounding channels | about 40 / 60 (0.1%), the project's count | `spr/sndk.6502`, `sq_del` | spr | medium: re-timed items | `tkcal.mjs`, `gate/snd.sh` |
+| 5 | Pass check in slot 7's pad | 0 cycles; about +0.05 wind steps | `hot/part.6502 ss_7*`, `spr/pa.6502` | 60 spr, 20 hot | medium: new timed code | `pcal`, `pslot_t`, `pstep_t`, `gate/pfid.sh` |
 | - | 12 units; job padding; plot logic to hot; queue rules; sheet jobs | none or a wash | | | | |
 
 ## What was built, and its test lines
 
-`an-field/man-margin.patch` (`diff -u sp/dx.6502.orig0 sp/dx.6502`), built in `build/stage/gt-af` on the live tree's state
-(`PQ_WT` 20; `copy-setup.patch` is the copy's set-up: that threshold and the relaxed bar in `min/h/pfid.mjs`). The copy is left
+`an-field/man-margin.patch` (`diff -u sp/dx.6502.orig0 hot/dx.6502`), built in `build/stage/gt-af` on the live tree's state
+(`PQ_WT` 20; `copy-setup.patch` is the copy's set-up: that threshold and the relaxed bar in `gate/h/pfid.mjs`). The copy is left
 in this state, built.
 
 - `bench/wm.sh afB af0`: `rand (-0.84%) 3.123 | worst (-0.61%) 4.928 | 1% (+0.06%) 10.981 | 0.1% (+0.00%) 13.438 | torn (1.25%), never 0`
@@ -283,7 +283,7 @@ in this state, built.
 - `gate/pfid.sh`: thrust 0.97, wind 0.85, `pfid: PASS`.
 - `gate/whole.sh 3000`: `GATE PASS 3000 loops; 3.00 fields a loop; bank free 21 bytes`; pictures 0 wrong.
 - `gate/edge.sh afB 301 330`: 30 seeds, 0 not clean (30 of the usual 60).
-- `sp/lwtest.py` 2,415 return addresses, 0 wrong; `sp/tcheck.py` 0 wrong; `sp/patcheck.py` 0 wrong. No timed code changed.
+- `hot/lwtest.py` 2,415 return addresses, 0 wrong; `hot/tcheck.py` 0 wrong; `spr/patcheck.py` 0 wrong. No timed code changed.
 - Not run: posab (no game code changed), `gate/all.sh`, the whole-recording gate, edge seeds 331-360, B2 / B4 / B1.
 
 ## What I could not determine

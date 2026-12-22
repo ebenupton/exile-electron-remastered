@@ -24,7 +24,7 @@ they are not individually buildable.
 | 125 gfx-sync-hook | keep | |
 | 130 camera-target | keep | `gs_far` outlined (05) |
 | 140 keyboard-columns | keep | `pk_age` outlined (05); the tables `pk_dc`/`pk_m` are read 3.5 times a loop each in the worst windows |
-| 150 key-function-stubs | shrink possible, not done | 23 three-byte stubs (69 bytes) exist only because `function_table_h` drops the address's top bit; and the two tables (78 bytes) are read once a key. Both could leave the bank, but `min/h/kbtest.mjs` reads `function_table_h` with `romm` (a bank read) and pokes `pk_down`: the keyboard gate would need changing first |
+| 150 key-function-stubs | shrink possible, not done | 23 three-byte stubs (69 bytes) exist only because `function_table_h` drops the address's top bit; and the two tables (78 bytes) are read once a key. Both could leave the bank, but `gate/h/kbtest.mjs` reads `function_table_h` with `romm` (a bank read) and pokes `pk_down`: the keyboard gate would need changing first |
 | 160 particle-requests | keep | |
 | 180 water-levels-published | keep | |
 | 185 flash-and-earthquake-flags | keep | the flash's body outlined (03); the earthquake's must stay (endgame: 84% of loops) |
@@ -74,7 +74,7 @@ they are not individually buildable.
 | 570 byte-grind-dead-code | keep | |
 | 572 register-and-flag-reuse | keep | |
 | 900 miscellaneous | keep | comments |
-| 990 areas | keep | the tags of steps 03 and 05 follow its form. Note for `min/streams.py`: a tag takes effect only for a block that starts with a *named* label after it (not `p_*`, `Lxxxx`); hence the `r_yNN` labels |
+| 990 areas | keep | the tags of steps 03 and 05 follow its form. Note for `game/streams.py`: a tag takes effect only for a block that starts with a *named* label after it (not `p_*`, `Lxxxx`); hence the `r_yNN` labels |
 
 P01-P27: all keep. P11's fallback loop `dws_wrap` is outlined (03); P20's fixed sound tables are why `o_y30` lies where it does;
 P27's five pad bytes are two now (04) with the same alignment.

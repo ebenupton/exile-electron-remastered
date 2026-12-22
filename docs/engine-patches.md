@@ -6,7 +6,7 @@ patches are in `patches.md`. Figures are fields a loop on the 108 playthrough wi
 windows / own worst 1% / own worst 0.1%) against the commit before.
 
 ## E1 The map's bytes are the spr bank's alone (with game patch P01)
-`min/mkbanks.py` gives the game the address of the map lookup's `map_data` in the spr bank (`AUX_MAPD`, from
+`main/mkbanks.py` gives the game the address of the map lookup's `map_data` in the spr bank (`AUX_MAPD`, from
 `build/pf/aux-symbols.txt`) and checks that its 1,024 bytes are the game source's `map_data_bytes`. The game's one
 read (`rd_map`, cold) pages the spr bank for it. Main memory: 985 bytes free (3 before).
 3.426 / 5.387 / 11.957 / 14.562 -> 3.429 / 5.392 / 11.975 / 14.500 (+0.10% mean: 0.48 reads a loop).
@@ -14,10 +14,10 @@ read (`rd_map`, cold) pages the spr bank for it. Main memory: 985 bytes free (3 
 ## E2 The plot logic leaves the hot bank for the spr bank
 The hot bank held, beside the blitter, Exile's own `plot_sprite` cut to what the game's logic reads (`sp_po`,
 `e_view`, the dry plot `sp_eb`, `plot_sprite`, `consider_whether_object_has_changed`: 660 bytes of code, their views
-and scratch). It is now `sp/pl.6502`, in the spr bank after the particles (entry `SPR_PO`), with its own copies of
-the game's two size tables (`build/sp/swl.6502`, written by `sp/mksp.py prep`).
+and scratch). It is now `spr/pl.6502`, in the spr bank after the particles (entry `SPR_PO`), with its own copies of
+the game's two size tables (`build/sp/swl.6502`, written by `hot/mksp.py prep`).
 - `TH_SPDRAW` (the game's thunk) pages the spr bank and calls `SPR_PO`; the loader writes the spr bank's number into
-  every bank's copy, the spr bank's included (`min/loader.6502 ld_th`); `min/mkbanks.py` copies the foreground thunks
+  every bank's copy, the spr bank's included (`main/loader.6502 ld_th`); `main/mkbanks.py` copies the foreground thunks
   and `TH_ACT` into the spr bank's image.
 - The plot ends with one of two acts on the slot, in the hot bank: `TH_ACT` (12 bytes, the same in both banks) pages
   the hot bank and jumps to its entry `&8003`, `sp_act`: X = 0 show (`dw_show`), 1 ensure (`dw_ensure`), &80 or more a
@@ -29,8 +29,8 @@ the game's two size tables (`build/sp/swl.6502`, written by `sp/mksp.py prep`).
 - The hot bank's 660 freed bytes hold five more hot images (`HOTBYTES` 8,584 -> 9,250: 92 -> 97 images, 89.4% ->
   90.1% of the playthrough's plotted bytes). A sprite whose rectangle is longer than a page is no longer a candidate
   (it stopped the build).
-- Tools: `sp/ebtest.py` runs the dry plot from the spr bank's image; the edge test's emulator has `PLSLOT` (the plot
-  logic's bank) and is rebuilt by `min/edgetest/mkelkx-et.sh`; `./build.sh` builds everything in order; the game
+- Tools: `hot/ebtest.py` runs the dry plot from the spr bank's image; the edge test's emulator has `PLSLOT` (the plot
+  logic's bank) and is rebuilt by `gate/edgetest/mkelkx-et.sh`; `./build.sh` builds everything in order; the game
   build takes the banks from `build/` (the stored images of earlier builds are gone from the tree).
 
 ## P02 (game patch) with E2: the loop's start pages the hot bank itself
@@ -41,7 +41,7 @@ variant at all 115,570 loops (free cycles 3,202,868,285: +0.10%); the 112 positi
 ## E3 Tail-less fields: the sound tick from the stub, no hot-bank entry when nothing is dirty (an-tail 01)
 74% of fields have no playfield tail, and half of all tails find nothing to draw, yet every field went stub ->
 hot bank -> pushes -> `snd_rx` -> charge -> `xe_run` -> `lw_ep` for the sound tick alone (408 cycles). Now `lw_nt`
-goes to `lw_ntx` (`min/lowsd.6502`): the tick's second divider write in line, then the tick with I set (the
+goes to `lw_ntx` (`main/lowsd.6502`): the tick's second divider write in line, then the tick with I set (the
 interrupts-off span of such a field is the stub's and the tick's alone: under 2,800 cycles after the window), and
 - no slot dirty (`W_w`, the tail's own flag, moved to main memory &2F01 so the stub can read it): `snd_n` and `xb` left
   as `sp_exec` would leave them, out by `lw_iq`: 200 cycles;
@@ -64,23 +64,23 @@ tools all clean (lwtest, tcheck, ebtest, kftest, pslot 1,040 / 0, pstep, pmake, 
 wrong); edge sweep 301-360 clean; eqstick rt/tn PASS; fxt A/B/C 0 wrong; uiflow PASS on the four models.
 
 ## E5 The plot logic's fast accept (C1)
-`plot_sprite` (`sp/pl.6502`) first asks whether all four calculations are wanted (skip flags 0), neither image is
+`plot_sprite` (`spr/pl.6502`) first asks whether all four calculations are wanted (skip flags 0), neither image is
 teleporting, the view did not move at the last refocus (`ev_mv`, kept by `e_view`: the old view is then the new one)
 and both the old and the new place are clear inside the view by whole squares (x - view x in 1..5, y - view y in 1..2).
 Then every calculation would end "on the view, nothing cut" whatever the low bytes and sizes are, so the loop of four
 is skipped: the two images' sizes and the new one's way round are stored and the plot goes on at
-`consider_whether_object_has_changed`. `sp/fatest.py`: 30,000 random plots on two bare machines (one forced to the
+`consider_whether_object_has_changed`. `spr/fatest.py`: 30,000 random plots on two bare machines (one forced to the
 loop): the game's zero page (with &4B-&4E), the act and `SH_FLIP` the same, 0 wrong; 3,301 took the fast accept.
 3.358 / 5.290 / 11.907 / 14.562 -> 3.333 / 5.258 / 11.882 / 14.375 (-0.75% mean random, -0.59% worst windows);
 3,000-loop gate PASS; ops half drawn 1.45%.
 
 ## E6 vw_make's long way, first part, to the spr bank: 276 game-bank bytes
-`vw_make` (the screen's two views for the logic, `min/gfx.6502`) runs its long way in a third of the loops. The part
-that reads the published window and works both views out (270 bytes with `vm_cl` and its scratch) is `sp/vw.6502` in
+`vw_make` (the screen's two views for the logic, `game/gfx.6502`) runs its long way in a third of the loops. The part
+that reads the published window and works both views out (270 bytes with `vm_cl` and its scratch) is `spr/vw.6502` in
 the spr bank, entered by the plot's thunk with X = &80 or &81 (`spr_po` sends X >= &80 there; the loop's start no longer
 comes that way since P02). It leaves `vm_n`, `vm_m` and `vm_b` in main memory (&2F3C-&2F44); the game bank's part
 stores the views (the spawning view is the game bank's own bytes) and counts the changes, as before. `vm_ml`, `vm_s`
-and `vm_ec` are read at their main-memory places (`VM_ML`, asserted by `min/snd.6502`).
+and `vm_ec` are read at their main-memory places (`VM_ML`, asserted by `main/snd.6502`).
 Game bank 23 -> 299 bytes free; spr 268 free. 3.333 / 5.258 / 11.882 / 14.375 -> 3.336 / 5.262 / 11.882 / 14.438
 (+0.09% mean: a thunk in a third of the loops); the 112 positions 0 not identical; 3,000-loop gate PASS.
 Sound: E3's tick from the stub checked with the forty effects alone (`gate/snd.sh`): 942 writes, every register and
@@ -103,19 +103,19 @@ baseline's (`gate/snd.sh`, with the flag set as `play_sound` would: `gate/snd/fx
 own worst 1%, -0.87% own worst 0.1%); the 112 positions 0 not identical; 3,000-loop gate PASS.
 
 ## E9 vw_make's long way, the game's part, to the cold area: 145 more game-bank bytes
-The rest of the long way (the views stored, their motions, the counts: `min/vwe.6502`) runs in a third of the loops and
+The rest of the long way (the views stored, their motions, the counts: `main/vwe.6502`) runs in a third of the loops and
 is in main memory now, for the room P11 needs. Game bank 338 bytes free, cold area 815.
 3.302 / 5.207 / 11.652 / 14.188 -> 3.308 / 5.212 / 11.658 / 14.125 (+0.15% mean); the 112 positions 0 not identical.
 
 ## E10 The fast accept for a view that moved too (C2)
 E5 took the fast accept only when the view had not moved at the last refocus. Each image is now tested against its
 own view (the old image against the old view): its square's place in the view from 1 to the view's whole squares less
-two (`pl_lim`, made by `e_view` from the views' sizes). `sp/fatest.py` (views worked out by `e_view` itself from random
+two (`pl_lim`, made by `e_view` from the views' sizes). `spr/fatest.py` (views worked out by `e_view` itself from random
 motions): 40,000 plots, 0 wrong. 3.272 / 5.177 / 11.689 / 14.188 -> 3.263 / 5.164 / 11.634 / 14.250 (-0.26% mean
 random, -0.25% worst windows); the 112 positions 0 not identical; ops half drawn 1.37%.
 
 ## E11 Two start-up routines of the game bank's glue to the cold area
-`p_es_forget` and `pq_init` run only at a start, a jump or a redraw: `min/gfxc.6502`, in main memory. 47 game-bank
+`p_es_forget` and `pq_init` run only at a start, a jump or a redraw: `main/gfxc.6502`, in main memory. 47 game-bank
 bytes (the `VWM=1` and `SUBSQ=1` builds need 12 more than the product build). No measurable change.
 Tried with it and dropped: a "settled silence" fast path at the tick's head (clock and pseudo-random byte only when
 every channel is at rest and the last tick left nothing to write): -0.07% and the effects' write sequences differed
@@ -135,7 +135,7 @@ queue); 3,000-loop gate PASS (3.12 fields a loop: 3.28 at the baseline); ops hal
 ## E13 The particles' clip staged by registers, its first cell worked out once (an-tail 08)
 `sp_clp` (sp_field's, at each window step) stored seven bytes in main memory for the spr bank's `pa_clpa`, which read
 eight back and did the sum again: the clip's column and row now go in X and Y (the thunk keeps them) and the first
-cell is worked out once, in the hot bank. The particles' timed blocks re-placed (`sp/paplace.py`): `patcheck` 0 wrong,
+cell is worked out once, in the hot bank. The particles' timed blocks re-placed (`spr/paplace.py`): `patcheck` 0 wrong,
 `pslot_t` 1,040 / 0, `pstep_t` 0, `pmake_t` 0, `kftest` 0 differences.
 3.254 / 5.153 / 11.671 / 14.312 -> 3.251 / 5.149 / 11.634 / 14.250 (-0.08% mean); the 112 positions 0 not identical.
 
@@ -165,7 +165,7 @@ time) at E14: mean 2.789 -> 2.678 (-3.99%), own worst 1% -1.81%, 0.1% -3.15%, mo
 ## E16 The sound tick in the long slot's idle units (an-tail 04; with game patch P20)
 The tick ran in the tail or the stub, in the variable time the game lives on (about 1,190 cycles a loop and 150 of
 trampolines). It is now five fixed-time items (one a channel, one for the divider and the noise; only the last while
-every channel is at rest), each run in one of the long slot's 506-cycle units, which were idle: `min/sndk.6502`, in
+every channel is at rest), each run in one of the long slot's 506-cycle units, which were idle: `spr/sndk.6502`, in
 the spr bank's free runs of the UI area (693 bytes), entered by the thunk `TH_SQ` as a particles' unit is. The tick
 is the tail's last act (`SQ_END`): it is handed to the units (`SQ_N`, &2F03) when the jobs the tail queued left five
 of the slot's columns (`jq_g`; never when the slot steps), else it runs there as before; a tail-less field with
@@ -245,13 +245,13 @@ lwtest 0 wrong. Rule for this engine: never SEI in the foreground or the tail ar
 Against the baseline: 3.149 / 4.958 / 10.975 / 13.438 = -8.08% / -7.96% / -8.21% / -7.73%; ops half drawn 1.26%.
 
 ## E20 The particle fidelity bar relaxed in the worst scene; E19's wait a safety net (user's ruling, 2026-12-22)
-`docs/evals-1222.md` section 1: the wind scene's floor 0.85 -> 0.70 in `min/h/pfid.mjs` (the thrust scene's 0.90
+`docs/evals-1222.md` section 1: the wind scene's floor 0.85 -> 0.70 in `gate/h/pfid.mjs` (the thrust scene's 0.90
 unchanged), `PQ_WT` 10 -> 20. Wind 0.83, thrust 0.97. 3.149 / 4.958 -> 3.132 / 4.936 (-0.54% / -0.45%).
 
 ## E21 The man's op waits one tail, not six; the loop-start wait removed
 From the field-cycle analysis (`docs/audits/field-cycles-1222.md`): two in three publish waits were the man's op,
 alone in the queue, passed over by one to four tails because with its margin it fits no ordinary tail, until his next
-publish forced it (and the forced draw was what tore him). `XB_PWN` 6 -> 1, `XB_PMR` 10 -> 66 (`sp/dx.6502`): publish
+publish forced it (and the forced draw was what tore him). `XB_PWN` 6 -> 1, `XB_PMR` 10 -> 66 (`hot/dx.6502`): publish
 waits 0.021 -> 0.008 a loop, the man half drawn 0.22% -> 0.13% of his ops. And E19's `pq_wait` is removed altogether
 (with `PQ_PS`, `KP_NEW` back to 384): at the relaxed bar it bought 0.02-0.06 of a wind step for 0.3%.
 3.132 / 4.936 -> 3.111 / 4.910 (-0.67% / -0.52%), own worst 1% 10.969, 0.1% 13.250; ops half drawn 1.28%; pfid thrust
@@ -263,7 +263,7 @@ sheet 959 + 58.9 a byte, all variable time); benefit per placed byte with the me
 ends (the pieces' worst 1%, the worst windows, the windows' own worst 1%) one each. Data tightened: identical
 rectangles stored once (248 bytes), rectangles placed in the two spare runs (174), the pick made against the placed
 size (`HOTCAP` 9,228). 95 -> 121 hot images, 47 in, 21 out (the man's rare palettes among them: his block stays).
-Only `sp/mksp.py` and `sp/hotuse.json` change; the hot bank has 2 bytes free.
+Only `hot/mksp.py` and `hot/hotuse.json` change; the hot bank has 2 bytes free.
 3.111 / 4.910 -> 3.099 / 4.857 (-0.38% / -1.09%), own worst 1% 10.969 -> 10.714 (-2.32%), 0.1% 13.250 -> 13.000
 (-1.89%); ops half drawn 1.28% -> 1.05%. tcheck, ebtest, pslot_t, jcal 0 wrong; pfid thrust 0.97, wind 0.77.
 The helper's caution holds: part of the heavy-end gain is the pick having seen those scenes (about 1% expected on
@@ -283,7 +283,7 @@ The tick's hand-over routine runs at 2 MHz (39 game-bank bytes; both callers hav
 Against the baseline: -9.67% / -10.00% / -10.81% / -10.30%.
 
 ## E24 `vw_make`'s long way, the game's part, in the bank again (placement re-pick)
-`min/vwe.6502` (E9 had moved it to the cold area for bytes) runs in a third of the loops and pages nothing: 151
+`main/vwe.6502` (E9 had moved it to the cold area for bytes) runs in a third of the loops and pages nothing: 151
 game-bank bytes. 3.077 / 4.815 -> 3.073 / 4.811 (-0.14% / -0.09%); posab 0 of 112.
 
 ## The plot logic's fast accept and dry plot in the game bank: built, not merged

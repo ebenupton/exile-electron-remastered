@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """cold.py add|del NAME...: move blocks (by their first label) to the cold area (main memory) or back to the hot one: game/exile.6502's
 Area tags rewritten by tools/retag.py from the last build's block list (build/min/e/streams.txt) with the names added to or taken
-from its cold blocks.  Build afterwards: tools/streams.py refuses a block that falls through into one of another area."""
+from its cold blocks.  Build afterwards: game/streams.py refuses a block that falls through into one of another area."""
 import sys, re, subprocess, os
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); op, names = sys.argv[1], set(sys.argv[2:])
 cold = set(); allb = set()

@@ -77,7 +77,7 @@ for k in sorted(set(T) | set(cnt)):
         r['f' + sfx] = (5 * r['a' + sfx] / FM['a'] + r['c1' + sfx] / FM['c1']) / 6       # (f: e without the windows: for the split-half check)
     rows.append(r)
 json.dump(dict(model=model, norm=norm, fm=FM, fields_1pc_b1=float(th), fields_1pc_win=float(thw), mx_turns=dict(b1=mxt_b1, win=mxt_w), rows=rows), open(f'{OUT}/rank.json', 'w'))
-for nm in ('a', 'b', 'bx', 'c', 'd', 'e', 'f', 'wb'):   # (sp/mksp.py reads 'bytes' as the image's worth: here the cycles a loop its being hot saves, x 1e6)
+for nm in ('a', 'b', 'bx', 'c', 'd', 'e', 'f', 'wb'):   # (hot/mksp.py reads 'bytes' as the image's worth: here the cycles a loop its being hot saves, x 1e6)
     json.dump({'log': f'{B1} {WIN}', 'weight': nm, 'use': [dict(sprite=r['sprite'], palette=r['palette'], across=r['across'], bytes=round(r[nm] * 1e6), images=r.get('b1_hot', 0) + r.get('b1_sheet', 0)) for r in sorted(rows, key=lambda r: -r[nm]) if r[nm] > 0]}, open(f'{OUT}/hotuse-{nm}.json', 'w'), indent=0)
 print(json.dumps({k: v for k, v in model.items() if k != 'cells'}, indent=1)); print(norm, 'worst 1% from', th, thw)
 print('mean fields a loop:', FM)

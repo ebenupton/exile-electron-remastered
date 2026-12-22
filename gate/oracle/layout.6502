@@ -1,0 +1,265 @@
+\ layout.6502 -- the banked BBC Micro build of enhanced Exile: one source
+\ (src/exile.6502), emitted per area by game/streams.py, assembled here in one pass.
+\
+\   main RAM  &01F0-LOW_END   the low area: the original's tables and game state at
+\                             their own addresses (&0200-&0B78), then the low code (the
+\                             IRQ, sound, keyboard, samples' player, ...), the glue
+\                             (bank switching, the handler dispatch), the stubs and the
+\                             samples
+\   bank H    &8000-HOT_END   &8000-&80FF zero (the plotter's overrun), the common area
+\                             (&8100-COMMON_END), then the hot area
+\   bank C    &8000-COLD_END  the same, then the cold area
+\
+\ The common area is assembled once, here, and tools/mkimages.py puts its bytes at the
+\ start of both bank images.
+
+INCLUDE "build/exile-config.6502"
+INCLUDE "common/espad.6502"           \ (ESPAD, ESPADS: exact delays)
+IF ELK
+\ The Electron (ELK=1): the banks are sideways RAM slots 4, 5 and 6 (the engine's), paged at
+\ &FE05; main RAM up to &2F00 (elkgame's dummy page, then its 20K screen ring at &3000)
+HBANK = 4
+CBANK = 5
+EBANK = 6
+KBANK = 7                       \ the kernel bank (KQ: src/kqk.6502)
+ROMSEL_REG = &FE05
+INCLUDE "build/engine.6502"
+ELSE
+HBANK = 6
+CBANK = 7
+ROMSEL_REG = &FE30
+ENDIF
+
+ORG &01F0
+IF ELK
+GUARD &2F00
+ELSE
+GUARD &4000
+ENDIF
+.LOW_START
+INCLUDE "build/exile-low.6502"
+.LOW_CODE_END
+INCLUDE "gate/oracle/glue.6502"
+IF ELK
+IF KQ
+IF ENG_HTB <> 0
+KQ_BELOW = 1                    \ (the banded frame)
+ELSE
+KQ_BELOW = 0
+ENDIF
+INCLUDE "src/kqc.6502"
+ENDIF
+INCLUDE "src/elk.6502"
+ENDIF
+IF DEFERRED
+INCLUDE "src/deferred.6502"
+ENDIF
+INCLUDE "build/exile-stubs.6502"
+INCLUDE "build/exile-lowhot.6502"   \ (rarely run hot-side code in main RAM: game/streams.py lowhot)
+IF ELK
+INCLUDE "build/exile-lowcold.6502"  \ (rarely run cold code in main RAM, the cold bank paged: game/streams.py lowcold)
+IF STRIP = 0
+INCLUDE "src/engr-low.6502"         \ (the background renderer's slow loop: src/engr.6502)
+ENDIF
+ENDIF
+.LOW_END
+IF ELK
+ASSERT LOW_END <= &2F00 AND LOW_END - LOW_START + &3000 <= &5F00          \ (the boot code at &5F00, above the image stashed at &3000 and below BASIC's screen, gate/h/elk.mjs, copies the image down in whole pages from &01F0)
+ENDIF
+IF ELK
+SAVE "build/elk-EXL.bin", LOW_START, LOW_END
+ELSE
+SAVE "build/EXL.bin", LOW_START, LOW_END
+ENDIF
+
+ORG &8000
+GUARD &C000
+\ &8000-&80FF stays zero in both banks: the sprite plotter runs past the end of the
+\ screen (&7FFF) by up to a page, which the original kept clear for it (S.INIT zeroes
+\ its sideways RAM bank's &8000-&80FF)
+.PLOT_OVERRUN
+IF ELK
+INCLUDE "build/exile-hot0.6502"   \ (hot-only data in the hot bank's copy of this page: game/streams.py hot0; gate/h/elk.mjs
+ASSERT P% <= &8100              \ zeroes it in the cold and kernel banks' images)
+ORG &8100
+ELSE
+    SKIP &100
+ENDIF
+.COMMON_START
+INCLUDE "build/exile-common.6502"
+INCLUDE "gate/oracle/glue-common.6502"
+INCLUDE "build/exile-stubsc.6502"   \ (the busiest far-call stubs: game/streams.py, gate/oracle/stubs-common.txt)
+.COMMON_END
+INCLUDE "build/exile-hot.6502"
+.HOT_END
+IF ELK
+SAVE "build/elk-EXH.bin", &8000, HOT_END
+ELSE
+SAVE "build/EXH.bin", &8000, HOT_END
+ENDIF
+
+CLEAR &8000, &C000
+ORG COMMON_END
+IF KQ
+particle_stack_C = &BF00        \ (the particles' table: the bank's last page, for the kernels' exact times)
+IF TESTBED
+GUARD &C000                     \ (the testbed has no particles: its code may run on into their page)
+ELSE
+GUARD &BF00
+ENDIF
+ELSE
+GUARD &C000
+ENDIF
+INCLUDE "build/exile-cold.6502"
+.cold_sheet_end                 \ (the sprite sheet is the last of the cold stream)
+IF ROWS
+SKIP 40                         \ (a line of no sprite, for the row renderer: src/engrow.6502 rr_line)
+ENDIF
+IF ELK
+IF KQ
+PRINT "cold code ends", ~P%, " (the particles align from the next page)"
+INCLUDE "src/kq.6502"
+ENDIF
+ENDIF
+IF DEFERRED
+INCLUDE "gate/oracle/kernels.6502"
+ENDIF
+IF ROWS
+INCLUDE "src/engrow.6502"       \ (the row renderer: the window's vertical steps through elkgame)
+ENDIF
+IF TESTBED
+INCLUDE "src/testbed.6502"       \ (the scrolling testbed: at the cold bank's end, where it moves nothing)
+ENDIF
+.COLD_END
+IF ELK
+SAVE "build/elk-EXC.bin", COMMON_END, COLD_END
+IF KQ
+\ ---- the kernel bank (slot 7): the cold bank's common area and sprite sheet as they are (the
+\ sheet is the last of the cold bank's own stream; fused.6502 follows it at f_ptab), and the
+\ kernels where the cold bank's code was
+CLEAR COMMON_END, sprite_data_align_C
+ORG COMMON_END                  \ the kernlo area (game/streams.py): rarely run kern routines, below the sheet
+GUARD sprite_data_align_C
+INCLUDE "build/exile-kernlo.6502"
+.KERNLO_END
+kq_k_org = (cold_sheet_end + 255) AND &FF00
+CLEAR kq_k_org, &C000
+GUARD &C000
+ORG kq_k_org                    \ (above the sheet, where the kernel queue has always been)
+INCLUDE "src/kqk.6502"
+INCLUDE "build/fused-k.6502"    \ the fused line (gate/oracle/fused.6502 with the plotter's labels _K)
+INCLUDE "build/exile-kern.6502" \ the kern area (game/streams.py): the plotter, and rarely run hot-side routines, behind stubs
+.KERN_END
+SAVE "build/elk-EXK.bin", COMMON_END, KERN_END
+PRINT "kernel", ~kq_k_org, "-", ~KERN_END, " free ", &C000-KERN_END, " and ", sprite_data_align_C-KERNLO_END, " below the sheet"
+\ ---- the engine bank's extension (src/engr.6502): elkgame's tile set for Exile and its renderer,
+\ above elkgame's own image (build/elk-ENG.bin, HOSTBUF: ends below ENGX_ORG); tools/scroll/engsplice.py
+\ fills its tables from the game's images.  The strip's column buffer HBUF is elkgame's, this bank.
+IF STRIP
+ENGX_ORG = &9F00                \ (the scroll bank: above elkgame's image and its eight-column buffer, a page a phase)
+ELSE
+ENGX_ORG = &A800
+ENDIF
+CLEAR ENGX_ORG, &C000
+ORG ENGX_ORG
+GUARD &C000
+IF STRIP
+INCLUDE "src/engs.6502"
+ELSE
+INCLUDE "src/engr.6502"
+ENDIF
+.ENGX_END
+SAVE "build/elk-ENGX.bin", ENGX_ORG, ENGX_END
+PRINT "engine extension", ~ENGX_ORG, "-", ~ENGX_END, " free ", &C000-ENGX_END
+ENDIF
+ELSE
+SAVE "build/EXC.bin", COMMON_END, COLD_END
+ENDIF
+
+IF ELK=0                        \ (the Electron's cold routines: their stubs are generated whatever
+elk_screen_offset_C = 0         \ the build, and only the Electron build calls them)
+elk_clear_rows_C = 0
+elk_page = 0
+ENDIF
+
+IF KQ                           \ (the game's own particle code, not in the Electron's build: its stubs' names)
+particle_evolution_C = 0
+ENDIF
+IF DEFERRED=0 AND PISO=0        \ (deferred-only routines that the generated stubs name)
+particles_add_C = 0
+particles_update_C = 0
+ENDIF
+
+\ ---- the fixed addresses ----------------------------------------------------------
+ASSERT unused_USERV = &0200                 ; IRQ1V at &0204
+ASSERT particle_tables = &0206
+ASSERT game_time = &07FF                    ; the game state, as the original (the
+IF ELK                                      ; regression stimulus hashes &0800-&0B78; the Electron's object stack
+ASSERT object_stack_hole = &0860             ; is in the hot bank, its place here kept: harness/elkloop.mjs reads it there)
+ASSERT object_stack_energy - object_stack_type = &0926 - &0860
+ELSE
+ASSERT object_stack_type = &0860
+ASSERT object_stack_energy = &0926
+ENDIF
+ASSERT sprite_and = &0B78
+ASSERT ELK OR (samples_base AND &FF) = 0
+
+\ the key functions are in the hot bank: process_keys puts bit 7 back (ORA #&80)
+ASSERT (change_to_weapon AND &C000) = &8000 AND (drop_object AND &C000) = &8000
+ASSERT (f9_pressed AND &C000) = &8000 AND (fire_weapon AND &C000) = &8000
+ASSERT (lower_gun_aim AND &C000) = &8000
+ASSERT (move_down AND &C000) = &8000 AND (move_left AND &C000) = &8000
+ASSERT (move_right AND &C000) = &8000 AND (move_up AND &C000) = &8000
+ASSERT (or_extra_with_0f AND &C000) = &8000 AND (p_pressed AND &C000) = &8000
+ASSERT (pause AND &C000) = &8000 AND (pick_up_object AND &C000) = &8000
+ASSERT (play_whistle_1 AND &C000) = &8000 AND (play_whistle_2 AND &C000) = &8000
+ASSERT (raise_gun_aim AND &C000) = &8000 AND (reset_gun_aim AND &C000) = &8000
+ASSERT (retrieve_object AND &C000) = &8000 AND (scroll_viewpoint AND &C000) = &8000
+ASSERT (store_object AND &C000) = &8000 AND (store_teleport AND &C000) = &8000
+ASSERT (swap_direction AND &C000) = &8000 AND (teleport_player AND &C000) = &8000
+ASSERT (throw_object AND &C000) = &8000 AND (use_booster AND &C000) = &8000
+ASSERT (volume_control AND &C000) = &8000
+
+PRINT "low   ", ~LOW_START, "-", ~LOW_END, " (code to ", ~LOW_CODE_END, ")"
+PRINT "common", ~COMMON_START, "-", ~COMMON_END
+PRINT "hot   ", ~COMMON_END, "-", ~HOT_END, " free ", &C000-HOT_END
+PRINT "cold  ", ~COMMON_END, "-", ~COLD_END, " free ", &C000-COLD_END
+
+IF ELK
+\ ---- the Electron harness's boot (gate/h/elk.mjs): CALLed from BASIC with the low image
+\ stashed at &3000 (below the text screen: it is over 8K now) and the banks loaded; copies the image down and starts
+CLEAR &5F00, &6000
+ORG &5F00
+.elkboot
+    SEI
+    CLD
+    LDY #0
+    LDX #HI(LOW_END-LOW_START+255)
+.eb_l
+    LDA &3000,Y
+.eb_s
+    STA LOW_START,Y
+    INY
+    BNE eb_l
+    INC eb_l+2
+    INC eb_s+2
+    DEX
+    BNE eb_l
+    JMP elk_start
+SAVE "build/elk-BOOT.bin", elkboot, P%
+ENDIF
+
+\ ---- the loader ($.ExileMC) ------------------------------------------------------------
+IF ELK=0
+INCLUDE "gate/oracle/loader.6502"
+ENDIF
+ASSERT (wall_base_y_lookup AND &FF) = 0
+ASSERT (sprite_data_C AND 31) = 0                   ; the line kernel's reads never cross a page            ; read through a pointer whose low byte is an offset
+IF ELK=0
+ASSERT LOW_END <= &3E75                           ; &3E75-&3FFF: the original left it free below the screen
+ENDIF
+\ the sprite tables are read past their ends (with an object's stale sprite number), so
+\ they keep the original's order and adjacency: width, height, offset a, offset b
+ASSERT sprite_height_lookup = sprite_width_lookup + 125
+ASSERT sprite_offset_a_lookup = sprite_height_lookup + 125
+ASSERT sprite_offset_b_lookup = sprite_offset_a_lookup + 125

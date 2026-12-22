@@ -56,7 +56,7 @@ Compiled read-only from four parallel reading passes over the plan, side docs, s
 
 | Name | What | Source | Worth | Status | Prerequisite |
 |---|---|---|---|---|---|
-| `vw_make` to AUX | `vw_make` and helpers (510 B in `min/gfx.6502`) behind a 40-cycle thunk | 81.8, 82.8, 84.7 | E +470 bank B = 60 / 30 / 120 | OPEN | 470 B of AUX that survives the Supervisor (largest 422) |
+| `vw_make` to AUX | `vw_make` and helpers (510 B in `game/gfx.6502`) behind a 40-cycle thunk | 81.8, 82.8, 84.7 | E +470 bank B = 60 / 30 / 120 | OPEN | 470 B of AUX that survives the Supervisor (largest 422) |
 | Remaining handlers into the bank | 39 of 82 entries banked; `handle_bird_red`, `handle_frogman_red`, `handle_maggot`, `enemy_fire_velocity_calculation` are cold | 82.3, 84.7 | E 0.10-0.15 a byte; all about 206 weighted | PARTIAL | About 1,900 bank B |
 | All handlers pinned | Literal "handlers are hot" | 81.3; `place2/REPORT.md` | M +6.0% mean, +8.1% worst 1% at that room | REJECTED at current room | 1,500 B to break even |
 | Warm cold code back | e.g. the 298 B evicted in 88 (about 30 cycles) | 41, 88.2 | 0.1-0.24 a byte | OPEN | Bank bytes |

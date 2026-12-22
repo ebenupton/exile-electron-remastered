@@ -1,0 +1,10 @@
+main/sv: the Supervisor's F1 Status, F2 See position and F6 Score Breakdown (plan section 56), assembled by main/sv.6502 into the
+disc's SV (main memory &1D00) and SVA (the AUX bank, &8A67-&AFFF, loaded through the screen; fin.py appends its checksum).
+
+gen_main.6502, gen_aux.6502, gen_eq.6502 are the original Supervisor's own code and data (its copy of the game's sprite plotter, tile
+plotter, map generator, object updates and scoring, its text plotter, tables, map data and sprite sheet), every line labelled o_xxxx
+by its address in the original, made by build/min/stage/sv/tools/conv.py from level7.org.uk's disassembly
+(build/min/stage/ui/ref/sup.txt) and the original's running bytes (build/min/stage/ui/font/bbc/ram_menu.bin: beebjit, disc/Exile.ssd,
+the options screen).  The Electron's changes are conv.py's PATCHES (the screen address: the BBC's 512-byte character rows at &5800,
+MODE 2's 640-byte rows at (16, 56)) and REDIRECT (the screen set-up, the position from AUX_P, keys, the way back to SUPER).
+Remake them with:  python3 build/min/stage/sv/tools/conv.py main/sv

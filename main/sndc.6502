@@ -1,0 +1,13 @@
+\ sndc.6502 -- (st, plan section 58) the sound driver's snd_nr, in the cold area's last free bytes (main/layout.6502): page 1 had no
+\ room once the tick's end grew (main/snd.6502)
+\ ---- snd_nr: A = a random divider for white noise of rate X (the LFSR stepped)
+.snd_nr
+    LDA snd_rnd
+    ASL A
+    BCC P% + 4
+    EOR #&1D
+    STA snd_rnd
+    AND snd_nm,X
+    ORA snd_nl,X
+    RTS
+\ (E23: sq_del is the game bank's: game/sndg.6502)

@@ -36,7 +36,7 @@ It differs from the brief in two places, both forced by room; the rest is as ask
    -1.64% is net of it.
 2. **The tick is the tail's last act** (`sq_end`, main memory, in `snd_rx`'s place at &04F8), as the brief says.
 
-### The items (min/sndk.6502)
+### The items (spr/sndk.6502)
 - Items 5, 4, 3, 2 = channel 3, 2, 1, 0: `st_go`'s body: both envelope halves, the fall of 2, the level, the noise
   channel's threshold and bonus. A channel at rest is padded to the same length. Each leaves its level in `sk_lv`.
 - Item 1 = the choice among the four levels (`st_cmp`'s rule), then `st_div` and `snd_out`: the pseudo-random byte,
@@ -47,18 +47,18 @@ It differs from the brief in two places, both forced by room; the rest is as ask
   the slot would otherwise be cleared unseen.
 - The items do not touch `snd_bv`, `snd_bx`, `snd_used`, `snd_n` or `snd_q`: those stay the old tick's.
 - Every way through an item is padded to one length. The pads are measured on the emulator, not counted, because the
-  tables are on the 1 MHz clock (`min/h/tkcal.mjs`).
+  tables are on the 1 MHz clock (`gate/h/tkcal.mjs`).
 
 ### The hand-over
 - `SQ_N` (&2F03, main memory): the items owed to the next long slot: 0, 5 or 1.
-- **Tail** (`sp/dx.6502 xr_xk` -> `sq_end`): X = `jq_g` as the tail's jobs left it. If it is 5 or more (`SQ_ROOM`), the
+- **Tail** (`hot/dx.6502 xr_xk` -> `sq_end`): X = `jq_g` as the tail's jobs left it. If it is 5 or more (`SQ_ROOM`), the
   tick is handed over (`sq_del`: `SQ_N` set, the game clock stepped there); else the tick runs in the tail as before.
   `jq_g` is 4 at most when the coming long slot steps, so one test covers both conditions. The next tail's time (`xb`)
   is stored after the tick.
 - **Tail-less field with nothing dirty** (`lw_ntx`): always hands over (the whole room is free, no step is coming).
 - **Tail-less field with a slot dirty**: no tick in the stub any more; `SP_EXEC2` is `SP_EXEC`, and the tail's end decides.
 - **Frame-only field**: unchanged, the stub's `snd_run`.
-- **Long slot** (`sp/part.6502 sl_0`): each unit first asks `SQ_N`; an item's unit goes `sl_it` -> `sq_in` -> AUX.
+- **Long slot** (`hot/part.6502 sl_0`): each unit first asks `SQ_N`; an item's unit goes `sl_it` -> `sq_in` -> AUX.
   Items, then jobs, then particles. All items are done before `snd_w1` at the slot's end.
 - **Safety net**: if `SQ_N` is still not 0 at a hand-over (a long slot that ran no units: a start's first fields, whose
   slots are unlinked), the tick runs in the tail or stub instead and the owed items run when the slot links. One tick a
@@ -84,32 +84,32 @@ main-memory read falls on the clock). Before the pads, the longest channel way w
 | `SK_CU` (fell under 2) | 160 | | `SK_DT` / `SK_DS` / `SK_DN` (tone / silence / noise) | 82 / 114 / 0 |
 | `SK_PC` (channel item's end) | 80 | | `SK_PD` (divider item's end) | 50 |
 
-`sp/costs.6502`: `KP_LP` 102 -> 16 (the eleven tests of `SQ_N` take 86 cycles of the long slot's end pad). Nothing else
-changed there. `KP_TB` &BCA3 -> &BC95 (`sp/place.py`; block order "keys job").
+`hot/costs.6502`: `KP_LP` 102 -> 16 (the eleven tests of `SQ_N` take 86 cycles of the long slot's end pad). Nothing else
+changed there. `KP_TB` &BCA3 -> &BC95 (`hot/place.py`; block order "keys job").
 
 ## Tests (all on the tk1 binaries)
 
 | test | result line |
 |---|---|
 | `gate/snd.sh tk1 tk0` | `writes: A 939, B 939` / `register and value sequences identical` (times 0 to 47 us later) |
-| `node min/h/tkcal.mjs 300` (new) | `tkcal: 300 fields; units 522 x300, 523 x3000; the long slot not 6821: 0; state not as the model after 0` |
-| `python3 min/h/tkpage.py` (new) | `tkpage: 343 instructions, 51 branches, 53 indexed accesses: 0 wrong` |
-| `sp/tcheck.py` / `sp/patcheck.py` | `tcheck: 256 instructions from &BC95 to &BEDD, 23 branches, 26 indexed accesses: 0 wrong` / `patcheck: 708 instructions ... 0 wrong` |
-| `UNIT=506 node min/h/pcal.mjs 6` | `every way through a unit: 506 cycles`; `the long slot 6821 x1500 (to be 6821; KP_LP = 16)`; slots 6, 7, 8: 1171, 1273, 1235 |
-| `SHEET=0 node min/h/jcal.mjs` (tool changed, below) | `units not 515: 0; slots not of their length: 0; screen bytes 1025 checked, 0 not as the model; queue wrong after 0 trials` |
-| `node min/h/pslot_t.mjs` | `pslot_t: 1040 slots timed: 0 not of their length` |
-| `node min/h/pstep_t.mjs 2000` | `pstep_t: 2000 steps: 0 wrong` |
-| `node min/h/pmake_t.mjs` | `pmake_t: 600 first halves, 600 second halves, 600 particles made: 0 wrong` |
-| `python3 sp/lwtest.py` | `lwtest: 2415 return addresses (6 in a read-modify-write window, sent back), 0 wrong` |
-| `python3 sp/kftest.py 20000 8000 .../s22/sp-before` | `kftest: 0 differences` |
-| `ELKX=.../elkx-kb node min/h/kbtest.mjs` | `kbtest: 80 tests ... 0 wrong: PASS` |
+| `node gate/h/tkcal.mjs 300` (new) | `tkcal: 300 fields; units 522 x300, 523 x3000; the long slot not 6821: 0; state not as the model after 0` |
+| `python3 gate/h/tkpage.py` (new) | `tkpage: 343 instructions, 51 branches, 53 indexed accesses: 0 wrong` |
+| `hot/tcheck.py` / `spr/patcheck.py` | `tcheck: 256 instructions from &BC95 to &BEDD, 23 branches, 26 indexed accesses: 0 wrong` / `patcheck: 708 instructions ... 0 wrong` |
+| `UNIT=506 node gate/h/pcal.mjs 6` | `every way through a unit: 506 cycles`; `the long slot 6821 x1500 (to be 6821; KP_LP = 16)`; slots 6, 7, 8: 1171, 1273, 1235 |
+| `SHEET=0 node gate/h/jcal.mjs` (tool changed, below) | `units not 515: 0; slots not of their length: 0; screen bytes 1025 checked, 0 not as the model; queue wrong after 0 trials` |
+| `node gate/h/pslot_t.mjs` | `pslot_t: 1040 slots timed: 0 not of their length` |
+| `node gate/h/pstep_t.mjs 2000` | `pstep_t: 2000 steps: 0 wrong` |
+| `node gate/h/pmake_t.mjs` | `pmake_t: 600 first halves, 600 second halves, 600 particles made: 0 wrong` |
+| `python3 hot/lwtest.py` | `lwtest: 2415 return addresses (6 in a read-modify-write window, sent back), 0 wrong` |
+| `python3 hot/kftest.py 20000 8000 .../s22/sp-before` | `kftest: 0 differences` |
+| `ELKX=.../elkx-kb node gate/h/kbtest.mjs` | `kbtest: 80 tests ... 0 wrong: PASS` |
 | `gate/whole.sh 3000` | `GATE PASS 3000 loops; 3.10 fields a loop; bank free 131 bytes (ends &BF5D)`; pictures 0 wrong; `pfid: PASS` |
 | `bench/vbuild.sh tk1`, `gate/posab.sh tk1 tk0` | `posab tk1 tk0: 112 positions, 34382 loops; 0 not identical (or of another length)` |
 | `gate/edge.sh tk 301 312 4` | `edge 301-312: 12 seeds, 0 not clean` |
 | `gate/quick.sh tk1` | `eqstick rt: EQSTICK PASS` / `eqstick tn: EQSTICK PASS` (pictures 0 wrong); `fxt A`, `B`, `C`: 6000 loops, 0 with something wrong; `uiflow def`, `45`, `p3`, `sd`: 28 ok, 0 FAIL, PASS |
 
 `tkcal` writes the tables, the volume and the driver's zero page at random before a field's interrupt, owes the items,
-and compares everything the tick writes against a model of `snd_tick_g` written from `min/sndg.6502`; it also times
+and compares everything the tick writes against a model of `snd_tick_g` written from `game/sndg.6502`; it also times
 every unit and the slot. It found one real bug while I built it (three pads spoiling Y in the divider's item): fixed.
 
 ## Bytes
@@ -130,17 +130,17 @@ every unit and the slot. It found one real bug while I built it (three pads spoi
   No instruction changed. The game bank image is the same from stage tk1a on.
 - **`gate/snd/fxcap.py`**: its pokes of the tables use `ramw` for an address under &8000 (they were `romw 4`). For
   tree-tk0 it does what it did.
-- **`min/h/jcal.mjs`**: (a) its span starts at `sl_1`, the long slot's own `JSR kj_first` (so 515, not 506): a unit that
+- **`gate/h/jcal.mjs`**: (a) its span starts at `sl_1`, the long slot's own `JSR kj_first` (so 515, not 506): a unit that
   is an item never passes `kj_first`, and a span begun in slot 8 used to end here; (b) it queues at most 16 - `SQ_N`
   columns, which is the contract the tail keeps. Without (b) it reported 2 screen bytes and 1 queue wrong: the test
   overfilling units the tail had given to the tick, not a fault of the build.
-- **`min/mkgame.py`**: lays the four pieces into `AUX.bin` too (the harnesses load that, not the disc's AUX).
-- **`sp/tcheck.py`, `min/mkbanks.py`**: the thunk area is 58 bytes, not 50.
+- **`main/mkgame.py`**: lays the four pieces into `AUX.bin` too (the harnesses load that, not the disc's AUX).
+- **`hot/tcheck.py`, `main/mkbanks.py`**: the thunk area is 58 bytes, not 50.
 
 ## Unfinished or doubtful
 
 - **Not run**: `gate/all.sh`'s long parts: the whole 115,570-loop timing-neutral recording, edge seeds 313-360, the save
-  proofs, the playfield's own tools (`pf/sim.py`, `pftb`: the tile bank is byte-identical to tk0's).
+  proofs, the playfield's own tools (`tile/sim.py`, `pftb`: the tile bank is byte-identical to tk0's).
 - **The tail still runs most ticks of tails that draw.** Counted: of the ticks decided at a tail's end, 40% to 75% stayed
   in the tail, because the jobs had taken the units (or the slot steps). Nearly all of those are silent ticks, which are
   cheap. Keeping a unit back for them at the tail's start (tk2) measured no better than tk1, so it is not in the patch:

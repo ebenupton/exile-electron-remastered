@@ -2,7 +2,7 @@
 
 ## 1. The particle fidelity bar in the worst scenes
 
-**What the check measures** (`min/h/pfid.mjs`, run alone by `gate/pfid.sh`): in two scenes of the recording, how often
+**What the check measures** (`gate/h/pfid.mjs`, run alone by `gate/pfid.sh`): in two scenes of the recording, how often
 a particle is stepped per game loop (the BBC original: 0.94 and 0.98), with other statistics of life, speed and
 spread. The particles' pass steps every particle once for a loop; a loop that begins before the pass is done has no
 pass of its own.

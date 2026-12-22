@@ -6,7 +6,7 @@ R=/Users/ebenupton/exile/port4; BS=$R/build/stage/bench; A=$1; B=${2:-base}; cd 
 bench/posset.sh b2 ${A}v tn 6 > /dev/null
 O=$BS/posab-$A-$B.txt; : > $O; nl=0; bad=0
 for e in $(tr ' ' '\n' < bench/gate-list.txt | grep :); do L=${e%%:*}
-  o=$(node min/h/tracecmp.mjs $BS/b2-${A}v-tn/$L/trace $BS/b2-${B}v-tn/$L/trace $BS/tree-${A}v/build/min/e/symbols.txt $BS/tree-${B}v/build/min/e/symbols.txt 2>&1 | tail -1)
+  o=$(node gate/h/tracecmp.mjs $BS/b2-${A}v-tn/$L/trace $BS/b2-${B}v-tn/$L/trace $BS/tree-${A}v/build/min/e/symbols.txt $BS/tree-${B}v/build/min/e/symbols.txt 2>&1 | tail -1)
   na=$(( $(stat -f %z $BS/b2-${A}v-tn/$L/trace) / 0x459 )); nb=$(( $(stat -f %z $BS/b2-${B}v-tn/$L/trace) / 0x459 ))
   echo "$L ($na / $nb loops): $o" >> $O; nl=$((nl + nb))
   { echo "$o" | grep -q "IDENTICAL at every loop" && [ $na = $nb ]; } || bad=$((bad + 1))

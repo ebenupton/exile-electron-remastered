@@ -10,8 +10,8 @@ everything not listed as changed here; `docs/engine-patches.md` lists the change
 
 | call | where it goes | in | out |
 |---|---|---|---|
-| `JSR TH_SPDRAW` (thunk, &BFDB, the same bytes in every bank) with X = the object's slot (0-15) | **spr** `spr_po` (`sp/pl.6502`): the plot logic | the object in the game's zero page (`this_object_*`, old and new), the skip flags, the views `VW_*` | the skip flags, `this_sprite_width`, `plotter_x` as the original's plotter leaves them; and one act on the slot in the hot bank, or none |
-| the same with X = &80 / &81 | **spr** `vw_go` / `vw_rd` (`sp/vw.6502`): `vw_make`'s long way, first part | the target (zero page), the published window `WP_*` | `VM_N`, `VM_M` (the two views), `VM_B` |
+| `JSR TH_SPDRAW` (thunk, &BFDB, the same bytes in every bank) with X = the object's slot (0-15) | **spr** `spr_po` (`spr/pl.6502`): the plot logic | the object in the game's zero page (`this_object_*`, old and new), the skip flags, the views `VW_*` | the skip flags, `this_sprite_width`, `plotter_x` as the original's plotter leaves them; and one act on the slot in the hot bank, or none |
+| the same with X = &80 / &81 | **spr** `vw_go` / `vw_rd` (`spr/vw.6502`): `vw_make`'s long way, first part | the target (zero page), the published window `WP_*` | `VM_N`, `VM_M` (the two views), `VM_B` |
 | `mx_sync` (cold, main memory): pages the hot bank itself, `JSR SP_DRAW_E` with X = &80, Y = the man's palette bit | **hot** `sp_act` -> `sp_dr`: a loop's start | | every op published two loops ago is drawn before it returns |
 | `JSR TH_PFTARGET` | **tile** `pf_target` | `lw_tg` (4 bytes: byte column, line) | the window's target set |
 | `JMP pq_push` (game bank) | the particles' request ring in main memory (`PQ_*`) | kind, count, the object | the spr bank's units make and move them |
@@ -51,13 +51,13 @@ when forced; every screen write of a sprite in interrupt context; scrolling only
 dirty); `LW_PRE`, `LW_XD`; the water levels `WL_*`; `FL_W`, `QK_EQ`; the keyboard `KB_*`; the published window
 `WP_*`; `VM_N`, `VM_M`, `VM_B` &2F3C-&2F44; `SQ_N` &2F03 (the tick's items owed), `MX_ST` &2F05, `PQ_PS` &2F06; `E_GEN`, `E_VL`, `VW_DV`; the particles' ring `PQ_*`; the sheet span's
 staged variables `xz_*` &0118-&011F and the particles' staged clip `PA_*` &0124-&012E; `VM_ML` &02D1 (vw_make's
-leads and flags). All in `pf/ipc.6502`.
+leads and flags). All in `common/ipc.6502`.
 
 ## 4. Build and checks
 
-`./build.sh`: the hot bank and the spr bank's sprite side (`sp/build.sh`), the tile bank (`pf/build.sh`, elkgame
-from `ek/`), then the game (`min/build.sh`: `min/mkbanks.py` joins the spr bank's pieces and checks the thunks and the
-map's bytes; `min/streams.py` splits the source by area; `min/layout.6502`; the loader, the Supervisor, the disc).
+`./build.sh`: the hot bank and the spr bank's sprite side (`hot/build.sh`), the tile bank (`tile/build.sh`, elkgame
+from `tile/ek/`), then the game (`main/build.sh`: `main/mkbanks.py` joins the spr bank's pieces and checks the thunks and the
+map's bytes; `game/streams.py` splits the source by area; `main/layout.6502`; the loader, the Supervisor, the disc).
 `gate/` holds the gates (`all.sh`: timing-neutral whole recording and the 112 positions, the banks' tools, the edge
 sweep, eqstick, the forced effects, uiflow on four machine models, the save proofs; `whole.sh`: the oracle's
 binaries and trace, the keyboard test, pictures, particle fidelity; `snd.sh`: the effects' write sequences);

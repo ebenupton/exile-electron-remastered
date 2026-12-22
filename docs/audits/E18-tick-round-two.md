@@ -26,8 +26,8 @@ Own worst 0.1% is 16 loops: +0.94% is two fields among them. It arrived with C1 
 noise's second divider is never 0 (its low bits are always set). A tone's tick used to store its divider in `snd_s2`
 too, only so that the stub's compare would find it already written. Now a tone leaves `snd_s2` 0, and the stub asks
 `LDA snd_s2 : BEQ` first: a tail-less field's test is 6 cycles for 14, and a field with a tail skips the call to
-`snd_w2` altogether (6 cycles for 26). Changed: the tone's way in `min/sndg.6502` and in the divider's item
-(`min/sndk.6502`, `SK_DT` 82 -> 86), `lw_ntx` (`min/lowsd.6502`), `lw_dr` (`min/low2.6502`), `tkcal`'s model.
+`snd_w2` altogether (6 cycles for 26). Changed: the tone's way in `game/sndg.6502` and in the divider's item
+(`spr/sndk.6502`, `SK_DT` 82 -> 86), `lw_ntx` (`main/lowsd.6502`), `lw_dr` (`main/low2.6502`), `tkcal`'s model.
 `low2` had 3 bytes free and this needs 4: `lw_nt`'s `STA LW_XD` moved to be `lw_ntx`'s first instruction.
 One difference in principle: while `snd_susp` holds the driver off the hardware, the old code could make a tone's
 second write after the suspension ended; now `snd_w1`'s owed write alone does it. Nothing in the port sets `snd_susp`.
@@ -84,17 +84,17 @@ saving as C3, which did not show).
 | test | result line |
 |---|---|
 | `gate/snd.sh tk4 tk0` | `writes: A 939, B 939` / `register and value sequences identical` |
-| `node min/h/tkcal.mjs 300` | `tkcal: 300 fields; units 522 x300, 523 x3000; the long slot not 6821: 0; state not as the model after 0` |
-| `python3 min/h/tkpage.py` | `tkpage: 339 instructions, 51 branches, 53 indexed accesses: 0 wrong` |
-| `sp/tcheck.py` / `sp/patcheck.py` | `tcheck: 256 instructions from &BC98 to &BEE0, 23 branches, 26 indexed accesses: 0 wrong` / `patcheck: 708 instructions ... 0 wrong` |
-| `UNIT=506 node min/h/pcal.mjs 6` | `every way through a unit: 506 cycles`; `the long slot 6821 x1500`; slots 6, 7, 8: 1171, 1273, 1235; no pad in `sp/costs.6502` changed |
-| `SHEET=0 node min/h/jcal.mjs` | `units not 515: 0; slots not of their length: 0; screen bytes 1072 checked, 0 not as the model; queue wrong after 0 trials` |
-| `node min/h/pslot_t.mjs` | `pslot_t: 1040 slots timed: 0 not of their length` |
-| `node min/h/pstep_t.mjs 2000` | `pstep_t: 2000 steps: 0 wrong` |
-| `node min/h/pmake_t.mjs` | `pmake_t: 600 first halves, 600 second halves, 600 particles made: 0 wrong` |
-| `python3 sp/lwtest.py` | `lwtest: 2415 return addresses (6 in a read-modify-write window, sent back), 0 wrong` |
-| `python3 sp/kftest.py 20000 8000 .../s22/sp-before` | `kftest: 0 differences` |
-| `ELKX=.../elkx-kb node min/h/kbtest.mjs` | `kbtest: 80 tests ... 0 wrong: PASS` |
+| `node gate/h/tkcal.mjs 300` | `tkcal: 300 fields; units 522 x300, 523 x3000; the long slot not 6821: 0; state not as the model after 0` |
+| `python3 gate/h/tkpage.py` | `tkpage: 339 instructions, 51 branches, 53 indexed accesses: 0 wrong` |
+| `hot/tcheck.py` / `spr/patcheck.py` | `tcheck: 256 instructions from &BC98 to &BEE0, 23 branches, 26 indexed accesses: 0 wrong` / `patcheck: 708 instructions ... 0 wrong` |
+| `UNIT=506 node gate/h/pcal.mjs 6` | `every way through a unit: 506 cycles`; `the long slot 6821 x1500`; slots 6, 7, 8: 1171, 1273, 1235; no pad in `hot/costs.6502` changed |
+| `SHEET=0 node gate/h/jcal.mjs` | `units not 515: 0; slots not of their length: 0; screen bytes 1072 checked, 0 not as the model; queue wrong after 0 trials` |
+| `node gate/h/pslot_t.mjs` | `pslot_t: 1040 slots timed: 0 not of their length` |
+| `node gate/h/pstep_t.mjs 2000` | `pstep_t: 2000 steps: 0 wrong` |
+| `node gate/h/pmake_t.mjs` | `pmake_t: 600 first halves, 600 second halves, 600 particles made: 0 wrong` |
+| `python3 hot/lwtest.py` | `lwtest: 2415 return addresses (6 in a read-modify-write window, sent back), 0 wrong` |
+| `python3 hot/kftest.py 20000 8000 .../s22/sp-before` | `kftest: 0 differences` |
+| `ELKX=.../elkx-kb node gate/h/kbtest.mjs` | `kbtest: 80 tests ... 0 wrong: PASS` |
 | `gate/whole.sh 3000` | `GATE PASS 3000 loops; 3.04 fields a loop; bank free 57 bytes (ends &BFA7)` |
 | `bench/vbuild.sh tk4`, `gate/posab.sh tk4 tk0` | `posab tk4 tk0: 112 positions, 34382 loops; 0 not identical (or of another length)` |
 | `gate/edge.sh tk 301 312 4` | `edge 301-312: 12 seeds, 0 not clean` |

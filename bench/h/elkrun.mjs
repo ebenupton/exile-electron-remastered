@@ -1,5 +1,5 @@
-// elkrun.mjs [LOOPS]: the minimal port's Electron build (min/build.sh: build/min/e) on the emulated Electron
-// (build/min/elkx: min/h/mkelkx.sh) against the oracle's trace (build/min/otrace.bin: min/h/oracle.mjs).
+// elkrun.mjs [LOOPS]: the minimal port's Electron build (main/build.sh: build/min/e) on the emulated Electron
+// (build/min/elkx: gate/h/mkelkx.sh) against the oracle's trace (build/min/otrace.bin: gate/h/oracle.mjs).
 // The three banks, low and cold are loaded, zero page is given its first state and the game entered, as the
 // disc's loader does.  At every entry to process_keys the loop's keys (build/min/loopkeys.bin) are written to
 // keys_pressed, and zero page &00-&DF and the state block (the oracle's &0800-&0B78, here in the bank from
@@ -13,14 +13,14 @@
 //        PIC, MAXBAD (differing loops shown before stopping: 3), FROM (first loop compared), PCPROF (file: elkx's
 //        per-address profile of the run), SHOWZ (list the ignored bytes that differed), TRACEOUT (file: this run's
 //        own trace, in the oracle's format), ELKX, BUILD, FORCEPAN ("x,y": the pan held there, the cursor keys not given), PVIS (file: at every process_keys the player (slot 0) against the
-//        window as it is and as targeted, a line of numbers a loop: min/h/pvis.py sums it)
+//        window as it is and as targeted, a line of numbers a loop: gate/h/pvis.py sums it)
 import { keycmds, keysetup } from "/Users/ebenupton/exile/port/min/h/keys.mjs"; import * as WA from "/Users/ebenupton/exile/port/harness/water.mjs";
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline"; import crypto from "crypto";
 const RINGDIG = process.env.RINGDIG ? fs.openSync(process.env.RINGDIG, "w") : null;   // (section 50: a digest of the window's and the gap's bytes at each picture check)
 const ROOT = "/Users/ebenupton/exile/port", R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
 const LOOPS = +(process.argv[2] || 1e9), PIC = +(process.env.PIC ?? 5), MAXBAD = +(process.env.MAXBAD || 3), FROM = +(process.env.FROM || 0);
 const symf = (f) => Object.fromEntries([...fs.readFileSync(f, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]]));
-const o4m = () => { const s = symf(process.env.SPSYM || `${ROOT}/build/sp/symbols.txt`); return ["sd_w", "dw_wt", "sd_w0", "sd_w1"].filter((n) => s[n] !== undefined).map((n) => ` ${h(s[n])}:${SPB}:1`).join(""); };   // (o4: the sprite bank's wait for an op to be drawn (sp/po.6502 sd_w) is a timing-neutral stall: a field falls there)
+const o4m = () => { const s = symf(process.env.SPSYM || `${ROOT}/build/sp/symbols.txt`); return ["sd_w", "dw_wt", "sd_w0", "sd_w1"].filter((n) => s[n] !== undefined).map((n) => ` ${h(s[n])}:${SPB}:1`).join(""); };   // (o4: the sprite bank's wait for an op to be drawn (hot/po.6502 sd_w) is a timing-neutral stall: a field falls there)
 const P = symf(`${B}/symbols.txt`), O = symf(process.env.TRACESYM || `${R}/o/symbols.txt`); const h = (n) => n.toString(16), h2 = (n) => n.toString(16).padStart(2, "0");   // (hot: TRACESYM, the reference trace's own build's symbols, for the pointers' pages (DELTA) when the reference is a port's trace)
 let PFB = 6, SPB = 5, GMB = 4, AXB = 7; P.PF_X = parseInt(/PF_X = &(\w+)/.exec(fs.readFileSync(`${B}/banks.6502`, "utf8"))[1], 16);
 // (section 50, BG8: the window's background is colour 8 (the byte &C0), colour 0 black always: the playfield's symbols say which (pf_bg8);
@@ -52,7 +52,7 @@ await cmd("boot 2.5");
   await cmd(`rom ${PFB} 0 ${B}/PF.bin`); await cmd(`rom ${SPB} 0 ${B}/SP.bin`); await cmd(`rom ${GMB} 0 ${B}/GAME.rom`); await cmd(`rom 7 0 ${B}/AUX.bin`);
   { const f = `${TMP}/minbanks-${tag}.bin`; fs.writeFileSync(f, Buffer.from([PFB, SPB, GMB, AXB]));   // (the loader, from where it has no more to ask of the filing system: ld_go)
     await cmd(`ram 1d00 ${B}/LOWIMG`); await cmd(`ram ${h(P.ld_start)} ${B}/LOADER.bin`); await cmd(`ram ${h(P.ld_bank)} ${f}`); fs.unlinkSync(f);
-    // TN="SEED P256": the timing-neutral run (min/h/mkelkx-tn.sh's emulator, ELKX=build/min/tn/elkx): the foreground takes no time and
+    // TN="SEED P256": the timing-neutral run (gate/h/mkelkx-tn.sh's emulator, ELKX=build/min/tn/elkx): the foreground takes no time and
     // the fields fall at marked fetches (gfx_sync: one always; p_found and L1DFA, each object's turn and its plot: P256 in 256), by SEED
     if (process.env.TN) { const [sd, pr] = process.env.TN.split(/\s+/); await cmd(`tn ${sd} ${pr} ${h(P.min_start)} ${GMB} ${h(P.gfx_sync)}:${GMB}:1 ${h(P.p_found)}:${GMB}:0 ${h(P.L1DFA)}:${GMB}:0${o4m()}`);
       if (process.env.TNZ) await cmd(`tnz ${h(P.play_sound_out2)} ${GMB} 9b:0 9c:0`); }   // (play_sound leaves its caller's return address in zp_various_9b/9c: the game's state then depends on where the code is: section 14)
@@ -201,7 +201,7 @@ if (!KEYOFF) { const r0 = Buffer.alloc(REC); fs.readSync(T, r0, 0, REC, 0); cons
 else if (!BOOTDISC) { const r = await cmd("run 600"); if (!r.startsWith("@hit")) { console.log(`the restored game did not reach its first process_keys (${r})`); process.exit(2); } }   // (hot: a position started by its images (stage/hot/tools/mkpos.py): the loader runs first, then the watch on screen memory)
 // XHITS=sym,sym...: more places counted (the sprite bank's symbols, or game:sym for the game bank's), printed at the end
 const XH = (process.env.XHITS || "").split(",").filter(Boolean).map((n) => n.startsWith("game:") ? [n, P[n.slice(5)] + GMB * 65536] : [n, SPV[n] + SPB * 65536]); for (const q of XH) HITS.push(q);
-// PLOG=prefix: every image the plotter draws (elkx plog at q_all, sp/plot.6502): prefix.log: sprite, palette, across, hot, byte columns, rows, up-down,
+// PLOG=prefix: every image the plotter draws (elkx plog at q_all, hot/plot.6502): prefix.log: sprite, palette, across, hot, byte columns, rows, up-down,
 // in every class's rows, first line, class bound, world column, window column, the image's first byte column, alignment, width, rows of the image;
 // prefix.loops.json: the count of images at each loop's process_keys (line numbers of the log)
 const PLOG = process.env.PLOG; const plcount = [];
@@ -262,7 +262,7 @@ const fxcheck = async (why, moving = false, xshown = null, qkshown = null) => { 
 };
 let fxwl = null, fxwl2 = null, fxused = null; const PFS = Object.fromEntries([...fs.readFileSync(PFSYMF, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]]));
 const fxfld = async () => { fxwl2 = fxwl; fxwl = await hex("mem 2f08 8");
-  if (PFS.pw_sl !== undefined) { const l = (await hex(`romm ${PFB} ${h(PFS.pw_sl)} 1`))[0], hh = (await hex(`romm ${PFB} ${h(PFS.pw_sh)} 1`))[0]; fxused = Buffer.from([l, l, l, l, hh, hh, hh, hh]); }   // (pan: the level the coming field shows, as the long slot took it: pf/water.6502 pw_sl/pw_sh, all four ranges)
+  if (PFS.pw_sl !== undefined) { const l = (await hex(`romm ${PFB} ${h(PFS.pw_sl)} 1`))[0], hh = (await hex(`romm ${PFB} ${h(PFS.pw_sh)} 1`))[0]; fxused = Buffer.from([l, l, l, l, hh, hh, hh, hh]); }   // (pan: the level the coming field shows, as the long slot took it: tile/water.6502 pw_sl/pw_sh, all four ranges)
   await cmd("fields 1"); };
 const ramw = async (a, bytes) => { const f = `${TMP}/fxram-${tag}.bin`; fs.writeFileSync(f, Buffer.from(bytes)); await cmd(`ram ${h(a)} ${f}`); };
 const wmove = []; let lastpic = -1e9; const lag = { n: 0, still: 0, mx: 0, my: 0, sx: 0, sy: 0, hx: {}, hy: {} };
@@ -373,7 +373,7 @@ for (; loop < N; loop++) {
   if (process.env.WW && loop === +process.env.WWAT) { ep.stdin.write("wwlog\n"); for (;;) { const l = await new Promise((r) => { if (lines.length) r(lines.shift()); else waiters.push(r); }); console.log(l); if (l.startsWith("@ok")) break; } break; }
   if (PLOG) { const q = await hex(`romm ${SPB} ${h(SPV.q_puts)} 3`); plcount.push(q[0] | q[1] << 8 | q[2] << 16); }
   { let kr = K.subarray(39 * (loop + KEYOFF), 39 * (loop + KEYOFF) + 39); if (FORCEPAN) { kr = Buffer.from(kr); kr.fill(0, 15, 19); await cmd(`rput ${GMB} ${h(P.scroll_offset_x)} ${h2(FORCEPAN[0] & 255)}`); await cmd(`rput ${GMB} ${h(P.scroll_offset_y)} ${h2(FORCEPAN[1] & 255)}`); }
-    for (const q of keycmds(P, GMB, kr)) await cmd(q); }   // (the loop's recorded keys, by the build's kind: min/h/keys.mjs; FORCEPAN: the pan held, the cursor keys not given)
+    for (const q of keycmds(P, GMB, kr)) await cmd(q); }   // (the loop's recorded keys, by the build's kind: gate/h/keys.mjs; FORCEPAN: the pan held, the cursor keys not given)
   if (STORM) await storm();
   if (process.env.PCPROF0 && loop === +(process.env.PCPROF0AT || 3)) await cmd(`pcprof ${process.env.PCPROF0}`);   // (hot: the profile so far, to be taken off the end's: the start's redraw left out)
   const r = await cmd("run 3000");
@@ -383,7 +383,7 @@ for (; loop < N; loop++) {
   if (loop === 100) { f0 = fields; l0 = loop; }
   const z = await hex("snap 0 e0"), t = await hex(`snapr ${h(P.game_time + 1)} 379`);
   if (tout) { fs.writeSync(tout, z); fs.writeSync(tout, t); }
-  if (GTOUT) fs.writeSync(GTOUT, await hex(`snapr ${h(P.game_time)} 4`));   // (fx: the game clock, game_time's four bytes, a loop: min/h/tracecmp.mjs GTA/GTB)
+  if (GTOUT) fs.writeSync(GTOUT, await hex(`snapr ${h(P.game_time)} 4`));   // (fx: the game clock, game_time's four bytes, a loop: gate/h/tracecmp.mjs GTA/GTB)
   if (process.env.SAVEAT && loop === +process.env.SAVEAT) {   // (ui: SAVEAT=L SAVENAME=N: SHIFT+f9's effect at loop L (f9_arm's patch: the next loop's boundary leaves for the Supervisor), then its F5)
     const f = `${TMP}/minf9-${tag}.bin`; fs.writeFileSync(f, Buffer.from([P.f9_save & 255, P.f9_save >> 8])); await cmd(`rom ${GMB} ${h(P.main_loop + 1 - 0x8000)} ${f}`); fs.unlinkSync(f);
     await cmd("bp 0 99"); await cmd(`bp ${h(P.f9_save)} 99`); const r9 = await cmd("run 3000"); { const z9 = await hex("snap 0 e0"), b9 = await hex(`romm ${GMB} ${h(P.background_strip_cache_sprite)} 383`); fs.writeFileSync(`${TMP}/save-state.bin`, Buffer.concat([b9, z9])); if (process.env.SAVEDUMP) { fs.writeFileSync(`${TMP}/save-bank.bin`, await hex(`romm ${GMB} 8000 4000`)); fs.writeFileSync(`${TMP}/save-main.bin`, await hex("snap 0 8000")); } }   // (the game's state at the save: the block and zero page, for tests/posmatch.py)

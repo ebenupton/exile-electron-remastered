@@ -1,8 +1,0 @@
-\ sp/papads.6502: written by sp/paplace.py: the pads before AUX's timed blocks (sp/pa.6502)
-PAD_unit = 161
-PAD_new = 0
-PAD_open2 = 0
-PAD_make = 0
-PAD_out = 0
-PAD_open1 = 0
-PAD_pads = 0

@@ -18,8 +18,8 @@ for l in src:
     for w in re.findall(r'[A-Za-z_]\w*',c):
         if w in labels: roots.add(w)               # data refs, operand refs (LDA label / STA label+1: SMC or data), ASSERTs
 glue=''
-for f in glob.glob(R+'min/*.6502')+[R+'pf/ipc.6502',R+'build/min/e/banks.6502']:
-    if f.endswith('min/exile.6502'): continue
+for f in glob.glob(R+'min/*.6502')+[R+'common/ipc.6502',R+'build/min/e/banks.6502']:
+    if f.endswith('gate/oracle/exile.6502'): continue
     glue+='\n'.join(re.split(r'[\\]',l)[0] for l in open(f,encoding='latin-1').read().split('\n'))
 for w in set(re.findall(r'[A-Za-z_]\w*',glue)):
     if w in labels: roots.add(w)

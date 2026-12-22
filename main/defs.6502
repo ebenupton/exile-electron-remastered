@@ -1,0 +1,4 @@
+\ defs.6502 -- constants the game source names that the oracle's glue (gate/oracle/glue.6502) defines for it
+PPT_LO = &87                    \ the zero page the particle wrappers save and restore (not run in this version)
+PPT_HI = &B7
+toH = 0                         \ (named on the oracle's side of a conditional: not used here)

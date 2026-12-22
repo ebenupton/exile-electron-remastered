@@ -83,7 +83,7 @@
 
 ## Placement
 
-- **990 areas** — The Area tags. Each block's place: `; Area: hot` (the game bank), `cold` (main memory, 1 MHz), `low` (the original's tables and state, in the game bank in the original's order), `common` (page-aligned tables at the bank's start). A tag holds until the next one. tools/streams.py emits the source once for each area.
+- **990 areas** — The Area tags. Each block's place: `; Area: hot` (the game bank), `cold` (main memory, 1 MHz), `low` (the original's tables and state, in the game bank in the original's order), `common` (page-aligned tables at the bank's start). A tag holds until the next one. game/streams.py emits the source once for each area.
 
 ## port4 patches
 
@@ -118,7 +118,7 @@
 - **P29 dead-bank-data** — Unread data and four dead stores out of the bank's low area. keys_pressed, palette_register_data, plotter and sound-chip tables the port does not read. *Worth: 116 bank bytes freed.*
 - **P30 rare-code-outlined** — Twelve rare runs to the cold area. Runs executed at most 0.03 times a loop in every profile (the whole recording, the windows, B2, B4) are outlined to main memory as patch 550 did; handle_chatter_active whole. *Worth: 330 bank bytes freed, 387 cold used.*
 - **P31 dead-code** — Unreachable code removed. The four shift_right_* routines, scroll_screen's test, retrieve_object_if_marked's entry. *Worth: 24 bank bytes freed.*
-- **P32 rare-code-outlined-2** — Six more rare runs to the cold area. With pk_age and gs_far of the glue (min/gfx.6502 to min/gfxc.6502). *Worth: 81 bank bytes freed, 103 cold used.*
+- **P32 rare-code-outlined-2** — Six more rare runs to the cold area. With pk_age and gs_far of the glue (game/gfx.6502 to main/gfxc.6502). *Worth: 81 bank bytes freed, 103 cold used.*
 - **P33 handler-table-cold** — background_objects_handler_lookup to the cold area. A 255-byte table read 1.0 to 4.7 times a loop. *Worth: 256 bank bytes freed, 255 cold used.*
 - **P34 remnants-and-table-pages** — The two 255-byte cold tables each within a page; remnants. Two JMPs to branches; 5 dead cold bytes. *Worth: 2 bank bytes freed.*
 - **P35 placement-repick** — The placement re-pick: eleven cold groups back in the bank. On the final code's profile (docs/repick.md): compare_extra_with_a_and_f with get_biggest_velocity and get_biggest_of_a_and_y, the move_up / booster / whistle group, and nine small groups, four of them handler groups (coronium, cannon, worm, explosion_type_00). Tags only. *Worth: the game's cold code 483 / 755 -> about 350 / 540 cycles a loop; windows +0.01% / -0.05%; 341 bank bytes.*

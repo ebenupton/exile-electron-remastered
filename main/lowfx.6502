@@ -1,0 +1,3 @@
+\ lowfx.6502 -- (fx) once the stub's part for the earthquake's shudder and the background flash (lw_fx, in SPLOW's free bytes).
+\ (pan, section 55: gone.  The flash is taken by the playfield bank's pf_fl, which the stub calls itself, at 2 MHz; the shudder is a
+\ column step, the playfield tail's target less one while QK_R2 = &5A: tile/pf.6502 pt_re.)  Nothing is assembled here.

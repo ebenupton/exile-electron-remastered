@@ -44,7 +44,7 @@ The ten instructions that decide whether the hot bank is entered ran at 1 MHz ev
 - **object_gravity_flags in the bank** with its read-past tail copied (255 bytes): 32 / 47. The best next use of bytes (`A-placement.md`).
 - **The support scan's chain with the common exit not taken** (out-of-line second compares, +48 bytes): about 30 / 45.
 - **get_wall_start_80_83's hit in line at p_lg_cwo_next too** (+80): about 23 / 32.
-- **min/redraw.6502 to the bank** (280 bytes): 35 / 34.
+- **main/redraw.6502 to the bank** (280 bytes): 35 / 34.
 - **Page pads**: placement and these diffs move every branch after them; `pad.py` needs a profile of the merged build to say where 4-10 bytes would buy the 10-20 cycles.
 - **The body's y test in the chain** (the worst windows make 21.6 body calls a loop, 7.6 of them failing y at once, 34 cycles each): needs the two y bounds as immediates in sixteen places (64 cycles a scan to patch) or as zero-page compares (slower than the call it saves on the passing slots): no.
 - **move_object's y branches turned** (6 bytes): about 10 / 3 since round three's 01 took the x half away.

@@ -49,7 +49,7 @@ if cmd == 'carry':
         done.add(p['id']); cur = state(done); e = {k: p[k] for k in ('id', 'name', 'group', 'title', 'desc', 'worth', 'sections') if k in p}
         e['hunks'] = write_patch(e, prev, cur); S.append(e); prev = cur
     assert prev == target
-    e = dict(id='990', name='areas', group='F', title="The Area tags", desc="Each block's place: `; Area: hot` (the game bank), `cold` (main memory, 1 MHz), `low` (the original's tables and state, in the game bank in the original's order), `common` (page-aligned tables at the bank's start). A tag holds until the next one. tools/streams.py emits the source once for each area.")
+    e = dict(id='990', name='areas', group='F', title="The Area tags", desc="Each block's place: `; Area: hot` (the game bank), `cold` (main memory, 1 MHz), `low` (the original's tables and state, in the game bank in the original's order), `common` (page-aligned tables at the bank's start). A tag holds until the next one. game/streams.py emits the source once for each area.")
     write_patch(e, target, tagged); S.append(e); json.dump(S, open(SJ, 'w'), indent=1); print(len(S), 'patches')
 elif cmd == 'check':
     ok = apply_all() == rd(G + '/exile.6502'); print('series check:', 'orig + series == game/exile.6502' if ok else 'DIFFERS'); sys.exit(0 if ok else 1)

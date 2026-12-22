@@ -58,10 +58,10 @@ What the split costs, honestly:
 - The previous build's changes are carried as 64 patches classified by idea (base and removals; the platform; fidelity;
   logic speed-ups; placement). Their intermediate states are not guaranteed to assemble; every patch made here is a
   real commit, built, gated and measured.
-- Placement is in the source: sticky `; Area:` tags (hot / cold / low / common). `tools/streams.py` emits the source
+- Placement is in the source: sticky `; Area:` tags (hot / cold / low / common). `game/streams.py` emits the source
   once for each area; the layout places the hot pass in the game bank and the cold pass in main memory.
   A re-pick rewrites the tags (`tools/retag.py`) and is a patch like any other.
-- The oracle (the BBC build the port is proved against) is the previous build's (`min/exile.6502`, `ORACLE=1`),
+- The oracle (the BBC build the port is proved against) is the previous build's (`gate/oracle/exile.6502`, `ORACLE=1`),
   frozen: its binaries' sums are checked by the gate.
 - The engine (tile, spr, hot, main, loader) is not a patch series on anything: it gets `docs/engine-api.md` and
   `docs/memory-map.md`, and each change made here is listed in `docs/engine-patches.md`.

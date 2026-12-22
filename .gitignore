@@ -2,4 +2,4 @@ build/
 __pycache__/
 *.pyc
 .DS_Store
-ek/build/
+tile/ek/build/

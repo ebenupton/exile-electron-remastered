@@ -2,7 +2,7 @@
 # rptab.py RANKDIR NAME=use-file-letter[:SP_X=V,...] ...: the re-rank's tables in markdown (for docs/repick.md): the model, each ranking's set against the current one, the images' table
 import json, sys, os, re
 sys.argv, args = sys.argv[:1] + ['none'], sys.argv[1:]; here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here); import rppick as P
-sys.path.insert(0, f'{here}/../sp'); import mksp as M
+sys.path.insert(0, f'{here}/../hot'); import mksp as M
 RD = args[0]; J = json.load(open(f'{RD}/rank.json')); V = {(r['sprite'], r['palette'], r['across']): r for r in J['rows']}
 # the sprites' names: the object types whose first sprite it is (game/orig.6502's table and object_sprite_lookup); else the type before, "+n"
 src = open(f'{here}/../game/orig.6502').read(); types = {}
@@ -14,7 +14,7 @@ def name(s):
     if s < 8: return f'the man, image {s}'
     if s in first: return ' / '.join(dict.fromkeys(first[s]))[:44]
     b = max((x for x in first if x < s), default=None); return '' if b is None else f"{' / '.join(dict.fromkeys(first[b]))[:36]} +{s - b}"
-sets = {'now': {tuple(x) for x in P.pick(f'{P.R}/sp/hotuse.json.orig0', P.OLD)['hot']}}; info = {}
+sets = {'now': {tuple(x) for x in P.pick(f'{P.R}/hot/hotuse.json.orig0', P.OLD)['hot']}}; info = {}
 for a in args[1:]:
     nm, spec = a.split('=', 1); u, _, env = spec.partition(':'); e = dict(x.split('=') for x in env.split(',') if x); p = P.pick(f'{RD}/hotuse-{u}.json', e); sets[nm] = {tuple(x) for x in p['hot']}; info[nm] = (u, e, p)
 val = lambda S, w: sum(V[k][w] for k in S if k in V); cs = sets['now']

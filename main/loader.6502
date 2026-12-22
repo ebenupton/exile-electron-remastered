@@ -1,0 +1,346 @@
+\ loader.6502 -- the minimal port's loader: the disc's EXILE, *RUN by !BOOT (section 52: the disc is the product's).  Three ways in:
+\ ld_start (from !BOOT): MODE 6; finds four sideways RAM banks (16K of RAM, no ROM image, each counted once: an alias test as the
+\   user's electron-audio loader's) and shows them; loads the playfield, the sprites, the game and AUX into them (each file to
+\   LOAD_BUF, copied up), then *RUN SUPER: the title and the Supervisor (main/super.6502), which comes back by ld_run.
+\ ld_run (from the Supervisor's F0, MODE 6, the banks' numbers in UI_ZB): the game bank loaded again if it has run (CT_DIRTY), LOW
+\   loaded, the position (AUX_P, main/ui.6502) put into the game bank's state block and LOW's zero page, then ld_go (osr: nothing
+\   of the OS's kept for SHIFT+f9's way back, which resets the OS).
+\ ld_go (the test harness enters here, with the banks and LOAD_BUF already filled, the banks' numbers in ld_bank): with nothing
+\   more to ask of the filing system, copies low and cold down to their place, sets zero page, tells low the banks' numbers, pages
+\   the game and enters it.
+\ Assembled by main/layout.6502 (it knows the game's addresses).  MODE 6: memory to &5FFF is free.
+OSWRCH = &FFEE
+OSCLI  = &FFF7
+LOADER_ORG = &5D00
+LOAD_BUF   = &1D00
+LOW_PAGES  = (cold_end - LOW_ORG + 255) DIV 256
+ZP_IMAGE   = LOAD_BUF + (cold_end - LOW_ORG)
+SND_IMAGE  = ZP_IMAGE + &E0      \ (sfx: the sound driver, page 2 then page 1: after the zero page in LOW)
+SND1_IMAGE = SND_IMAGE + (snd_a_end - snd_a_start)
+LD_TMP     = &4C00               \ (ld_run: the position on its way from AUX to the game bank; above LOW in LOAD_BUF)
+lm_s = &75 : lm_d = &77 : lm_c = &79 : lm_t = &7B   \ (pre-game: the OS's user zero page)
+ASSERT LOAD_BUF + &4000 <= LOADER_ORG AND SND1_IMAGE + (snd_b_end - snd_b_start) <= LD_TMP AND cold_end <= &3000
+ORG LOADER_ORG
+GUARD &6000
+.ld_start                       \ (the start of LOADER.bin, the disc's GO: the harness loads it here)
+.ld_one                         \ file X (0 PF, 1 SP, 2 GAME, 3 AUX) loaded and copied into its bank; X kept
+    STX ld_i
+    JSR ld_cli
+    SEI
+    LDX ld_i
+    LDA ld_bank,X
+    JSR ld_page
+    LDA #HI(LOAD_BUF)
+    STA ld_c1+2
+    LDA #&80
+    STA ld_c2+2
+    LDY #0
+.ld_c1
+    LDA LOAD_BUF,Y
+.ld_c2
+    STA &8000,Y
+    INY
+    BNE ld_c1
+    INC ld_c1+2
+    INC ld_c2+2
+    LDA ld_c2+2
+    CMP #&C0
+    BNE ld_c1
+    JSR ld_back
+    LDX ld_i
+    RTS
+.ld_run                         \ (from the Supervisor's F0: MODE 6, the OS's, the banks' numbers in UI_ZB)
+    LDX #3
+.ld_rb
+    LDA UI_ZB,X
+    STA ld_bank,X
+    DEX
+    BPL ld_rb
+    JSR ld_aux                  \ (AUX paged, interrupts off) has the game bank run since it was loaded?  And the position's kind
+    LDY CT_DIRTY
+    LDA #1
+    STA CT_DIRTY                \ (it will have)
+    LDA CT_KIND
+    STA ld_k
+    LDA CT_COLD                 \ (o5) has the Supervisor's overlay written over AUX's cold area (spr/ax.6502)?  Loaded again below
+    STA ld_cc
+    LDA #0
+    STA CT_COLD
+    JSR ld_back
+    TYA
+    BEQ ld_r1
+    LDX #2
+    JSR ld_one
+.ld_r1
+    LDA ld_cc
+    BEQ ld_r1c
+    LDX #5                      \ (o5) AUXC, AUX's &8A00-&AFFF (the sheet's cold path, the map lookup's last bytes as they are; pa: and the
+    JSR ld_cli                  \ particles, spr/pa.6502)
+    LDA #HI(LOAD_BUF)
+    LDX #&8A
+    LDY #&26
+    JSR ld_page0
+.ld_r1c
+    LDX #4                      \ LOW
+    JSR ld_cli
+    LDA #HI(AUX_P)              \ the position: AUX_P (&500 bytes) to LD_TMP
+    LDX #HI(LD_TMP)
+    LDY #5
+    JSR ld_axmv
+    LDA #LO(LD_TMP + &400)      \ zero page (kind 1: &00-&DF; kind 2: &D9-&DF)
+    LDX #LO(ZP_IMAGE)
+    LDY #&E0
+    LDA ld_k
+    CMP #1
+    BEQ ld_r2
+    LDX #LO(ZP_IMAGE + &D9)
+    LDA #HI(ZP_IMAGE + &D9)
+    STA lm_d+1
+    LDA #&D9
+    LDY #7
+    BNE ld_r3
+.ld_r2
+    LDA #HI(ZP_IMAGE)
+    STA lm_d+1
+    LDA #0
+.ld_r3
+    STA lm_s
+    STX lm_d
+    LDA #HI(LD_TMP + &400)
+    STA lm_s+1
+    JSR ld_mv8
+    SEI                         \ the block (kind 1: all &383 bytes; kind 2: +2 to +&37F) into the game bank
+    LDA ld_bank+2
+    JSR ld_page
+    LDA #LO(LD_TMP)
+    STA lm_s
+    LDA #HI(LD_TMP)
+    STA lm_s+1
+    LDA #LO(background_strip_cache_sprite)
+    STA lm_d
+    LDA #HI(background_strip_cache_sprite)
+    STA lm_d+1
+    LDA #LO(BLK_LEN)
+    STA lm_c
+    LDA #HI(BLK_LEN)
+    STA lm_c+1
+    JSR ld_mv
+    LDA ld_k                    \ (pan, section 55: kind 1, this port's own file or position: the game bank's bytes the original's save
+    CMP #1                      \ leaves out; a BBC Micro's file leaves the fresh game bank's)
+    BNE ld_px
+    LDA LD_TMP + PX_OFF + 0
+    STA scroll_offset_x         \ (main/ui.6502 PX_OFF)
+    LDA LD_TMP + PX_OFF + 1
+    STA scroll_offset_y
+    LDA LD_TMP + PX_OFF + 2
+    STA autofire_timeout
+    LDA LD_TMP + PX_OFF + 3
+    STA player_east_of_76
+    LDA LD_TMP + PX_OFF + 4
+    STA door_data_pointer_store
+    LDA LD_TMP + PX_OFF + 5
+    EOR #&FF                    \ (the marker is kept EOR &FF: zeros give &FF, nothing to take out of a pocket)
+    STA retrieve_object_marker
+.ld_px
+    JSR ld_back                 \ (osr: nothing of the OS's memory kept: SHIFT+f9 starts it afresh, spr/uiaux.6502)
+    JMP ld_go
+.ld_axmv                        \ Y pages from A*256 (in AUX) to X*256 (main memory)
+    STA lm_s+1
+    STX lm_d+1
+    LDX #0
+    STX lm_s
+    STX lm_d
+.ld_pmv                         \ (AUX paged) Y pages, ld_s to lm_d
+    STY lm_c+1
+    LDY #0
+    STY lm_c
+    JSR ld_aux
+    JSR ld_mv
+    JMP ld_back
+.ld_page0                       \ Y pages from A*256 (main memory) to X*256 (in AUX)
+    STA lm_s+1
+    STX lm_d+1
+    LDX #0
+    STX lm_s
+    STX lm_d
+    BEQ ld_pmv
+.ld_mv8                         \ Y bytes (1-255), ld_s to lm_d
+    STY lm_c
+    LDY #0
+    STY lm_c+1
+.ld_mv                          \ ld_c bytes, ld_s to ld_d (paged as it is)
+    LDY #0
+.ld_m1
+    LDA lm_c
+    ORA lm_c+1
+    BEQ ld_mr
+    LDA (lm_s),Y
+    STA (lm_d),Y
+    INC lm_s
+    BNE ld_m2
+    INC lm_s+1
+.ld_m2
+    INC lm_d
+    BNE ld_m3
+    INC lm_d+1
+.ld_m3
+    LDA lm_c
+    BNE ld_m4
+    DEC lm_c+1
+.ld_m4
+    DEC lm_c
+    JMP ld_m1
+.ld_mr
+    RTS
+.ld_aux                         \ AUX paged, interrupts off (A kept)
+    SEI
+    PHA
+    LDA ld_bank+3
+    JSR ld_page
+    PLA
+    RTS
+.ld_back                        \ the OS's bank paged again, interrupts on (A kept)
+    PHA
+    LDA &F4
+    JSR ld_page
+    PLA
+    CLI
+    RTS
+\ ---- from here on nothing is asked of the OS
+.ld_go
+    SEI
+    LDX #LOW_PAGES              \ low and cold down to their place (whole pages; they end below &3000)
+    LDY #0
+.ld_d1
+    LDA LOAD_BUF,Y
+.ld_d2
+    STA LOW_ORG,Y
+    INY
+    BNE ld_d1
+    INC ld_d1+2
+    INC ld_d2+2
+    DEX
+    BNE ld_d1
+    LDX #&DF                    \ the game's first zero page (&00-&DF)
+.ld_z
+    LDA ZP_IMAGE,X
+    STA &00,X
+    DEX
+    CPX #&FF
+    BNE ld_z
+    LDX #snd_a_end - snd_a_start    \ (sfx) the sound driver down to page 2 and the stack page's foot
+.ld_s
+    LDA SND_IMAGE - 1,X
+    STA snd_a_start - 1,X
+    DEX
+    BNE ld_s
+    LDX #0                      \ (counting up: snd_b_start - 1 would be a zero-page address, and wrap there)
+.ld_s1
+    LDA SND1_IMAGE,X
+    STA snd_b_start,X
+    INX
+    CPX #snd_b_end - snd_b_start
+    BNE ld_s1
+    LDA #0                      \ (the driver's zero page, main/snd.6502: not suspended, a write due, the LFSR seeded)
+    STA snd_susp
+    STA snd_wx                  \ (st: nothing for snd_w1 to write before the first tick; no tick under way or owed)
+    STA snd_s1
+    STA XB_Z                    \ (pm: the sprite bank's xb, the tail's time: none until sp_field's)
+    STA snd_s2                  \ (beeps, section 68) the divider 0 (31.25 kHz, inaudible) before anything turns the ULA's sound on
+    STA SQ_N                    \ (TK: none of the tick's items owed to the long slot's units)
+    STA snd_last                \ (the playfield bank's first &FE07 write, SNDBIT): &FE06 held the OS's last note (527 Hz, the boot
+    STA &FE06                   \ beep's), heard until the driver's first write; snd_s2 and snd_last were the OS's &E7 and &F7
+    LDA #SND_C0
+    STA snd_act                 \ (E8: a start or a restore may bring channels in mid-sound: the tick scans them: game/sndg.6502)
+    STA snd_n
+    LDA #&FF
+    STA snd_q
+    LDA #1
+    STA snd_sync
+    LDA #&5A
+    STA snd_rnd
+    LDX #7                      \ (the white noise's bands)
+.ld_sn
+    LDA ld_snt,X
+    STA snd_nm,X
+    DEX
+    BPL ld_sn
+    LDA ld_bank
+    STA lw_pf
+    LDA ld_bank+1
+    STA lw_sp
+    STA lw_ks + 1               \ (low's lw_kbd pages the sprite bank again by an immediate: section 33)
+    LDA ld_bank+2
+    STA lw_gm
+    LDA ld_bank+3               \ (ui) SHIFT+f9's way out pages AUX by an immediate (main/uilow.6502)
+    STA f9_ax + 1
+    STA AX_BANK                 \ (o5) and the sprite bank's AUX thunks, and low2's lw_iq, read it here (common/ipc.6502)
+    LDX #3                      \ the foreground's thunks (common/ipc.6502 TH_FG) call their banks by immediates: written here into
+.ld_th                          \ each bank's copy (section 34)
+    LDA #&0C
+    STA &FE05
+    LDA ld_bank,X
+    STA &FE05
+    LDA ld_bank+3               \ (port4: plot_object's plot is the spr bank's: spr/pl.6502)
+    STA TH_SPDRAW + 1
+    LDA ld_bank
+    STA TH_PFTARGET + 1
+    LDA ld_bank+2
+    STA TH_RET + 1
+    DEX
+    BPL ld_th
+    LDA ld_bank                 \ (wa) the map lookup's thunk (common/ipc.6502 TH_MAP): the fourth bank's number in the playfield's copy,
+    STA &FE05                   \ the playfield's in the fourth's
+    LDA ld_bank+3
+    STA TH_MAP + 1
+    LDA #&0C
+    STA &FE05
+    LDA ld_bank+3
+    STA &FE05
+    LDA ld_bank
+    STA TH_MAP + 10
+    LDA #&0C                    \ (out of BASIC or the keyboard by way of 12)
+    STA &FE05
+    LDA lw_gm
+    STA &FE05
+    LDX #3                      \ (wa) the game's water levels into main memory too (common/ipc.6502 WL_L, WL_H, WL_SEQ): the playfield's
+.ld_w                           \ water split reads them; the game's water loop keeps them (min/exile.6502).  Here, not in the game's
+    LDA water_level_low_by_x_range,X    \ start, so that every way in (the edge test's and the bed's drivers too) has them
+    STA WL_L,X
+    LDA water_level_by_x_range,X
+    STA WL_H,X
+    DEX
+    BPL ld_w
+    INX
+    STX WL_SEQ
+    JMP game_entry
+.ld_cli                         \ *LOAD file X at LOAD_BUF
+    LDY ld_nh,X
+    LDA ld_nl,X
+    TAX
+    JMP OSCLI
+.ld_page                        \ bank A paged (by way of 12, in case the current one is 8-11)
+    STX ld_x
+    PHA
+    LDA #&0C
+    STA &FE05
+    PLA
+    STA &FE05
+    RTS
+.ld_snt     EQUB 63, 127, 255, 255, 3, 7, 15, 15     \ (sfx: snd_nm, snd_nl)
+.ld_bank    EQUB 6, 5, 4, 7     \ the banks: the playfield's, the sprites', the game's, the fourth (AUX)
+.ld_i       EQUB 0
+.ld_x       EQUB 0
+.ld_k       EQUB 0
+.ld_cc      EQUB 0
+.ld_nl      EQUB LO(ld_f0), LO(ld_f1), LO(ld_f2), LO(ld_f4), LO(ld_f3), LO(ld_f5)
+.ld_nh      EQUB HI(ld_f0), HI(ld_f1), HI(ld_f2), HI(ld_f4), HI(ld_f3), HI(ld_f5)
+.ld_f0      EQUS "LOAD PF 1D00", 13
+.ld_f1      EQUS "LOAD SP 1D00", 13
+.ld_f2      EQUS "LOAD GAME 1D00", 13
+.ld_f3      EQUS "LOAD LOW 1D00", 13
+.ld_f4      EQUS "LOAD AUX 1D00", 13
+.ld_f5      EQUS "LOAD AUXC 1D00", 13
+.ld_end
+SAVE "build/min/e/LOADER.bin", ld_start, ld_end
+PRINT "loader", ~ld_start, "-", ~ld_end, " free", &6000 - ld_end

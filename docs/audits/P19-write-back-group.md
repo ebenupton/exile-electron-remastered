@@ -2,7 +2,7 @@
 
 ## How it was made
 - `01-new.6502` = `lp/p17.6502` with proposal 01 applied by `apply01.py` (47 edited lines, each asserted against the text it expects). `01.diff` = `diff -u p17.6502 01-new.6502` (22 hunks); `patch` on a copy of p17 reproduces 01-new.6502 byte for byte.
-- Assembled in a mirror tree (`an-logic2/tree`: symlinks to port4's min, pf, sp, src, tools; its own build/min/e) by `bld.sh`, which is min/build.sh's recipe as far as the symbols (mkbanks, streams with the same glue list, beebasm on min/layout.6502). streams reports no errors; both the product build and VWM=1 assemble.
+- Assembled in a mirror tree (`an-logic2/tree`: symlinks to port4's min, pf, sp, src, tools; its own build/min/e) by `bld.sh`, which is main/build.sh's recipe as far as the symbols (mkbanks, streams with the same glue list, beebasm on main/layout.6502). streams reports no errors; both the product build and VWM=1 assemble.
 - The listing is `01-compile.txt`, the symbols `01-symbols.txt` (p17's own: `p17-compile.txt`, `p17-symbols.txt`). `audit01.py` reads the listing: every STA/STX/STY/INC/DEC/ASL/LSR/ROL/ROR whose operand is one of the five zero-page bytes (direct, or as &00xx), every absolute indexed store whose base is one of the five tables or within 255 below one, every indexed zero-page store, every indirect store. The listing holds the game source and all the glue assembled with it (min/low*, gfx, part, memo, snd*, redraw, vwe, gfxc, uilow*, pf/ipc, loader, super).
 
 ## Addresses (checked against the source's equates and the symbols)
@@ -83,12 +83,12 @@ Calls of the marks and stubs, from the listing:
 | &B2B8 | store_square_x_y_in_tx_ty | `STA &14` | this_object_tx | marked: the `JSR p_wbs_ty` two instructions on (straight line; at &B2BC) |
 | &B382 | L3EC4 | `STA &84C3,Y` | object_stack_ty,Y | marked if Y = current_object: the `JSR p_wbs_tx_y` at &B38F (straight line) |
 | &BAA0 | L4D3B | `STA &14` | this_object_tx | marked in line: `LDY #0 : STY p_wb_j+1` |
-| &5DAA | ld_r3 | `STA &75` | this_object_sprite | the loader (min/loader.6502), before the game runs: its own use of &75 |
-| &5DBE | ld_r3 | `STA &75` | this_object_sprite | the loader (min/loader.6502), before the game runs: its own use of &75 |
-| &5E10 | ld_axmv | `STX &75` | this_object_sprite | the loader (min/loader.6502), before the game runs: its own use of &75 |
-| &5E29 | ld_page0 | `STX &75` | this_object_sprite | the loader (min/loader.6502), before the game runs: its own use of &75 |
-| &5E41 | ld_m1 | `INC &75` | this_object_sprite | the loader (min/loader.6502), before the game runs: its own use of &75 |
-| &1DDE | sv_ov | `STA &75` | this_object_sprite | the Supervisor (min/super.6502, F1/F2/F6: the option's number for *RUN SV): a separate program, the game is not running |
+| &5DAA | ld_r3 | `STA &75` | this_object_sprite | the loader (main/loader.6502), before the game runs: its own use of &75 |
+| &5DBE | ld_r3 | `STA &75` | this_object_sprite | the loader (main/loader.6502), before the game runs: its own use of &75 |
+| &5E10 | ld_axmv | `STX &75` | this_object_sprite | the loader (main/loader.6502), before the game runs: its own use of &75 |
+| &5E29 | ld_page0 | `STX &75` | this_object_sprite | the loader (main/loader.6502), before the game runs: its own use of &75 |
+| &5E41 | ld_m1 | `INC &75` | this_object_sprite | the loader (main/loader.6502), before the game runs: its own use of &75 |
+| &1DDE | sv_ov | `STA &75` | this_object_sprite | the Supervisor (main/super.6502, F1/F2/F6: the option's number for *RUN SV): a separate program, the game is not running |
 
 No other instruction in the listing writes &14, &16, &3D, &41 or &75 directly, and none uses the &00xx absolute form.
 
@@ -109,8 +109,8 @@ They reach a group table only with an index of 16 or more on a sixteen-entry tab
 
 ## The glue and the other banks (item 4)
 Read as text (comments stripped, every statement on a line): min/gfx, part, redraw, vwe, gfxc, wpub, memo, snd, sndc, sndg, sndl, sndz, low, low2, lowfx, lowsd, uilow, uilow2, defs; pf/ipc; sp/pl, vw, plot, po, dx; build/sp/gzp.6502 (26 files).
-- **No store to this_object_type, _data_pointer, _tx, _ty or _sprite by name, and none to &41, &3D, &14, &16, &75 by number.** build/sp/gzp.6502 gives the sprite bank only this_object_sprite of the five (= &75, as the source); sp/pl.6502 and sp/plot.6502 read it (LDY).
-- The sprite bank's indexed zero-page stores are all in sp/pl.6502: `this_sprite_width-2,X` (&49 + X), `this_sprite_height-2,X` (&4B + X), `this_object_y_low-2,X` (&4F + X), `this_object_y-2,X` (&53 + X), with X = 0..3: at most &56. The `this_sprite_a/b/flipping_flags-2,X` stores are to `pz`, sixteen bytes in the bank (sp/pl.6502 line 23), not zero page. sp/dx.6502's `D_c,X` and min/part.6502's `PQ_Q+15,X` are main-memory tables.
+- **No store to this_object_type, _data_pointer, _tx, _ty or _sprite by name, and none to &41, &3D, &14, &16, &75 by number.** build/sp/gzp.6502 gives the sprite bank only this_object_sprite of the five (= &75, as the source); spr/pl.6502 and hot/plot.6502 read it (LDY).
+- The sprite bank's indexed zero-page stores are all in spr/pl.6502: `this_sprite_width-2,X` (&49 + X), `this_sprite_height-2,X` (&4B + X), `this_object_y_low-2,X` (&4F + X), `this_object_y-2,X` (&53 + X), with X = 0..3: at most &56. The `this_sprite_a/b/flipping_flags-2,X` stores are to `pz`, sixteen bytes in the bank (spr/pl.6502 line 23), not zero page. hot/dx.6502's `D_c,X` and game/part.6502's `PQ_Q+15,X` are main-memory tables.
 - The min glue that is in the listing is covered by the listing audit above as well (only the loader and the Supervisor write &75, outside the game).
 - Every other sp/*.6502 and pf/*.6502 was then grepped for the same direct stores (by name and by number): none.
 

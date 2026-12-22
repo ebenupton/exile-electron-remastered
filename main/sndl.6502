@@ -1,0 +1,52 @@
+\ sndl.6502 -- (st, plan section 58) the sound driver's two entries the sprite bank calls, in page 4 after f9_arm (main/layout.6502;
+\ their addresses are the inter-bank area's SND_W1 and SQ_END, common/ipc.6502).  main/snd.6502 has the rest and the account.
+ORG SND_W1
+\ ---- snd_w1: the field's divider written, at a fixed time in the engine's frame: from the sprite bank's slot code (hot/part.6502:
+\ ss_7 when the window moved this field, else the end of the slot below the window, ss_lq/ss_lf), I set, the sprite bank paged.
+\ Fixed length, no branch: X = 2 x snd_wx + (snd_susp not 0); the store's opcode is STA (&FE06 written) only for X = 2, else
+\ BIT (the same cycles: a read of &FE06, which has no effect); snd_s1 goes to snd_ls + X, which is snd_last only for X = 2;
+\ snd_sync = X (bit 0: suspended, so a write is due when the sample player has finished).  The test of snd_susp is with I set,
+\ immediately before the write, as the suspend/resume contract has it.  A, X lost; Y kept
+.snd_w1
+    LDA snd_susp
+    CMP #1                      \ (C: suspended)
+    LDA snd_wx
+    ROL A
+    TAX
+    STX snd_sync
+    LDA w1_op,X
+    STA w1_w
+    LDA snd_s1
+    STA snd_ls,X
+.w1_w
+    STA &FE06                   \ (STA or BIT &FE06)
+    RTS
+.w1_op
+    EQUB &2C, &2C, &8D, &2C
+ASSERT P% <= SQ_END AND HI(w1_op) = HI(w1_op + 3)
+ORG SQ_END
+\ ---- sq_end (TK; it was snd_rx, the tick at the tail's start): the tail's end, from the hot bank's xr_xk (hot/dx.6502), interrupts on, the hot
+\ bank paged and current, the playfield's pf_hold still raised (a display end now is a frame only).  A = the next tail's time, X = the
+\ columns of the units' room the tail's jobs left (jq_g: under SQ_ROOM when the coming long slot steps, or when the jobs need the units).
+\ The game's bank paged and current; then the field's tick: left to the coming long slot's units (sq_del: its items, spr/sndk.6502; the
+\ game clock stepped here) if there is room, else run now as it always was (snd_tick_g; owed to one under way: snd_q).  Then the next
+\ tail's time (after the tick: a display end during it zeroes xb for a tail that is over) and LW_EP
+.sq_end
+    PHA
+    LDA lw_gm
+    STA cur_bank
+    STA ROMSEL
+    CPX #SQ_ROOM
+    BCC sq_tk
+    JSR sq_del                  \ (C = 1: an earlier tick's items are still owed: this one here)
+    BCC sq_x
+.sq_tk
+    INC snd_q                   \ (&FF -> 0: none under way, this one runs; else owed to the one under way)
+    BNE sq_x
+    JSR snd_tick_g
+.sq_x
+    PLA
+    STA XB_Z
+    JMP lw_ep
+.sndl_end
+ASSERT sndl_end <= COLD_ORG

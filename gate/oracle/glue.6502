@@ -1,0 +1,36 @@
+\ glue.6502 -- the port's own main-RAM code (Area: low): bank switching, the object
+\ handler dispatch into the cold bank, and the handlers' return.  Every stub in
+\ build/exile-stubs.6502 runs through toH and toC.
+\
+\ HBANK, the hot bank, is paged whenever game code runs; CBANK, the cold bank, only
+\ inside a stub into it (or an object handler, through dispatch_cold).  Both helpers
+\ keep A, X, Y and every flag; &F4 is written before ROMSEL, so an interrupt between
+\ the two finds &F4 already naming the bank that is being paged.
+
+\ (toH, toC, dispatch_cold and back_to_H are in gate/oracle/glue-common.6502: the common area)
+
+.dc_lo  EQUB 0
+.dc_hi  EQUB 0
+
+\ The samples, copied here by the loader from the sideways RAM bank ExileSR put them in
+\ (their offsets table is relative to a page boundary).
+IF ELK
+.samples_base                   ; (the Electron has no samples)
+ELSE
+ALIGN &100
+.samples_base
+    SKIP &1000                  ; (the samples are &0FA6 bytes; the loader copies whole pages)
+ENDIF
+
+PPT_LO = &87                    \ the zero page the particle wrappers save and restore
+PPT_HI = &B7
+particle_rng = &027F            \ (DEFERRED) the particles' own RNG state: four bytes the original never uses
+
+IF DEFERRED OR PISO             \ the particle wrappers' save area (src/exile.6502, p_pt_enter)
+.p_pt_a     EQUB 0
+.p_pt_x     EQUB 0
+.p_pt_y     EQUB 0
+.p_pt_p     EQUB 0
+.p_pt_w     EQUW 0
+.p_pt_zp    SKIP PPT_HI-PPT_LO+1
+ENDIF

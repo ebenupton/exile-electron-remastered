@@ -5,7 +5,7 @@
 - **Game bank: 21 bytes free -> 830 free (809 freed).** The VWM=1 / SUBSQ=1 builds still use 12 more.
 - **Main memory's cold area: 375 free -> 43 free (332 used net):** 413 dead bytes were found there and 745 were spent. Step 6 alone
   takes 255 of them (it is last-but-one and separable: without steps 6 and 7 the bank has 572 free and the cold area 297).
-- No spr, tile or hot bank byte used. No engine file touched but `min/gfx.6502` / `min/gfxc.6502` (19 bytes of `gs_far` moved).
+- No spr, tile or hot bank byte used. No engine file touched but `game/gfx.6502` / `main/gfxc.6502` (19 bytes of `gs_far` moved).
 - Every step state-identical on the 112 positions (posab: 0 not identical); the final build passes `gate/whole.sh 3000`, `gate/pfid.sh`
   and the whole-recording timing-neutral compare (results below).
 - Logic cycles, like for like (same game, per-PC profile of the game bank and the cold area): **-29 a loop (-0.08%) on B2's positions,
@@ -24,7 +24,7 @@ Each step is one patch (`BY.patch-NN-*.diff`, in order, each applying on the one
 | 02 dead-bank-data | Data nothing reads, out of the bank's low area: `keys_pressed` (39) and `keys_processed`, `palette_register_data` (16) with its flag and the two stores that wrote them, the plotter's `plot_sprite_screen_*` offsets, `used_in_redraw_0ba1`, `plot_sprite_when_to_flags_and`, `wall_palette_three_lookup`, `M1191`, the sound chip's command tables, `x_ranges`, three water/redraw bytes, `number_of_particles(_x8)`, `always_zero` and its store | 137 | 116 | 782 | 0 | 0 not identical |
 | 03 rare-code-outlined | Twelve rare runs to the cold area, as 550 did (a `JMP o_yNN`, the block, a `JMP` back): NPC target search (once in 64 loops an NPC), `dws_wrap` (P11's fallback for x = 0, 1, &FE, &FF), the hash-miss sprite sum in calculate_background, the tertiary-stack pull-ins, the flash, the teleport's square change, the door's remote-control test, `avoiding_target`, chatter's wake; `handle_chatter_active` whole (never run in any profile) | 467 | 330 | 395 | -387 | 0 not identical |
 | 04 dead-code | Unreachable code: the four `shift_right_*_while_keeping_sign` entries (442 inlined every call; `object_times_17` takes their place before the sprite tables' pad, 5 -> 2 bytes, so nothing else moves), `scroll_screen`'s test, `retrieve_object_if_marked`'s entry (cold) | 491 | 24 | 400 | +5 | 0 not identical |
-| 05 rare-code-outlined-2 | Six more: `narrow_clear_screen`, the sucker's damage, the bullet's hit, the discharge device, `pk_age` (process_keys' own copy of the columns), and `gs_far` (the glue: `min/gfx.6502` -> `min/gfxc.6502`) | 572 | 81 | 297 | -103 | 0 not identical |
+| 05 rare-code-outlined-2 | Six more: `narrow_clear_screen`, the sucker's damage, the bullet's hit, the discharge device, `pk_age` (process_keys' own copy of the columns), and `gs_far` (the glue: `game/gfx.6502` -> `main/gfxc.6502`) | 572 | 81 | 297 | -103 | 0 not identical |
 | 06 handler-table-cold | `background_objects_handler_lookup` (255 bytes, constant, read once for a square with a hash entry: 1.0 to 4.7 times a loop) to the cold area, beside the two tables the same code already reads there; one of `background_strip_cache_orientation`'s nine dead bytes goes with it, so the state block is exactly a page lower and no table's page alignment changes | 828 | 256 | 42 | -255 | 0 not identical |
 | 07 remnants-and-table-pages | The two 255-byte cold tables each within a page (`o_y30` moved across them, 4 pad bytes): no indexed read of either crosses a page edge now (in the baseline `background_objects_x_lookup` crossed above index &C2 and the handler table above &80); `scroll_screen_address_offsets`, `allow_screen_redrawing` (cold, dead); two `JMP`s with known flags to branches | 830 | 2 | 43 | +1 | 0 not identical |
 | **total** | | **830** | **809** | **43** | **-332** | |
@@ -136,7 +136,7 @@ they are not individually buildable.
 | 125 gfx-sync-hook | keep | |
 | 130 camera-target | keep | `gs_far` outlined (05) |
 | 140 keyboard-columns | keep | `pk_age` outlined (05); the tables `pk_dc`/`pk_m` are read 3.5 times a loop each in the worst windows |
-| 150 key-function-stubs | shrink possible, not done | 23 three-byte stubs (69 bytes) exist only because `function_table_h` drops the address's top bit; and the two tables (78 bytes) are read once a key. Both could leave the bank, but `min/h/kbtest.mjs` reads `function_table_h` with `romm` (a bank read) and pokes `pk_down`: the keyboard gate would need changing first |
+| 150 key-function-stubs | shrink possible, not done | 23 three-byte stubs (69 bytes) exist only because `function_table_h` drops the address's top bit; and the two tables (78 bytes) are read once a key. Both could leave the bank, but `gate/h/kbtest.mjs` reads `function_table_h` with `romm` (a bank read) and pokes `pk_down`: the keyboard gate would need changing first |
 | 160 particle-requests | keep | |
 | 180 water-levels-published | keep | |
 | 185 flash-and-earthquake-flags | keep | the flash's body outlined (03); the earthquake's must stay (endgame: 84% of loops) |
@@ -186,7 +186,7 @@ they are not individually buildable.
 | 570 byte-grind-dead-code | keep | |
 | 572 register-and-flag-reuse | keep | |
 | 900 miscellaneous | keep | comments |
-| 990 areas | keep | the tags of steps 03 and 05 follow its form. Note for `min/streams.py`: a tag takes effect only for a block that starts with a *named* label after it (not `p_*`, `Lxxxx`); hence the `r_yNN` labels |
+| 990 areas | keep | the tags of steps 03 and 05 follow its form. Note for `game/streams.py`: a tag takes effect only for a block that starts with a *named* label after it (not `p_*`, `Lxxxx`); hence the `r_yNN` labels |
 
 P01-P27: all keep. P11's fallback loop `dws_wrap` is outlined (03); P20's fixed sound tables are why `o_y30` lies where it does;
 P27's five pad bytes are two now (04) with the same alignment.

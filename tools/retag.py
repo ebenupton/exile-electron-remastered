@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """retag.py SRC STREAMS_TXT OUT [COLDLIST]: SRC with its `; Area:` tags written afresh from a block list: one sticky tag at each
 change of area (hot: the game bank; cold: main memory; low: the original's tables and state, in the game bank in its order; common:
-the page-aligned tables at the bank's start; none: not assembled).  STREAMS_TXT is tools/streams.py's list of SRC's blocks (their
+the page-aligned tables at the bank's start; none: not assembled).  STREAMS_TXT is game/streams.py's list of SRC's blocks (their
 lines and areas as they are now).  With COLDLIST (a file of block names) the hot/cold choice is the list's instead: a hot or cold
 block is cold if its first name is in the list (the re-pick: tools/hotset.py writes the list)."""
 import re, sys

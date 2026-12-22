@@ -6,13 +6,19 @@ a set of changes a person can read, with four banks by role, and then made faste
 
 ## How to read it
 
+- **The tree is the machine.** `game/`, `tile/`, `spr/`, `hot/`: the sources assembled into each of the four banks,
+  with each bank's own generators and checks; `main/`: main memory's sources and the last link step
+  (`main/layout.6502` places main memory and the game bank; `main/build.sh` makes the images and the disc);
+  `common/`: the two files every bank includes (`ipc.6502`, the inter-bank area; `espad.6502`, exact delays).
+  `tools/`: the shared build tools. `gate/`: the gates and their harnesses (`gate/h/`), the edge test, the oracle
+  (`gate/oracle/`: the BBC Micro reference build and the gate against it). `bench/`: measurement. `build/`: outputs.
 - **The game** is the original source plus a numbered series of patches:
   `game/orig.6502` (Tom Seddon's disassembly, untouched), `game/patches/` (the series: `series.json` and one diff a
   patch), `game/exile.6502` (the result, which is what the build assembles). `python3 tools/series.py check` proves
   the original plus the series is the result. `docs/patches.md` lists every patch with a sentence or two: 64 carried
   over from the previous build, classified by idea, then P01-P27 made here, each measured.
 - **Placement** is in the source: `; Area:` tags (hot = the game bank, cold = main memory). The source is emitted
-  once for each area (`min/streams.py`). See `docs/memory-map.md`.
+  once for each area (`game/streams.py`). See `docs/memory-map.md`.
 - **The engine** (tile, spr and hot banks, main memory's stubs, the loader): `docs/engine-api.md` for its
   interface, `docs/memory-map.md` for what is in which bank, `docs/engine-patches.md` for each change made here.
 - `docs/plan.md`: the survey, the decisions, the worklist. `docs/perf-inventory.md`: every performance suggestion

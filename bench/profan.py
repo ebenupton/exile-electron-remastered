@@ -30,7 +30,7 @@ def table(sym, lo, hi):
     return out
 import bisect
 def labs(fs): return {m.group(1) for f in fs for m in re.finditer(r'^\.(\w+)', open('/Users/ebenupton/exile/port4/' + f, encoding='latin-1').read(), re.M)}
-AXL = labs(['sp/ax.6502', 'sp/pa.6502', 'sp/axth.6502', 'sp/path.6502', 'sp/pl.6502', 'sp/vw.6502'])
+AXL = labs(['spr/ax.6502', 'spr/pa.6502', 'spr/axth.6502', 'spr/path.6502', 'spr/pl.6502', 'spr/vw.6502'])
 ENG = {m.group(1): int(m.group(2), 16) for m in re.finditer(r'^(\w+)\s*=\s*&([0-9A-Fa-f]+)', open(T + '/build/pf/engine.6502').read(), re.M)} if os.path.exists(T + '/build/pf/engine.6502') else {}
 TB = {'main': table({**SP, **G}, 0, 0x8000), 4: table(G, 0x8000, 0xC000), 5: table({k: v for k, v in SP.items() if k not in AXL}, 0x8000, 0xC000), 6: table({**{'eng_' + k: v for k, v in ENG.items()}, **PF}, 0x8000, 0xC000), 7: table({**AX, **{k: v for k, v in SP.items() if k in AXL}}, 0x8000, 0xC000)}
 NM = {4: 'game', 5: 'hot(SP)', 6: 'tile(PF)', 7: 'spr(AUX)'}

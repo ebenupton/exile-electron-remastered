@@ -3,8 +3,8 @@
 # uiflow (SECOND=1) on the four machine models -> build/stage/gate/NAME/; one summary line each
 R=/Users/ebenupton/exile/port4; PS=/Users/ebenupton/exile/port/build/min/stage; G=$R/build/stage/gate/$1; mkdir -p $G; cd $R
 T=$R/build/stage/bench/tree-$1; [ -d $T ] || { echo "no tree-$1: bench/snap.sh $1 first"; exit 1; }; B=$T/build/min/e; export SPSYM=$T/build/sp/symbols.txt PFSYM=$T/build/pf/symbols.txt
-( TNELKX=$PS/s43/tn/elkx sh min/h/eqstick.sh $B rt > $G/eqstick-rt.out 2>&1; TNELKX=$PS/s43/tn/elkx sh min/h/eqstick.sh $B tn > $G/eqstick-tn.out 2>&1 ) &
-fx() { O=$G/fxt$1; rm -rf $O; mkdir -p $O/shots; shift; env ELKX=$R/build/min/elkx BUILD=$B PICTMP=$O FXSHOTS=$O/shots "$@" node min/h/elkrun.mjs 6000 > $O/fx.log 2> $O/fx.err; }
+( TNELKX=$PS/s43/tn/elkx sh gate/h/eqstick.sh $B rt > $G/eqstick-rt.out 2>&1; TNELKX=$PS/s43/tn/elkx sh gate/h/eqstick.sh $B tn > $G/eqstick-tn.out 2>&1 ) &
+fx() { O=$G/fxt$1; rm -rf $O; mkdir -p $O/shots; shift; env ELKX=$R/build/min/elkx BUILD=$B PICTMP=$O FXSHOTS=$O/shots "$@" node gate/h/elkrun.mjs 6000 > $O/fx.log 2> $O/fx.err; }
 fx A WATERAT="200 300 64" FXFLASH="210 7" &
 fx B FXQUAKE="300 250" FXFLASH="2000 37" &
 fx C WATERAT="200 300 64" FXQUAKE="300 250" FXFLASH="1000 23" &

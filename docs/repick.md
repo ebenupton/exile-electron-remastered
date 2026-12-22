@@ -8,7 +8,7 @@ enhanced-edition playthrough, weighted to the heaviest frames.
 # The hot sprite set re-picked from the playthrough, on the final build
 
 Date: 2026-12-22. Work copy: `build/stage/gt-rp` (a `gate/gcopy.sh` copy of the tree at P27 + E19). Change:
-`sp/mksp.py`, `sp/hotuse.json` (no 6502 source changes). Patch: `RP.patch`.
+`hot/mksp.py`, `hot/hotuse.json` (no 6502 source changes). Patch: `RP.patch`.
 
 ## The short of it
 
@@ -36,15 +36,15 @@ Date: 2026-12-22. Work copy: `build/stage/gt-rp` (a `gate/gcopy.sh` copy of the 
 
 ## 1. What a hot image is, and what a place in the set costs
 
-`sp/mksp.py` builds the hot bank's image data. A **hot image** is a sprite in one palette, one way round across
+`hot/mksp.py` builds the hot bank's image data. A **hot image** is a sprite in one palette, one way round across
 (mirrored or not; up-down costs nothing: the rows are taken in reverse), stored as the screen's own bytes at **both**
 pixel alignments: `((W + 1) / 2 + (W + 2) / 2) x H` bytes for a W x H sprite, and 6 bytes of tables (`sp_hs`, `sp_hp`,
 two addresses in `sp_hl` / `sp_hh`). Everything else is drawn from the **sheet** (86 sprites, 2,667 bytes in the spr
-bank, two bits a pixel, through a colour table made for the palette: `sp/ax.6502`'s loop). The man's sixteen images
+bank, two bits a pixel, through a colour table made for the palette: `spr/ax.6502`'s loop). The man's sixteen images
 (sprites 0-7, both ways) are forced in first and live in a block of their own (`MX_LO`-`MX_HI`, 2,576 bytes) that
-`mx_go` (`sp/po.6502`) re-colours in place between his two steady palettes &3E and &33: one copy serves both.
+`mx_go` (`hot/po.6502`) re-colours in place between his two steady palettes &3E and &33: one copy serves both.
 
-The hot bank as built (`sp/sp.6502`): entries and small tables &8000-&8092; **spare &8093-&80F2 (96 bytes)**; variables,
+The hot bank as built (`hot/sp.6502`): entries and small tables &8000-&8092; **spare &8093-&80F2 (96 bytes)**; variables,
 the two size tables, `xs_stg`, `ct_used` &8100-&82B1; **spare &82B2-&82FF (78 bytes)**; the line loops' page &8300; the
 slot arrays and the job queue; `sp_data` from &8520 (8,620 bytes for the 95 images); the tables; record building, the
 executor, `sp_field` to &BC72; **spare &BC72-&BC97 (38 bytes)**; the timed code &BC98-&BEE0; the thunks. Three
@@ -61,10 +61,10 @@ corrections to what is on record:
 
 ## 2. Measurement
 
-**`sp/hotuse.py` no longer measures anything on this tree.** It reads elkrun's `PLOG` log at `q_all`; the label is
+**`hot/hotuse.py` no longer measures anything on this tree.** It reads elkrun's `PLOG` log at `q_all`; the label is
 still there and the log is written, but the two size columns it multiplies (`q_n`, `q_hc`) have been aliases of a
-scratch byte since the records came (`sp/mkvars.py`: "gone; the name for the harnesses"): every hot line reads 0 x 0.
-The installed `sp/hotuse.json` was not made by it either: it is `hotwP1.json` of the previous build's plan, section 90
+scratch byte since the records came (`hot/mkvars.py`: "gone; the name for the harnesses"): every hot line reads 0 x 0.
+The installed `hot/hotuse.json` was not made by it either: it is `hotwP1.json` of the previous build's plan, section 90
 (`weight: fields**1.0`): the section-89 build, p20 in 44 real-time pieces of 2,000 loops, an image's bytes as clipped
 x its loop's fields, every loop inside the 108 windows left out.
 
@@ -512,8 +512,8 @@ going out.
 
 ## 6. The builds, measured
 
-`bench/rpvar.sh NAME USEFILE [SP_X=V ..]`: the use file installed, `./build.sh`, `sp/tcheck.py`, `sp/ebtest.py`,
-`min/h/pslot_t.mjs`, `SHEET=0 min/h/jcal.mjs` (0 wrong in every variant), then `bench/wm.sh NAME rp0`. Never shown: 0
+`bench/rpvar.sh NAME USEFILE [SP_X=V ..]`: the use file installed, `./build.sh`, `hot/tcheck.py`, `hot/ebtest.py`,
+`gate/h/pslot_t.mjs`, `SHEET=0 gate/h/jcal.mjs` (0 wrong in every variant), then `bench/wm.sh NAME rp0`. Never shown: 0
 in all.
 
 | build | set | images | mean random | worst windows | own worst 1% | own worst 0.1% | ops half drawn |
@@ -566,10 +566,10 @@ rather than a sample: the scenes are the game's, and any player meets them.
 
 | gate | result |
 |---|---|
-| `sp/tcheck.py` | 256 instructions, 23 branches, 26 indexed: 0 wrong (the timed code did not move: `KP_TB` &BC98) |
-| `sp/ebtest.py` | 20,000 plots: 0 wrong |
-| `node min/h/pslot_t.mjs` | 1,040 slots timed: 0 not of their length |
-| `SHEET=0 node min/h/jcal.mjs` | units, slots, screen bytes, queue: 0 wrong |
+| `hot/tcheck.py` | 256 instructions, 23 branches, 26 indexed: 0 wrong (the timed code did not move: `KP_TB` &BC98) |
+| `hot/ebtest.py` | 20,000 plots: 0 wrong |
+| `node gate/h/pslot_t.mjs` | 1,040 slots timed: 0 not of their length |
+| `SHEET=0 node gate/h/jcal.mjs` | units, slots, screen bytes, queue: 0 wrong |
 | `bench/wm.sh rp6 rp0` | above; torn 1.09% (limit 1.38%), never 0 |
 | `gate/whole.sh 3000` | GATE PASS 3,000 loops, 3.04 fields a loop; pictures 0 wrong; pfid PASS |
 | `gate/edge.sh rp 301 312 4` | 12 seeds, 0 not clean |
@@ -584,7 +584,7 @@ should run them. E19's note applies: **rerun `gate/pfid.sh` on the merged build*
 
 ## 8. Recommendation
 
-Install **E+** (rp6): `sp/hotuse.json` = ranking e, `sp/mksp.py` with `HOTCAP` 9,228, `LAM` 20, `DEDUP`, `ROOMS` as its
+Install **E+** (rp6): `hot/hotuse.json` = ranking e, `hot/mksp.py` with `HOTCAP` 9,228, `LAM` 20, `DEDUP`, `ROOMS` as its
 defaults (`RP.patch`). 121 images of 82 sprite-and-palette pairs: 8,840 bytes of rectangles, 8,592 once the identical
 ones are stored once, 8,500 in `sp_data` and 174 in the two rooms, 726 of tables: 9,226 of 9,228; 2 bytes free
 before the timed code.
@@ -601,7 +601,7 @@ To carry with it:
   goes; a second route through the game would say how much of the heavy end is the route's.
 - `docs/memory-map.md`, `REPORT.md` and `tools/mapreport.py` say 95 images, "38 + 51 free" and a gap at &82AF: 121, 2
   (the 51 never were), and none (both spare runs are data now).
-- `sp/hotuse.py` should go or be rewritten on `bench/rpan.py`'s logs; `PLOG`'s size columns are dead.
+- `hot/hotuse.py` should go or be rewritten on `bench/rpan.py`'s logs; `PLOG`'s size columns are dead.
 
 Next, if more is wanted from the hot set: the unused alignments (338 bytes, a dozen more small images, for about 30
 bytes of code); the sheet's per-draw overhead itself (959 cycles before a byte is
@@ -612,9 +612,9 @@ thunk), which is paid by every one of the 660 kinds that will never be hot.
 
 | file | what |
 |---|---|
-| `RP.patch` | `diff -u` against `FILE.orig0` of `sp/mksp.py`, `bench/mkblog.py`, `sp/hotuse.json` |
-| `sp/mksp.py` | `HOTCAP`, `LAM`, `DEDUP`, `ROOMS` (and `SP_CAP`, `SP_LAM`, `SP_DEDUP`, `SP_ROOMS`, `SP_HOTUSE` in the environment for trials; `SP_CAP=0 SP_LAM=0 SP_DEDUP=0 SP_ROOMS=0` with `sp/hotuse.json.orig0` is the old pick exactly: 95 images, 8,620 bytes); `mksp.py pick` prints the set |
-| `sp/hotuse.json` | ranking e: for each image `bytes` = its benefit x 10^6 (the name is `mksp.py`'s) |
+| `RP.patch` | `diff -u` against `FILE.orig0` of `hot/mksp.py`, `bench/mkblog.py`, `hot/hotuse.json` |
+| `hot/mksp.py` | `HOTCAP`, `LAM`, `DEDUP`, `ROOMS` (and `SP_CAP`, `SP_LAM`, `SP_DEDUP`, `SP_ROOMS`, `SP_HOTUSE` in the environment for trials; `SP_CAP=0 SP_LAM=0 SP_DEDUP=0 SP_ROOMS=0` with `hot/hotuse.json.orig0` is the old pick exactly: 95 images, 8,620 bytes); `mksp.py pick` prints the set |
+| `hot/hotuse.json` | ranking e: for each image `bytes` = its benefit x 10^6 (the name is `mksp.py`'s) |
 | `bench/mkblog.py` | `RP=1`: the study's four loggers (without it, as before) |
 | `bench/rpb1.sh`, `bench/rppt.sh` | B1 and the playthrough in pieces with the loggers |
 | `bench/rpan.py` | logs -> one row an image drawn (`build/stage/bench/rp-pt.npz`, `rp-win.npz`, `rp-b1.npz`, `rp-ptodd.npz`) |
@@ -644,7 +644,7 @@ What follows is the analysis as delivered (its "before" is the build after the b
 
 ## Bottom line
 - The game's own cold code runs **483 / 755 cycles a loop** in main memory (random / worst); moving every byte of it that runs (5,177 bytes) would save only about **154 / 235**. Of that, mx_sync's call (32) and rd_map (19 / 20) page banks and must stay.
-- With the bank's 745 spendable bytes shared with part B, the pick is **341 bytes of game code (`A-placement.diff`, tags only) + `min/vwe.6502` (151 bytes, `A-glue-vwe.diff`)**: about **108 / 139 cycles a loop** less. Part B's 05 takes mx_sync's test into the bank as well (23 / 23, 24 bytes).
+- With the bank's 745 spendable bytes shared with part B, the pick is **341 bytes of game code (`A-placement.diff`, tags only) + `main/vwe.6502` (151 bytes, `A-glue-vwe.diff`)**: about **108 / 139 cycles a loop** less. Part B's 05 takes mx_sync's test into the bank as well (23 / 23, 24 bytes).
 - The other direction is finished: only 37 bytes of whole blocks in the bank run at most 0.03 times a loop in all five grind profiles and prof-by (`hotrare.py`): scream (20), plot_sprite_resize_if_teleporting (5), convert_to_coronium_boulder (5), handle_explosion_type_80 (3), no_imp_gift (3), scroll_screen (1). Not worth a tag.
 - "Handlers hot unless proven dead" cannot be met in full: 27 cold handler groups run somewhere (1,957 bytes; moving all saves 45 / 67). Four are picked (105 bytes); the table lists the rest with their executions in every profile. Dead in all seven columns: handle_chatter_active's group (61 bytes) and handle_green_slime / handle_mysterious_weapon / handle_yellow_ball's (114).
 
@@ -656,10 +656,10 @@ What follows is the analysis as delivered (its "before" is the build after the b
 | mx_go (was p_mx_go), rd_map | 78 / 77 | 78 / 77 | - | MUST stay: they page banks |
 | the other game cold blocks | 210 / 400 | 210 / 400 | (4,700) | would save about 62 / 115 more |
 | **game cold, total** | **483 / 755** | **288 / 477** | | |
-| glue: min/vwe.6502 (vw_make's long way) | 189 / 201 | 0 (122 / 130 in the bank) | 151 | `A-glue-vwe.diff`: saves 67 / 71 |
-| glue: min/redraw.6502 | 84 / 81 | 84 / 81 | (280) | pages nothing; would save 35 / 34: next in line if bytes appear |
-| glue: min/wpub.6502 (lw_pp) | 53 / 59 | same | - | MUST stay: runs in the interrupt with the playfield bank paged |
-| glue: sd_1, sq_del, sd_x (min/sndg.6502's main-memory part) | 179 / 325 | same | - | the sound queue; the live tree has already taken sq_del into the bank |
+| glue: main/vwe.6502 (vw_make's long way) | 189 / 201 | 0 (122 / 130 in the bank) | 151 | `A-glue-vwe.diff`: saves 67 / 71 |
+| glue: main/redraw.6502 | 84 / 81 | 84 / 81 | (280) | pages nothing; would save 35 / 34: next in line if bytes appear |
+| glue: main/wpub.6502 (lw_pp) | 53 / 59 | same | - | MUST stay: runs in the interrupt with the playfield bank paged |
+| glue: sd_1, sq_del, sd_x (game/sndg.6502's main-memory part) | 179 / 325 | same | - | the sound queue; the live tree has already taken sq_del into the bank |
 | glue: gfxc, sndc | 3 / 16 | same | | |
 | **cold area &0518-&27FF, total** | **991 / 1,437** | **607 / 958** | **516** | |
 | elsewhere in main memory: low &0400 (lw_kbd 248: the keyboard hides every bank), &2800+ (the interrupt's stub, the sound driver, lowsd) | 1,694 / 2,434 | same | - | MUST stay |
@@ -671,8 +671,8 @@ compare_extra_with_a_and_f, get_biggest_velocity, get_biggest_of_a_and_y, return
 
 Verified by mirror build (`bld.sh`, as before): streams accepts it (no error line), bank 805 -> 464 free, cold 114 -> 455 free. With the glue move: 313 free. With all of part B as well (`all-new.6502`, `LAYOUT=layout-new.6502`): **69 free**, cold 627 free; VWM=1 assembles (107 free).
 
-## `A-glue-vwe.diff` (against min/layout.6502: one INCLUDE moved)
-min/vwe.6502 says its 150 bytes "are worth more to code that runs every object": true when the bank was full. It runs in a third of the loops at 1 MHz (189 / 201 cycles a loop), is entered from the bank (`JMP vm_ep` in min/gfx.6502, and `JMP vm_st` from min/redraw.6502) and pages nothing itself (its `JSR TH_SPDRAW` is the thunk plot_object uses). Not sure of: nothing I ran exercises it; the gate must.
+## `A-glue-vwe.diff` (against main/layout.6502: one INCLUDE moved)
+main/vwe.6502 says its 150 bytes "are worth more to code that runs every object": true when the bank was full. It runs in a third of the loops at 1 MHz (189 / 201 cycles a loop), is entered from the bank (`JMP vm_ep` in game/gfx.6502, and `JMP vm_st` from main/redraw.6502) and pages nothing itself (its `JSR TH_SPDRAW` is the thunk plot_object uses). Not sure of: nothing I ran exercises it; the gate must.
 
 ## Data: what the bank would save on main-memory tables (`dataplace.py`, not in the diff)
 | table | bytes | reads a loop | saves | why not |

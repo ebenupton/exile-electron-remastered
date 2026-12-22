@@ -1,7 +1,0 @@
-L2283+2
-elk_cleared_column+4
-not_scrolling_x+2
-ecr_n1+3
-scroll_screen+3
-sqr_byte+3
-sqr_next+8

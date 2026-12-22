@@ -1,0 +1,44 @@
+\ lowsd.6502 -- (rhw, plan section 70) the display end's clear, apart from the playfield's paging.  The ElkSD128 (the user's machine: SD
+\ card and 128K of sideways RAM) latches the bank only from a write to &FE05 whose bits 4-7 are all clear: a write that also clears
+\ an interrupt (lw_b30, the playfield's OR &30) leaves its bank paged.  So the stub pages the playfield by a plain write, as before
+\ in the same cycles (main/low2.6502 lw_de: LDA lw_pf), and the interrupts are cleared here, after the window (interrupts still off:
+\ nothing enables them before this), by lw_b30 (on any machine the playfield's number again, already paged), then pf_fl
+.lw_clr
+    LDA lw_b30                  \ display end and RTC cleared (the playfield, paged, written again)
+    STA ROMSEL
+    JMP PF_FL                   \ (fx) the flash for the next window (its Z is the caller's)
+
+\ lw_ntx (T1): a field with no playfield tail (74% of fields).  The interrupts-off span is the stub's alone there, so the sound tick
+\ runs here with I set (as lw_nst's does), and when no slot is dirty (W_w, the tail's own test, in main memory; the L job's xl_f is 0
+\ in every tail-less field: only sp_field sets it) the field ends by lw_iq: the sprite bank is not entered at all.  Else the
+\ sprite bank's tail by SP_EXEC2, which does not run the tick again.  snd_w2 is in line (the last tick's second divider)
+.lw_ntx
+    STA LW_XD                   \ (A = 0: from low2's lw_nt, which had no room for it)
+    LDA snd_s2                  \ (TK2: 0: no second write: silence, or a tone; a noise's second divider is never 0)
+    BEQ nx_1
+    CMP snd_last
+    BEQ nx_1
+    LDX snd_susp
+    BNE nx_1
+    STA snd_last
+    STA &FE06
+.nx_1
+    LDA LW_WW                   \ a slot dirty?
+    BNE nx_w
+    LDA lw_gm                   \ (TK) nothing to draw, no step coming, every unit's room free: the tick is left to the coming long slot's units (sq_del,
+    STA ROMSEL                  \ main/sndc.6502: the game's bank paged for its clock; I set: cur_bank is not written, lw_iq pages it again)
+    JSR sq_del
+    BCC nx_d
+    JSR snd_run                 \ (the last tick's items are still owed: this one here, I set)
+    LDA #SND_C0                 \ as sp_exec leaves them when it finds nothing: the tick's charge begun again, the next field's time
+    STA snd_n
+.nx_d
+    LDA #XB_NT
+    STA XB_Z
+    JMP lw_iq                   \ cur_bank paged, the foreground's X, Y, A, RTI
+.nx_w
+    LDA #&FF                    \ (the playfield is still paged: its pf_hold raised for the drawing; lw_ep lowers it)
+    STA PF_HOLD                 \ (TK: the tick is the tail's last act now: sq_end, main/sndl.6502)
+    LDA lw_sp
+    STA ROMSEL
+    JMP SP_EXEC2
