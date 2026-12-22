@@ -1481,12 +1481,11 @@ NEXT
     INX
 .pt_v1
     STX pf_t+3
-    LDA pf_y                    \ (a vertical step changes the window's square rows only at lines 14 and 16 of 32)
-    AND #&1C
-    CMP #&0C
+    LDA pf_y                    \ (a vertical step changes the window's square rows only when it arrives on line 16 going down
+    AND #&1E                    \ or on line 14 going up (pt_by): so only from line 14 down, 16 up: pt_vq.  W1: it was tried at
+    CMP pt_vq - 3,X             \ lines 12-19 either way: three tries in four could not fail.  The same bytes long as before)
     BEQ pt_v2
-    CMP #&10
-    BNE pt_h
+    JMP pt_h
 .pt_v2
     JSR pf_try
     BCC pt_h
@@ -1860,16 +1859,11 @@ NEXT
     LDA pf_sfy,Y                \ its mirrors: the sprite's own and the square's: bit 7 across, bit 6 up-down
     EOR square_orientation
     STA pf_t
-    LDA pf_t+2                  \ its palette's pair of tables: the first as it is, the second mirrored across
-    LDY #PF_NP - 1
-.ppl_2
-    CMP pf_kp,Y
-    BEQ ppl_3
-    DEY
-    BPL ppl_2
-    INY
+    LDY pf_t+2                  \ its palette's pair of tables: the first as it is, the second mirrored across: the palette's
+    LDA pf_ki,Y                 \ place in pf_kp by the inverse table (W2: it was a search of pf_kp from its end, 11 cycles a turn;
+    JMP ppl_3                   \ 0 for a byte that is no palette, as the search gave).  The same bytes long as before
+    SKIP 6
 .ppl_3
-    TYA
     ASL pf_t                    \ (C = across; bit 7 now up-down)
     ROL A
     STA pf_t+1                  \ the table's number
@@ -2119,6 +2113,8 @@ INCLUDE "tile/water.6502"         \ (wa) the water's split: pf_slw, pf_water
 IF BG8
 ASSERT pf_slw = PF_SLW_AT
 ENDIF
+.pf_ki      SKIP 256            \ (W2) a palette byte's place in pf_kp (tile/mkpf.py)
+.pt_vq      EQUB 14, 16         \ (W1) the line (of 32, even) a down / an up step must start from to need new square rows
 .pf_end
 IF BG8
 ASSERT P% <= PF_TAILB

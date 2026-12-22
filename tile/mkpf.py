@@ -61,6 +61,9 @@ for sid, c in enumerate(cols):
 put('es_ca', bytes(ca), 2048); put('es_cb', bytes(cb), 2048)
 for q in range(4): put(f'eng_bs{q}', bytes(bs[104 * q:104 * q + 104]), 104); put('es_pt', bytes(pt), 68 * 16)
 put('pf_kp', bytes(pals), 34)
+ki = bytearray(256)
+for i, p in enumerate(pals): ki[p] = i   # (W2: the inverse: 0 for a byte that is no palette, which is what the search's fall-through gave)
+put('pf_ki', bytes(ki), 256)
 if 'pf_wpage' in Y and BG8:   # (section 50) the water's page: the two tails' step tables (the variants' T9X reads are only timing now)
     EV = {m.group(1): int(m.group(2), 16) for m in re.finditer(r'^(ENG_\w+) = &([0-9A-F]+)', open(f'{B}/engine.6502').read(), re.M)}
     M5, MW = EV['ENG_M5'], EV['ENG_MW']; NORM8, BLUE8, CYAN8 = 0xF7, 0xB7, 0xB3
