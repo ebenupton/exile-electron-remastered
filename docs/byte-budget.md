@@ -40,6 +40,40 @@ P42-P44 (215 bytes out for 0.01% of the ten loops' logic) and P50 (150 out) paid
 Dropped: the plot logic's teleport shrink to main memory (80 spr bytes that nothing needs); PF_TV = 12 (the window's catch-up left later: -0.12% mean, but
 the ten loops 93 -> 95 fields, 0.1% +1.01%, and more scroll lag).
 
+## Round four: all four banks (what the first climb left out)
+Profiled in every bank on fin9 (`tools/climb_prof.py`: `banks.npz`). Cycles a loop in the worst windows, unless said.
+
+**The ceiling first.** The game's own time is about 57,000 cycles a loop there (4.7 fields of 12,160).
+
+| what could move | what it costs now | can it pay? |
+|---|---|---|
+| the game's cold code into the tile, spr or hot bank | 195 in all | **no**: the objects, the tables and the state are in the game bank, which such code could not see. Of 219 cold clusters 105 name nothing there; together they cost **13.5**, and a call there and back through a thunk is about 44 cycles: more than the clock costs for all but one that runs twice in a hundred loops (0.1 cycles) |
+| every thunk instruction in the machine | 420 | the ceiling on removing crossings, 0.7%; most of it must stay: a plot has to reach the hot bank (4.2 of 5.1 a loop do) |
+| the plot logic into the game bank (saves a crossing: 150 at most) | - | **no**: 1,450 bytes evicted for it cost 290 (328 on the held-out windows) |
+| the plot logic into the hot bank (saves the other: 100 to 130) | - | **no**: 1,500 bytes of images cost 306 (784 in the windows' worst 1%) |
+| the glue in main memory that pages the game bank and runs on | 100 or so | **yes: built (E40, P58)**: 56 bytes at about 1 cycle a byte. -0.07% / -0.08%, own worst 1% -0.31% |
+| `redraw`, 287 bytes in main memory | 72 | no: about 0.11 a byte in the bank, under its margin |
+| the interrupt's stub (600), the keyboard's read | - | cannot move: they run while the banks change, or while the keyboard hides them |
+| the glue in the game bank, 1,330 bytes | worth 1,324 | stays: 1 a byte; the cheap scraps (45 bytes for 0.3) are inside hot routines |
+
+So bytes are worth 0.1 to 0.2 cycles in the game bank, nothing in the tile and spr banks (88 and 282 free, and nothing to put there), and the machine is full. **The climb is
+finished**: what was left was one piece of glue.
+
+## Round four: the hot images re-ranked, held out, and left alone
+Every draw logged again on fin9: the 108 windows, 44 pieces of the playthrough (the odd thousands) and the 30 endgame positions: 205,965 images drawn, 86% to 89% from the hot set.
+What is still on the sheet would save 597 cycles a loop in the mean, 1,426 in the worst windows, 3,415 in the windows' worst 1%.
+
+| method | images in | in sample (cycles a field) | **held out** |
+|---|---|---|---|
+| free re-rank | 23 | +37 | **-54** |
+| swaps that 2 / 3 / 4 of 5 training folds agree on | 9 / 9 / 7 | +24 / +23 / +20 | **-51 / -52 / -40** |
+| swaps all 5 agree on | 5 | +14 | **-34** |
+
+(`tools/imgcv.py`: six folds, every scene held out once; the composite of the mean loop, the pieces' worst 1%, the worst windows and the windows' worst 1%, a vote each.) Split in
+halves the same shows larger: a set picked on one half gains 1,500 to 2,100 cycles in that half's worst 1% and loses on the other. One thing favours the set we have: it was picked having seen
+these scenes, so its loss of an image that only the held-out fold uses counts against the newcomer. But the in-sample gain is the most any re-rank could
+give, and it is 37 cycles of a field's 12,160: 0.3%. **Not changed**; item 1 freed no hot-bank bytes to add to it.
+
 ## The object handlers now in main memory (`python3 tools/coldhandlers.py PROFILED NOW`)
 Placement no longer favours handlers (the ruling above); these are the ones left out of the bank, for the record. "Extra cycles a call" is what the 1 MHz
 clock adds each time one runs: measured over the 108 windows, or, for one that never ran there, at most (every instruction of the group once).
