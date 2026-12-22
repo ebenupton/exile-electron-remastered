@@ -254,3 +254,11 @@ Coordinator's reading; fold in at safe points; write the four evaluations up in 
   Checkpoint before the move (fin5 = same images): ALL GATES PASS; W -10.45 / -10.85 / -11.12 / -9.87%; B2 -9.96 / -10.53 / -10.32;
   B4 -12.89 / -11.56 / -7.81; B1 -8.81 / -4.86 / -7.35; TN free cycles 2,905,273,249 (-9.20%); torn 1.06%; waits 0.009 a loop.
 - RUNNING: final gates on the moved tree (fin6).  LEFT: REPORT.md rewrite, dist ssd, clean build/stage, final message.
+- Audit findings folded in (sizes.py, mapreport.py, docs; docs/explainer-memory committed as given; evals section 6).
+- USER QUESTION (verbatim): "water is big; can you squeeze it somehow to fit the map lookup in there": shrink the water's share
+  of the tile bank (and whatever else: tile has 33 free; the lookup is 2,662 bytes in spr &8000-&8A66) so the map lookup lives in
+  tile.  Evaluate: (a) the water's two pages; (b) the lookup itself (1,024-byte map copy vs code vs tables; squeeze; code in tile,
+  data elsewhere); (c) other squeezes in tile (line tails span, pads, unused elkgame parts, duplicated tables, is the map stored
+  twice?); (d) cycles (crossings saved vs game-side calls paging tile).  Byte budget table; build the best if it closes (neutral
+  speed that moves it is a win; a small measured cost may be acceptable: report); else say by how many bytes and the nearest
+  alternative.  Do it AFTER the final gate set in hand (fin6) completes; then final gates + report again on the result.
