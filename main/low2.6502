@@ -38,34 +38,11 @@ ASSERT lw_rx + 1 = LW_RXI AND lw_ry + 1 = LW_RYI AND lw_ep = LW_EP
     LDA lw_pf                   \ the playfield paged, by a plain write (section 70: the ElkSD128 ignores a write to &FE05 with any of
     STA ROMSEL                  \ bits 4-7 set); display end and RTC are cleared after the window (lw_clr, main/lowsd.6502)
     JSR PF_FIRQ                 \ the engine's frame: the slot, the window; back at the window's exit
-    JSR lw_clr                  \ (section 70: display end and RTC cleared, main/lowsd.6502, then) (fx) the flash for the next window: the playfield bank's pf_fl (pan, section 55: the shudder is the tail's)
-    BEQ P% + 5                  \ (win: the window moved, by its slot or the last tail's own step: published, main/wpub.6502)
-    JSR lw_pp
-                                \ (st, plan section 58: the sound driver's tick is no longer here, in the time with I set before the tail:
-                                \ sp_exec runs it, interrupts on, below; the frame's slots write its divider: main/snd.6502)
-    LDA PF_HOLD                 \ (s44) the sprite bank's tail drawing was interrupted: this field is only its frame (its long
-    BNE lw_nst                  \ slot made no step, tile/pf.6502 pf_slot); the drawing goes on when it returns
-    LDA PF_NF
-    ORA lw_nq
-    BEQ lw_nt
-    JSR PF_TAIL
-    LDA PF_JOB                  \ the next slot's move; a square made; a vertical step the tail made itself (the sprite bank's
-    ORA PF_BUSY                 \ next field must say it is shown); the moves wanted.  (Section 27: not the moves made, pf_done:
-    ORA PF_TV                   \ the tail after a move's last tail found nothing, and the sprite bank's field only counted itself)
-    ORA PF_REQ
-    STA lw_nq
-    JSR PF_FREND                \ (the frame's end: the sprite bank's field; its last JMP pf_fr2 is an RTS in the game's copy)
-.lw_dr                          \ (s44) the sprite bank's committed ops drawn (hot/dx.6502 sp_exec: it leaves by lw_ep)
-    LDA snd_s2                  \ (TK2: 0: no second write this field: a tone's or silence's tick; the call saved)
-    BEQ lw_dw
-    JSR snd_w2                  \ (sfx) the sound driver's second write of the field, after the tail (a noise's: main/snd.6502;
-                                \ here, I set, not in lw_ep: a display end must not wait on it)
-                                \ (st, plan section 58: sp_exec in every field with a tail, drawing or not: it keeps the foreground's
-                                \ context, enables interrupts and runs the sound driver's tick, then draws what is queued, if anything
-                                \ (nothing when no slot is dirty and there is no L job: it goes straight to lw_ep))
-.lw_dw
-    LDA #&FF                    \ (the playfield paged: its pf_hold raised for the drawing; lw_ep lowers it)
-    STA PF_HOLD
+    JMP PF_AFT                  \ (AF) the rest of the stub's work with this bank paged is the tile bank's own, at 2 MHz (main/lwaft.6502: the
+                                \ interrupts cleared, the flash, the window published, the field's kind, the playfield's tail and the hot bank's
+                                \ field); it comes back to one of: lw_nst, lw_nxi and lw_nxw (main/lowsd.6502), lw_dx
+.lw_dr                          \ (the name kept for the harnesses: gate/h/plib.mjs)
+.lw_dx                          \ a field with a tail: the hot bank's committed ops drawn (hot/dx.6502 sp_exec: it leaves by lw_ep); pf_hold is raised
     LDA lw_sp
     STA ROMSEL
     JMP SP_EXEC
@@ -109,6 +86,4 @@ ASSERT lw_rx + 1 = LW_RXI AND lw_ry + 1 = LW_RYI AND lw_ep = LW_EP
     TYA
     STA &0102,X
     JMP lw_ix
-.lw_nt                          \ (s46: no tail: no step prepared, the last one made)
-    JMP lw_ntx                  \ (TK2: its STA LW_XD is lw_ntx's first instruction)                  \ (T1: a tail-less field's own way, below LOW2_ORG: main/lowsd.6502)
 .low2_end

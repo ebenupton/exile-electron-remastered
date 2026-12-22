@@ -312,3 +312,15 @@ square) is a 256-byte inverse table `pf_ki` (`tile/mkpf.py`); `pt_v1` tries the 
 16 going up (it tried at lines 12-19 either way: three tries in four could not fail). The ten worst loops: 102 -> 100
 fields (W07 10 -> 9; W04's playfield tail -1,660 cycles); windows 3.068 / 4.803 -> 3.065 / 4.800 (-0.11% / -0.06%),
 own worst 1% -0.53%, 0.1% -1.43%. The game's state at each of the ten loops' start unchanged.
+
+## E27 The display-end stub's work after the window in the tile bank (from the whole-recording study)
+`docs/audits/b1-ordinary-loops.md`. What the stub does after the window each field (clear-down, the tail-less way,
+the hand-over to the hot bank) ran in main memory at 1 MHz; it is now `main/lwaft.6502`, laid into a page of the tile
+bank (`PF_AFT`, &BA00) by `main/mkgame.py`, with a short exit for a field with nothing to draw. A saving in every
+field. Windows 3.065 / 4.800 -> 3.048 / 4.775 (-0.53% / -0.52%), own worst 1% -0.41%, 0.1% -1.45%; ops half drawn
+1.01%; the ten worst loops unchanged in fields (100) and cycles; posab 0 of 112; sound sequences identical; lwtest,
+pslot_t, tkcal 0 wrong. The helper measured B1 -8.81% -> -9.34% with it. (E26's table `pf_ki` moved to the page
+below the tails to make room.) The study's other findings: no loop is held to whole fields (no step function: gains
+are linear); B1 lags the windows because its measuring build (VWM=1) runs `vw_make`'s long way every loop, about 920
+cycles, some 200 of them new since the baseline; a patch that skips that work in the measuring build only would read
+B1 -11.05%: NOT applied (it does not make the product faster).

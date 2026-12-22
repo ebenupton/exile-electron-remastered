@@ -157,6 +157,7 @@ LOW2_ORG = &29C6                \ the stub (main/low2.6502): its exit's immediat
 LW_RXI  = LOW2_ORG + 1          \ (s48: lw_hold, which nothing called, gone: 22 bytes more for SPLOW; these addresses as they were)
 LW_RYI  = LOW2_ORG + 3
 LW_EP   = LOW2_ORG + 7
+PF_AFT  = &BA00                 \ (AF) the tile bank's part of the display-end stub (main/lwaft.6502; a page of the bank's free room: tile/pf.6502 asserts it)
 SP_EXEC = &8006                 \ the sprite bank's tail drawing (sp_exec)
 SP_EXEC2 = &80F3                \ (T1) ... entered by the stub in a tail-less field, which has run the sound tick itself (main/lowsd.6502 lw_ntx)
 VM_ML   = &02D1                 \ (E6) vw_make's main-memory block (main/snd.6502 asserts it): vm_ml (16), vm_pb (2), vm_fz, vm_s, vm_sm, vm_ec, VW_F

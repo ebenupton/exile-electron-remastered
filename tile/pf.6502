@@ -2113,11 +2113,13 @@ INCLUDE "tile/water.6502"         \ (wa) the water's split: pf_slw, pf_water
 IF BG8
 ASSERT pf_slw = PF_SLW_AT
 ENDIF
-.pf_ki      SKIP 256            \ (W2) a palette byte's place in pf_kp (tile/mkpf.py)
 .pt_vq      EQUB 14, 16         \ (W1) the line (of 32, even) a down / an up step must start from to need new square rows
 .pf_end
 IF BG8
 ASSERT P% <= PF_TAILB
+ORG PF_TAILB - &100             \ (W2) the page below the tails: a palette byte's place in pf_kp (tile/mkpf.py); PF_AFT's page is below it
+.pf_ki      SKIP 256
+ASSERT pf_end <= PF_AFT AND PF_AFT + &100 <= pf_ki
 ORG PF_TAILB                    \ (section 50) the engine's tails, as its build would have made them in its line blocks (each block
 .pf_tails                       \ jumps to its own: elkgame WTAILB), the host's to patch two of: tail i, i = 8 x the row's parity + k,
 FOR i, 0, 15                    \ loads the blip's value, the next line's entering byte (HBUF0 + 1 + k, or 9 + k for k < 6 of an odd
@@ -2206,6 +2208,7 @@ TH_MAPX                         \ (wa: the map lookup's thunk, the same bytes in
     JMP ea_4
 PF_TOP = GATE6 - 77             \ the bank's last page: pf_slot's jobs' entries (one page: its JMP's low byte alone is looked up)
 ASSERT P% <= PF_TOP
+ASSERT pf_end <= PF_AFT AND PF_AFT + &100 <= PF_TOP     \ (AF: the stub's part in this bank, main/lwaft.6502, laid in by main/mkgame.py)
 ORG PF_TOP
 .pf_jcol_r
     LDX #0
