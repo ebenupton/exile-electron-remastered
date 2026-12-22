@@ -284,3 +284,4 @@ Coordinator's reading; fold in at safe points; write the four evaluations up in 
     gen.py edit from the water work if needed), tools/mapreport.py computes totals itself (not from check.txt), tell the
     coordinator the page changed; (b) REPORT.md: the re-pick's in-sample caveat with an out-of-sample figure.
  Final: all gates, full table incl. fresh B1, REPORT.md, dist, clean stage; say plainly what was and was not reached.
+- Round three: helpers RUNNING: (1) grind 2 + handlers hot in build/stage/gt-h2 -> H2.patch-NN-*.diff, H2-REPORT.md; (2) B1 ordinary-loop study in gt-b1 -> build/stage/an-b1/REPORT.md + patches. REPORT caveat (3b) done. TODO at the end: 3a explainer-memory regen + mapreport totals; fresh B1 on the final build.
