@@ -474,23 +474,33 @@ this_sprite_vertflip_old = pz + 15
     ORA this_object_flags_old
     AND #&10
     BNE ps_sj
-    LDA this_object_x           \ (C2: each image against its own view, moved or not: its square's place in the view, less one,
+    LDA this_object_y           \ (C2: each image against its own view, moved or not: its square's place in the view, less one,
     CLC                         \ under the view's whole squares less two (pl_lim, e_view's): then it is clear inside whatever
-    SBC P_VH                    \ the low bytes and sizes are)
-    CMP pl_lim
-    BCS ps_sj
-    LDA this_object_x_old
-    SBC P_VH + 1                \ (C = 0)
-    CMP pl_lim + 1
-    BCS ps_sj
-    LDA this_object_y
-    SBC P_VH + 2
-    CMP pl_lim + 2
-    BCS ps_sj
+    SBC P_VH + 2                \ the low bytes and sizes are.  WT8: down first, and an image clear along one axis only takes the
+    CMP pl_lim + 2              \ loop's two passes of the other: ps_xf, ps_yf)
+    BCS ps_yf
     LDA this_object_y_old
-    SBC P_VH + 3
+    SBC P_VH + 3                \ (C = 0)
     CMP pl_lim + 3
-    BCS ps_sj
+    BCS ps_yf
+    LDA this_object_x
+    SBC P_VH
+    CMP pl_lim
+    BCS ps_xf
+    LDA this_object_x_old
+    SBC P_VH + 1
+    CMP pl_lim + 1
+    BCS ps_xf
+    JSR ps_sz
+    JMP consider_whether_object_has_changed
+.ps_xf                          \ (WT8) clear down, not across: the accept's stores, then the loop's two passes across (X = 1, 0): the skip
+    JSR ps_sz                   \ flags are 0 here, so their two ROLs leave 0000 00xx: down on the view, as the loop's own passes would
+    LDX #1
+    CLC
+    JMP plot_sprite_continued
+.ps_sj
+    JMP ps_slow
+.ps_sz                          \ the fast accept's stores: both images' sizes and the new one's way round
     LDY this_object_sprite_old
     LDA pl_swl,Y
     AND #%11110000
@@ -513,9 +523,86 @@ this_sprite_vertflip_old = pz + 15
     LDA pl_shl,Y
     AND #%11111000
     STA this_sprite_height
-    JMP consider_whether_object_has_changed
-.ps_sj
-    JMP ps_slow
+    RTS
+.ps_yf                          \ (WT8) not clear down: across?  (the same two tests)
+    LDA this_object_x
+    CLC
+    SBC P_VH
+    CMP pl_lim
+    BCS ps_sj
+    LDA this_object_x_old
+    SBC P_VH + 1
+    CMP pl_lim + 1
+    BCS ps_sj
+    LDX #3                      \ clear across: the loop's two passes down only (X = 3, 2: ps_size and plot_sprite_continued, instruction for
+.psy_l                          \ instruction, less the teleport test: neither image is), then the two across as 0: on the view, nothing cut
+    LDY this_object_sprite-2,X
+    LDA pl_shl,Y
+    LSR A
+    LDA pl_swl,Y
+    ROR A
+    AND #&80
+    ROR A
+    EOR this_object_flipping_flags-2,X
+    STA this_sprite_flipping_flags-2,X
+    LDA pl_swl,Y
+    AND #%11110000
+    STA this_sprite_width-2,X
+    LDA pl_shl,Y
+    AND #%11111000
+    STA this_sprite_height-2,X
+    LDA #0
+    STA this_sprite_a-2,X
+    STA this_sprite_b-2,X
+    LDA this_object_y_low-2,X
+    AND pl_uir,X
+    SEC
+    SBC P_VL,X
+    TAY
+    LDA this_object_y-2,X
+    SBC P_VH,X
+    STA screen_address+1
+    TYA
+    CLC
+    ADC this_sprite_height-2,X
+    STA screen_address
+    LDA screen_address+1
+    ADC #&00
+    BMI psy_e06
+    BCS psy_df0
+    TAY
+    LDA screen_address
+    SEC
+    SBC P_AL,X
+    STA screen_address
+    TYA
+    SBC P_AH,X
+    BEQ psy_dd3
+    BPL psy_r
+.psy_c
+    CLC
+.psy_r
+    ROL skip_sprite_calculation_flags
+    DEX
+    CPX #2
+    BCS psy_l
+    ASL skip_sprite_calculation_flags
+    ASL skip_sprite_calculation_flags
+    JMP plot_sprite_after_calculations
+.psy_dd3
+    LDA screen_address
+    SBC this_sprite_height-2,X
+    BCS psy_r
+    EOR pl_uir,X
+    STA this_sprite_height-2,X
+    BCC psy_r                   \ (always: C = 0)
+.psy_df0
+    LDA screen_address
+    STA this_sprite_height-2,X
+    BCS psy_c                   \ (always: C = 1 from the BCS to here)
+.psy_e06
+    SEC
+    BCS psy_r
 .ev_m                           \ (C2) pl_lim: for each view (0 across new, 1 across old, 2 down new, 3 down old) its whole squares less
     LDX #3                      \ two, 0 if that is under 0: an image whose square is 1 to pl_lim + ... squares in is clear inside it
 .ev_ml

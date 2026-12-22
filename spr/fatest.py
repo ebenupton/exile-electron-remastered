@@ -21,15 +21,17 @@ class M:
         s.mem = bytearray(65536); s.mem[0x9800:0xB000] = open(f'{R}/build/sp/PAX.bin', 'rb').read(); s.mpu = MPU(memory=s.mem); s.mv = mv
     def call(s, x):
         STOP = 0x0300; m = s.mpu; m.sp = 0xFD; s.mem[0x1FF] = (STOP - 1) >> 8; s.mem[0x1FE] = (STOP - 1) & 255
-        m.pc = S['spr_po']; m.x = x; n = 0; s.act = None; s.fast = False
+        m.pc = S['spr_po']; m.x = x; n = 0; s.act = None; s.fast = False; s.part = ''; s.last = ''
         while m.pc != STOP:
             if m.pc == S['th_act']: s.act = m.x; break
             if m.pc == S['consider_whether_object_has_changed'] and s.last == 'fa': s.fast = True
-            s.last = 'fa' if S['ps_fast'] <= m.pc < S['ps_sj'] else ''
+            s.last = 'fa' if m.pc == S['ps_xf'] - 3 else ''   # (WT8: the whole accept's JMP consider_whether_object_has_changed)
+            if m.pc == S['ps_xf']: s.part = 'x'
+            if m.pc == S['psy_l'] and m.x == 3: s.part = 'y'
             m.step(); n += 1
             assert n < 100000, f'no end: {m.pc:04X}'
 rng = random.Random(int(os.environ.get('SEED', 1))); A, B = M(0), M(1)
-bad = fast = 0; acts = {}
+bad = fast = 0; acts = {}; parts = {'x': 0, 'y': 0}
 for case in range(N):
     slot = rng.randrange(16); vx = rng.randrange(256); vy = rng.randrange(256); vxl = rng.choice([0, 0x10, 0xF0, rng.randrange(16) * 16]); vyl = rng.choice([0, 0x80, 0xC0, rng.randrange(256)])
     def near(v, hi): return (v + rng.choice([rng.randrange(1, hi - 1)] * 6 + [0xFF, 0, hi - 1, hi, hi + 1, rng.randrange(-2, hi + 3)])) & 255
@@ -51,10 +53,10 @@ for case in range(N):
         for k, v in enumerate(dv): m.mem[VW_DV + k] = v
         if m.mv: a = S['plot_sprite']; m.mem[a:a + 3] = bytes([0x4C, S['ps_slow'] & 255, S['ps_slow'] >> 8])   # (this machine: every plot by the loop)
         m.call(slot)
-    fast += A.fast; acts[A.act] = acts.get(A.act, 0) + 1
+    fast += A.fast; parts[A.part] = parts.get(A.part, 0) + 1; acts[A.act] = acts.get(A.act, 0) + 1
     d = [a for a in range(256) if a not in IGN and A.mem[a] != B.mem[a]]
-    if d or A.act != B.act or (A.act is not None and A.mem[SHF] != B.mem[SHF]) or B.fast:
+    if d or A.act != B.act or (A.act is not None and A.mem[SHF] != B.mem[SHF]) or B.fast or B.part:
         bad += 1
         if bad <= 8: print(f'case {case}: x {x:02X}/{xo:02X} y {y:02X}/{yo:02X} view {vx:02X} {vy:02X} flags {zp[Z["skip_sprite_calculation_flags"]]:02X} sprites {sp:02X}/{zp[Z["this_object_sprite_old"]]:02X}: act {A.act}/{B.act}, SH_FLIP {A.mem[SHF]:02X}/{B.mem[SHF]:02X}, differ at ' + ', '.join(f'&{a:02X} {A.mem[a]:02X}/{B.mem[a]:02X}' for a in d[:8]))
-print(f'fatest: {N} plots, {fast} by the fast accept; ways out {dict(sorted((str(k), v) for k, v in acts.items()))}; zero page, the act and SH_FLIP as the calculations leave them: {bad} wrong')
+print(f'fatest: {N} plots, {fast} by the fast accept, {parts['x']} by the passes across only (clear down), {parts['y']} by the passes down only (clear across); ways out {dict(sorted((str(k), v) for k, v in acts.items()))}; zero page, the act and SH_FLIP as the calculations leave them: {bad} wrong')
 sys.exit(1 if bad else 0)

@@ -335,3 +335,8 @@ free). Dropped: `snd_nr` into the game bank (the ten loops read two fields worse
 On the live tree: the ten worst loops 100 -> 97 fields (cycles -2.03%, tail -1.44%, exact logic -0.17%); windows
 3.048 / 4.775 -> 3.043 / 4.765 (-0.18% / -0.20%), own worst 1% -0.65%, 0.1% +0.49% (one field among 16 loops); ops
 half drawn 0.99%. tcheck, lwtest, pslot_t, jcal 0 wrong. Against the baseline: -11.18% / -11.55% / -12.52% / -12.02%.
+
+## E29 (worst-ten 8) The dry plot's fast accept, one axis at a time
+`spr/pl.6502` ps_xf, ps_yf: an object clear of the view's edge along one axis only takes the plotter's two passes of the other axis
+(161 spr bytes; `spr/fatest.py` covers both ways). 3.047 / 4.762 -> 3.039 / 4.741 (-0.25% / -0.44%), own worst 1% 10.342 -> 10.236
+(-1.02%), 0.1% -1.48%; ten loops' logic -0.77%.
