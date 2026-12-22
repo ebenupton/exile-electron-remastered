@@ -4,7 +4,7 @@ You are the single implementation agent for `port4` (/Users/ebenupton/exile/port
 commits only): the tidy, faster rebuild of the Acorn Electron port of BBC Exile, against the baseline
 `/Users/ebenupton/exile/port` @ `5968c52` (never modify it). The log below this section is the full history.
 
-## Where things stand
+## Where things stood at the handover (E28: history)
 - HEAD = "E28" plus notes commits; tree clean; HEAD builds (`./build.sh`). HEAD is NOT fully gated: the last full gate
   set was on fin7 (commit "Final: the gated image of fin7 in dist/"); since then E26, E27, E28 were kept on: windows
   (`bench/wm.sh`), the ten worst loops (`bench/worst10/run.sh`), posab 0 of 112 (E27), sound identical (E27), the unit
@@ -16,19 +16,35 @@ commits only): the tidy, faster rebuild of the Acorn Electron port of BBC Exile,
   B1 has NOT been rerun on HEAD (a helper measured -9.34% with E27 in its copy). REPORT.md describes fin7, not HEAD.
 - dist/exile-electron.ssd is fin7's gated image (older than HEAD).
 
-## PROGRESS since the handover (2026-12-22; newest last; read this before "Where things stand", which describes E28)
-- Kept and committed one by one: P42-P51 (game), E29-E37 (engine): the helpers' patches re-derived on HEAD, each step's figures in its
-  commit and in docs/engine-patches.md / docs/patches.md.  E28 3.043 / 4.765 / 10.460 / 12.812 -> E37 3.024 / 4.708 / 10.199 / 12.438;
-  ten loops' TN logic 829,228 -> 807,322.  E28 itself: TN whole recording IDENTICAL, posab 0, quick PASS.
-- P42-P44 (bytes) read +0.23% / +0.17% alone: that was MX_ST never initialised (E35), not the patches; and their 215 bytes pay for the rest.
-- Dropped: gt-ws PATCH-06 (sheet cost model: own worst 1% +0.31%, 0.1% +0.50%), the teleport shrink in main memory (not needed).
-- LATENESS (the user's rule: always drawn, at most one loop late): not broken; o4an.py used two yardsticks (docs/engine-patches.md E35).
-  By one yardstick the baseline and every kept port4 set have max 1.  gate/late.sh (windows, B2, B4) is a gate from E35 on.
-- Not merged yet: gt-wt PATCH-02 (fire key: changes gate/h/keys.mjs and the bench's import: only when no measurement is running),
-  gt-wk PATCH-04 (PF_TV 12), gt-h2 PATCH-04 (handlers in: goes through the hill climb).
-- The SUBSQ=1 build needs 24 game-bank bytes more than the product build: keep 24 free (build/stage/steps/a.sh builds it at every step).
-- Step scripts: build/stage/steps/a.sh NAME (build, snapshots), b.sh NAME PREV ... (posab, windows, ten loops); logs in build/stage/log.
-- Commit from the live tree with explicit paths (never `git add -A` in a borrowed directory: it once swept in a stranger's files).
+## Where things stand (2026-12-22, after the third round; this replaces the E28 figures below)
+- HEAD = P57 + E39 plus documents; the tree builds with `./build.sh`; the final gates run as **fin9**: `build/stage/gate/fin9/`, `build/stage/gate-whole-fin9.out`,
+  `build/stage/log/fin9.{snd,w10,b1}`; the results are in REPORT.md. dist/ has fin9's image once those pass (see the last commit).
+- Fields a loop: windows 3.426 -> about 3.00 random, 5.387 -> 4.66 worst, own worst 1% 11.957 -> 9.9; the ten worst loops 113 -> about 93. REPORT.md has the table.
+- Every step, its figures and what was dropped: REPORT.md; each patch's own commit; docs/patches.md (P42-P57), docs/engine-patches.md (E29-E39).
+- Docs new in this round: docs/byte-budget.md (the trade and the climb, the cold handlers), docs/audits/dead-scratch.md (the ignore list's proofs),
+  docs/audits/tick-in-stepping-fields.md (a design for the largest item left, not built).
+- The helpers' copies are gone (merged or dropped) but gt-h2 and gt-wk, which can go too: h2's steps 01-03 are P42-P44, its 04 is superseded by the
+  climb; wk's 01-03 are E30, E31, P49, its 04 (PF_TV 12) was measured and dropped.
+
+### New tools and gates (all in the tree)
+- `gate/late.sh NAME`: at most one loop late, always drawn (windows, B2, B4); `bench/wm.sh` prints it. `gate/unit.sh`: the unit timing tools on the live build.
+- `bench/tn.sh NAME v` runs on the taint emulator (`gate/taint/mktaint.sh`): the dead-scratch check on the whole recording; `gate/taint/taint.sh NAME pos` on B2 and B4;
+  `gate/taint/indexed.py`: indexed reads near a listed byte (RUN IT when adding to `gate/dead-scratch.txt`: a search by name is not a proof).
+- `tools/deadstores.py` (with `DEAD=1 gate/taint/taint.sh NAME pos`): stores overwritten unread. `tools/climb.py` (after `bench/prof.sh NAME` and
+  `tools/climb_prof.py NAME`, 3 GB while it runs): the placement optimum. `tools/coldhandlers.py PROFILED NOW`.
+- Step scripts (not in git): build/stage/steps/a.sh NAME (build, snapshots, the SUBSQ=1 build), b.sh NAME PREV [NAME PREV ...] (posab, windows, ten loops), killmine.sh PATTERN.
+
+### Traps found in this round
+- The SUBSQ=1 build needs 24 more game-bank bytes than the product: keep 24 free.
+- `tools/cold.py` reads the last build's block list: build first (even if the build then overflows), or it wrecks the tags.
+- A script's exit code is lost in a pipe (`| tee`): set pipefail, or a failed build lets the next step run over it.
+- `git add -A` only in a directory that is all yours: once it swept a stranger's files into local commits (rebuilt without them, unpushed).
+- gate/h/keys.mjs makes `KB_SO` as E38 does: a build from before E38 must be measured with the older file (the stored sets of base, fin5, fin7, e28 are fine).
+
+### What to do next, if anything
+1. The sound tick in stepping fields (the design above): about 2% in practice on the scrolling worst loops.
+2. The logic is flat: no routine over 3.7% of the ten loops' logic. The line of sight's open steps could skip the water test's jump (about 0.2%, 12 bytes).
+3. The one 12 x 19 sprite in fourteen palettes and ways (&17) is most of what still comes from the sheet: 247 bytes each: no room.
 
 ## The directive and every user ruling (verbatim where quoted)
 1. The original (2026-12-21): "time to tidy up; we want this project to have four banks (game - hot code and data from
@@ -153,7 +169,7 @@ in its largest run.
   "worth"`, `series.py check`, `series.py doc`. Engine changes: an entry in docs/engine-patches.md (next is E29; next
   game patch is P42).
 
-## The queue, in order
+## The queue as it was at the handover (done but for item 3's tick: see the top)
 1. FULL GATES ON HEAD (above), then merge the waiting helper work ONE AT A TIME, each gated (posab when game code
    changed; wm; worst10; pfid; the unit tools its files touch). All four copies below were taken at commit "E26";
    since then E27 changed main/low2.6502, main/lowsd.6502, main/layout.6502, main/mkgame.py, common/ipc.6502,
