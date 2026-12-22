@@ -374,3 +374,8 @@ is now a gate, in `gate/all.sh`, and `bench/wm.sh` prints it.
 
 ## E36 (worst-ten 18) eq_add in one piece
 `tile/pf.6502`: it was five pieces joined by JMPs in the bank's odd bytes (32 tile bytes).
+
+## E37 (worst-ten 14) pq_push tests before it stores
+`game/part.6502`: an off-screen particle request is refused from zero page alone (30 game-bank bytes). E36, P51, E37 on E34: windows 3.026 /
+4.715 -> 3.024 / 4.708, own worst 1% +0.2%, 0.1% -0.5%; ten loops' logic -0.26%. (The sheet's cost model, gt-ws PATCH-06, measured with them:
+own worst 1% +0.31%, 0.1% +0.50%: dropped.)

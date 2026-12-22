@@ -14,11 +14,23 @@
     PHP
     STA pq_a
     STX pq_x
-    LDX PQ_HEAD                 \ (written straight into the place at the head: free, for the sprite bank reads only from the tail up to the head; kept only if the head moves)
     LDA particle_tables+6,Y     \ where: the object's place, or the caller's
-    STA PQ_Q+15,X               \ (pt: the kind's flags as they are now, for the sprite bank: the jetpack's are rewritten by the sprite)
     AND #&20
     BEQ pqp_own
+    LDA VW_X                    \ (win: the visibility view) on the screen, or within a square of it (the original's test), from
+    CLC                         \ zero page, before anything is stored (worst-ten 14)
+    SBC this_object_x
+    SEC
+    SBC #1
+    CMP #256-(VW+2)
+    BCC pqp_rj
+    LDA this_object_y
+    SBC VW_Y
+    CLC
+    ADC #1
+    CMP #VH+2
+    BCS pqp_rj
+    LDX PQ_HEAD                 \ (written straight into the place at the head: free, for the sprite bank reads only from the tail up to the head; kept only if the head moves)
     LDA this_object_x_low
     STA PQ_Q+2,X
     LDA this_object_y_low
@@ -27,8 +39,24 @@
     STA PQ_Q+4,X
     LDA this_object_y
     STA PQ_Q+5,X
-    JMP pqp_pos
+    JMP pqp_pos                 \ (C = 0)
+.pqp_rj
+    JMP pqp_out                 \ (off the screen: nothing stored)
 .pqp_own
+    LDA VW_X                    \ (win: the visibility view) on the screen, or within a square of it (the original's test), from
+    CLC                         \ zero page, before anything is stored (worst-ten 14)
+    SBC this_object_x_centre_OR_particle_x
+    SEC
+    SBC #1
+    CMP #256-(VW+2)
+    BCC pqp_rj
+    LDA this_object_y_centre_OR_particle_y
+    SBC VW_Y
+    CLC
+    ADC #1
+    CMP #VH+2
+    BCS pqp_rj
+    LDX PQ_HEAD                 \ (written straight into the place at the head: free, for the sprite bank reads only from the tail up to the head; kept only if the head moves)
     LDA this_object_x_centre_low_OR_particle_x_low
     STA PQ_Q+2,X
     LDA this_object_y_centre_low_OR_particle_y_low
@@ -38,19 +66,8 @@
     LDA this_object_y_centre_OR_particle_y
     STA PQ_Q+5,X
 .pqp_pos
-    LDA VW_X                    \ (win: the visibility view) on the screen, or within a square of it (the original's test)
-    CLC
-    SBC PQ_Q+4,X
-    SEC
-    SBC #1
-    CMP #256-(VW+2)
-    BCC pqp_out
-    LDA PQ_Q+5,X
-    SBC VW_Y
-    CLC
-    ADC #1
-    CMP #VH+2
-    BCS pqp_out
+    LDA particle_tables+6,Y
+    STA PQ_Q+15,X               \ (pt: the kind's flags as they are now, for the sprite bank: the jetpack's are rewritten by the sprite)
     TXA                         \ (C = 0)
     ADC #16
     AND #&7F
