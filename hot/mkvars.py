@@ -38,6 +38,8 @@ bf_g 1      (E43) &80, &84 a large image; a page no job may be reading (a large 
 bf_pg 1
 ln_l 1      (E49, hot/ln.6502) the cell row's end, in the image's lines; a line kept
 ln_y 1
+ln_s 1      its first line drawn
+ln_j 1      the block a JMP stands in
 ct_n 1      colour tables: the next to be made anew
 sl_n 1      (pt) the long slot's units still to run
 kb_p 1      (slot 7's keyboard way, kp_kbd: scratch)

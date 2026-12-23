@@ -5,7 +5,7 @@ queue's entries); cut by the window's edge and by the bands: the plain loop's, s
 import re, sys, os, random
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); sys.path.insert(0, R + '/hot'); sys.argv = ['mksp.py', 'none']; import mksp as K
 from py65.devices.mpu6502 import MPU
-Y = {m[1]: int(m[2]) for m in re.finditer(r"'([\w.]+)':(\d+)L?", open(R + '/build/sp/symbols.txt').read())}; SP = open(R + '/build/sp/SP.bin', 'rb').read(); P = SP[Y['bk_h'] - 0x8000] << 8
+Y = {m[1]: int(m[2]) for m in re.finditer(r"'([\w.]+)':(\d+)L?", open(R + '/build/sp/symbols.txt').read())}; SP = open(R + '/build/sp/SP.bin', 'rb').read(); P = SP[Y['bk_h'] - 0x8000] << 8; Y['ln_t'] = P + 544
 class Mem:
     def __init__(s): s.m = bytearray(65536); s.n = 0
     def __getitem__(s, a):

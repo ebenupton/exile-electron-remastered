@@ -25,10 +25,10 @@
 NSLOT = 16
 \ (s47) the tail's time before display end, 64-cycle units, by what the playfield's tail did (sp_field's Y, X): measured (E47: 2 less, what sp_exec's
 \ own start takes)
-XB_ID  = 166                    \ nothing: no step prepared
-XB_ST  = 152                    \ a step prepared (sp_field's particles' work)
-XB_SQ  = 122                    \ a map square made
-XB_LD  = 8                      \ an L job's draw: this + 8 a column + its record's cost (xr_ci), a record it drew (pm, plan section 65: a bound)
+XB_ID  = 160                    \ nothing: no step prepared
+XB_ST  = 149                    \ a step prepared (sp_field's particles' work)
+XB_SQ  = 118                    \ a map square made
+XB_LD  = 16                      \ an L job's draw: this + 8 a column + its record's cost (xr_ci), a record it drew (pm, plan section 65: a bound)
 XB_TV  = 34                     \ the tail's own vertical step
 ASSERT XB_NT = 185               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
 XB_BIG = 165                    \ an op this big never waits: no tail would hold it
@@ -42,7 +42,7 @@ XB_PM  = 28                     \ the player's margin (units), both its images d
 XB_PMC = 66                     \ ... either drawn column by column (a sheet image, or rows the bands cut: xe_img's xi_g, xe_rn)
 XB_PMX = 182                    \ a player's op of this cost (with its margin) or more fits no tail (XB_NT less the tick's least charge, + 1):
 XB_PMW = 181                    \ drawn at the head of a tail with this much time (the most a tail has: no step, no tick, no L job), or ...
-XB_PWN = 1                      \ the tails a player's op waits (pm_n counts them) before he goes without his margin (the margins are maxima:
+XB_PWN = 2                      \ the tails a player's op waits (pm_n counts them) before he goes without his margin (the margins are maxima:
 XB_PWX = 25                     \ ... after which it is drawn at the head of the next tail whatever its time (half a second: the waits bounded)
 \ ---- the records (2k + b)
 .R_cl       SKIP 32             \ its first byte column in the world (low byte; bits 3-5 the class)
@@ -804,12 +804,7 @@ ENDIF
     BNE xi_fd
     LDA R_h,X
     STA qu_h + 1
-    JSR ln_go                   \ (E49: a whole large image: by lines)
-    BCC P% + 5
-    JMP ln_nx
-    LDA x_l0
-    AND #7
-    JMP qu_cell                 \ (s48: X is not kept: no caller wants it)
+    JMP ln_go                   \ (E49: a large image by lines; any other by qu_cell.  s48: X is not kept: no caller wants it)
 .xi_fd
     LDA R_h,X
     STA qd_h + 1

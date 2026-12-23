@@ -427,8 +427,8 @@ ENDIF
     ASL A
     ASL A
     STA x_n8
-    TYA
-    JMP qh_cell
+    LDA x_cnt                   \ (E49: a large image's by lines)
+    JMP ln_go
 \ (o5: qs_down .. q_xz, the sheet loop's set-up and column steps, are AUX's now: spr/ax.6502; qs_q, the sheet jobs, gone)
 \ ---- q_locate: Y = the sprite, A = its way round across (0, 1); the palette is this_object_palette,X: where its
 \ rectangles are: a hot image's at each pixel alignment (q_hot = 1), if it is kept; else the sheet's (q_hot = 0),

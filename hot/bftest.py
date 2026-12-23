@@ -39,7 +39,7 @@ for s in [s for s in K.sprs if K.bfok(s) or K.bflarge(s)]:
             for odd in (0, 1):
                 b4 = bytes(H); a, t = ask(s, p, ac, odd); r = b''.join(bytes(c) for c in [K.hotrect(s, p, ac, odd)]); n += 1; cyc.append((t, len(r)))
                 if a is None or bytes(H[a - 0x8000:a - 0x8000 + len(r)]) != r: bad += 1; print('WRONG', hex(s), hex(p), ac, odd); continue
-                q = a & 0xFF00; e = [i for i in range(0x4000) if H[i] != b4[i] and not a - 0x8000 <= i < a - 0x8000 + len(r) and 0x0520 <= i < 0x25A0]
+                q = a & 0xFF00; e = [i for i in range(0x4000) if H[i] != b4[i] and not a - 0x8000 <= i < a - 0x8000 + len(r) and 0x0520 <= i < 0x25A0 and not (K.bflarge(s) and 544 <= i + 0x8000 - POOL < 610)]      # (E49: a large one's line table: hot/ln.6502 ln_mk)
                 if e: bad += 1; print('OUTSIDE', hex(s), [hex(i) for i in e[:4]])
                 a2, t2 = ask(s, p, ac, odd)
                 if a2 != a or t2 > 400: bad += 1; print('NOT FOUND AGAIN', hex(s), t2)

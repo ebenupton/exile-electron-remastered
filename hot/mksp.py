@@ -76,7 +76,7 @@ def _env(n, d): v = os.environ.get(n); return d if v is None or v == '' else int
 # once.  ROOMS: the bank's spare runs outside sp_data ([from, to), each within a page) hold rectangles too (image checks they are spare).
 # HOTCAP: the hot set is the best images, by rank, whose rectangles as placed (sp_data's length) and tables (6 bytes an image) fit in it:
 # what the bank really has (sp_data + the tables + the spare before the timed code); 0: by HOTBYTES, as before.
-DEDUP = _env('SP_DEDUP', 1); ROOMS = [(0x8063, 0x80F3), (0x82B8, 0x8300)] if _env('SP_ROOMS', 1) else []; HOTCAP = _env('SP_CAP', 7970); MANSEL = _env('SP_MANSEL', 0)
+DEDUP = _env('SP_DEDUP', 1); ROOMS = [(0x8063, 0x80F3), (0x82B9, 0x8300)] if _env('SP_ROOMS', 1) else []; HOTCAP = _env('SP_CAP', 8060); MANSEL = _env('SP_MANSEL', 0)
 # (the set before the re-pick: SP_DEDUP=0 SP_ROOMS=0 SP_CAP=0 SP_LAM=0 with hot/hotuse.json.orig0: HOTBYTES 9100, 95 images)
 U = mxu(use()); hot = U[:int(os.environ.get('SP_NHOT') or NHOT)]
 DATA_AT = 0x8520                    # (fj, plan section 72) sp_data's address (hot/sp.6502): the hot rectangles are placed by page from it
@@ -93,7 +93,7 @@ if HOTCAP:                                          # (repick: by what the place
 pairs = sorted({(s, p) for s, p, ac, _ in hot})
 imgs = [(s, p, ac) for s, p, ac, n in sorted(hot, key=lambda q: (q[0], -q[3], q[1], q[2]))]; assert len(imgs) < 128     # (w10, finding 16: a sprite's images together, the most plotted first: q_locate's probes)     # (s48: the tables by image: sprite + 128 x across, palette, two rectangles)
 AX_DATA = 0x8D00                    # (o5) the sheet's address in AUX (spr/ax.6502 ax_data; image checks it)
-BF_N, BF_SZ, BF_POOL, BF_MIN = 4, 133, 544, _env('SP_BFMIN', 40)      # (E42, hot/bf.6502) the buffers; a sheet image is made hot in one if its bytes at either alignment are BF_MIN to BF_SZ
+BF_N, BF_SZ, BF_POOL, BF_MIN = 4, 133, 544 + 66, _env('SP_BFMIN', 40)      # (E42, hot/bf.6502) the buffers; a sheet image is made hot in one if its bytes at either alignment are BF_MIN to BF_SZ
 def bflarge(s): return (len(full(s)[0]), len(full(s))) == (16, 32)      # (E43)
 def bfok(s): W, H = len(full(s)[0]), len(full(s)); return ((W + 1) // 2) * H >= BF_MIN and ((W + 2) // 2) * H <= BF_SZ and H <= 32
 EXTRA = {}                          # (repick) the rectangles placed in ROOMS: address -> bytes (image writes them)
@@ -183,7 +183,7 @@ elif cmd == 'image':
     for s in range(NSPR):
         X[Y['sprite_width_lookup'] - 0x8000 + s] = D.tab('sprite_width_lookup', s); X[Y['sprite_height_lookup'] - 0x8000 + s] = D.tab('sprite_height_lookup', s)
     for s in sprs: w = where[('cold', s)]; X[Y['sp_sl'] - 0x8000 + s] = w & 255; assert not (w >> 8) & 0x40; X[Y['sp_sh'] - 0x8000 + s] = w >> 8 | (0x40 if bfok(s) or bflarge(s) else 0)
-    p = where['pool']; assert p & 255 == 0; put(Y['bk_l'], bytes((0, 133, 0, 133))); put(Y['bk_h'], bytes(p + d >> 8 for d in (0, 0, 256, 256)))
+    p = where['pool']; assert p & 255 == 0 and X[Y['ln_nx'] - 0x8000] == 0xB9 and X[Y['ln_nx'] - 0x7FFF] | X[Y['ln_nx'] - 0x7FFE] << 8 == p + 544, 'hot/ln.6502 ln_t is not in the pool'; put(Y['bk_l'], bytes((0, 133, 0, 133))); put(Y['bk_h'], bytes(p + d >> 8 for d in (0, 0, 256, 256)))
     for s in sprs:                                    # (E43: what hot/bf.6502 takes for granted)
         W, H = len(full(s)[0]), len(full(s)); z = [((W + o + 1) // 2) * H for o in (0, 1)]
         if bfok(s): assert z[0] <= 123 and (z[1] <= 123 or s == 0x17) and not (H == 32 and W > 8)
