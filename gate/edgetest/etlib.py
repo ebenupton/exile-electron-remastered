@@ -65,7 +65,7 @@ class Emu:
         bf = f'{self.dir}/banks-{tag}.bin'; open(bf, 'wb').write(bytes([PFB, SPB, GMB, 7]))
         c(f'ram 1d00 {O}/LOWIMG-et'); c(f'ram {G["ld_start"]:x} {E}/LOADER.bin'); c(f'ram {G["ld_bank"]:x} {bf}')   # (section 38: the driver is in LOWIMG-et, in the memo's tables: mkdrv.py)
         cfg = dict(DR_TOP=D['dr_top'], DR_PRE=D['dr_pre'], DR_POST=D['dr_post'], DR_SYNCED=D['dr_synced'], DR_LOOP=D['dr_loop'], MBOX=MBOX, MBLEN=RECLEN,
-                   SP_PO=S['spr_po'], PLSLOT=7, PLOT_SPRITE=S['plot_sprite'], Q_ALL=S.get('q_all', 0xFFFF), SP_FIELD=S['sp_field'], LW_IRQ=G['lw_irq'], LW_BK=G['lw_bk'],
+                   SP_PO=S['spr_po'], PLSLOT=7, PLOT_SPRITE=S['plot_sprite'], Q_ALL=S.get('q_all', 0xFFFF), SP_FIELD=S['sp_field'], LW_IRQ=G['lw_irq'], LW_BK=S['ir_s'] if 'ir_s' in S else G['lw_bk'],
                    PF_START=G['pf_start'], PQ_PUSH=G['pq_push'], W_X=S['w_x'], CL_X=S['cl_x'], MV_CODE=S['mv_code'], FL_SEQ=S['fl_seq'], KP_C=S['kp_c'],
                    KP_N=S['kp_n'], KPSLOT=7 if S.get('pa_lo', 0xBFF0) != 0xBFF0 else SPB, P_VL=S['P_VL'], PF_X=SY['PF_X'], ENG_PA0=SY['ENG_PA0'], SNAPLINE=snapline, STFROM=0 if stlog else 0x7fffffff, STTO=0x7fffffff)
         for (pf_, pa_, px_) in pokes: c(f'et POKE={pf_:x}_{pa_:x}_{px_:x}')

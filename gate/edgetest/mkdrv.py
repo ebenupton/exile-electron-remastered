@@ -17,7 +17,7 @@ for l in open(f'{ROOT}/gate/oracle/exile.6502'):
     if m: zp[m[1]] = int(m[2], 16)
 banks = {m[1]: int(m[2], 16) for m in re.finditer(r'^(\w+) = &(\w+)', open(f'{E}/banks.6502').read(), re.M)}
 eng = {m[1]: int(m[2], 16) for m in re.finditer(r'^(\w+) = &(\w+)', open(f'{ROOT}/build/pf/engine.6502').read(), re.M)}
-need_g = ['lw_gm', 'cur_bank', 'lw_pf', 'lw_b30', 'lw_irq', 'lw_bk', 'lw_iq', 'gf_up', 'pq_init', 'p_es_forget', 'object_stack_flags', 'gfx_sync', 'vw_make', 'vm_ec',
+need_g = ['lw_gm', 'cur_bank', 'lw_pf', 'lw_b30', 'lw_irq', 'lw_iq', 'gf_up', 'pq_init', 'p_es_forget', 'object_stack_flags', 'gfx_sync', 'vw_make', 'vm_ec',
           'plot_object', 'pq_push', 'pq_tick', 'game_entry', 'min_start', 'pf_start', 'sprite_width_lookup', 'sprite_height_lookup', 'gs_jump',
           'p_es_st', 'gf_jumps', 'gf_loops', 'particle_tables', 'mm_x', 'cold_end', 'low_start']
 need_zp = ['current_object', 'skip_sprite_calculation_flags', 'this_object_flags', 'this_object_flags_old', 'this_object_flipping_flags',

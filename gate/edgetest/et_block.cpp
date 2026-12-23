@@ -79,6 +79,7 @@ static void snapshot(elk::Machine &m) {
 	sn_field = m.video_.fields_completed; sn_x = vars[21] | vars[22] << 8; sn_y = vars[23] | vars[24] << 8; sn_pa = vars[25] | vars[26] << 8; std::memcpy(sn_ring, snap, 0x5000);
 	if(--fields_left <= 0) done = true;
 }
+static void rewound(elk::Machine &m, uint16_t pc, uint8_t slot) { using R = CPU::MOS6502::Register; const int X = m.m6502_.value_of(R::X); uint8_t d[2] = {m.ram_[0x102 + X], m.ram_[0x103 + X]};   /* (section 27: the stub keeps X and Y in immediates: the return address is under P only) */ ev(m, EV_RW, pc, slot, d, 2); }
 static void op(elk::Machine &m, uint16_t pc, uint8_t slot, uint8_t s) {
 	const bool paged = pc >= 0x8000 && pc < 0xc000;
 	if(m.video_.v_count_ >= SNAPLINE && m.video_.v_count_ < SNAPLINE + 40 && lastsnap_field != m.video_.fields_completed) { lastsnap_field = m.video_.fields_completed; snapshot(m); }
@@ -94,10 +95,11 @@ static void op(elk::Machine &m, uint16_t pc, uint8_t slot, uint8_t s) {
 		else if(pc == DR_POST) ev(m, EV_POST, pc, slot);
 		else if(pc == DR_SYNCED) ev(m, EV_SYNCED, pc, slot);
 		else if(pc == LW_IRQ) { const int S = s; uint8_t d[4] = {m.ram_[0x100 + ((S + 2) & 255)], m.ram_[0x100 + ((S + 3) & 255)], m.ram_[0x100 + ((S + 1) & 255)], uint8_t(m.ram_[0x0401])}; ev(m, EV_IRQ, pc, slot, d, 4); }
-		else if(pc == LW_BK) { using R = CPU::MOS6502::Register; const int X = m.m6502_.value_of(R::X); uint8_t d[2] = {m.ram_[0x102 + X], m.ram_[0x103 + X]};   /* (section 27: the stub keeps X and Y in immediates: the return address is under P only) */ ev(m, EV_RW, pc, slot, d, 2); }
+		else if(pc == LW_BK) rewound(m, pc, slot);
 		else if(pc == PF_START) ev(m, EV_JUMP, pc, slot);
 		return;
 	}
+	if(slot == SPSLOT && pc == LW_BK) rewound(m, pc, slot);		/* (E49: the restart is the hot bank's sp_iq, hot/ln.6502 ir_s: X and the stack as they were at lw_bk) */
 	if(slot == (PLSLOT < 0 ? SPSLOT : PLSLOT)) {
 		if(pc == SP_PO) ev(m, EV_SPPO, pc, slot);
 		else if(pc == PLOT_SPRITE) { uint8_t d[40]; const uint8_t *sp = m.roms_[PLSLOT < 0 ? SPSLOT : PLSLOT]; for(int k = 0; k < 26; k++) d[k] = sp[(P_VL + k) & 0x3fff];
