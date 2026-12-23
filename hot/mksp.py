@@ -60,6 +60,7 @@ def use():
     for p in json.load(open(f'{R}/hot/sprites/hotset.json'))['pairs']:
         for ac in ((0, 1) if p['both_ways'] else (0,)): out.append((p['sprite'], p['palette'], ac, 0))
     return out
+BFW = int(os.environ.get('SP_BFW') or 30)
 MXA, MXB = 0x3E, 0x33                # (g91, plan section 91) the man's two steady palettes: his images kept hot in one (the sprite bank swaps
 def mxu(u):                          # the block to the other when he wears it: hot/po.6502 mx_go); his use in both counts for the one
     w = collections.Counter(); o = []
@@ -68,13 +69,14 @@ def mxu(u):                          # the block to the other when he wears it: 
         else: o.append((s, p, ac, n))
     m = sorted(((s, MXA, ac, w[(s, ac)]) for s in range(8) for ac in (0, 1)), key=lambda q: -q[3])
     if MANSEL: m = [q for q in m if q[3] > 0]         # (repick: a man's image the use file gives no use is not kept)
-    return m + sorted(o, key=lambda q: -q[3] / (hotsize(q[0]) + LAM))
+    med = lambda s: ((len(full(s)[0]) + 1) // 2) * len(full(s)) >= 40 and ((len(full(s)[0]) + 2) // 2) * len(full(s)) <= 133      # (E48) an image the pool can hold (bfok) is worth BFW / 100 of its use: without it, it is filled now and then, not drawn from the sheet
+    return m + sorted(o, key=lambda q: -q[3] * (BFW / 100 if med(q[0]) else 1) / (hotsize(q[0]) + LAM))
 def _env(n, d): v = os.environ.get(n); return d if v is None or v == '' else int(v, 0)
 # (repick, docs/repick.md) DEDUP: a rectangle whose bytes are another's (a sprite that is its own mirror image, kept both ways round) is stored
 # once.  ROOMS: the bank's spare runs outside sp_data ([from, to), each within a page) hold rectangles too (image checks they are spare).
 # HOTCAP: the hot set is the best images, by rank, whose rectangles as placed (sp_data's length) and tables (6 bytes an image) fit in it:
 # what the bank really has (sp_data + the tables + the spare before the timed code); 0: by HOTBYTES, as before.
-DEDUP = _env('SP_DEDUP', 1); ROOMS = [(0x8063, 0x80F3), (0x82B5, 0x8300)] if _env('SP_ROOMS', 1) else []; HOTCAP = _env('SP_CAP', 8850); MANSEL = _env('SP_MANSEL', 0)
+DEDUP = _env('SP_DEDUP', 1); ROOMS = [(0x8063, 0x80F3), (0x82B8, 0x8300)] if _env('SP_ROOMS', 1) else []; HOTCAP = _env('SP_CAP', 7970); MANSEL = _env('SP_MANSEL', 0)
 # (the set before the re-pick: SP_DEDUP=0 SP_ROOMS=0 SP_CAP=0 SP_LAM=0 with hot/hotuse.json.orig0: HOTBYTES 9100, 95 images)
 U = mxu(use()); hot = U[:int(os.environ.get('SP_NHOT') or NHOT)]
 DATA_AT = 0x8520                    # (fj, plan section 72) sp_data's address (hot/sp.6502): the hot rectangles are placed by page from it

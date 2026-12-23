@@ -803,6 +803,9 @@ ENDIF
     BNE xi_fd
     LDA R_h,X
     STA qu_h + 1
+    JSR ln_go                   \ (E49: a whole large image: by lines)
+    BCC P% + 5
+    JMP ln_nx
     LDA x_l0
     AND #7
     JMP qu_cell                 \ (s48: X is not kept: no caller wants it)

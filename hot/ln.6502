@@ -1,0 +1,276 @@
+\ ln.6502 (E49) -- a large image drawn by lines.  The plain loop of the hot images (hot/loops.6502) goes down each column of each cell row, blank lines and all; this one goes
+\ along each line that has anything in it, a block a column, unrolled (the boulder's palette paints 13 of its 32 lines black).  For a whole large image in the pool, the right way
+\ up, every line held and no column cut (hot/dx.6502 xi_f); anything else by the plain loop, as before.  A cell row of eight lines goes to the units while there is room for its
+\ columns (qu_cell queues it, as any hot image's); one that meets the ring's end is qu_cell's too.
+\ A block: Y the image's line; the image's operand its column, the screen's the cell row's address there less the cell row's first line.  An interrupt between a screen byte's read
+\ and its store goes back to the block's start (sp_iq).  The ninth is the odd alignment's; at the even one a JMP stands in its place.
+LN_B = 11
+IF (P% AND &FF) > &100 - 9 * LN_B
+            SKIP (-P%) AND &FF
+ENDIF
+.ln_b
+FOR k, 0, 8
+    LDA &8000 + 32 * (k AND 7),Y
+    EOR &3000,Y
+    BPL P% + 5
+    STA &3000,Y
+NEXT
+.ln_e
+ASSERT ln_e = ln_b + 9 * LN_B AND HI(ln_b) = HI(ln_e - 1)
+.ln_nx                          \ the next line that has anything (by the image: ln_t, or 33 on)
+    LDA ln_t,Y
+    TAY
+.ln_lm
+    CPY #0                      \ (SMC: the cell row's last line + 1)
+    BCS ln_c
+    JMP ln_b
+.ln_c                           \ the cell row that holds line Y (x_a, ln_l: the last one's address and end)
+    CPY #32
+    BCC ln_c1
+    RTS
+.ln_c0
+    CLC                         \ the next cell row: 576 on, round the ring
+    LDA x_a
+    ADC #&40
+    STA x_a
+    LDA x_a + 1
+    ADC #2
+    CMP #&80
+    BCC P% + 4
+    SBC #&50
+    STA x_a + 1
+    LDA ln_l
+    CLC
+    ADC #8
+    STA ln_l
+.ln_c1
+    CPY ln_l
+    BCS ln_c0
+    LDX #0                      \ (X: the cell row's first line in the image; A, with C = 0: ln_l - 8)
+    LDA ln_l
+    SBC #7
+    BCC ln_p                    \ part of a cell: the units' room is kept for whole ones
+    TAX
+    CMP #25
+    BCS ln_p
+    LDA jq_g
+    CMP x_nc
+    BCS ln_o
+.ln_p
+    LDA x_a + 1
+    CMP #&7F                    \ (the ring's end may be in it)
+    BCC ln_r
+.ln_o                           \ by the plain loop, or queued by it: lines X to ln_l (or the image's end)
+    STX x_r
+    LDA ln_l
+    CMP #33
+    BCC P% + 4
+    LDA #32
+    SEC
+    SBC x_r
+    STA x_cnt
+    LDA #0                      \ (its first line's place in the cell)
+    CPX #1
+    BCS ln_o1
+    SBC ln_l                    \ (C = 0: - ln_l - 1; + 9: the image's first line's: 8 - ln_l; a whole cell from line 0: 0)
+    ADC #9
+    AND #7
+.ln_o1
+    JSR qu_cell
+    LDY ln_l
+    DEY
+    CPY #31
+    BCS ln_x
+    STY ln_lm + 1               \ (so that the next line is looked for in the next cell row)
+    JMP ln_nx
+.ln_x
+    RTS
+.ln_r                           \ by lines: the screen operands of the nine blocks: x_a + 8 - ln_l, 8 more each
+    STY ln_y
+    LDA ln_l
+    STA ln_lm + 1
+    LDX x_a + 1
+    SEC
+    LDA x_a
+    SBC ln_l
+    BCS P% + 3
+    DEX
+    CLC
+    ADC #8
+    BCC P% + 4
+    INX
+    CLC
+FOR k, 0, 8
+    STA ln_b + k * LN_B + 4
+    STA ln_b + k * LN_B + 9
+    STX ln_b + k * LN_B + 5
+    STX ln_b + k * LN_B + 10
+IF k < 8
+    ADC #8                      \ (C = 0)
+    BCC P% + 4
+    INX
+    CLC
+ENDIF
+NEXT
+    LDY ln_y
+    JMP ln_b
+\ ln_go: from xi_f: X = the record, x_a its first cell, x_l0 its first line: C = 1 if it is this loop's, all set and Y its first line: then ln_c draws it
+.ln_no
+    CLC
+    RTS
+.ln_go
+    LDA R_k,X
+    AND #&FC
+    EOR #&84
+    ORA x_ud
+    BNE ln_no
+    LDA x_cnt
+    CMP #32
+    BNE ln_no
+    LDA R_k,X
+    AND #3
+    TAY
+    LSR A                       \ (C = 0)
+    ADC #8
+    CMP x_nc
+    BNE ln_no
+    LDX #7 * LN_B               \ the image's page into its eight blocks
+    LDA bk_h,Y
+.ln_g1
+    STA ln_b + 2,X
+    PHA
+    TXA
+    SEC
+    SBC #LN_B
+    TAX
+    PLA
+    BCS ln_g1
+    ADC #1                      \ the ninth (C = 0: the page after): the odd one's; else a JMP over it
+    TAX
+    LDA #0
+    CPY #0
+    BNE ln_g2
+    LDY #&4C
+    LDA #LO(ln_nx)
+    LDX #HI(ln_nx)
+    STY ln_b + 8 * LN_B
+    LDY #LO(ln_t)
+    BNE ln_g3                   \ (always)
+.ln_g2
+    LDY #&B9
+    STY ln_b + 8 * LN_B
+    LDY #LO(ln_t + 33)
+.ln_g3
+    STA ln_b + 8 * LN_B + 1
+    STX ln_b + 8 * LN_B + 2
+    STY ln_nx + 1
+    LDA x_l0                    \ the first cell row's end, in the image's lines
+    AND #7
+    EOR #7
+    CLC
+    ADC #1
+    STA ln_l
+    LDY #0                      \ (whatever its first line, its cell row is looked for)
+    STY ln_lm + 1
+    LDY #32                     \ (its first line: the table's last entry)
+    SEC
+    RTS
+.ln_t       SKIP 66             \ each line's next that has anything (64: none), and last the first one: the even image's, the odd one's (ln_mk)
+ASSERT HI(ln_t) = HI(ln_t + 65) AND LO(ln_t) <> 0
+\ ln_mk: Y = a large image's place (0, 2), just filled (hot/bf.6502): its table.  Y kept (the foreground's scratch, BF_*: the tail may be drawing by lines meanwhile)
+.ln_mk
+    STY BF_K
+    LDA bk_h,Y
+    STA lm_a + 2
+    TAX
+    INX
+    STX lm_b + 2
+    LDA #LO(ln_t)
+    CPY #0
+    BEQ P% + 4
+    LDA #LO(ln_t + 33)
+    STA lm_s + 1
+    STA lm_z + 1
+    LDA #64
+    STA BF_CP                    \ (the next that has anything)
+    LDY #31
+.lm_1
+    LDA BF_CP
+.lm_s
+    STA ln_t,Y
+    TYA
+.lm_2
+    TAX
+.lm_a
+    LDA &8000,X
+    BNE lm_n
+    TXA
+    CLC
+    ADC #32
+    BCC lm_2
+    LDA BF_K
+    BEQ lm_e
+.lm_b
+    LDA &8000,Y
+    BEQ lm_e
+.lm_n
+    STY BF_CP
+.lm_e
+    DEY
+    BPL lm_1
+    LDY #32
+    LDA BF_CP
+.lm_z
+    STA ln_t,Y
+    LDY BF_K
+    RTS
+\ sp_iq: (main/low2.6502 lw_isp, at the end of a display end that came while cur_bank was this bank; this bank paged, I set) if it came between a line loop's read of a screen byte and
+\ its store, the return address goes back to the start of that byte's work, so that it is worked out again against the screen as the interrupt left it.  (It was main memory's.)
+.sp_iq
+    TSX                         \ (the return address: under the interrupt's P; X and Y are the exit's to restore)
+    LDY &0102,X
+    LDA &0103,X
+    CMP #HI(qu_ld)
+    BEQ ir_1
+    CMP #HI(ln_b)
+    BNE ir_x
+    TYA                         \ a block's BPL or STA (6, 8 on from its LDA)?
+    SEC
+    SBC #LO(ln_b)
+    BCC ir_x
+    CMP #9 * LN_B
+    BCS ir_x
+    SEC
+.ir_m
+    SBC #LN_B
+    BCS ir_m
+    ADC #LN_B                   \ (C = 0: its place in its block)
+    CMP #6
+    BEQ ir_b
+    CMP #8
+    BNE ir_x
+.ir_b
+    STA ir_t + 1
+    TYA
+    SEC
+.ir_t
+    SBC #0
+    BCS ir_s                    \ (always: the blocks are in one page)
+.ir_1
+    TYA
+    LDY #LO(qu_ld)
+    CMP #LO(qu_ld + 8)
+    BEQ ir_y
+    CMP #LO(qu_ld + 10)
+    BEQ ir_y
+    LDY #LO(qd_ld)
+    CMP #LO(qd_ld + 8)
+    BEQ ir_y
+    CMP #LO(qd_ld + 10)
+    BNE ir_x
+.ir_y
+    TYA
+.ir_s
+    STA &0102,X
+.ir_x
+    JMP LOW2_ORG

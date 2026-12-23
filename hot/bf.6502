@@ -8,8 +8,8 @@
 \ served; none to be had: the sheet's image, as before.
 \ R_k of a record: &80 + its place, 0 to 3; a large one's &84 + its page's first place, 0 or 2; &FF a hot image not in the pool.
 BF_N = 4
-BF_LC = 94                      \ a large hot image's cost, 64-cycle units (bench/boulder.py: a pair takes 182 to 189: no tail has more than 187, so it is
-                                \ never held; one alone, coming or going, is held for a tail that fits it)
+BF_LC = 86                      \ a large hot image's cost, 64-cycle units (E49: by lines: hot/lntest.py: a pair takes 171 at most with no room in the units, 161 with it): so a
+                                \ pair begins only in a tail with 172 or more, which is one with nothing in it before
 .bk_s       EQUB &FF, &FF, &FF, &FF     \ each buffer's image: sprite, palette, across + alignment
 .bk_p       SKIP BF_N
 .bk_a       SKIP BF_N
@@ -190,8 +190,12 @@ BF_LC = 94                      \ a large hot image's cost, 64-cycle units (benc
     INC bf_s + 2
     DEC bf_c
     BNE bf_1
-    LDX q_ri
     LDY bf_i
+    LDA bf_g
+    AND #4
+    BEQ P% + 5
+    JSR ln_mk                   \ (E49: a large one: the table of its lines that have anything)
+    LDX q_ri
     JMP bg_hit
 \ bg_fr: Y = a place: C = 0: free: no record shows it, nor a large image in its page, and no queued job reads its page (nor the 32 bytes after the
 \ pool's second page: another large image may be going there).  Y kept

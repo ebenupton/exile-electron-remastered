@@ -66,24 +66,5 @@ ASSERT lw_rx + 1 = LW_RXI AND lw_ry + 1 = LW_RYI AND lw_ep = LW_EP
 .lw_iqa
     JMP AX_IQ
 .lw_isp
-    TSX                         \ (the return address: under the interrupt's P)
-    LDA &0103,X                 \ both hot line loops' read-modify-writes and restarts are in one page (hot/loops.6502)
-    CMP #HI(SP_QK)
-    BNE lw_ix2                  \ (sfx: by way of the BNE above: lw_ix is out of a branch's reach)
-    LDA &0102,X
-    LDY #LO(SP_QK)              \ the upright hot loop's BMI (8 on from its LDA) or STA (10 on): back to its LDA
-    CMP #LO(SP_QK + 8)
-    BEQ lw_bk
-    CMP #LO(SP_QK + 10)
-    BEQ lw_bk
-    LDY #LO(SP_QD)              \ the up-down hot loop's
-    CMP #LO(SP_QD + 8)
-    BEQ lw_bk
-    CMP #LO(SP_QD + 10)
-    BEQ lw_bk
-    JMP lw_ix
-.lw_bk
-    TYA
-    STA &0102,X
-    JMP lw_ix
+    JMP SP_IQ                   \ (E49: the hot bank's own, at 2 MHz, beside its loops: hot/ln.6502; back by lw_ix)
 .low2_end

@@ -21,6 +21,7 @@ qc = K['SP_QC'] & 0xFF00
 qk = K['SP_QK']; n = bad = back = 0; pg = qk & 0xFF00
 for bank in (S and 5, 4, 7):
     pcs = list(range(pg - 64, pg + 256 + 64)) + list(range(qc - 64, qc + 256 + 64)) + [a for w in AXW for a in range((w & 0xFF00) - 64, (w & 0xFF00) + 320)] + [(w + d) & 0xFFFF for w in AXW for d in (-0x100, 0x100)] + [(p + d) & 0xFFFF for d in (-0x100, 0x100, 0x200, -0x2C00, 0x3000) for p in (qk, qk + 8, qk + 10, K['SP_QD'] + 8, K['SP_QD'] + 10, K['SP_QE'], K['SP_QS'])] + [0x0400 + (qk & 255) + 8, 0x0500 + (K['SP_QS'] & 255)]
+    if 'ln_b' in SP: pcs += list(range((SP['ln_b'] & 0xFF00) - 64, (SP['ln_b'] & 0xFF00) + 320))      # (E49: the line loop's nine blocks, hot/ln.6502)
     for pc in pcs:
         mem = bytearray(65536); mem[S['low_start']:S['low_start'] + len(low)] = low; mem[0x8000:0xC000] = ax if bank == 7 else sp; mem[AXB] = 7
         mem[S['cur_bank']] = bank; mem[S['lw_sp']] = 5
@@ -36,6 +37,7 @@ for bank in (S and 5, 4, 7):
         want = pc
         if bank == 5 and pc in (qk + 8, qk + 10): want = qk; back += 1
         if bank == 5 and pc in (K['SP_QD'] + 8, K['SP_QD'] + 10): want = K['SP_QD']; back += 1
+        if bank == 5 and 'ln_b' in SP and SP['ln_b'] <= pc < SP['ln_e'] and (pc - SP['ln_b']) % 11 in (6, 8): want = pc - (pc - SP['ln_b']) % 11; back += 1
         if bank == 7 and pc in AXW: want = AXW[pc]; back += 1
         ok = m.pc == want and m.x == 0xA5 and m.y == 0x5A and m.a == 0x3C and (m.p & 0xCF) == (0x31 & 0xCF) and m.sp == 0xF0
         n += 1; bad += not ok

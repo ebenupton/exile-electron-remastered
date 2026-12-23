@@ -178,6 +178,7 @@ ENDMACRO
 \ ==== the foreground's: Exile's plotter (plot_sprite and all under it), on the rectangles ==================
 INCLUDE "hot/plot.6502"
 INCLUDE "hot/bf.6502"            \ (E42: the buffers)
+INCLUDE "hot/ln.6502"            \ (E49: large images by lines)
 INCLUDE "hot/po.6502"
 INCLUDE "hot/dx.6502"
 
