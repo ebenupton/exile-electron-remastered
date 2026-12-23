@@ -70,6 +70,18 @@ for s, p in ((0x39, 0x0C), (0x39, 0x35), (0x23, 0x0C), (0x47, 0x3E)):
                     for q in range(k, 3): W[cell(0x4000 - 24, 64 + ph + r, q) - 0x3000] = 0x80
                 n += 1
                 if bytes(m[0x3000:0x8000]) != bytes(W): bad += 1; print('CUT LEFT', k, o, ph) if bad < 12 else None
+            two = 0                              # the bands staggered by class (a square's place in the row): each holds 160 lines from its own first; the picture cut to what each column's class holds before and after the step
+            for t in range(1500):
+                o = t & 1; ph1, ph2 = random.randrange(9), random.randrange(9); lb1, lb2 = 16 + 16 * random.randrange(3), 16 + 16 * random.randrange(3); band = lambda k: (max(lb1 - 16 * (k >= ph1), lb2 - 16 * (k >= ph2)), min(lb1 - 16 * (k >= ph1), lb2 - 16 * (k >= ph2)) + 160)
+                bs = [band(k) for k in range(8)]; bg = bytes(random.choice((0x80, 5)) for _ in range(0x5000)); scene(bg, 0, 0x4000); w('x_lb1', lb1); w('x_lb2', lb2); w('x_ph1', ph1); w('x_ph2', ph2); w('x_as', max(b[0] for b in bs)); w('x_ae', min(b[1] for b in bs))
+                cl = random.randrange(40); l0 = random.choice((random.randrange(8, 60), random.randrange(150, 215))); rec(4, cl, l0, o); b0 = byline; two += 0; call(Y['xe_img'], 4); W = bytearray(bg)
+                for k in range(8 + o):
+                    lo, hi = bs[(cl + k) >> 3 & 7]
+                    for r in range(32):
+                        q = cell(0x4000, l0 + r, cl + k) - 0x3000
+                        if lo <= l0 + r < hi and W[q] & 0x80: W[q] ^= I[o][k * 32 + r]
+                n += 1; full += byline > b0
+                if bytes(m[0x3000:0x8000]) != bytes(W): bad += 1; print('CUT BY THE BANDS', o, cl, l0, bs) if bad < 12 else None
             pal = K.hotrect(s, p, 0, 0)
             for a, b in ((0, 0), (0, 1), (1, 0), (1, 1)):
                 for jg in (0, 16):

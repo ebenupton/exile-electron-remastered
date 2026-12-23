@@ -869,8 +869,24 @@ ENDIF
     JMP x_span
 .xi_rn                          \ (clip) no: in the L job column by column (xe_cut); else by runs of one class's columns (xe_rn)
     LDA xl_m
-    BEQ xe_rn
+    BEQ P% + 5
     JMP xe_cut
+    LDA x_nc                    \ (E49) not in what every class holds, but an image of nine columns at most lies in two squares: do those two hold all of it?
+    CMP #10                     \ then it is one span
+    BCS xe_rn
+    LDX xe_i
+    LDA R_cl,X
+    ADC x_sk                    \ (C = 0)
+    STA x_clw
+    JSR xn_in
+    BCS xe_rn
+    LDA x_clw
+    ADC x_nc                    \ (C = 0)
+    SEC                         \ (its last)
+    SBC #1
+    JSR xn_in
+    BCS xe_rn
+    JMP x_span
 \ xe_rn (clip): the image cut to the rows each class holds both now and after the step, a run of columns of one class (a
 \ square's, in the world) at a time: at most three spans for an image of up to sixteen columns, not one a column
 .xe_rn
@@ -901,32 +917,7 @@ ENDIF
     LDA x_nx
     STA x_nc
     LDA x_clw                   \ its class's band, now and after the step: the later first line, the earlier end
-    LSR A
-    LSR A
-    LSR A
-    AND #7
-    TAY
-    CMP x_ph1
-    LDA x_lb1
-    BCC P% + 4
-    SBC #16
-    STA xe_t
-    TYA
-    CMP x_ph2
-    LDA x_lb2
-    BCC P% + 4
-    SBC #16
-    CMP xe_t
-    BCC xn_o
-    STA xe_t
-    LDA x_lb1                   \ (the earlier: the other; recomputed rather than kept)
-    CPY x_ph1
-    BCC P% + 4
-    SBC #16
-.xn_o
-    CLC
-    ADC #160
-    STA x_be
+    JSR xn_bd
     LDA x_tbx                   \ its first line: the later of its own and the band's
     CMP xe_t
     BCS P% + 5
@@ -982,6 +973,51 @@ ENDIF
     DEY
     BNE xn_c
     JMP xn_run
+\ xn_bd: A = a byte column in the world: xe_t the first line its class (its square's place in the row) holds both now and after the step, x_be the line after the last: the later first
+\ line, the earlier end
+.xn_bd
+    LSR A
+    LSR A
+    LSR A
+    AND #7
+    TAY
+    CMP x_ph1
+    LDA x_lb1
+    BCC P% + 4
+    SBC #16
+    STA xe_t
+    TYA
+    CMP x_ph2
+    LDA x_lb2
+    BCC P% + 4
+    SBC #16
+    CMP xe_t
+    BCC xn_o
+    STA xe_t
+    LDA x_lb1                   \ (the earlier: the other; recomputed rather than kept)
+    CPY x_ph1
+    BCC P% + 4
+    SBC #16
+.xn_o
+    CLC
+    ADC #160
+    STA x_be
+    RTS
+\ xn_in: A = a column of the image: C = 0: its class holds all the lines x_l0, x_cnt
+.xn_in
+    JSR xn_bd
+    LDA x_l0
+    CMP xe_t
+    BCC xn_no
+    CLC
+    ADC x_cnt
+    BCS xn_no                   \ (C = 1: no)
+    SBC #0                      \ (C = 0: the last line)
+    CMP x_be                    \ (C = 0: before the end)
+    RTS
+.xn_no
+    SEC
+    RTS
 \ xc_nx: the image's next column (its stored column; the sheet's pair, and its stored column when the pair's is another)
 \ in x_cp, x_k.  Y kept
 .xc_nx
