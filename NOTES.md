@@ -4,7 +4,7 @@
 **Goal: round eight, below ("THE GOAL"). The user, 2026-12-23 evening: "really beat the hell out of this overnight; tokens no object".** Read-only Opus helpers up to 10 at once; one implementation stream; emulators 6 at nice 10 until
 08:00 on the 24th, then 4 (bench/limit.sh does it); no command that raises an approval prompt; commit every kept step; helpers write to `build/stage/night/` as they go.
 
-**Running** (2026-12-23 23:40): every gate on fin14 (`build/stage/steps/gates.sh fin14`: ends with build/stage/log/fin14.allgates; look with `build/stage/steps/gstat.sh fin14 1` and build/stage/gate/fin14/proofs.out). The live tree is
+**Running** (2026-12-23 23:25): every gate on fin14 (`build/stage/steps/gates.sh fin14`: ends with build/stage/log/fin14.allgates; look with `build/stage/steps/gstat.sh fin14 1` and build/stage/gate/fin14/proofs.out). The live tree is
 frozen until build/stage/gate-whole-fin14.out says GATE PASS: the render queue is being built in the copy build/stage/gt-q8 (made by gate/gtree.sh from the fin14 sources; carry changes back as a patch).
 **Next**: install fin14 (merge branch `whole` into master, dist/, REPORT.md by build/stage/steps/fill.py, notes); render queue (docs/render-queue.md); zero flicker by construction; the window grind.
 **fin13 was refused**: the save proof at 3,000 failed (the sprite pool, which decides which tail holds an op, was not reset at a display restart). fin14 = fin13 + that, and the proofs now run from gate/h/elkrun-sv.mjs and must compare every loop.
@@ -16,8 +16,9 @@ frozen until build/stage/gate-whole-fin14.out says GATE PASS: the render queue i
 
 ### Helpers (output files)
 All read build/stage/night/BRIEF.md and the fixed sources in build/stage/night/src (commit 64cd6dd = fin14); output in build/stage/night/out/.
-- rq-A.md, rq-B.md: two designs of the render queue, B without sight of docs/render-queue.md. bound.md: the upper bound of every op's cost and the no-endless-wait proof. pool.md: a pool place always. Started 23:50.
-- Next, when `bench/prof.sh fin14` is done (build/stage/log/fin14.prof): the window grind, a helper a hot area.
+- rq-A.md, rq-B.md: two designs of the render queue, B without sight of docs/render-queue.md. bound.md: the upper bound of every op's cost and the no-endless-wait proof. pool.md: a pool place always. Started 23:24.
+Window grind, round 1 (brief: build/stage/night/GRIND.md; measured listings in build/stage/night/listing/, made by bench/prof.sh, profan.py, profann.py): g1a.md game/exile.6502 lines 295-3836, g1b.md 3837-4648, g1c.md 4649-6810, g1d.md
+  6812-7794, g1e.md 7795-13875 (about 8,100 cycles a loop each), g1f.md the variable-time code of the hot, spr and tile banks. Started 23:30.
 
 You are the single implementation agent for `port4` (/Users/ebenupton/exile/port4, its own git repository, local
 commits only): the tidy, faster rebuild of the Acorn Electron port of BBC Exile, against the baseline
