@@ -15,6 +15,9 @@ frozen until build/stage/gate-whole-fin14.out says GATE PASS: the render queue i
 | 12-23 09:02 | 582a587 | fin12, in dist/ | 71 / 202 / 1 | reference c1 | | 29 / 32 / 88 / 111 / 67 | all passed |
 
 ### Helpers (output files)
+All read build/stage/night/BRIEF.md and the fixed sources in build/stage/night/src (commit 64cd6dd = fin14); output in build/stage/night/out/.
+- rq-A.md, rq-B.md: two designs of the render queue, B without sight of docs/render-queue.md. bound.md: the upper bound of every op's cost and the no-endless-wait proof. pool.md: a pool place always. Started 23:50.
+- Next, when `bench/prof.sh fin14` is done (build/stage/log/fin14.prof): the window grind, a helper a hot area.
 
 You are the single implementation agent for `port4` (/Users/ebenupton/exile/port4, its own git repository, local
 commits only): the tidy, faster rebuild of the Acorn Electron port of BBC Exile, against the baseline
