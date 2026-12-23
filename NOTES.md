@@ -40,9 +40,12 @@ The boulder separately: does a hot pair fit a tail at all (10-11K cycles against
 Measure before / after on windows, B2, B4: torn ops by sprite and in total, displayed fields showing a half-drawn sprite, speed table, lateness, ten loops.  Evicting small hot
 images is allowed.  A small mean cost is acceptable, stated; own worst 1% more than about 0.5% worse: STOP and bring the numbers.  Then final gates, dist/, REPORT.md, explainer, notes.
 
-### Round five, state: E42 (the buffers, hot/bf.6502) KEPT, full gates running as fin11; then dist/, REPORT.md, explainer
-docs/engine-patches.md E41 (split exchange: parked on branch `e41-split`, do not repair) and E42 have the figures, the indexed loop's count and the boulder's sums.
-Measure flicker with `bench/flick.py NAME...` (sets from gate/late.sh), by sprite with an RP=1 windows set, bench/rpan.py, bench/torn.py.
+### Round five: DONE.  fin11 (E42, the buffers) is the good build: every gate passed, dist/exile-electron.ssd is its image (md5 25eb7aee...)
+Flicker fields fin10 -> fin11: windows 389 -> 164, B2 838 -> 449, B4 21 -> 1.  Windows 2.997 / 4.641 / 9.888 / 12.375; B1 -10.75%; ten loops 91.
+What remains is the boulder (&39): docs/engine-patches.md E42 has the sums that say it does not fit.  E41 (split exchange) is parked on `e41-split`: do not repair.
+Bytes free: game 29 (keep 24), hot 9, tile 88, spr 111, main 67.  Next numbers: P59, E43.
+Flicker: `bench/flick.py NAME...` (sets from gate/late.sh); by sprite: an RP=1 windows set, bench/rpan.py, bench/torn.py.
+After gate/all.sh: `build/stage/steps/after.sh NAME` runs whole, sound, B1, the ten loops and the tables in turn (untracked, with fill.py and REPORT.tmpl, which make REPORT.md).
 
 ## ROUND FOUR: DONE (coordinator's brief, 2026-12-22, after round three was accepted; same rulings, gates, one stream; commit each kept step)
 f0861b6 and its dist/ image stay the good build until something beats them AND is fully gated.  Lateness: the coordinator accepts it was the tool.
