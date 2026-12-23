@@ -53,6 +53,14 @@ too).  (3) The waits may cost up to 5% on the fastest loops; worst loops win the
 (model opus) that only write proposals, at most 6 at once, no emulators, exact cycles and bytes; a second round with other boundaries if the first pays.  (3) Merge myself, one stream, batches bisected; exact ones first, then dead scratch;
 each kept change in the patch series with its reason.  (4) Structural ideas compete on worst-loop cycles a byte: pool fills (7,700 each), repeated work, publish and executor overheads, unused tail time, the frame's 27,700 a field (raster
 margins must hold).  (5) Hold some heavy scenes out of the choosing and report their gain apart.
+**B0 (first rank; the user, 2026-12-23, verbatim: "one more suggestion: really work the fixed-time sprite render queue concept to completion; grow the queue, stop padding to particle sizes which waste a lot of the long slot etc").**
+It lifts "no new work in the long slot" and the ban on new fixed-time jobs, for the EXISTING render queue.  A design pass, not a tweak; numbers for each: (1) items at their own constant length (particle step, make, open, sound item, a row
+job by lines and columns), run back to back while the next one fits, one exact burn for the rest; the slot ends on the exact cycle.  (2) The queue in cycles of work, not columns (JQ_G 16, JQN 16), filled to the coming slot's time; whole
+rows, wider jobs with one set-up, rows split; a line-ordered fixed-time job if the count says so.  (3) What else can ride: short rows, sheet or pool rows, clipped rows, both halves of an op, the pool's fills, the playfield tail's own work
+in vertical scrolls (44% of the worst loops); drop what does not pay for its bytes.  (4) Stepping fields and slots 6 to 8: what is really free, by time.  (5) Order and safety: queued work done before the window is shown and before any step;
+an op is finished only when its queued part is certain; A1's bound uses the slot's guaranteed time.  (6) No scene's particle fidelity under fin13's.  (7) Bytes, step by step.  Scale (the coordinator's estimate, to be checked): 2,700 idle
+unit cycles a still field and 660 to 820 of pads (docs/audits/field-cycles-1222.md) against 12.4K variable; the ten loops' tail is 17 to 27K a loop.  Proofs: every item's length over all its data, slot totals to the cycle over all
+mixes, raster lock and margins unchanged, sound sequences identical.  Steps on a branch, starting with 1 and 2; then share the effort with the window grind by the figures.
 **C. Finish**: full gates, dist/, REPORT.md (flicker per set, worst loops, fastest loops, the no-sacrifice list before and after), explainer, notes.  Intermediate builds into dist/ as they pass.  A target missed: say by how much, what was
 tried, what it would take; do not bend a measure.  Machine limits as they are; commit each kept step.
 
