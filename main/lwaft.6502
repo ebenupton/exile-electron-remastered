@@ -10,6 +10,7 @@
 .pfa
     LDA lw_b30                  \ display end and RTC cleared (the playfield, paged, written again: main/lowsd.6502's account)
     STA ROMSEL
+    INC LW_VS                   \ (P59) a display end counted, every field: the game's minimum of two a loop (vs_wait)
     JSR PF_FL                   \ (fx) the flash for the next window; Z: the window did not move
     BEQ pfa_1
     LDA PF_X                    \ (win) the window published (main/wpub.6502 lw_pp, in line)

@@ -1201,5 +1201,14 @@
   "desc": "The knapsack re-solved with 56 bytes less: the fireball's, the plasma ball's, the placeholder's, the collectable's and the bush's handlers to main memory, the bird's and the background doors' back in the bank.",
   "worth": "the bytes for E40",
   "hunks": 16
+ },
+ {
+  "id": "P59",
+  "name": "two-field-minimum",
+  "group": "P",
+  "title": "The original's two-vsync minimum a loop restored",
+  "desc": "The original held every loop to two vsyncs at least: scroll_screen, once a loop after the viewpoint object is plotted, waited at .L1F60 for palette_register_updating (counted by the vsync interrupt) to reach 2 and zeroed it, so a loop that had taken longer did not wait. Patch 030 deleted the wait with the video code. vs_wait puts it back in the same place, on the display ends the stub counts (LW_VS, main/lwaft.6502). A restored behaviour, not an optimisation: the light scenes ran faster than the original could.",
+  "worth": "none: it slows the loops that took under two fields, to the original's pace",
+  "hunks": 2
  }
 ]

@@ -14,7 +14,7 @@ for n in ('PF.bin', 'SP.bin'): assert open(B + '/' + n, 'rb').read()[T0:] == th,
 g[T0:] = th
 # (AF) the tile bank's part of the display-end stub (main/lwaft.6502, assembled with main memory): laid into PF.bin at PF_AFT, which must be free there
 _aft = open(B + '/PFAFT.bin', 'rb').read(); _pa = int(re.search(r'^PF_AFT\s*=\s*&(\w+)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'common', 'ipc.6502')).read(), re.M).group(1), 16) - 0x8000
-_pf = bytearray(open(B + '/PF.bin', 'rb').read()); assert not any(_pf[_pa:_pa + 0x80]) or bytes(_pf[_pa:_pa + len(_aft)]) == _aft, 'PF.bin is not free at PF_AFT'
+_pf = bytearray(open(B + '/PF.bin', 'rb').read()); assert not any(_pf[_pa:_pa + 0x83]) or bytes(_pf[_pa:_pa + len(_aft)]) == _aft, 'PF.bin is not free at PF_AFT'
 _pf[_pa:_pa + len(_aft)] = _aft; open(B + '/PF.bin', 'wb').write(_pf)
 init = open(os.path.join(os.path.dirname(B.rstrip('/')), 'init.bin'), 'rb').read(); assert len(init) == 0xE0 + 0x383
 a = sym['background_strip_cache_sprite'] - 0x8000; assert sym['sprite_and'] + 1 - sym['background_strip_cache_sprite'] == 0x383

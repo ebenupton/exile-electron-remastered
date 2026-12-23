@@ -2189,7 +2189,7 @@ IF BG8
 ASSERT P% <= PF_TAILB
 ORG PF_TAILB - &100             \ (W2) the page below the tails: a palette byte's place in pf_kp (tile/mkpf.py); PF_AFT's half page is below it
 .pf_ki      SKIP 256
-ASSERT pf_end <= PF_AFT AND PF_AFT + &80 <= pf_ki
+ASSERT pf_end <= PF_AFT AND PF_AFT + &83 <= pf_ki
 ORG PF_TAILB                    \ (section 50) the engine's tails, as its build would have made them in its line blocks (each block
 .pf_tails                       \ jumps to its own: elkgame WTAILB), the host's to patch two of: tail i, i = 8 x the row's parity + k,
 FOR i, 0, 15                    \ loads the blip's value, the next line's entering byte (HBUF0 + 1 + k, or 9 + k for k < 6 of an odd
@@ -2270,7 +2270,7 @@ ORG TH_MAP
 TH_MAPX                         \ (wa: the map lookup's thunk, the same bytes in the fourth bank: common/ipc.6502)
 PF_TOP = GATE6 - 77             \ the bank's last page: pf_slot's jobs' entries (one page: its JMP's low byte alone is looked up)
 ASSERT P% <= PF_TOP
-ASSERT pf_end <= PF_AFT AND PF_AFT + &80 <= PF_TOP     \ (AF: the stub's part in this bank, main/lwaft.6502, laid in by main/mkgame.py)
+ASSERT pf_end <= PF_AFT AND PF_AFT + &83 <= PF_TOP     \ (AF: the stub's part in this bank, main/lwaft.6502, laid in by main/mkgame.py)
 ORG PF_TOP
 .pf_jcol_r
     LDX #0

@@ -4818,6 +4818,7 @@ JMP pon_cpx             ; (item 33: the one caller's return)
     LDA can_we_scroll_screen
     BNE pp_nss                  ; (scroll_screen's guard: A and the flags as its early RTS left them)
     DEC can_we_scroll_screen    ; don't scroll again until we've redrawn objects (set_screen_start_address: nothing in MIN)
+    JSR vs_wait                 ; (P59: the original's wait, restored: two vsyncs at least since the last time here)
 .pp_nss
                                 ; Port (PISO, the reference): no particles at all: nothing of theirs can reach the game's
                                 ; logic.  The Electron's are its own affair (src/kq.6502), and are to leave no more trace.
@@ -4825,6 +4826,14 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
     JSR consider_objects_on_secondary_stack
     LDX current_object
     JMP next_object
+; Area: cold
+.vs_wait                        ; (P59, scroll_screen's .L1F60: `LDA palette_register_updating : CMP #2 : BCC` and the count zeroed; patch 030 took it
+    LDA LW_VS                   ;   out with the video code.  LW_VS: the display ends, counted by the stub (main/lwaft.6502) as the vsync interrupt
+    CMP #$02                    ;   counted.  Interrupts are on: the tail draws and the units run while it waits.)
+    BCC vs_wait
+    LDA #$00
+    STA LW_VS
+    RTS
 ; Area: cold
 .o_b3                         ; (g84: outlined from lines 7077-7098 of the installed source: rare on every profile; a block of its own for the placement)
     CMP #$32

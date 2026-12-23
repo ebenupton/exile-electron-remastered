@@ -27,7 +27,7 @@ O = []; per = {}
 for l in sorted(os.listdir(D), key=lambda x: int(x) if x.isdigit() else 0):
     d = f'{D}/{l}'
     if not l.isdigit(): continue
-    ta, tb, tc = bl(d + '/ta.bin', 2), bl(d + '/tb.bin', 3), bl(d + '/tc.bin', 3); q, f = bl(d + '/bq.bin', 9 + 32 * 12), bl(d + '/bf.bin', 4); g = bl(d + '/g.bin', 1)
+    ta, tb, tc = bl(d + '/ta.bin', 2), bl(d + '/tb.bin', 3), bl(d + '/tc.bin', 3); q, f = bl(d + '/bq.bin', sum(int(i.split(':')[2], 16) for i in [x for x in open(d + '/cmds.txt') if '/bq.bin ' in x][0].split()[-1].split(','))), bl(d + '/bf.bin', 4); g = bl(d + '/g.bin', 1)
     m = min(len(q[0]), len(f[0])); cnt = collections.Counter()
     for i in range(m):
         v = q[2][i]; a = {n: v[9 + 32 * j:41 + 32 * j] for j, n in enumerate(N)}; bs = v[5:9]; e = v[3]; hit = []

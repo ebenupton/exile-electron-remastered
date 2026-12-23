@@ -20,6 +20,7 @@ const RINGDIG = process.env.RINGDIG ? fs.openSync(process.env.RINGDIG, "w") : nu
 const ROOT = "/Users/ebenupton/exile/port4", R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
 const LOOPS = +(process.argv[2] || 1e9), PIC = +(process.env.PIC ?? 5), MAXBAD = +(process.env.MAXBAD || 3), FROM = +(process.env.FROM || 0);
 const symf = (f) => Object.fromEntries([...fs.readFileSync(f, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]]));
+const vsm = (P, b) => P.vs_wait === undefined ? "" : ` ${h(P.vs_wait)}:${P.vs_wait < 0x8000 ? 0 : b}:1`;   // (P59: the two-field minimum's wait (game/exile.6502 vs_wait): display ends fall there)
 const o4m = () => { const s = symf(process.env.SPSYM || `${ROOT}/build/sp/symbols.txt`); return ["sd_w", "dw_wt", "sd_w0", "sd_w1"].filter((n) => s[n] !== undefined).map((n) => ` ${h(s[n])}:${SPB}:1`).join(""); };   // (o4: the sprite bank's wait for an op to be drawn (hot/po.6502 sd_w) is a timing-neutral stall: a field falls there)
 const P = symf(`${B}/symbols.txt`), O = symf(process.env.TRACESYM || `${R}/o/symbols.txt`); const h = (n) => n.toString(16), h2 = (n) => n.toString(16).padStart(2, "0");   // (hot: TRACESYM, the reference trace's own build's symbols, for the pointers' pages (DELTA) when the reference is a port's trace)
 let PFB = 6, SPB = 5, GMB = 4, AXB = 7; P.PF_X = parseInt(/PF_X = &(\w+)/.exec(fs.readFileSync(`${B}/banks.6502`, "utf8"))[1], 16);
@@ -43,7 +44,7 @@ if (BOOTDISC) {
   await cmd("shiftbreak"); await cmd("boot 40");   // (the banks found, loaded; the title, 8 s; the Supervisor's options)
   const zb = await hex("mem 70 4"); [PFB, SPB, GMB, AXB] = [...zb]; console.log(`boot: banks ${zb.join(" ")} (playfield, sprites, game, AUX)`);
   if (process.env.LOADPOS) { await typekeys("4", 2); await typekeys(`${process.env.LOADPOS}\\n`, 2); await typekeys("\\n", 12); console.log(`boot: loaded ${process.env.LOADPOS}`); }
-  if (process.env.TN) { const [sd, pr] = process.env.TN.split(/\s+/); await cmd(`tn ${sd} ${pr} ${h(P.min_start)} ${GMB} ${h(P.gfx_sync)}:${GMB}:1 ${h(P.p_found)}:${GMB}:0 ${h(P.L1DFA)}:${GMB}:0${o4m()}`);
+  if (process.env.TN) { const [sd, pr] = process.env.TN.split(/\s+/); await cmd(`tn ${sd} ${pr} ${h(P.min_start)} ${GMB} ${h(P.gfx_sync)}:${GMB}:1 ${h(P.p_found)}:${GMB}:0 ${h(P.L1DFA)}:${GMB}:0${vsm(P, GMB)}${o4m()}`);
     if (process.env.TNZ) await cmd(`tnz ${h(P.play_sound_out2)} ${GMB} 9b:0 9c:0`); }
   if (process.env.TNRNG) console.log(`boot: TN sequence set: ${await cmd(`tnrng ${process.env.TNRNG}`)}`);
   await cmd("type 0");
@@ -54,7 +55,7 @@ await cmd("boot 2.5");
     await cmd(`ram 1d00 ${B}/LOWIMG`); await cmd(`ram ${h(P.ld_start)} ${B}/LOADER.bin`); await cmd(`ram ${h(P.ld_bank)} ${f}`); fs.unlinkSync(f);
     // TN="SEED P256": the timing-neutral run (gate/h/mkelkx-tn.sh's emulator, ELKX=build/min/tn/elkx): the foreground takes no time and
     // the fields fall at marked fetches (gfx_sync: one always; p_found and L1DFA, each object's turn and its plot: P256 in 256), by SEED
-    if (process.env.TN) { const [sd, pr] = process.env.TN.split(/\s+/); await cmd(`tn ${sd} ${pr} ${h(P.min_start)} ${GMB} ${h(P.gfx_sync)}:${GMB}:1 ${h(P.p_found)}:${GMB}:0 ${h(P.L1DFA)}:${GMB}:0${o4m()}`);
+    if (process.env.TN) { const [sd, pr] = process.env.TN.split(/\s+/); await cmd(`tn ${sd} ${pr} ${h(P.min_start)} ${GMB} ${h(P.gfx_sync)}:${GMB}:1 ${h(P.p_found)}:${GMB}:0 ${h(P.L1DFA)}:${GMB}:0${vsm(P, GMB)}${o4m()}`);
       if (process.env.TNZ) await cmd(`tnz ${h(P.play_sound_out2)} ${GMB} 9b:0 9c:0`); }   // (play_sound leaves its caller's return address in zp_various_9b/9c: the game's state then depends on where the code is: section 14)
     await cmd(`type CALL&${h(P.ld_go).toUpperCase()}\\n`); }
 }
@@ -395,7 +396,7 @@ for (; loop < N; loop++) {
     await cmd(`screen ${TMP}/save-done.ppm`); console.log(`save: ${process.env.SAVENAME || "POS"} saved; the trace's last record is loop ${loop}`);
     if (!process.env.CONTINUE) { await cmd("quit"); if (tout) fs.closeSync(tout); process.exit(0); }
     // (CONTINUE=1: the Supervisor's F0 straight after the save: the game goes on from the saved position, the TN sequence as it was at the save)
-    await cmd("wild 0 0 99"); if (process.env.TN) { const [sd, pr] = process.env.TN.split(/\s+/); await cmd(`tn ${sd} ${pr} ${h(P.min_start)} ${GMB} ${h(P.gfx_sync)}:${GMB}:1 ${h(P.p_found)}:${GMB}:0 ${h(P.L1DFA)}:${GMB}:0${o4m()}`); await cmd(`tnrng ${rng.split(" ")[1]}`); }
+    await cmd("wild 0 0 99"); if (process.env.TN) { const [sd, pr] = process.env.TN.split(/\s+/); await cmd(`tn ${sd} ${pr} ${h(P.min_start)} ${GMB} ${h(P.gfx_sync)}:${GMB}:1 ${h(P.p_found)}:${GMB}:0 ${h(P.L1DFA)}:${GMB}:0${vsm(P, GMB)}${o4m()}`); await cmd(`tnrng ${rng.split(" ")[1]}`); }
     await cmd(`bp ${h(P.process_keys)} ${GMB}`); await cmd("type 0"); contjust = true; continue; }
   fs.readSync(T, rec, 0, REC, (loop + KEYOFF) * REC); const d = [];
   if (loop >= FROM) {
