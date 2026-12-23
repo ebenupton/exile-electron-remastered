@@ -18,11 +18,12 @@ def tables(tree):
         for v in (0, 1): a = hl[2 * n + v] | hh[2 * n + v] << 8; iv.append((a, a + ((W[s] + v + 1) // 2) * H[s], 1, s, hp[n], hs[n] >> 7, v))
     sl = g(S['sp_sl'], 0x7D); sh = g(S['sp_sh'], 0x7D) & 0xBF; sa = sorted((sl[s] | sh[s] << 8, s) for s in range(0x7D) if sh[s])
     hiv = sorted(iv); return S, W, H, hiv, sa, g(S['sp_xt'], 16)
+NB = lambda S: 6 if 'bg_fd' in S else 4      # (the pool's places)
 rows = []; pub = []; mxt = 0; nloops = 0; lf = []
 for di, d in enumerate(dirs):
     tree = open(d + '/tree').read().strip() if os.path.exists(d + '/tree') else open(os.path.dirname(d) + '/tree').read().strip()
     S, W, H, hiv, sa, xt = tables(tree)
-    qF, qG, q = bl(d + '/q.bin', 308 if 'bk_s' in S else 296); fF, fG, f = bl(d + '/f.bin', 5); gF, gG, g = bl(d + '/g.bin', 1)
+    qF, qG, q = bl(d + '/q.bin', (296 + 3 * NB(S)) if 'bk_s' in S else 296); fF, fG, f = bl(d + '/f.bin', 5); gF, gG, g = bl(d + '/g.bin', 1)
     m = min(len(qG), len(fG)); qF, qG, q, fF, fG, f = qF[:m], qG[:m], q[:m], fF[:m], fG[:m], f[:m]
     assert (q[:, 0] == f[:, 0]).all() and (fG >= qG).all(), d
     k = q[:, 0].astype(int); dd = q[:, 1].astype(int); torn = q[:, 4] != f[:, 1]; mx = q[:, 5] >> 7; dur = (fG - qG) / 8.0
@@ -36,14 +37,14 @@ for di, d in enumerate(dirs):
         r = dd ^ role; n = A['n'][ix, r]; ff = A['f'][ix, r]; hc = A['hc'][ix, r]; cp = A['cpl'][ix, r] | A['cph'][ix, r] << 8; hot = (ff >> 7) & 1
         use = (n > 0) & ok
         j = np.clip(np.searchsorted(hst, cp, 'right') - 1, 0, len(hst) - 1); hok = (cp >= hinf[j, 0]) & (cp < hinf[j, 1])
-        bf = np.zeros(m, bool) if 'bk_s' not in S else (hot == 1) & (A['k'][ix, r] >= 0x80) & (A['k'][ix, r] < 0x88); bi = A['k'][ix, r] & 3   # (E42, E43: an image in the pool: hot/bf.6502)
+        bf = np.zeros(m, bool) if 'bk_s' not in S else (hot == 1) & (A['k'][ix, r] >= 0x80) & (A['k'][ix, r] < 0x90); bi = np.where(A['k'][ix, r] >= (0x88 if 'bg_fd' in S else 0x84), A['k'][ix, r] & 3, A['k'][ix, r] & 7) % NB(S)   # (E42, E43: an image in the pool: hot/bf.6502)
         assert (hok | bf | (hot == 0) | ~use).all(), (d, 'a hot record outside every rectangle')
         js = np.clip(np.searchsorted(sst, cp, 'right') - 1, 0, len(sst) - 1)
         spr = np.where(hot == 1, hinf[j, 3], ssp[js]); ac = np.where(hot == 1, hinf[j, 5], ff & 1)
         cti = np.array([inv.get(int(v), 0) for v in A["ct"][ix, r]], dtype=int); pal = np.where(hot == 1, hinf[j, 4], ctp[ix, cti])
         man = (hot == 1) & (spr < 8) & ((pal == 0x3E) | (pal == 0x33)); pal = np.where(man, np.where(mx == 1, 0x33, 0x3E), pal)
         odd = np.where(hot == 1, hinf[j, 6], np.where(ac == 1, (A['k'][ix, r] - W[spr]) & 1, A['k'][ix, r] & 1))
-        if bf.any(): bs, bp, ba = (q[ix, 296 + 4 * i + bi].astype(int) for i in range(3)); spr, pal, ac, odd = np.where(bf, bs, spr), np.where(bf, bp, pal), np.where(bf, ba & 1, ac), np.where(bf, ba >> 4, odd)
+        if bf.any(): bs, bp, ba = (q[ix, 296 + NB(S) * i + bi].astype(int) for i in range(3)); spr, pal, ac, odd = np.where(bf, bs, spr), np.where(bf, bp, pal), np.where(bf, ba & 1, ac), np.where(bf, ba >> 4, odd)
         other = A['n'][ix, r ^ 1] > 0
         rows.append(np.stack([np.full(m, di), lp, fld, k, np.full(m, role), spr, pal, ac, odd, hot, n, hc, dur, torn, other, jg0 - jg1, xb0, lc, ix], 1)[use])
     # the records' building: dw_bs -> the next dw_mark of the slot; hot / sheet by q_all between them

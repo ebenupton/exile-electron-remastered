@@ -1,0 +1,53 @@
+\ union.6502: the one-pass union's inner loop and column step (time round, step 2), assembled only to be counted (count.py)
+ORG &8000
+.start
+\ upright, both images: Y the cell's lines down from u_m; the two image operands at each one's row for the cell's first line
+.u_y
+    LDY #7
+.u_ld
+    LDA &9000,Y
+.u_l2
+    EOR &9100,Y
+    BEQ u_s                     \ (neither, or the same)
+.u_e
+    EOR &3000,Y
+    BPL u_s
+.u_st
+    STA &3000,Y
+.u_s
+    DEY
+    BPL u_ld
+    LDA u_e + 1                 \ the next column (C = 0)
+    ADC #8
+    STA u_e + 1
+    STA u_st + 1
+    BCS u_pg
+.u_end
+    EOR #0
+    BEQ u_x
+    LDA u_ld + 1                \ both images' next columns: 32 on (pool images begin on a page and are 32 rows: the carry goes to the high byte)
+    ADC #32
+    STA u_ld + 1
+    BCS u_h1
+.u_n2
+    LDA u_l2 + 1
+    ADC #32
+    STA u_l2 + 1
+    BCC u_y
+    INC u_l2 + 2
+    CLC
+    BCC u_y
+.u_h1
+    INC u_ld + 2
+    CLC
+    BCC u_n2
+.u_pg
+    INC u_e + 2
+    INC u_st + 2
+    CLC
+    LDA u_e + 1
+    JMP u_end
+.u_x
+    RTS
+.end
+SAVE "union.bin", start, end

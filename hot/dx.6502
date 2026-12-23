@@ -29,8 +29,8 @@ XB_ID  = 166                    \ nothing: no step prepared
 XB_ST  = 152                    \ a step prepared (sp_field's particles' work)
 XB_SQ  = 122                    \ a map square made
 XB_LD  = 8                      \ an L job's draw: this + 8 a column + its record's cost (xr_ci), a record it drew (pm, plan section 65: a bound)
-XB_TV  = 24                     \ the tail's own vertical step
-ASSERT XB_NT = 187               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
+XB_TV  = 34                     \ the tail's own vertical step
+ASSERT XB_NT = 185               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
 XB_BIG = 165                    \ an op this big never waits: no tail would hold it
 XB_HD  = 180                    \ (E46) ... it waits for a tail with this much (the most is 187, after the least tick)
 XB_SAFE = 150                   \ an op is not costed when this much is left and it is the only one queued
@@ -41,8 +41,7 @@ XB_PM  = 28                     \ the player's margin (units), both its images d
 XB_PMC = 66                     \ ... either drawn column by column (a sheet image, or rows the bands cut: xe_img's xi_g, xe_rn)
 XB_PMX = 182                    \ a player's op of this cost (with its margin) or more fits no tail (XB_NT less the tick's least charge, + 1):
 XB_PMW = 181                    \ drawn at the head of a tail with this much time (the most a tail has: no step, no tick, no L job), or ...
-XB_PWN = 1                      \ the tails a player's op waits (pm_n counts them) before its margin is XB_PMR less (the margins are maxima:
-XB_PMR = 66                     \ the recording's p99.9 is about 10 under), and ...
+XB_PWN = 1                      \ the tails a player's op waits (pm_n counts them) before he goes without his margin (the margins are maxima:
 XB_PWX = 25                     \ ... after which it is drawn at the head of the next tail whatever its time (half a second: the waits bounded)
 \ ---- the records (2k + b)
 .R_cl       SKIP 32             \ its first byte column in the world (low byte; bits 3-5 the class)
@@ -316,7 +315,6 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     LDX xe_k                    \ (pm) the player's op: its cost with the margin; drawn only if it fits the time left, else it waits for the
     BNE xr_o                    \ next tail and the ring goes on (pm_dc: the op that fits no tail, and the waits' bound)
     JSR pm_mg                   \ (the margin by how xe_img will draw its two images)
-    STA xr_lc
     JSR pm_dc                   \ (drawn now, C = 1, A what it takes of xb; or it waits)
     BCS xr_4
     BCC xr_pw                   \ (always)
@@ -544,8 +542,7 @@ ENDIF
     BCS pd_b
     CPX #XB_PWN
     BCC pd_w
-    SBC #XB_PMR                 \ (C = 1)
-    BCC pd_b
+    LDA xr_lc                   \ (E47: his cost as modelled.  It was the margin less XB_PMR (66): right for the larger margin, but 38 under his cost for the usual one)
     CMP xb
     BCC pd_b
 .pd_w

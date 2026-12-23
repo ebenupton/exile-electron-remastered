@@ -436,3 +436,26 @@ Windows 2.997 / 4.641 -> 2.997 / 4.633; lateness max 1; ten loops 91 -> 91. **Ow
 (`bench/cyc1.py`) it is -0.12% +/- 0.05%: `fields.bin` counts display ends, so a loop of 9.3 fields counts 9 or 10 by the phase it starts in, and the phase has moved. The first form tested
 for a large image at every costing and was +1.02%.
 `hot/bftest.py`: 1,268 fills, the shared pages and the jobs' pages, 0 wrong. The time a pair still lacks: `docs/audits/boulder-time.md`.
+
+## P59 (round seven) The two-field minimum, restored: a behaviour of the original's, not an optimisation
+The original waits once a loop for two vsyncs (`scroll_screen`, `.L1F60`: `LDA palette_register_updating : CMP #2 : BCC`), then zeroes the count, so a loop that took longer passes straight through. Carried patch
+030 deleted the wait with the video code, in the baseline as here, and the light scenes ran faster than the original ever could. `vs_wait` (main memory, 16 bytes) is called where `scroll_screen` was, under its once-a-loop
+guard, right after the viewpoint object is published: his own op and the queue are drawn while the game waits. It waits on `LW_VS` (&2F06), which the display-end stub counts in every field (`main/lwaft.6502`, 3 bytes;
+`PF_AFT` begins 3 lower) as the vsync interrupt counted. Interrupts are on: the tail, the units and the sound go on. The timing-neutral harness treats it as a wait in which display ends fall (`vsm` in both `elkrun.mjs`).
+State identical at the 112 positions. Lateness: the man a loop late in 2.10% of his updates, 5.24% before (the queue drains in the wait). Keys to picture in loops under 2.2 fields: 64 -> 65 ms (`bench/latency.py`).
+`bench/capbase.py` puts the same code into a copy of the baseline's image; `bench/capped.py` prints the speed tables both ways.
+
+## E44 (round seven) The budget after the man's op: two forms, neither kept
+The cause given in round six was wrong. The logger reads `xb` after the op it logs has been charged, so the boulder's zeros were its own charge. Behind the man the budget is still too small, for two other reasons: he is
+charged his margin (28 or 66 units) as if he had spent it, and the model does not know that rows left to the units cost next to nothing. An op behind him begins with 17 units in the budget (median) and 134 by the clock.
+Form 1 (no margin charged, a unit back for each job column, for every op): flicker fields on the windows 71 -> 97, the man's torn ops 4 -> 11, ten loops +2 fields. Form 2 (the man charged 16 over the model, no refund):
+71 -> 76, the man 4 -> 6, ten loops +1, speed the same. `bench/budget.py` has the budget against the clock.
+
+## E46 (round seven, the user's rule) A big op heads its own tail
+"You can just draw the man first on one field of a loop, and the boulder first on another field". Ops that could fit a tail already waited for one, and then came first in it unless the man had been published again. The exception
+was an op costed above any tail, drawn at once wherever it came up. It now waits for a tail with `XB_HD` (180) units, unless the game waits for it (`dw_wf`), which bounds it at one loop and keeps two big ops from starving each
+other or the rest. By cost, not by sprite. Alone, on fin12: flicker fields 71 -> 67 and 202 -> 187, speed the same, lateness max 1; the boulder drawn 1.81 -> 2.31 fields after it is published (mean).
+
+## E47 (round seven, the user's: movable work in some other field) The sound tick's stale charge gone
+The tick has been the tail's last act, or the long slot's units', since E16, but `sp_exec` still took its cost from the budget before the drawing: 41 units or more in a tenth of all tails, when the clock shows 1.2 units gone. The
+charge is gone; the 1.2 are in the tail times (`XB_NT` 187, `XB_ID` 166, `XB_ST` 152, `XB_SQ` 122); `snd_n` is begun at the tick's own head, for the one test that needs it (`st_div`). 10 hot bytes and 4 game bytes freed.

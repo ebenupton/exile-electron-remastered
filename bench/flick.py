@@ -16,6 +16,9 @@ def one(d):
     y, z = bl(d + '/y.bin', 1), bl(d + '/z.bin', 1)
     if y is not None and z is not None and len(y[0]):
         q = min(len(y[0]), len(z[0])); c = (z[1][:q, 0].astype(int) - y[1][:q, 0]) & 255; i = np.searchsorted(s[0][:m], y[0][:q], 'right') - 1; np.add.at(per, i[i >= 0], c[i >= 0])
+    H = bl(d + '/h.bin', 1); sh = np.zeros(m, bool)                                          # (E45: an op that is a difference image: a display in it shows the new picture above, the old below)
+    if H is not None and len(H[0]): i = np.searchsorted(s[0][:m], H[0], 'right') - 1; sh[i[i >= 0]] = True
+    per = np.where(sh, np.maximum(per, n), per)
     f = int(np.fromfile(d + '/fields.bin', '<u2').astype(int).clip(0, 60).sum()); return m, int((n > 0).sum()), int((n - per).clip(0).sum()), int(per.sum()), int(((n - per) > 0).sum()), f, len(np.fromfile(d + '/fields.bin', '<u2'))
 if __name__ == '__main__':
     print(f"{'set':18s} {'ops':>7s} {'with a display':>15s} {'still flickering':>17s} {'FLICKER fields':>15s} {'of fields shown':>16s} {'a minute':>9s} {'sheared fields':>15s}")

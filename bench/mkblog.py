@@ -16,12 +16,13 @@ if 'sd_wt' in S: L += [("w", 5, S['sd_wt'], "r:aa:1"), ("v", 5, S['sw_x'], "r:aa
 B = []
 if 'bx_go' in S:      # (E41) an op done in parts does not pass xe_slot: its start (t, as s; mkblog's user bench/posrun.sh merges t into s, u into q), its waits for a display (y to z)
     B = [("t", 5, S['bx_go'], L[1][3]), ("y", 5, S['bx_w'], "r:2f02:1"), ("z", 5, S['bx_w2'], "r:2f02:1")]
+if 'df_tk' in S and not os.environ.get('RP') and not os.environ.get('BT'): L.append(("h", 5, S['df_tk'], "r:2f02:1"))      # (E45) an op that is a difference image: bench/flick.py counts a display in it as a shear
 for k, (n, sl, pc, it) in enumerate(L): print(f"blog {k} {O}/{n}.bin {sl} {h(pc)} {it}")
 # (repick: RP=1) the hot set's study: every op with its two records (q: at xe_slot), its end with the jobs' room (f: at xr_7), every
 # record built (b: at dw_bs, a show's start; c: at q_all, the image found) -> bench/rpan.py
 if os.environ.get("RP"):
     arr = ",".join(f"5:{h(S[n])}:20" for n in ("R_n", "R_f", "R_hc", "R_cpl", "R_cph", "R_h", "R_ct", "R_k"))
-    X = [("q", 5, S['xe_slot'], f"5:{h(S['xe_k'])}:1,5:{h(S['xe_d'])}:1,5:{h(S['xr_lc'])}:1,r:fb:1,r:2f02:1,5:{h(S['mx_in'])}:1,5:{h(S['jq_g'])}:1,5:{h(S['jq_n'])}:1,5:{h(S['ct_p'])}:10,5:{h(S['ct_a'])}:10,{arr}" + (f",5:{h(S['bk_s'])}:4,5:{h(S['bk_p'])}:4,5:{h(S['bk_a'])}:4" if 'bk_s' in S else '')),
+    X = [("q", 5, S['xe_slot'], f"5:{h(S['xe_k'])}:1,5:{h(S['xe_d'])}:1,5:{h(S['xr_lc'])}:1,r:fb:1,r:2f02:1,5:{h(S['mx_in'])}:1,5:{h(S['jq_g'])}:1,5:{h(S['jq_n'])}:1,5:{h(S['ct_p'])}:10,5:{h(S['ct_a'])}:10,{arr}" + (f",5:{h(S['bk_s'])}:{6 if 'bg_fd' in S else 4},5:{h(S['bk_p'])}:{6 if 'bg_fd' in S else 4},5:{h(S['bk_a'])}:{6 if 'bg_fd' in S else 4}" if 'bk_s' in S else '')),
          ("f", 5, S['xr_7'], f"5:{h(S['xe_k'])}:1,r:2f02:1,5:{h(S['jq_g'])}:1,5:{h(S['jq_n'])}:1,r:fb:1"),
          ("b", 5, S['dw_bs'], "r:aa:1"),
          ("c", 5, S['q_all'], f"r:aa:1,5:{h(S['q_ks'])}:1,5:{h(S['q_kp'])}:1,5:{h(S['q_ka'])}:1,5:{h(S['q_hot'])}:1")]
@@ -31,7 +32,7 @@ if os.environ.get("RP"):
 if os.environ.get("BT"):
     rec = ",".join(f"5:{h(S[n])}:20" for n in ("R_n", "R_cl", "R_wl", "R_wh", "R_hc", "R_r0", "R_f", "R_k", "R_cpl", "R_cph", "R_h", "R_cs"))
     for k, (n, pc, it) in enumerate((("ta", 'sp_exec', ""), ("tb", 'xe_run', f",5:{h(S['xl_f'])}:1"), ("tc", 'xr_0', f",5:{h(S['jq_g'])}:1"),
-                                     ("bq", 'xe_slot', f",5:{h(S['xe_k'])}:1,5:{h(S['xe_d'])}:1,5:{h(S['jq_g'])}:1,5:{h(S['bk_s'])}:4,{rec}"), ("bf", 'xr_7', f",5:{h(S['xe_k'])}:1,5:{h(S['jq_g'])}:1"))):
+                                     ("bq", 'xe_slot', f",5:{h(S['xe_k'])}:1,5:{h(S['xe_d'])}:1,5:{h(S['jq_g'])}:1,5:{h(S['bk_s'])}:4,{rec}" + (f",5:{h(S['df_o'])}:1" if 'df_o' in S else '')), ("bf", 'xr_7', f",5:{h(S['xe_k'])}:1,5:{h(S['jq_g'])}:1"))):
         print(f"blog {10 + k} {O}/{n}.bin 5 {h(S[pc])} r:fb:1,r:2f02:1{it}")
 at = 14 if os.environ.get("RP") else len(L); assert at + len(B) <= 16
 for k, (n, sl, pc, it) in enumerate(B): print(f"blog {at + k} {O}/{n}.bin {sl} {h(pc)} {it}")

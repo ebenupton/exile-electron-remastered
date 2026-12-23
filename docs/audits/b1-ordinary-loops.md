@@ -15,8 +15,11 @@ so each B1 run took over an hour; the emulation is cycle-exact, so the figures a
 - **B1 does follow the recording.** The "leaves the path at loop 4,456" line is `elkrun`'s comparison with the oracle's trace
   (`build/min/otrace.bin`), which is not this build's reference. Against the VWM=1 reference trace (`clip/tn-c12/tn.trace`, the one
   `gate/whole.sh` uses) the real-time run has the man at the same place in 100.0% of the 115,570 loops.
-- **There is no hold to whole fields and no two-field minimum**, so there is no step function: a cycle off a loop is worth the
-  same wherever it comes from. On B1, 100 / 200 / 450 foreground cycles a loop buy 0.30% / 0.62% / 1.43% of fields.
+- **Corrected 2026-12-23: the missing two-field minimum was a fault, not a design.** The original waits for two vsyncs once a loop (`scroll_screen`, `.L1F60`); carried patch 030 deleted the wait
+  with the video code, in the baseline as in this build. Patch P59 puts it back. Everything below was measured without it: 12% to 17% of B1's loops ran faster than the original ever could, and
+  cycles taken off a loop that is already under two fields are worth nothing. REPORT.md has the figures both ways.
+- As measured then there was no hold to whole fields and no minimum, so no step function: a cycle off a loop was worth the
+  same wherever it came from. On B1, 100 / 200 / 450 foreground cycles a loop buy 0.30% / 0.62% / 1.43% of fields.
 - **B1 was short of 10% largely because of the measuring build itself.** In the VWM=1 build `vw_make`'s long way runs every loop
   (1.04 a loop against 0.31 in the product build), and its result is thrown away there: about 920 cycles a loop, of which about
   200 are new since the baseline (E6's crossing, E9's move to 1 MHz memory).
