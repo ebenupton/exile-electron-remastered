@@ -1,5 +1,21 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
+## NOW (kept current; read this first after any interruption)
+**Goal: round eight, below ("THE GOAL"). The user, 2026-12-23 evening: "really beat the hell out of this overnight; tokens no object".** Read-only Opus helpers up to 10 at once; one implementation stream; emulators 6 at nice 10 until
+08:00 on the 24th, then 4 (bench/limit.sh does it); no command that raises an approval prompt; commit every kept step; helpers write to `build/stage/night/` as they go.
+
+**Running** (2026-12-23 23:40): every gate on fin14 (`build/stage/steps/gates.sh fin14`: ends with build/stage/log/fin14.allgates; look with `build/stage/steps/gstat.sh fin14 1` and build/stage/gate/fin14/proofs.out). The live tree is
+frozen until build/stage/gate-whole-fin14.out says GATE PASS: the render queue is being built in the copy build/stage/gt-q8 (made by gate/gtree.sh from the fin14 sources; carry changes back as a patch).
+**Next**: install fin14 (merge branch `whole` into master, dist/, REPORT.md by build/stage/steps/fill.py, notes); render queue (docs/render-queue.md); zero flicker by construction; the window grind.
+**fin13 was refused**: the save proof at 3,000 failed (the sprite pool, which decides which tail holds an op, was not reset at a display restart). fin14 = fin13 + that, and the proofs now run from gate/h/elkrun-sv.mjs and must compare every loop.
+
+### Progress table
+| time | commit | what | flicker fields W / B2 / B4 | own worst 1% in cycles (twins' mean) | lightest quarter | bytes free game / hot / tile / spr / main | gates |
+|---|---|---|---|---|---|---|---|
+| 12-23 09:02 | 582a587 | fin12, in dist/ | 71 / 202 / 1 | reference c1 | | 29 / 32 / 88 / 111 / 67 | all passed |
+
+### Helpers (output files)
+
 You are the single implementation agent for `port4` (/Users/ebenupton/exile/port4, its own git repository, local
 commits only): the tidy, faster rebuild of the Acorn Electron port of BBC Exile, against the baseline
 `/Users/ebenupton/exile/port` @ `5968c52` (never modify it). The log below this section is the full history.
