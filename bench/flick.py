@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""flick.py NAME...: what is SEEN of half-drawn sprites, on the 108 windows, B2 and B4 (sets w-NAME, b2-NAME-log, b4-NAME-log: gate/late.sh NAME makes all three).
+"""flick.py NAME...: what is SEEN of half-drawn sprites, on the 108 windows, B2 and B4 (sets w-NAME, b2-NAME-log, b4-NAME-log: gate/late.sh NAME makes all three), B1 (fb1-NAME: bench/flb1.sh) and the playthrough in pieces
+(pc-NAME: bench/pieces.sh).
 A display that falls inside an op (the count LW_PRE at its start and its end) shows that sprite with part of it missing: the old image off and the new one not yet on:
 FLICKER.  In a build with the split exchange (E41) an op waits at bx_w for the display between its parts: that display shows the new image above
 and the old one below, nothing missing: SHEARED, counted apart (bench/mkblog.py logs the waits: y at bx_w, z when it goes on).
@@ -23,7 +24,7 @@ def one(d):
 if __name__ == '__main__':
     print(f"{'set':18s} {'ops':>7s} {'with a display':>15s} {'still flickering':>17s} {'FLICKER fields':>15s} {'of fields shown':>16s} {'a minute':>9s} {'sheared fields':>15s}")
     for nm in sys.argv[1:]:
-        for k in ('w-' + nm, 'b2-' + nm + '-log', 'b4-' + nm + '-log'):
+        for k in ('w-' + nm, 'b2-' + nm + '-log', 'b4-' + nm + '-log', 'fb1-' + nm, 'pc-' + nm):
             if not os.path.isdir(B + k): continue
             T = np.sum([x for x in (one(f'{B}{k}/{l}') for l in os.listdir(B + k) if l.isdigit()) if x], axis=0)
             print(f'{k:18s} {T[0]:7d} {T[1]:15d} {T[4]:17d} {T[2]:15d} {100 * T[2] / T[5]:15.2f}% {3000 * T[2] / T[5]:9.0f} {T[3]:15d}')
