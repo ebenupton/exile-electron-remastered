@@ -31,6 +31,7 @@ XB_LD  = 8                      \ an L job's draw: this + 8 a column + its recor
 XB_TV  = 24                     \ the tail's own vertical step
 ASSERT XB_NT = 189               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
 XB_BIG = 165                    \ an op this big never waits: no tail would hold it
+XB_HD  = 180                    \ (E46) ... it waits for a tail with this much (the most is 187, after the least tick)
 XB_SAFE = 150                   \ an op is not costed when this much is left and it is the only one queued
 \ (pm, plan section 65) the player first, never shown half drawn: its op (slot 0's) starts only if its cost with a margin fits the time
 \ left; else it waits for the next tail, whole, and this tail goes on with the ring.  The margin covers the cost model's error for the
@@ -344,8 +345,12 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     STA xr_lc
     CMP xb
     BCC xr_4
-    CMP #XB_BIG                 \ (too big for any tail's time: drawn now; it is shown half done whenever it starts)
+    CMP #XB_HD                  \ (E46, the user's: the man first in one field, the big op first in another) an op too big for any tail is not begun
+    BCC xr_hd                   \ behind the man, or behind anything: it waits for the head of a tail with XB_HD, unless the foreground waits
+    LDA xb
+    CMP #XB_HD
     BCS xr_bg
+.xr_hd
     BIT dw_wf                   \ (o4: the foreground waits for this op or one after it: drawn now)
     BPL xr_w                    \ (else left, with those after it, for the next tail)
 .xr_bg
