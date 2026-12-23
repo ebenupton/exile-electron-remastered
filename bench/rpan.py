@@ -36,7 +36,7 @@ for di, d in enumerate(dirs):
         r = dd ^ role; n = A['n'][ix, r]; ff = A['f'][ix, r]; hc = A['hc'][ix, r]; cp = A['cpl'][ix, r] | A['cph'][ix, r] << 8; hot = (ff >> 7) & 1
         use = (n > 0) & ok
         j = np.clip(np.searchsorted(hst, cp, 'right') - 1, 0, len(hst) - 1); hok = (cp >= hinf[j, 0]) & (cp < hinf[j, 1])
-        bf = np.zeros(m, bool) if 'bk_s' not in S else (hot == 1) & (A['k'][ix, r] >= 0x80) & (A['k'][ix, r] < 0x84); bi = A['k'][ix, r] & 3   # (E42: an image in a buffer: hot/bf.6502)
+        bf = np.zeros(m, bool) if 'bk_s' not in S else (hot == 1) & (A['k'][ix, r] >= 0x80) & (A['k'][ix, r] < 0x88); bi = A['k'][ix, r] & 3   # (E42, E43: an image in the pool: hot/bf.6502)
         assert (hok | bf | (hot == 0) | ~use).all(), (d, 'a hot record outside every rectangle')
         js = np.clip(np.searchsorted(sst, cp, 'right') - 1, 0, len(sst) - 1)
         spr = np.where(hot == 1, hinf[j, 3], ssp[js]); ac = np.where(hot == 1, hinf[j, 5], ff & 1)

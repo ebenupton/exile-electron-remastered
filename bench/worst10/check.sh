@@ -3,7 +3,7 @@
 # the trace of THE loop must be the same each time -> a line a loop
 W=$(cd "$(dirname "$0")" && pwd); R=/Users/ebenupton/exile/port4; A=$R/build/stage/an-worst; NAME=${1:-fin7}; . /Users/ebenupton/exile/port4/bench/limit.sh; J=${J:-$EMU}; [ $J -gt $EMU ] && J=$EMU
 for k in 1 2 3; do for NN in $(grep -v '^#' $W/list.txt | awk 'NF {print $1}'); do
-  while [ $(jobs -rp | wc -l) -ge $J ]; do sleep 0.3; done
+  while [ $(jobs -rp | wc -l) -ge $(emu $J) ]; do sleep 0.3; done
   W10NOTN=1 W10OUT=$A/chk$k $W/w10one.sh $NAME $NN &
 done; done; wait
 for NN in $(grep -v '^#' $W/list.txt | awk 'NF {print $1}'); do

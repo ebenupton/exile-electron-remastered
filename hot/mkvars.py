@@ -34,6 +34,8 @@ d_b 1
 bf_i 1      (E42, hot/bf.6502) the buffer last filled; scratch: a count, the image's across + alignment
 bf_c 1
 bf_t 1
+bf_g 1      (E43) &80, &84 a large image; a page no job may be reading (a large image's fill), or 0
+bf_pg 1
 ct_n 1      colour tables: the next to be made anew
 sl_n 1      (pt) the long slot's units still to run
 kb_p 1      (slot 7's keyboard way, kp_kbd: scratch)

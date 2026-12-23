@@ -13,7 +13,7 @@ fi
 if [ $W != whole ]; then
   for K in b2:gate-list.txt:pos-b2 b4:b4-list.txt:pos-b4; do k=${K%%:*}; r=${K#*:}
     for e in $(tr ' ' '\n' < bench/${r%%:*} | grep :); do L=${e%%:*}
-      while [ $(jobs -rp | wc -l) -ge $EMU ]; do sleep 0.3; done
+      while [ $(jobs -rp | wc -l) -ge $(emu) ]; do sleep 0.3; done
       TAINT=1 bench/posrun.sh $O/$k/$L $T $R/bench/${r##*:} $L ${e##*:} tn & done; wait
     np=$(ls -d $O/$k/[0-9]* | wc -l); nl=$(ls $O/$k/*/taint.log 2>/dev/null | wc -l); f=$(cat $O/$k/*/taint.log | grep -c FAULT)
     echo "$k: $np positions, $nl checked, $(cat $O/$k/*/taint.log | awk '/^samples/{s+=$2; r+=$6; w+=$8} END{print s" samples, "r" reads, "w" writes"}'); $f faults"; cat $O/$k/*/taint.log | grep FAULT | sed 's/: .*//' | sort | uniq -c | head -20

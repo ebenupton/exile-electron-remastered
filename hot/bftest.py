@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bftest.py (E42): hot/bf.6502's bf_get and the spr bank's ax_bf on a bare 6502 (py65), the two banks as the built disc has them, paging and all: every sprite marked
+"""bftest.py (E42, E43: the pool): hot/bf.6502's bf_get and the spr bank's ax_bf on a bare 6502 (py65), the two banks as the built disc has them, paging and all: every sprite marked
 for the buffers, in palettes of every colour, both ways round, both alignments: the buffer's bytes must be mksp's hot image exactly, the bytes round it
 unchanged; asked again: found, not filled; with records and jobs holding the buffers: another one, or none.  Prints the cycles of a fill (nominal, 2 MHz)."""
 import sys, os, re
@@ -31,24 +31,48 @@ def ask(s, p, ac, odd, x=4):
     M[Y['this_object_palette']] = p; H[h('q_c0')] = 0; H[h('q_ri')] = x; H[h('q_odd')] = 16 * odd; H[h('q_ud')] = 0
     call(Y['q_locate'], y=s, a=ac); assert not H[h('q_hot')]; t = call(Y['bf_get'], x=x); return None if c.p & 1 else H[h('q_b') + 4] | H[h('q_b') + 5] << 8, t
 inh = {(s, p, ac) for s, p, ac, _ in K.hot}
-for s in [s for s in K.sprs if K.bfok(s)]:
+POOL = H[h('bk_h')] << 8; assert not POOL & 255
+for s in [s for s in K.sprs if K.bfok(s) or K.bflarge(s)]:
     for p in (0x10, 0x34, 0x3E, 0x00, 0x7B, 0xC5, 0xE9, 0xAF):
         for ac in (0, 1):
             if (s, p, ac) in inh: continue
             for odd in (0, 1):
-                b4 = bytes(H); a, t = ask(s, p, ac, odd); r = K.hotrect(s, p, ac, odd); n += 1; cyc.append((t, len(r)))
+                b4 = bytes(H); a, t = ask(s, p, ac, odd); r = b''.join(bytes(c) for c in [K.hotrect(s, p, ac, odd)]); n += 1; cyc.append((t, len(r)))
                 if a is None or bytes(H[a - 0x8000:a - 0x8000 + len(r)]) != r: bad += 1; print('WRONG', hex(s), hex(p), ac, odd); continue
                 q = a & 0xFF00; e = [i for i in range(0x4000) if H[i] != b4[i] and not a - 0x8000 <= i < a - 0x8000 + len(r) and 0x0520 <= i < 0x25A0]
                 if e: bad += 1; print('OUTSIDE', hex(s), [hex(i) for i in e[:4]])
                 a2, t2 = ask(s, p, ac, odd)
                 if a2 != a or t2 > 400: bad += 1; print('NOT FOUND AGAIN', hex(s), t2)
+                if a < POOL or a + len(r) > POOL + 544: bad += 1; print('NOT IN THE POOL', hex(s))
+                hh = len(K.full(s))
+                if any((a + c) >> 8 != (a + c + hh - 1) >> 8 for c in range(0, len(r), hh)): bad += 1; print('A COLUMN ACROSS A PAGE', hex(s))
 # held buffers
-S = [s for s in K.sprs if K.bfok(s)]; got = []
-for i in range(K.BF_N + 1):
-    a, _ = ask(S[i], 0xD7, 0, 0, x=2 * i); got.append(a); H[h('R_n') + 2 * i] = 3
-if None in got[:-1] or len(set(got[:-1])) != K.BF_N or got[-1] is not None: bad += 1; print('HOLD', got)
-H[h('R_n') + 2] = 0; H[h('jq_n')] = 1; H[h('jq_rd')] = 2; H[h('jq_wr')] = 3; H[h('jq_ih') + 2] = got[1] >> 8
-if ask(S[5], 0xD7, 0, 0, x=20)[0] is not None: bad += 1; print('A JOB\'S BUFFER TAKEN')
-H[h('jq_n')] = 0
-if ask(S[5], 0xD7, 0, 0, x=20)[0] != got[1]: bad += 1; print('FREED BUFFER NOT TAKEN')
+def clear():
+    for i in range(4): H[h('bk_s') + i] = 0xFF
+    for i in range(32): H[h('R_n') + i] = 0; H[h('R_k') + i] = 0
+    H[h('jq_n')] = 0; H[h('bf_i')] = 0
+def hold(x, on=3): H[h('R_n') + x] = on
+def chk(c, t):
+    global bad
+    if not c: bad += 1; print('WRONG:', t)
+S = [s for s in K.sprs if K.bfok(s) and s != 0x17]; B, P = 0x39, [q[1] for q in K.U if q[0] == 0x39][0]
+clear(); got = []
+for i in range(5): got.append(ask(S[i], 0xD7, 0, 0, x=2 * i)[0]); hold(2 * i)
+chk(None not in got[:4] and len(set(got[:4])) == 4 and got[4] is None, f'four held, the fifth from the sheet {got}')
+hold(2, 0); H[h('jq_n')] = 1; H[h('jq_rd')] = 2; H[h('jq_wr')] = 3; H[h('jq_ih') + 2] = got[1] >> 8
+chk(ask(S[5], 0xD7, 0, 0, x=20)[0] is None, 'a queued job\'s place is not taken'); H[h('jq_n')] = 0
+chk(ask(S[5], 0xD7, 0, 0, x=20)[0] == got[1], 'a freed place is taken')
+# the boulder: each alignment its page; with a medium image held in the page: none; a medium image never into its page while it is held, and gone from the keys once one is
+for odd in (0, 1):
+    clear(); a, t = ask(B, P, 0, odd, x=0); chk(a == POOL + 256 * odd, 'the boulder\'s page'); hold(0); m = [ask(S[i], 0xD7, 0, 0, x=2 * i + 2)[0] for i in range(3) if not hold(2 * i + 2, 0) and True]
+    chk(all(v is None or v >> 8 != a >> 8 for v in m), 'a medium image in a held boulder\'s page')
+    clear(); ask(B, P, 0, odd, x=0); hold(0); g = []
+    for i in range(3): g.append(ask(S[i], 0xD7, 0, 0, x=2 * i + 2)[0]); hold(2 * i + 2)
+    chk(g[2] is None and None not in g[:2] and all(v >> 8 == (POOL >> 8) + 1 - odd for v in g[:2]), f'two medium images beside a held boulder {g}')
+    chk(ask(B, P, 0, 1 - odd, x=30)[0] is None, 'the boulder over held medium images'); hold(0, 0)
+    g = [ask(S[i], 0xD7, 0, 0, x=2 * i + 2)[0] for i in range(3, 5) if hold(2 * i + 2, 0) is None]; hold(8); hold(10)
+    a2, t2 = ask(B, P, 0, odd, x=0); chk(a2 is None or t2 > 5000, 'the boulder found though its page was used'); 
+clear(); ask(0x17, 0x01, 0, 1, x=0); hold(0); a = ask(0x17, 0x02, 0, 1, x=2)[0]; hold(2); chk(a is not None and a & 255 == 0 and ask(0x17, 0x03, 0, 1, x=4)[0] is None, 'the 133-byte explosion in a second place')
+clear(); a, _ = ask(B, P, 0, 1, x=0); H[h('bk_s') + 2] = 0xFF; H[h('jq_n')] = 1; H[h('jq_rd')] = 2; H[h('jq_wr')] = 3; H[h('jq_ih') + 2] = (POOL >> 8) + 2
+chk(ask(B, P, 0, 1, x=0)[0] is None, 'the odd boulder filled over a job reading its last column')
 print(f'bftest: {n} fills, {bad} wrong; cycles a fill {min(cyc)[0]} to {max(cyc)[0]} ({sum(t for t, _ in cyc) / sum(b for _, b in cyc):.1f} a byte)'); sys.exit(bad > 0)

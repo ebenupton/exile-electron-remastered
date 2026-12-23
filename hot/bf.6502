@@ -1,18 +1,23 @@
-\ bf.6502 (E42) -- the buffers: a sheet image of BF_MIN to 133 bytes (hot/mksp.py marks its sprite: sp_sh's bit 6) is made a hot one when it is
-\ published: coloured, at the alignment and way round it is wanted, in one of BF_N buffers among the hot images, by the game (about 7,000 cycles);
-\ from then on it is a hot image to the executor: its rows go to the units, and an op of two fits a tail, where one from
-\ the sheet seldom did and was shown half drawn.  Found again while no other has taken its buffer.  A buffer is taken when no record shows it
-\ and no queued job reads it; none to be had: the sheet's image, as before.
+\ bf.6502 (E42, E43) -- the pool: a sheet image is made a hot one when it is published: coloured, at the alignment and way round it is wanted, in the
+\ pool among the hot images, by the game (2,900 to 16,000 cycles); from then on it is a hot image to the executor: its rows go to the units.  Found again
+\ while nothing else has taken its place.
+\ The pool (hot/mksp.py): 544 bytes from a page's start.  Each of its two pages holds two medium images (40 to 133 bytes: the first place 133,
+\ the second 123), or one large one (16 x 32 pixels: the boulder): at the even alignment (256 bytes) in the first page, at the odd one (288) in the second
+\ and the 32 bytes after it.  Only a column must not cross a page (the units' indexed read, hot/part.6502 kj_go): a large image's are 32 bytes.
+\ mksp marks the sprites (sp_sh's bit 6).  A place is taken when no record shows what is in it and no queued job reads its page; first come, first
+\ served; none to be had: the sheet's image, as before.
+\ R_k of a record: &80 + its place, 0 to 3; a large one's &84 + its page's first place, 0 or 2; &FF a hot image not in the pool.
 BF_N = 4
 .bk_s       EQUB &FF, &FF, &FF, &FF     \ each buffer's image: sprite, palette, across + alignment
 .bk_p       SKIP BF_N
 .bk_a       SKIP BF_N
+.bk_g       SKIP BF_N                   \ bit 7: a large image, in the page's first place
 .bk_l       SKIP BF_N                   \ its address (hot/mksp.py): within a page
 .bk_h       SKIP BF_N
 \ bf_get: X = the record: C = 0: the image is in a buffer, its address at q_b + 4 (Y = 4), R_k the buffer's mark; C = 1: none.  X kept
 .bg_hit
     TYA
-    ORA #&80
+    ORA bf_g
     STA R_k,X
     LDA bk_l,Y
     STA q_b + 4
@@ -22,6 +27,17 @@ BF_N = 4
     CLC
     RTS
 .bf_get
+    LDY #0
+    STY bf_pg
+    LDY #&80                    \ a large one?  (16 x 32: mksp: no other marked has 32 rows and more than 8 pixels across)
+    LDA q_w
+    BPL bg_m
+    LDA q_h
+    CMP #32
+    BNE bg_m
+    LDY #&84
+.bg_m
+    STY bf_g
     LDA q_odd
     ORA q_ka
     STA bf_t
@@ -39,48 +55,62 @@ BF_N = 4
 .bg_2
     DEY
     BPL bg_1
-    LDA #BF_N                   \ not there: the first that is free after the last one filled
+    LDA bf_g
+    AND #4
+    BEQ bg_md
+    LDA q_odd                   \ not there, a large one: its page's two places, both free
+    BEQ bg_lg
+    LDX bk_h + 2
+    INX
+    STX bf_pg
+.bg_lg
+    LSR A
+    LSR A
+    LSR A
+    TAY
+    INY
+    JSR bg_fr
+    BCS bg_no
+    LDA #&FF
+    STA bk_s,Y
+    DEY
+    JSR bg_fr
+    BCC bf_fill
+.bg_no
+    LDX q_ri
+    SEC
+    RTS
+.bg_md
+    LDA #BF_N                   \ a medium one: the first place free after the last one filled
     STA bf_c
     LDY bf_i
 .bg_3
     DEY
     BPL P% + 4
     LDY #BF_N - 1
-    TYA
-    ORA #&80
-    LDX #31
-.bg_4
-    CMP R_k,X
-    BEQ bg_5
-.bg_6
-    DEX
-    BPL bg_4
-    LDA jq_n                    \ (its last record may be off the queue's list but its jobs still in it: by the page)
-    BEQ bf_fill
-    LDX jq_rd
-.bg_7
-    LDA jq_ih,X
-    CMP bk_h,Y
-    BEQ bg_8
-    INX
-    TXA
-    AND #JQN - 1
-    TAX
-    CPX jq_wr
-    BNE bg_7
-    BEQ bf_fill                 \ (always)
-.bg_5
-    LDA R_n,X
+    TYA                         \ (133 bytes, &17 at the odd alignment: not in a second place)
+    LSR A
+    BCC bg_4a
+    LDA q_ks
+    EOR #&17
+    BNE bg_4a
+    LDA q_odd
     BNE bg_8
-    TYA
-    ORA #&80
-    BNE bg_6                    \ (always)
+.bg_4a
+    JSR bg_fr
+    BCC bg_9
 .bg_8
     DEC bf_c
     BNE bg_3
-    LDX q_ri
-    SEC
-    RTS
+    BEQ bg_no                   \ (always)
+.bg_9
+    TYA                         \ (a second place: if its page held a large one, that is gone)
+    AND #2
+    TAX
+    LDA bk_g,X
+    BPL bf_fill
+    LDA #&FF
+    STA bk_s,X
 .bf_fill
     STY bf_i
     LDA q_ks
@@ -89,6 +119,13 @@ BF_N = 4
     STA bk_p,Y
     LDA bf_t
     STA bk_a,Y
+    LDA bf_g
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    STA bk_g,Y                  \ (bit 7: a large one)
     LDA bk_l,Y
     STA bf_s + 1
     LDA bk_h,Y
@@ -142,8 +179,55 @@ BF_N = 4
     LDA bf_s + 1
     ADC q_h
     STA bf_s + 1
+    BCC P% + 5
+    INC bf_s + 2
     DEC bf_c
     BNE bf_1
     LDX q_ri
     LDY bf_i
     JMP bg_hit
+\ bg_fr: Y = a place: C = 0: free: no record shows it, nor a large image in its page, and no queued job reads its page (nor the 32 bytes after the
+\ pool's second page: another large image may be going there).  Y kept
+.bg_fr
+    TYA
+    ORA #&80
+    STA bf_x + 1
+    AND #2
+    ORA #&84
+    STA bf_z + 1
+    LDX #31
+.bg_4
+    LDA R_k,X
+.bf_x
+    CMP #0
+    BEQ bg_5
+.bf_z
+    CMP #0
+    BEQ bg_5
+.bg_6
+    DEX
+    BPL bg_4
+    LDA jq_n                    \ (its last record may be gone but its jobs still queued: by the page)
+    BEQ bg_f
+    LDX jq_rd
+.bg_7
+    LDA jq_ih,X
+    CMP bk_h,Y
+    BEQ bg_u
+    CMP bf_pg
+    BEQ bg_u
+    INX
+    TXA
+    AND #JQN - 1
+    TAX
+    CPX jq_wr
+    BNE bg_7
+.bg_f
+    CLC
+    RTS
+.bg_5
+    LDA R_n,X
+    BEQ bg_6
+.bg_u
+    SEC
+    RTS

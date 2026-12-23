@@ -7,6 +7,6 @@ case $K in w) LIST=$R/bench/win-all.txt; PD=$R/bench/pos-win; C=1;; b2) LIST=$R/
 [ $M = tn ] && C=
 SET=$BS/$K-$N${LOG:+-log}; [ $M = tn ] && SET=$SET-tn; mkdir -p $SET; echo $T > $SET/tree
 for e in $(tr ' ' '\n' < $LIST | grep :); do L=${e%%:*}; n=${e##*:}
-  while [ $(jobs -rp | wc -l) -ge $J ]; do sleep 0.5; done
+  while [ $(jobs -rp | wc -l) -ge $(emu $J) ]; do sleep 0.5; done
   $R/bench/posrun.sh $SET/$L $T $PD $L $n $M $C &
 done; wait; echo "set $K-$N $M done"

@@ -7,6 +7,6 @@ one() { sd=$1; python3 gate/edgetest/etrun.py --seed $sd --particles 0.5 --field
   l=$(grep "g-.*: @ok" $G/et/et-$sd.log | tail -1)
   echo "$sd $(echo "$l" | grep -o "border lit fields [0-9]*" | grep -o "[0-9]*$") $(echo "$l" | grep -o "display mismatched fields [0-9]*" | grep -o "[0-9]*$") $(echo "$l" | grep -o "'G': [0-9]*, 'g': [0-9]*")" >> $O
   rm -rf $R/build/min/edgetest/runs/g-$sd; }
-for sd in $(seq $A $B); do while [ $(jobs -rp | wc -l) -ge $J ]; do sleep 0.5; done; one $sd & done; wait
+for sd in $(seq $A $B); do while [ $(jobs -rp | wc -l) -ge $(emu $J) ]; do sleep 0.5; done; one $sd & done; wait
 n=$(wc -l < $O); bad=$(grep -cv "^[0-9]* 0 0 'G': 0, 'g': 0$" $O)
 echo "edge $A-$B: $n seeds, $bad not clean"

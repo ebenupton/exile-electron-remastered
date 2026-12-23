@@ -6,7 +6,7 @@ W=$(cd "$(dirname "$0")" && pwd); R=/Users/ebenupton/exile/port4; A=$R/build/sta
 [ -x $A/emu/elkx-w10 ] && [ -x $A/emu/elkx-w10tn ] || $W/mkemu.sh > /dev/null || { echo "mkemu.sh failed"; exit 1; }
 [ -d $R/build/stage/bench/tree-$NAME ] || { echo "no tree-$NAME (bench/snap.sh $NAME)"; exit 1; }
 for NN in $(grep -v '^#' $W/list.txt | awk 'NF {print $1}'); do
-  while [ $(jobs -rp | wc -l) -ge $J ]; do sleep 0.3; done
+  while [ $(jobs -rp | wc -l) -ge $(emu $J) ]; do sleep 0.3; done
   $W/w10one.sh $NAME $NN &
 done; wait
 python3 $W/w10tab.py $NAME $PREV

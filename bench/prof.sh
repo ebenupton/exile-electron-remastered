@@ -7,6 +7,6 @@ one() { L=$1; n=$2; O=$SET/$L; mkdir -p $O; PD=$O/img; python3 $R/bench/mkpos.py
     node $R/bench/h/elkrun.mjs $n > $O/log 2> $O/err; rm -f $PD/*; rmdir $PD; rm -f $O/trace; }
 cd $R
 for e in $(tr ' ' '\n' < $R/bench/win-all.txt | grep :); do
-  while [ $(jobs -rp | wc -l) -ge $J ]; do sleep 0.5; done
+  while [ $(jobs -rp | wc -l) -ge $(emu $J) ]; do sleep 0.5; done
   one ${e%%:*} ${e##*:} &
 done; wait; echo "prof $N done"
