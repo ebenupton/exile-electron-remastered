@@ -27,5 +27,11 @@ if os.environ.get("RP"):
          ("c", 5, S['q_all'], f"r:aa:1,5:{h(S['q_ks'])}:1,5:{h(S['q_kp'])}:1,5:{h(S['q_ka'])}:1,5:{h(S['q_hot'])}:1")]
     for k, (n, sl, pc, it) in enumerate(X): print(f"blog {10 + k} {O}/{n}.bin {sl} {h(pc)} {it}")
     if B: B = [B[0], ("u", 5, S['bx_go'], X[0][3])]      # (the emulator has 16 loggers: no y, z here)
+# (E43: BT=1: bench/boulder.py's: the tail's time left (xb) at its start, after the tick, after the L job, and every op with its two records and their places)
+if os.environ.get("BT"):
+    rec = ",".join(f"5:{h(S[n])}:20" for n in ("R_n", "R_cl", "R_wl", "R_wh", "R_hc", "R_r0", "R_f", "R_k", "R_cpl", "R_cph", "R_h", "R_cs"))
+    for k, (n, pc, it) in enumerate((("ta", 'sp_exec', ""), ("tb", 'xe_run', f",5:{h(S['xl_f'])}:1"), ("tc", 'xr_0', f",5:{h(S['jq_g'])}:1"),
+                                     ("bq", 'xe_slot', f",5:{h(S['xe_k'])}:1,5:{h(S['xe_d'])}:1,5:{h(S['jq_g'])}:1,5:{h(S['bk_s'])}:4,{rec}"), ("bf", 'xr_7', f",5:{h(S['xe_k'])}:1,5:{h(S['jq_g'])}:1"))):
+        print(f"blog {10 + k} {O}/{n}.bin 5 {h(S[pc])} r:fb:1,r:2f02:1{it}")
 at = 14 if os.environ.get("RP") else len(L); assert at + len(B) <= 16
 for k, (n, sl, pc, it) in enumerate(B): print(f"blog {at + k} {O}/{n}.bin {sl} {h(pc)} {it}")

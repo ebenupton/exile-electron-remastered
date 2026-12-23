@@ -416,3 +416,22 @@ Flicker fields: windows 389 -> 164, B2 838 -> 449, B4 21 -> 1; torn ops 306 -> 7
 because an indexed row cannot be a line job; that fits a stepped tail (9.9K) by 5-12% and not one that made a map square (7.9K).  A buffered pair is 5.8K median, 8.5K p99.
 **What remains: the boulder (&39)**: 61 of the 71 torn ops on the windows.  Hot, its pair is 10.9K (both alignments even, 16 job columns) to 12.3K cycles against 12.0K at the
 very most, usually far less, for 544 bytes; one pass over the union of old and new is about 11K and needs the same 544 bytes.  Neither fits: not built.
+
+## E43 (round six, the space) One pool, which also holds the boulder
+The user: "Do the space then we'll worry about the time". E42's four buffers of 133 bytes, a page each, are one pool of 544 bytes from a page's start (`hot/mksp.py` `BF_POOL`). Each
+of its two pages holds two medium images (133 and 123 bytes; only &17 at the odd alignment needs more than 123), or one image of 16 by 32 pixels: the even alignment (256 bytes) in the
+first page, the odd one (288) in the second and the 32 bytes after it. The four sprites of that size are all marked; the recording draws only the boulder, &39.
+**The page rule**: only a byte column must not cross a page. `kj_go` reads at most eight rows of a column indexed, and carries from column to column; the tail's loops, the clipping (`xi_sl`, `xc_nx`), `qm_1` and
+`qn_q` carry, or are not raster-timed; `lw_iq` looks only at the code's address. What did take an image for a page was E42's own: the fill's step (now carries), `build()`, and the jobs' test, which for the odd large
+image also refuses the page after the pool's.
+**Who wins**: first come, first served, and nothing in use is ever taken. No contest to speak of: in no loop of the sets did a boulder's op meet a medium sheet image's (the explosions near it are the coloured &10 and
+&34); simulated on fin10's log, 2 of its 61 and 2 of its 169 publishes found no room, and medium images lost 3 of about 4,300. A page the boulder has left is free to the medium ones at once.
+**The fill**: 14K to 15.4K cycles, once for an alignment, as wanted: both together would be 29K in one loop, for one that is often not needed for dozens of loops. Two in one scene (loops 0 and 3), three in another (0, 43, 59); no loop with a
+fill is longer than fin11's by more than one field, and after it the scene's loops go from 5 fields to 3 or 4, the sheet's two draws gone.
+**The cost**: a large image's is written at publish (`BF_LC` 94 units; the sheet's was 241). A pair is then 188: no tail has more than 187, so it is drawn at once, as before; one alone is now held for a tail that fits it.
+**Bytes**: hot images 110 -> 117, 242 bytes out (&69, &16 in &33, &53) and 287 in: two pages packed waste less than four. Coverage 85.5% of plotted bytes.
+Flicker fields fin11 -> now: windows 164 -> 71, B2 449 -> 202, B4 1 -> 1. Torn ops 78 -> 71, 230 -> 199, 1 -> 1: the boulder still misses (54 of 62; 144 of 175), but for one display each time and not two or three.
+Windows 2.997 / 4.641 -> 2.997 / 4.633; lateness max 1; ten loops 91 -> 91. **Own worst 1% 9.888 -> 9.950 (+0.63%)**; over four timing-jittered twins of each build (`bench/jitan.py`) +0.52% +/- 0.13%. In cycles
+(`bench/cyc1.py`) it is -0.12% +/- 0.05%: `fields.bin` counts display ends, so a loop of 9.3 fields counts 9 or 10 by the phase it starts in, and the phase has moved. The first form tested
+for a large image at every costing and was +1.02%.
+`hot/bftest.py`: 1,268 fills, the shared pages and the jobs' pages, 0 wrong. The time a pair still lacks: `docs/audits/boulder-time.md`.

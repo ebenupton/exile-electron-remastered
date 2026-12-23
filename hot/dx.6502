@@ -31,7 +31,6 @@ XB_LD  = 8                      \ an L job's draw: this + 8 a column + its recor
 XB_TV  = 24                     \ the tail's own vertical step
 ASSERT XB_NT = 189               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
 XB_BIG = 165                    \ an op this big never waits: no tail would hold it
-CI_BC = 10                      \ (E43) a large hot image's cost a column
 XB_SAFE = 150                   \ an op is not costed when this much is left and it is the only one queued
 \ (pm, plan section 65) the player first, never shown half drawn: its op (slot 0's) starts only if its cost with a margin fits the time
 \ left; else it waits for the next tail, whole, and this tail goes on with the ring.  The margin covers the cost model's error for the
@@ -621,20 +620,11 @@ ENDIF
     LDA #10
     BNE ci_m
 .ci_h
-    LDA R_k,X                   \ (E43) a large image in the pool (hot/bf.6502): CI_BC a column: less a line than the small ones it was fitted to
-    AND #&FC
-    EOR #&84
-    BNE ci_s
-    LDA #CI_BC
-    STA xe_t + 1
-    BNE ci_e                    \ (always)
-.ci_s
     LDA R_hc,X
     LSR A
     SEC
     SBC xe_t + 1
     STA xe_t + 1
-.ci_e
     LDA #8
 .ci_m
     CLC

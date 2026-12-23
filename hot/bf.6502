@@ -8,6 +8,8 @@
 \ served; none to be had: the sheet's image, as before.
 \ R_k of a record: &80 + its place, 0 to 3; a large one's &84 + its page's first place, 0 or 2; &FF a hot image not in the pool.
 BF_N = 4
+BF_LC = 94                      \ a large hot image's cost, 64-cycle units (bench/boulder.py: a pair takes 182 to 189: no tail has more than 187, so it is
+                                \ never held; one alone, coming or going, is held for a tail that fits it)
 .bk_s       EQUB &FF, &FF, &FF, &FF     \ each buffer's image: sprite, palette, across + alignment
 .bk_p       SKIP BF_N
 .bk_a       SKIP BF_N
@@ -23,6 +25,11 @@ BF_N = 4
     STA q_b + 4
     LDA bk_h,Y
     STA q_b + 5
+    LDA bf_g                    \ (a large one's cost is written here, for good: hot/dx.6502 xr_ci keeps what it finds)
+    AND #4
+    BEQ P% + 7
+    LDA #BF_LC
+    STA R_cs,X
     LDY #4
     CLC
     RTS
