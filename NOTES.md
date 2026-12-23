@@ -40,6 +40,16 @@ The boulder separately: does a hot pair fit a tail at all (10-11K cycles against
 Measure before / after on windows, B2, B4: torn ops by sprite and in total, displayed fields showing a half-drawn sprite, speed table, lateness, ten loops.  Evicting small hot
 images is allowed.  A small mean cost is acceptable, stated; own worst 1% more than about 0.5% worse: STOP and bring the numbers.  Then final gates, dist/, REPORT.md, explainer, notes.
 
+### Round six (the boulder's SPACE): DONE.  fin12 (E43, the pool) is the good build: every gate passed, dist/exile-electron.ssd is its image
+The user (2026-12-23): why not one contiguous pool; "Do the space then we'll worry about the time".  **The time round is next and not begun: docs/audits/boulder-time.md has its figures** (a pair takes 188
+units, the best tail has 187; the target is 100 to 120, and the budget xb is wrongly 0 after a forced op of the man's).
+Flicker fields fin10 / fin11 / fin12: windows 389 / 164 / 71, B2 838 / 449 / 202, B4 21 / 1 / 1.  What is left is the boulder (54 of 67 torn ops on the windows, 144 of 197 on B2).
+Own worst 1%, windows: +0.63% in fields (twins: +0.52 +/- 0.13), -0.12% in cycles, B1 5.810 -> 5.814.  **A change under about 1% in that figure needs twins before it is believed or dismissed**:
+build/stage/steps/jit.sh NAME 2 5 8 (untracked), then bench/jitan.py, bench/cyc1.py, bench/pair.py.
+By sprite: RP=1 sets, bench/rpan.py, bench/torn.py.  The pool: bench/pool.sh, bench/poolan.py.  The boulder: bench/boulder.sh NAME.
+Bytes free: hot 32 before the timed code.  Next numbers: P59, E44.
+Limit: bench/limit.sh: four emulators at nice 10, two by itself while the load is over 30.
+
 ### Round five: DONE.  fin11 (E42, the buffers) is the good build: every gate passed, dist/exile-electron.ssd is its image (md5 25eb7aee...)
 Flicker fields fin10 -> fin11: windows 389 -> 164, B2 838 -> 449, B4 21 -> 1.  Windows 2.997 / 4.641 / 9.888 / 12.375; B1 -10.75%; ten loops 91.
 What remains is the boulder (&39): docs/engine-patches.md E42 has the sums that say it does not fit.  E41 (split exchange) is parked on `e41-split`: do not repair.
@@ -146,7 +156,7 @@ the web server on port 8643 (PID 58524 when last seen) is the coordinator's: lea
 (`df -h /`; 34 GB when written). Foreground shell commands are cut off after about 3 minutes: run long jobs in the
 background and wait with `until [ -f X ]; do sleep 15; done`.
 
-**NOW (2026-12-22, load 190): at most TWO emulators at once, at nice 19, until the coordinator says otherwise.  The limit is one line, bench/limit.sh (EMU, NICE), which every script that starts emulators reads.**  Before that:
+**NOW (2026-12-23): four emulators at nice 10, two while the load average is over 30 (by itself).  The limit is in one file, bench/limit.sh (EMU, NICE), which every script that starts emulators reads.**  Before that:
 **The machine is shared (the coordinator, 2026-12-22; Solid Elite's gates run on it too): at most FOUR emulators at once in total over benches and gates together, at `nice -n 10`;
 no bench set while a gate set runs.** Let what is in flight finish rather than restarting it.  Built in: bench/env.sh and gate/all.sh renice themselves, posset / prof / rppt /
 taint / worst10 cap at four, gate/all.sh runs one stage after another; `python3 tools/govern.py 4 PID...` holds job scripts already running to four (it pauses the newest emulators

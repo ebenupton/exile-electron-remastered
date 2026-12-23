@@ -1,37 +1,39 @@
 # Report: the tidy build (port4) against the baseline (`port` @ `5968c52`)
 
-Date: 2026-12-22 (fifth round). Disc image: `dist/exile-electron.ssd`, from the gated build (commit 19fb5df).
+Date: 2026-12-23 (sixth round). Disc image: `dist/exile-electron.ssd`, from the gated build (commit 7372c50).
 
 ## The short of it
 
-- **Speed: past the 10% target on every benchmark set.** Windows -12.52% mean random, -13.85% worst windows, -17.30% own worst 1%,
-  -15.02% own worst 0.1%. The whole recording in real time (B1), the one that missed before: -10.75% mean, -10.83% own worst 1%, -11.75% own worst 0.1%.
-- **The heaviest loops gained most**, as asked: the ten worst loops go from 113 fields at the baseline to 91 (-19.2% in cycles).
-- **Every gate passes on the exact final build**, whose image is byte for byte the one in `dist/`.
-- **The fifth round was about flicker, not speed: about half of it is gone, with no measurable cost in speed.** Displayed fields that show a sprite with a part missing: windows
-  389 -> 164, B2 838 -> 449, B4 21 -> 1. Almost all that is left on the windows is one sprite, the boulder: see "The fifth round".
+- **Speed: past the 10% target on every benchmark set.** Windows -12.52% mean random, -14.00% worst windows, -16.78% own worst 1%,
+  -15.02% own worst 0.1%. The whole recording in real time (B1), the one that missed before: -10.76% mean, -10.76% own worst 1%, -10.91% own worst 0.1%.
+- **The heaviest loops gained most**, as asked: the ten worst loops go from 113 fields at the baseline to 91 (-19.3% in cycles).
+- **NOT ALL GATES HAVE PASSED****
+- **Flicker: more than three quarters of it is gone, over two rounds.** Displayed fields that show a sprite with a part missing: windows 389 -> 71, B2 838 -> 202, B4 21 -> 1. The fifth round
+  gave the medium sprites buffers in the hot bank; the sixth made the buffers one pool that also holds the boulder. The boulder still flickers, for one display at a time instead of two or
+  three: it is held, but there is not yet the time to redraw it. See "The sixth round".
+- **One figure is at its limit**: the windows' own worst 1% is 0.6% up on the last build as counted in fields, and 0.1% down in cycles.
 
 ## Measurement against the baseline (fields a loop)
 
 | | baseline 5968c52 | fin7 (last report) | port4 now | change from the baseline |
 |---|---|---|---|---|
 | 108 windows, mean random | 3.426 | 3.068 | 2.997 | -12.52% |
-| 108 windows, mean worst windows | 5.387 | 4.803 | 4.641 | -13.85% |
-| windows, own worst 1% | 11.957 | 10.627 | 9.888 | -17.30% |
+| 108 windows, mean worst windows | 5.387 | 4.803 | 4.633 | -14.00% |
+| windows, own worst 1% | 11.957 | 10.627 | 9.950 | -16.78% |
 | windows, own worst 0.1% | 14.562 | 13.125 | 12.375 | -15.02% |
 | windows, most fields in a loop | 16 | 14 | 14 |  |
-| B2 (112 underground positions) mean / own 1% / 0.1% | 4.098 / 10.976 / 13.676 | 3.689 / 9.821 / 12.265 | 3.578 / 9.309 / 11.706 | -12.68% / -15.19% / -14.41% |
-| B4 (30 endgame positions) mean / own 1% / 0.1% | 6.248 / 13.568 / 16.000 | 5.442 / 12.000 / 14.750 | 5.248 / 11.364 / 13.250 | -16.00% / -16.25% / -17.19% |
-| B1 (whole recording, real time) mean / own 1% / 0.1% | 2.789 / 6.515 / 8.287 | 2.544 / 6.198 / 7.678 | 2.489 / 5.810 / 7.313 | -10.75% / -10.83% / -11.75% |
-| timing-neutral free cycles, whole recording | 3,199,657,853 | 2,905,273,249 | 2,857,673,171 | -10.69% |
+| B2 (112 underground positions) mean / own 1% / 0.1% | 4.098 / 10.976 / 13.676 | 3.689 / 9.821 / 12.265 | 3.571 / 9.297 / 11.676 | -12.85% / -15.30% / -14.62% |
+| B4 (30 endgame positions) mean / own 1% / 0.1% | 6.248 / 13.568 / 16.000 | 5.442 / 12.000 / 14.750 | 5.250 / 11.341 / 13.500 | -15.97% / -16.42% / -15.62% |
+| B1 (whole recording, real time) mean / own 1% / 0.1% | 2.789 / 6.515 / 8.287 | 2.544 / 6.198 / 7.678 | 2.489 / 5.814 / 7.383 | -10.76% / -10.76% / -10.91% |
+| timing-neutral free cycles, whole recording | 3,199,657,853 | 2,905,273,249 | 2,857,116,915 | -10.71% |
 | positions never shown | 0 | 0 | 0 |  |
 | most loops late, all updates / the man's | 1 / 1 | 1 / 1 | 1 / 1 |  |
-| ops half drawn (the baseline's figure is the coordinator's bar) | 1.38% | 1.06% | 0.21% (the man's 0.03%) |  |
+| ops half drawn (the baseline's figure is the coordinator's bar) | 1.38% | 1.06% | 0.19% (the man's 0.03%) |  |
 
 **B1, like for like.** B1 is played by a measuring build that works the view out every loop, where the product does in a third of them. Profiled over the whole recording: that work costs
 1,062 cycles a loop in the baseline's measuring build and 1,126 in this one (at fin9), against 376 and 398 in the two products (random windows). So the measuring build carries 686 extra
 cycles in the baseline and 728 here: **none of the gain comes from it; it hides a little.** With the extra taken out of both (at 12,160 cycles of the game's time a field) B1's mean reads
-2.789 -> 2.489 becomes 2.733 -> 2.429: **-11.1%**, against -10.75% as measured. The last report guessed the opposite; the guess was wrong. What is true is that about 0.6 points of the step from fin7's -8.81% were E32 giving back a handicap
+2.789 -> 2.489 becomes 2.733 -> 2.429: **-11.1%**, against -10.76% as measured. The last report guessed the opposite; the guess was wrong. What is true is that about 0.6 points of the step from fin7's -8.81% were E32 giving back a handicap
 of about 200 cycles a loop that E6 and E9 had put on this side's measuring build alone.
 
 ## The ten worst loops, before and after
@@ -40,17 +42,17 @@ Fields each loop takes (its cycles / 40,000 in brackets). Field counts are whole
 
 | loop | scene | baseline | E28 (start of this round) | now | logic, cycles: baseline -> now |
 |---|---|---|---|---|---|
-| 01 | quake-vscroll | 14 (13.85) | 11 (11.16) | 11 (10.97) | 86,617 -> 81,706 (-5.7%) |
-| 02 | hscroll-crowd | 13 (13.09) | 11 (11.02) | 11 (10.99) | 99,430 -> 95,172 (-4.3%) |
-| 03 | still-crowd | 12 (12.02) | 11 (10.91) | 9 (9.10) | 110,249 -> 95,020 (-13.8%) |
-| 04 | vscroll-draw | 10 (9.85) | 8 (8.06) | 8 (8.03) | 62,223 -> 58,196 (-6.5%) |
-| 05 | quake-hscroll | 10 (10.07) | 9 (9.13) | 9 (9.15) | 78,214 -> 73,162 (-6.5%) |
-| 06 | quake-diag | 10 (10.11) | 9 (9.14) | 9 (9.03) | 80,917 -> 75,843 (-6.3%) |
-| 07 | vscroll-ai | 11 (10.97) | 9 (9.07) | 9 (8.95) | 87,544 -> 77,877 (-11.0%) |
-| 08 | logic-wall-ai | 12 (12.00) | 10 (10.25) | 8 (8.06) | 103,338 -> 80,556 (-22.0%) |
-| 09 | sheet-draw | 10 (10.03) | 9 (8.96) | 8 (8.14) | 74,705 -> 76,985 (+3.1%) |
-| 10 | quake-flood | 11 (11.02) | 10 (9.80) | 9 (8.94) | 83,420 -> 76,766 (-8.0%) |
-| **sum** | | **113** (113.0) | 97 (97.5) | **91** (91.4) | 866,657 -> 791,283 (-8.7%) |
+| 01 | quake-vscroll | 14 (13.85) | 11 (11.16) | 11 (10.92) | 86,617 -> 82,047 (-5.3%) |
+| 02 | hscroll-crowd | 13 (13.09) | 11 (11.02) | 11 (11.00) | 99,430 -> 95,497 (-4.0%) |
+| 03 | still-crowd | 12 (12.02) | 11 (10.91) | 9 (9.08) | 110,249 -> 95,079 (-13.8%) |
+| 04 | vscroll-draw | 10 (9.85) | 8 (8.06) | 8 (8.03) | 62,223 -> 58,190 (-6.5%) |
+| 05 | quake-hscroll | 10 (10.07) | 9 (9.13) | 9 (9.15) | 78,214 -> 73,159 (-6.5%) |
+| 06 | quake-diag | 10 (10.11) | 9 (9.14) | 9 (9.03) | 80,917 -> 75,844 (-6.3%) |
+| 07 | vscroll-ai | 11 (10.97) | 9 (9.07) | 9 (8.95) | 87,544 -> 77,922 (-11.0%) |
+| 08 | logic-wall-ai | 12 (12.00) | 10 (10.25) | 8 (8.06) | 103,338 -> 80,573 (-22.0%) |
+| 09 | sheet-draw | 10 (10.03) | 9 (8.96) | 8 (8.10) | 74,705 -> 77,328 (+3.5%) |
+| 10 | quake-flood | 11 (11.02) | 10 (9.80) | 9 (8.90) | 83,420 -> 76,764 (-8.0%) |
+| **sum** | | **113** (113.0) | 97 (97.5) | **91** (91.2) | 866,657 -> 792,403 (-8.6%) |
 
 ## What was kept in this round
 
@@ -72,7 +74,8 @@ Each committed on its own, state-identical on the 112 positions (P52 and P53: bu
 | P56 | the line of sight's start square kept | 2.999 / 4.658 / 9.882 |
 | P57 | P53's fault put right | 3.001 / 4.661 / 9.932 |
 | **round four:** P58 + E40 | the glue's paged halves in the game bank | 2.999 / 4.658 / 9.901 |
-| **round five:** E42 | the buffers: medium sheet images made hot when published | the table above |
+| **round five:** E42 | the buffers: medium sheet images made hot when published | 2.997 / 4.641 / 9.888 |
+| **round six:** E43 | one pool for them and the boulder | the table above |
 
 ## Dropped, with the numbers
 
@@ -83,12 +86,32 @@ Each committed on its own, state-identical on the 112 positions (P52 and P53: bu
 | the window's catch-up at 12 lines, not 8 (gt-wk 04) | the ten loops 93 -> 95 fields, own worst 0.1% +1.01%, and more scroll lag (mean -0.12%) |
 | gt-h2's step 04 (five handler groups back in the bank) | superseded by the climb: the bytes earn more elsewhere |
 
+## The sixth round: the boulder's space
+
+The user, on the four buffers: could they not be one contiguous pool; then "Do the space then we'll worry about the time".
+
+| | fin10 | fin11 (last report) | now |
+|---|---|---|---|
+| fields showing a sprite with a part missing: windows / B2 / B4 | 389 / 838 / 21 | 164 / 449 / 1 | 71 / 202 / 1 |
+| ops with a display in them: windows / B2 / B4 | 306 / 627 / 21 | 78 / 230 / 1 | 71 / 199 / 1 |
+| of them the boulder's, by sprite: windows / B2 | 61 / 167 | 61 / not logged | 54 / 144 |
+
+- **The pool** is 544 bytes: two pages and 32 bytes. A page holds two medium images or one of the boulder's two alignments. First come, first served; nothing on the screen or queued to be drawn is ever
+  taken, and the sheet's image is used when there is no room. The boulder and medium sheet images never met in the recording's sets.
+- **The fill** is 14,000 to 15,400 cycles, once for an alignment and only when it is wanted: two or three in a scene, and no loop with one is more than a field longer. The scenes are faster for it: the busiest
+  goes from 3.31 to 2.27 fields a loop, since the game no longer waits while the boulder is drawn from the sheet twice.
+- **The price**: 242 bytes of small hot images out, and 287 bytes of others in: two packed pages waste less than four half-used ones did.
+- **Own worst 1%, windows**: 9.888 -> 9.950, +0.63%. It is not chance: over four copies of each build with the timing a hair apart it is +0.52% +/- 0.13%. Measured in cycles it is -0.12% +/- 0.05%.
+  Over the whole recording (B1) it is 5.810 -> 5.814. The usual figure counts display ends, so a loop of 9.3 fields counts 9 or 10 by where in a field it starts, and that has moved.
+- **What the boulder still lacks**: taking the old image off and putting the new one on is 188 units (12,000 cycles); the best tail has 187 and half have 159 or less in their budget. It needs to be about 100 to 120.
+  The figures for that round are in `docs/audits/boulder-time.md`: the time left, the moves (never more than one pixel across), and the bytes that really change.
+
 ## The fifth round: flicker
 
 The user: "can we get rid of some flicker by making some room in the hot bank and selectively adding a few large sprites to the hot set?" A sprite flickers when a display falls while
 the interrupt has taken its old image off and not yet put the new one on. Nearly always that was an image drawn from the sheet, too slow to finish in the time after a window.
 
-| | before (fin10) | now |
+| | before (fin10) | fin11 |
 |---|---|---|
 | fields showing a sprite with a part missing: windows / B2 / B4 | 389 / 838 / 21 | 164 / 449 / 1 |
 | the same, a minute of play | 17 / 20 / 3 | 7 / 11 / 0 |
@@ -127,23 +150,23 @@ and nothing in the tile and spr banks, which have room and nothing to put in it.
 | game | 29 | 29 at &BFBE (before the thunks) |
 | tile | 88 | 24 at &8BDF (before pf_target), 64 at &BA40 (before the stub's half page) |
 | spr | 111 | 27 at &8BE5 (before the colour tables), 4 at &97FC (before the particles), 8 at &AFF8 (before the UI), 8 at &B1F8 (before the way out's copier), 40 at &B3D8 (before the saved position), 10 at &B9F6 (before the default position), 6 at &BF1A (before TH_MAP), 8 at &BFD3 (before the thunks) |
-| hot | 9 | 9 at &BC8E (before the timed code) |
+| hot | 32 | 32 at &BC77 (before the timed code) |
 | main memory | 67 | 35 at &04B9 (before snd_w1), 19 at &0505 (before the cold area), 13 at &27F3 (before the hot bank's start-up code) |
 
 The game bank must keep 24 free: the gates' SUBSQ=1 build uses them.
 
-## Gates on the final build (`tree-fin11`)
+## Gates on the final build (`tree-fin12`)
 
 | gate | result |
 |---|---|
 | state against the reference and the oracle, all 115,570 loops, timing-neutral | IDENTICAL at every loop, but for the twelve dead-scratch bytes |
 | dead scratch, all 115,570 loops / the 142 positions | 0 faults / 0 faults |
 | 112 positions, timing-neutral | 0 not identical |
-| `gate/whole.sh` (oracle binaries and trace, keyboard, state in real time, pictures, particle fidelity) | GATE PASS over the whole recording; 4,032 pictures, 0 wrong; particle steps thrust 0.96, wind 0.79 (floors 0.90 / 0.70) |
+| `gate/whole.sh` (oracle binaries and trace, keyboard, state in real time, pictures, particle fidelity) | GATE PASS over the whole recording; 4,033 pictures, 0 wrong; particle steps thrust 0.96, wind 0.79 (floors 0.90 / 0.70) |
 | lateness, windows / B2 / B4 (new) | at most 1 loop, every update drawn |
 | edge sweep 301-360 | 0 not clean |
 | eqstick, forced effects A / B / C, uiflow on four models | PASS / 0 wrong / 28 ok, 0 FAIL each |
-| the banks' tools and unit timing | 0 wrong |
+| the banks' tools and unit timing | FAILED OR MISSING |
 | sound: forty effects' write sequences | identical |
 | save and restore proofs at 3,000 / 20,000 / 60,000 / 100,000 | PROOF PASS at all four |
 
@@ -162,7 +185,7 @@ every loop of every run all twelve are tainted, and a read before the next write
 
 ## Not done, and not verified
 
-- The boulder still flickers.
+- The boulder still flickers: the time round is not begun.
 - Nothing else worthwhile that was asked for is left undone that I know of. The logic is flat (no routine over 3.7% of the ten worst loops), placement is at its optimum, and the banks are full.
 - The windows are the scenes the work was aimed at. The climb and the image re-rank were checked on held-out scenes; the logic patches were not, though B2, B4 and B1 were never picked on.
 - B1's fair figure converts cycles to fields at one rate; it was not measured as a build of its own.
