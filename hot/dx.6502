@@ -33,6 +33,7 @@ XB_TV  = 34                     \ the tail's own vertical step
 ASSERT XB_NT = 185               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
 XB_BIG = 165                    \ an op this big never waits: no tail would hold it
 XB_HD  = 180                    \ (E46) ... it waits for a tail with this much (the most is 187, after the least tick)
+FW_N   = 2                      \ (E50) the tails an op the foreground waits for may yet wait for one that holds it
 XB_SAFE = 173                   \ an op is not costed when this much is left and it is the only one queued (E49: over a large pair's 172, hot/bf.6502 BF_LC: it was 150,
                                 \ and pairs were begun, uncosted, in tails of 152 and 166)
 \ (pm, plan section 65) the player first, never shown half drawn: its op (slot 0's) starts only if its cost with a margin fits the time
@@ -343,8 +344,12 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     CMP #XB_HD
     BCS xr_bg
 .xr_hd
-    BIT dw_wf                   \ (o4: the foreground waits for this op or one after it: drawn now)
+    BIT dw_wf                   \ (o4: the foreground waits for this op or one after it)
     BPL xr_w                    \ (else left, with those after it, for the next tail)
+    INC fw_n                    \ (E50) it waits already: FW_N tails more, for one that holds the op: the window's target stands still meanwhile, so that
+    LDA fw_n                    \ one without a step comes.  Then drawn whatever the time
+    CMP #FW_N + 1
+    BCC xr_w
 .xr_bg
     LDA xb
 .xr_4
@@ -395,6 +400,7 @@ IF BEDC
     STA bd_q,X
 ENDIF
     STA D_c,X                   \ (out of the queue)
+    STA fw_n
     CPX dw_ws                   \ (o4: the op the foreground waits for: drawn; the tail no longer draws whatever the time)
     BNE P% + 5
     STA dw_wf
@@ -533,10 +539,17 @@ ENDIF
     CMP #XB_PMX                 \ (o4: an op that fits no tail is shown half drawn whenever it starts: drawn now, not held for a tail
     BCS pd_b                    \ with the most time, so that the foreground seldom waits for it)
 .pd_n
-    BIT dw_wf                   \ (o4: the foreground waits for this op: drawn now)
-    BPL P% + 7
+    BIT dw_wf                   \ (o4: the foreground waits for this op)
+    BPL pd_f
     LDX dw_ws
-    BEQ pd_b
+    BNE pd_f
+    INC fw_n                    \ (E50: as xr_hd)
+    LDX fw_n
+    CPX #FW_N + 1
+    BCS pd_b
+    CLC
+    RTS
+.pd_f
     INC pm_n
     LDX pm_n
     CPX #XB_PWX
