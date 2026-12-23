@@ -418,7 +418,9 @@ org base_address
     DEY
     BPL pk_lp
 .pk_out
+IF MIN=0
     LDY pk_y
+ENDIF
 .pk_exit
     LDA KB_BUF+0                ; the fire key's history: this read's bit in at the top
     AND #8
@@ -4519,7 +4521,9 @@ ENDIF
     JSR stop_supporting_objects                     ; stop other objects resting on it
     TAX
     LDA #$00
+IF MIN=0
     CPX player_object_number    ; (the flags kept; always_zero, which the man's removal cleared and nothing read, is gone)
+ENDIF
 .L1D51
     STA this_object_x
     STA this_object_y                                 ; remove it
@@ -10498,7 +10502,9 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     CMP nearest_distance                            ; is it nearer than earlier finds?
     BCC p_ob23_t0                  ; if nearer, store it
     BCS p_ob23_t1                     ; if further away, ignore it
+IF MIN=0
     JMP L3CB2                   ; (g84: back)
+ENDIF
 .p_ob23_t0
     JMP find_object_store_distance
 .p_ob23_t1
@@ -11213,8 +11219,12 @@ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
     JMP L403F
 .handle_explosion_type_00
     LDX current_object                                ; is it the player?
+IF MIN
+    BEQ o_c32                   ; (P60)
+ELSE
     BNE L4095 ; if not, it's an indestructible object - leave
     JMP o_c32                   ; (g84: outlined, rare: o_c32)
+ENDIF
 .L4095                          ; Port: moved from restore_stack_pointer
     RTS                         ; Port
 ;;  drop_object_from_pocket                                                       ; or:
@@ -11502,7 +11512,11 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
     CPX #$08
     JMP flash_palette
 .p_oc12a_t0
+IF MIN
+    BCS L41E5                   ; (P60: always)
+ELSE
     JMP L41E5
+ENDIF
 .no_explosion
     LDA timer_2
     AND #$C0 ; a one in four chance
@@ -11553,9 +11567,17 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
 .p_oc24_L41E8
     JMP explode_object
 .p_oc24_t0
+IF MIN
+    BEQ coronium_on_player      ; (P60: always)
+ELSE
     JMP coronium_on_player
+ENDIF
 .p_oc24_t1
+IF MIN
+    BNE no_explosion            ; (P60: always)
+ELSE
     JMP no_explosion
+ENDIF
 .handle_mysterious_weapon
     JSR gain_one_energy_point_if_not_immortal
     JSR has_object_been_fired                       ; has it been fired?
@@ -11964,8 +11986,12 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
     LDX #$04
 .L44B6
     LDA this_object_timer
+IF MIN
+    BEQ o_c23                   ; (P60)
+ELSE
     BNE L44DC
     JMP o_c23                   ; (g84: outlined, rare: o_c23)
+ENDIF
 .L44DC
     LDA this_object_timer
     CLC
@@ -12472,7 +12498,11 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
     BEQ L475C ; otherwise a 1 in 256 chance to teleport
     JSR handle_crew_member                          ; scream if damage, deal with sprite
     LDY #$00
+IF MIN
+    BEQ teleport_object_near_player; (P60: always)
+ELSE
     JMP teleport_object_near_player
+ENDIF
 .L475C
     LDA #$00
     JMP teleport_away
@@ -12547,7 +12577,11 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
 .p_oc35_t0
     RTS                         ; (g84: L47C2 is an RTS)
 .p_oc35_t1
+IF MIN
+    BEQ convert_to_coronium_boulder; (P60: always)
+ELSE
     JMP convert_to_coronium_boulder
+ENDIF
 .p_oc35_t2
     JMP L47B6
 ; Area: hot
@@ -12682,7 +12716,11 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
 .teleport_object_near_player
     BIT object_onscreen                              ; is the object already on screen?
     BPL L48C0 ; if so, leave
+IF MIN
+    BMI o_c28a                  ; (P60: always)
+ELSE
     JMP o_c28a                   ; (g84: outlined, rare: o_c28a)
+ENDIF
 ; Area: hot
 .teleport_away
     JSR p_wbs_ty                ; (P19: STA this_object_ty, marked)
@@ -12722,12 +12760,20 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
     JSR chatter_subroutine                          ; absorb crystals and listen for whistle 1
     LDA this_object_timer                             ; has whistle 1 been played?
     BPL L48C0
+IF MIN
+    BMI o_y21                   ; (P60: always)
+ELSE
     JMP o_y21                   ; (BY: rare, outlined to the cold area)
+ENDIF
 .o_y21
     STA this_object_energy                            ; if so, give chatter energy
     DEC chatter_energy_level                        ; reduce reserve energy
+IF MIN
+    BMI L48BD                   ; (P60) if no reserve energy, keep inactive
+ELSE
     BPL q_y21                   ; (BY: in the cold area: the BMI L48BD by a JMP)
     JMP L48BD ; if no reserve energy, keep inactive
+ENDIF
 .q_y21
     LDA #$01 ; &01 = active chatter
     equb $2C; BIT &xxxx                                               ; otherwise activate chatter
@@ -12973,8 +13019,12 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
     JSR p_wbs_dp                ; (P19: STA this_object_data_pointer, marked) damage ?
     JSR play_sound2                                     ; play sound for discharge device
     equb $17,$03,$11,$04; sound data
+IF MIN
+    JMP handle_explosion        ; (P60) create particles for discharge device
+ELSE
     JSR handle_explosion                                ; create particles for discharge device
     RTS                         ; (BY: the bank's next instruction is an RTS)
+ENDIF
 ; Area: hot
 .r_y22                          ; (BY: a named label, so that the tag above starts a block)
 .L4A87
@@ -13291,7 +13341,11 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
     ADC this_object_y
     AND #$03
     BNE L4C68
+IF MIN
+    BEQ o_c39                   ; (P60: always)
+ELSE
     JMP o_c39                   ; (g84: outlined, rare: o_c39)
+ENDIF
 .p_oc39_r                    ; (g84: o_c39 returns here)
     JSR play_sound2
     equb $70,$C2,$6E,$A3; sound data
