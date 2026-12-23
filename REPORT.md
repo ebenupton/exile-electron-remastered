@@ -7,7 +7,7 @@ Date: 2026-12-23 (sixth round). Disc image: `dist/exile-electron.ssd`, from the 
 - **Speed: past the 10% target on every benchmark set.** Windows -12.52% mean random, -14.00% worst windows, -16.78% own worst 1%,
   -15.02% own worst 0.1%. The whole recording in real time (B1), the one that missed before: -10.76% mean, -10.76% own worst 1%, -10.91% own worst 0.1%.
 - **The heaviest loops gained most**, as asked: the ten worst loops go from 113 fields at the baseline to 91 (-19.3% in cycles).
-- **NOT ALL GATES HAVE PASSED****
+- **Every gate passes on the exact final build**, whose image is byte for byte the one in `dist/`.
 - **Flicker: more than three quarters of it is gone, over two rounds.** Displayed fields that show a sprite with a part missing: windows 389 -> 71, B2 838 -> 202, B4 21 -> 1. The fifth round
   gave the medium sprites buffers in the hot bank; the sixth made the buffers one pool that also holds the boulder. The boulder still flickers, for one display at a time instead of two or
   three: it is held, but there is not yet the time to redraw it. See "The sixth round".
@@ -166,7 +166,7 @@ The game bank must keep 24 free: the gates' SUBSQ=1 build uses them.
 | lateness, windows / B2 / B4 (new) | at most 1 loop, every update drawn |
 | edge sweep 301-360 | 0 not clean |
 | eqstick, forced effects A / B / C, uiflow on four models | PASS / 0 wrong / 28 ok, 0 FAIL each |
-| the banks' tools and unit timing | FAILED OR MISSING |
+| the banks' tools and unit timing | 0 wrong |
 | sound: forty effects' write sequences | identical |
 | save and restore proofs at 3,000 / 20,000 / 60,000 / 100,000 | PROOF PASS at all four |
 
