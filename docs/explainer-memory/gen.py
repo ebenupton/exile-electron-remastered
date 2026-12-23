@@ -164,10 +164,10 @@ REG['hot'] = R('hot', [
  ('sp_bank', 'bank number', 'v', "<code>sp_bank</code>."),
  (0x8063, 'hot images: room 1', 'i', "Hot images placed in a gap by the generator (<code>hot/mksp.py</code> ROOMS)."),
  (0x80F3, 'stub entry, restart table', 'd', "<code>JMP sp_exec2</code> (the stub's entry in a field with no tail) and <code>sp_rw</code>, the five addresses the stub uses to restart an interrupted screen byte."),
- (0x8100, 'single variables', 'v', "104 bytes of single variables, laid out by <code>hot/mkvars.py</code>."),
+ (0x8100, 'single variables', 'v', "110 bytes of single variables, laid out by <code>hot/mkvars.py</code>."),
  ('sprite_width_lookup', 'sprite size tables', 'd', "Copies of the game's width and height tables, 125 bytes each."),
  ('xs_stg', 'xs_stg, ct_used', 'c', "A sheet span's variables staged to page 1 before the thunk to the spr bank; is a colour table still in use."),
- (0x82B5, 'hot images: room 2', 'i', "More hot images, in the gap before the loops' page."),
+ (0x82AF, 'hot images: room 2', 'i', "More hot images, in the gap before the loops' page."),
  ('qu_y', 'line loops: upright', 'c', "<code>qu_*</code>: one cell row of a hot image exclusive-ored into the ring. All five loops are in one page."),
  ('qd_y', 'line loops: upside down', 'c', "<code>qd_*</code>: the same for an image drawn bottom up."),
  ('qh_nc', 'line loops: next cell row', 'c', "<code>qh_nc</code>, <code>qh_cell</code>: on to the image's next cell row."),
@@ -185,6 +185,9 @@ REG['hot'] = R('hot', [
  ('x_span', 'x_span', 'c', "A span of a record."),
  ('q_locate', 'locate an image', 'c', "<code>q_locate</code>, <code>ct_get</code>: hot image or sheet, and the colour table for the palette."),
  ('bk_s', 'image pool', 'c', "<code>hot/bf.6502</code>: which image is in each of the pool's four places, <code>bf_get</code> (find it, or fill a free place a column at a time)."),
+ ('ln_b', 'line loop: large images', 'c', "<code>hot/ln.6502</code>. <code>ln_b</code>: nine blocks, a column each, unrolled, run along each line of a 16 by 32 image that has anything in it; <code>ln_c</code> the cell rows, <code>ln_go</code> a span's set-up."),
+ ('ln_mk', 'line loop: table maker', 'c', "<code>ln_mk</code>: each line's next that has anything, made when the image is filled into the pool."),
+ ('sp_iq', 'restart of a screen byte', 'c', "<code>sp_iq</code>: an interrupt that fell between a line loop's read and its store of a screen byte sends it back to the byte's start."),
  ('sp_dr', "a loop's start", 'c', "<code>sp_dr</code>, <code>sp_act</code>: every op published two loops ago is drawn before the loop goes on."),
  ('mx_go', "the man's palette swap", 'c', "<code>mx_go</code>: may the man's block be turned over? The turn itself, which runs twice in a hundred thousand loops, is <code>mx_turn</code> in main memory."),
  ('R_cl', 'records', 'v', "Twelve arrays of 32 (two records a slot: drawn and pending), the queue <code>D_q</code>, <code>D_l</code>, <code>xl_h</code>, each record's cost <code>R_cs</code>."),
@@ -376,12 +379,11 @@ REG['main'] = R('main', [
  ('port_deferred_helpers', 'cold: particles_add', 'd', "The last cold block of the source: what is kept of the original's particle tables."),
  ('rd_go', 'glue: redraw', 'c', "<code>main/redraw.6502</code>: <code>redraw_screen</code>'s squares."),
  ('vm_fc_c', 'glue: rare gfx', 'c', "<code>main/gfxc.6502</code>: <code>p_es_forget</code>, <code>gs_far_c</code>, <code>pq_init</code>; a piece of <code>vw_make</code>; <code>snd_nr</code>."),
- ('snd_nr+14', 'free', 'f', "Free, written as zeros. The Supervisor is assembled over it."),
  ('sp_init', "hot bank's start-up", 'c', "<code>sp_init</code>, <code>po_init</code>, <code>kp_init</code>, and two rare executor routines (<code>xl_run</code>, <code>dl_rm</code>): the hot bank's code that need not be fast."),
  ('mx_turn', "the man's palette turn", 'c', "<code>hot/pot.6502</code>: the man's hot block turned over from one of his palettes' colours to the other's, by arithmetic. The hot bank calls it."),
  ('f9_save', 'f9_save, lw_clr, lw_ntx', 'c', "SHIFT+f9's second piece; the display end cleared after the window; the field with no tail."),
  ('lw_pp', 'glue: window published', 'c', "<code>main/wpub.6502</code>: the window's place written to &amp;2F30 at the window's exit."),
- ('lw_ix', "the interrupt's stub", 'c', "<code>main/low2.6502</code>: the exit, <code>lw_ep</code>, <code>lw_irq</code>, and <code>lw_iq</code>, which restarts an interrupted screen byte."),
+ ('lw_ix', "the interrupt's stub", 'c', "<code>main/low2.6502</code>: the exit, <code>lw_ep</code>, <code>lw_irq</code>, and <code>lw_iq</code>, which finds whether a screen byte was interrupted between its read and its store: the hot bank's <code>sp_iq</code> and the spr bank's <code>ax_iq</code> restart it."),
  ('p_ls_st', "the line of sight's memo", 'c', "<code>main/losmemo.6502</code>: game code in the room between the stub and the memo: the line of sight's start square kept in the operands of the code that uses it."),
  ('p_ls_s9+3', 'free', 'f', "Free."),
  ('mm_x', 'square memo', 'v', "Nine tables of 128: the map generator's result for the last square at each of 128 places."),
@@ -632,7 +634,7 @@ ZP = [
  ('&amp;77-&amp;A5', "the game's", 'Collision counts, support deltas, centres, <code>screen_address</code>, <code>square_x</code>, <code>square_y</code>, the <code>zp_various_*</code> scratch, <code>map_address</code>.', 'game; the spr bank\'s map lookup uses the same addresses in the tail'),
  ('&amp;AA-&amp;BF', "the game's", '<code>current_object</code>, <code>plotter_x</code>, velocities and angle scratch, the man\'s daze counters, object data pointers.', 'game; spr plot logic leaves <code>plotter_x</code>'),
  ('&amp;C0-&amp;DF', "the game's", 'The loop counters, the scroll target <code>target_square_*</code> and its velocity, timers, <code>object_held</code>, the man\'s angle and facing.', 'game; the target is what the game publishes'),
- ('&amp;E0-&amp;E7', 'sound driver', '<code>snd_susp</code>, <code>snd_sync</code>, <code>snd_n</code> (the tick\'s charge to the tail), <code>snd_rnd</code>, <code>snd_used</code>, the choice, the second divider.', 'driver; hot executor reads <code>snd_n</code>'),
+ ('&amp;E0-&amp;E7', 'sound driver', '<code>snd_susp</code>, <code>snd_sync</code>, <code>snd_n</code> (whether a channel ticked), <code>snd_rnd</code>, <code>snd_used</code>, the choice, the second divider.', 'driver; hot executor reads <code>snd_n</code>'),
  ('&amp;E8', '<code>strip_axis</code>', 'The game\'s: which axis the background strip steps.', 'game'),
  ('&amp;E9-&amp;F3', 'sound driver', 'Noise bit tables, <code>snd_s1</code>, <code>snd_wx</code>, <code>snd_q</code>.', 'driver'),
  ('&amp;F4', 'MOS', 'The MOS\'s copy of the paged ROM number. Left alone.', '-'),
@@ -646,6 +648,7 @@ SH = [
  ('&amp;2F02', '<code>LW_PRE</code>', "the stub's <code>pm_nst</code>", "measurement", "Display ends that found the tail's drawing under way."),
  ('&amp;2F03', '<code>SQ_N</code>', "<code>sq_end</code> / <code>sq_del</code> set it", "the long slot's units count it down", "Sound tick items owed to the next long slot (0, 1 or 5)."),
  ('&amp;2F04', '<code>LW_XD</code>', "hot <code>sp_field</code> (0 from the stub in a field with no tail)", "the next long slot", "Lines of the vertical step the next long slot makes."),
+ ('&amp;2F06', '<code>LW_VS</code>', "the display-end stub counts every field", "the game's <code>vs_wait</code> zeroes it", "Display ends since the game last waited for two: the original's minimum of two fields a loop."),
  ('&amp;2F05', '<code>MX_ST</code>', "hot bank", "the game's <code>mx_sync</code>", "Bit 7: the man's block is in palette &amp;33."),
  ('&amp;2F06', '<code>PQ_PS</code>', "not determined", "not determined", "Named in <code>docs/engine-api.md</code>; its definition was not found in the sources read for this page."),
  ('&amp;2F08-&amp;2F0F', '<code>WL_L</code>, <code>WL_H</code>', "game (<code>process_events</code>)", "tile bank's water split", "The four ranges' water levels, low bytes then high."),
@@ -827,7 +830,7 @@ body = f"""
 <h2>The hot bank: the fast blitter and its images</h2>
 <p>The hot bank draws sprites. The game never calls it to draw; the plot logic in the spr bank tells it to <b>show</b> an object's image in a <b>slot</b> (one of sixteen, one for each of the game's object slots), and the bank writes a <b>record</b>: the image's rectangle in world coordinates. Later, in the tail, the <b>executor</b> turns dirty records into pixels, cutting each to the window as it then is. Rows it has no time for are queued as <b>jobs</b> for the long slot's units.</p>
 <p>The <b>hot set</b> is the {NHOT} images (a sprite, a palette and a way round) that a recorded playthrough showed to be worth the most cycles. Each is stored as a plain rectangle of screen bytes at both pixel alignments, so drawing one is an exclusive-or loop with no colour lookup. They take {n(hotimg_total)} bytes, over half the bank. Everything else comes from the sheet in the spr bank, at about 700 cycles more a draw (<code>docs/repick.md</code>).</p>
-<p>A sheet image was also what flickered: too slow to be taken off and put back between two displays. So one of 40 bytes or more is coloured once, by the game, into a <b>pool</b> of 544 bytes among the hot images when it is published, and is a hot image from then on. Each of the pool's two pages holds two medium images, or one of 16 by 32 pixels: the boulder's even alignment in the first page, its odd one in the second and the 32 bytes after it. Smaller images are quick enough from the sheet.</p>
+<p>A sheet image was also what flickered: too slow to be taken off and put back between two displays. So one of 40 bytes or more is coloured once, by the game, into a <b>pool</b> of 544 bytes among the hot images when it is published, and is a hot image from then on. Each of the pool's two pages holds two medium images, or one of 16 by 32 pixels: the boulder's even alignment in the first page, its odd one in the second and the 32 bytes after it. Smaller images are quick enough from the sheet. The boulder is drawn along its lines, not down its columns, which is what lets a whole old image come off and a new one go on in one tail; an op that needs the whole tail waits for one with nothing in it before.</p>
 <p>The images are in four places, read here from the bank's own address tables: {', '.join(f"{w[3]} rectangles in {w[0][12:]} ({A(w[1])}-{A(w[2])})" for w in HOTWHERE)}. The man's sixteen images have a block to themselves so that the whole block can be converted in place when his palette changes.</p>
 <figure><div class="scroll">{bankfig('hot', 'The hot bank')}</div>
 <figcaption>The hot bank to scale. Pink is image data.</figcaption></figure>

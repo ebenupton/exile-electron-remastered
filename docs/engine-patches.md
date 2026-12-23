@@ -475,11 +475,27 @@ an image's use now counts 30% (`BFW`), so small images, which have nowhere else 
 **The field accounted for** (`bench/fieldacct.py`, from an instruction trace; an even pair, its 16 job columns queued, 53205): from the window's exit to display end 12,484 cycles; 327 before the op (the stub 138, `sp_exec` and the queue
 189); the op itself 12,785, so 630 too many at its best, and 1,400 to 2,200 with odd images. The time round the op was already its own; the waste was inside: 6,123 on bytes written and read, 2,016 on the loop's count, 2,225 on
 column steps, 1,437 on cell rows, some 700 on set-up, 270 on queueing. Of the bytes gone over, 187 of 416 were blank.
-**`hot/ln.6502`**: the boulder's palette paints 13 of its 32 lines black. A block a column, `LDA image,Y : EOR screen,Y : BPL : STA screen,Y`, unrolled over 9 columns, runs along each line that has something in it; the next such line is
+**`hot/ln.6502`** (the coordinator's proposal): the boulder's palette paints 13 of its 32 lines black. A block a column, `LDA image,Y : EOR screen,Y : BPL : STA screen,Y`, unrolled over 9 columns, runs along each line that has something in it; the next such line is
 in a table made when the image is filled (`ln_mk`; no one or two columns tell a blank line in every palette). The screen operands are set once a cell row. A whole cell row goes to the units by the ordinary queue while there is
 room for its columns (`qu_cell`), and so does a row at the ring's end. Clipped, cut or up-down images take the plain loop.
 **The restart** of a screen byte interrupted between its read and its store (`lw_iq`) is the hot bank's now, `sp_iq`, and knows the nine blocks: `hot/lwtest.py`, 8,199 return addresses, 0 wrong.
-**A pair**, units, the worst place in a cell: even + even 183 -> 142, mixed 195 to 215 -> 147 to 157, odd + odd 227 -> 161; with no room in the units 171. `hot/lntest.py`: 4,040 images, 0 wrong. Cost at publish `BF_LC` 86: a pair
-needs 172, so it begins only in a tail with nothing in it before.
+**Then runs and ranges**: any run of four columns or more and any range of lines, so that images cut by the window's edges or by the lines the ring holds go by lines too. **And one span, not two**: the executor asked whether
+every square's class holds an image's lines and, if not, cut it into runs a square wide; an image of nine columns at most lies in two squares, and now only those two are asked (`xn_in`): it helps every image near the window's top
+or bottom. A span of the same columns as the last (any vertical move) is not set up twice.
+**A pair**, units, the worst place in a cell: even + even 183 -> 138, mixed 195 to 215 -> 154 to 164, odd + odd 227 -> 156; with no room in the units 172. `hot/lntest.py`: 5,540 images, bands staggered by class among them, 0
+wrong. Cost at publish `BF_LC` 86: a pair needs 172, so it begins only in a tail with nothing in it before; `XB_SAFE` (no cost asked when this much is left) 150 -> 173, over it.
 **The line jobs' 16 columns** (the user's question): the even image always had them all; the odd one always 9, since a row is queued whole or not at all. 16 columns save 39 units, 2,500 cycles; the 1,400 given in round six was a slope
 fitted over all sprites. Splitting a row was not needed.
+
+## E47, more: the budgets by B4's clock
+B4's flicker went 2 -> 8 with the stale charge gone. Its tails run the scroll job, whose charge was short by up to 16 units, and the stale charge had covered it (`bench/tails.py` on a B4 set). `XB_ID` 160, `XB_ST` 149, `XB_SQ` 118,
+`XB_LD` 16 a record; the man keeps his margin for a whole tail before he goes without it (`XB_PWN` 2: the count was stepped before it was asked, so he never had it).
+
+## E50 (round seven, the user's rule again) An op the game waits for may wait for a tail that holds it
+When the game reaches a slot whose last op is not drawn, it stops, and the op was drawn at once, whatever the time: half of all the torn ops left were these, the man's among them, forced into tails with a scroll step or behind
+another op. The game is stopped already, and its scroll target with it. The op may now wait `FW_N` = 2 tails more for one that holds it, then is drawn whatever the time. Flicker fields 74 -> 34 on B2 and 21 -> 13 on the windows, the
+man's torn ops 7 -> 2; the mean +0.05%; lateness max 1.
+
+## Not built: holding the scroll step for a big op's tail
+A tail is free of scroll work only if the slot before it did not step (the tail finishes that step) and it prepares none for the slot after: two steps a big op, not one. In the boulder's scenes a loop is about 2.3 fields with a
+boulder op in each, so scrolling would all but stop while one is on the screen. After E50 it would gain at most 2 of the boulder's 180 ops.

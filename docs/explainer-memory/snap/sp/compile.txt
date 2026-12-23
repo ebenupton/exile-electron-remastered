@@ -10,9 +10,9 @@ Including file common/ipc.6502
 Processed file 'common/ipc.6502' ok
 .sp_start
      8000   4C 00 28   JMP &2800
-     8003   4C 21 AF   JMP &AF21
-     8006   4C 65 B1   JMP &B165
-     8009   4C 2E BA   JMP &BA2E
+     8003   4C EE AE   JMP &AEEE
+     8006   4C 32 B1   JMP &B132
+     8009   4C 47 BA   JMP &BA47
 .q_wx
 .w_x
      800C   00 00
@@ -91,7 +91,7 @@ Processed file 'common/ipc.6502' ok
 .sp_bank
      8062   00
      8063
-     80F3   4C 65 B1   JMP &B165
+     80F3   4C 32 B1   JMP &B132
 .sp_rw
      80F6   4C 83
      80F8   02 83
@@ -100,49 +100,49 @@ Processed file 'common/ipc.6502' ok
      80FE   DA AE
      8100
 .sprite_width_lookup
-     8168
+     816E
 .sprite_height_lookup
-     81E5
+     81EB
 .xs_stg
-     8262   AC 50 81   LDY &8150
-     8265   8C 18 01   STY &0118
-     8268   AC 51 81   LDY &8151
-     826B   8C 19 01   STY &0119
-     826E   AC 49 81   LDY &8149
-     8271   8C 1A 01   STY &011A
-     8274   AC 4A 81   LDY &814A
-     8277   8C 1B 01   STY &011B
-     827A   AC 45 81   LDY &8145
-     827D   8C 1C 01   STY &011C
-     8280   AC 4C 81   LDY &814C
-     8283   8C 1D 01   STY &011D
-     8286   AC 4D 81   LDY &814D
-     8289   8C 1E 01   STY &011E
-     828C   AC 4B 81   LDY &814B
-     828F   8C 1F 01   STY &011F
-     8292   4C E0 BE   JMP &BEE0
+     8268   AC 56 81   LDY &8156
+     826B   8C 18 01   STY &0118
+     826E   AC 57 81   LDY &8157
+     8271   8C 19 01   STY &0119
+     8274   AC 4F 81   LDY &814F
+     8277   8C 1A 01   STY &011A
+     827A   AC 50 81   LDY &8150
+     827D   8C 1B 01   STY &011B
+     8280   AC 4B 81   LDY &814B
+     8283   8C 1C 01   STY &011C
+     8286   AC 52 81   LDY &8152
+     8289   8C 1D 01   STY &011D
+     828C   AC 53 81   LDY &8153
+     828F   8C 1E 01   STY &011E
+     8292   AC 51 81   LDY &8151
+     8295   8C 1F 01   STY &011F
+     8298   4C E0 BE   JMP &BEE0
 .ct_used
-     8295   BD C6 A5   LDA &A5C6,X
-     8298   8D A1 82   STA &82A1
-     829B   A0 1F      LDY #&1F
+     829B   BD C6 A2   LDA &A2C6,X
+     829E   8D A7 82   STA &82A7
+     82A1   A0 1F      LDY #&1F
 .cu_1
-     829D   B9 E5 B0   LDA &B0E5,Y
+     82A3   B9 B2 B0   LDA &B0B2,Y
 .cu_c
-     82A0   C9 00      CMP #&00
-     82A2   F0 05      BEQ &82A9
+     82A6   C9 00      CMP #&00
+     82A8   F0 05      BEQ &82AF
 .cu_2
-     82A4   88         DEY
-     82A5   10 F6      BPL &829D
-     82A7   18         CLC
-     82A8   60         RTS
+     82AA   88         DEY
+     82AB   10 F6      BPL &82A3
+     82AD   18         CLC
+     82AE   60         RTS
 .cu_3
-     82A9   B9 25 B0   LDA &B025,Y
-     82AC   F0 F6      BEQ &82A4
-     82AE   B9 A5 B0   LDA &B0A5,Y
-     82B1   30 F1      BMI &82A4
-     82B3   38         SEC
-     82B4   60         RTS
-     82B5
+     82AF   B9 F2 AF   LDA &AFF2,Y
+     82B2   F0 F6      BEQ &82AA
+     82B4   B9 72 B0   LDA &B072,Y
+     82B7   30 F1      BMI &82AA
+     82B9   38         SEC
+     82BA   60         RTS
+     82BB
 Including file hot/loops.6502
 .qu_y
      8300   A0 00      LDY #&00
@@ -226,93 +226,93 @@ Including file hot/loops.6502
      8391   90 D7      BCC &836A
 .qh_nc
      8393   18         CLC
-     8394   AD 49 81   LDA &8149
-     8397   ED 4F 81   SBC &814F
+     8394   AD 4F 81   LDA &814F
+     8397   ED 55 81   SBC &8155
      839A   F0 27      BEQ &83C3
-     839C   8D 49 81   STA &8149
-     839F   AE 45 81   LDX &8145
+     839C   8D 4F 81   STA &814F
+     839F   AE 4B 81   LDX &814B
      83A2   D0 03      BNE &83A7
-     83A4   4C 44 AB   JMP &AB44
+     83A4   4C F0 A7   JMP &A7F0
      83A7   18         CLC
-     83A8   AD 50 81   LDA &8150
+     83A8   AD 56 81   LDA &8156
      83AB   69 40      ADC #&40
-     83AD   8D 50 81   STA &8150
-     83B0   AD 51 81   LDA &8151
+     83AD   8D 56 81   STA &8156
+     83B0   AD 57 81   LDA &8157
      83B3   69 02      ADC #&02
      83B5   C9 80      CMP #&80
      83B7   90 02      BCC &83BB
      83B9   E9 50      SBC #&50
-     83BB   8D 51 81   STA &8151
+     83BB   8D 57 81   STA &8157
      83BE   A9 00      LDA #&00
      83C0   4C 13 84   JMP &8413
 .qh_rt
      83C3   60         RTS
 .qh_cell
-     83C4   AE 45 81   LDX &8145
+     83C4   AE 4B 81   LDX &814B
      83C7   D0 4A      BNE &8413
 .qu_cell
      83C9   A8         TAY
-     83CA   0D 50 81   ORA &8150
+     83CA   0D 56 81   ORA &8156
      83CD   8D 08 83   STA &8308
      83D0   8D 0D 83   STA &830D
      83D3   18         CLC
-     83D4   6D 52 81   ADC &8152
+     83D4   6D 58 81   ADC &8158
      83D7   8D 20 83   STA &8320
-     83DA   AD 51 81   LDA &8151
+     83DA   AD 57 81   LDA &8157
      83DD   8D 09 83   STA &8309
      83E0   8D 0E 83   STA &830E
      83E3   98         TYA
      83E4   49 07      EOR #&07
-     83E6   CD 49 81   CMP &8149
+     83E6   CD 4F 81   CMP &814F
      83E9   90 05      BCC &83F0
-     83EB   AD 49 81   LDA &8149
+     83EB   AD 4F 81   LDA &814F
      83EE   E9 01      SBC #&01
-     83F0   8D 4F 81   STA &814F
+     83F0   8D 55 81   STA &8155
      83F3   8D 01 83   STA &8301
      83F6   38         SEC
-     83F7   6D 4A 81   ADC &814A
-     83FA   AC 4A 81   LDY &814A
-     83FD   8D 4A 81   STA &814A
+     83F7   6D 50 81   ADC &8150
+     83FA   AC 50 81   LDY &8150
+     83FD   8D 50 81   STA &8150
      8400   98         TYA
      8401   18         CLC
-     8402   6D 4C 81   ADC &814C
+     8402   6D 52 81   ADC &8152
      8405   8D 03 83   STA &8303
-     8408   AD 4D 81   LDA &814D
+     8408   AD 53 81   LDA &8153
      840B   69 00      ADC #&00
      840D   8D 04 83   STA &8304
-     8410   4C 37 B4   JMP &B437
+     8410   4C 04 B4   JMP &B404
 .qd_cell
      8413   A8         TAY
-     8414   0D 50 81   ORA &8150
+     8414   0D 56 81   ORA &8156
      8417   8D 52 83   STA &8352
      841A   8D 57 83   STA &8357
      841D   18         CLC
-     841E   6D 52 81   ADC &8152
+     841E   6D 58 81   ADC &8158
      8421   8D 6B 83   STA &836B
-     8424   AD 51 81   LDA &8151
+     8424   AD 57 81   LDA &8157
      8427   8D 53 83   STA &8353
      842A   8D 58 83   STA &8358
      842D   98         TYA
      842E   49 07      EOR #&07
-     8430   CD 49 81   CMP &8149
+     8430   CD 4F 81   CMP &814F
      8433   90 05      BCC &843A
-     8435   AD 49 81   LDA &8149
+     8435   AD 4F 81   LDA &814F
      8438   E9 01      SBC #&01
-     843A   8D 4F 81   STA &814F
+     843A   8D 55 81   STA &8155
      843D   8D 49 83   STA &8349
      8440   49 FF      EOR #&FF
      8442   38         SEC
-     8443   6D 4A 81   ADC &814A
+     8443   6D 50 81   ADC &8150
      8446   A8         TAY
      8447   88         DEY
-     8448   8C 4A 81   STY &814A
+     8448   8C 50 81   STY &8150
      844B   18         CLC
-     844C   6D 4C 81   ADC &814C
+     844C   6D 52 81   ADC &8152
      844F   8D 4D 83   STA &834D
-     8452   AD 4D 81   LDA &814D
+     8452   AD 53 81   LDA &8153
      8455   69 00      ADC #&00
      8457   8D 4E 83   STA &834E
-     845A   4C 98 B4   JMP &B498
+     845A   4C 65 B4   JMP &B465
 Processed file 'hot/loops.6502' ok
 .ct_p
      845D
@@ -367,2255 +367,2677 @@ Processed file 'hot/loops.6502' ok
      8520
 .sp_dend
 .sp_sl
-     A4CC
+     A1CC
 .sp_sh
-     A549
+     A249
 .sp_xt
-     A5C6   00
-     A5C7   01
-     A5C8   08
-     A5C9   09
-     A5CA   10
-     A5CB   11
-     A5CC   18
-     A5CD   19
-     A5CE   80
-     A5CF   81
-     A5D0   88
-     A5D1   89
-     A5D2   90
-     A5D3   91
-     A5D4   98
-     A5D5   99
+     A2C6   00
+     A2C7   01
+     A2C8   08
+     A2C9   09
+     A2CA   10
+     A2CB   11
+     A2CC   18
+     A2CD   19
+     A2CE   80
+     A2CF   81
+     A2D0   88
+     A2D1   89
+     A2D2   90
+     A2D3   91
+     A2D4   98
+     A2D5   99
 .sp_hx
-     A5D6
+     A2D6
 .sp_hs
-     A653
+     A353
 .sp_hp
-     A6C9
+     A3BB
 .sp_hl
-     A73E
+     A422
 .sp_hh
-     A828
+     A4F0
 Including file hot/plot.6502
 Including file build/sp/gzp.6502
 Processed file 'build/sp/gzp.6502' ok
 .dw_hide
-     A912   A9 00      LDA #&00
-     A914   9D 25 B0   STA &B025,X
-     A917   A4 AA      LDY &AA
-     A919   B9 6D 84   LDA &846D,Y
-     A91C   D0 0F      BNE &A92D
-     A91E   8A         TXA
-     A91F   49 01      EOR #&01
-     A921   A8         TAY
-     A922   B9 25 B0   LDA &B025,Y
-     A925   D0 06      BNE &A92D
-     A927   A9 FF      LDA #&FF
-     A929   8D 2A 81   STA &812A
-     A92C   60         RTS
+     A5BE   A9 00      LDA #&00
+     A5C0   9D F2 AF   STA &AFF2,X
+     A5C3   A4 AA      LDY &AA
+     A5C5   B9 6D 84   LDA &846D,Y
+     A5C8   D0 0F      BNE &A5D9
+     A5CA   8A         TXA
+     A5CB   49 01      EOR #&01
+     A5CD   A8         TAY
+     A5CE   B9 F2 AF   LDA &AFF2,Y
+     A5D1   D0 06      BNE &A5D9
+     A5D3   A9 FF      LDA #&FF
+     A5D5   8D 30 81   STA &8130
+     A5D8   60         RTS
 .dw_hm
-     A92D   4C F4 AA   JMP &AAF4
+     A5D9   4C A0 A7   JMP &A7A0
 .dw_show
-     A930   A6 AA      LDX &AA
-     A932   BD 6D 84   LDA &846D,X
-     A935   F0 03      BEQ &A93A
-     A937   4C 39 AB   JMP &AB39
+     A5DC   A6 AA      LDX &AA
+     A5DE   BD 6D 84   LDA &846D,X
+     A5E1   F0 03      BEQ &A5E6
+     A5E3   4C E5 A7   JMP &A7E5
 .dw_bs
-     A93A   8E 2A 81   STX &812A
-     A93D   8A         TXA
-     A93E   0A         ASL A
-     A93F   1D 7D 84   ORA &847D,X
-     A942   49 01      EOR #&01
-     A944   8D 2B 81   STA &812B
-     A947   AA         TAX
-     A948   A5 6E      LDA &6E
-     A94A   29 05      AND #&05
-     A94C   D0 C4      BNE &A912
+     A5E6   8E 30 81   STX &8130
+     A5E9   8A         TXA
+     A5EA   0A         ASL A
+     A5EB   1D 7D 84   ORA &847D,X
+     A5EE   49 01      EOR #&01
+     A5F0   8D 31 81   STA &8131
+     A5F3   AA         TAX
+     A5F4   A5 6E      LDA &6E
+     A5F6   29 05      AND #&05
+     A5F8   D0 C4      BNE &A5BE
 .dp_new
-     A94E   A9 00      LDA #&00
-     A950   9D 45 B1   STA &B145,X
-     A953   A5 5B      LDA &5B
-     A955   0A         ASL A
-     A956   A9 00      LDA #&00
-     A958   2A         ROL A
-     A959   A4 75      LDY &75
-     A95B   CC 09 81   CPY &8109
-     A95E   D0 0F      BNE &A96F
-     A960   CD 0B 81   CMP &810B
-     A963   D0 0A      BNE &A96F
-     A965   A5 73      LDA &73
-     A967   CD 0A 81   CMP &810A
-     A96A   F0 09      BEQ &A975
-     A96C   AD 0B 81   LDA &810B
+     A5FA   A9 00      LDA #&00
+     A5FC   9D 12 B1   STA &B112,X
+     A5FF   A5 5B      LDA &5B
+     A601   0A         ASL A
+     A602   A9 00      LDA #&00
+     A604   2A         ROL A
+     A605   A4 75      LDY &75
+     A607   CC 09 81   CPY &8109
+     A60A   D0 0F      BNE &A61B
+     A60C   CD 0B 81   CMP &810B
+     A60F   D0 0A      BNE &A61B
+     A611   A5 73      LDA &73
+     A613   CD 0A 81   CMP &810A
+     A616   F0 09      BEQ &A621
+     A618   AD 0B 81   LDA &810B
 .q_find
-     A96F   20 2D AC   JSR &AC2D
-     A972   AE 2B 81   LDX &812B
+     A61B   20 DB A8   JSR &A8DB
+     A61E   AE 31 81   LDX &8131
 .q_have
-     A975   A4 75      LDY &75
-     A977   A5 6F      LDA &6F
-     A979   29 10      AND #&10
-     A97B   D0 1A      BNE &A997
-     A97D   B9 68 81   LDA &8168,Y
-     A980   29 F0      AND #&F0
-     A982   8D 1C 81   STA &811C
-     A985   B9 E5 81   LDA &81E5,Y
-     A988   29 F8      AND #&F8
-     A98A   8D 1D 81   STA &811D
-     A98D   A9 00      LDA #&00
-     A98F   8D 1E 81   STA &811E
-     A992   8D 1F 81   STA &811F
-     A995   F0 14      BEQ &A9AB
+     A621   A4 75      LDY &75
+     A623   A5 6F      LDA &6F
+     A625   29 10      AND #&10
+     A627   D0 1A      BNE &A643
+     A629   B9 6E 81   LDA &816E,Y
+     A62C   29 F0      AND #&F0
+     A62E   8D 1C 81   STA &811C
+     A631   B9 EB 81   LDA &81EB,Y
+     A634   29 F8      AND #&F8
+     A636   8D 1D 81   STA &811D
+     A639   A9 00      LDA #&00
+     A63B   8D 1E 81   STA &811E
+     A63E   8D 1F 81   STA &811F
+     A641   F0 14      BEQ &A657
 .q_tp
-     A997   A5 5C      LDA &5C
-     A999   8D 1C 81   STA &811C
-     A99C   A5 5D      LDA &5D
-     A99E   8D 1D 81   STA &811D
-     A9A1   A5 5E      LDA &5E
-     A9A3   8D 1E 81   STA &811E
-     A9A6   A5 5F      LDA &5F
-     A9A8   8D 1F 81   STA &811F
+     A643   A5 5C      LDA &5C
+     A645   8D 1C 81   STA &811C
+     A648   A5 5D      LDA &5D
+     A64A   8D 1D 81   STA &811D
+     A64D   A5 5E      LDA &5E
+     A64F   8D 1E 81   STA &811E
+     A652   A5 5F      LDA &5F
+     A654   8D 1F 81   STA &811F
 .q_wh
-     A9AB   A5 53      LDA &53
-     A9AD   45 4F      EOR &4F
-     A9AF   29 1F      AND #&1F
-     A9B1   45 4F      EOR &4F
-     A9B3   0A         ASL A
-     A9B4   69 00      ADC #&00
-     A9B6   0A         ASL A
-     A9B7   69 00      ADC #&00
-     A9B9   0A         ASL A
-     A9BA   69 00      ADC #&00
-     A9BC   9D 85 AF   STA &AF85,X
-     A9BF   A5 51      LDA &51
-     A9C1   29 F8      AND #&F8
-     A9C3   8D 16 81   STA &8116
-     A9C6   A5 55      LDA &55
-     A9C8   4A         LSR A
-     A9C9   6E 16 81   ROR &8116
-     A9CC   4A         LSR A
-     A9CD   6E 16 81   ROR &8116
-     A9D0   4A         LSR A
-     A9D1   6E 16 81   ROR &8116
-     A9D4   9D C5 AF   STA &AFC5,X
-     A9D7   AD 16 81   LDA &8116
-     A9DA   9D A5 AF   STA &AFA5,X
-     A9DD   AD 1D 81   LDA &811D
-     A9E0   4A         LSR A
-     A9E1   4A         LSR A
-     A9E2   4A         LSR A
-     A9E3   8D 1B 81   STA &811B
-     A9E6   18         CLC
-     A9E7   69 01      ADC #&01
-     A9E9   9D E5 AF   STA &AFE5,X
-     A9EC   A5 5B      LDA &5B
-     A9EE   29 40      AND #&40
-     A9F0   8D 18 81   STA &8118
-     A9F3   AD 1F 81   LDA &811F
-     A9F6   4A         LSR A
-     A9F7   4A         LSR A
-     A9F8   4A         LSR A
-     A9F9   AC 18 81   LDY &8118
-     A9FC   F0 04      BEQ &AA02
-     A9FE   18         CLC
-     A9FF   6D 1B 81   ADC &811B
+     A657   A5 53      LDA &53
+     A659   45 4F      EOR &4F
+     A65B   29 1F      AND #&1F
+     A65D   45 4F      EOR &4F
+     A65F   0A         ASL A
+     A660   69 00      ADC #&00
+     A662   0A         ASL A
+     A663   69 00      ADC #&00
+     A665   0A         ASL A
+     A666   69 00      ADC #&00
+     A668   9D 52 AF   STA &AF52,X
+     A66B   A5 51      LDA &51
+     A66D   29 F8      AND #&F8
+     A66F   8D 16 81   STA &8116
+     A672   A5 55      LDA &55
+     A674   4A         LSR A
+     A675   6E 16 81   ROR &8116
+     A678   4A         LSR A
+     A679   6E 16 81   ROR &8116
+     A67C   4A         LSR A
+     A67D   6E 16 81   ROR &8116
+     A680   9D 92 AF   STA &AF92,X
+     A683   AD 16 81   LDA &8116
+     A686   9D 72 AF   STA &AF72,X
+     A689   AD 1D 81   LDA &811D
+     A68C   4A         LSR A
+     A68D   4A         LSR A
+     A68E   4A         LSR A
+     A68F   8D 1B 81   STA &811B
+     A692   18         CLC
+     A693   69 01      ADC #&01
+     A695   9D B2 AF   STA &AFB2,X
+     A698   A5 5B      LDA &5B
+     A69A   29 40      AND #&40
+     A69C   8D 18 81   STA &8118
+     A69F   AD 1F 81   LDA &811F
+     A6A2   4A         LSR A
+     A6A3   4A         LSR A
+     A6A4   4A         LSR A
+     A6A5   AC 18 81   LDY &8118
+     A6A8   F0 04      BEQ &A6AE
+     A6AA   18         CLC
+     A6AB   6D 1B 81   ADC &811B
 .q_up
-     AA02   9D 05 B0   STA &B005,X
-     AA05   AD 1E 81   LDA &811E
-     AA08   29 F0      AND #&F0
-     AA0A   AC 0B 81   LDY &810B
-     AA0D   F0 0E      BEQ &AA1D
-     AA0F   8D 16 81   STA &8116
-     AA12   38         SEC
-     AA13   AD 14 81   LDA &8114
-     AA16   ED 16 81   SBC &8116
-     AA19   38         SEC
-     AA1A   ED 1C 81   SBC &811C
+     A6AE   9D D2 AF   STA &AFD2,X
+     A6B1   AD 1E 81   LDA &811E
+     A6B4   29 F0      AND #&F0
+     A6B6   AC 0B 81   LDY &810B
+     A6B9   F0 0E      BEQ &A6C9
+     A6BB   8D 16 81   STA &8116
+     A6BE   38         SEC
+     A6BF   AD 14 81   LDA &8114
+     A6C2   ED 16 81   SBC &8116
+     A6C5   38         SEC
+     A6C6   ED 1C 81   SBC &811C
 .q_j1
-     AA1D   8D 16 81   STA &8116
-     AA20   45 4F      EOR &4F
-     AA22   29 10      AND #&10
-     AA24   8D 19 81   STA &8119
-     AA27   18         CLC
-     AA28   6D 16 81   ADC &8116
-     AA2B   6A         ROR A
-     AA2C   4A         LSR A
-     AA2D   4A         LSR A
-     AA2E   4A         LSR A
-     AA2F   4A         LSR A
-     AA30   8D 1A 81   STA &811A
-     AA33   A5 4F      LDA &4F
-     AA35   29 10      AND #&10
-     AA37   18         CLC
-     AA38   6D 1C 81   ADC &811C
-     AA3B   6A         ROR A
-     AA3C   4A         LSR A
-     AA3D   4A         LSR A
-     AA3E   4A         LSR A
-     AA3F   69 02      ADC #&02
-     AA41   4A         LSR A
-     AA42   9D 25 B0   STA &B025,X
-     AA45   AD 15 81   LDA &8115
-     AA48   9D 85 B0   STA &B085,X
+     A6C9   8D 16 81   STA &8116
+     A6CC   45 4F      EOR &4F
+     A6CE   29 10      AND #&10
+     A6D0   8D 19 81   STA &8119
+     A6D3   18         CLC
+     A6D4   6D 16 81   ADC &8116
+     A6D7   6A         ROR A
+     A6D8   4A         LSR A
+     A6D9   4A         LSR A
+     A6DA   4A         LSR A
+     A6DB   4A         LSR A
+     A6DC   8D 1A 81   STA &811A
+     A6DF   A5 4F      LDA &4F
+     A6E1   29 10      AND #&10
+     A6E3   18         CLC
+     A6E4   6D 1C 81   ADC &811C
+     A6E7   6A         ROR A
+     A6E8   4A         LSR A
+     A6E9   4A         LSR A
+     A6EA   4A         LSR A
+     A6EB   69 02      ADC #&02
+     A6ED   4A         LSR A
+     A6EE   9D F2 AF   STA &AFF2,X
+     A6F1   AD 15 81   LDA &8115
+     A6F4   9D 52 B0   STA &B052,X
 .q_all
-     AA4B   AD 0D 81   LDA &810D
-     AA4E   F0 2D      BEQ &AA7D
-     AA50   A0 00      LDY #&00
-     AA52   AD 19 81   LDA &8119
-     AA55   F0 02      BEQ &AA59
-     AA57   A0 02      LDY #&02
-     AA59   A9 FF      LDA #&FF
-     AA5B   9D C5 B0   STA &B0C5,X
+     A6F7   AD 0D 81   LDA &810D
+     A6FA   F0 2D      BEQ &A729
+     A6FC   A0 00      LDY #&00
+     A6FE   AD 19 81   LDA &8119
+     A701   F0 02      BEQ &A705
+     A703   A0 02      LDY #&02
+     A705   A9 FF      LDA #&FF
+     A707   9D 92 B0   STA &B092,X
 .qh_a
-     AA5E   B9 0E 81   LDA &810E,Y
-     AA61   9D 45 B0   STA &B045,X
-     AA64   B9 0F 81   LDA &810F,Y
-     AA67   9D 65 B0   STA &B065,X
-     AA6A   AD 18 81   LDA &8118
-     AA6D   09 80      ORA #&80
-     AA6F   9D A5 B0   STA &B0A5,X
-     AA72   AC 1A 81   LDY &811A
-     AA75   F0 7D      BEQ &AAF4
-     AA77   20 E1 AA   JSR &AAE1
-     AA7A   4C F4 AA   JMP &AAF4
+     A70A   B9 0E 81   LDA &810E,Y
+     A70D   9D 12 B0   STA &B012,X
+     A710   B9 0F 81   LDA &810F,Y
+     A713   9D 32 B0   STA &B032,X
+     A716   AD 18 81   LDA &8118
+     A719   09 80      ORA #&80
+     A71B   9D 72 B0   STA &B072,X
+     A71E   AC 1A 81   LDY &811A
+     A721   F0 7D      BEQ &A7A0
+     A723   20 8D A7   JSR &A78D
+     A726   4C A0 A7   JMP &A7A0
 .q_cold
-     AA7D   AC 09 81   LDY &8109
-     AA80   B9 49 A5   LDA &A549,Y
-     AA83   0A         ASL A
-     AA84   10 05      BPL &AA8B
-     AA86   20 3D AD   JSR &AD3D
-     AA89   90 D3      BCC &AA5E
+     A729   AC 09 81   LDY &8109
+     A72C   B9 49 A2   LDA &A249,Y
+     A72F   0A         ASL A
+     A730   10 05      BPL &A737
+     A732   20 EB A9   JSR &A9EB
+     A735   90 D3      BCC &A70A
 .q_c0s
-     AA8B   20 91 AA   JSR &AA91
-     AA8E   4C F4 AA   JMP &AAF4
+     A737   20 3D A7   JSR &A73D
+     A73A   4C A0 A7   JMP &A7A0
 .qc_s
-     AA91   AD 18 81   LDA &8118
-     AA94   0D 0B 81   ORA &810B
-     AA97   9D A5 B0   STA &B0A5,X
-     AA9A   AD 2C 81   LDA &812C
-     AA9D   9D E5 B0   STA &B0E5,X
-     AAA0   AD 19 81   LDA &8119
-     AAA3   4A         LSR A
-     AAA4   4A         LSR A
-     AAA5   4A         LSR A
-     AAA6   4A         LSR A
-     AAA7   8D 16 81   STA &8116
-     AAAA   AD 1A 81   LDA &811A
-     AAAD   0A         ASL A
-     AAAE   AC 0B 81   LDY &810B
-     AAB1   D0 07      BNE &AABA
-     AAB3   69 03      ADC #&03
-     AAB5   ED 16 81   SBC &8116
-     AAB8   B0 12      BCS &AACC
+     A73D   AD 18 81   LDA &8118
+     A740   0D 0B 81   ORA &810B
+     A743   9D 72 B0   STA &B072,X
+     A746   AD 32 81   LDA &8132
+     A749   9D B2 B0   STA &B0B2,X
+     A74C   AD 19 81   LDA &8119
+     A74F   4A         LSR A
+     A750   4A         LSR A
+     A751   4A         LSR A
+     A752   4A         LSR A
+     A753   8D 16 81   STA &8116
+     A756   AD 1A 81   LDA &811A
+     A759   0A         ASL A
+     A75A   AC 0B 81   LDY &810B
+     A75D   D0 07      BNE &A766
+     A75F   69 03      ADC #&03
+     A761   ED 16 81   SBC &8116
+     A764   B0 12      BCS &A778
 .q_c2
-     AABA   8D 17 81   STA &8117
-     AABD   AD 14 81   LDA &8114
-     AAC0   4A         LSR A
-     AAC1   4A         LSR A
-     AAC2   4A         LSR A
-     AAC3   4A         LSR A
-     AAC4   38         SEC
-     AAC5   6D 16 81   ADC &8116
-     AAC8   38         SEC
-     AAC9   ED 17 81   SBC &8117
+     A766   8D 17 81   STA &8117
+     A769   AD 14 81   LDA &8114
+     A76C   4A         LSR A
+     A76D   4A         LSR A
+     A76E   4A         LSR A
+     A76F   4A         LSR A
+     A770   38         SEC
+     A771   6D 16 81   ADC &8116
+     A774   38         SEC
+     A775   ED 17 81   SBC &8117
 .q_c1
-     AACC   9D C5 B0   STA &B0C5,X
-     AACF   4A         LSR A
-     AAD0   4A         LSR A
-     AAD1   A8         TAY
-     AAD2   AD 0E 81   LDA &810E
-     AAD5   9D 45 B0   STA &B045,X
-     AAD8   AD 0F 81   LDA &810F
-     AADB   9D 65 B0   STA &B065,X
-     AADE   98         TYA
-     AADF   F0 12      BEQ &AAF3
+     A778   9D 92 B0   STA &B092,X
+     A77B   4A         LSR A
+     A77C   4A         LSR A
+     A77D   A8         TAY
+     A77E   AD 0E 81   LDA &810E
+     A781   9D 12 B0   STA &B012,X
+     A784   AD 0F 81   LDA &810F
+     A787   9D 32 B0   STA &B032,X
+     A78A   98         TYA
+     A78B   F0 12      BEQ &A79F
 .qm_1
-     AAE1   18         CLC
-     AAE2   BD 45 B0   LDA &B045,X
-     AAE5   6D 15 81   ADC &8115
-     AAE8   9D 45 B0   STA &B045,X
-     AAEB   90 03      BCC &AAF0
-     AAED   FE 65 B0   INC &B065,X
-     AAF0   88         DEY
-     AAF1   D0 EE      BNE &AAE1
+     A78D   18         CLC
+     A78E   BD 12 B0   LDA &B012,X
+     A791   6D 15 81   ADC &8115
+     A794   9D 12 B0   STA &B012,X
+     A797   90 03      BCC &A79C
+     A799   FE 32 B0   INC &B032,X
+     A79C   88         DEY
+     A79D   D0 EE      BNE &A78D
 .qm_x
-     AAF3   60         RTS
+     A79F   60         RTS
 .dw_dn
 .dw_mark
-     AAF4   A6 AA      LDX &AA
-     AAF6   BD 6D 84   LDA &846D,X
-     AAF9   D0 15      BNE &AB10
+     A7A0   A6 AA      LDX &AA
+     A7A2   BD 6D 84   LDA &846D,X
+     A7A5   D0 15      BNE &A7BC
 .dw_tg
-     AAFB   A9 01      LDA #&01
-     AAFD   9D 6D 84   STA &846D,X
-     AB00   8A         TXA
-     AB01   F0 0D      BEQ &AB10
-     AB03   AC 28 81   LDY &8128
-     AB06   99 05 B1   STA &B105,Y
-     AB09   C8         INY
-     AB0A   98         TYA
-     AB0B   29 1F      AND #&1F
-     AB0D   8D 28 81   STA &8128
+     A7A7   A9 01      LDA #&01
+     A7A9   9D 6D 84   STA &846D,X
+     A7AC   8A         TXA
+     A7AD   F0 0D      BEQ &A7BC
+     A7AF   AC 2E 81   LDY &812E
+     A7B2   99 D2 B0   STA &B0D2,Y
+     A7B5   C8         INY
+     A7B6   98         TYA
+     A7B7   29 1F      AND #&1F
+     A7B9   8D 2E 81   STA &812E
 .dw_rel
-     AB10   A9 FF      LDA #&FF
-     AB12   8D 2A 81   STA &812A
-     AB15   8D 01 2F   STA &2F01
-     AB18   60         RTS
+     A7BC   A9 FF      LDA #&FF
+     A7BE   8D 30 81   STA &8130
+     A7C1   8D 01 2F   STA &2F01
+     A7C4   60         RTS
 .dw_ensure
-     AB19   A6 AA      LDX &AA
-     AB1B   8E 2A 81   STX &812A
-     AB1E   8A         TXA
-     AB1F   0A         ASL A
-     AB20   1D 7D 84   ORA &847D,X
-     AB23   BC 6D 84   LDY &846D,X
-     AB26   F0 02      BEQ &AB2A
-     AB28   49 01      EOR #&01
-     AB2A   A8         TAY
-     AB2B   B9 25 B0   LDA &B025,Y
-     AB2E   D0 03      BNE &AB33
-     AB30   4C 30 A9   JMP &A930
+     A7C5   A6 AA      LDX &AA
+     A7C7   8E 30 81   STX &8130
+     A7CA   8A         TXA
+     A7CB   0A         ASL A
+     A7CC   1D 7D 84   ORA &847D,X
+     A7CF   BC 6D 84   LDY &846D,X
+     A7D2   F0 02      BEQ &A7D6
+     A7D4   49 01      EOR #&01
+     A7D6   A8         TAY
+     A7D7   B9 F2 AF   LDA &AFF2,Y
+     A7DA   D0 03      BNE &A7DF
+     A7DC   4C DC A5   JMP &A5DC
 .de_x
-     AB33   A9 FF      LDA #&FF
-     AB35   8D 2A 81   STA &812A
-     AB38   60         RTS
+     A7DF   A9 FF      LDA #&FF
+     A7E1   8D 30 81   STA &8130
+     A7E4   60         RTS
 .dw_bw
-     AB39   A9 FF      LDA #&FF
-     AB3B   8D 2A 81   STA &812A
-     AB3E   20 0A AF   JSR &AF0A
-     AB41   4C 3A A9   JMP &A93A
+     A7E5   A9 FF      LDA #&FF
+     A7E7   8D 30 81   STA &8130
+     A7EA   20 D7 AE   JSR &AED7
+     A7ED   4C E6 A5   JMP &A5E6
 .qu_nx
-     AB44   C9 08      CMP #&08
-     AB46   90 02      BCC &AB4A
-     AB48   A9 08      LDA #&08
-     AB4A   A8         TAY
-     AB4B   88         DEY
-     AB4C   8C 4F 81   STY &814F
-     AB4F   18         CLC
-     AB50   AD 50 81   LDA &8150
-     AB53   69 40      ADC #&40
-     AB55   8D 50 81   STA &8150
-     AB58   AD 51 81   LDA &8151
-     AB5B   69 02      ADC #&02
-     AB5D   C9 80      CMP #&80
-     AB5F   90 02      BCC &AB63
-     AB61   E9 50      SBC #&50
-     AB63   8D 51 81   STA &8151
-     AB66   CC 54 81   CPY &8154
-     AB69   90 48      BCC &ABB3
-     AB6B   AD A0 84   LDA &84A0
-     AB6E   ED 4B 81   SBC &814B
-     AB71   90 40      BCC &ABB3
-     AB73   C0 05      CPY #&05
-     AB75   B0 04      BCS &AB7B
-     AB77   C9 04      CMP #&04
-     AB79   90 38      BCC &ABB3
+     A7F0   C9 08      CMP #&08
+     A7F2   90 02      BCC &A7F6
+     A7F4   A9 08      LDA #&08
+     A7F6   A8         TAY
+     A7F7   88         DEY
+     A7F8   8C 55 81   STY &8155
+     A7FB   18         CLC
+     A7FC   AD 56 81   LDA &8156
+     A7FF   69 40      ADC #&40
+     A801   8D 56 81   STA &8156
+     A804   AD 57 81   LDA &8157
+     A807   69 02      ADC #&02
+     A809   C9 80      CMP #&80
+     A80B   90 02      BCC &A80F
+     A80D   E9 50      SBC #&50
+     A80F   8D 57 81   STA &8157
+     A812   CC 5A 81   CPY &815A
+     A815   90 48      BCC &A85F
+     A817   AD A0 84   LDA &84A0
+     A81A   ED 51 81   SBC &8151
+     A81D   90 40      BCC &A85F
+     A81F   C0 05      CPY #&05
+     A821   B0 04      BCS &A827
+     A823   C9 04      CMP #&04
+     A825   90 38      BCC &A85F
 .qn_q
-     AB7B   8D A0 84   STA &84A0
-     AB7E   98         TYA
-     AB7F   AC 9F 84   LDY &849F
-     AB82   99 F0 84   STA &84F0,Y
-     AB85   AD 50 81   LDA &8150
-     AB88   99 B0 84   STA &84B0,Y
-     AB8B   AD 51 81   LDA &8151
-     AB8E   99 C0 84   STA &84C0,Y
-     AB91   18         CLC
-     AB92   AD 4A 81   LDA &814A
-     AB95   6D 4C 81   ADC &814C
-     AB98   99 D0 84   STA &84D0,Y
-     AB9B   AD 4D 81   LDA &814D
-     AB9E   69 00      ADC #&00
-     ABA0   99 E0 84   STA &84E0,Y
-     ABA3   AD 4F 81   LDA &814F
-     ABA6   38         SEC
-     ABA7   6D 4A 81   ADC &814A
-     ABAA   8D 4A 81   STA &814A
-     ABAD   AD 27 83   LDA &8327
-     ABB0   4C 7F B4   JMP &B47F
+     A827   8D A0 84   STA &84A0
+     A82A   98         TYA
+     A82B   AC 9F 84   LDY &849F
+     A82E   99 F0 84   STA &84F0,Y
+     A831   AD 56 81   LDA &8156
+     A834   99 B0 84   STA &84B0,Y
+     A837   AD 57 81   LDA &8157
+     A83A   99 C0 84   STA &84C0,Y
+     A83D   18         CLC
+     A83E   AD 50 81   LDA &8150
+     A841   6D 52 81   ADC &8152
+     A844   99 D0 84   STA &84D0,Y
+     A847   AD 53 81   LDA &8153
+     A84A   69 00      ADC #&00
+     A84C   99 E0 84   STA &84E0,Y
+     A84F   AD 55 81   LDA &8155
+     A852   38         SEC
+     A853   6D 50 81   ADC &8150
+     A856   8D 50 81   STA &8150
+     A859   AD 27 83   LDA &8327
+     A85C   4C 4C B4   JMP &B44C
 .qn_d
-     ABB3   8C 01 83   STY &8301
-     ABB6   AD 50 81   LDA &8150
-     ABB9   8D 08 83   STA &8308
-     ABBC   8D 0D 83   STA &830D
-     ABBF   18         CLC
-     ABC0   6D 52 81   ADC &8152
-     ABC3   8D 20 83   STA &8320
-     ABC6   AD 51 81   LDA &8151
-     ABC9   8D 09 83   STA &8309
-     ABCC   8D 0E 83   STA &830E
-     ABCF   18         CLC
-     ABD0   AD 4A 81   LDA &814A
-     ABD3   6D 4C 81   ADC &814C
-     ABD6   8D 03 83   STA &8303
-     ABD9   AD 4D 81   LDA &814D
-     ABDC   69 00      ADC #&00
-     ABDE   8D 04 83   STA &8304
-     ABE1   98         TYA
-     ABE2   38         SEC
-     ABE3   6D 4A 81   ADC &814A
-     ABE6   8D 4A 81   STA &814A
-     ABE9   4C 00 83   JMP &8300
+     A85F   8C 01 83   STY &8301
+     A862   AD 56 81   LDA &8156
+     A865   8D 08 83   STA &8308
+     A868   8D 0D 83   STA &830D
+     A86B   18         CLC
+     A86C   6D 58 81   ADC &8158
+     A86F   8D 20 83   STA &8320
+     A872   AD 57 81   LDA &8157
+     A875   8D 09 83   STA &8309
+     A878   8D 0E 83   STA &830E
+     A87B   18         CLC
+     A87C   AD 50 81   LDA &8150
+     A87F   6D 52 81   ADC &8152
+     A882   8D 03 83   STA &8303
+     A885   AD 53 81   LDA &8153
+     A888   69 00      ADC #&00
+     A88A   8D 04 83   STA &8304
+     A88D   98         TYA
+     A88E   38         SEC
+     A88F   6D 50 81   ADC &8150
+     A892   8D 50 81   STA &8150
+     A895   4C 00 83   JMP &8300
 .x_span
-     ABEC   AD 46 81   LDA &8146
-     ABEF   4A         LSR A
-     ABF0   4A         LSR A
-     ABF1   4A         LSR A
-     ABF2   A8         TAY
-     ABF3   18         CLC
-     ABF4   AD 47 81   LDA &8147
-     ABF7   79 22 80   ADC &8022,Y
-     ABFA   8D 50 81   STA &8150
-     ABFD   AD 48 81   LDA &8148
-     AC00   79 42 80   ADC &8042,Y
+     A898   AD 4C 81   LDA &814C
+     A89B   4A         LSR A
+     A89C   4A         LSR A
+     A89D   4A         LSR A
+     A89E   A8         TAY
+     A89F   18         CLC
+     A8A0   AD 4D 81   LDA &814D
+     A8A3   79 22 80   ADC &8022,Y
+     A8A6   8D 56 81   STA &8156
+     A8A9   AD 4E 81   LDA &814E
+     A8AC   79 42 80   ADC &8042,Y
 Macro WRAPA:
-     AC03   C9 80      CMP #&80
-     AC05   90 02      BCC &AC09
-     AC07   E9 50      SBC #&50
+     A8AF   C9 80      CMP #&80
+     A8B1   90 02      BCC &A8B5
+     A8B3   E9 50      SBC #&50
 .w1
-     AC09   C9 30      CMP #&30
-     AC0B   B0 02      BCS &AC0F
-     AC0D   69 50      ADC #&50
+     A8B5   C9 30      CMP #&30
+     A8B7   B0 02      BCS &A8BB
+     A8B9   69 50      ADC #&50
 .w2
 End macro WRAPA
-     AC0F   8D 51 81   STA &8151
-     AC12   AD 46 81   LDA &8146
-     AC15   29 07      AND #&07
-     AC17   AC 44 81   LDY &8144
-     AC1A   D0 03      BNE &AC1F
-     AC1C   4C 62 82   JMP &8262
-     AC1F   A8         TAY
-     AC20   AD 4B 81   LDA &814B
-     AC23   0A         ASL A
-     AC24   0A         ASL A
-     AC25   0A         ASL A
-     AC26   8D 52 81   STA &8152
-     AC29   98         TYA
-     AC2A   4C C4 83   JMP &83C4
+     A8BB   8D 57 81   STA &8157
+     A8BE   AD 4C 81   LDA &814C
+     A8C1   29 07      AND #&07
+     A8C3   AC 4A 81   LDY &814A
+     A8C6   D0 03      BNE &A8CB
+     A8C8   4C 68 82   JMP &8268
+     A8CB   A8         TAY
+     A8CC   AD 51 81   LDA &8151
+     A8CF   0A         ASL A
+     A8D0   0A         ASL A
+     A8D1   0A         ASL A
+     A8D2   8D 58 81   STA &8158
+     A8D5   AD 4F 81   LDA &814F
+     A8D8   4C 45 AD   JMP &AD45
 .q_locate
-     AC2D   8C 09 81   STY &8109
-     AC30   8D 0B 81   STA &810B
-     AC33   A5 73      LDA &73
-     AC35   8D 0A 81   STA &810A
-     AC38   B9 68 81   LDA &8168,Y
-     AC3B   29 F0      AND #&F0
-     AC3D   8D 14 81   STA &8114
-     AC40   B9 E5 81   LDA &81E5,Y
-     AC43   4A         LSR A
-     AC44   4A         LSR A
-     AC45   4A         LSR A
-     AC46   18         CLC
-     AC47   69 01      ADC #&01
-     AC49   8D 15 81   STA &8115
-     AC4C   BE D6 A5   LDX &A5D6,Y
-     AC4F   30 51      BMI &ACA2
-     AC51   AD 0B 81   LDA &810B
-     AC54   4A         LSR A
-     AC55   98         TYA
-     AC56   90 02      BCC &AC5A
-     AC58   09 80      ORA #&80
-     AC5A   8D 0C 81   STA &810C
+     A8DB   8C 09 81   STY &8109
+     A8DE   8D 0B 81   STA &810B
+     A8E1   A5 73      LDA &73
+     A8E3   8D 0A 81   STA &810A
+     A8E6   B9 6E 81   LDA &816E,Y
+     A8E9   29 F0      AND #&F0
+     A8EB   8D 14 81   STA &8114
+     A8EE   B9 EB 81   LDA &81EB,Y
+     A8F1   4A         LSR A
+     A8F2   4A         LSR A
+     A8F3   4A         LSR A
+     A8F4   18         CLC
+     A8F5   69 01      ADC #&01
+     A8F7   8D 15 81   STA &8115
+     A8FA   BE D6 A2   LDX &A2D6,Y
+     A8FD   30 51      BMI &A950
+     A8FF   AD 0B 81   LDA &810B
+     A902   4A         LSR A
+     A903   98         TYA
+     A904   90 02      BCC &A908
+     A906   09 80      ORA #&80
+     A908   8D 0C 81   STA &810C
 .ql_1
-     AC5D   BD 53 A6   LDA &A653,X
-     AC60   CD 0C 81   CMP &810C
-     AC63   D0 08      BNE &AC6D
-     AC65   BD C9 A6   LDA &A6C9,X
-     AC68   CD 0A 81   CMP &810A
-     AC6B   F0 0D      BEQ &AC7A
+     A90B   BD 53 A3   LDA &A353,X
+     A90E   CD 0C 81   CMP &810C
+     A911   D0 08      BNE &A91B
+     A913   BD BB A3   LDA &A3BB,X
+     A916   CD 0A 81   CMP &810A
+     A919   F0 0D      BEQ &A928
 .ql_n
-     AC6D   E8         INX
-     AC6E   BD 53 A6   LDA &A653,X
-     AC71   29 7F      AND #&7F
-     AC73   CD 09 81   CMP &8109
-     AC76   F0 E5      BEQ &AC5D
-     AC78   D0 28      BNE &ACA2
+     A91B   E8         INX
+     A91C   BD 53 A3   LDA &A353,X
+     A91F   29 7F      AND #&7F
+     A921   CD 09 81   CMP &8109
+     A924   F0 E5      BEQ &A90B
+     A926   D0 28      BNE &A950
 .ql_hit
-     AC7A   8A         TXA
-     AC7B   0A         ASL A
-     AC7C   AA         TAX
-     AC7D   BD 3E A7   LDA &A73E,X
-     AC80   8D 0E 81   STA &810E
-     AC83   BD 28 A8   LDA &A828,X
-     AC86   8D 0F 81   STA &810F
-     AC89   BD 3F A7   LDA &A73F,X
-     AC8C   8D 10 81   STA &8110
-     AC8F   BD 29 A8   LDA &A829,X
-     AC92   8D 11 81   STA &8111
-     AC95   A9 80      LDA #&80
-     AC97   8D 0D 81   STA &810D
-     AC9A   60         RTS
+     A928   8A         TXA
+     A929   0A         ASL A
+     A92A   AA         TAX
+     A92B   BD 22 A4   LDA &A422,X
+     A92E   8D 0E 81   STA &810E
+     A931   BD F0 A4   LDA &A4F0,X
+     A934   8D 0F 81   STA &810F
+     A937   BD 23 A4   LDA &A423,X
+     A93A   8D 10 81   STA &8110
+     A93D   BD F1 A4   LDA &A4F1,X
+     A940   8D 11 81   STA &8111
+     A943   A9 80      LDA #&80
+     A945   8D 0D 81   STA &810D
+     A948   60         RTS
 .cg_hit
-     AC9B   BD C6 A5   LDA &A5C6,X
-     AC9E   8D 2C 81   STA &812C
-     ACA1   60         RTS
+     A949   BD C6 A2   LDA &A2C6,X
+     A94C   8D 32 81   STA &8132
+     A94F   60         RTS
 .ql_cold
-     ACA2   AE 09 81   LDX &8109
-     ACA5   BD CC A4   LDA &A4CC,X
-     ACA8   8D 0E 81   STA &810E
-     ACAB   BD 49 A5   LDA &A549,X
-     ACAE   29 BF      AND #&BF
-     ACB0   8D 0F 81   STA &810F
-     ACB3   A9 00      LDA #&00
-     ACB5   8D 0D 81   STA &810D
+     A950   AE 09 81   LDX &8109
+     A953   BD CC A1   LDA &A1CC,X
+     A956   8D 0E 81   STA &810E
+     A959   BD 49 A2   LDA &A249,X
+     A95C   29 BF      AND #&BF
+     A95E   8D 0F 81   STA &810F
+     A961   A9 00      LDA #&00
+     A963   8D 0D 81   STA &810D
 .ct_get
-     ACB8   A2 0F      LDX #&0F
+     A966   A2 0F      LDX #&0F
 .cg_1
-     ACBA   BD 5D 84   LDA &845D,X
-     ACBD   CD 0A 81   CMP &810A
-     ACC0   D0 08      BNE &ACCA
-     ACC2   BD 12 80   LDA &8012,X
-     ACC5   CD 0B 81   CMP &810B
-     ACC8   F0 D1      BEQ &AC9B
+     A968   BD 5D 84   LDA &845D,X
+     A96B   CD 0A 81   CMP &810A
+     A96E   D0 08      BNE &A978
+     A970   BD 12 80   LDA &8012,X
+     A973   CD 0B 81   CMP &810B
+     A976   F0 D1      BEQ &A949
 .cg_2
-     ACCA   CA         DEX
-     ACCB   10 ED      BPL &ACBA
-     ACCD   A9 10      LDA #&10
-     ACCF   8D 2D 81   STA &812D
-     ACD2   AE 25 81   LDX &8125
+     A978   CA         DEX
+     A979   10 ED      BPL &A968
+     A97B   A9 10      LDA #&10
+     A97D   8D 33 81   STA &8133
+     A980   AE 2B 81   LDX &812B
 .cg_n
-     ACD5   E8         INX
-     ACD6   8A         TXA
-     ACD7   29 0F      AND #&0F
-     ACD9   8D 25 81   STA &8125
-     ACDC   AA         TAX
-     ACDD   CE 2D 81   DEC &812D
-     ACE0   F0 05      BEQ &ACE7
+     A983   E8         INX
+     A984   8A         TXA
+     A985   29 0F      AND #&0F
+     A987   8D 2B 81   STA &812B
+     A98A   AA         TAX
+     A98B   CE 33 81   DEC &8133
+     A98E   F0 05      BEQ &A995
 .cg_j
-     ACE2   20 95 82   JSR &8295
-     ACE5   B0 EE      BCS &ACD5
+     A990   20 9B 82   JSR &829B
+     A993   B0 EE      BCS &A983
 .cg_u
-     ACE7   AD 0B 81   LDA &810B
-     ACEA   9D 12 80   STA &8012,X
-     ACED   AD 0A 81   LDA &810A
-     ACF0   9D 5D 84   STA &845D,X
-     ACF3   BD C6 A5   LDA &A5C6,X
-     ACF6   8D 2C 81   STA &812C
-     ACF9   AC 0B 81   LDY &810B
-     ACFC   AD 0A 81   LDA &810A
-     ACFF   4C F6 BE   JMP &BEF6
+     A995   AD 0B 81   LDA &810B
+     A998   9D 12 80   STA &8012,X
+     A99B   AD 0A 81   LDA &810A
+     A99E   9D 5D 84   STA &845D,X
+     A9A1   BD C6 A2   LDA &A2C6,X
+     A9A4   8D 32 81   STA &8132
+     A9A7   AC 0B 81   LDY &810B
+     A9AA   AD 0A 81   LDA &810A
+     A9AD   4C F6 BE   JMP &BEF6
 Processed file 'hot/plot.6502' ok
 Including file hot/bf.6502
 .bk_s
-     AD02   FF
-     AD03   FF
-     AD04   FF
-     AD05   FF
+     A9B0   FF
+     A9B1   FF
+     A9B2   FF
+     A9B3   FF
 .bk_p
-     AD06
+     A9B4
 .bk_a
-     AD0A
+     A9B8
 .bk_g
-     AD0E
+     A9BC
 .bk_l
-     AD12
+     A9C0
 .bk_h
-     AD16
+     A9C4
 .bg_hit
-     AD1A   98         TYA
-     AD1B   0D 23 81   ORA &8123
-     AD1E   9D C5 B0   STA &B0C5,X
-     AD21   B9 12 AD   LDA &AD12,Y
-     AD24   8D 12 81   STA &8112
-     AD27   B9 16 AD   LDA &AD16,Y
-     AD2A   8D 13 81   STA &8113
-     AD2D   AD 23 81   LDA &8123
-     AD30   29 04      AND #&04
-     AD32   F0 05      BEQ &AD39
-     AD34   A9 5E      LDA #&5E
-     AD36   9D 45 B1   STA &B145,X
-     AD39   A0 04      LDY #&04
-     AD3B   18         CLC
-     AD3C   60         RTS
+     A9C8   98         TYA
+     A9C9   0D 23 81   ORA &8123
+     A9CC   9D 92 B0   STA &B092,X
+     A9CF   B9 C0 A9   LDA &A9C0,Y
+     A9D2   8D 12 81   STA &8112
+     A9D5   B9 C4 A9   LDA &A9C4,Y
+     A9D8   8D 13 81   STA &8113
+     A9DB   AD 23 81   LDA &8123
+     A9DE   29 04      AND #&04
+     A9E0   F0 05      BEQ &A9E7
+     A9E2   A9 56      LDA #&56
+     A9E4   9D 12 B1   STA &B112,X
+     A9E7   A0 04      LDY #&04
+     A9E9   18         CLC
+     A9EA   60         RTS
 .bf_get
-     AD3D   A0 00      LDY #&00
-     AD3F   8C 24 81   STY &8124
-     AD42   A0 80      LDY #&80
-     AD44   AD 14 81   LDA &8114
-     AD47   10 09      BPL &AD52
-     AD49   AD 15 81   LDA &8115
-     AD4C   C9 20      CMP #&20
-     AD4E   D0 02      BNE &AD52
-     AD50   A0 84      LDY #&84
+     A9EB   A0 00      LDY #&00
+     A9ED   8C 24 81   STY &8124
+     A9F0   A0 80      LDY #&80
+     A9F2   AD 14 81   LDA &8114
+     A9F5   10 09      BPL &AA00
+     A9F7   AD 15 81   LDA &8115
+     A9FA   C9 20      CMP #&20
+     A9FC   D0 02      BNE &AA00
+     A9FE   A0 84      LDY #&84
 .bg_m
-     AD52   8C 23 81   STY &8123
-     AD55   AD 19 81   LDA &8119
-     AD58   0D 0B 81   ORA &810B
-     AD5B   8D 22 81   STA &8122
-     AD5E   A0 03      LDY #&03
+     AA00   8C 23 81   STY &8123
+     AA03   AD 19 81   LDA &8119
+     AA06   0D 0B 81   ORA &810B
+     AA09   8D 22 81   STA &8122
+     AA0C   A0 03      LDY #&03
 .bg_1
-     AD60   B9 02 AD   LDA &AD02,Y
-     AD63   CD 09 81   CMP &8109
-     AD66   D0 10      BNE &AD78
-     AD68   B9 06 AD   LDA &AD06,Y
-     AD6B   CD 0A 81   CMP &810A
-     AD6E   D0 08      BNE &AD78
-     AD70   B9 0A AD   LDA &AD0A,Y
-     AD73   CD 22 81   CMP &8122
-     AD76   F0 A2      BEQ &AD1A
+     AA0E   B9 B0 A9   LDA &A9B0,Y
+     AA11   CD 09 81   CMP &8109
+     AA14   D0 10      BNE &AA26
+     AA16   B9 B4 A9   LDA &A9B4,Y
+     AA19   CD 0A 81   CMP &810A
+     AA1C   D0 08      BNE &AA26
+     AA1E   B9 B8 A9   LDA &A9B8,Y
+     AA21   CD 22 81   CMP &8122
+     AA24   F0 A2      BEQ &A9C8
 .bg_2
-     AD78   88         DEY
-     AD79   10 E5      BPL &AD60
-     AD7B   AD 23 81   LDA &8123
-     AD7E   29 04      AND #&04
-     AD80   F0 26      BEQ &ADA8
-     AD82   AD 19 81   LDA &8119
-     AD85   F0 07      BEQ &AD8E
-     AD87   AE 18 AD   LDX &AD18
-     AD8A   E8         INX
-     AD8B   8E 24 81   STX &8124
+     AA26   88         DEY
+     AA27   10 E5      BPL &AA0E
+     AA29   AD 23 81   LDA &8123
+     AA2C   29 04      AND #&04
+     AA2E   F0 26      BEQ &AA56
+     AA30   AD 19 81   LDA &8119
+     AA33   F0 07      BEQ &AA3C
+     AA35   AE C6 A9   LDX &A9C6
+     AA38   E8         INX
+     AA39   8E 24 81   STX &8124
 .bg_lg
-     AD8E   4A         LSR A
-     AD8F   4A         LSR A
-     AD90   4A         LSR A
-     AD91   A8         TAY
-     AD92   C8         INY
-     AD93   20 88 AE   JSR &AE88
-     AD96   B0 0B      BCS &ADA3
-     AD98   A9 FF      LDA #&FF
-     AD9A   99 02 AD   STA &AD02,Y
-     AD9D   88         DEY
-     AD9E   20 88 AE   JSR &AE88
-     ADA1   90 3C      BCC &ADDF
+     AA3C   4A         LSR A
+     AA3D   4A         LSR A
+     AA3E   4A         LSR A
+     AA3F   A8         TAY
+     AA40   C8         INY
+     AA41   20 40 AB   JSR &AB40
+     AA44   B0 0B      BCS &AA51
+     AA46   A9 FF      LDA #&FF
+     AA48   99 B0 A9   STA &A9B0,Y
+     AA4B   88         DEY
+     AA4C   20 40 AB   JSR &AB40
+     AA4F   90 3C      BCC &AA8D
 .bg_no
-     ADA3   AE 2B 81   LDX &812B
-     ADA6   38         SEC
-     ADA7   60         RTS
+     AA51   AE 31 81   LDX &8131
+     AA54   38         SEC
+     AA55   60         RTS
 .bg_md
-     ADA8   A9 04      LDA #&04
-     ADAA   8D 21 81   STA &8121
-     ADAD   AC 20 81   LDY &8120
+     AA56   A9 04      LDA #&04
+     AA58   8D 21 81   STA &8121
+     AA5B   AC 20 81   LDY &8120
 .bg_3
-     ADB0   88         DEY
-     ADB1   10 02      BPL &ADB5
-     ADB3   A0 03      LDY #&03
-     ADB5   98         TYA
-     ADB6   4A         LSR A
-     ADB7   90 0C      BCC &ADC5
-     ADB9   AD 09 81   LDA &8109
-     ADBC   49 17      EOR #&17
-     ADBE   D0 05      BNE &ADC5
-     ADC0   AD 19 81   LDA &8119
-     ADC3   D0 05      BNE &ADCA
+     AA5E   88         DEY
+     AA5F   10 02      BPL &AA63
+     AA61   A0 03      LDY #&03
+     AA63   98         TYA
+     AA64   4A         LSR A
+     AA65   90 0C      BCC &AA73
+     AA67   AD 09 81   LDA &8109
+     AA6A   49 17      EOR #&17
+     AA6C   D0 05      BNE &AA73
+     AA6E   AD 19 81   LDA &8119
+     AA71   D0 05      BNE &AA78
 .bg_4a
-     ADC5   20 88 AE   JSR &AE88
-     ADC8   90 07      BCC &ADD1
+     AA73   20 40 AB   JSR &AB40
+     AA76   90 07      BCC &AA7F
 .bg_8
-     ADCA   CE 21 81   DEC &8121
-     ADCD   D0 E1      BNE &ADB0
-     ADCF   F0 D2      BEQ &ADA3
+     AA78   CE 21 81   DEC &8121
+     AA7B   D0 E1      BNE &AA5E
+     AA7D   F0 D2      BEQ &AA51
 .bg_9
-     ADD1   98         TYA
-     ADD2   29 02      AND #&02
-     ADD4   AA         TAX
-     ADD5   BD 0E AD   LDA &AD0E,X
-     ADD8   10 05      BPL &ADDF
-     ADDA   A9 FF      LDA #&FF
-     ADDC   9D 02 AD   STA &AD02,X
+     AA7F   98         TYA
+     AA80   29 02      AND #&02
+     AA82   AA         TAX
+     AA83   BD BC A9   LDA &A9BC,X
+     AA86   10 05      BPL &AA8D
+     AA88   A9 FF      LDA #&FF
+     AA8A   9D B0 A9   STA &A9B0,X
 .bf_fill
-     ADDF   8C 20 81   STY &8120
-     ADE2   AD 09 81   LDA &8109
-     ADE5   99 02 AD   STA &AD02,Y
-     ADE8   AD 0A 81   LDA &810A
-     ADEB   99 06 AD   STA &AD06,Y
-     ADEE   AD 22 81   LDA &8122
-     ADF1   99 0A AD   STA &AD0A,Y
-     ADF4   AD 23 81   LDA &8123
-     ADF7   0A         ASL A
-     ADF8   0A         ASL A
-     ADF9   0A         ASL A
-     ADFA   0A         ASL A
-     ADFB   0A         ASL A
-     ADFC   99 0E AD   STA &AD0E,Y
-     ADFF   B9 12 AD   LDA &AD12,Y
-     AE02   8D 66 AE   STA &AE66
-     AE05   B9 16 AD   LDA &AD16,Y
-     AE08   8D 67 AE   STA &AE67
-     AE0B   AE 2B 81   LDX &812B
-     AE0E   AD 1A 81   LDA &811A
-     AE11   48         PHA
-     AE12   A9 00      LDA #&00
-     AE14   8D 1A 81   STA &811A
-     AE17   20 91 AA   JSR &AA91
-     AE1A   68         PLA
-     AE1B   8D 1A 81   STA &811A
-     AE1E   BD C5 B0   LDA &B0C5,X
-     AE21   8D 50 01   STA &0150
-     AE24   BD 45 B0   LDA &B045,X
-     AE27   8D 51 01   STA &0151
-     AE2A   BD 65 B0   LDA &B065,X
-     AE2D   8D 52 01   STA &0152
-     AE30   AD 2C 81   LDA &812C
-     AE33   8D 54 01   STA &0154
-     AE36   AD 15 81   LDA &8115
-     AE39   8D 53 01   STA &0153
-     AE3C   A0 02      LDY #&02
-     AE3E   AD 0B 81   LDA &810B
-     AE41   F0 02      BEQ &AE45
-     AE43   A0 FE      LDY #&FE
-     AE45   8C 55 01   STY &0155
-     AE48   AD 14 81   LDA &8114
-     AE4B   18         CLC
-     AE4C   6D 19 81   ADC &8119
-     AE4F   6A         ROR A
-     AE50   4A         LSR A
-     AE51   4A         LSR A
-     AE52   4A         LSR A
-     AE53   4A         LSR A
-     AE54   AA         TAX
-     AE55   E8         INX
-     AE56   8E 21 81   STX &8121
+     AA8D   8C 20 81   STY &8120
+     AA90   AD 09 81   LDA &8109
+     AA93   99 B0 A9   STA &A9B0,Y
+     AA96   AD 0A 81   LDA &810A
+     AA99   99 B4 A9   STA &A9B4,Y
+     AA9C   AD 22 81   LDA &8122
+     AA9F   99 B8 A9   STA &A9B8,Y
+     AAA2   AD 23 81   LDA &8123
+     AAA5   0A         ASL A
+     AAA6   0A         ASL A
+     AAA7   0A         ASL A
+     AAA8   0A         ASL A
+     AAA9   0A         ASL A
+     AAAA   99 BC A9   STA &A9BC,Y
+     AAAD   B9 C0 A9   LDA &A9C0,Y
+     AAB0   8D 14 AB   STA &AB14
+     AAB3   B9 C4 A9   LDA &A9C4,Y
+     AAB6   8D 15 AB   STA &AB15
+     AAB9   AE 31 81   LDX &8131
+     AABC   AD 1A 81   LDA &811A
+     AABF   48         PHA
+     AAC0   A9 00      LDA #&00
+     AAC2   8D 1A 81   STA &811A
+     AAC5   20 3D A7   JSR &A73D
+     AAC8   68         PLA
+     AAC9   8D 1A 81   STA &811A
+     AACC   BD 92 B0   LDA &B092,X
+     AACF   8D 50 01   STA &0150
+     AAD2   BD 12 B0   LDA &B012,X
+     AAD5   8D 51 01   STA &0151
+     AAD8   BD 32 B0   LDA &B032,X
+     AADB   8D 52 01   STA &0152
+     AADE   AD 32 81   LDA &8132
+     AAE1   8D 54 01   STA &0154
+     AAE4   AD 15 81   LDA &8115
+     AAE7   8D 53 01   STA &0153
+     AAEA   A0 02      LDY #&02
+     AAEC   AD 0B 81   LDA &810B
+     AAEF   F0 02      BEQ &AAF3
+     AAF1   A0 FE      LDY #&FE
+     AAF3   8C 55 01   STY &0155
+     AAF6   AD 14 81   LDA &8114
+     AAF9   18         CLC
+     AAFA   6D 19 81   ADC &8119
+     AAFD   6A         ROR A
+     AAFE   4A         LSR A
+     AAFF   4A         LSR A
+     AB00   4A         LSR A
+     AB01   4A         LSR A
+     AB02   AA         TAX
+     AB03   E8         INX
+     AB04   8E 21 81   STX &8121
 .bf_1
-     AE59   A0 02      LDY #&02
-     AE5B   20 F6 BE   JSR &BEF6
-     AE5E   AC 15 81   LDY &8115
-     AE61   88         DEY
+     AB07   A0 02      LDY #&02
+     AB09   20 F6 BE   JSR &BEF6
+     AB0C   AC 15 81   LDY &8115
+     AB0F   88         DEY
 .bf_2l
-     AE62   B9 30 01   LDA &0130,Y
+     AB10   B9 30 01   LDA &0130,Y
 .bf_s
-     AE65   99 FF FF   STA &FFFF,Y
-     AE68   88         DEY
-     AE69   10 F7      BPL &AE62
-     AE6B   18         CLC
-     AE6C   AD 66 AE   LDA &AE66
-     AE6F   6D 15 81   ADC &8115
-     AE72   8D 66 AE   STA &AE66
-     AE75   90 03      BCC &AE7A
-     AE77   EE 67 AE   INC &AE67
-     AE7A   CE 21 81   DEC &8121
-     AE7D   D0 DA      BNE &AE59
-     AE7F   AE 2B 81   LDX &812B
-     AE82   AC 20 81   LDY &8120
-     AE85   4C 1A AD   JMP &AD1A
+     AB13   99 FF FF   STA &FFFF,Y
+     AB16   88         DEY
+     AB17   10 F7      BPL &AB10
+     AB19   18         CLC
+     AB1A   AD 14 AB   LDA &AB14
+     AB1D   6D 15 81   ADC &8115
+     AB20   8D 14 AB   STA &AB14
+     AB23   90 03      BCC &AB28
+     AB25   EE 15 AB   INC &AB15
+     AB28   CE 21 81   DEC &8121
+     AB2B   D0 DA      BNE &AB07
+     AB2D   AC 20 81   LDY &8120
+     AB30   AD 23 81   LDA &8123
+     AB33   29 04      AND #&04
+     AB35   F0 03      BEQ &AB3A
+     AB37   20 FB AD   JSR &ADFB
+     AB3A   AE 31 81   LDX &8131
+     AB3D   4C C8 A9   JMP &A9C8
 .bg_fr
-     AE88   98         TYA
-     AE89   09 80      ORA #&80
-     AE8B   8D 9B AE   STA &AE9B
-     AE8E   29 02      AND #&02
-     AE90   09 84      ORA #&84
-     AE92   8D 9F AE   STA &AE9F
-     AE95   A2 1F      LDX #&1F
+     AB40   98         TYA
+     AB41   09 80      ORA #&80
+     AB43   8D 53 AB   STA &AB53
+     AB46   29 02      AND #&02
+     AB48   09 84      ORA #&84
+     AB4A   8D 57 AB   STA &AB57
+     AB4D   A2 1F      LDX #&1F
 .bg_4
-     AE97   BD C5 B0   LDA &B0C5,X
+     AB4F   BD 92 B0   LDA &B092,X
 .bf_x
-     AE9A   C9 00      CMP #&00
-     AE9C   F0 28      BEQ &AEC6
+     AB52   C9 00      CMP #&00
+     AB54   F0 28      BEQ &AB7E
 .bf_z
-     AE9E   C9 00      CMP #&00
-     AEA0   F0 24      BEQ &AEC6
+     AB56   C9 00      CMP #&00
+     AB58   F0 24      BEQ &AB7E
 .bg_6
-     AEA2   CA         DEX
-     AEA3   10 F2      BPL &AE97
-     AEA5   AD 9D 84   LDA &849D
-     AEA8   F0 1A      BEQ &AEC4
-     AEAA   AE 9E 84   LDX &849E
+     AB5A   CA         DEX
+     AB5B   10 F2      BPL &AB4F
+     AB5D   AD 9D 84   LDA &849D
+     AB60   F0 1A      BEQ &AB7C
+     AB62   AE 9E 84   LDX &849E
 .bg_7
-     AEAD   BD E0 84   LDA &84E0,X
-     AEB0   D9 16 AD   CMP &AD16,Y
-     AEB3   F0 16      BEQ &AECB
-     AEB5   CD 24 81   CMP &8124
-     AEB8   F0 11      BEQ &AECB
-     AEBA   E8         INX
-     AEBB   8A         TXA
-     AEBC   29 0F      AND #&0F
-     AEBE   AA         TAX
-     AEBF   EC 9F 84   CPX &849F
-     AEC2   D0 E9      BNE &AEAD
+     AB65   BD E0 84   LDA &84E0,X
+     AB68   D9 C4 A9   CMP &A9C4,Y
+     AB6B   F0 16      BEQ &AB83
+     AB6D   CD 24 81   CMP &8124
+     AB70   F0 11      BEQ &AB83
+     AB72   E8         INX
+     AB73   8A         TXA
+     AB74   29 0F      AND #&0F
+     AB76   AA         TAX
+     AB77   EC 9F 84   CPX &849F
+     AB7A   D0 E9      BNE &AB65
 .bg_f
-     AEC4   18         CLC
-     AEC5   60         RTS
+     AB7C   18         CLC
+     AB7D   60         RTS
 .bg_5
-     AEC6   BD 25 B0   LDA &B025,X
-     AEC9   F0 D7      BEQ &AEA2
+     AB7E   BD F2 AF   LDA &AFF2,X
+     AB81   F0 D7      BEQ &AB5A
 .bg_u
-     AECB   38         SEC
-     AECC   60         RTS
+     AB83   38         SEC
+     AB84   60         RTS
 Processed file 'hot/bf.6502' ok
+Including file hot/ln.6502
+.ln_b
+     AB85   B9 00 80   LDA &8000,Y
+     AB88   59 00 30   EOR &3000,Y
+     AB8B   10 03      BPL &AB90
+     AB8D   99 00 30   STA &3000,Y
+     AB90   B9 20 80   LDA &8020,Y
+     AB93   59 00 30   EOR &3000,Y
+     AB96   10 03      BPL &AB9B
+     AB98   99 00 30   STA &3000,Y
+     AB9B   B9 40 80   LDA &8040,Y
+     AB9E   59 00 30   EOR &3000,Y
+     ABA1   10 03      BPL &ABA6
+     ABA3   99 00 30   STA &3000,Y
+     ABA6   B9 60 80   LDA &8060,Y
+     ABA9   59 00 30   EOR &3000,Y
+     ABAC   10 03      BPL &ABB1
+     ABAE   99 00 30   STA &3000,Y
+     ABB1   B9 80 80   LDA &8080,Y
+     ABB4   59 00 30   EOR &3000,Y
+     ABB7   10 03      BPL &ABBC
+     ABB9   99 00 30   STA &3000,Y
+     ABBC   B9 A0 80   LDA &80A0,Y
+     ABBF   59 00 30   EOR &3000,Y
+     ABC2   10 03      BPL &ABC7
+     ABC4   99 00 30   STA &3000,Y
+     ABC7   B9 C0 80   LDA &80C0,Y
+     ABCA   59 00 30   EOR &3000,Y
+     ABCD   10 03      BPL &ABD2
+     ABCF   99 00 30   STA &3000,Y
+     ABD2   B9 E0 80   LDA &80E0,Y
+     ABD5   59 00 30   EOR &3000,Y
+     ABD8   10 03      BPL &ABDD
+     ABDA   99 00 30   STA &3000,Y
+     ABDD   B9 00 80   LDA &8000,Y
+     ABE0   59 00 30   EOR &3000,Y
+     ABE3   10 03      BPL &ABE8
+     ABE5   99 00 30   STA &3000,Y
+.ln_e
+.ln_nx
+     ABE8   B9 20 88   LDA &8820,Y
+     ABEB   A8         TAY
+.ln_lm
+     ABEC   C0 00      CPY #&00
+     ABEE   B0 03      BCS &ABF3
+     ABF0   4C 85 AB   JMP &AB85
+.ln_c
+     ABF3   C0 20      CPY #&20
+     ABF5   90 21      BCC &AC18
+     ABF7   60         RTS
+.ln_c0
+     ABF8   18         CLC
+     ABF9   AD 56 81   LDA &8156
+     ABFC   69 40      ADC #&40
+     ABFE   8D 56 81   STA &8156
+     AC01   AD 57 81   LDA &8157
+     AC04   69 02      ADC #&02
+     AC06   C9 80      CMP #&80
+     AC08   90 02      BCC &AC0C
+     AC0A   E9 50      SBC #&50
+     AC0C   8D 57 81   STA &8157
+     AC0F   AD 25 81   LDA &8125
+     AC12   18         CLC
+     AC13   69 08      ADC #&08
+     AC15   8D 25 81   STA &8125
+.ln_c1
+     AC18   CC 25 81   CPY &8125
+     AC1B   B0 DB      BCS &ABF8
+     AC1D   AD A0 84   LDA &84A0
+     AC20   CD 51 81   CMP &8151
+     AC23   90 0D      BCC &AC32
+     AC25   AD F4 AB   LDA &ABF4
+     AC28   CD 25 81   CMP &8125
+     AC2B   90 05      BCC &AC32
+     AC2D   20 6A AC   JSR &AC6A
+     AC30   B0 0A      BCS &AC3C
+.ln_p
+     AC32   AD 57 81   LDA &8157
+     AC35   C9 7F      CMP #&7F
+     AC37   90 45      BCC &AC7E
+     AC39   20 6A AC   JSR &AC6A
+.ln_o
+     AC3C   8E 50 81   STX &8150
+     AC3F   AD 25 81   LDA &8125
+     AC42   CD F4 AB   CMP &ABF4
+     AC45   90 03      BCC &AC4A
+     AC47   AD F4 AB   LDA &ABF4
+     AC4A   38         SEC
+     AC4B   ED 50 81   SBC &8150
+     AC4E   8D 4F 81   STA &814F
+     AC51   8A         TXA
+     AC52   38         SEC
+     AC53   ED 25 81   SBC &8125
+     AC56   29 07      AND #&07
+     AC58   20 C9 83   JSR &83C9
+     AC5B   AC 25 81   LDY &8125
+     AC5E   88         DEY
+     AC5F   C0 1F      CPY #&1F
+     AC61   B0 06      BCS &AC69
+     AC63   8C ED AB   STY &ABED
+     AC66   4C E8 AB   JMP &ABE8
+.ln_x
+     AC69   60         RTS
+.ln_f1
+     AC6A   AD 25 81   LDA &8125
+     AC6D   38         SEC
+     AC6E   E9 08      SBC #&08
+     AC70   90 07      BCC &AC79
+     AC72   CD 27 81   CMP &8127
+     AC75   90 02      BCC &AC79
+     AC77   AA         TAX
+     AC78   60         RTS
+.ln_f2
+     AC79   AE 27 81   LDX &8127
+     AC7C   18         CLC
+     AC7D   60         RTS
+.ln_r
+     AC7E   8C 26 81   STY &8126
+     AC81   AD 25 81   LDA &8125
+     AC84   CD F4 AB   CMP &ABF4
+     AC87   90 03      BCC &AC8C
+     AC89   AD F4 AB   LDA &ABF4
+     AC8C   8D ED AB   STA &ABED
+     AC8F   AE 57 81   LDX &8157
+     AC92   38         SEC
+     AC93   AD 56 81   LDA &8156
+     AC96   ED 25 81   SBC &8125
+     AC99   B0 01      BCS &AC9C
+     AC9B   CA         DEX
+     AC9C   18         CLC
+     AC9D   69 08      ADC #&08
+     AC9F   90 02      BCC &ACA3
+     ACA1   E8         INX
+     ACA2   18         CLC
+     ACA3   8D 89 AB   STA &AB89
+     ACA6   8D 8E AB   STA &AB8E
+     ACA9   8E 8A AB   STX &AB8A
+     ACAC   8E 8F AB   STX &AB8F
+     ACAF   69 08      ADC #&08
+     ACB1   90 02      BCC &ACB5
+     ACB3   E8         INX
+     ACB4   18         CLC
+     ACB5   8D 94 AB   STA &AB94
+     ACB8   8D 99 AB   STA &AB99
+     ACBB   8E 95 AB   STX &AB95
+     ACBE   8E 9A AB   STX &AB9A
+     ACC1   69 08      ADC #&08
+     ACC3   90 02      BCC &ACC7
+     ACC5   E8         INX
+     ACC6   18         CLC
+     ACC7   8D 9F AB   STA &AB9F
+     ACCA   8D A4 AB   STA &ABA4
+     ACCD   8E A0 AB   STX &ABA0
+     ACD0   8E A5 AB   STX &ABA5
+     ACD3   69 08      ADC #&08
+     ACD5   90 02      BCC &ACD9
+     ACD7   E8         INX
+     ACD8   18         CLC
+     ACD9   8D AA AB   STA &ABAA
+     ACDC   8D AF AB   STA &ABAF
+     ACDF   8E AB AB   STX &ABAB
+     ACE2   8E B0 AB   STX &ABB0
+     ACE5   69 08      ADC #&08
+     ACE7   90 02      BCC &ACEB
+     ACE9   E8         INX
+     ACEA   18         CLC
+     ACEB   8D B5 AB   STA &ABB5
+     ACEE   8D BA AB   STA &ABBA
+     ACF1   8E B6 AB   STX &ABB6
+     ACF4   8E BB AB   STX &ABBB
+     ACF7   69 08      ADC #&08
+     ACF9   90 02      BCC &ACFD
+     ACFB   E8         INX
+     ACFC   18         CLC
+     ACFD   8D C0 AB   STA &ABC0
+     AD00   8D C5 AB   STA &ABC5
+     AD03   8E C1 AB   STX &ABC1
+     AD06   8E C6 AB   STX &ABC6
+     AD09   69 08      ADC #&08
+     AD0B   90 02      BCC &AD0F
+     AD0D   E8         INX
+     AD0E   18         CLC
+     AD0F   8D CB AB   STA &ABCB
+     AD12   8D D0 AB   STA &ABD0
+     AD15   8E CC AB   STX &ABCC
+     AD18   8E D1 AB   STX &ABD1
+     AD1B   69 08      ADC #&08
+     AD1D   90 02      BCC &AD21
+     AD1F   E8         INX
+     AD20   18         CLC
+     AD21   8D D6 AB   STA &ABD6
+     AD24   8D DB AB   STA &ABDB
+     AD27   8E D7 AB   STX &ABD7
+     AD2A   8E DC AB   STX &ABDC
+     AD2D   69 08      ADC #&08
+     AD2F   90 02      BCC &AD33
+     AD31   E8         INX
+     AD32   18         CLC
+     AD33   8D E1 AB   STA &ABE1
+     AD36   8D E6 AB   STA &ABE6
+     AD39   8E E2 AB   STX &ABE2
+     AD3C   8E E7 AB   STX &ABE7
+     AD3F   AC 26 81   LDY &8126
+     AD42   4C 85 AB   JMP &AB85
+.ln_go
+     AD45   AE 36 81   LDX &8136
+     AD48   BD 92 B0   LDA &B092,X
+     AD4B   29 FC      AND #&FC
+     AD4D   49 84      EOR #&84
+     AD4F   0D 4B 81   ORA &814B
+     AD52   D0 07      BNE &AD5B
+     AD54   AD 51 81   LDA &8151
+     AD57   C9 04      CMP #&04
+     AD59   B0 08      BCS &AD63
+.ln_no
+     AD5B   AD 4C 81   LDA &814C
+     AD5E   29 07      AND #&07
+     AD60   4C C4 83   JMP &83C4
+.ln_g0
+     AD63   A9 20      LDA #&20
+     AD65   BC 92 B0   LDY &B092,X
+     AD68   C0 84      CPY #&84
+     AD6A   F0 02      BEQ &AD6E
+     AD6C   A9 41      LDA #&41
+     AD6E   8D E9 AB   STA &ABE9
+     AD71   AD 52 81   LDA &8152
+     AD74   CD 86 AB   CMP &AB86
+     AD77   D0 10      BNE &AD89
+     AD79   AD 53 81   LDA &8153
+     AD7C   CD 87 AB   CMP &AB87
+     AD7F   D0 08      BNE &AD89
+     AD81   AD 51 81   LDA &8151
+     AD84   CD 29 81   CMP &8129
+     AD87   F0 47      BEQ &ADD0
+.ln_g4
+     AD89   AE 2A 81   LDX &812A
+     AD8C   A9 B9      LDA #&B9
+     AD8E   9D 85 AB   STA &AB85,X
+     AD91   AD 51 81   LDA &8151
+     AD94   8D 29 81   STA &8129
+     AD97   8D 26 81   STA &8126
+     AD9A   A2 00      LDX #&00
+     AD9C   AD 52 81   LDA &8152
+     AD9F   AC 53 81   LDY &8153
+.ln_g1
+     ADA2   9D 86 AB   STA &AB86,X
+     ADA5   48         PHA
+     ADA6   98         TYA
+     ADA7   9D 87 AB   STA &AB87,X
+     ADAA   8A         TXA
+     ADAB   18         CLC
+     ADAC   69 0B      ADC #&0B
+     ADAE   AA         TAX
+     ADAF   68         PLA
+     ADB0   69 20      ADC #&20
+     ADB2   90 01      BCC &ADB5
+     ADB4   C8         INY
+     ADB5   CE 26 81   DEC &8126
+     ADB8   D0 E8      BNE &ADA2
+     ADBA   E0 63      CPX #&63
+     ADBC   B0 12      BCS &ADD0
+     ADBE   8E 2A 81   STX &812A
+     ADC1   A9 4C      LDA #&4C
+     ADC3   9D 85 AB   STA &AB85,X
+     ADC6   A9 E8      LDA #&E8
+     ADC8   9D 86 AB   STA &AB86,X
+     ADCB   A9 AB      LDA #&AB
+     ADCD   9D 87 AB   STA &AB87,X
+.ln_g2
+     ADD0   AD 4C 81   LDA &814C
+     ADD3   29 07      AND #&07
+     ADD5   49 07      EOR #&07
+     ADD7   38         SEC
+     ADD8   6D 50 81   ADC &8150
+     ADDB   8D 25 81   STA &8125
+     ADDE   AD 50 81   LDA &8150
+     ADE1   8D 27 81   STA &8127
+     ADE4   18         CLC
+     ADE5   6D 4F 81   ADC &814F
+     ADE8   8D F4 AB   STA &ABF4
+     ADEB   AC 27 81   LDY &8127
+     ADEE   88         DEY
+     ADEF   10 02      BPL &ADF3
+     ADF1   A0 20      LDY #&20
+     ADF3   A9 00      LDA #&00
+     ADF5   8D ED AB   STA &ABED
+     ADF8   4C E8 AB   JMP &ABE8
+.ln_mk
+     ADFB   8C 50 01   STY &0150
+     ADFE   B9 C4 A9   LDA &A9C4,Y
+     AE01   8D 28 AE   STA &AE28
+     AE04   AA         TAX
+     AE05   E8         INX
+     AE06   8E 38 AE   STX &AE38
+     AE09   A9 20      LDA #&20
+     AE0B   C0 00      CPY #&00
+     AE0D   F0 02      BEQ &AE11
+     AE0F   A9 41      LDA #&41
+     AE11   8D 22 AE   STA &AE22
+     AE14   8D 47 AE   STA &AE47
+     AE17   A9 40      LDA #&40
+     AE19   8D 51 01   STA &0151
+     AE1C   A0 1F      LDY #&1F
+.lm_1
+     AE1E   AD 51 01   LDA &0151
+.lm_s
+     AE21   99 20 88   STA &8820,Y
+     AE24   98         TYA
+.lm_2
+     AE25   AA         TAX
+.lm_a
+     AE26   BD 00 80   LDA &8000,X
+     AE29   D0 10      BNE &AE3B
+     AE2B   8A         TXA
+     AE2C   18         CLC
+     AE2D   69 20      ADC #&20
+     AE2F   90 F4      BCC &AE25
+     AE31   AD 50 01   LDA &0150
+     AE34   F0 08      BEQ &AE3E
+.lm_b
+     AE36   B9 00 80   LDA &8000,Y
+     AE39   F0 03      BEQ &AE3E
+.lm_n
+     AE3B   8C 51 01   STY &0151
+.lm_e
+     AE3E   88         DEY
+     AE3F   10 DD      BPL &AE1E
+     AE41   A0 20      LDY #&20
+     AE43   AD 51 01   LDA &0151
+.lm_z
+     AE46   99 20 88   STA &8820,Y
+     AE49   AC 50 01   LDY &0150
+     AE4C   60         RTS
+.sp_iq
+     AE4D   BA         TSX
+     AE4E   BC 02 01   LDY &0102,X
+     AE51   BD 03 01   LDA &0103,X
+     AE54   C9 83      CMP #&83
+     AE56   F0 26      BEQ &AE7E
+     AE58   C9 AB      CMP #&AB
+     AE5A   D0 3B      BNE &AE97
+     AE5C   98         TYA
+     AE5D   38         SEC
+     AE5E   E9 85      SBC #&85
+     AE60   90 35      BCC &AE97
+     AE62   C9 63      CMP #&63
+     AE64   B0 31      BCS &AE97
+     AE66   38         SEC
+.ir_m
+     AE67   E9 0B      SBC #&0B
+     AE69   B0 FC      BCS &AE67
+     AE6B   69 0B      ADC #&0B
+     AE6D   C9 06      CMP #&06
+     AE6F   F0 04      BEQ &AE75
+     AE71   C9 08      CMP #&08
+     AE73   D0 22      BNE &AE97
+.ir_b
+     AE75   8D 7B AE   STA &AE7B
+     AE78   98         TYA
+     AE79   38         SEC
+.ir_t
+     AE7A   E9 00      SBC #&00
+     AE7C   B0 16      BCS &AE94
+.ir_1
+     AE7E   98         TYA
+     AE7F   A0 02      LDY #&02
+     AE81   C9 0A      CMP #&0A
+     AE83   F0 0E      BEQ &AE93
+     AE85   C9 0C      CMP #&0C
+     AE87   F0 0A      BEQ &AE93
+     AE89   A0 4C      LDY #&4C
+     AE8B   C9 54      CMP #&54
+     AE8D   F0 04      BEQ &AE93
+     AE8F   C9 56      CMP #&56
+     AE91   D0 04      BNE &AE97
+.ir_y
+     AE93   98         TYA
+.ir_s
+     AE94   9D 02 01   STA &0102,X
+.ir_x
+     AE97   4C C6 29   JMP &29C6
+Processed file 'hot/ln.6502' ok
 Including file hot/po.6502
 .sp_dr
-     AECD   8C 83 AF   STY &AF83
-     AED0   AD FC AA   LDA &AAFC
-     AED3   49 03      EOR #&03
-     AED5   8D FC AA   STA &AAFC
-     AED8   A2 00      LDX #&00
-     AEDA   CD 6D 84   CMP &846D
-     AEDD   D0 03      BNE &AEE2
-     AEDF   20 0A AF   JSR &AF0A
+     AE9A   8C 50 AF   STY &AF50
+     AE9D   AD A8 A7   LDA &A7A8
+     AEA0   49 03      EOR #&03
+     AEA2   8D A8 A7   STA &A7A8
+     AEA5   A2 00      LDX #&00
+     AEA7   CD 6D 84   CMP &846D
+     AEAA   D0 03      BNE &AEAF
+     AEAC   20 D7 AE   JSR &AED7
 .sd_1
-     AEE2   AC 29 81   LDY &8129
-     AEE5   CC 28 81   CPY &8128
-     AEE8   F0 12      BEQ &AEFC
-     AEEA   BE 05 B1   LDX &B105,Y
-     AEED   BD 6D 84   LDA &846D,X
-     AEF0   F0 F0      BEQ &AEE2
-     AEF2   CD FC AA   CMP &AAFC
-     AEF5   D0 05      BNE &AEFC
-     AEF7   20 0A AF   JSR &AF0A
-     AEFA   F0 E6      BEQ &AEE2
+     AEAF   AC 2F 81   LDY &812F
+     AEB2   CC 2E 81   CPY &812E
+     AEB5   F0 12      BEQ &AEC9
+     AEB7   BE D2 B0   LDX &B0D2,Y
+     AEBA   BD 6D 84   LDA &846D,X
+     AEBD   F0 F0      BEQ &AEAF
+     AEBF   CD A8 A7   CMP &A7A8
+     AEC2   D0 05      BNE &AEC9
+     AEC4   20 D7 AE   JSR &AED7
+     AEC7   F0 E6      BEQ &AEAF
 .sd_x
-     AEFC   AD 83 AF   LDA &AF83
-     AEFF   4D 84 AF   EOR &AF84
-     AF02   10 03      BPL &AF07
-     AF04   4C 2C AF   JMP &AF2C
-     AF07   60         RTS
+     AEC9   AD 50 AF   LDA &AF50
+     AECC   4D 51 AF   EOR &AF51
+     AECF   10 03      BPL &AED4
+     AED1   4C F9 AE   JMP &AEF9
+     AED4   60         RTS
 .dw_wf
-     AF08   00
+     AED5   00
 .dw_ws
-     AF09   00
+     AED6   00
 .sd_wt
-     AF0A   08         PHP
-     AF0B   68         PLA
-     AF0C   29 04      AND #&04
-     AF0E   D0 10      BNE &AF20
-     AF10   8E 09 AF   STX &AF09
-     AF13   A9 FF      LDA #&FF
-     AF15   8D 08 AF   STA &AF08
+     AED7   08         PHP
+     AED8   68         PLA
+     AED9   29 04      AND #&04
+     AEDB   D0 10      BNE &AEED
+     AEDD   8E D6 AE   STX &AED6
+     AEE0   A9 FF      LDA #&FF
+     AEE2   8D D5 AE   STA &AED5
 .sd_w
-     AF18   BD 6D 84   LDA &846D,X
-     AF1B   D0 FB      BNE &AF18
-     AF1D   8D 08 AF   STA &AF08
+     AEE5   BD 6D 84   LDA &846D,X
+     AEE8   D0 FB      BNE &AEE5
+     AEEA   8D D5 AE   STA &AED5
 .sw_x
-     AF20   60         RTS
+     AEED   60         RTS
 .sp_act
-     AF21   8A         TXA
-     AF22   30 A9      BMI &AECD
-     AF24   F0 03      BEQ &AF29
-     AF26   4C 19 AB   JMP &AB19
-     AF29   4C 30 A9   JMP &A930
+     AEEE   8A         TXA
+     AEEF   30 A9      BMI &AE9A
+     AEF1   F0 03      BEQ &AEF6
+     AEF3   4C C5 A7   JMP &A7C5
+     AEF6   4C DC A5   JMP &A5DC
 .mx_go
-     AF2C   AD 9D 84   LDA &849D
-     AF2F   D0 51      BNE &AF82
-     AF31   A2 1F      LDX #&1F
+     AEF9   AD 9D 84   LDA &849D
+     AEFC   D0 51      BNE &AF4F
+     AEFE   A2 1F      LDX #&1F
 .mx_c
-     AF33   BD 25 B0   LDA &B025,X
-     AF36   F0 1D      BEQ &AF55
-     AF38   BD A5 B0   LDA &B0A5,X
-     AF3B   10 18      BPL &AF55
-     AF3D   BD 45 B0   LDA &B045,X
-     AF40   C9 C4      CMP #&C4
-     AF42   BD 65 B0   LDA &B065,X
-     AF45   E9 9A      SBC #&9A
-     AF47   90 0C      BCC &AF55
-     AF49   BD 45 B0   LDA &B045,X
-     AF4C   C9 CC      CMP #&CC
-     AF4E   BD 65 B0   LDA &B065,X
-     AF51   E9 A4      SBC #&A4
-     AF53   90 2D      BCC &AF82
+     AF00   BD F2 AF   LDA &AFF2,X
+     AF03   F0 1D      BEQ &AF22
+     AF05   BD 72 B0   LDA &B072,X
+     AF08   10 18      BPL &AF22
+     AF0A   BD 12 B0   LDA &B012,X
+     AF0D   C9 C2      CMP #&C2
+     AF0F   BD 32 B0   LDA &B032,X
+     AF12   E9 97      SBC #&97
+     AF14   90 0C      BCC &AF22
+     AF16   BD 12 B0   LDA &B012,X
+     AF19   C9 CC      CMP #&CC
+     AF1B   BD 32 B0   LDA &B032,X
+     AF1E   E9 A1      SBC #&A1
+     AF20   90 2D      BCC &AF4F
 .mx_n
-     AF55   CA         DEX
-     AF56   10 DB      BPL &AF33
-     AF58   20 38 29   JSR &2938
-     AF5B   A2 74      LDX #&74
+     AF22   CA         DEX
+     AF23   10 DB      BPL &AF00
+     AF25   20 38 29   JSR &2938
+     AF28   A2 66      LDX #&66
 .mx_p
-     AF5D   BD 53 A6   LDA &A653,X
-     AF60   29 78      AND #&78
-     AF62   D0 10      BNE &AF74
-     AF64   BD C9 A6   LDA &A6C9,X
-     AF67   C9 33      CMP #&33
-     AF69   F0 04      BEQ &AF6F
-     AF6B   C9 3E      CMP #&3E
-     AF6D   D0 05      BNE &AF74
-     AF6F   49 0D      EOR #&0D
-     AF71   9D C9 A6   STA &A6C9,X
+     AF2A   BD 53 A3   LDA &A353,X
+     AF2D   29 78      AND #&78
+     AF2F   D0 10      BNE &AF41
+     AF31   BD BB A3   LDA &A3BB,X
+     AF34   C9 33      CMP #&33
+     AF36   F0 04      BEQ &AF3C
+     AF38   C9 3E      CMP #&3E
+     AF3A   D0 05      BNE &AF41
+     AF3C   49 0D      EOR #&0D
+     AF3E   9D BB A3   STA &A3BB,X
 .mx_q
-     AF74   CA         DEX
-     AF75   10 E6      BPL &AF5D
-     AF77   AD 84 AF   LDA &AF84
-     AF7A   49 80      EOR #&80
-     AF7C   8D 84 AF   STA &AF84
-     AF7F   8D 05 2F   STA &2F05
+     AF41   CA         DEX
+     AF42   10 E6      BPL &AF2A
+     AF44   AD 51 AF   LDA &AF51
+     AF47   49 80      EOR #&80
+     AF49   8D 51 AF   STA &AF51
+     AF4C   8D 05 2F   STA &2F05
 .mx_r
-     AF82   60         RTS
+     AF4F   60         RTS
 .mx_tg
-     AF83   00
+     AF50   00
 .mx_in
-     AF84   00
+     AF51   00
 Processed file 'hot/po.6502' ok
 Including file hot/dx.6502
 .R_cl
-     AF85
+     AF52
 .R_wl
-     AFA5
+     AF72
 .R_wh
-     AFC5
+     AF92
 .R_hc
-     AFE5
+     AFB2
 .R_r0
-     B005
+     AFD2
 .R_n
-     B025
+     AFF2
 .R_cpl
-     B045
+     B012
 .R_cph
-     B065
+     B032
 .R_h
-     B085
+     B052
 .R_f
-     B0A5
+     B072
 .R_k
-     B0C5
+     B092
 .R_ct
-     B0E5
+     B0B2
 .D_q
-     B105
+     B0D2
 .D_l
-     B125
+     B0F2
 .xl_h
-     B135
+     B102
 .R_cs
-     B145
+     B112
 .sp_exec2
 .sp_exec
-     B165   A5 FC      LDA &FC
-     B167   48         PHA
-     B168   AD C7 29   LDA &29C7
-     B16B   48         PHA
-     B16C   AD C9 29   LDA &29C9
-     B16F   48         PHA
-     B170   AD 01 04   LDA &0401
-     B173   48         PHA
-     B174   AD 03 04   LDA &0403
-     B177   8D 01 04   STA &0401
+     B132   A5 FC      LDA &FC
+     B134   48         PHA
+     B135   AD C7 29   LDA &29C7
+     B138   48         PHA
+     B139   AD C9 29   LDA &29C9
+     B13C   48         PHA
+     B13D   AD 01 04   LDA &0401
+     B140   48         PHA
+     B141   AD 03 04   LDA &0403
+     B144   8D 01 04   STA &0401
 .sx_c
-     B17A   78         SEI
-     B17B   A5 FB      LDA &FB
-     B17D   38         SEC
-     B17E   E5 E2      SBC &E2
-     B180   B0 02      BCS &B184
-     B182   A9 00      LDA #&00
-     B184   85 FB      STA &FB
-     B186   A9 08      LDA #&08
-     B188   85 E2      STA &E2
-     B18A   58         CLI
+     B147   58         CLI
 .xe_run
-     B18B   AD 5A 81   LDA &815A
-     B18E   F0 74      BEQ &B204
-     B190   A9 00      LDA #&00
-     B192   8D 66 81   STA &8166
-     B195   A0 08      LDY #&08
-     B197   AD 5C 81   LDA &815C
-     B19A   D0 07      BNE &B1A3
-     B19C   AD 60 81   LDA &8160
-     B19F   10 02      BPL &B1A3
-     B1A1   A0 DF      LDY #&DF
+     B148   AD 60 81   LDA &8160
+     B14B   F0 74      BEQ &B1C1
+     B14D   A9 00      LDA #&00
+     B14F   8D 6C 81   STA &816C
+     B152   A0 08      LDY #&08
+     B154   AD 62 81   LDA &8162
+     B157   D0 07      BNE &B160
+     B159   AD 66 81   LDA &8166
+     B15C   10 02      BPL &B160
+     B15E   A0 DF      LDY #&DF
 .xq_0
-     B1A3   8C C9 B1   STY &B1C9
-     B1A6   AE 59 81   LDX &8159
+     B160   8C 86 B1   STY &B186
+     B163   AE 5F 81   LDX &815F
 .xq_1
-     B1A9   CA         DEX
-     B1AA   30 4D      BMI &B1F9
-     B1AC   BC 25 B1   LDY &B125,X
-     B1AF   AD 5E 81   LDA &815E
-     B1B2   30 1E      BMI &B1D2
-     B1B4   AD 62 81   LDA &8162
-     B1B7   38         SEC
-     B1B8   F9 A5 AF   SBC &AFA5,Y
-     B1BB   D9 E5 AF   CMP &AFE5,Y
-     B1BE   90 0A      BCC &B1CA
-     B1C0   B9 A5 AF   LDA &AFA5,Y
-     B1C3   ED 62 81   SBC &8162
-     B1C6   C9 10      CMP #&10
+     B166   CA         DEX
+     B167   30 4D      BMI &B1B6
+     B169   BC F2 B0   LDY &B0F2,X
+     B16C   AD 64 81   LDA &8164
+     B16F   30 1E      BMI &B18F
+     B171   AD 68 81   LDA &8168
+     B174   38         SEC
+     B175   F9 72 AF   SBC &AF72,Y
+     B178   D9 B2 AF   CMP &AFB2,Y
+     B17B   90 0A      BCC &B187
+     B17D   B9 72 AF   LDA &AF72,Y
+     B180   ED 68 81   SBC &8168
+     B183   C9 10      CMP #&10
 .xq_2b
-     B1C8   B0 08      BCS &B1D2
+     B185   B0 08      BCS &B18F
 .xq_a
-     B1CA   AD 5E 81   LDA &815E
-     B1CD   20 1F BF   JSR &BF1F
-     B1D0   B0 1B      BCS &B1ED
+     B187   AD 64 81   LDA &8164
+     B18A   20 1F BF   JSR &BF1F
+     B18D   B0 1B      BCS &B1AA
 .xq_3
-     B1D2   AD 60 81   LDA &8160
-     B1D5   30 05      BMI &B1DC
-     B1D7   20 6F BF   JSR &BF6F
-     B1DA   B0 11      BCS &B1ED
+     B18F   AD 66 81   LDA &8166
+     B192   30 05      BMI &B199
+     B194   20 6F BF   JSR &BF6F
+     B197   B0 11      BCS &B1AA
 .xq_4
-     B1DC   AD 5C 81   LDA &815C
-     B1DF   F0 C8      BEQ &B1A9
-     B1E1   AD 5D 81   LDA &815D
-     B1E4   38         SEC
-     B1E5   F9 85 AF   SBC &AF85,Y
-     B1E8   D9 25 B0   CMP &B025,Y
-     B1EB   B0 BC      BCS &B1A9
+     B199   AD 62 81   LDA &8162
+     B19C   F0 C8      BEQ &B166
+     B19E   AD 63 81   LDA &8163
+     B1A1   38         SEC
+     B1A2   F9 52 AF   SBC &AF52,Y
+     B1A5   D9 F2 AF   CMP &AFF2,Y
+     B1A8   B0 BC      BCS &B166
 .xq_h
-     B1ED   98         TYA
-     B1EE   AC 66 81   LDY &8166
-     B1F1   99 35 B1   STA &B135,Y
-     B1F4   EE 66 81   INC &8166
-     B1F7   10 B0      BPL &B1A9
+     B1AA   98         TYA
+     B1AB   AC 6C 81   LDY &816C
+     B1AE   99 02 B1   STA &B102,Y
+     B1B1   EE 6C 81   INC &816C
+     B1B4   10 B0      BPL &B166
 .xq_n
-     B1F9   AD 66 81   LDA &8166
-     B1FC   D0 03      BNE &B201
-     B1FE   8D 5A 81   STA &815A
+     B1B6   AD 6C 81   LDA &816C
+     B1B9   D0 03      BNE &B1BE
+     B1BB   8D 60 81   STA &8160
 .xr_q
-     B201   AD 5A 81   LDA &815A
-     B204   0D 01 2F   ORA &2F01
-     B207   D0 05      BNE &B20E
-     B209   A9 BD      LDA #&BD
-     B20B   4C 8C B3   JMP &B38C
+     B1BE   AD 60 81   LDA &8160
+     B1C1   0D 01 2F   ORA &2F01
+     B1C4   D0 05      BNE &B1CB
+     B1C6   A9 B9      LDA #&B9
+     B1C8   4C 46 B3   JMP &B346
 .xr_qq
-     B20E   AD A8 84   LDA &84A8
-     B211   D0 03      BNE &B216
-     B213   4C BA B2   JMP &B2BA
-     B216   A9 00      LDA #&00
-     B218   8D A8 84   STA &84A8
-     B21B   AD 0E 80   LDA &800E
-     B21E   29 F8      AND #&F8
-     B220   38         SEC
-     B221   E9 30      SBC #&30
-     B223   8D 33 81   STA &8133
-     B226   AD 0F 80   LDA &800F
-     B229   E9 00      SBC #&00
-     B22B   29 1F      AND #&1F
-     B22D   8D 34 81   STA &8134
-     B230   AD 0E 80   LDA &800E
-     B233   29 08      AND #&08
-     B235   49 FF      EOR #&FF
-     B237   38         SEC
-     B238   69 30      ADC #&30
-     B23A   8D 35 81   STA &8135
-     B23D   AD 0E 80   LDA &800E
-     B240   29 0F      AND #&0F
-     B242   4A         LSR A
-     B243   8D 36 81   STA &8136
-     B246   AD 04 2F   LDA &2F04
-     B249   D0 17      BNE &B262
-     B24B   AD 35 81   LDA &8135
-     B24E   8D 37 81   STA &8137
-     B251   8D 39 81   STA &8139
-     B254   18         CLC
-     B255   69 90      ADC #&90
-     B257   8D 3A 81   STA &813A
-     B25A   AD 36 81   LDA &8136
-     B25D   8D 38 81   STA &8138
-     B260   10 3F      BPL &B2A1
+     B1CB   AD A8 84   LDA &84A8
+     B1CE   D0 03      BNE &B1D3
+     B1D0   4C 77 B2   JMP &B277
+     B1D3   A9 00      LDA #&00
+     B1D5   8D A8 84   STA &84A8
+     B1D8   AD 0E 80   LDA &800E
+     B1DB   29 F8      AND #&F8
+     B1DD   38         SEC
+     B1DE   E9 30      SBC #&30
+     B1E0   8D 39 81   STA &8139
+     B1E3   AD 0F 80   LDA &800F
+     B1E6   E9 00      SBC #&00
+     B1E8   29 1F      AND #&1F
+     B1EA   8D 3A 81   STA &813A
+     B1ED   AD 0E 80   LDA &800E
+     B1F0   29 08      AND #&08
+     B1F2   49 FF      EOR #&FF
+     B1F4   38         SEC
+     B1F5   69 30      ADC #&30
+     B1F7   8D 3B 81   STA &813B
+     B1FA   AD 0E 80   LDA &800E
+     B1FD   29 0F      AND #&0F
+     B1FF   4A         LSR A
+     B200   8D 3C 81   STA &813C
+     B203   AD 04 2F   LDA &2F04
+     B206   D0 17      BNE &B21F
+     B208   AD 3B 81   LDA &813B
+     B20B   8D 3D 81   STA &813D
+     B20E   8D 3F 81   STA &813F
+     B211   18         CLC
+     B212   69 90      ADC #&90
+     B214   8D 40 81   STA &8140
+     B217   AD 3C 81   LDA &813C
+     B21A   8D 3E 81   STA &813E
+     B21D   10 3F      BPL &B25E
 .xr_d
-     B262   AD 0E 80   LDA &800E
-     B265   38         SEC
-     B266   ED 04 2F   SBC &2F04
-     B269   A8         TAY
-     B26A   29 0F      AND #&0F
-     B26C   4A         LSR A
-     B26D   8D 38 81   STA &8138
-     B270   AD 0E 80   LDA &800E
-     B273   29 F8      AND #&F8
-     B275   8D 32 81   STA &8132
-     B278   98         TYA
-     B279   29 F0      AND #&F0
-     B27B   38         SEC
-     B27C   ED 32 81   SBC &8132
-     B27F   18         CLC
-     B280   69 30      ADC #&30
-     B282   8D 37 81   STA &8137
-     B285   CD 35 81   CMP &8135
-     B288   B0 0B      BCS &B295
-     B28A   AD 35 81   LDA &8135
-     B28D   8D 39 81   STA &8139
-     B290   AD 37 81   LDA &8137
-     B293   90 06      BCC &B29B
+     B21F   AD 0E 80   LDA &800E
+     B222   38         SEC
+     B223   ED 04 2F   SBC &2F04
+     B226   A8         TAY
+     B227   29 0F      AND #&0F
+     B229   4A         LSR A
+     B22A   8D 3E 81   STA &813E
+     B22D   AD 0E 80   LDA &800E
+     B230   29 F8      AND #&F8
+     B232   8D 38 81   STA &8138
+     B235   98         TYA
+     B236   29 F0      AND #&F0
+     B238   38         SEC
+     B239   ED 38 81   SBC &8138
+     B23C   18         CLC
+     B23D   69 30      ADC #&30
+     B23F   8D 3D 81   STA &813D
+     B242   CD 3B 81   CMP &813B
+     B245   B0 0B      BCS &B252
+     B247   AD 3B 81   LDA &813B
+     B24A   8D 3F 81   STA &813F
+     B24D   AD 3D 81   LDA &813D
+     B250   90 06      BCC &B258
 .xr_a
-     B295   8D 39 81   STA &8139
-     B298   AD 35 81   LDA &8135
+     B252   8D 3F 81   STA &813F
+     B255   AD 3B 81   LDA &813B
 .xr_b
-     B29B   18         CLC
-     B29C   69 90      ADC #&90
-     B29E   8D 3A 81   STA &813A
+     B258   18         CLC
+     B259   69 90      ADC #&90
+     B25B   8D 40 81   STA &8140
 .xr_c
-     B2A1   38         SEC
-     B2A2   AD 01 81   LDA &8101
-     B2A5   ED 0C 80   SBC &800C
-     B2A8   0A         ASL A
-     B2A9   0A         ASL A
-     B2AA   0A         ASL A
-     B2AB   18         CLC
-     B2AC   6D 10 80   ADC &8010
-     B2AF   8D 3B 81   STA &813B
-     B2B2   AD 11 80   LDA &8011
-     B2B5   69 00      ADC #&00
-     B2B7   8D 3C 81   STA &813C
+     B25E   38         SEC
+     B25F   AD 01 81   LDA &8101
+     B262   ED 0C 80   SBC &800C
+     B265   0A         ASL A
+     B266   0A         ASL A
+     B267   0A         ASL A
+     B268   18         CLC
+     B269   6D 10 80   ADC &8010
+     B26C   8D 41 81   STA &8141
+     B26F   AD 11 80   LDA &8011
+     B272   69 00      ADC #&00
+     B274   8D 42 81   STA &8142
 .xr_0c
-     B2BA   AD 5A 81   LDA &815A
-     B2BD   F0 3B      BEQ &B2FA
-     B2BF   20 E1 28   JSR &28E1
-     B2C2   AC 66 81   LDY &8166
+     B277   AD 60 81   LDA &8160
+     B27A   F0 3B      BEQ &B2B7
+     B27C   20 E1 28   JSR &28E1
+     B27F   AC 6C 81   LDY &816C
 .xr_lj
-     B2C5   8C 65 81   STY &8165
-     B2C8   BE 34 B1   LDX &B134,Y
-     B2CB   20 75 B5   JSR &B575
-     B2CE   8D 31 81   STA &8131
-     B2D1   BD 25 B0   LDA &B025,X
-     B2D4   0A         ASL A
-     B2D5   0A         ASL A
-     B2D6   0A         ASL A
-     B2D7   B0 1D      BCS &B2F6
-     B2D9   69 08      ADC #&08
-     B2DB   B0 19      BCS &B2F6
-     B2DD   6D 31 81   ADC &8131
-     B2E0   B0 14      BCS &B2F6
-     B2E2   8D 31 81   STA &8131
-     B2E5   A5 FB      LDA &FB
-     B2E7   ED 31 81   SBC &8131
-     B2EA   90 0A      BCC &B2F6
-     B2EC   85 FB      STA &FB
-     B2EE   AC 65 81   LDY &8165
-     B2F1   88         DEY
-     B2F2   D0 D1      BNE &B2C5
-     B2F4   F0 04      BEQ &B2FA
+     B282   8C 6B 81   STY &816B
+     B285   BE 01 B1   LDX &B101,Y
+     B288   20 4D B5   JSR &B54D
+     B28B   8D 37 81   STA &8137
+     B28E   BD F2 AF   LDA &AFF2,X
+     B291   0A         ASL A
+     B292   0A         ASL A
+     B293   0A         ASL A
+     B294   B0 1D      BCS &B2B3
+     B296   69 10      ADC #&10
+     B298   B0 19      BCS &B2B3
+     B29A   6D 37 81   ADC &8137
+     B29D   B0 14      BCS &B2B3
+     B29F   8D 37 81   STA &8137
+     B2A2   A5 FB      LDA &FB
+     B2A4   ED 37 81   SBC &8137
+     B2A7   90 0A      BCC &B2B3
+     B2A9   85 FB      STA &FB
+     B2AB   AC 6B 81   LDY &816B
+     B2AE   88         DEY
+     B2AF   D0 D1      BNE &B282
+     B2B1   F0 04      BEQ &B2B7
 .xr_lz
-     B2F6   A9 00      LDA #&00
-     B2F8   85 FB      STA &FB
+     B2B3   A9 00      LDA #&00
+     B2B5   85 FB      STA &FB
 .xr_0
-     B2FA   AD 02 2F   LDA &2F02
-     B2FD   8D A6 84   STA &84A6
-     B300   A2 00      LDX #&00
-     B302   AD 6D 84   LDA &846D
-     B305   F0 03      BEQ &B30A
-     B307   4C 18 B3   JMP &B318
+     B2B7   AD 02 2F   LDA &2F02
+     B2BA   8D A6 84   STA &84A6
+     B2BD   A2 00      LDX #&00
+     B2BF   AD 6D 84   LDA &846D
+     B2C2   F0 03      BEQ &B2C7
+     B2C4   4C D5 B2   JMP &B2D5
 .xr_pw
-     B30A   AC 29 81   LDY &8129
+     B2C7   AC 2F 81   LDY &812F
 .xr_1
-     B30D   CC 28 81   CPY &8128
-     B310   D0 03      BNE &B315
-     B312   4C 80 B3   JMP &B380
-     B315   BE 05 B1   LDX &B105,Y
+     B2CA   CC 2E 81   CPY &812E
+     B2CD   D0 03      BNE &B2D2
+     B2CF   4C 3A B3   JMP &B33A
+     B2D2   BE D2 B0   LDX &B0D2,Y
 .xr_g0
-     B318   EC 2A 81   CPX &812A
-     B31B   F0 5F      BEQ &B37C
-     B31D   A9 05      LDA #&05
-     B31F   E0 00      CPX #&00
-     B321   F0 02      BEQ &B325
-     B323   A9 02      LDA #&02
-     B325   8D 54 81   STA &8154
-     B328   8E 2E 81   STX &812E
-     B32B   8A         TXA
-     B32C   0A         ASL A
-     B32D   1D 7D 84   ORA &847D,X
-     B330   8D 2F 81   STA &812F
-     B333   A5 FB      LDA &FB
-     B335   C9 96      CMP #&96
-     B337   90 17      BCC &B350
-     B339   E0 01      CPX #&01
-     B33B   90 13      BCC &B350
-     B33D   AD 29 81   LDA &8129
-     B340   69 00      ADC #&00
-     B342   29 1F      AND #&1F
-     B344   CD 28 81   CMP &8128
-     B347   D0 07      BNE &B350
-     B349   A9 A5      LDA #&A5
-     B34B   8D A7 84   STA &84A7
-     B34E   D0 60      BNE &B3B0
+     B2D5   EC 30 81   CPX &8130
+     B2D8   F0 5C      BEQ &B336
+     B2DA   A9 05      LDA #&05
+     B2DC   E0 00      CPX #&00
+     B2DE   F0 02      BEQ &B2E2
+     B2E0   A9 02      LDA #&02
+     B2E2   8D 5A 81   STA &815A
+     B2E5   8E 34 81   STX &8134
+     B2E8   8A         TXA
+     B2E9   0A         ASL A
+     B2EA   1D 7D 84   ORA &847D,X
+     B2ED   8D 35 81   STA &8135
+     B2F0   A5 FB      LDA &FB
+     B2F2   C9 AD      CMP #&AD
+     B2F4   90 17      BCC &B30D
+     B2F6   E0 01      CPX #&01
+     B2F8   90 13      BCC &B30D
+     B2FA   AD 2F 81   LDA &812F
+     B2FD   69 00      ADC #&00
+     B2FF   29 1F      AND #&1F
+     B301   CD 2E 81   CMP &812E
+     B304   D0 07      BNE &B30D
+     B306   A9 A5      LDA #&A5
+     B308   8D A7 84   STA &84A7
+     B30B   D0 6D      BNE &B37A
 .xr_5
-     B350   AE 2F 81   LDX &812F
-     B353   20 75 B5   JSR &B575
-     B356   8D 31 81   STA &8131
-     B359   AD 2F 81   LDA &812F
-     B35C   49 01      EOR #&01
-     B35E   AA         TAX
-     B35F   20 75 B5   JSR &B575
-     B362   18         CLC
-     B363   6D 31 81   ADC &8131
-     B366   90 02      BCC &B36A
-     B368   A9 FF      LDA #&FF
-     B36A   AE 2E 81   LDX &812E
-     B36D   D0 28      BNE &B397
-     B36F   20 E8 B4   JSR &B4E8
-     B372   8D A7 84   STA &84A7
-     B375   20 14 B5   JSR &B514
-     B378   B0 2F      BCS &B3A9
-     B37A   90 8E      BCC &B30A
+     B30D   AE 35 81   LDX &8135
+     B310   20 4D B5   JSR &B54D
+     B313   8D 37 81   STA &8137
+     B316   AD 35 81   LDA &8135
+     B319   49 01      EOR #&01
+     B31B   AA         TAX
+     B31C   20 4D B5   JSR &B54D
+     B31F   18         CLC
+     B320   6D 37 81   ADC &8137
+     B323   90 02      BCC &B327
+     B325   A9 FF      LDA #&FF
+     B327   AE 34 81   LDX &8134
+     B32A   D0 25      BNE &B351
+     B32C   20 B5 B4   JSR &B4B5
+     B32F   20 E1 B4   JSR &B4E1
+     B332   B0 3F      BCS &B373
+     B334   90 91      BCC &B2C7
 .xr_w
-     B37C   A9 BD      LDA #&BD
-     B37E   D0 0C      BNE &B38C
+     B336   A9 B9      LDA #&B9
+     B338   D0 0C      BNE &B346
 .xr_x
-     B380   AD 6D 84   LDA &846D
-     B383   D0 F7      BNE &B37C
-     B385   A9 00      LDA #&00
-     B387   8D 01 2F   STA &2F01
-     B38A   A9 BD      LDA #&BD
+     B33A   AD 6D 84   LDA &846D
+     B33D   D0 F7      BNE &B336
+     B33F   A9 00      LDA #&00
+     B341   8D 01 2F   STA &2F01
+     B344   A9 B9      LDA #&B9
 .xr_xk
-     B38C   AE A0 84   LDX &84A0
-     B38F   A0 10      LDY #&10
-     B391   8C A0 84   STY &84A0
-     B394   4C F8 04   JMP &04F8
+     B346   AE A0 84   LDX &84A0
+     B349   A0 10      LDY #&10
+     B34B   8C A0 84   STY &84A0
+     B34E   4C F8 04   JMP &04F8
 .xr_o
-     B397   8D A7 84   STA &84A7
-     B39A   C5 FB      CMP &FB
-     B39C   90 0B      BCC &B3A9
-     B39E   C9 A5      CMP #&A5
-     B3A0   B0 05      BCS &B3A7
-     B3A2   2C 08 AF   BIT &AF08
-     B3A5   10 D5      BPL &B37C
+     B351   8D A7 84   STA &84A7
+     B354   C5 FB      CMP &FB
+     B356   90 1B      BCC &B373
+     B358   C9 B4      CMP #&B4
+     B35A   90 06      BCC &B362
+     B35C   A5 FB      LDA &FB
+     B35E   C9 B4      CMP #&B4
+     B360   B0 0F      BCS &B371
+.xr_hd
+     B362   2C D5 AE   BIT &AED5
+     B365   10 CF      BPL &B336
+     B367   EE 28 81   INC &8128
+     B36A   AD 28 81   LDA &8128
+     B36D   C9 03      CMP #&03
+     B36F   90 C5      BCC &B336
 .xr_bg
-     B3A7   A5 FB      LDA &FB
+     B371   A5 FB      LDA &FB
 .xr_4
-     B3A9   49 FF      EOR #&FF
-     B3AB   38         SEC
-     B3AC   65 FB      ADC &FB
-     B3AE   85 FB      STA &FB
+     B373   49 FF      EOR #&FF
+     B375   38         SEC
+     B376   65 FB      ADC &FB
+     B378   85 FB      STA &FB
 .xr_6
 .xe_slot
-     B3B0   AE 2F 81   LDX &812F
-     B3B3   20 CD B5   JSR &B5CD
+     B37A   AE 35 81   LDX &8135
+     B37D   20 A5 B5   JSR &B5A5
 .xs_1
-     B3B6   AD 2F 81   LDA &812F
-     B3B9   49 01      EOR #&01
-     B3BB   AA         TAX
-     B3BC   20 CD B5   JSR &B5CD
-     B3BF   AE 2E 81   LDX &812E
-     B3C2   BD 7D 84   LDA &847D,X
-     B3C5   49 01      EOR #&01
-     B3C7   9D 7D 84   STA &847D,X
-     B3CA   A9 00      LDA #&00
-     B3CC   AC 2F 81   LDY &812F
-     B3CF   99 25 B0   STA &B025,Y
-     B3D2   98         TYA
-     B3D3   49 01      EOR #&01
-     B3D5   A8         TAY
-     B3D6   B9 25 B0   LDA &B025,Y
-     B3D9   F0 1A      BEQ &B3F5
-     B3DB   BD 8D 84   LDA &848D,X
-     B3DE   D0 09      BNE &B3E9
-     B3E0   EE 59 81   INC &8159
-     B3E3   AD 59 81   LDA &8159
-     B3E6   9D 8D 84   STA &848D,X
+     B380   AD 35 81   LDA &8135
+     B383   49 01      EOR #&01
+     B385   AA         TAX
+     B386   20 A5 B5   JSR &B5A5
+     B389   AE 34 81   LDX &8134
+     B38C   BD 7D 84   LDA &847D,X
+     B38F   49 01      EOR #&01
+     B391   9D 7D 84   STA &847D,X
+     B394   A9 00      LDA #&00
+     B396   AC 35 81   LDY &8135
+     B399   99 F2 AF   STA &AFF2,Y
+     B39C   98         TYA
+     B39D   49 01      EOR #&01
+     B39F   A8         TAY
+     B3A0   B9 F2 AF   LDA &AFF2,Y
+     B3A3   F0 1A      BEQ &B3BF
+     B3A5   BD 8D 84   LDA &848D,X
+     B3A8   D0 09      BNE &B3B3
+     B3AA   EE 5F 81   INC &815F
+     B3AD   AD 5F 81   LDA &815F
+     B3B0   9D 8D 84   STA &848D,X
 .xs_u
-     B3E9   8C 31 81   STY &8131
-     B3EC   A8         TAY
-     B3ED   AD 31 81   LDA &8131
-     B3F0   99 24 B1   STA &B124,Y
-     B3F3   10 03      BPL &B3F8
+     B3B3   8C 37 81   STY &8137
+     B3B6   A8         TAY
+     B3B7   AD 37 81   LDA &8137
+     B3BA   99 F1 B0   STA &B0F1,Y
+     B3BD   10 03      BPL &B3C2
 .xs_o
-     B3F5   20 15 29   JSR &2915
+     B3BF   20 15 29   JSR &2915
 .xs_k
-     B3F8   A9 00      LDA #&00
-     B3FA   9D 6D 84   STA &846D,X
-     B3FD   EC 09 AF   CPX &AF09
-     B400   D0 03      BNE &B405
-     B402   8D 08 AF   STA &AF08
-     B405   AD 02 2F   LDA &2F02
-     B408   CD A6 84   CMP &84A6
-     B40B   F0 0F      BEQ &B41C
-     B40D   8D A6 84   STA &84A6
-     B410   A9 BD      LDA #&BD
-     B412   38         SEC
-     B413   ED A7 84   SBC &84A7
-     B416   B0 02      BCS &B41A
-     B418   A9 00      LDA #&00
-     B41A   85 FB      STA &FB
+     B3C2   A9 00      LDA #&00
+     B3C4   9D 6D 84   STA &846D,X
+     B3C7   8D 28 81   STA &8128
+     B3CA   EC D6 AE   CPX &AED6
+     B3CD   D0 03      BNE &B3D2
+     B3CF   8D D5 AE   STA &AED5
+     B3D2   AD 02 2F   LDA &2F02
+     B3D5   CD A6 84   CMP &84A6
+     B3D8   F0 0F      BEQ &B3E9
+     B3DA   8D A6 84   STA &84A6
+     B3DD   A9 B9      LDA #&B9
+     B3DF   38         SEC
+     B3E0   ED A7 84   SBC &84A7
+     B3E3   B0 02      BCS &B3E7
+     B3E5   A9 00      LDA #&00
+     B3E7   85 FB      STA &FB
 .xr_7
-     B41C   AC 29 81   LDY &8129
-     B41F   AD 2E 81   LDA &812E
-     B422   D0 06      BNE &B42A
-     B424   8D A9 84   STA &84A9
-     B427   4C 0D B3   JMP &B30D
-     B42A   98         TYA
-     B42B   18         CLC
-     B42C   69 01      ADC #&01
-     B42E   29 1F      AND #&1F
-     B430   8D 29 81   STA &8129
-     B433   A8         TAY
-     B434   4C 0D B3   JMP &B30D
+     B3E9   AC 2F 81   LDY &812F
+     B3EC   AD 34 81   LDA &8134
+     B3EF   D0 06      BNE &B3F7
+     B3F1   8D A9 84   STA &84A9
+     B3F4   4C CA B2   JMP &B2CA
+     B3F7   98         TYA
+     B3F8   18         CLC
+     B3F9   69 01      ADC #&01
+     B3FB   29 1F      AND #&1F
+     B3FD   8D 2F 81   STA &812F
+     B400   A8         TAY
+     B401   4C CA B2   JMP &B2CA
 .qg_u
-     B437   AD 01 83   LDA &8301
-     B43A   CD 54 81   CMP &8154
-     B43D   90 56      BCC &B495
-     B43F   AD A0 84   LDA &84A0
-     B442   ED 4B 81   SBC &814B
-     B445   90 4E      BCC &B495
-     B447   8D 53 81   STA &8153
-     B44A   AD 01 83   LDA &8301
-     B44D   C9 05      CMP #&05
-     B44F   AD 53 81   LDA &8153
-     B452   B0 04      BCS &B458
-     B454   C9 04      CMP #&04
-     B456   90 3D      BCC &B495
-     B458   8D A0 84   STA &84A0
-     B45B   AC 9F 84   LDY &849F
-     B45E   AD 01 83   LDA &8301
-     B461   99 F0 84   STA &84F0,Y
-     B464   AD 08 83   LDA &8308
-     B467   99 B0 84   STA &84B0,Y
-     B46A   AD 09 83   LDA &8309
-     B46D   99 C0 84   STA &84C0,Y
-     B470   AD 03 83   LDA &8303
-     B473   99 D0 84   STA &84D0,Y
-     B476   AD 04 83   LDA &8304
-     B479   99 E0 84   STA &84E0,Y
-     B47C   AD 27 83   LDA &8327
+     B404   AD 01 83   LDA &8301
+     B407   CD 5A 81   CMP &815A
+     B40A   90 56      BCC &B462
+     B40C   AD A0 84   LDA &84A0
+     B40F   ED 51 81   SBC &8151
+     B412   90 4E      BCC &B462
+     B414   8D 59 81   STA &8159
+     B417   AD 01 83   LDA &8301
+     B41A   C9 05      CMP #&05
+     B41C   AD 59 81   LDA &8159
+     B41F   B0 04      BCS &B425
+     B421   C9 04      CMP #&04
+     B423   90 3D      BCC &B462
+     B425   8D A0 84   STA &84A0
+     B428   AC 9F 84   LDY &849F
+     B42B   AD 01 83   LDA &8301
+     B42E   99 F0 84   STA &84F0,Y
+     B431   AD 08 83   LDA &8308
+     B434   99 B0 84   STA &84B0,Y
+     B437   AD 09 83   LDA &8309
+     B43A   99 C0 84   STA &84C0,Y
+     B43D   AD 03 83   LDA &8303
+     B440   99 D0 84   STA &84D0,Y
+     B443   AD 04 83   LDA &8304
+     B446   99 E0 84   STA &84E0,Y
+     B449   AD 27 83   LDA &8327
 .qg_c
-     B47F   99 00 85   STA &8500,Y
-     B482   AD 4B 81   LDA &814B
-     B485   99 10 85   STA &8510,Y
-     B488   C8         INY
-     B489   98         TYA
-     B48A   29 0F      AND #&0F
-     B48C   8D 9F 84   STA &849F
-     B48F   EE 9D 84   INC &849D
-     B492   4C 93 83   JMP &8393
+     B44C   99 00 85   STA &8500,Y
+     B44F   AD 51 81   LDA &8151
+     B452   99 10 85   STA &8510,Y
+     B455   C8         INY
+     B456   98         TYA
+     B457   29 0F      AND #&0F
+     B459   8D 9F 84   STA &849F
+     B45C   EE 9D 84   INC &849D
+     B45F   4C 93 83   JMP &8393
 .qg_ud
-     B495   4C 00 83   JMP &8300
+     B462   4C 00 83   JMP &8300
 .qg_d
-     B498   AD 49 83   LDA &8349
-     B49B   CD 54 81   CMP &8154
-     B49E   90 45      BCC &B4E5
-     B4A0   AD A0 84   LDA &84A0
-     B4A3   ED 4B 81   SBC &814B
-     B4A6   90 3D      BCC &B4E5
-     B4A8   8D 53 81   STA &8153
-     B4AB   AD 49 83   LDA &8349
-     B4AE   C9 05      CMP #&05
-     B4B0   AD 53 81   LDA &8153
-     B4B3   B0 04      BCS &B4B9
-     B4B5   C9 04      CMP #&04
-     B4B7   90 2C      BCC &B4E5
-     B4B9   8D A0 84   STA &84A0
-     B4BC   AC 9F 84   LDY &849F
-     B4BF   AD 49 83   LDA &8349
-     B4C2   09 80      ORA #&80
-     B4C4   99 F0 84   STA &84F0,Y
-     B4C7   AD 52 83   LDA &8352
-     B4CA   99 B0 84   STA &84B0,Y
-     B4CD   AD 53 83   LDA &8353
-     B4D0   99 C0 84   STA &84C0,Y
-     B4D3   AD 4D 83   LDA &834D
-     B4D6   99 D0 84   STA &84D0,Y
-     B4D9   AD 4E 83   LDA &834E
-     B4DC   99 E0 84   STA &84E0,Y
-     B4DF   AD 72 83   LDA &8372
-     B4E2   4C 7F B4   JMP &B47F
+     B465   AD 49 83   LDA &8349
+     B468   CD 5A 81   CMP &815A
+     B46B   90 45      BCC &B4B2
+     B46D   AD A0 84   LDA &84A0
+     B470   ED 51 81   SBC &8151
+     B473   90 3D      BCC &B4B2
+     B475   8D 59 81   STA &8159
+     B478   AD 49 83   LDA &8349
+     B47B   C9 05      CMP #&05
+     B47D   AD 59 81   LDA &8159
+     B480   B0 04      BCS &B486
+     B482   C9 04      CMP #&04
+     B484   90 2C      BCC &B4B2
+     B486   8D A0 84   STA &84A0
+     B489   AC 9F 84   LDY &849F
+     B48C   AD 49 83   LDA &8349
+     B48F   09 80      ORA #&80
+     B491   99 F0 84   STA &84F0,Y
+     B494   AD 52 83   LDA &8352
+     B497   99 B0 84   STA &84B0,Y
+     B49A   AD 53 83   LDA &8353
+     B49D   99 C0 84   STA &84C0,Y
+     B4A0   AD 4D 83   LDA &834D
+     B4A3   99 D0 84   STA &84D0,Y
+     B4A6   AD 4E 83   LDA &834E
+     B4A9   99 E0 84   STA &84E0,Y
+     B4AC   AD 72 83   LDA &8372
+     B4AF   4C 4C B4   JMP &B44C
 .qg_dd
-     B4E5   4C 48 83   JMP &8348
+     B4B2   4C 48 83   JMP &8348
 .pm_mg
-     B4E8   8D A7 84   STA &84A7
-     B4EB   18         CLC
-     B4EC   69 42      ADC #&42
-     B4EE   B0 04      BCS &B4F4
-     B4F0   C5 FB      CMP &FB
-     B4F2   90 1F      BCC &B513
+     B4B5   8D A7 84   STA &84A7
+     B4B8   18         CLC
+     B4B9   69 42      ADC #&42
+     B4BB   B0 04      BCS &B4C1
+     B4BD   C5 FB      CMP &FB
+     B4BF   90 1F      BCC &B4E0
 .pg_s
-     B4F4   AE 2F 81   LDX &812F
-     B4F7   20 42 B5   JSR &B542
-     B4FA   B0 09      BCS &B505
-     B4FC   AD 2F 81   LDA &812F
-     B4FF   49 01      EOR #&01
-     B501   AA         TAX
-     B502   20 42 B5   JSR &B542
+     B4C1   AE 35 81   LDX &8135
+     B4C4   20 1A B5   JSR &B51A
+     B4C7   B0 09      BCS &B4D2
+     B4C9   AD 35 81   LDA &8135
+     B4CC   49 01      EOR #&01
+     B4CE   AA         TAX
+     B4CF   20 1A B5   JSR &B51A
 .pg_c
-     B505   A9 1C      LDA #&1C
-     B507   90 02      BCC &B50B
-     B509   A9 42      LDA #&42
-     B50B   18         CLC
-     B50C   6D A7 84   ADC &84A7
-     B50F   90 02      BCC &B513
-     B511   A9 FF      LDA #&FF
+     B4D2   A9 1C      LDA #&1C
+     B4D4   90 02      BCC &B4D8
+     B4D6   A9 42      LDA #&42
+     B4D8   18         CLC
+     B4D9   6D A7 84   ADC &84A7
+     B4DC   90 02      BCC &B4E0
+     B4DE   A9 FF      LDA #&FF
 .pg_r
-     B513   60         RTS
+     B4E0   60         RTS
 .pm_dc
-     B514   C5 FB      CMP &FB
-     B516   90 28      BCC &B540
-     B518   C9 B6      CMP #&B6
-     B51A   B0 22      BCS &B53E
+     B4E1   C5 FB      CMP &FB
+     B4E3   90 33      BCC &B518
+     B4E5   C9 B6      CMP #&B6
+     B4E7   B0 2D      BCS &B516
 .pd_n
-     B51C   2C 08 AF   BIT &AF08
-     B51F   10 05      BPL &B526
-     B521   AE 09 AF   LDX &AF09
-     B524   F0 18      BEQ &B53E
-     B526   EE A9 84   INC &84A9
-     B529   AE A9 84   LDX &84A9
-     B52C   E0 19      CPX #&19
-     B52E   B0 0E      BCS &B53E
-     B530   E0 01      CPX #&01
-     B532   90 08      BCC &B53C
-     B534   E9 42      SBC #&42
-     B536   90 06      BCC &B53E
-     B538   C5 FB      CMP &FB
-     B53A   90 02      BCC &B53E
+     B4E9   2C D5 AE   BIT &AED5
+     B4EC   10 11      BPL &B4FF
+     B4EE   AE D6 AE   LDX &AED6
+     B4F1   D0 0C      BNE &B4FF
+     B4F3   EE 28 81   INC &8128
+     B4F6   AE 28 81   LDX &8128
+     B4F9   E0 03      CPX #&03
+     B4FB   B0 19      BCS &B516
+     B4FD   18         CLC
+     B4FE   60         RTS
+.pd_f
+     B4FF   EE A9 84   INC &84A9
+     B502   AE A9 84   LDX &84A9
+     B505   E0 19      CPX #&19
+     B507   B0 0D      BCS &B516
+     B509   E0 02      CPX #&02
+     B50B   90 07      BCC &B514
+     B50D   AD A7 84   LDA &84A7
+     B510   C5 FB      CMP &FB
+     B512   90 02      BCC &B516
 .pd_w
-     B53C   18         CLC
-     B53D   60         RTS
+     B514   18         CLC
+     B515   60         RTS
 .pd_b
-     B53E   A5 FB      LDA &FB
+     B516   A5 FB      LDA &FB
 .pd_y
-     B540   38         SEC
-     B541   60         RTS
+     B518   38         SEC
+     B519   60         RTS
 .pm_ct
-     B542   BD 25 B0   LDA &B025,X
-     B545   F0 2C      BEQ &B573
-     B547   BD A5 B0   LDA &B0A5,X
-     B54A   10 25      BPL &B571
-     B54C   38         SEC
-     B54D   BD A5 AF   LDA &AFA5,X
-     B550   ED 33 81   SBC &8133
-     B553   A8         TAY
-     B554   BD C5 AF   LDA &AFC5,X
-     B557   ED 34 81   SBC &8134
-     B55A   29 1F      AND #&1F
-     B55C   D0 13      BNE &B571
-     B55E   98         TYA
-     B55F   CD 39 81   CMP &8139
-     B562   90 0D      BCC &B571
-     B564   18         CLC
-     B565   7D E5 AF   ADC &AFE5,X
-     B568   B0 07      BCS &B571
-     B56A   CD 3A 81   CMP &813A
-     B56D   F0 04      BEQ &B573
-     B56F   90 02      BCC &B573
+     B51A   BD F2 AF   LDA &AFF2,X
+     B51D   F0 2C      BEQ &B54B
+     B51F   BD 72 B0   LDA &B072,X
+     B522   10 25      BPL &B549
+     B524   38         SEC
+     B525   BD 72 AF   LDA &AF72,X
+     B528   ED 39 81   SBC &8139
+     B52B   A8         TAY
+     B52C   BD 92 AF   LDA &AF92,X
+     B52F   ED 3A 81   SBC &813A
+     B532   29 1F      AND #&1F
+     B534   D0 13      BNE &B549
+     B536   98         TYA
+     B537   CD 3F 81   CMP &813F
+     B53A   90 0D      BCC &B549
+     B53C   18         CLC
+     B53D   7D B2 AF   ADC &AFB2,X
+     B540   B0 07      BCS &B549
+     B542   CD 40 81   CMP &8140
+     B545   F0 04      BEQ &B54B
+     B547   90 02      BCC &B54B
 .pc_1
-     B571   38         SEC
-     B572   60         RTS
+     B549   38         SEC
+     B54A   60         RTS
 .pc_0
-     B573   18         CLC
-     B574   60         RTS
+     B54B   18         CLC
+     B54C   60         RTS
 .xr_ci
-     B575   BC 25 B0   LDY &B025,X
-     B578   F0 51      BEQ &B5CB
-     B57A   BD 45 B1   LDA &B145,X
-     B57D   D0 45      BNE &B5C4
-     B57F   BD E5 AF   LDA &AFE5,X
-     B582   4A         LSR A
-     B583   4A         LSR A
-     B584   4A         LSR A
-     B585   4A         LSR A
-     B586   8D 32 81   STA &8132
-     B589   BD A5 B0   LDA &B0A5,X
-     B58C   30 1D      BMI &B5AB
-     B58E   BD E5 AF   LDA &AFE5,X
-     B591   4A         LSR A
-     B592   4A         LSR A
-     B593   4A         LSR A
-     B594   18         CLC
-     B595   6D 32 81   ADC &8132
-     B598   8D 32 81   STA &8132
-     B59B   BD E5 AF   LDA &AFE5,X
-     B59E   38         SEC
-     B59F   ED 32 81   SBC &8132
-     B5A2   69 00      ADC #&00
-     B5A4   8D 32 81   STA &8132
-     B5A7   A9 0A      LDA #&0A
-     B5A9   D0 0D      BNE &B5B8
+     B54D   BC F2 AF   LDY &AFF2,X
+     B550   F0 51      BEQ &B5A3
+     B552   BD 12 B1   LDA &B112,X
+     B555   D0 45      BNE &B59C
+     B557   BD B2 AF   LDA &AFB2,X
+     B55A   4A         LSR A
+     B55B   4A         LSR A
+     B55C   4A         LSR A
+     B55D   4A         LSR A
+     B55E   8D 38 81   STA &8138
+     B561   BD 72 B0   LDA &B072,X
+     B564   30 1D      BMI &B583
+     B566   BD B2 AF   LDA &AFB2,X
+     B569   4A         LSR A
+     B56A   4A         LSR A
+     B56B   4A         LSR A
+     B56C   18         CLC
+     B56D   6D 38 81   ADC &8138
+     B570   8D 38 81   STA &8138
+     B573   BD B2 AF   LDA &AFB2,X
+     B576   38         SEC
+     B577   ED 38 81   SBC &8138
+     B57A   69 00      ADC #&00
+     B57C   8D 38 81   STA &8138
+     B57F   A9 0A      LDA #&0A
+     B581   D0 0D      BNE &B590
 .ci_h
-     B5AB   BD E5 AF   LDA &AFE5,X
-     B5AE   4A         LSR A
-     B5AF   38         SEC
-     B5B0   ED 32 81   SBC &8132
-     B5B3   8D 32 81   STA &8132
-     B5B6   A9 08      LDA #&08
+     B583   BD B2 AF   LDA &AFB2,X
+     B586   4A         LSR A
+     B587   38         SEC
+     B588   ED 38 81   SBC &8138
+     B58B   8D 38 81   STA &8138
+     B58E   A9 08      LDA #&08
 .ci_m
-     B5B8   18         CLC
+     B590   18         CLC
 .ci_1
-     B5B9   6D 32 81   ADC &8132
-     B5BC   B0 07      BCS &B5C5
-     B5BE   88         DEY
-     B5BF   D0 F8      BNE &B5B9
-     B5C1   9D 45 B1   STA &B145,X
+     B591   6D 38 81   ADC &8138
+     B594   B0 07      BCS &B59D
+     B596   88         DEY
+     B597   D0 F8      BNE &B591
+     B599   9D 12 B1   STA &B112,X
 .ci_x
-     B5C4   60         RTS
+     B59C   60         RTS
 .ci_f
-     B5C5   A9 FF      LDA #&FF
-     B5C7   9D 45 B1   STA &B145,X
-     B5CA   60         RTS
+     B59D   A9 FF      LDA #&FF
+     B59F   9D 12 B1   STA &B112,X
+     B5A2   60         RTS
 .ci_0
-     B5CB   98         TYA
-     B5CC   60         RTS
+     B5A3   98         TYA
+     B5A4   60         RTS
 .xe_img
-     B5CD   BD 25 B0   LDA &B025,X
-     B5D0   D0 01      BNE &B5D3
+     B5A5   BD F2 AF   LDA &AFF2,X
+     B5A8   D0 01      BNE &B5AB
 .xi_no
-     B5D2   60         RTS
+     B5AA   60         RTS
 .xi_0
-     B5D3   8E 30 81   STX &8130
-     B5D6   38         SEC
-     B5D7   AD 02 81   LDA &8102
-     B5DA   FD 25 B0   SBC &B025,X
-     B5DD   8D 31 81   STA &8131
-     B5E0   38         SEC
-     B5E1   BD 85 AF   LDA &AF85,X
-     B5E4   ED 01 81   SBC &8101
-     B5E7   CD 31 81   CMP &8131
-     B5EA   F0 02      BEQ &B5EE
-     B5EC   B0 10      BCS &B5FE
+     B5AB   8E 36 81   STX &8136
+     B5AE   38         SEC
+     B5AF   AD 02 81   LDA &8102
+     B5B2   FD F2 AF   SBC &AFF2,X
+     B5B5   8D 37 81   STA &8137
+     B5B8   38         SEC
+     B5B9   BD 52 AF   LDA &AF52,X
+     B5BC   ED 01 81   SBC &8101
+     B5BF   CD 37 81   CMP &8137
+     B5C2   F0 02      BEQ &B5C6
+     B5C4   B0 10      BCS &B5D6
 .xi_w
-     B5EE   8D 3E 81   STA &813E
-     B5F1   A9 00      LDA #&00
-     B5F3   8D 3D 81   STA &813D
-     B5F6   BD 25 B0   LDA &B025,X
-     B5F9   8D 4B 81   STA &814B
-     B5FC   D0 37      BNE &B635
+     B5C6   8D 44 81   STA &8144
+     B5C9   A9 00      LDA #&00
+     B5CB   8D 43 81   STA &8143
+     B5CE   BD F2 AF   LDA &AFF2,X
+     B5D1   8D 51 81   STA &8151
+     B5D4   D0 37      BNE &B60D
 .xi_p
-     B5FE   A8         TAY
-     B5FF   10 1D      BPL &B61E
-     B601   49 FF      EOR #&FF
-     B603   18         CLC
-     B604   69 01      ADC #&01
-     B606   DD 25 B0   CMP &B025,X
-     B609   B0 7D      BCS &B688
-     B60B   8D 3D 81   STA &813D
-     B60E   49 FF      EOR #&FF
-     B610   38         SEC
-     B611   7D 25 B0   ADC &B025,X
-     B614   8D 4B 81   STA &814B
-     B617   A9 00      LDA #&00
-     B619   8D 3E 81   STA &813E
-     B61C   F0 17      BEQ &B635
+     B5D6   A8         TAY
+     B5D7   10 1D      BPL &B5F6
+     B5D9   49 FF      EOR #&FF
+     B5DB   18         CLC
+     B5DC   69 01      ADC #&01
+     B5DE   DD F2 AF   CMP &AFF2,X
+     B5E1   B0 7D      BCS &B660
+     B5E3   8D 43 81   STA &8143
+     B5E6   49 FF      EOR #&FF
+     B5E8   38         SEC
+     B5E9   7D F2 AF   ADC &AFF2,X
+     B5EC   8D 51 81   STA &8151
+     B5EF   A9 00      LDA #&00
+     B5F1   8D 44 81   STA &8144
+     B5F4   F0 17      BEQ &B60D
 .xi_r
-     B61E   CD 02 81   CMP &8102
-     B621   B0 65      BCS &B688
-     B623   8D 3E 81   STA &813E
-     B626   A9 00      LDA #&00
-     B628   8D 3D 81   STA &813D
-     B62B   38         SEC
-     B62C   AD 02 81   LDA &8102
-     B62F   ED 3E 81   SBC &813E
-     B632   8D 4B 81   STA &814B
+     B5F6   CD 02 81   CMP &8102
+     B5F9   B0 65      BCS &B660
+     B5FB   8D 44 81   STA &8144
+     B5FE   A9 00      LDA #&00
+     B600   8D 43 81   STA &8143
+     B603   38         SEC
+     B604   AD 02 81   LDA &8102
+     B607   ED 44 81   SBC &8144
+     B60A   8D 51 81   STA &8151
 .xi_c
+     B60D   38         SEC
+     B60E   BD 72 AF   LDA &AF72,X
+     B611   ED 39 81   SBC &8139
+     B614   8D 4C 81   STA &814C
+     B617   BD 92 AF   LDA &AF92,X
+     B61A   ED 3A 81   SBC &813A
+     B61D   29 1F      AND #&1F
+     B61F   F0 40      BEQ &B661
+     B621   C9 1F      CMP #&1F
+     B623   D0 3B      BNE &B660
+     B625   AD 4C 81   LDA &814C
+     B628   49 FF      EOR #&FF
+     B62A   18         CLC
+     B62B   69 01      ADC #&01
+     B62D   DD B2 AF   CMP &AFB2,X
+     B630   B0 2E      BCS &B660
+     B632   8D 38 81   STA &8138
      B635   38         SEC
-     B636   BD A5 AF   LDA &AFA5,X
-     B639   ED 33 81   SBC &8133
-     B63C   8D 46 81   STA &8146
-     B63F   BD C5 AF   LDA &AFC5,X
-     B642   ED 34 81   SBC &8134
-     B645   29 1F      AND #&1F
-     B647   F0 40      BEQ &B689
-     B649   C9 1F      CMP #&1F
-     B64B   D0 3B      BNE &B688
-     B64D   AD 46 81   LDA &8146
-     B650   49 FF      EOR #&FF
-     B652   18         CLC
-     B653   69 01      ADC #&01
-     B655   DD E5 AF   CMP &AFE5,X
-     B658   B0 2E      BCS &B688
-     B65A   8D 32 81   STA &8132
-     B65D   38         SEC
-     B65E   BD E5 AF   LDA &AFE5,X
-     B661   ED 32 81   SBC &8132
-     B664   8D 49 81   STA &8149
-     B667   BD A5 B0   LDA &B0A5,X
-     B66A   29 40      AND #&40
-     B66C   D0 09      BNE &B677
-     B66E   18         CLC
-     B66F   BD 05 B0   LDA &B005,X
-     B672   6D 32 81   ADC &8132
-     B675   90 07      BCC &B67E
+     B636   BD B2 AF   LDA &AFB2,X
+     B639   ED 38 81   SBC &8138
+     B63C   8D 4F 81   STA &814F
+     B63F   BD 72 B0   LDA &B072,X
+     B642   29 40      AND #&40
+     B644   D0 09      BNE &B64F
+     B646   18         CLC
+     B647   BD D2 AF   LDA &AFD2,X
+     B64A   6D 38 81   ADC &8138
+     B64D   90 07      BCC &B656
 .xi_au
-     B677   38         SEC
-     B678   BD 05 B0   LDA &B005,X
-     B67B   ED 32 81   SBC &8132
+     B64F   38         SEC
+     B650   BD D2 AF   LDA &AFD2,X
+     B653   ED 38 81   SBC &8138
 .xi_a0
-     B67E   8D 4A 81   STA &814A
-     B681   A9 00      LDA #&00
-     B683   8D 46 81   STA &8146
-     B686   F0 0D      BEQ &B695
+     B656   8D 50 81   STA &8150
+     B659   A9 00      LDA #&00
+     B65B   8D 4C 81   STA &814C
+     B65E   F0 0D      BEQ &B66D
 .xi_rts
-     B688   60         RTS
+     B660   60         RTS
 .xi_in
-     B689   BD 05 B0   LDA &B005,X
-     B68C   8D 4A 81   STA &814A
-     B68F   BD E5 AF   LDA &AFE5,X
-     B692   8D 49 81   STA &8149
+     B661   BD D2 AF   LDA &AFD2,X
+     B664   8D 50 81   STA &8150
+     B667   BD B2 AF   LDA &AFB2,X
+     B66A   8D 4F 81   STA &814F
 .xi_ld
-     B695   BD 45 B0   LDA &B045,X
-     B698   8D 4C 81   STA &814C
-     B69B   BD 65 B0   LDA &B065,X
-     B69E   8D 4D 81   STA &814D
-     B6A1   BD A5 B0   LDA &B0A5,X
-     B6A4   10 2C      BPL &B6D2
-     B6A6   AC 3D 81   LDY &813D
-     B6A9   F0 12      BEQ &B6BD
+     B66D   BD 12 B0   LDA &B012,X
+     B670   8D 52 81   STA &8152
+     B673   BD 32 B0   LDA &B032,X
+     B676   8D 53 81   STA &8153
+     B679   BD 72 B0   LDA &B072,X
+     B67C   10 2C      BPL &B6AA
+     B67E   AC 43 81   LDY &8143
+     B681   F0 12      BEQ &B695
 .xi_sl
-     B6AB   18         CLC
-     B6AC   AD 4C 81   LDA &814C
-     B6AF   7D 85 B0   ADC &B085,X
-     B6B2   8D 4C 81   STA &814C
-     B6B5   90 03      BCC &B6BA
-     B6B7   EE 4D 81   INC &814D
-     B6BA   88         DEY
-     B6BB   D0 EE      BNE &B6AB
+     B683   18         CLC
+     B684   AD 52 81   LDA &8152
+     B687   7D 52 B0   ADC &B052,X
+     B68A   8D 52 81   STA &8152
+     B68D   90 03      BCC &B692
+     B68F   EE 53 81   INC &8153
+     B692   88         DEY
+     B693   D0 EE      BNE &B683
 .xi_s0
-     B6BD   AD 46 81   LDA &8146
-     B6C0   CD 39 81   CMP &8139
-     B6C3   90 0D      BCC &B6D2
-     B6C5   18         CLC
-     B6C6   7D E5 AF   ADC &AFE5,X
-     B6C9   B0 07      BCS &B6D2
-     B6CB   CD 3A 81   CMP &813A
-     B6CE   F0 05      BEQ &B6D5
-     B6D0   90 03      BCC &B6D5
+     B695   AD 4C 81   LDA &814C
+     B698   CD 3F 81   CMP &813F
+     B69B   90 0D      BCC &B6AA
+     B69D   18         CLC
+     B69E   7D B2 AF   ADC &AFB2,X
+     B6A1   B0 07      BCS &B6AA
+     B6A3   CD 40 81   CMP &8140
+     B6A6   F0 05      BEQ &B6AD
+     B6A8   90 03      BCC &B6AD
 .xi_gj
-     B6D2   4C 44 B7   JMP &B744
+     B6AA   4C 17 B7   JMP &B717
 .xi_f
-     B6D5   AD 46 81   LDA &8146
-     B6D8   4A         LSR A
-     B6D9   4A         LSR A
-     B6DA   4A         LSR A
-     B6DB   A8         TAY
-     B6DC   AD 3E 81   LDA &813E
-     B6DF   0A         ASL A
-     B6E0   0A         ASL A
-     B6E1   0A         ASL A
-     B6E2   8D 31 81   STA &8131
-     B6E5   AD 3C 81   LDA &813C
-     B6E8   69 00      ADC #&00
-     B6EA   8D 32 81   STA &8132
-     B6ED   AD 31 81   LDA &8131
-     B6F0   18         CLC
-     B6F1   6D 3B 81   ADC &813B
-     B6F4   90 03      BCC &B6F9
-     B6F6   EE 32 81   INC &8132
-     B6F9   18         CLC
-     B6FA   79 22 80   ADC &8022,Y
-     B6FD   8D 50 81   STA &8150
-     B700   AD 32 81   LDA &8132
-     B703   79 42 80   ADC &8042,Y
+     B6AD   AD 4C 81   LDA &814C
+     B6B0   4A         LSR A
+     B6B1   4A         LSR A
+     B6B2   4A         LSR A
+     B6B3   A8         TAY
+     B6B4   AD 44 81   LDA &8144
+     B6B7   0A         ASL A
+     B6B8   0A         ASL A
+     B6B9   0A         ASL A
+     B6BA   8D 37 81   STA &8137
+     B6BD   AD 42 81   LDA &8142
+     B6C0   69 00      ADC #&00
+     B6C2   8D 38 81   STA &8138
+     B6C5   AD 37 81   LDA &8137
+     B6C8   18         CLC
+     B6C9   6D 41 81   ADC &8141
+     B6CC   90 03      BCC &B6D1
+     B6CE   EE 38 81   INC &8138
+     B6D1   18         CLC
+     B6D2   79 22 80   ADC &8022,Y
+     B6D5   8D 56 81   STA &8156
+     B6D8   AD 38 81   LDA &8138
+     B6DB   79 42 80   ADC &8042,Y
 Macro WRAPA:
-     B706   C9 80      CMP #&80
-     B708   90 02      BCC &B70C
-     B70A   E9 50      SBC #&50
+     B6DE   C9 80      CMP #&80
+     B6E0   90 02      BCC &B6E4
+     B6E2   E9 50      SBC #&50
 .w1
-     B70C   C9 30      CMP #&30
-     B70E   B0 02      BCS &B712
-     B710   69 50      ADC #&50
+     B6E4   C9 30      CMP #&30
+     B6E6   B0 02      BCS &B6EA
+     B6E8   69 50      ADC #&50
 .w2
 End macro WRAPA
-     B712   8D 51 81   STA &8151
-     B715   AD 4B 81   LDA &814B
-     B718   0A         ASL A
-     B719   0A         ASL A
-     B71A   0A         ASL A
-     B71B   8D 52 81   STA &8152
-     B71E   BD A5 B0   LDA &B0A5,X
-     B721   29 40      AND #&40
-     B723   8D 45 81   STA &8145
-     B726   D0 0E      BNE &B736
-     B728   BD 85 B0   LDA &B085,X
-     B72B   8D 27 83   STA &8327
-     B72E   AD 46 81   LDA &8146
-     B731   29 07      AND #&07
-     B733   4C C9 83   JMP &83C9
+     B6EA   8D 57 81   STA &8157
+     B6ED   AD 51 81   LDA &8151
+     B6F0   0A         ASL A
+     B6F1   0A         ASL A
+     B6F2   0A         ASL A
+     B6F3   8D 58 81   STA &8158
+     B6F6   BD 72 B0   LDA &B072,X
+     B6F9   29 40      AND #&40
+     B6FB   8D 4B 81   STA &814B
+     B6FE   D0 09      BNE &B709
+     B700   BD 52 B0   LDA &B052,X
+     B703   8D 27 83   STA &8327
+     B706   4C 45 AD   JMP &AD45
 .xi_fd
-     B736   BD 85 B0   LDA &B085,X
-     B739   8D 72 83   STA &8372
-     B73C   AD 46 81   LDA &8146
-     B73F   29 07      AND #&07
-     B741   4C 13 84   JMP &8413
+     B709   BD 52 B0   LDA &B052,X
+     B70C   8D 72 83   STA &8372
+     B70F   AD 4C 81   LDA &814C
+     B712   29 07      AND #&07
+     B714   4C 13 84   JMP &8413
 .xi_g
-     B744   A0 00      LDY #&00
-     B746   AD 3E 81   LDA &813E
-     B749   0A         ASL A
-     B74A   0A         ASL A
-     B74B   0A         ASL A
-     B74C   90 01      BCC &B74F
-     B74E   C8         INY
-     B74F   18         CLC
-     B750   6D 3B 81   ADC &813B
-     B753   8D 47 81   STA &8147
-     B756   98         TYA
-     B757   6D 3C 81   ADC &813C
-     B75A   8D 48 81   STA &8148
-     B75D   BD 85 B0   LDA &B085,X
-     B760   8D 21 01   STA &0121
-     B763   8D 27 83   STA &8327
-     B766   8D 72 83   STA &8372
-     B769   BD A5 B0   LDA &B0A5,X
-     B76C   29 40      AND #&40
-     B76E   8D 45 81   STA &8145
-     B771   BD A5 B0   LDA &B0A5,X
-     B774   29 80      AND #&80
-     B776   8D 44 81   STA &8144
-     B779   D0 1D      BNE &B798
-     B77B   BD C5 B0   LDA &B0C5,X
-     B77E   8D 20 01   STA &0120
-     B781   BD E5 B0   LDA &B0E5,X
-     B784   8D 23 01   STA &0123
-     B787   A0 02      LDY #&02
-     B789   BD A5 B0   LDA &B0A5,X
-     B78C   29 01      AND #&01
-     B78E   8D 4E 81   STA &814E
-     B791   F0 02      BEQ &B795
-     B793   A0 FE      LDY #&FE
-     B795   8C 22 01   STY &0122
+     B717   A0 00      LDY #&00
+     B719   AD 44 81   LDA &8144
+     B71C   0A         ASL A
+     B71D   0A         ASL A
+     B71E   0A         ASL A
+     B71F   90 01      BCC &B722
+     B721   C8         INY
+     B722   18         CLC
+     B723   6D 41 81   ADC &8141
+     B726   8D 4D 81   STA &814D
+     B729   98         TYA
+     B72A   6D 42 81   ADC &8142
+     B72D   8D 4E 81   STA &814E
+     B730   BD 52 B0   LDA &B052,X
+     B733   8D 21 01   STA &0121
+     B736   8D 27 83   STA &8327
+     B739   8D 72 83   STA &8372
+     B73C   BD 72 B0   LDA &B072,X
+     B73F   29 40      AND #&40
+     B741   8D 4B 81   STA &814B
+     B744   BD 72 B0   LDA &B072,X
+     B747   29 80      AND #&80
+     B749   8D 4A 81   STA &814A
+     B74C   D0 1D      BNE &B76B
+     B74E   BD 92 B0   LDA &B092,X
+     B751   8D 20 01   STA &0120
+     B754   BD B2 B0   LDA &B0B2,X
+     B757   8D 23 01   STA &0123
+     B75A   A0 02      LDY #&02
+     B75C   BD 72 B0   LDA &B072,X
+     B75F   29 01      AND #&01
+     B761   8D 54 81   STA &8154
+     B764   F0 02      BEQ &B768
+     B766   A0 FE      LDY #&FE
+     B768   8C 22 01   STY &0122
 .xi_h
-     B798   AC 3D 81   LDY &813D
-     B79B   F0 0B      BEQ &B7A8
-     B79D   AD 44 81   LDA &8144
-     B7A0   D0 06      BNE &B7A8
+     B76B   AC 43 81   LDY &8143
+     B76E   F0 0B      BEQ &B77B
+     B770   AD 4A 81   LDA &814A
+     B773   D0 06      BNE &B77B
 .xi_sk
-     B7A2   20 B8 B8   JSR &B8B8
-     B7A5   88         DEY
-     B7A6   D0 FA      BNE &B7A2
+     B775   20 D1 B8   JSR &B8D1
+     B778   88         DEY
+     B779   D0 FA      BNE &B775
 .xi_k
-     B7A8   AD 46 81   LDA &8146
-     B7AB   CD 39 81   CMP &8139
-     B7AE   90 10      BCC &B7C0
-     B7B0   18         CLC
-     B7B1   6D 49 81   ADC &8149
-     B7B4   B0 0A      BCS &B7C0
-     B7B6   CD 3A 81   CMP &813A
-     B7B9   F0 02      BEQ &B7BD
-     B7BB   B0 03      BCS &B7C0
-     B7BD   4C EC AB   JMP &ABEC
+     B77B   AD 4C 81   LDA &814C
+     B77E   CD 3F 81   CMP &813F
+     B781   90 10      BCC &B793
+     B783   18         CLC
+     B784   6D 4F 81   ADC &814F
+     B787   B0 0A      BCS &B793
+     B789   CD 40 81   CMP &8140
+     B78C   F0 02      BEQ &B790
+     B78E   B0 03      BCS &B793
+     B790   4C 98 A8   JMP &A898
 .xi_rn
-     B7C0   AD 5B 81   LDA &815B
-     B7C3   F0 03      BEQ &B7C8
-     B7C5   4C F9 B8   JMP &B8F9
+     B793   AD 61 81   LDA &8161
+     B796   F0 03      BEQ &B79B
+     B798   4C 12 B9   JMP &B912
+     B79B   AD 51 81   LDA &8151
+     B79E   C9 0A      CMP #&0A
+     B7A0   B0 22      BCS &B7C4
+     B7A2   AE 36 81   LDX &8136
+     B7A5   BD 52 AF   LDA &AF52,X
+     B7A8   6D 43 81   ADC &8143
+     B7AB   8D 49 81   STA &8149
+     B7AE   20 B8 B8   JSR &B8B8
+     B7B1   B0 11      BCS &B7C4
+     B7B3   AD 49 81   LDA &8149
+     B7B6   6D 51 81   ADC &8151
+     B7B9   38         SEC
+     B7BA   E9 01      SBC #&01
+     B7BC   20 B8 B8   JSR &B8B8
+     B7BF   B0 03      BCS &B7C4
+     B7C1   4C 98 A8   JMP &A898
 .xe_rn
-     B7C8   AD 46 81   LDA &8146
-     B7CB   8D 3F 81   STA &813F
-     B7CE   18         CLC
-     B7CF   6D 49 81   ADC &8149
-     B7D2   90 02      BCC &B7D6
-     B7D4   A9 FF      LDA #&FF
-     B7D6   8D 40 81   STA &8140
-     B7D9   AD 4A 81   LDA &814A
-     B7DC   8D 41 81   STA &8141
-     B7DF   AD 4B 81   LDA &814B
-     B7E2   8D 42 81   STA &8142
-     B7E5   AE 30 81   LDX &8130
-     B7E8   18         CLC
-     B7E9   BD 85 AF   LDA &AF85,X
-     B7EC   6D 3D 81   ADC &813D
-     B7EF   8D 43 81   STA &8143
+     B7C4   AD 4C 81   LDA &814C
+     B7C7   8D 45 81   STA &8145
+     B7CA   18         CLC
+     B7CB   6D 4F 81   ADC &814F
+     B7CE   90 02      BCC &B7D2
+     B7D0   A9 FF      LDA #&FF
+     B7D2   8D 46 81   STA &8146
+     B7D5   AD 50 81   LDA &8150
+     B7D8   8D 47 81   STA &8147
+     B7DB   AD 51 81   LDA &8151
+     B7DE   8D 48 81   STA &8148
+     B7E1   AE 36 81   LDX &8136
+     B7E4   18         CLC
+     B7E5   BD 52 AF   LDA &AF52,X
+     B7E8   6D 43 81   ADC &8143
+     B7EB   8D 49 81   STA &8149
 .xn_run
-     B7F2   AD 43 81   LDA &8143
-     B7F5   29 07      AND #&07
-     B7F7   49 07      EOR #&07
-     B7F9   18         CLC
-     B7FA   69 01      ADC #&01
-     B7FC   CD 42 81   CMP &8142
-     B7FF   90 03      BCC &B804
-     B801   AD 42 81   LDA &8142
-     B804   8D 4B 81   STA &814B
-     B807   AD 43 81   LDA &8143
-     B80A   4A         LSR A
-     B80B   4A         LSR A
-     B80C   4A         LSR A
-     B80D   29 07      AND #&07
-     B80F   A8         TAY
-     B810   CD 36 81   CMP &8136
-     B813   AD 35 81   LDA &8135
-     B816   90 02      BCC &B81A
-     B818   E9 10      SBC #&10
-     B81A   8D 31 81   STA &8131
-     B81D   98         TYA
-     B81E   CD 38 81   CMP &8138
-     B821   AD 37 81   LDA &8137
-     B824   90 02      BCC &B828
-     B826   E9 10      SBC #&10
-     B828   CD 31 81   CMP &8131
-     B82B   90 0D      BCC &B83A
-     B82D   8D 31 81   STA &8131
-     B830   AD 35 81   LDA &8135
-     B833   CC 36 81   CPY &8136
-     B836   90 02      BCC &B83A
-     B838   E9 10      SBC #&10
-.xn_o
-     B83A   18         CLC
-     B83B   69 A0      ADC #&A0
-     B83D   8D A5 84   STA &84A5
-     B840   AD 3F 81   LDA &813F
-     B843   CD 31 81   CMP &8131
-     B846   B0 03      BCS &B84B
-     B848   AD 31 81   LDA &8131
-     B84B   8D 46 81   STA &8146
-     B84E   AD A5 84   LDA &84A5
-     B851   CD 40 81   CMP &8140
-     B854   90 03      BCC &B859
-     B856   AD 40 81   LDA &8140
-     B859   38         SEC
-     B85A   ED 46 81   SBC &8146
-     B85D   90 24      BCC &B883
-     B85F   F0 22      BEQ &B883
-     B861   8D 49 81   STA &8149
-     B864   38         SEC
-     B865   AD 46 81   LDA &8146
-     B868   ED 3F 81   SBC &813F
-     B86B   AC 45 81   LDY &8145
-     B86E   D0 07      BNE &B877
-     B870   18         CLC
-     B871   6D 41 81   ADC &8141
-     B874   4C 7D B8   JMP &B87D
+     B7EE   AD 49 81   LDA &8149
+     B7F1   29 07      AND #&07
+     B7F3   49 07      EOR #&07
+     B7F5   18         CLC
+     B7F6   69 01      ADC #&01
+     B7F8   CD 48 81   CMP &8148
+     B7FB   90 03      BCC &B800
+     B7FD   AD 48 81   LDA &8148
+     B800   8D 51 81   STA &8151
+     B803   AD 49 81   LDA &8149
+     B806   20 81 B8   JSR &B881
+     B809   AD 45 81   LDA &8145
+     B80C   CD 37 81   CMP &8137
+     B80F   B0 03      BCS &B814
+     B811   AD 37 81   LDA &8137
+     B814   8D 4C 81   STA &814C
+     B817   AD A5 84   LDA &84A5
+     B81A   CD 46 81   CMP &8146
+     B81D   90 03      BCC &B822
+     B81F   AD 46 81   LDA &8146
+     B822   38         SEC
+     B823   ED 4C 81   SBC &814C
+     B826   90 24      BCC &B84C
+     B828   F0 22      BEQ &B84C
+     B82A   8D 4F 81   STA &814F
+     B82D   38         SEC
+     B82E   AD 4C 81   LDA &814C
+     B831   ED 45 81   SBC &8145
+     B834   AC 4B 81   LDY &814B
+     B837   D0 07      BNE &B840
+     B839   18         CLC
+     B83A   6D 47 81   ADC &8147
+     B83D   4C 46 B8   JMP &B846
 .xn_f
-     B877   49 FF      EOR #&FF
-     B879   38         SEC
-     B87A   6D 41 81   ADC &8141
+     B840   49 FF      EOR #&FF
+     B842   38         SEC
+     B843   6D 47 81   ADC &8147
 .xn_g
-     B87D   8D 4A 81   STA &814A
-     B880   20 EC AB   JSR &ABEC
+     B846   8D 50 81   STA &8150
+     B849   20 98 A8   JSR &A898
 .xn_n
-     B883   AD 42 81   LDA &8142
-     B886   38         SEC
-     B887   ED 4B 81   SBC &814B
-     B88A   D0 01      BNE &B88D
-     B88C   60         RTS
-     B88D   8D 42 81   STA &8142
-     B890   AD 4B 81   LDA &814B
-     B893   18         CLC
-     B894   6D 43 81   ADC &8143
-     B897   8D 43 81   STA &8143
-     B89A   AD 4B 81   LDA &814B
-     B89D   0A         ASL A
-     B89E   0A         ASL A
-     B89F   0A         ASL A
-     B8A0   18         CLC
-     B8A1   6D 47 81   ADC &8147
-     B8A4   8D 47 81   STA &8147
-     B8A7   90 03      BCC &B8AC
-     B8A9   EE 48 81   INC &8148
-     B8AC   AC 4B 81   LDY &814B
+     B84C   AD 48 81   LDA &8148
+     B84F   38         SEC
+     B850   ED 51 81   SBC &8151
+     B853   D0 01      BNE &B856
+     B855   60         RTS
+     B856   8D 48 81   STA &8148
+     B859   AD 51 81   LDA &8151
+     B85C   18         CLC
+     B85D   6D 49 81   ADC &8149
+     B860   8D 49 81   STA &8149
+     B863   AD 51 81   LDA &8151
+     B866   0A         ASL A
+     B867   0A         ASL A
+     B868   0A         ASL A
+     B869   18         CLC
+     B86A   6D 4D 81   ADC &814D
+     B86D   8D 4D 81   STA &814D
+     B870   90 03      BCC &B875
+     B872   EE 4E 81   INC &814E
+     B875   AC 51 81   LDY &8151
 .xn_c
-     B8AF   20 B8 B8   JSR &B8B8
-     B8B2   88         DEY
-     B8B3   D0 FA      BNE &B8AF
-     B8B5   4C F2 B7   JMP &B7F2
+     B878   20 D1 B8   JSR &B8D1
+     B87B   88         DEY
+     B87C   D0 FA      BNE &B878
+     B87E   4C EE B7   JMP &B7EE
+.xn_bd
+     B881   4A         LSR A
+     B882   4A         LSR A
+     B883   4A         LSR A
+     B884   29 07      AND #&07
+     B886   A8         TAY
+     B887   CD 3C 81   CMP &813C
+     B88A   AD 3B 81   LDA &813B
+     B88D   90 02      BCC &B891
+     B88F   E9 10      SBC #&10
+     B891   8D 37 81   STA &8137
+     B894   98         TYA
+     B895   CD 3E 81   CMP &813E
+     B898   AD 3D 81   LDA &813D
+     B89B   90 02      BCC &B89F
+     B89D   E9 10      SBC #&10
+     B89F   CD 37 81   CMP &8137
+     B8A2   90 0D      BCC &B8B1
+     B8A4   8D 37 81   STA &8137
+     B8A7   AD 3B 81   LDA &813B
+     B8AA   CC 3C 81   CPY &813C
+     B8AD   90 02      BCC &B8B1
+     B8AF   E9 10      SBC #&10
+.xn_o
+     B8B1   18         CLC
+     B8B2   69 A0      ADC #&A0
+     B8B4   8D A5 84   STA &84A5
+     B8B7   60         RTS
+.xn_in
+     B8B8   20 81 B8   JSR &B881
+     B8BB   AD 4C 81   LDA &814C
+     B8BE   CD 37 81   CMP &8137
+     B8C1   90 0C      BCC &B8CF
+     B8C3   18         CLC
+     B8C4   6D 4F 81   ADC &814F
+     B8C7   B0 06      BCS &B8CF
+     B8C9   E9 00      SBC #&00
+     B8CB   CD A5 84   CMP &84A5
+     B8CE   60         RTS
+.xn_no
+     B8CF   38         SEC
+     B8D0   60         RTS
 .xc_nx
-     B8B8   AD 44 81   LDA &8144
-     B8BB   F0 10      BEQ &B8CD
+     B8D1   AD 4A 81   LDA &814A
+     B8D4   F0 10      BEQ &B8E6
 .xn_p
-     B8BD   18         CLC
-     B8BE   AD 4C 81   LDA &814C
-     B8C1   6D 21 01   ADC &0121
-     B8C4   8D 4C 81   STA &814C
-     B8C7   90 03      BCC &B8CC
-     B8C9   EE 4D 81   INC &814D
-     B8CC   60         RTS
+     B8D6   18         CLC
+     B8D7   AD 52 81   LDA &8152
+     B8DA   6D 21 01   ADC &0121
+     B8DD   8D 52 81   STA &8152
+     B8E0   90 03      BCC &B8E5
+     B8E2   EE 53 81   INC &8153
+     B8E5   60         RTS
 .xn_s
-     B8CD   AD 20 01   LDA &0120
-     B8D0   4A         LSR A
-     B8D1   4A         LSR A
-     B8D2   8D 31 81   STA &8131
-     B8D5   18         CLC
-     B8D6   AD 20 01   LDA &0120
-     B8D9   6D 22 01   ADC &0122
-     B8DC   8D 20 01   STA &0120
-     B8DF   4A         LSR A
-     B8E0   4A         LSR A
-     B8E1   38         SEC
-     B8E2   ED 31 81   SBC &8131
-     B8E5   F0 11      BEQ &B8F8
-     B8E7   10 D4      BPL &B8BD
-     B8E9   38         SEC
-     B8EA   AD 4C 81   LDA &814C
-     B8ED   ED 21 01   SBC &0121
-     B8F0   8D 4C 81   STA &814C
-     B8F3   B0 03      BCS &B8F8
-     B8F5   CE 4D 81   DEC &814D
+     B8E6   AD 20 01   LDA &0120
+     B8E9   4A         LSR A
+     B8EA   4A         LSR A
+     B8EB   8D 37 81   STA &8137
+     B8EE   18         CLC
+     B8EF   AD 20 01   LDA &0120
+     B8F2   6D 22 01   ADC &0122
+     B8F5   8D 20 01   STA &0120
+     B8F8   4A         LSR A
+     B8F9   4A         LSR A
+     B8FA   38         SEC
+     B8FB   ED 37 81   SBC &8137
+     B8FE   F0 11      BEQ &B911
+     B900   10 D4      BPL &B8D6
+     B902   38         SEC
+     B903   AD 52 81   LDA &8152
+     B906   ED 21 01   SBC &0121
+     B909   8D 52 81   STA &8152
+     B90C   B0 03      BCS &B911
+     B90E   CE 53 81   DEC &8153
 .xn_x
-     B8F8   60         RTS
+     B911   60         RTS
 .xe_cut
-     B8F9   AD 46 81   LDA &8146
-     B8FC   8D 3F 81   STA &813F
-     B8FF   18         CLC
-     B900   6D 49 81   ADC &8149
-     B903   90 02      BCC &B907
-     B905   A9 FF      LDA #&FF
-     B907   8D 40 81   STA &8140
-     B90A   AD 4A 81   LDA &814A
-     B90D   8D 41 81   STA &8141
-     B910   AD 4B 81   LDA &814B
-     B913   8D 42 81   STA &8142
-     B916   AE 30 81   LDX &8130
-     B919   18         CLC
-     B91A   BD 85 AF   LDA &AF85,X
-     B91D   6D 3D 81   ADC &813D
-     B920   8D 43 81   STA &8143
-     B923   A9 01      LDA #&01
-     B925   8D 4B 81   STA &814B
+     B912   AD 4C 81   LDA &814C
+     B915   8D 45 81   STA &8145
+     B918   18         CLC
+     B919   6D 4F 81   ADC &814F
+     B91C   90 02      BCC &B920
+     B91E   A9 FF      LDA #&FF
+     B920   8D 46 81   STA &8146
+     B923   AD 50 81   LDA &8150
+     B926   8D 47 81   STA &8147
+     B929   AD 51 81   LDA &8151
+     B92C   8D 48 81   STA &8148
+     B92F   AE 36 81   LDX &8136
+     B932   18         CLC
+     B933   BD 52 AF   LDA &AF52,X
+     B936   6D 43 81   ADC &8143
+     B939   8D 49 81   STA &8149
+     B93C   A9 01      LDA #&01
+     B93E   8D 51 81   STA &8151
 .xc_class
-     B928   AD 43 81   LDA &8143
-     B92B   4A         LSR A
-     B92C   4A         LSR A
-     B92D   4A         LSR A
-     B92E   29 07      AND #&07
-     B930   8D A4 84   STA &84A4
-     B933   A8         TAY
-     B934   CD 36 81   CMP &8136
-     B937   AD 35 81   LDA &8135
-     B93A   90 02      BCC &B93E
-     B93C   E9 10      SBC #&10
-     B93E   8D 31 81   STA &8131
-     B941   98         TYA
-     B942   CD 38 81   CMP &8138
-     B945   AD 37 81   LDA &8137
-     B948   90 02      BCC &B94C
-     B94A   E9 10      SBC #&10
-     B94C   8D 32 81   STA &8132
-     B94F   CD 31 81   CMP &8131
-     B952   90 09      BCC &B95D
-     B954   AC 31 81   LDY &8131
-     B957   8D 31 81   STA &8131
-     B95A   8C 32 81   STY &8132
+     B941   AD 49 81   LDA &8149
+     B944   4A         LSR A
+     B945   4A         LSR A
+     B946   4A         LSR A
+     B947   29 07      AND #&07
+     B949   8D A4 84   STA &84A4
+     B94C   A8         TAY
+     B94D   CD 3C 81   CMP &813C
+     B950   AD 3B 81   LDA &813B
+     B953   90 02      BCC &B957
+     B955   E9 10      SBC #&10
+     B957   8D 37 81   STA &8137
+     B95A   98         TYA
+     B95B   CD 3E 81   CMP &813E
+     B95E   AD 3D 81   LDA &813D
+     B961   90 02      BCC &B965
+     B963   E9 10      SBC #&10
+     B965   8D 38 81   STA &8138
+     B968   CD 37 81   CMP &8137
+     B96B   90 09      BCC &B976
+     B96D   AC 37 81   LDY &8137
+     B970   8D 37 81   STA &8137
+     B973   8C 38 81   STY &8138
 .xc_o
-     B95D   18         CLC
-     B95E   AD 32 81   LDA &8132
-     B961   69 A0      ADC #&A0
-     B963   8D A5 84   STA &84A5
-     B966   AD 5B 81   LDA &815B
-     B969   F0 30      BEQ &B99B
-     B96B   AD 43 81   LDA &8143
-     B96E   CD 5D 81   CMP &815D
-     B971   F0 28      BEQ &B99B
-     B973   AD A4 84   LDA &84A4
-     B976   CD 5E 81   CMP &815E
-     B979   F0 0A      BEQ &B985
-     B97B   CD 60 81   CMP &8160
-     B97E   D0 65      BNE &B9E5
-     B980   AD 61 81   LDA &8161
-     B983   B0 03      BCS &B988
+     B976   18         CLC
+     B977   AD 38 81   LDA &8138
+     B97A   69 A0      ADC #&A0
+     B97C   8D A5 84   STA &84A5
+     B97F   AD 61 81   LDA &8161
+     B982   F0 30      BEQ &B9B4
+     B984   AD 49 81   LDA &8149
+     B987   CD 63 81   CMP &8163
+     B98A   F0 28      BEQ &B9B4
+     B98C   AD A4 84   LDA &84A4
+     B98F   CD 64 81   CMP &8164
+     B992   F0 0A      BEQ &B99E
+     B994   CD 66 81   CMP &8166
+     B997   D0 65      BNE &B9FE
+     B999   AD 67 81   LDA &8167
+     B99C   B0 03      BCS &B9A1
 .xc_j1
-     B985   AD 5F 81   LDA &815F
+     B99E   AD 65 81   LDA &8165
 .xc_j
-     B988   CD 31 81   CMP &8131
-     B98B   90 03      BCC &B990
-     B98D   8D 31 81   STA &8131
-     B990   18         CLC
-     B991   69 10      ADC #&10
-     B993   CD A5 84   CMP &84A5
-     B996   B0 03      BCS &B99B
-     B998   8D A5 84   STA &84A5
+     B9A1   CD 37 81   CMP &8137
+     B9A4   90 03      BCC &B9A9
+     B9A6   8D 37 81   STA &8137
+     B9A9   18         CLC
+     B9AA   69 10      ADC #&10
+     B9AC   CD A5 84   CMP &84A5
+     B9AF   B0 03      BCS &B9B4
+     B9B1   8D A5 84   STA &84A5
 .xc_q
-     B99B   AD 3F 81   LDA &813F
-     B99E   CD 31 81   CMP &8131
-     B9A1   B0 03      BCS &B9A6
-     B9A3   AD 31 81   LDA &8131
-     B9A6   8D 46 81   STA &8146
-     B9A9   AD A5 84   LDA &84A5
-     B9AC   CD 40 81   CMP &8140
-     B9AF   90 03      BCC &B9B4
-     B9B1   AD 40 81   LDA &8140
-     B9B4   38         SEC
-     B9B5   ED 46 81   SBC &8146
-     B9B8   90 2B      BCC &B9E5
-     B9BA   F0 29      BEQ &B9E5
-     B9BC   8D 49 81   STA &8149
-     B9BF   38         SEC
-     B9C0   AD 46 81   LDA &8146
-     B9C3   ED 3F 81   SBC &813F
-     B9C6   8D 31 81   STA &8131
-     B9C9   AD 45 81   LDA &8145
-     B9CC   D0 0A      BNE &B9D8
-     B9CE   18         CLC
-     B9CF   AD 41 81   LDA &8141
-     B9D2   6D 31 81   ADC &8131
-     B9D5   4C DF B9   JMP &B9DF
-.xc_f
+     B9B4   AD 45 81   LDA &8145
+     B9B7   CD 37 81   CMP &8137
+     B9BA   B0 03      BCS &B9BF
+     B9BC   AD 37 81   LDA &8137
+     B9BF   8D 4C 81   STA &814C
+     B9C2   AD A5 84   LDA &84A5
+     B9C5   CD 46 81   CMP &8146
+     B9C8   90 03      BCC &B9CD
+     B9CA   AD 46 81   LDA &8146
+     B9CD   38         SEC
+     B9CE   ED 4C 81   SBC &814C
+     B9D1   90 2B      BCC &B9FE
+     B9D3   F0 29      BEQ &B9FE
+     B9D5   8D 4F 81   STA &814F
      B9D8   38         SEC
-     B9D9   AD 41 81   LDA &8141
-     B9DC   ED 31 81   SBC &8131
+     B9D9   AD 4C 81   LDA &814C
+     B9DC   ED 45 81   SBC &8145
+     B9DF   8D 37 81   STA &8137
+     B9E2   AD 4B 81   LDA &814B
+     B9E5   D0 0A      BNE &B9F1
+     B9E7   18         CLC
+     B9E8   AD 47 81   LDA &8147
+     B9EB   6D 37 81   ADC &8137
+     B9EE   4C F8 B9   JMP &B9F8
+.xc_f
+     B9F1   38         SEC
+     B9F2   AD 47 81   LDA &8147
+     B9F5   ED 37 81   SBC &8137
 .xc_g
-     B9DF   8D 4A 81   STA &814A
-     B9E2   20 EC AB   JSR &ABEC
+     B9F8   8D 50 81   STA &8150
+     B9FB   20 98 A8   JSR &A898
 .xc_x
-     B9E5   CE 42 81   DEC &8142
-     B9E8   D0 01      BNE &B9EB
-     B9EA   60         RTS
-     B9EB   EE 43 81   INC &8143
-     B9EE   18         CLC
-     B9EF   AD 47 81   LDA &8147
-     B9F2   69 08      ADC #&08
-     B9F4   8D 47 81   STA &8147
-     B9F7   90 03      BCC &B9FC
-     B9F9   EE 48 81   INC &8148
-     B9FC   20 B8 B8   JSR &B8B8
-     B9FF   4C 28 B9   JMP &B928
+     B9FE   CE 48 81   DEC &8148
+     BA01   D0 01      BNE &BA04
+     BA03   60         RTS
+     BA04   EE 49 81   INC &8149
+     BA07   18         CLC
+     BA08   AD 4D 81   LDA &814D
+     BA0B   69 08      ADC #&08
+     BA0D   8D 4D 81   STA &814D
+     BA10   90 03      BCC &BA15
+     BA12   EE 4E 81   INC &814E
+     BA15   20 D1 B8   JSR &B8D1
+     BA18   4C 41 B9   JMP &B941
 .xm_st
-     BA02   AC 32 81   LDY &8132
-     BA05   30 10      BMI &BA17
-     BA07   A8         TAY
-     BA08   29 0F      AND #&0F
-     BA0A   4A         LSR A
-     BA0B   AA         TAX
-     BA0C   98         TYA
-     BA0D   29 F0      AND #&F0
-     BA0F   18         CLC
-     BA10   69 90      ADC #&90
-     BA12   38         SEC
-     BA13   ED A2 84   SBC &84A2
-     BA16   60         RTS
+     BA1B   AC 38 81   LDY &8138
+     BA1E   30 10      BMI &BA30
+     BA20   A8         TAY
+     BA21   29 0F      AND #&0F
+     BA23   4A         LSR A
+     BA24   AA         TAX
+     BA25   98         TYA
+     BA26   29 F0      AND #&F0
+     BA28   18         CLC
+     BA29   69 90      ADC #&90
+     BA2B   38         SEC
+     BA2C   ED A2 84   SBC &84A2
+     BA2F   60         RTS
 .xs_up
-     BA17   18         CLC
-     BA18   6D 32 81   ADC &8132
-     BA1B   A8         TAY
-     BA1C   29 0F      AND #&0F
-     BA1E   4A         LSR A
-     BA1F   AA         TAX
-     BA20   98         TYA
-     BA21   29 F0      AND #&F0
-     BA23   38         SEC
-     BA24   E9 10      SBC #&10
-     BA26   38         SEC
-     BA27   ED A2 84   SBC &84A2
-     BA2A   60         RTS
+     BA30   18         CLC
+     BA31   6D 38 81   ADC &8138
+     BA34   A8         TAY
+     BA35   29 0F      AND #&0F
+     BA37   4A         LSR A
+     BA38   AA         TAX
+     BA39   98         TYA
+     BA3A   29 F0      AND #&F0
+     BA3C   38         SEC
+     BA3D   E9 10      SBC #&10
+     BA3F   38         SEC
+     BA40   ED A2 84   SBC &84A2
+     BA43   60         RTS
 Processed file 'hot/dx.6502' ok
 .ss_f
-     BA2B   8C 12 BC   STY &BC12
+     BA44   8C 2B BC   STY &BC2B
 .sp_field
-     BA2E   AD 07 81   LDA &8107
-     BA31   8D 64 81   STA &8164
-     BA34   8C A3 84   STY &84A3
-     BA37   8E 07 81   STX &8107
-     BA3A   BD C7 BF   LDA &BFC7,X
-     BA3D   8D 04 2F   STA &2F04
-     BA40   98         TYA
-     BA41   29 7F      AND #&7F
-     BA43   8D 08 81   STA &8108
-     BA46   A8         TAY
+     BA47   AD 07 81   LDA &8107
+     BA4A   8D 6A 81   STA &816A
+     BA4D   8C A3 84   STY &84A3
+     BA50   8E 07 81   STX &8107
+     BA53   BD C7 BF   LDA &BFC7,X
+     BA56   8D 04 2F   STA &2F04
+     BA59   98         TYA
+     BA5A   29 7F      AND #&7F
+     BA5C   8D 08 81   STA &8108
+     BA5F   A8         TAY
 .sf_step
-     BA47   18         CLC
-     BA48   BD C7 BF   LDA &BFC7,X
-     BA4B   79 C7 BF   ADC &BFC7,Y
-     BA4E   8D B7 BF   STA &BFB7
-     BA51   BD BF BF   LDA &BFBF,X
-     BA54   8D B6 BF   STA &BFB6
-     BA57   0D B7 BF   ORA &BFB7
-     BA5A   D0 04      BNE &BA60
-     BA5C   18         CLC
-     BA5D   4C 08 BB   JMP &BB08
+     BA60   18         CLC
+     BA61   BD C7 BF   LDA &BFC7,X
+     BA64   79 C7 BF   ADC &BFC7,Y
+     BA67   8D B7 BF   STA &BFB7
+     BA6A   BD BF BF   LDA &BFBF,X
+     BA6D   8D B6 BF   STA &BFB6
+     BA70   0D B7 BF   ORA &BFB7
+     BA73   D0 04      BNE &BA79
+     BA75   18         CLC
+     BA76   4C 21 BB   JMP &BB21
 .sn_1
-     BA60   20 14 BC   JSR &BC14
-     BA63   A9 01      LDA #&01
-     BA65   8D 06 81   STA &8106
-     BA68   AD 05 81   LDA &8105
-     BA6B   8D B8 BF   STA &BFB8
-     BA6E   A2 00      LDX #&00
-     BA70   AD B6 BF   LDA &BFB6
-     BA73   10 01      BPL &BA76
-     BA75   CA         DEX
+     BA79   20 2D BC   JSR &BC2D
+     BA7C   A9 01      LDA #&01
+     BA7E   8D 06 81   STA &8106
+     BA81   AD 05 81   LDA &8105
+     BA84   8D B8 BF   STA &BFB8
+     BA87   A2 00      LDX #&00
+     BA89   AD B6 BF   LDA &BFB6
+     BA8C   10 01      BPL &BA8F
+     BA8E   CA         DEX
 .sn_2
-     BA76   8E BB BF   STX &BFBB
-     BA79   18         CLC
-     BA7A   6D 0C 80   ADC &800C
-     BA7D   8D 0C 80   STA &800C
-     BA80   8A         TXA
-     BA81   6D 0D 80   ADC &800D
-     BA84   29 07      AND #&07
-     BA86   8D 0D 80   STA &800D
-     BA89   A2 00      LDX #&00
-     BA8B   AD B7 BF   LDA &BFB7
-     BA8E   10 01      BPL &BA91
-     BA90   CA         DEX
+     BA8F   8E BB BF   STX &BFBB
+     BA92   18         CLC
+     BA93   6D 0C 80   ADC &800C
+     BA96   8D 0C 80   STA &800C
+     BA99   8A         TXA
+     BA9A   6D 0D 80   ADC &800D
+     BA9D   29 07      AND #&07
+     BA9F   8D 0D 80   STA &800D
+     BAA2   A2 00      LDX #&00
+     BAA4   AD B7 BF   LDA &BFB7
+     BAA7   10 01      BPL &BAAA
+     BAA9   CA         DEX
 .sn_3
-     BA91   18         CLC
-     BA92   6D 0E 80   ADC &800E
-     BA95   8D 0E 80   STA &800E
-     BA98   8A         TXA
-     BA99   6D 0F 80   ADC &800F
-     BA9C   29 1F      AND #&1F
-     BA9E   8D 0F 80   STA &800F
-     BAA1   8D BA BF   STA &BFBA
-     BAA4   AD 0E 80   LDA &800E
-     BAA7   4E BA BF   LSR &BFBA
-     BAAA   6A         ROR A
-     BAAB   4E BA BF   LSR &BFBA
-     BAAE   6A         ROR A
-     BAAF   4E BA BF   LSR &BFBA
-     BAB2   6A         ROR A
-     BAB3   8D 05 81   STA &8105
-     BAB6   38         SEC
-     BAB7   ED B8 BF   SBC &BFB8
-     BABA   18         CLC
-     BABB   69 06      ADC #&06
-     BABD   A8         TAY
-     BABE   AD B6 BF   LDA &BFB6
-     BAC1   0A         ASL A
-     BAC2   0A         ASL A
-     BAC3   0A         ASL A
-     BAC4   18         CLC
-     BAC5   6D 10 80   ADC &8010
-     BAC8   8D 10 80   STA &8010
-     BACB   AD BB BF   LDA &BFBB
-     BACE   6D 11 80   ADC &8011
-     BAD1   8D 11 80   STA &8011
-     BAD4   18         CLC
-     BAD5   AD 10 80   LDA &8010
-     BAD8   79 22 80   ADC &8022,Y
-     BADB   8D 10 80   STA &8010
-     BADE   AD 11 80   LDA &8011
-     BAE1   79 42 80   ADC &8042,Y
+     BAAA   18         CLC
+     BAAB   6D 0E 80   ADC &800E
+     BAAE   8D 0E 80   STA &800E
+     BAB1   8A         TXA
+     BAB2   6D 0F 80   ADC &800F
+     BAB5   29 1F      AND #&1F
+     BAB7   8D 0F 80   STA &800F
+     BABA   8D BA BF   STA &BFBA
+     BABD   AD 0E 80   LDA &800E
+     BAC0   4E BA BF   LSR &BFBA
+     BAC3   6A         ROR A
+     BAC4   4E BA BF   LSR &BFBA
+     BAC7   6A         ROR A
+     BAC8   4E BA BF   LSR &BFBA
+     BACB   6A         ROR A
+     BACC   8D 05 81   STA &8105
+     BACF   38         SEC
+     BAD0   ED B8 BF   SBC &BFB8
+     BAD3   18         CLC
+     BAD4   69 06      ADC #&06
+     BAD6   A8         TAY
+     BAD7   AD B6 BF   LDA &BFB6
+     BADA   0A         ASL A
+     BADB   0A         ASL A
+     BADC   0A         ASL A
+     BADD   18         CLC
+     BADE   6D 10 80   ADC &8010
+     BAE1   8D 10 80   STA &8010
+     BAE4   AD BB BF   LDA &BFBB
+     BAE7   6D 11 80   ADC &8011
+     BAEA   8D 11 80   STA &8011
+     BAED   18         CLC
+     BAEE   AD 10 80   LDA &8010
+     BAF1   79 22 80   ADC &8022,Y
+     BAF4   8D 10 80   STA &8010
+     BAF7   AD 11 80   LDA &8011
+     BAFA   79 42 80   ADC &8042,Y
 Macro WRAPA:
-     BAE4   C9 80      CMP #&80
-     BAE6   90 02      BCC &BAEA
-     BAE8   E9 50      SBC #&50
+     BAFD   C9 80      CMP #&80
+     BAFF   90 02      BCC &BB03
+     BB01   E9 50      SBC #&50
 .w1
-     BAEA   C9 30      CMP #&30
-     BAEC   B0 02      BCS &BAF0
-     BAEE   69 50      ADC #&50
+     BB03   C9 30      CMP #&30
+     BB05   B0 02      BCS &BB09
+     BB07   69 50      ADC #&50
 .w2
 End macro WRAPA
-     BAF0   8D 11 80   STA &8011
-     BAF3   A2 38      LDX #&38
-     BAF5   AC 0C 80   LDY &800C
-     BAF8   AD B6 BF   LDA &BFB6
-     BAFB   F0 04      BEQ &BB01
-     BAFD   10 01      BPL &BB00
-     BAFF   C8         INY
+     BB09   8D 11 80   STA &8011
+     BB0C   A2 38      LDX #&38
+     BB0E   AC 0C 80   LDY &800C
+     BB11   AD B6 BF   LDA &BFB6
+     BB14   F0 04      BEQ &BB1A
+     BB16   10 01      BPL &BB19
+     BB18   C8         INY
 .sn_4
-     BB00   CA         DEX
+     BB19   CA         DEX
 .sn_5
-     BB01   8C 01 81   STY &8101
-     BB04   8E 02 81   STX &8102
-     BB07   38         SEC
+     BB1A   8C 01 81   STY &8101
+     BB1D   8E 02 81   STX &8102
+     BB20   38         SEC
 .sf_x
 .xl_mk
-     BB08   08         PHP
-     BB09   A9 01      LDA #&01
-     BB0B   8D A8 84   STA &84A8
-     BB0E   A9 10      LDA #&10
-     BB10   AE 07 81   LDX &8107
-     BB13   F0 02      BEQ &BB17
-     BB15   A9 04      LDA #&04
-     BB17   8D A0 84   STA &84A0
-     BB1A   A9 A8      LDA #&A8
-     BB1C   AE 07 81   LDX &8107
-     BB1F   F0 02      BEQ &BB23
-     BB21   A9 9A      LDA #&9A
-     BB23   2C A3 84   BIT &84A3
-     BB26   10 02      BPL &BB2A
-     BB28   A9 7C      LDA #&7C
-     BB2A   AC 08 81   LDY &8108
-     BB2D   F0 02      BEQ &BB31
-     BB2F   A9 18      LDA #&18
-     BB31   85 FB      STA &FB
-     BB33   AD 64 81   LDA &8164
-     BB36   0D 08 81   ORA &8108
-     BB39   D0 03      BNE &BB3E
-     BB3B   4C DF BB   JMP &BBDF
-     BB3E   AD 0E 80   LDA &800E
-     BB41   29 F8      AND #&F8
-     BB43   38         SEC
-     BB44   E9 30      SBC #&30
-     BB46   8D A2 84   STA &84A2
-     BB49   38         SEC
-     BB4A   AD 0E 80   LDA &800E
-     BB4D   FD C7 BF   SBC &BFC7,X
-     BB50   8D A3 84   STA &84A3
-     BB53   38         SEC
-     BB54   AD 0C 80   LDA &800C
-     BB57   FD BF BF   SBC &BFBF,X
-     BB5A   A8         TAY
-     BB5B   A9 FF      LDA #&FF
-     BB5D   8D 5E 81   STA &815E
-     BB60   8D 60 81   STA &8160
-     BB63   AE 64 81   LDX &8164
-     BB66   BD BF BF   LDA &BFBF,X
-     BB69   8D 5C 81   STA &815C
-     BB6C   F0 11      BEQ &BB7F
-     BB6E   10 05      BPL &BB75
-     BB70   8C 5D 81   STY &815D
-     BB73   30 36      BMI &BBAB
+     BB21   08         PHP
+     BB22   A9 01      LDA #&01
+     BB24   8D A8 84   STA &84A8
+     BB27   A9 10      LDA #&10
+     BB29   AE 07 81   LDX &8107
+     BB2C   F0 02      BEQ &BB30
+     BB2E   A9 04      LDA #&04
+     BB30   8D A0 84   STA &84A0
+     BB33   A9 A0      LDA #&A0
+     BB35   AE 07 81   LDX &8107
+     BB38   F0 02      BEQ &BB3C
+     BB3A   A9 95      LDA #&95
+     BB3C   2C A3 84   BIT &84A3
+     BB3F   10 02      BPL &BB43
+     BB41   A9 76      LDA #&76
+     BB43   AC 08 81   LDY &8108
+     BB46   F0 02      BEQ &BB4A
+     BB48   A9 22      LDA #&22
+     BB4A   85 FB      STA &FB
+     BB4C   AD 6A 81   LDA &816A
+     BB4F   0D 08 81   ORA &8108
+     BB52   D0 03      BNE &BB57
+     BB54   4C F8 BB   JMP &BBF8
+     BB57   AD 0E 80   LDA &800E
+     BB5A   29 F8      AND #&F8
+     BB5C   38         SEC
+     BB5D   E9 30      SBC #&30
+     BB5F   8D A2 84   STA &84A2
+     BB62   38         SEC
+     BB63   AD 0E 80   LDA &800E
+     BB66   FD C7 BF   SBC &BFC7,X
+     BB69   8D A3 84   STA &84A3
+     BB6C   38         SEC
+     BB6D   AD 0C 80   LDA &800C
+     BB70   FD BF BF   SBC &BFBF,X
+     BB73   A8         TAY
+     BB74   A9 FF      LDA #&FF
+     BB76   8D 64 81   STA &8164
+     BB79   8D 66 81   STA &8166
+     BB7C   AE 6A 81   LDX &816A
+     BB7F   BD BF BF   LDA &BFBF,X
+     BB82   8D 62 81   STA &8162
+     BB85   F0 11      BEQ &BB98
+     BB87   10 05      BPL &BB8E
+     BB89   8C 63 81   STY &8163
+     BB8C   30 36      BMI &BBC4
 .xm_r
-     BB75   98         TYA
-     BB76   18         CLC
-     BB77   69 37      ADC #&37
-     BB79   8D 5D 81   STA &815D
-     BB7C   4C AB BB   JMP &BBAB
+     BB8E   98         TYA
+     BB8F   18         CLC
+     BB90   69 37      ADC #&37
+     BB92   8D 63 81   STA &8163
+     BB95   4C C4 BB   JMP &BBC4
 .xm_1
-     BB7F   98         TYA
-     BB80   49 80      EOR #&80
-     BB82   8D 5D 81   STA &815D
-     BB85   BD C7 BF   LDA &BFC7,X
-     BB88   F0 21      BEQ &BBAB
-     BB8A   8D 32 81   STA &8132
-     BB8D   AC 08 81   LDY &8108
-     BB90   38         SEC
-     BB91   AD A3 84   LDA &84A3
-     BB94   F9 C7 BF   SBC &BFC7,Y
-     BB97   38         SEC
-     BB98   ED 32 81   SBC &8132
-     BB9B   20 02 BA   JSR &BA02
-     BB9E   8E 5E 81   STX &815E
-     BBA1   8D 5F 81   STA &815F
-     BBA4   18         CLC
-     BBA5   6D A2 84   ADC &84A2
-     BBA8   8D 62 81   STA &8162
+     BB98   98         TYA
+     BB99   49 80      EOR #&80
+     BB9B   8D 63 81   STA &8163
+     BB9E   BD C7 BF   LDA &BFC7,X
+     BBA1   F0 21      BEQ &BBC4
+     BBA3   8D 38 81   STA &8138
+     BBA6   AC 08 81   LDY &8108
+     BBA9   38         SEC
+     BBAA   AD A3 84   LDA &84A3
+     BBAD   F9 C7 BF   SBC &BFC7,Y
+     BBB0   38         SEC
+     BBB1   ED 38 81   SBC &8138
+     BBB4   20 1B BA   JSR &BA1B
+     BBB7   8E 64 81   STX &8164
+     BBBA   8D 65 81   STA &8165
+     BBBD   18         CLC
+     BBBE   6D A2 84   ADC &84A2
+     BBC1   8D 68 81   STA &8168
 .xm_3
-     BBAB   AC 08 81   LDY &8108
-     BBAE   B9 C7 BF   LDA &BFC7,Y
-     BBB1   F0 24      BEQ &BBD7
-     BBB3   8D 32 81   STA &8132
-     BBB6   38         SEC
-     BBB7   AD A3 84   LDA &84A3
-     BBBA   ED 32 81   SBC &8132
-     BBBD   20 02 BA   JSR &BA02
-     BBC0   8D 61 81   STA &8161
-     BBC3   18         CLC
-     BBC4   6D A2 84   ADC &84A2
-     BBC7   8D 63 81   STA &8163
-     BBCA   EC 5E 81   CPX &815E
-     BBCD   D0 05      BNE &BBD4
-     BBCF   A9 FF      LDA #&FF
-     BBD1   8D 5E 81   STA &815E
-     BBD4   8E 60 81   STX &8160
+     BBC4   AC 08 81   LDY &8108
+     BBC7   B9 C7 BF   LDA &BFC7,Y
+     BBCA   F0 24      BEQ &BBF0
+     BBCC   8D 38 81   STA &8138
+     BBCF   38         SEC
+     BBD0   AD A3 84   LDA &84A3
+     BBD3   ED 38 81   SBC &8138
+     BBD6   20 1B BA   JSR &BA1B
+     BBD9   8D 67 81   STA &8167
+     BBDC   18         CLC
+     BBDD   6D A2 84   ADC &84A2
+     BBE0   8D 69 81   STA &8169
+     BBE3   EC 64 81   CPX &8164
+     BBE6   D0 05      BNE &BBED
+     BBE8   A9 FF      LDA #&FF
+     BBEA   8D 64 81   STA &8164
+     BBED   8E 66 81   STX &8166
 .xm_4
-     BBD7   AD 59 81   LDA &8159
-     BBDA   F0 03      BEQ &BBDF
-     BBDC   8D 5A 81   STA &815A
+     BBF0   AD 5F 81   LDA &815F
+     BBF3   F0 03      BEQ &BBF8
+     BBF5   8D 60 81   STA &8160
 .xm_x
-     BBDF   28         PLP
-     BBE0   B0 15      BCS &BBF7
-     BBE2   AD 06 81   LDA &8106
-     BBE5   F0 27      BEQ &BC0E
-     BBE7   A9 00      LDA #&00
-     BBE9   8D 06 81   STA &8106
-     BBEC   AD 0C 80   LDA &800C
-     BBEF   8D 01 81   STA &8101
-     BBF2   A9 38      LDA #&38
-     BBF4   8D 02 81   STA &8102
+     BBF8   28         PLP
+     BBF9   B0 15      BCS &BC10
+     BBFB   AD 06 81   LDA &8106
+     BBFE   F0 27      BEQ &BC27
+     BC00   A9 00      LDA #&00
+     BC02   8D 06 81   STA &8106
+     BC05   AD 0C 80   LDA &800C
+     BC08   8D 01 81   STA &8101
+     BC0B   A9 38      LDA #&38
+     BC0D   8D 02 81   STA &8102
 .fi_4
-     BBF7   AD 05 81   LDA &8105
-     BBFA   8D 03 81   STA &8103
-     BBFD   AD 0E 80   LDA &800E
-     BC00   29 07      AND #&07
-     BC02   18         CLC
-     BC03   69 87      ADC #&87
-     BC05   4A         LSR A
-     BC06   4A         LSR A
-     BC07   4A         LSR A
-     BC08   8D 04 81   STA &8104
-     BC0B   20 35 BC   JSR &BC35
+     BC10   AD 05 81   LDA &8105
+     BC13   8D 03 81   STA &8103
+     BC16   AD 0E 80   LDA &800E
+     BC19   29 07      AND #&07
+     BC1B   18         CLC
+     BC1C   69 87      ADC #&87
+     BC1E   4A         LSR A
+     BC1F   4A         LSR A
+     BC20   4A         LSR A
+     BC21   8D 04 81   STA &8104
+     BC24   20 4E BC   JSR &BC4E
 .fi_5
-     BC0E   EE 00 81   INC &8100
+     BC27   EE 00 81   INC &8100
 .ss_y
-     BC11   A0 00      LDY #&00
-     BC13   60         RTS
+     BC2A   A0 00      LDY #&00
+     BC2C   60         RTS
 Including file hot/partf.6502
 .sp_fgt
-     BC14   AD B6 BF   LDA &BFB6
-     BC17   8D 24 01   STA &0124
-     BC1A   AD B7 BF   LDA &BFB7
-     BC1D   8D 25 01   STA &0125
-     BC20   AD 0C 80   LDA &800C
-     BC23   8D 26 01   STA &0126
-     BC26   AD 0E 80   LDA &800E
-     BC29   8D 27 01   STA &0127
-     BC2C   AD 0F 80   LDA &800F
-     BC2F   8D 28 01   STA &0128
-     BC32   4C 3B BF   JMP &BF3B
+     BC2D   AD B6 BF   LDA &BFB6
+     BC30   8D 24 01   STA &0124
+     BC33   AD B7 BF   LDA &BFB7
+     BC36   8D 25 01   STA &0125
+     BC39   AD 0C 80   LDA &800C
+     BC3C   8D 26 01   STA &0126
+     BC3F   AD 0E 80   LDA &800E
+     BC42   8D 27 01   STA &0127
+     BC45   AD 0F 80   LDA &800F
+     BC48   8D 28 01   STA &0128
+     BC4B   4C 3B BF   JMP &BF3B
 .sp_clp
-     BC35   20 41 BC   JSR &BC41
-     BC38   AE 01 81   LDX &8101
-     BC3B   AC 03 81   LDY &8103
-     BC3E   4C 49 BF   JMP &BF49
+     BC4E   20 5A BC   JSR &BC5A
+     BC51   AE 01 81   LDX &8101
+     BC54   AC 03 81   LDY &8103
+     BC57   4C 49 BF   JMP &BF49
 .sp_st2
-     BC41   38         SEC
-     BC42   AD 01 81   LDA &8101
-     BC45   ED 0C 80   SBC &800C
-     BC48   0A         ASL A
-     BC49   0A         ASL A
-     BC4A   0A         ASL A
-     BC4B   18         CLC
-     BC4C   6D 10 80   ADC &8010
-     BC4F   8D 2D 01   STA &012D
-     BC52   AD 11 80   LDA &8011
-     BC55   69 00      ADC #&00
-     BC57   8D 2E 01   STA &012E
-     BC5A   AD 02 81   LDA &8102
-     BC5D   8D 2A 01   STA &012A
-     BC60   AD 04 81   LDA &8104
-     BC63   8D 2C 01   STA &012C
-     BC66   60         RTS
+     BC5A   38         SEC
+     BC5B   AD 01 81   LDA &8101
+     BC5E   ED 0C 80   SBC &800C
+     BC61   0A         ASL A
+     BC62   0A         ASL A
+     BC63   0A         ASL A
+     BC64   18         CLC
+     BC65   6D 10 80   ADC &8010
+     BC68   8D 2D 01   STA &012D
+     BC6B   AD 11 80   LDA &8011
+     BC6E   69 00      ADC #&00
+     BC70   8D 2E 01   STA &012E
+     BC73   AD 02 81   LDA &8102
+     BC76   8D 2A 01   STA &012A
+     BC79   AD 04 81   LDA &8104
+     BC7C   8D 2C 01   STA &012C
+     BC7F   60         RTS
 .sp_stg
-     BC67   20 41 BC   JSR &BC41
-     BC6A   AD 01 81   LDA &8101
-     BC6D   8D 29 01   STA &0129
-     BC70   AD 03 81   LDA &8103
-     BC73   8D 2B 01   STA &012B
-     BC76   60         RTS
+     BC80   20 5A BC   JSR &BC5A
+     BC83   AD 01 81   LDA &8101
+     BC86   8D 29 01   STA &0129
+     BC89   AD 03 81   LDA &8103
+     BC8C   8D 2B 01   STA &012B
+     BC8F   60         RTS
 Processed file 'hot/partf.6502' ok
 .sp_end
-OVER-32 
+OVER-7 
 Including file hot/part.6502
 .kp_tbeg
 .kb_keys
@@ -2678,7 +3100,7 @@ End macro KBOXJ
      BD17   A8         TAY
      BD18   BD 94 BF   LDA &BF94,X
      BD1B   19 95 BF   ORA &BF95,Y
-     BD1E   8D 27 81   STA &8127
+     BD1E   8D 2D 81   STA &812D
      BD21   AD 5B 2F   LDA &2F5B
      BD24   29 06      AND #&06
      BD26   AA         TAX
@@ -2687,7 +3109,7 @@ End macro KBOXJ
      BD2C   A8         TAY
      BD2D   BD AF BF   LDA &BFAF,X
      BD30   19 B0 BF   ORA &BFB0,Y
-     BD33   0D 27 81   ORA &8127
+     BD33   0D 2D 81   ORA &812D
      BD36   AA         TAX
      BD37   2D 5F 2F   AND &2F5F
      BD3A   8D 2E 2F   STA &2F2E
@@ -2708,13 +3130,13 @@ End macro KBOXJ
      BD62   0A         ASL A
      BD63   0A         ASL A
      BD64   0A         ASL A
-     BD65   8D 27 81   STA &8127
+     BD65   8D 2D 81   STA &812D
      BD68   AD 53 2F   LDA &2F53
      BD6B   0D 54 2F   ORA &2F54
      BD6E   0D 5B 2F   ORA &2F5B
      BD71   0D 5C 2F   ORA &2F5C
      BD74   29 09      AND #&09
-     BD76   0D 27 81   ORA &8127
+     BD76   0D 2D 81   ORA &812D
      BD79   8D 5E 2F   STA &2F5E
 Macro KBOXJ:
 Macro KD:
@@ -2752,12 +3174,12 @@ End macro KBOXJ
      BDB7   0A         ASL A
      BDB8   A9 00      LDA #&00
      BDBA   E9 00      SBC #&00
-     BDBC   8D 67 81   STA &8167
+     BDBC   8D 6D 81   STA &816D
      BDBF   29 22      AND #&22
      BDC1   49 E8      EOR #&E8
      BDC3   8D DF BD   STA &BDDF
      BDC6   98         TYA
-     BDC7   2D 67 81   AND &8167
+     BDC7   2D 6D 81   AND &816D
      BDCA   AA         TAX
 .kj_r
 .kj_l1
@@ -2871,10 +3293,10 @@ End macro KDS
 .sm_u
      BE5B   8A         TXA
      BE5C   E9 2D      SBC #&2D
-     BE5E   8D 26 81   STA &8126
+     BE5E   8D 2C 81   STA &812C
      BE61   2C 00 04   BIT &0400
      BE64   20 5F BF   JSR &BF5F
-     BE67   AE 26 81   LDX &8126
+     BE67   AE 2C 81   LDX &812C
 Macro KDS:
      BE6A   4C 6D BE   JMP &BE6D
      BE6D   EA         NOP
@@ -2901,7 +3323,7 @@ End macro KDS
 End macro KD
 .ss_lf
      BE85   A9 0B      LDA #&0B
-     BE87   8D 26 81   STA &8126
+     BE87   8D 2C 81   STA &812C
 .sl_0
      BE8A   AE 03 2F   LDX &2F03
      BE8D   D0 16      BNE &BEA5
@@ -2912,7 +3334,7 @@ Macro KD:
 Macro KDS:
 End macro KDS
 End macro KD
-     BE92   CE 26 81   DEC &8126
+     BE92   CE 2C 81   DEC &812C
      BE95   D0 F3      BNE &BE8A
      BE97   20 DC 04   JSR &04DC
 Macro KBOXJ:
@@ -3015,10 +3437,10 @@ Processed file 'spr/axth.6502' ok
      BF21   0A         ASL A
      BF22   69 07      ADC #&07
      BF24   49 FF      EOR #&FF
-     BF26   79 85 AF   ADC &AF85,Y
+     BF26   79 52 AF   ADC &AF52,Y
      BF29   29 3F      AND #&3F
      BF2B   18         CLC
-     BF2C   79 25 B0   ADC &B025,Y
+     BF2C   79 F2 AF   ADC &AFF2,Y
      BF2F   C9 39      CMP #&39
      BF31   60         RTS
 .xl_t2n
@@ -3059,17 +3481,17 @@ Including file spr/path.6502
      BF6C   4C 5A B2   JMP &B25A
 Processed file 'spr/path.6502' ok
 .xl_t2
-     BF6F   AD 63 81   LDA &8163
+     BF6F   AD 69 81   LDA &8169
      BF72   38         SEC
-     BF73   F9 A5 AF   SBC &AFA5,Y
-     BF76   D9 E5 AF   CMP &AFE5,Y
+     BF73   F9 72 AF   SBC &AF72,Y
+     BF76   D9 B2 AF   CMP &AFB2,Y
      BF79   90 0A      BCC &BF85
-     BF7B   B9 A5 AF   LDA &AFA5,Y
-     BF7E   ED 63 81   SBC &8163
+     BF7B   B9 72 AF   LDA &AF72,Y
+     BF7E   ED 69 81   SBC &8169
      BF81   C9 10      CMP #&10
      BF83   B0 AD      BCS &BF32
 .xl_t2c
-     BF85   AD 60 81   LDA &8160
+     BF85   AD 66 81   LDA &8166
      BF88   90 95      BCC &BF1F
 .kp_x2
 Processed file 'hot/part.6502' ok
@@ -3133,7 +3555,7 @@ Processed file 'hot/part.6502' ok
      BFCF   8D
      BFD0   05
      BFD1   FE
-     BFD2   20 2B BA   JSR &BA2B
+     BFD2   20 44 BA   JSR &BA44
 .ipc_back
      BFD5   A9 FF      LDA #&FF
      BFD7   8D 05 FE   STA &FE05
@@ -3171,18 +3593,18 @@ Saving file 'build/sp/SP.bin'
      281C   8E 44 BF   STX &BF44
      281F   8E 52 BF   STX &BF52
      2822   8E 05 FE   STX &FE05
-     2825   AD 84 AF   LDA &AF84
+     2825   AD 51 AF   LDA &AF51
      2828   8D 05 2F   STA &2F05
      282B   A9 00      LDA #&00
      282D   8D 06 81   STA &8106
      2830   8D 00 81   STA &8100
      2833   8D 01 2F   STA &2F01
-     2836   8D 28 81   STA &8128
-     2839   8D 29 81   STA &8129
+     2836   8D 2E 81   STA &812E
+     2839   8D 2F 81   STA &812F
      283C   A2 1F      LDX #&1F
 .si_r
-     283E   9D 25 B0   STA &B025,X
-     2841   9D 45 B1   STA &B145,X
+     283E   9D F2 AF   STA &AFF2,X
+     2841   9D 12 B1   STA &B112,X
      2844   CA         DEX
      2845   10 F7      BPL &283E
      2847   A2 13      LDX #&13
@@ -3192,15 +3614,15 @@ Saving file 'build/sp/SP.bin'
      284F   9D 8D 84   STA &848D,X
      2852   CA         DEX
      2853   10 F4      BPL &2849
-     2855   8D 59 81   STA &8159
-     2858   8D 5A 81   STA &815A
+     2855   8D 5F 81   STA &815F
+     2858   8D 60 81   STA &8160
      285B   8D A8 84   STA &84A8
      285E   EE A8 84   INC &84A8
-     2861   8D 5B 81   STA &815B
+     2861   8D 61 81   STA &8161
      2864   8D 07 81   STA &8107
      2867   8D 0D 80   STA &800D
      286A   A9 FF      LDA #&FF
-     286C   8D 2A 81   STA &812A
+     286C   8D 30 81   STA &8130
      286F   8D 09 81   STA &8109
      2872   A2 0F      LDX #&0F
 .si_c
@@ -3244,7 +3666,7 @@ Saving file 'build/sp/SP.bin'
      28C8   49 80      EOR #&80
      28CA   85 60      STA &60
 .kp_init
-     28CC   20 67 BC   JSR &BC67
+     28CC   20 80 BC   JSR &BC80
      28CF   AD 62 80   LDA &8062
      28D2   48         PHA
      28D3   AD 00 2F   LDA &2F00
@@ -3255,51 +3677,51 @@ Saving file 'build/sp/SP.bin'
      28E0   60         RTS
 .xl_run
      28E1   A9 00      LDA #&00
-     28E3   8D 5A 81   STA &815A
-     28E6   AD 39 81   LDA &8139
+     28E3   8D 60 81   STA &8160
+     28E6   AD 3F 81   LDA &813F
      28E9   8D A1 84   STA &84A1
      28EC   A9 FF      LDA #&FF
-     28EE   8D 39 81   STA &8139
-     28F1   8D 5B 81   STA &815B
-     28F4   AE 66 81   LDX &8166
+     28EE   8D 3F 81   STA &813F
+     28F1   8D 61 81   STA &8161
+     28F4   AE 6C 81   LDX &816C
 .xl_1
      28F7   CA         DEX
      28F8   30 0F      BMI &2909
-     28FA   8E 65 81   STX &8165
-     28FD   BD 35 B1   LDA &B135,X
+     28FA   8E 6B 81   STX &816B
+     28FD   BD 02 B1   LDA &B102,X
      2900   AA         TAX
-     2901   20 CD B5   JSR &B5CD
-     2904   AE 65 81   LDX &8165
+     2901   20 A5 B5   JSR &B5A5
+     2904   AE 6B 81   LDX &816B
      2907   10 EE      BPL &28F7
 .xl_e
      2909   AD A1 84   LDA &84A1
-     290C   8D 39 81   STA &8139
+     290C   8D 3F 81   STA &813F
      290F   A9 00      LDA #&00
-     2911   8D 5B 81   STA &815B
+     2911   8D 61 81   STA &8161
      2914   60         RTS
 .dl_rm
      2915   BC 8D 84   LDY &848D,X
      2918   F0 1D      BEQ &2937
-     291A   8E 32 81   STX &8132
-     291D   AE 59 81   LDX &8159
-     2920   CE 59 81   DEC &8159
-     2923   BD 24 B1   LDA &B124,X
-     2926   99 24 B1   STA &B124,Y
+     291A   8E 38 81   STX &8138
+     291D   AE 5F 81   LDX &815F
+     2920   CE 5F 81   DEC &815F
+     2923   BD F1 B0   LDA &B0F1,X
+     2926   99 F1 B0   STA &B0F1,Y
      2929   4A         LSR A
      292A   AA         TAX
      292B   98         TYA
      292C   9D 8D 84   STA &848D,X
-     292F   AE 32 81   LDX &8132
+     292F   AE 38 81   LDX &8138
      2932   A9 00      LDA #&00
      2934   9D 8D 84   STA &848D,X
 .dr_x
      2937   60         RTS
 Including file hot/pot.6502
 .mx_turn
-     2938   A9 9A      LDA #&9A
+     2938   A9 97      LDA #&97
      293A   8D 44 29   STA &2944
      293D   8D 71 29   STA &2971
-     2940   A2 C4      LDX #&C4
+     2940   A2 C2      LDX #&C2
 .mx_rd
      2942   BD 00 FF   LDA &FF00,X
      2945   A8         TAY
@@ -3340,7 +3762,7 @@ Including file hot/pot.6502
      297B   E0 CC      CPX #&CC
      297D   D0 C3      BNE &2942
      297F   AD 44 29   LDA &2944
-     2982   C9 A4      CMP #&A4
+     2982   C9 A1      CMP #&A1
      2984   D0 BC      BNE &2942
      2986   60         RTS
 Processed file 'hot/pot.6502' ok
@@ -7651,5 +8073,5 @@ Including file spr/ax2.6502
 Processed file 'spr/ax2.6502' ok
 aux particles&9800 -&A978 ; timed&A267 -&A978 ; plot logic&A978 -&AFF8  free8 
 Saving file 'build/sp/PAX.bin'
-sprite bank&8000 -&BC77  free32 and3 ; timed code&BC97 -&BEE0 
+sprite bank&8000 -&BC90  free7 and3 ; timed code&BC97 -&BEE0 
 Processed file 'hot/sp.6502' ok
