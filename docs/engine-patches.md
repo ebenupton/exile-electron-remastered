@@ -425,9 +425,10 @@ first page, the odd one (288) in the second and the 32 bytes after it. The four 
 `qn_q` carry, or are not raster-timed; `lw_iq` looks only at the code's address. What did take an image for a page was E42's own: the fill's step (now carries), `build()`, and the jobs' test, which for the odd large
 image also refuses the page after the pool's.
 **Who wins**: first come, first served, and nothing in use is ever taken. No contest to speak of: in no loop of the sets did a boulder's op meet a medium sheet image's (the explosions near it are the coloured &10 and
-&34); simulated on fin10's log, 2 of its 61 and 2 of its 169 publishes found no room, and medium images lost 3 of about 4,300. A page the boulder has left is free to the medium ones at once.
+&34); simulated on fin10's log, 2 of its 61 and 2 of its 169 publishes found no room, and medium images lost 5 of about 4,300. A page the boulder has left is free to the medium ones at once.
 **The fill**: 14K to 15.4K cycles, once for an alignment, as wanted: both together would be 29K in one loop, for one that is often not needed for dozens of loops. Two in one scene (loops 0 and 3), three in another (0, 43, 59); no loop with a
-fill is longer than fin11's by more than one field, and after it the scene's loops go from 5 fields to 3 or 4, the sheet's two draws gone.
+fill is longer than fin11's by more than one field. The scenes themselves are faster, the sheet's two draws gone: 3.313 -> 2.269 fields a loop (53205 on the windows), 4.473 -> 4.329 (75317), 2.781 -> 2.333
+(53000 on B2), 3.121 -> 3.077 (52718).
 **The cost**: a large image's is written at publish (`BF_LC` 94 units; the sheet's was 241). A pair is then 188: no tail has more than 187, so it is drawn at once, as before; one alone is now held for a tail that fits it.
 **Bytes**: hot images 110 -> 117, 242 bytes out (&69, &16 in &33, &53) and 287 in: two pages packed waste less than four. Coverage 85.5% of plotted bytes.
 Flicker fields fin11 -> now: windows 164 -> 71, B2 449 -> 202, B4 1 -> 1. Torn ops 78 -> 71, 230 -> 199, 1 -> 1: the boulder still misses (54 of 62; 144 of 175), but for one display each time and not two or three.

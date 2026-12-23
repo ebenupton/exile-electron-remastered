@@ -11,10 +11,10 @@ ok   main: every free row is zeros on the disc and no listing line assembles int
 ok   game: free rows of 4 bytes or more 29; tools/mapreport.py, by its own scan, 29; all free rows 29
 ok   tile: free rows of 4 bytes or more 88; tools/mapreport.py, by its own scan, 88; all free rows 94; unused but spoken for 12
 ok   spr: free rows of 4 bytes or more 111; tools/mapreport.py, by its own scan, 111; all free rows 112; unused but spoken for 524
-ok   hot: free rows of 4 bytes or more 9; tools/mapreport.py, by its own scan, 9; all free rows 9
+ok   hot: free rows of 4 bytes or more 32; tools/mapreport.py, by its own scan, 32; all free rows 32
 ok   main: free rows of 4 bytes or more 67; tools/mapreport.py, by its own scan, 67; all free rows 69
 ok   thunks &BFDB-&BFFF: the same 37 bytes in the game, tile and hot banks
 ok   TH_MAP: the first 14 bytes are the same in the tile and spr banks
 note the spr bank's copy of &BFDB-&BFFF on the disc is the other three banks' (the loader writes the bank numbers into every copy); TH_AX on the disc the same in hot and spr, TH_PA the same (their immediates are the banks' numbers, written at start-up)
-ok   hot images: 110 images, 205 distinct rectangles (two alignments each, equal ones shared), all inside the four image rows: 2 in room 1, 2 in room 2, 169 in pool, 32 in the man's block
-ALL CHECKS PASS (snapshot of commit 3a7e79e)
+ok   hot images: 117 images, 201 distinct rectangles (two alignments each, equal ones shared), all inside the four image rows: 2 in room 1, 2 in room 2, 165 in pool, 32 in the man's block
+ALL CHECKS PASS (snapshot of commit 7372c50)
