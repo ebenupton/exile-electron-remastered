@@ -3908,6 +3908,7 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     JSR get_object_velocities   ; set object velocities to match
     LDA object_stack_flags      ; get player flags
     STA this_object_angle       ; set object flags_copy2 to match
+    LDY current_object          ; (P64: Y is the slot at determine_what_supporting)
 .not_held_object
     LDA this_object_height      ; calculate_object_maxes inlined (hot caller, 7.5 a loop); the second call site keeps the routine
     CLC
@@ -4618,7 +4619,6 @@ ENDIF
     LDX current_object          ; (plot_object's own, for this path only)
 .L1DFA
 .plot_object
-{
     ; (MIN, docs/minimal-port-plan.md section 17: no plotting is worked out here.  The sprite bank's plot_object
     ; (sp/po.6502, by the thunk TH_SPDRAW) does all of it and leaves every side effect the game reads in zero page:
     ; the views, the off-screen reject, the skip of unchanged objects, Exile's plot_sprite.  Y = 0 back: the
@@ -4699,7 +4699,7 @@ ENDIF
 .p_po_sp                        ; on the screen, or maybe
     LDA E_GEN                   ; port: ok (MIN only: main memory, pf/ipc.6502)
     CMP p_es_g,X
-    BNE p_po_no
+    BNE p_po_ng
     LDA this_object_x_low       ; (section 27, worklist item 29: the low bytes compared as the plotter reads them: sp/plot.6502
     EOR this_object_x_low_old   ; takes them only through used_in_redraw_0ba1 (&F0 across, &F8 down) when nothing is teleporting,
     AND #$F0                    ; and consider_whether_object_has_changed compares the same bits: a move within a pixel is no change)
@@ -4757,55 +4757,22 @@ ENDIF
     JMP pon_cpx
 .p_po_f1
     JMP p_po_first              ; (out of a branch's reach)
+.p_po_ng                        ; (P65) the view has changed: A = E_GEN (on every other way here p_es_g,X was found equal to it)
+    STA p_es_g,X
 .p_po_no                        ; the real plotter (sp/po.6502), by the thunk
     LDA #0
     STA p_es_st,X
-    LDA E_GEN                   ; port: ok (MIN only: main memory, pf/ipc.6502)
-    STA p_es_g,X
     JSR TH_SPDRAW
     LDX current_object
 .p_po_set
-LDA skip_sprite_calculation_flags
-AND #$05
-CMP #$01                ; C = (skip flags & 5) <> 0
-LDA object_stack_flags,X
-AND #$FE
-BCC p_po_fl
-ORA #$01                ; bit 0 := C, as LSR then ROL left it (bit 7 and the rest untouched)
-.p_po_fl
-STA object_stack_flags,X
-.p_po_k
-JMP pon_cpx             ; (item 33: the one caller's return)
-.p_po_first                     ; unchanged and unscrolled: worked out in full, and what it leaves is kept
     LDA skip_sprite_calculation_flags
-    STA p_es_e,X
-    LDA E_GEN                   ; port: ok (MIN only: main memory, pf/ipc.6502)
-    STA p_es_g,X
-    JSR TH_SPDRAW
-    LDX current_object
-    LDA skip_sprite_calculation_flags
-    STA p_es_k,X
-    LDA this_object_x
-    STA p_es_x,X
-    LDA this_object_y
-    STA p_es_y,X
-    LDA this_object_x_low
-    STA p_es_xl,X
-    LDA this_object_y_low
-    STA p_es_yl,X
-    LDA this_object_sprite
-    STA p_es_s,X
-    LDA this_object_palette
-    STA p_es_p,X
-    LDA this_object_flipping_flags
-    STA p_es_f,X
-    LDA this_sprite_width
-    STA p_es_w,X
-    LDA #1
-    STA p_es_st,X
-    BNE p_po_set
-}
-;   (P08: plot_object is here, fallen into: it was JMP plot_object ; (section 27, worklist item 33: its only caller; every return of it is JMP pon_cpx)
+    AND #$05
+    CMP #$01                    ; C = (skip flags & 5) <> 0
+    LDA object_stack_flags,X
+    AND #$FE
+    ADC #$00                    ; bit 0 := C (bit 0 is clear: no carry goes further)
+    STA object_stack_flags,X
+;   (P65: into pon_cpx: every return of plot_object is JMP pon_cpx: section 27, worklist item 33)
 .pon_cpx
     CPX #$00                    ; SMC: operand = player_object_number (initially 0; patched wherever that byte is written)
     BEQ p_plot_player ; is it the player? (out of line: the 15 other objects fall through)
@@ -4830,6 +4797,32 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
     JSR consider_objects_on_secondary_stack
     LDX current_object
     JMP next_object
+.p_po_first                     ; unchanged and unscrolled: worked out in full, and what it leaves is kept
+    LDA skip_sprite_calculation_flags
+    STA p_es_e,X
+    JSR TH_SPDRAW
+    LDX current_object
+    LDA skip_sprite_calculation_flags
+    STA p_es_k,X
+    LDA this_object_x
+    STA p_es_x,X
+    LDA this_object_y
+    STA p_es_y,X
+    LDA this_object_x_low
+    STA p_es_xl,X
+    LDA this_object_y_low
+    STA p_es_yl,X
+    LDA this_object_sprite
+    STA p_es_s,X
+    LDA this_object_palette
+    STA p_es_p,X
+    LDA this_object_flipping_flags
+    STA p_es_f,X
+    LDA this_sprite_width
+    STA p_es_w,X
+    LDA #1
+    STA p_es_st,X
+    BNE p_po_set                ; (always)    ; port: ok (always taken)
 ; Area: cold
 .vs_wait                        ; (P59, scroll_screen's .L1F60: `LDA palette_register_updating : CMP #2 : BCC` and the count zeroed; patch 030 took it
     LDA LW_VS                   ;   out with the video code.  LW_VS: the display ends, counted by the stub (main/lwaft.6502) as the vsync interrupt
@@ -6676,27 +6669,21 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
 .leave_supporting
     JMP do_object_wall_collisions
 ; Area: hot
-.determine_what_supporting
-    LDY this_object_y
-    DEY
-    STY L2A8C+1 ; self modifying code: this_object_y - 1 (dws_body's SBC has C = 1)
-.dws_unp
-    LDX #$05                                    ; (self-modified) the slot whose CMP the last scan made a BIT: put it back
-    LDA #$CD                                    ; CMP abs
-    STA dws_chain,X
-    LDY current_object                          ; this object's own slot (0-15) never supports it: its CMP becomes a BIT, which
-    LDX dws_off,Y                               ; leaves C = 0 for the BCC, so the slot is always passed over
-    STX dws_unp+1
-    LDA #$2C                                    ; BIT abs
-    STA dws_chain,X
+; (P64) this object's own slot is passed over by its x, 0 while the chain runs (the chain's CPX then leaves C = 1), not by a patched opcode
+.determine_what_supporting                      ; Y = current_object (its one caller, 3930)
+    LDX this_object_y
+    DEX
+    STX L2A8C+1
     LDX this_object_x
     DEX
-    DEX                                         ; X = this_object_x - 2: CPX other: C = 1 iff other <= x - 2 (below the range)
+    DEX
     CPX #$FC
-    BCS dws_wrap                                ; x = 0, 1, &FE, &FF (X = &FE, &FF, &FC, &FD): the rolled loop
+    BCS dws_wrap
+    LDA #$00                                    ; this object's own slot: x = 0 while the chain runs, so its CPX leaves C = 1: passed over
+    STA object_stack_x,Y                        ; (C = 0 kept for the ADC)
     STX dws_rx+1
     TXA
-    ADC #$03                                    ; (C = 0) A = this_object_x + 1: CMP other: C = 0 iff other >= x + 2 (above)
+    ADC #$03
     STA dws_ra+1
 .dws_chain
     CPX object_stack_x+0
@@ -6811,7 +6798,10 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
     LDY #$0F
     JSR dws_body
 .dws_n16
-    JMP do_object_wall_collisions               ; (leave_supporting, for the unrolled scan)
+    LDY current_object                          ; (the body's collision way changes Y)
+    LDA this_object_x_old                       ; the byte process_object loaded from there
+    STA object_stack_x,Y
+    JMP do_object_wall_collisions
 .p_dws_set                      ; (R3-06) Y = a slot: its block of dws_chain compares again (CPX abs); Y = slot + 16: the block is a JMP to the next
     LDX p_dws_o,Y               ; one (an empty slot with x = 0 can never be in range: 4 cycles less a scan).  Keeps Y; A, X, N, Z lost
     LDA p_dws_a,Y
@@ -6822,124 +6812,106 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
     STA dws_chain-3,X
     RTS
 ASSERT dws_n16 = dws_chain + 15 * 16
-.dws_off                                        ; the offset of each slot's CMP in dws_chain
-    equb $05,$14,$23,$32,$41,$50,$5F,$6E,$7D,$8C,$9B,$AA,$B9,$C8,$D7,$E6
-.consider_next_support                          ; every exit of the body: back to the scan that called it (Y = &F0 + slot still,
-.dws_rx                                         ; as the original's INY needed)
-    LDX #$00                                    ; (self-modified) this_object_x - 2
+; (P61) each axis: the other object's near edge less this one's far edge, one 16-bit subtraction (on if not above 0), then the two sizes added (on if above 0)
+.consider_next_support
+.dws_rx
+    LDX #$00
 .dws_ra
-    LDA #$00                                    ; (self-modified) this_object_x + 1
+    LDA #$00
     RTS
-.dws_body                                       ; Y = &F0 + slot, C = 1; the other's x is in range
+.p_lg_lo_y
+    BNE consider_next_support
+    LDA sup_lo+1
+    BEQ sup_in
+    BNE consider_next_support
+.sup_c0                         ; the sizes add to 256 or more (sup_hi's operand is wanted as it is, at p_dws_dl)
+    CLC
+    ADC sup_lo+1
+    STA support_overlap_x_low_OR_wall_sprite+2
+    LDA sup_hi+1
+    ADC #$01
+    BCC sup_j                   ; (C is dead)
+    BCS sup_j
+.dws_body
 .p_ws_body
     LDA object_stack_y,Y
 .L2A8C
-    SBC #$53 ; modified to be SBC #(this_object_y - 1)
+    SBC #$53
     CMP #$03
-    BCS dws_ra ; is the other object near us? if not, continue loop (X is untouched: only A to reload)
-    LDX object_stack_sprite,Y
-                                                ; (R4-01: the width is loaded at p_lb3's one use of it, not here)
-    LDA sprite_height_lookup,X
-    STA zp_various_9d ; supporting_object_height
-    LDA object_stack_y,Y
-    STA temp_a_OR_supporting_object_xy
+    BCS dws_ra
     LDA object_stack_y_low,Y
-;; the y direction, then the x direction, unrolled (Port): immediate granularities, direct zero page
-    ORA #$07                           ; (support_granularity_y_or)
+    ORA #$07
     SEC
     SBC this_object_x_max_low+2
-    BCC sup_b2                          ; C1 = carry of the SBC above, kept in the branch instead of PHP/PLP
     AND #$F8
-    SBC #$08
-    STA support_delta_x_low+2
-    LDA temp_a_OR_supporting_object_xy
-    SBC #$00 ; is support_y > this_y_max ?
-    SEC                                 ; C1 = 1 on this path (what PLP restored)
+    STA sup_lo+1
+    LDA object_stack_y,Y
     SBC this_object_x_max+2
-    BPL consider_next_support
-    BMI sup_c2
-.sup_b2                                 ; C1 = 0 path: same as above with CLC in place of SEC (falls into sup_c2: the common path)
-    AND #$F8
-    SBC #$07
-    STA support_delta_x_low+2
-    LDA temp_a_OR_supporting_object_xy
-    SBC #$00
-    CLC                                 ; C1 = 0 on this path
-    SBC this_object_x_max+2
-    BPL consider_next_support
-.sup_c2
-    STA support_delta_x_OR_wall_y_start_lookup_pointer+2
-    LDA zp_various_9b+2
+    BPL p_lg_lo_y
+.sup_in
+    STA sup_hi+1
+    LDX object_stack_sprite,Y
+    LDA sprite_height_lookup,X
     ORA #$07
     SEC
     ADC this_object_width+2
-    BCS sup_c0                          ; C = c0 (carry of the add above), no PHP/PLP; c0 = 1 is the rare case, out of line
-.sup_a2
-    ORA #$07                            ; c0 = 0: high byte = ptr+2 + c1
-    SEC
-    ADC support_delta_x_low+2
+    AND #$F8                    ; (its own size may not be a whole number of lines or columns: the sum rounded as it always was)
+    BCS sup_c0
+.sup_lo
+    ADC #$00
     STA support_overlap_x_low_OR_wall_sprite+2
-    LDA support_delta_x_OR_wall_y_start_lookup_pointer+2
-    ADC #$00 ; is (this_y_max - support_y) > (this_size + support_size)?
-.sup_j2
-    BPL p_lb1                ; (Port: BMI consider_next_support: out of a branch's reach)
+.sup_hi
+    LDA #$00
+    ADC #$00
+.sup_j
     BMI consider_next_support
-.sup_c0
-    ORA #$07                            ; c0 = 1: high byte = ptr+2 + c1 + 1 (ADC #1 adds c1 and the 1)
-
-    ADC support_delta_x_low+2
-    STA support_overlap_x_low_OR_wall_sprite+2
-    LDA support_delta_x_OR_wall_y_start_lookup_pointer+2
-    ADC #$01
-    JMP sup_j2
-.p_lb1
     STA support_overlap_x_OR_wall_y_start_lookup_pointer_4+2
     ORA support_overlap_x_low_OR_wall_sprite+2
-    BNE p_lb3                ; (Port: BEQ consider_next_support: out of a branch's reach)
-.p_lg_inl_cns                    ; (INL) also the target of the BPL below sup_j2 for MIN (L2B2F is out of its reach)
-    JMP consider_next_support
-.p_lb3
+    BEQ consider_next_support
     LDA object_stack_x_low,Y
-    ORA #$0F                           ; (support_granularity_x_or)
-    TAX                                ; Port: X (dead here) holds A, so C1 can be re-made by CPX below (no PHP/PLP)
+    ORA #$0F
     SEC
     SBC this_object_x_max_low+0
     AND #$F0
-    CLC
-    SBC #$0F
-    STA support_delta_x_low+0
+    STA sux_lo+1
     LDA object_stack_x,Y
-                                ; (P53) &98 is not kept here: its readers follow the store above, and play_sound its own
-    SBC #$00 ; is support_y > this_y_max ?
-    CPX this_object_x_max_low+0         ; C = (X >= x_max_low) = the carry the first SBC produced (was PLP)
     SBC this_object_x_max+0
-    BPL p_lg_inl_cns         ; (INL) the JMP consider_next_support above: L2B2F is out of reach once increment_timers is in line
-    STA support_delta_x_OR_wall_y_start_lookup_pointer+0
-    LDX object_stack_sprite,Y           ; (R4-01) the supporting object's width, here where the y test and the first x test have passed
-    LDA sprite_width_lookup,X           ; (X is free: its last use was the CPX above; zero page &9B, which held this, is not written: nothing else reads it)
+    BPL p_lg_lo_x
+.sux_in
+    STA sux_hi+1
+    LDX object_stack_sprite,Y
+    LDA sprite_width_lookup,X
     ORA #$0F
     SEC
     ADC this_object_width+0
-    BCC sup_a0                          ; C = c0 (carry of the add above), no PHP/PLP
-    ORA #$0F                            ; c0 = 1: high byte = ptr+0 + c1 + 1 (ADC #1 adds c1 and the 1)
-
-    ADC support_delta_x_low+0
+    AND #$F0
+    BCS sux_c0
+.sux_lo
+    ADC #$00
     STA support_overlap_x_low_OR_wall_sprite+0
-    LDA support_delta_x_OR_wall_y_start_lookup_pointer+0
-    ADC #$01
-    JMP sup_j0
-.sup_a0
-    ORA #$0F                            ; c0 = 0: high byte = ptr+0 + c1
-    SEC
-    ADC support_delta_x_low+0
-    STA support_overlap_x_low_OR_wall_sprite+0
-    LDA support_delta_x_OR_wall_y_start_lookup_pointer+0
-    ADC #$00 ; is (this_y_max - support_y) > (this_size + support_size)?
-.sup_j0
-    BMI L2B2F ; (a JMP consider_next_support, in range)
+.sux_hi
+    LDA #$00
+    ADC #$00
+.sux_j
+    BMI p_cns2
     STA support_overlap_x_OR_wall_y_start_lookup_pointer_4+0
     ORA support_overlap_x_low_OR_wall_sprite+0
-    BEQ L2B2F ; (a JMP consider_next_support, in range)
+    BNE p_sup_found
+.p_cns2
+    JMP consider_next_support
+.p_lg_lo_x
+    BNE p_cns2
+    LDA sux_lo+1
+    BEQ sux_in
+    BNE p_cns2
+.sux_c0
+    CLC
+    ADC sux_lo+1
+    STA support_overlap_x_low_OR_wall_sprite+0
+    LDA sux_hi+1
+    ADC #$01
+    JMP sux_j
+.p_sup_found
     LDX current_object                          ; we've found two objects which overlap
     TYA                                         ; (02: Y is the slot)
     SEC                                         ; A = supporting_object, with Z, N, C = 1 and V = 0 as the ADC #$10 of &F0 + slot left them
@@ -7003,7 +6975,22 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     TYA                                         ; (02: zero page &AB keeps the original's &F0 + slot; A is dead: LDA #$FF below)
     ORA #$F0
     STA other_object_minus_10_OR_this_object_width_divided_32 ; other_object_minus_10
-    LDX #$06 ; in y direction first (X = 6), then x direction (X = 4)
+.p_dws_dl                       ; (P61) the loop below runs over four distances: the two overlaps and, for X = 2 and 0, how far the other's near edge is
+    SEC                         ; inside this one's far edge, less a line or a column: worked out here, for the few that collide
+    LDA sup_lo+1
+    SBC #$08
+    STA support_delta_x_low+2
+    LDA sup_hi+1
+    SBC #$00
+    STA support_delta_x_OR_wall_y_start_lookup_pointer+2
+    SEC
+    LDA sux_lo+1
+    SBC #$10
+    STA support_delta_x_low+0
+    LDA sux_hi+1
+    SBC #$00
+    STA support_delta_x_OR_wall_y_start_lookup_pointer+0
+    LDX #$06 ; over the four: y, x (X = 6, 4: the overlaps), y, x (X = 2, 0: from the other side)
     LDA #$FF
     STA zp_various_9c ; biggest_overlap
 .L2B51
@@ -7669,6 +7656,51 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     AND #$F8
     ORA #$04
     STA this_object_y_max_low_bumped                  ; and y_max_low_bumped
+                                ; (P62) both squares open and none beside them: no wall can touch it: all nine results 0, and out
+    LDA support_delta_x_OR_wall_y_start_lookup_pointer
+    ORA support_overlap_x_OR_wall_y_start_lookup_pointer_4
+    BNE p_osq_no
+    BIT object_spans_two_squares_x
+    BMI p_osq_no
+    LDA support_delta_y_OR_wall_y_start_base
+    BEQ p_osq_t0
+    CMP #$FF
+    BNE p_osq_no
+    LDA support_overlap_x_low_OR_wall_sprite
+    BMI p_osq_no
+    BPL p_osq_b
+.p_osq_t0
+    LDA support_overlap_x_low_OR_wall_sprite
+    BPL p_osq_no
+.p_osq_b
+    BIT object_spans_two_squares_y
+    BPL p_osq_open
+    LDX support_overlap_y_OR_wall_y_start_base_4
+    INX
+    CPX #$02
+    BCS p_osq_no
+    LDA support_overlap_y_OR_wall_y_start_base_4
+    EOR distance_OR_wall_sprite_4
+    BPL p_osq_no
+.p_osq_open
+    LDA support_overlap_y_OR_wall_y_start_base_4
+    EOR #$FF
+    AND this_object_y_max_low_bumped
+    STA find_carry
+    LDA #$00
+    STA zp_various_a3
+    STA wall_collision_count_left
+    STA wall_collision_count_right
+    STA wall_collision_count_top
+    STA wall_collision_count_bottom
+    STA velocity_x
+    STA velocity_y
+    STA wall_collision_top_minus_bottom
+    STA wall_collision_bottom_minus_top
+    LSR wall_collision_top_or_bottom
+    SEC
+    JMP dws_ret
+.p_osq_no
     LDA this_object_x_low
     LSR A
     LSR A
@@ -7686,7 +7718,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .csl1_99
     SEC
     SBC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
-    BCC csl1_a6z                ; (P09: the commonest way's constant result, below)
+    BCC csl1_a6
     CMP this_object_height
     BCC csl1_a4
     LDA this_object_height
@@ -7697,14 +7729,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .p_csl1_ff
     LDA #$FF
     BCS csl1_99                 ; (always: C = 1)
-.csl1_a6z                       ; (P09) zp_various_a2 = 0 (stored at the top, not rewritten on this way)
-    LDA this_object_height
-    BIT object_spans_two_squares_y
-    BMI csl1_sec2               ; the second square: as before
-    BIT support_overlap_x_low_OR_wall_sprite
-    BPL csl1_nd7                ; A = the height, a2 = a3 = 0: the subtracting way as before
-    LDA #$00                    ; a2 = a3 = 0: csl1_dc's result is 0
-    BEQ csl1_done               ; (always)
 .csl1_a4
     STA zp_various_a2
 .csl1_a6
@@ -7782,9 +7806,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .L2FCC
     STA find_carry ; y_max_minus_wall_base
     STA smc_cmp_fc+1 ; SMC: patch the CMP operand below
-    LDA support_delta_x_OR_wall_y_start_lookup_pointer ; (CWO, an/CWO.md) both pointers' low bytes 0: perhaps both squares
-    ORA support_overlap_x_OR_wall_y_start_lookup_pointer_4 ; open (p_lg_cwo_t, out of line); else the loop as it is
-    BEQ p_lg_cwo_t
 .collision_width_loop
     LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y ; wall_y_start_lookup_pointer               ; for each chunk, consider:
 .smc_cmp_a0
@@ -7829,37 +7850,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .L300B
     LDY #$00
     BEQ collision_width_loop_with_recalc
-.p_lg_cwo_t                     ; (CWO) open = base &00 with wall_sprite bit 7 set, or base &FF with it clear (pointer low 0):
-    LDA support_delta_y_OR_wall_y_start_base          ; then the top test's CMP/ROR/EOR leaves N = 1 at every column and y
-    BEQ p_lg_cwo_t0
-    CMP #$FF
-    BNE p_lg_cwo_no
-    LDA support_overlap_x_low_OR_wall_sprite
-    BMI p_lg_cwo_no
-    BPL p_lg_cwo_b              ; (always)
-.p_lg_cwo_t0
-    LDA support_overlap_x_low_OR_wall_sprite
-    BPL p_lg_cwo_no
-.p_lg_cwo_b                     ; the bottom square (&80-&83), the same
-    LDA support_overlap_y_OR_wall_y_start_base_4
-    BEQ p_lg_cwo_b0
-    CMP #$FF
-    BNE p_lg_cwo_no
-    LDA distance_OR_wall_sprite_4
-    BMI p_lg_cwo_no
-    BPL p_lg_cwo_cnt            ; (always)
-.p_lg_cwo_b0
-    LDA distance_OR_wall_sprite_4
-    BPL p_lg_cwo_no
-.p_lg_cwo_cnt                   ; both open: no chunk finds a wall, so the loop only counts (its DEX..BCC, its two exits;
-    DEX                         ; A and C differ from the loop's at both exits and are dead there; V untouched)
-    BMI collision_width_loop_done
-    INY
-    CPY #$08
-    BCC p_lg_cwo_cnt
-    BCS p_lg_cwo_next           ; (BY: always)
-.p_lg_cwo_no
-    JMP collision_width_loop
 .cwld_open                      ; (P04) both counts 0 (A = 0): what the block below leaves for 0 and 0
     STA velocity_x
     STA wall_collision_top_minus_bottom
@@ -7907,7 +7897,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .csr_99
     SEC
     SBC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
-    BCC csr_a6z                 ; (P09: as the left side's)
+    BCC csr_a6
     CMP this_object_height
     BCC csr_a4
     LDA this_object_height
@@ -7968,14 +7958,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     BNE from_do_wall_collision
 .csr_dwj
     BNE do_wall_collision
-.csr_a6z                        ; (P09) zp_various_a2 = 0
-    LDA this_object_height
-    BIT object_spans_two_squares_y
-    BMI csr_sec
-    BIT support_overlap_x_low_OR_wall_sprite
-    BPL csr_sub
-    LDA #$00                    ; a2 = a3 = 0: csr_dc's result is 0
-    BEQ csr_done                ; (always)
 .csr_d7
     LDA zp_various_a2
 .csr_dc

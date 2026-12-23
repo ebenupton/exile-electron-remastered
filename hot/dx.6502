@@ -33,7 +33,8 @@ XB_TV  = 34                     \ the tail's own vertical step
 ASSERT XB_NT = 185               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
 XB_BIG = 165                    \ an op this big never waits: no tail would hold it
 XB_HD  = 180                    \ (E46) ... it waits for a tail with this much (the most is 187, after the least tick)
-FW_N   = 2                      \ (E50) the tails an op the foreground waits for may yet wait for one that holds it
+FW_N   = 25                     \ (E50, round eight) the tails an op the foreground waits for may wait for one that holds it: a safety stop, half a second, not a limit: the target
+                                \ stands still while the game waits, so the view arrives (at most ten lines and six columns behind) and a tail without a step comes
 XB_SAFE = 173                   \ an op is not costed when this much is left and it is the only one queued (E49: over a large pair's 172, hot/bf.6502 BF_LC: it was 150,
                                 \ and pairs were begun, uncosted, in tails of 152 and 166)
 \ (pm, plan section 65) the player first, never shown half drawn: its op (slot 0's) starts only if its cost with a margin fits the time
