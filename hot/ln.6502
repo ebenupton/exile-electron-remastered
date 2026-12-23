@@ -49,27 +49,19 @@ ln_en = ln_c + 1
 .ln_c1
     CPY ln_l
     BCS ln_c0
-    LDA ln_l                    \ (X: the first line of it that is drawn: ln_l - 8, or the first of all)
-    SEC
-    SBC #8
-    BCC ln_h
-    CMP ln_s
-    BCS ln_w
-.ln_h
-    LDX ln_s                    \ part of a cell: the units' room is kept for whole ones
-    BCC ln_p                    \ (always)
-.ln_w
-    TAX
+    LDA jq_g                    \ a whole cell row of eight lines goes to the units while there is room for its columns
+    CMP x_nc
+    BCC ln_p
     LDA ln_en
     CMP ln_l
     BCC ln_p
-    LDA jq_g
-    CMP x_nc
+    JSR ln_f1
     BCS ln_o
 .ln_p
     LDA x_a + 1
     CMP #&7F                    \ (the ring's end may be in it)
     BCC ln_r
+    JSR ln_f1
 .ln_o                           \ by the plain loop, or queued by it: lines X to ln_l (or the last of all)
     STX x_r
     LDA ln_l
@@ -91,6 +83,19 @@ ln_en = ln_c + 1
     STY ln_lm + 1               \ (so that the next line is looked for in the next cell row)
     JMP ln_nx
 .ln_x
+    RTS
+.ln_f1                          \ X = the first line of the cell row that is drawn: ln_l - 8 (C = 1: it is whole above), or the first of all (C = 0)
+    LDA ln_l
+    SEC
+    SBC #8
+    BCC ln_f2
+    CMP ln_s
+    BCC ln_f2
+    TAX
+    RTS
+.ln_f2
+    LDX ln_s
+    CLC
     RTS
 .ln_r                           \ by lines: the screen operands of the nine blocks: x_a + 8 - ln_l, 8 more each
     STY ln_y
@@ -147,10 +152,21 @@ NEXT
     BEQ P% + 4
     LDA #LO(ln_t + 33)
     STA ln_nx + 1
+    LDA x_cp                    \ (the same columns as the last span's, as when an object moves up or down: they are set)
+    CMP ln_b + 1
+    BNE ln_g4
+    LDA x_cp + 1
+    CMP ln_b + 2
+    BNE ln_g4
+    LDA x_nc
+    CMP ln_n
+    BEQ ln_g2
+.ln_g4
     LDX ln_j                    \ (the block the last span ended with a JMP: a block again)
     LDA #&B9
     STA ln_b,X
     LDA x_nc
+    STA ln_n
     STA ln_y
     LDX #0                      \ each column's image operand
     LDA x_cp
