@@ -23,13 +23,14 @@
 \ the window and its step both hold (cl_x, cl_w) and, by class, to the rows the ring holds now and after the step
 \ prepared (LW_XD: its lines; 0 when the tail made no step).
 NSLOT = 16
-\ (s47) the tail's time before display end, 64-cycle units, by what the playfield's tail did (sp_field's Y, X): measured
-XB_ID  = 168                    \ nothing: no step prepared
-XB_ST  = 154                    \ a step prepared (sp_field's particles' work)
-XB_SQ  = 124                    \ a map square made
+\ (s47) the tail's time before display end, 64-cycle units, by what the playfield's tail did (sp_field's Y, X): measured (E47: 2 less, what sp_exec's
+\ own start takes)
+XB_ID  = 166                    \ nothing: no step prepared
+XB_ST  = 152                    \ a step prepared (sp_field's particles' work)
+XB_SQ  = 122                    \ a map square made
 XB_LD  = 8                      \ an L job's draw: this + 8 a column + its record's cost (xr_ci), a record it drew (pm, plan section 65: a bound)
 XB_TV  = 24                     \ the tail's own vertical step
-ASSERT XB_NT = 189               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
+ASSERT XB_NT = 187               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
 XB_BIG = 165                    \ an op this big never waits: no tail would hold it
 XB_HD  = 180                    \ (E46) ... it waits for a tail with this much (the most is 187, after the least tick)
 XB_SAFE = 150                   \ an op is not costed when this much is left and it is the only one queued
@@ -81,17 +82,9 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     PHA
     LDA TH_SPB                  \ this bank current before interrupts are enabled
     STA TH_CUR
-.sx_c
-    SEI                         \ (pm, plan section 65) the tick's time charged to the tail's (xb) now that it has run: SND_C0, and SND_CC (or
-    LDA xb                      \ one more) each channel it ticked (snd_n, main/snd.6502 st_go), xb at least 0; snd_n begun again.  With I set:
-    SEC                         \ a display end now (which zeroes xb: main/snd.6502 pm_nst) cannot fall between the read and the store
-    SBC snd_n
-    BCS P% + 4
-    LDA #0
-    STA xb
-    LDA #SND_C0
-    STA snd_n
-    CLI
+.sx_c                           \ (E47: the sound tick is no longer charged here.  It was the tail's first act once; since E16 it is its last, or the long slot's units'
+    CLI                         \ (main/sndl.6502 sq_end), and the charge, up to 54 units, only kept ops waiting for time that was there: the clock has 1.2
+                                \ units gone here whatever ticked.  A tick that then runs past the display end is owed or finished in the next field, as always)
 \ xe_run: every queued slot, in order, up to the one the foreground owns (if any: it and those after wait for the next tail)
 .xe_run
     LDA xl_f                    \ (s47) an L job: the drawn records that meet it (the column brought in among their columns, or

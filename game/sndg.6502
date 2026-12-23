@@ -8,6 +8,8 @@
     LDX #1
     JSR increment_game_time_X   \ (the carry into the next bytes: the game's own routine)
 .st_t
+    LDA #SND_C0                 \ (E47: begun here: st_div asks whether any channel ticked (E8); nothing charges the tail with it any more)
+    STA snd_n
     LDA snd_rnd                 \ (the pseudo-random byte steps every field: 8-bit LFSR.  TK2: here, before the scan, with the second divider's
     ASL A                       \ 0, so that a tick with every channel at rest goes straight to its end)
     BCC P% + 4
@@ -217,8 +219,6 @@
     JSR sq_del
     BCC nx_d
     JSR snd_run                 \ (the last tick's items are still owed: this one here, I set)
-    LDA #SND_C0                 \ as sp_exec leaves them when it finds nothing: the tick's charge begun again, the next field's time
-    STA snd_n
 .nx_d
     LDA #XB_NT
     STA XB_Z
@@ -248,8 +248,6 @@
     LDX #1
     JSR increment_game_time_X
 .sd_x
-    LDA #SQ_CH                  \ (E17) a tick handed over is charged to the next tail's time as its hand-over only
-    STA snd_n
     CLC
     RTS
 .sd_no
