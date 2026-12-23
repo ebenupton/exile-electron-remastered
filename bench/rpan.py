@@ -18,7 +18,8 @@ def tables(tree):
         for v in (0, 1): a = hl[2 * n + v] | hh[2 * n + v] << 8; iv.append((a, a + ((W[s] + v + 1) // 2) * H[s], 1, s, hp[n], hs[n] >> 7, v))
     sl = g(S['sp_sl'], 0x7D); sh = g(S['sp_sh'], 0x7D) & 0xBF; sa = sorted((sl[s] | sh[s] << 8, s) for s in range(0x7D) if sh[s])
     hiv = sorted(iv); return S, W, H, hiv, sa, g(S['sp_xt'], 16)
-NB = lambda S: 6 if 'bg_fd' in S else 4      # (the pool's places)
+BIG6 = lambda S: 'bg_fd' in S
+NB = lambda S: 6 if BIG6(S) else 4      # (the pool's places)
 rows = []; pub = []; mxt = 0; nloops = 0; lf = []
 for di, d in enumerate(dirs):
     tree = open(d + '/tree').read().strip() if os.path.exists(d + '/tree') else open(os.path.dirname(d) + '/tree').read().strip()
@@ -37,7 +38,7 @@ for di, d in enumerate(dirs):
         r = dd ^ role; n = A['n'][ix, r]; ff = A['f'][ix, r]; hc = A['hc'][ix, r]; cp = A['cpl'][ix, r] | A['cph'][ix, r] << 8; hot = (ff >> 7) & 1
         use = (n > 0) & ok
         j = np.clip(np.searchsorted(hst, cp, 'right') - 1, 0, len(hst) - 1); hok = (cp >= hinf[j, 0]) & (cp < hinf[j, 1])
-        bf = np.zeros(m, bool) if 'bk_s' not in S else (hot == 1) & (A['k'][ix, r] >= 0x80) & (A['k'][ix, r] < 0x90); bi = np.where(A['k'][ix, r] >= (0x88 if 'bg_fd' in S else 0x84), A['k'][ix, r] & 3, A['k'][ix, r] & 7) % NB(S)   # (E42, E43: an image in the pool: hot/bf.6502)
+        bf = np.zeros(m, bool) if 'bk_s' not in S else (hot == 1) & (A['k'][ix, r] >= 0x80) & (A['k'][ix, r] < 0x90); bi = np.where(A['k'][ix, r] >= (0x88 if BIG6(S) else 0x84), A['k'][ix, r] & 3, A['k'][ix, r] & 7) % NB(S)   # (E42, E43: an image in the pool: hot/bf.6502)
         assert (hok | bf | (hot == 0) | ~use).all(), (d, 'a hot record outside every rectangle')
         js = np.clip(np.searchsorted(sst, cp, 'right') - 1, 0, len(sst) - 1)
         spr = np.where(hot == 1, hinf[j, 3], ssp[js]); ac = np.where(hot == 1, hinf[j, 5], ff & 1)
