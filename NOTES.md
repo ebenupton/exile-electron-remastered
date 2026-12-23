@@ -40,6 +40,22 @@ The boulder separately: does a hot pair fit a tail at all (10-11K cycles against
 Measure before / after on windows, B2, B4: torn ops by sprite and in total, displayed fields showing a half-drawn sprite, speed table, lateness, ten loops.  Evicting small hot
 images is allowed.  A small mean cost is acceptable, stated; own worst 1% more than about 0.5% worse: STOP and bring the numbers.  Then final gates, dist/, REPORT.md, explainer, notes.
 
+### ROUND EIGHT: THE GOAL (the user, 2026-12-23), begins when fin13 is gated and installed
+Verbatim: "okay, once done, I want you to drive this to completion: zero flickers anywhere, performance up by another 5% on the worst loops without sacrificing more than 5% on the fastest loops; consider using the static
+analysis tools and an opus window grind; no other sacrificing (including audio) to get there".  Work to the end without stopping for decisions; come back early only if something the user alone can decide blocks everything.
+**Not to be sacrificed**: audio (sequences and timing), particle fidelity (no lower than fin13 in any scene), scroll smoothness and lag, the man never torn, lateness max 1, every update shown, pictures, input latency, state identity
+(dead scratch by the rules), save files, no shears for flicker, the two-field minimum, four banks, no new work in the long slot.
+**A. Zero flicker, by construction then by measurement.** (1) No op starts unless it is certain to finish: a proven upper bound for every op (all images, ways, clips, alignments, ring wrap, interrupts' restarts), a true reading of the time
+left, no op over the best tail.  Enumerate every image pair the game CAN show; list those over a clean tail.  (2) An op that does not fit waits; E50's two-tail limit goes if the wait is proved to end (two big ops and the man together
+too).  (3) The waits may cost up to 5% on the fastest loops; worst loops win theirs back in B.  (4) Measure on windows, B2, B4, all of B1 and the playthrough in pieces.  Target 0 fields; explain every one left; a standing gate.
+**B. 5% off the worst loops against fin13**: own worst 1% in cycles, the same loops, mean of the four twins; beside it the ten loops and B2 / B4's worst 1%.  Fastest loops: the lightest quarter by fin13's cycles, both capped, at most 5% slower.
+(1) Static analyser: port/min/grind and port/tools/grind into port4/tools/grind, on the current source, plus what is new.  (2) Window grind: overlapping windows of ALL hot code, weighted by a fresh profile of the worst loops, Opus reviewers
+(model opus) that only write proposals, at most 6 at once, no emulators, exact cycles and bytes; a second round with other boundaries if the first pays.  (3) Merge myself, one stream, batches bisected; exact ones first, then dead scratch;
+each kept change in the patch series with its reason.  (4) Structural ideas compete on worst-loop cycles a byte: pool fills (7,700 each), repeated work, publish and executor overheads, unused tail time, the frame's 27,700 a field (raster
+margins must hold).  (5) Hold some heavy scenes out of the choosing and report their gain apart.
+**C. Finish**: full gates, dist/, REPORT.md (flicker per set, worst loops, fastest loops, the no-sacrifice list before and after), explainer, notes.  Intermediate builds into dist/ as they pass.  A target missed: say by how much, what was
+tried, what it would take; do not bend a measure.  Machine limits as they are; commit each kept step.
+
 ### Round six (the boulder's SPACE): DONE.  fin12 (E43, the pool) is the good build: every gate passed, dist/exile-electron.ssd is its image
 The user (2026-12-23): why not one contiguous pool; "Do the space then we'll worry about the time".  **The time round is next and not begun: docs/audits/boulder-time.md has its figures** (a pair takes 188
 units, the best tail has 187; the target is 100 to 120, and the budget xb is wrongly 0 after a forced op of the man's).
