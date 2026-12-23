@@ -10,7 +10,6 @@
 BF_N = 4
 BF_LC = 86                      \ a large hot image's cost, 64-cycle units (E49: by lines: hot/lntest.py: a pair takes 171 at most with no room in the units, 161 with it): so a
                                 \ pair begins only in a tail with 172 or more, which is one with nothing in it before
-.bk_s       EQUB &FF, &FF, &FF, &FF     \ each buffer's image: sprite, palette, across + alignment
 .bk_p       SKIP BF_N
 .bk_a       SKIP BF_N
 .bk_g       SKIP BF_N                   \ bit 7: a large image, in the page's first place

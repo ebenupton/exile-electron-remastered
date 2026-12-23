@@ -62,6 +62,8 @@ GUARD IPC
 .w_y        EQUW 0              \ the ring address of its first cell
 .w_pa       EQUW 0
 .ct_a       SKIP 16             \ the colour tables: each one's across (&FF: none); palette: ct_p (after the loops)
+.bk_s       SKIP 4              \ (E42, hot/bf.6502) the pool's images: each place's sprite, &FF none: all empty at a start and a jump, with ct_a (sp_init), so that a
+ASSERT bk_s = ct_a + 16         \ game restored and one that was saved and goes on have the same pool: it decides which tail holds an op, and so the fields a wait takes
 .r576l      FOR r, -6, 25 : EQUB LO(576 * r) : NEXT             \ 576 x (rows from the window's top one), for -6 to 25
 .r576h      FOR r, -6, 25 : EQUB HI(576 * r) : NEXT
 \ (pa: the particles' tables kp_gadd, kp_ptx, kc_amod are AUX's: spr/pa.6502)
@@ -503,7 +505,7 @@ ORG SPLOW_ORG                   \ (s47: main memory, the game's low image: main/
     LDA #&FF
     STA W_own
     STA q_ks                    \ (the plotter: no image is the last one's)
-    LDX #15
+    LDX #19                     \ (and bk_s: the pool empty)
 .si_c
     STA ct_a,X
     DEX

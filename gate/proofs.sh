@@ -4,7 +4,8 @@
 # The reference for the informational "never saved" comparison is bench's tn-NAME (the product build's own TN run) if it exists, else tn-NAMEv.
 R=/Users/ebenupton/exile/port4; PS=/Users/ebenupton/exile/port/build/min/stage; G=$R/build/stage/gate/$1; BS=$R/build/stage/bench; N0=$1; shift; mkdir -p $G; cd $R
 T=$BS/tree-$N0; [ -d $T ] || { echo "no tree-$N0: bench/snap.sh first"; exit 1; }
-one() { L=$1; N=$((115570 - L - 1)); O=$G/proof-$L; mkdir -p $O; cp $T/build/min/e/exile-min.ssd $O/d.ssd
+one() { L=$1; N=${PROOFN:-$((115570 - L - 1))};   # (PROOFN: a short one, for finding a fault: never the gate)
+  O=$G/proof-$L; mkdir -p $O; cp $T/build/min/e/exile-min.ssd $O/d.ssd
   ENV="BUILD=$T/build/min/e SPSYM=$T/build/sp/symbols.txt PFSYM=$T/build/pf/symbols.txt PICTMP=$O PIC=0 ELKX=$PS/ui/elkx/elkx-tnfs"; EL=$R/gate/h/elkrun-sv.mjs
   env $ENV TN="1 30" BOOTDISC=$O/d.ssd SAVEAT=$L SAVENAME=P$L CONTINUE=1 SAVEDUMP=1 TRACEOUT=$O/a.trace GTOUT=$O/a.gt node $EL $((L + 1 + N)) > $O/a.log 2>&1
   RNG=$(grep -o "@rng [0-9a-f]*" $O/a.log | cut -d' ' -f2)
