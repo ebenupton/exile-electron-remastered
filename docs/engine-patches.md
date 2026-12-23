@@ -459,3 +459,27 @@ other or the rest. By cost, not by sprite. Alone, on fin12: flicker fields 71 ->
 ## E47 (round seven, the user's: movable work in some other field) The sound tick's stale charge gone
 The tick has been the tail's last act, or the long slot's units', since E16, but `sp_exec` still took its cost from the budget before the drawing: 41 units or more in a tenth of all tails, when the clock shows 1.2 units gone. The
 charge is gone; the 1.2 are in the tail times (`XB_NT` 187, `XB_ID` 166, `XB_ST` 152, `XB_SQ` 122); `snd_n` is begun at the tick's own head, for the one test that needs it (`st_div`). 10 hot bytes and 4 game bytes freed.
+**What the stale charge had hidden**: the man's requirement after a tail's wait was his margin less 66, which for his usual margin (28) is 38 units under his own cost, so he began in tails he could not finish (his torn ops
+3 -> 8 with the charge gone). It is his modelled cost now. `bench/tails.py` measures each kind of tail against the clock: a plain one has 185 to 187 (`XB_NT` 185), one that made its own step at least 43 (`XB_TV` 24 -> 34).
+
+## E45 (round seven) The difference image: NOT merged, on branch `e45-shelf` by the user's decision
+A move of a pixel or two lines as one image, the old picture exclusive-or the new, made by the game when it publishes and drawn by the tail like any hot image: 104 units on average for a pair's 205. With six pool places,
+E46, E47 and E48, against the capped build: flicker fields 68 -> 15 (windows) and 184 -> 62 (B2), 2 sheared, but 2 -> 7 on B4; speed the same (own worst 1% -0.06%). 326 bytes of pool, some 430 of code. The user preferred the
+two images drawn whole in the tail's own time: E49.
+
+## E48 (round seven) The hot set ranked by what an image is worth now
+`hot/mksp.py` valued every image as if losing it meant the sheet. Since E42 an image of 40 to 133 bytes that is not hot comes from the pool: modelled on the logs, that costs 0.07 to 0.5 of the sheet's cost, 0.23 over all of them. Such
+an image's use now counts 30% (`BFW`), so small images, which have nowhere else to go, keep their places.
+
+## E49 (round seven) Large images by lines: the pair in one tail
+**The field accounted for** (`bench/fieldacct.py`, from an instruction trace; an even pair, its 16 job columns queued, 53205): from the window's exit to display end 12,484 cycles; 327 before the op (the stub 138, `sp_exec` and the queue
+189); the op itself 12,785, so 630 too many at its best, and 1,400 to 2,200 with odd images. The time round the op was already its own; the waste was inside: 6,123 on bytes written and read, 2,016 on the loop's count, 2,225 on
+column steps, 1,437 on cell rows, some 700 on set-up, 270 on queueing. Of the bytes gone over, 187 of 416 were blank.
+**`hot/ln.6502`**: the boulder's palette paints 13 of its 32 lines black. A block a column, `LDA image,Y : EOR screen,Y : BPL : STA screen,Y`, unrolled over 9 columns, runs along each line that has something in it; the next such line is
+in a table made when the image is filled (`ln_mk`; no one or two columns tell a blank line in every palette). The screen operands are set once a cell row. A whole cell row goes to the units by the ordinary queue while there is
+room for its columns (`qu_cell`), and so does a row at the ring's end. Clipped, cut or up-down images take the plain loop.
+**The restart** of a screen byte interrupted between its read and its store (`lw_iq`) is the hot bank's now, `sp_iq`, and knows the nine blocks: `hot/lwtest.py`, 8,199 return addresses, 0 wrong.
+**A pair**, units, the worst place in a cell: even + even 183 -> 142, mixed 195 to 215 -> 147 to 157, odd + odd 227 -> 161; with no room in the units 171. `hot/lntest.py`: 4,040 images, 0 wrong. Cost at publish `BF_LC` 86: a pair
+needs 172, so it begins only in a tail with nothing in it before.
+**The line jobs' 16 columns** (the user's question): the even image always had them all; the odd one always 9, since a row is queued whole or not at all. 16 columns save 39 units, 2,500 cycles; the 1,400 given in round six was a slope
+fitted over all sprites. Splitting a row was not needed.
