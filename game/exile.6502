@@ -4658,20 +4658,20 @@ ENDIF
     CMP #2
     BCS p_po_sp                 ; dy in &FF, 0, 3, 4, 5: an edge may cut it
     LDY #$0A                    ; dy in 1, 2: on the screen down it
-.p_rj_x
-    SEC                         ; dx - 8
+.p_rj_x                         ; C = 0 on both ways in (BCC taken, BCS not taken): A = dx - 1
     LDA this_object_x
-    SBC VW_X                    ; (win)
-    SEC
-    SBC #8
-    CMP #$F7
+    SBC VW_X
+    CMP #7
+    BCC p_rj_xn                 ; dx in 1..7
+    CMP #$FE
     BCC p_rj_xfar               ; dx in 8..&FE
-    SBC #$F9
+    BCS p_po_sp                 ; dx in &FF, 0
+.p_rj_xn
     CMP #4
-    BCS p_po_sp                 ; dx in &FF, 0, 5, 6, 7
-    CPY #$0E                    ; dx in 1..4: on the screen across: off only if it is off down the screen
+    BCS p_po_sp                 ; dx in 5, 6, 7
+    CPY #$0E
     BNE p_po_sp
-    BEQ p_rj_w                  ; (always)
+    BEQ p_rj_w
 .p_rj_xfar
     INY                         ; (off across)
 .p_rj_w
@@ -5373,79 +5373,7 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
     LDA object_stack_y,X
     ADC #$00
     STA stack_object_y_centre
-    JSR calculate_object_centre_deltas
-    JMP calculate_angle
-.calculate_angle_from_this_object_velocities
-    LDA this_object_vel_x
-    STA velocity_x
-    LDA this_object_vel_y
-.L22D2
-    STA velocity_y
-;;  takes &b4 velocity_x, &b6 velocity_y
-;;  returns &b5 angle
-.calculate_angle_from_velocities
-    SEC ; is the velocity negative?  (y direction first); C = 1 = positive, kept; negating leaves C = 0
-    LDA velocity_x+2 ; &b6 velocity_y
-    BPL gov_y
-    EOR #$FF ; C = 1 here, so ADC #$00 adds the +1 of the negation (same result and carry as CLC, ADC #$01)
-    ADC #$00
-.gov_y
-    ROL velocity_signs_OR_pixel_colour
-    STA some_kind_of_velocity
-    SEC ; is the velocity negative?  (x direction)
-    LDA velocity_x ; &b4 velocity_x
-    BPL gov_x
-    EOR #$FF ; if not, make it negative
-    ADC #$00
-.gov_x
-    ROL velocity_signs_OR_pixel_colour ; velocity_signs                                ; note this in velocity_signs
-;;  takes A = velocity_x, &b7 = velocity_y
-;;  returns &b5 angle
-.calculate_angle
-    CMP some_kind_of_velocity ; oppositite_velocity_y
-    BCC no_xy_swap          ; is support_delta_x_low (A) < support_delta_y_low (&b8) ?
-    TAY
-    LDA some_kind_of_velocity ; oppositite_velocity_y # if not, swap A and &b7
-    STY some_kind_of_velocity ; oppositite_velocity_y # ie, force A < &b7
-.no_xy_swap
-    ROL velocity_signs_OR_pixel_colour ; velocity_signs                        ; note the swap in &99 velocity_signs
-; unrolled: angle's sentinel bit makes the quotient five bits.  Step 1 builds its value in Y (no ROL of memory), step 5 never stores:
-    ASL A
-    CMP some_kind_of_velocity
-    LDY #$10                ; LDY leaves C alone
-    BCC *+5
-    SBC some_kind_of_velocity
-    INY                     ; angle = &10 + carry
-    STY ca_tmp                  ; the quotient accumulates in a bank-local byte: sideways RAM, not main-RAM zero page
-    ASL A
-    CMP some_kind_of_velocity
-    BCC *+4
-    SBC some_kind_of_velocity
-    ROL ca_tmp
-    ASL A
-    CMP some_kind_of_velocity
-    BCC *+4
-    SBC some_kind_of_velocity
-    ROL ca_tmp
-    ASL A
-    CMP some_kind_of_velocity
-    BCC *+4
-    SBC some_kind_of_velocity
-    ROL ca_tmp
-    ASL A
-    CMP some_kind_of_velocity ; step 5: only the carry matters, the remainder in A is dead
-    LDA velocity_signs_OR_pixel_colour ; velocity_signs (LDA/AND/TAY/LDA leave C alone)
-    AND #$07
-    TAY
-    LDA ca_tmp
-    ROL A                   ; the fifth quotient bit; the sentinel (bit 7 of the quotient) goes out to C, so C=1 as before
-    EOR angle_modification_table,Y
-    STA angle
-    RTS
-.ca_tmp
-    equb 0                  ; calculate_angle's quotient accumulator (hot-bank local; angle gets only the final value)
-;;  leaves with A = support_delta_x_low, &b7 = support_delta_y_low, &b8 = delta_magnitude
-.calculate_object_centre_deltas
+; (P66: calculate_object_centre_deltas, in line at its only caller) &b7 = support_delta_y_low, &b8 = delta_magnitude
                                 ; abs,Y on zero page; make_positive in line; the entry STA some_kind_of_velocity dropped:
                                 ; pass 2 overwrites it before any read; Y = 0 after, as the loop leaves it)
     LDA stack_object_y_centre_low                       ; &8a (C from the caller, as before)
@@ -5483,17 +5411,100 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
     LSR A
     BNE L2323 ; keep having A until zero
     STY delta_magnitude
-    LDA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4 ; support_delta_y_low
-    {                               ; (INL) make_positive in line, CLC moved into the negating path (C is dead: the JMP make_positive below clears it first)
+    LDA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4
     BPL lg_inl_cd
+    EOR #$FF
+    ADC #$00                    ; C = 1: the halving loop ends on the LSR that shifted out A's last 1
+.lg_inl_cd
+    STA some_kind_of_velocity
+    LDA support_delta_x_low
+    BPL cocd_p                  ; make_positive in line (its C is dead: calculate_angle starts with a CMP)
     EOR #$FF
     CLC
     ADC #$01
-.lg_inl_cd
-    }
+.cocd_p
+    JMP calculate_angle
+.calculate_angle_from_this_object_velocities
+    LDA this_object_vel_x
+    STA velocity_x
+    LDA this_object_vel_y
+.L22D2
+    STA velocity_y
+;;  takes &b4 velocity_x, &b6 velocity_y
+;;  returns &b5 angle
+.calculate_angle_from_velocities
+    SEC ; is the velocity negative?  (y direction first); C = 1 = positive, kept; negating leaves C = 0
+    LDA velocity_x+2 ; &b6 velocity_y
+    BPL gov_y
+    EOR #$FF ; C = 1 here, so ADC #$00 adds the +1 of the negation (same result and carry as CLC, ADC #$01)
+    ADC #$00
+.gov_y
+    ROL velocity_signs_OR_pixel_colour
     STA some_kind_of_velocity
-    LDA support_delta_x_low
-    JMP make_positive
+    SEC ; is the velocity negative?  (x direction)
+    LDA velocity_x ; &b4 velocity_x
+    BPL gov_x
+    EOR #$FF ; if not, make it negative
+    ADC #$00
+.gov_x
+    ROL velocity_signs_OR_pixel_colour ; velocity_signs                                ; note this in velocity_signs
+;;  takes A = velocity_x, &b7 = velocity_y
+;;  returns &b5 angle
+.calculate_angle
+    CMP some_kind_of_velocity ; oppositite_velocity_y
+    BCC no_xy_swap          ; is support_delta_x_low (A) < support_delta_y_low (&b8) ?
+    TAY
+    LDA some_kind_of_velocity ; oppositite_velocity_y # if not, swap A and &b7
+    STY some_kind_of_velocity ; oppositite_velocity_y # ie, force A < &b7
+.no_xy_swap
+    ROL velocity_signs_OR_pixel_colour
+    ASL A
+    BEQ ca_z                    ; nothing to divide
+.ca_go
+    CMP some_kind_of_velocity
+    LDY #$10                ; LDY leaves C alone
+    BCC *+5
+    SBC some_kind_of_velocity
+    INY                     ; angle = &10 + carry
+    STY ca_tmp                  ; the quotient accumulates in a bank-local byte: sideways RAM, not main-RAM zero page
+    ASL A
+    CMP some_kind_of_velocity
+    BCC *+4
+    SBC some_kind_of_velocity
+    ROL ca_tmp
+    ASL A
+    CMP some_kind_of_velocity
+    BCC *+4
+    SBC some_kind_of_velocity
+    ROL ca_tmp
+    ASL A
+    CMP some_kind_of_velocity
+    BCC *+4
+    SBC some_kind_of_velocity
+    ROL ca_tmp
+    ASL A
+    CMP some_kind_of_velocity ; step 5: only the carry matters, the remainder in A is dead
+    LDA velocity_signs_OR_pixel_colour ; velocity_signs (LDA/AND/TAY/LDA leave C alone)
+    AND #$07
+    TAY
+    LDA ca_tmp
+    ROL A                   ; the fifth quotient bit; the sentinel (bit 7 of the quotient) goes out to C, so C=1 as before
+    EOR angle_modification_table,Y
+    STA angle
+    RTS
+.ca_z
+    LDY some_kind_of_velocity
+    BEQ ca_go                   ; 0 / 0: the long way (the quotient is &1F)
+    LDA velocity_signs_OR_pixel_colour
+    AND #$07
+    TAY
+    LDA angle_modification_table,Y ; the quotient is 0
+    STA angle
+    SEC                         ; (the sentinel's bit)
+    RTS
+.ca_tmp
+    equb 0                  ; calculate_angle's quotient accumulator (hot-bank local; angle gets only the final value)
+;;  leaves with A = support_delta_x_low, &b7 = support_delta_y_low, &b8 = delta_magnitude
 ;;  returns &b7 as y_vel, A as x_vel
 .get_opposite_velocities
 ;;  A = magnitude, &b5 = angle
@@ -6219,9 +6230,12 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
 .L27C8
     RTS
 ; Area: hot
-.npc_fast_absorb                                ; Port: no_absorb_find specialised for the common path (npc_fed=0, X=npc_type)
+.npc_fast_absorb
     LDA npc_absorb_lookup,X
-    JSR absorb_object
+    LDY this_object_supporting
+    CMP object_stack_type,Y
+    BNE L281E_x                 ; not what it eats: X is npc_type still
+    JSR o_b22
     BNE L281E
     INC npc_fed
     BNE L281E
@@ -6278,10 +6292,13 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
 .r_y07
 .L281E
     LDX npc_type
+.L281E_x
     LDY npc_bit_flags_lookup,X
+    STY zp_various_9c
+    LDA this_object_flags
+    AND #$08
+    CMP #$08
     LDA npc_fed
-    STY zp_various_9c ; npc_bit_flags
-    JSR is_this_object_damaged
     ROL A
     LDY explosion_timer
     CPY #$CF
@@ -7398,9 +7415,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LDA energy_by_range,X
     STA object_stack_energy,Y
     RTS
-.p_wl_dex                       ; (do_object_wall_collisions' first rare way: section 20; C = 1 on entry.  The other two are in the routine: section 28)
-    DEX
-    BCS L2F01                   ; (always)    ; port: ok (always taken)
 .convert_object_to_range
     LDA object_stack_type,Y
 .convert_object_to_range_a
@@ -7423,16 +7437,20 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .do_object_wall_collisions
     LDA #$20
     STA background_processing_flag
-    LSR object_onscreen
-    LDA this_object_y_max_low                         ; Calculate how much of the object is underwater
-    SEC
-    SBC water_level_low
+    LSR object_onscreen                               ; how much of the object is underwater (P63: the high bytes first)
+    LDX #$00
+    LDA this_object_y_max
+    CMP water_level
+    BCC L2F01                   ; above the water's square (nineteen in twenty): X = 0
+    LDA this_object_y_max_low
+    SBC water_level_low         ; (C = 1)
     TAX
     LDA this_object_y_max
     SBC water_level
     BEQ L2F01
     LDX #$00
-    BCS p_wl_dex                ; (section 20, branch sense: the rare ways of the next three out of line)
+    BCC L2F01
+    DEX
 .L2F01
     STX this_object_water_level                       ; and store in this_object_water_level
     ; (section 28, worklist item 32: get_wall_start_7c_7f's memo hit (5.0 of this call's 5.4 a loop) in line, for X = 0: no
@@ -7493,7 +7511,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STX new_object_data_pointer
     JSR p_gwb_e                 ; (GWMB) determine_background past its place and its compares
     TAY ; Y = background
-    LDX #$00                    ; (X = 0 again: this call's value, as gw_slow's own reload; p_gwb_e does not keep it)
     LDA background_wall_y_start_base_lookup,Y
     BIT square_orientation
     BVC p_ws_a ; is the square flipped vertically? (&40)
@@ -7509,13 +7526,14 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STA support_delta_y_OR_wall_y_start_base ; X = 0, &7e wall_y_start_base; X = 4, &82 wall_y_start_base_4
     LDA square_orientation
     ASL A ; carry set if horizontally flipped
-    STA zp_various_9c ; v_flipped
+    TAX ; v_flipped (P63: in X, not &9C)
     EOR background_sprite_lookup,Y                 ; sprite_lookup ^ &80 if vertically flipped
-    STA support_overlap_x_low_OR_wall_sprite ; X = 0, &7f wall_sprite; X = 4, &83 wall_sprite_4
+    STA support_overlap_x_low_OR_wall_sprite
     LDA background_y_offset_lookup,Y               ; offset_lookup * 4
     ROL A ; + h_flipped * 2
-    ASL zp_various_9c ; v_flipped
+    CPX #$80 ; v_flipped
     ROL A ; + v_flipped
+    LDX #$00                    ; (X = 0 again: this call's value)
     AND #$3F
     TAY
     LDA background_wall_y_start_lookup,Y
@@ -7600,18 +7618,19 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     CPX this_object_water_level
     BCC p_wl_ldx
 .L2F3F
+    TXA
+    BNE p_wet
+    ROR underwater              ; X = 0: C = 1 here (below), so bit 7 set: not in water
+    BMI not_underwater          ; (always)
+.p_wet
     STX screen_address
     LDA this_object_height
     LSR A
     LSR A
     STA zp_various_9a
-    TXA
-    BNE L2F53
-    SEC
-.L2F53
+    TXA                         ; the loop at L2F57 counts down from the depth
     LDX #$04
-    ROR underwater
-    BMI not_underwater
+    ROR underwater              ; C = 0 from the LSRs, as before; C out = the old bit 0, which the SBC below takes
     LDY this_object_weight
     BNE L2F46
     INY

@@ -1,0 +1,212 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4658,20 +4658,20 @@
+     CMP #2
+     BCS p_po_sp                 ; dy in &FF, 0, 3, 4, 5: an edge may cut it
+     LDY #$0A                    ; dy in 1, 2: on the screen down it
+-.p_rj_x
+-    SEC                         ; dx - 8
++.p_rj_x                         ; C = 0 on both ways in (BCC taken, BCS not taken): A = dx - 1
+     LDA this_object_x
+-    SBC VW_X                    ; (win)
+-    SEC
+-    SBC #8
+-    CMP #$F7
+-    BCC p_rj_xfar               ; dx in 8..&FE
+-    SBC #$F9
+-    CMP #4
+-    BCS p_po_sp                 ; dx in &FF, 0, 5, 6, 7
+-    CPY #$0E                    ; dx in 1..4: on the screen across: off only if it is off down the screen
++    SBC VW_X
++    CMP #7
++    BCC p_rj_xn                 ; dx in 1..7
++    CMP #$FE
++    BCC p_rj_xfar               ; dx in 8..&FE
++    BCS p_po_sp                 ; dx in &FF, 0
++.p_rj_xn
++    CMP #4
++    BCS p_po_sp                 ; dx in 5, 6, 7
++    CPY #$0E
+     BNE p_po_sp
+-    BEQ p_rj_w                  ; (always)
++    BEQ p_rj_w
+ .p_rj_xfar
+     INY                         ; (off across)
+ .p_rj_w
+\ No newline at end of file
+@@ -5373,7 +5373,56 @@
+     LDA object_stack_y,X
+     ADC #$00
+     STA stack_object_y_centre
+-    JSR calculate_object_centre_deltas
++; (P66: calculate_object_centre_deltas, in line at its only caller) &b7 = support_delta_y_low, &b8 = delta_magnitude
++                                ; abs,Y on zero page; make_positive in line; the entry STA some_kind_of_velocity dropped:
++                                ; pass 2 overwrites it before any read; Y = 0 after, as the loop leaves it)
++    LDA stack_object_y_centre_low                       ; &8a (C from the caller, as before)
++    SBC this_object_y_centre_low_OR_particle_y_low      ; &89
++    STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4 ; &7d
++    LDA stack_object_y_centre                           ; &8e
++    SBC this_object_y_centre_OR_particle_y              ; &8d
++    STA support_delta_y_OR_wall_y_start_base            ; &7e
++    SEC
++    BPL *+6                     ; make_positive in line (N = 1 here): C = 1 from the SEC, so EOR #$FF : ADC #$00 is its
++    EOR #$FF                    ; CLC : EOR #$FF : ADC #$01 (same A, C = 0, V, N, Z)
++    ADC #$00
++    ROL velocity_signs_OR_pixel_colour ; velocity-signs (C into the x pass's SBC, as the loop gave it)
++    STA some_kind_of_velocity ; tmp
++    LDA stack_object_x_centre_low                       ; &88
++    SBC this_object_x_centre_low_OR_particle_x_low      ; &87
++    STA support_delta_x_low                             ; &7b
++    LDA stack_object_x_centre                           ; &8c
++    SBC this_object_x_centre_OR_particle_x              ; &8b
++    STA support_delta_x_OR_wall_y_start_lookup_pointer  ; &7c
++    SEC
++    BPL *+6
++    EOR #$FF
++    ADC #$00
++    ROL velocity_signs_OR_pixel_colour ; velocity-signs
++    LDY #$00                    ; Y = 0 for L2323's halving count (N, Z: the ORA below sets them)
++    ORA some_kind_of_velocity ; tmp                   ; A = support_delta_y | support_delta_x, ie largest of the two
++    ASL A
++.L2323
++    LSR support_delta_x_OR_wall_y_start_lookup_pointer
++    ROR support_delta_x_low ; halve support_delta_x
++    LSR support_delta_y_OR_wall_y_start_base
++    ROR support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4 ; halve support_delta_y
++    INY ; for each halving, increase Y
++    LSR A
++    BNE L2323 ; keep having A until zero
++    STY delta_magnitude
++    LDA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4
++    BPL lg_inl_cd
++    EOR #$FF
++    ADC #$00                    ; C = 1: the halving loop ends on the LSR that shifted out A's last 1
++.lg_inl_cd
++    STA some_kind_of_velocity
++    LDA support_delta_x_low
++    BPL cocd_p                  ; make_positive in line (its C is dead: calculate_angle starts with a CMP)
++    EOR #$FF
++    CLC
++    ADC #$01
++.cocd_p
+     JMP calculate_angle
+ .calculate_angle_from_this_object_velocities
+     LDA this_object_vel_x
+\ No newline at end of file
+@@ -5408,9 +5457,10 @@
+     LDA some_kind_of_velocity ; oppositite_velocity_y # if not, swap A and &b7
+     STY some_kind_of_velocity ; oppositite_velocity_y # ie, force A < &b7
+ .no_xy_swap
+-    ROL velocity_signs_OR_pixel_colour ; velocity_signs                        ; note the swap in &99 velocity_signs
+-; unrolled: angle's sentinel bit makes the quotient five bits.  Step 1 builds its value in Y (no ROL of memory), step 5 never stores:
++    ROL velocity_signs_OR_pixel_colour
+     ASL A
++    BEQ ca_z                    ; nothing to divide
++.ca_go
+     CMP some_kind_of_velocity
+     LDY #$10                ; LDY leaves C alone
+     BCC *+5
+\ No newline at end of file
+@@ -5442,58 +5492,19 @@
+     EOR angle_modification_table,Y
+     STA angle
+     RTS
++.ca_z
++    LDY some_kind_of_velocity
++    BEQ ca_go                   ; 0 / 0: the long way (the quotient is &1F)
++    LDA velocity_signs_OR_pixel_colour
++    AND #$07
++    TAY
++    LDA angle_modification_table,Y ; the quotient is 0
++    STA angle
++    SEC                         ; (the sentinel's bit)
++    RTS
+ .ca_tmp
+     equb 0                  ; calculate_angle's quotient accumulator (hot-bank local; angle gets only the final value)
+ ;;  leaves with A = support_delta_x_low, &b7 = support_delta_y_low, &b8 = delta_magnitude
+-.calculate_object_centre_deltas
+-                                ; abs,Y on zero page; make_positive in line; the entry STA some_kind_of_velocity dropped:
+-                                ; pass 2 overwrites it before any read; Y = 0 after, as the loop leaves it)
+-    LDA stack_object_y_centre_low                       ; &8a (C from the caller, as before)
+-    SBC this_object_y_centre_low_OR_particle_y_low      ; &89
+-    STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4 ; &7d
+-    LDA stack_object_y_centre                           ; &8e
+-    SBC this_object_y_centre_OR_particle_y              ; &8d
+-    STA support_delta_y_OR_wall_y_start_base            ; &7e
+-    SEC
+-    BPL *+6                     ; make_positive in line (N = 1 here): C = 1 from the SEC, so EOR #$FF : ADC #$00 is its
+-    EOR #$FF                    ; CLC : EOR #$FF : ADC #$01 (same A, C = 0, V, N, Z)
+-    ADC #$00
+-    ROL velocity_signs_OR_pixel_colour ; velocity-signs (C into the x pass's SBC, as the loop gave it)
+-    STA some_kind_of_velocity ; tmp
+-    LDA stack_object_x_centre_low                       ; &88
+-    SBC this_object_x_centre_low_OR_particle_x_low      ; &87
+-    STA support_delta_x_low                             ; &7b
+-    LDA stack_object_x_centre                           ; &8c
+-    SBC this_object_x_centre_OR_particle_x              ; &8b
+-    STA support_delta_x_OR_wall_y_start_lookup_pointer  ; &7c
+-    SEC
+-    BPL *+6
+-    EOR #$FF
+-    ADC #$00
+-    ROL velocity_signs_OR_pixel_colour ; velocity-signs
+-    LDY #$00                    ; Y = 0 for L2323's halving count (N, Z: the ORA below sets them)
+-    ORA some_kind_of_velocity ; tmp                   ; A = support_delta_y | support_delta_x, ie largest of the two
+-    ASL A
+-.L2323
+-    LSR support_delta_x_OR_wall_y_start_lookup_pointer
+-    ROR support_delta_x_low ; halve support_delta_x
+-    LSR support_delta_y_OR_wall_y_start_base
+-    ROR support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4 ; halve support_delta_y
+-    INY ; for each halving, increase Y
+-    LSR A
+-    BNE L2323 ; keep having A until zero
+-    STY delta_magnitude
+-    LDA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4 ; support_delta_y_low
+-    {                               ; (INL) make_positive in line, CLC moved into the negating path (C is dead: the JMP make_positive below clears it first)
+-    BPL lg_inl_cd
+-    EOR #$FF
+-    CLC
+-    ADC #$01
+-.lg_inl_cd
+-    }
+-    STA some_kind_of_velocity
+-    LDA support_delta_x_low
+-    JMP make_positive
+ ;;  returns &b7 as y_vel, A as x_vel
+ .get_opposite_velocities
+ ;;  A = magnitude, &b5 = angle
+\ No newline at end of file
+@@ -6219,9 +6230,12 @@
+ .L27C8
+     RTS
+ ; Area: hot
+-.npc_fast_absorb                                ; Port: no_absorb_find specialised for the common path (npc_fed=0, X=npc_type)
++.npc_fast_absorb
+     LDA npc_absorb_lookup,X
+-    JSR absorb_object
++    LDY this_object_supporting
++    CMP object_stack_type,Y
++    BNE L281E_x                 ; not what it eats: X is npc_type still
++    JSR o_b22
+     BNE L281E
+     INC npc_fed
+     BNE L281E
+\ No newline at end of file
+@@ -6278,10 +6292,13 @@
+ .r_y07
+ .L281E
+     LDX npc_type
++.L281E_x
+     LDY npc_bit_flags_lookup,X
++    STY zp_various_9c
++    LDA this_object_flags
++    AND #$08
++    CMP #$08
+     LDA npc_fed
+-    STY zp_various_9c ; npc_bit_flags
+-    JSR is_this_object_damaged
+     ROL A
+     LDY explosion_timer
+     CPY #$CF
+\ No newline at end of file

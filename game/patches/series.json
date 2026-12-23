@@ -1225,7 +1225,7 @@
   "name": "support-one-subtraction",
   "group": "P",
   "title": "The support scan's overlap tests by one subtraction an axis",
-  "desc": "The other object's near edge less this one's far edge, 16 bits, once: no two arms, no sizes looked up for a rejected pair. The distances to the far sides, which the collision's loop also reads (X = 2 and 0), are made only for the pairs that collide. State identical but for dead scratch &7B.",
+  "desc": "The other object's near edge less this one's far edge, 16 bits, once: no two arms, no sizes looked up for a rejected pair. The distances to the far sides, which the collision's loop also reads (X = 2 and 0), are made only for the pairs that collide. State identical but for dead scratch &98 (already listed).",
   "worth": "about 310 cycles a loop in the worst windows",
   "hunks": 3
  },
@@ -1245,7 +1245,7 @@
   "title": "Water level by the high bytes first; the height sum only in water; the flip bit in X",
   "desc": "Nineteen objects in twenty are above the water: one compare. The quarter of the height is worked out only for an object in water (dead scratch &9A). The slow wall lookup keeps the flip in X.",
   "worth": "about 300 cycles a loop in the worst windows",
-  "hunks": 0
+  "hunks": 5
  },
  {
   "id": "P64",
@@ -1272,6 +1272,6 @@
   "title": "Four single-use routines in line; no division by a speed of 0",
   "desc": "The angle's deltas, the off-screen test across by one subtraction, the damage flag, the usual answer of absorb_object; calculate_angle's quotient is 0 when the smaller speed is.",
   "worth": "about 170 cycles a loop",
-  "hunks": 0
+  "hunks": 6
  }
 ]

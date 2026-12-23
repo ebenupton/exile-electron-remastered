@@ -15,14 +15,12 @@ frozen until build/stage/gate-whole-fin14.out says GATE PASS: the render queue i
 | 12-23 09:02 | 582a587 | fin12, in dist/ | 71 / 202 / 1 | reference c1 | | 29 / 32 / 88 / 111 / 67 | all passed |
 
 ### Helpers (output files)
-All read build/stage/night/BRIEF.md and the fixed sources in build/stage/night/src (commit 64cd6dd = fin14); output in build/stage/night/out/.
-- rq-A.md, rq-B.md: two designs of the render queue, B without sight of docs/render-queue.md. bound.md: the upper bound of every op's cost and the no-endless-wait proof. pool.md: a pool place always. Started 23:24.
-Window grind, round 1 (brief: build/stage/night/GRIND.md; measured listings in build/stage/night/listing/, made by bench/prof.sh, profan.py, profann.py): g1a.md game/exile.6502 lines 295-3836, g1b.md 3837-4648, g1c.md 4649-6810, g1d.md
-  6812-7794, g1e.md 7795-13875 (about 8,100 cycles a loop each), g1f.md the variable-time code of the hot, spr and tile banks. Started 23:30.
-
-You are the single implementation agent for `port4` (/Users/ebenupton/exile/port4, its own git repository, local
-commits only): the tidy, faster rebuild of the Acorn Electron port of BBC Exile, against the baseline
-`/Users/ebenupton/exile/port` @ `5968c52` (never modify it). The log below this section is the full history.
+All read build/stage/night/BRIEF.md (and GRIND.md) and the fixed sources in build/stage/night/src (commit 64cd6dd = fin14). Reports in build/stage/night/out/, all ten of the first round FINISHED (00:05):
+- **Grind** (cycles a loop, worst windows): g1a 638, g1b 1,115, g1c 365, g1d 1,900, g1e 640, g1f 1,050 (hot and spr patches in g1f-scratch). MERGED: g1c, g1d = P61-P66 (branch r8). TO MERGE, in this order: g1b (all.diff), g1a (its 1, 4, 6, 7 overlap g1b and P63),
+  g1e, g1f. Edits as checked blocks: build/stage/night/ed/, applied by tools/subst.py, recorded by build/stage/steps/ap.sh; state check by build/stage/steps/bis.sh or bench/pos1.sh (14511, 75317, 53205, 65000).
+- **Flicker**: bound.md (every op's true worst, what fits no tail, when waits end), pool.md (images standing still give their place up: bf.diff). Built so far: FW_N 25 (z1): the man no longer torn while the view scrolls. B1 had 43 flicker fields in its first 40%, 35 of 38 the man's.
+- **Render queue**: rq-A (rows, frees 76 bytes, about 1% of variable time), rq-B (whole images, 20 cycles a line, +210 to 353 bytes, about 1,050 to 1,330 cycles a loop). To take: B's engine; A's findings on page and phase.
+- frame.md: the frame has nothing to give, but 485 dead bytes in the tile bank. struct.md (repeated work a loop): RUNNING.
 
 ## Where things stand (2026-12-22, after the fourth round)
 - HEAD = P58 + E40 plus documents; ALL GATES PASSED on it as **fin10**; dist/ has that image, byte for byte; the explainer and REPORT.md describe it.
