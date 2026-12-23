@@ -60,7 +60,7 @@ def use():
     for p in json.load(open(f'{R}/hot/sprites/hotset.json'))['pairs']:
         for ac in ((0, 1) if p['both_ways'] else (0,)): out.append((p['sprite'], p['palette'], ac, 0))
     return out
-BFW = int(os.environ.get('SP_BFW') or 30)
+BFW = int(os.environ.get('SP_BFW') or 70)
 MXA, MXB = 0x3E, 0x33                # (g91, plan section 91) the man's two steady palettes: his images kept hot in one (the sprite bank swaps
 def mxu(u):                          # the block to the other when he wears it: hot/po.6502 mx_go); his use in both counts for the one
     w = collections.Counter(); o = []
