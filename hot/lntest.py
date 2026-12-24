@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """lntest.py (E49): large images drawn by lines (hot/ln.6502) on a bare 6502 (py65), the hot bank as built, against the picture worked out here byte by byte: the boulder and another large sprite in palettes with
 and without black, both alignments, both ways round, every place in a cell, all over the ring and across its end, mixed backgrounds; without the units' room and with it (the queued cell rows then drawn from the
-queue's entries); cut by the window's edge and by the bands: the plain loop's, still right.  The next-line tables (ln_mk) against the image.  Then a pair's cycles, main memory at 1 MHz (bench/count/count.py's clock)."""
+queue's entries, each entry's cost the exact one: the slot's ledger lives by it); cut by the window's edge, with the room and without (E82) and by the bands: the plain loop's, still right.  The next-line tables (ln_mk) against the image.  Then a pair's cycles, main memory at 1 MHz (bench/count/count.py's clock)."""
 import re, sys, os, random
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); sys.path.insert(0, R + '/hot'); sys.argv = ['mksp.py', 'none']; import mksp as K
 from py65.devices.mpu6502 import MPU
@@ -66,7 +66,7 @@ for s, p in ((0x39, 0x0C), (0x39, 0x35), (0x23, 0x0C), (0x47, 0x3E)):
                         if jg == 145 and q < 16: bad += 1; print('QUEUED', q, 'at', o, ph) if bad < 12 else None
         if (s, p, ac) == (0x39, 0x0C, 0):       # cut: the window's left edge, right edge; the bands
             for t in range(200):
-                o = t & 1; bg = bytes([0x80]) * 0x5000; ph = random.randrange(8); scene(bg, 0, 0x4000); m[Y['cl_x']] = 3; k = random.randrange(4); m[Y['cl_w']] = 60; rec(4, k, 64 + ph, o); call(Y['xe_img'], 4); W = bytearray(want(bg, I[o], o, 0x4000 - 24, k, 64 + ph))
+                o = t & 1; bg = bytes([0x80]) * 0x5000; ph = random.randrange(8); scene(bg, 145 * (t % 4 > 1), 0x4000); m[Y['cl_x']] = 3; k = random.randrange(4); m[Y['cl_w']] = 60; rec(4, k, 64 + ph, o); call(Y['xe_img'], 4); unqueue(); W = bytearray(want(bg, I[o], o, 0x4000 - 24, k, 64 + ph))
                 for r in range(32):
                     for q in range(k, 3): W[cell(0x4000 - 24, 64 + ph + r, q) - 0x3000] = 0x80
                 n += 1

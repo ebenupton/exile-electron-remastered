@@ -22,7 +22,7 @@ STOP = 0xFFF0; phase = ['?']
 def note(kind):
     def f(addr, *v):
         if 0x8000 <= addr < 0xC000 or 0x3000 <= addr < 0x8000 or 0xC000 <= addr < AUXE: return None   # (wa: the fourth bank's map lookup: its tools' copy)
-        region = 'stack' if 0x100 <= addr < 0x200 else 'paging' if addr == 0xFE05 and kind == 'write' else 'shudder' if addr == 0x2F12 else 'request' if addr == 0x2F07 and phase[0] == 'tail' else 'water' if (kind == 'read' and 0x2F08 <= addr <= 0x2F10) or (kind == 'write' and addr in (0x2F74, 0x2F76)) else 'ULA' if 0xFE00 <= addr < 0xFE10 else 'zero page' if addr < 0x100 else f'&{addr:04X}'
+        region = 'stack' if 0x100 <= addr < 0x200 else 'paging' if addr == 0xFE05 and kind == 'write' else 'shudder' if addr == 0x2F12 else 'count' if addr == 0x2F13 else 'request' if addr == 0x2F07 and phase[0] == 'tail' else 'water' if (kind == 'read' and 0x2F08 <= addr <= 0x2F10) or (kind == 'write' and addr in (0x2F74, 0x2F76)) else 'ULA' if 0xFE00 <= addr < 0xFE10 else 'zero page' if addr < 0x100 else f'&{addr:04X}'
         acc[(phase[0], kind, region)] = acc.get((phase[0], kind, region), 0) + 1
         return None
     return f
@@ -44,5 +44,5 @@ for sy in range(0, 256, 5):
     for sx in range(0, 256, 3):
         omem._subject[Y['square_x']] = sx; omem._subject[Y['square_y']] = sy; call(Y['pf_sq'])
 for k in sorted(acc): print(f'  {k[0]:9s} {k[1]:5s} {k[2]:10s} x{acc[k]}')
-bad = [k for k in acc if k[2] not in ('stack', 'ULA', 'paging', 'water', 'shudder', 'request') or (k[2] == 'ULA' and k[0] != 'start-up')]   # (wa: 'paging': the map lookup's thunk, TH_MAP)
+bad = [k for k in acc if k[2] not in ('stack', 'ULA', 'paging', 'water', 'shudder', 'request', 'count') or (k[2] == 'ULA' and k[0] != 'start-up')]   # (wa: 'paging': the map lookup's thunk, TH_MAP)
 print('memcheck:', 'only the stack, the paging register (the map lookup\'s thunk), the water\'s levels read and the particles\' waterline written (wa: tile/water.6502), QK_EQ read and taken by the tail (eq: the earthquake flag), PF_YF read and stepped by it (E56, E69: the hot bank\'s request) and (at start-up) the ULA outside the bank and the screen' if not bad else f'OTHER ACCESSES: {bad}')

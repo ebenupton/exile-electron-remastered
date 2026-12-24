@@ -105,7 +105,7 @@ def main():
     REF = {('ss_lf', 0): 5966, ('ss_lf', 1): 5965, ('ss_lq', 0): 6016, ('ss_lq', 1): 6015}       # (the frame enters at phase 1: 6,821 on elkx, gate/h/jcal.mjs; 5,965 is that slot's length before the queue of images (commit 4a94c24) on this model.  Phase 0 does not occur)
     if len(L) != 8 or len({w for (a, b, c, T, w) in L if (a, b) == ('ss_lf', 0)}) != 1 or any(T != REF[a, b] for (a, b, c, T, w) in L) or any(len({(T) for (a, b, c, T, w) in L if (a, b) == z}) != 1 for z in {(a, b) for a, b, *_ in L}): fail('slot lengths')
     print(f'      {ng} images, {most} at the most in one; quanta left at a unit or the burn: {len(LEFT)} different values'); tail(rng)
-def rec(m, X, n, cnt, ud, off, page, cl, ln, k=0xFF):
+def rec(m, X, n, cnt, ud, off, page, cl, ln, k=0x7F):      # (k: what the game writes for a hot image, hot/plot.6502 q_all; from &84 on a large one, E77)
     for a, v in (('R_cl', cl), ('R_wl', ln), ('R_wh', 0), ('R_hc', cnt), ('R_r0', cnt - 1 if ud else 0), ('R_n', n), ('R_cpl', off), ('R_cph', page), ('R_h', cnt), ('R_f', 0x80 | 0x40 * ud), ('R_k', k), ('R_q', 0)): m.b[5][Y[a] + X - 0x8000] = v & 255
 def publish(m, X):          # (hot/plot.6502 dc_q: the record's cost in the queue)
     c = C(m); c.x = X; c.run(Y['dc_q'], Y['dw_mark']); return m.b[5][Y['R_q'] + X - 0x8000]

@@ -6,7 +6,7 @@
 \ and the 32 bytes after it.  Only a column must not cross a page (the units' indexed read, hot/part.6502 kj_go): a large image's are 32 bytes.
 \ mksp marks the sprites (sp_sh's bit 6).  A place is taken when no record shows what is in it and no queued job reads its page; first come, first
 \ served; none to be had: the sheet's image, as before.
-\ R_k of a record: &80 + its place, 0 to 3; a large one's &84 + its page's first place, 0 or 2; &FF a hot image not in the pool.
+\ R_k of a record: &80 + its place, 0 to 3; a large one's &84 + its page's first place, 0 or 2; &7F a hot image not in the pool.
 BF_N = 4
                                 \ pair begins only in a tail with 172 or more, which is one with nothing in it before
 .bk_p       SKIP BF_N
