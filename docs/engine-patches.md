@@ -648,3 +648,38 @@ One fault at a time, on a short field whose high byte changes, fin24 (`W=469 LOO
 | the interrupt up to 22 us late; &FE02 or &FE03 written at another time of the field | the same picture |
 | an &FE07 write of the lead-in 1 to 4 us late | 4 to 16 left, no lines |
 | line 0's mode lost; the field's length taken for the other's | 132 left, 6 down (the second: every other field from then on) |
+
+### E81: every writer of the start, and its margins (2026-12-24; `gate/glitch/start.sh NAME`: "START PASS")
+A ULA may take the start at the last line's sync (h 768), at the sync's end (832), or at the line's end (1023: the FPGA, the emulator). Margins from the pair's second write to the earliest of these, and from the last taking before to the first write:
+
+| writer | changes seen | before the earliest taking | after the latest one before |
+|---|---|---|---|
+| the frame (`setup_frame`), 312-line fields | 1,725 | 64.5 us | 19.9 ms |
+| the frame, 313-line fields | 1,612 | 128.5 us | 19.9 ms |
+| the jump and the start-up (`tile/jsync.6502` pj_go), the way out, the title, the Supervisor (the MOS's own mode changes) | 25 | none within 10 us of a taking in a field that is lit; 15 of them in fields wholly dark | |
+
+These last are written wherever the beam is, 5 us apart. A jump's field is black, and a mode change of the MOS's is a change of the whole picture: a pair torn there would show for one field, one time in some four thousand. Shown by a ULA that takes the start at 768, and by one at 832: 39,558 fields each, none from another start than written. The control, fin24 without the cure, fails: five fields at 768.
+
+### The other timed writes (2026-12-24; `gate/glitch/regs.sh NAME`, 19,800 fields)
+What went wrong with the start was a write that *moved* (10 us, by the 1 MHz clock's phase) beside an instant the notes had only from the FPGA. So: which other writes move, and which hang on something a real ULA does otherwise?
+
+| write | where (h in 1/16 us; the fetches 0-639, the sync 768-831) | moves | margin | a real ULA |
+|---|---|---|---|---|
+| line 0's mode, &FE07 | the last line but none (312) or one (313), h 696 to 856 | 10 us | 10.5 us before line 0's fetches in the 312-line field, a line more in the other; after the last line's nothing is fetched | straddles the sync at which a real one may begin the field. Only the fetches of line 0 and after look at the mode, so nothing should show. **Not proven on hardware** |
+| the lock's read (not a write) | line 0, h 200 to 456 | 16 us | 12.5 us after the fetches begin, 11.5 before they end | the same if its fetches are where the captures say (within 2 ticks) |
+| the interrupt's entry | 20 us after display end, within 7 us | 7 us | the lock takes it up | display end is 1 tick earlier (captured) |
+| the clear, &FE05 | after the window, line 160 on | lines | some 95 lines before the next display end | none known |
+| &FE07 at lines 0, 9, 19 (712, 920, 920), the palette line's (792, 920) | the blanking | no | 3.5 us or more after the fetches, 6.5 or more before the next | none: no slot to take |
+| &FE08, &FE09 at line 29 (712, 856) | the blanking | no | 4.5 us, 10.5 us | none |
+| &FE07 of every window line: MODE 3 in the sync at 792; the lead-in at 888 | the blanking | no | **1.5 us after the sync begins, 2.5 us before it ends** | the row's address is caught by MODE 3's "last line" in the sync: a ULA that caught it at the sync's beginning would show every line of the picture wrong, always. The user's does not |
+| the lead-in's end and the blip, &FE07, in the fetches (24 to 600) | the margins | no | to the half microsecond | **takes the video slot: shows RAM[&7E07]** there (ULA-NOTES 15.4): specks in the left and right margins, known and left alone (port plan, 7 and 50.7). A Synertek's 40-column phase has not been measured: another would shift the window 8 pixels, always |
+| the water's &FE08 at h 600; the exit's at 8 and 56 of the line after the window | the margins | no | | takes the slot: RAM[&7E08], [&7E09], one byte |
+| &FE06 | anywhere | yes | | sound only: a divider's new value |
+
+**What the emulator cannot show, and a real one may:**
+- **A Ferranti ULA wraps mode value 7 at &8000 to &5800, not to &3000** (ULA-NOTES 15.2). With the lead-in 8 us long and the ring's row at &7FC0 in the window, that row of characters is fetched from another place: 8 lines, the window wide. With the emulator made to do so (`ELKFERR=1`): **1,693 of 19,800 fields, 8.6%**, and for as long as the man stands there. The upstream engine has it too (its notes say 1.5% on random walks). Nobody who played for minutes would miss it: a machine that does not show it has a Synertek's (or like) ULA. There is no 40-column mode that wraps to &3000 on a Ferranti, so a cure is a matter of the ring's layout, not of a write's time.
+- The leaked bytes, above.
+
+## E82 A queued image's cost is of the columns queued
+The long slot spends exactly what the queue's entries say (20 cycles a quantum) and burns the rest. E75 worked a large image's cost out before the odd image's ninth column was taken off it (`ln_9`: in the next page, drawn by the tail). Of a whole image the table had it right (nine as eight); of one cut at the window's left it charged a column too many, 9 quanta a cell row: a slot up to four lines short, and the next field's lock before line 0. The recording never has it; the edge test had it in 55 of 60 seeds, and was right.
+Now `ln_go` sees it when it sets the line up (`PHP` / `PLP`, six bytes). `hot/lntest.py` cuts images with room in the queue too, and stops on the old bank. `XB_CB` is 14: with the tests' records as the game writes them, two cut images of 112,032 were a unit over 13.
