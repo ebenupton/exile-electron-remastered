@@ -762,17 +762,29 @@ ENDIF
     BCC P% + 5
     LDA x_nx
     STA x_nc
-    LDA x_clw                   \ its class's band, now and after the step: the later first line, the earlier end
-    JSR xn_bd
-    LDA x_tbx                   \ its first line: the later of its own and the band's
-    CMP xe_t
-    BCS P% + 5
-    LDA xe_t
-    STA x_l0
-    LDA x_be                    \ after its last: the earlier of its own and the band's
-    CMP x_te
+    LDA x_clw                   \ its lines: its class's band, now and after the step: the later first line, the earlier end
+    JSR xn_ln
+    STX x_l0
+    STA x_cnt
+.xn_j                           \ (E63) the next square's columns with it if they have the same lines: one span, not two (a boulder a column past a square's edge
+    LDA x_nc                    \ was cut in 7 and 2, and with the bands' cut took more than a clean tail has: the last flicker of B2)
+    CMP x_nx
+    BCS xn_jx
+    ADC x_clw                   \ (C = 0)
+    JSR xn_ln
+    CPX x_l0
+    BNE xn_jx
+    CMP x_cnt
+    BNE xn_jx
+    LDA x_nc
+    ADC #7                      \ (C = 1: a square's eight, or what is left)
+    CMP x_nx
     BCC P% + 5
-    LDA x_te
+    LDA x_nx
+    STA x_nc
+    BNE xn_j                    \ (always)
+.xn_jx
+    LDA x_cnt
     SEC
     SBC x_l0
     BCC xn_n
@@ -848,6 +860,18 @@ ENDIF
     CLC
     ADC #160
     STA x_be
+    RTS
+\ xn_ln: A = a byte column in the world: X = the first line of the image's its class holds, A = the end
+.xn_ln
+    JSR xn_bd
+    LDX x_tbx
+    CPX xe_t
+    BCS P% + 5
+    LDX xe_t
+    LDA x_be
+    CMP x_te
+    BCC P% + 5
+    LDA x_te
     RTS
 \ xn_in: A = a column of the image: C = 0: its class holds all the lines x_l0, x_cnt
 .xn_in
