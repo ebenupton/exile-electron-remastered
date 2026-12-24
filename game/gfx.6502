@@ -184,12 +184,14 @@ VW_MY = VWMY * 8
 VS_MX = VWSX * 32
 VS_MY = VWSY * 8
 .vw_make
-    LDA vm_ec                   \ (a driver's: worked out again)
-    ORA VW_F
-    ORA scroll_square_x_velocity_low    \ (the target moved: the refocus's velocities)
+    LDA scroll_square_x_velocity_low    \ (the target moved: the refocus's velocities)
     ORA scroll_square_x_velocity_high
     ORA scroll_square_y_velocity_low
     ORA scroll_square_y_velocity_high
+    BNE vm_go
+.vw_still
+    LDA vm_ec                   \ (a driver's: worked out again)
+    ORA VW_F
     BNE vm_go                   \ (E29: the long way, whole, is main/vwe.6502, in this bank)
     LDA vm_b                    \ (both views T at the last work and the target still: the window only nears T, so they stay T)
     BEQ vm_sl

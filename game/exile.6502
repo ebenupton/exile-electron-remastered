@@ -2278,11 +2278,11 @@ num_keys=39
     STA scroll_y_direction
     LDA #$00
     STA scroll_x_direction
-    RTS
+    BEQ refocus_on_player       ; (always: the caller's next call, tail-chained)    ; port: ok (always taken)
 .L1589
     LDA #$00
     STA scroll_y_direction
-    RTS
+    BEQ refocus_on_player       ; (always)    ; port: ok (always taken)
 .L158E
     JMP o_b2                   ; (g84: outlined, rare: o_b2)
 .do_someting_in_one_direction_scrolls
@@ -2360,6 +2360,9 @@ num_keys=39
     RTS
 ; Area: hot
 .refocus_on_player
+    LDA scroll_x_direction+2
+    ORA scroll_x_direction
+    BEQ p_rf_still
     LDA scroll_x_direction+2                          ; y direction (was X = 2): use the scroll direction to:
     CMP #$80                                          ; C = bit 7, as the ASL A gave
     LDY #$00
@@ -2398,21 +2401,17 @@ num_keys=39
     STA target_square_x
 .elk_soff_done
     JMP vw_make                 ; (cam, plan section 76: the game has no view: the screen's two views, the visibility and object view VW_*
+.p_rf_still                     ; (A = 0) the target stays: no velocities, and vw_make's test of them is made
+    STA scroll_square_x_velocity_low
+    STA scroll_square_x_velocity_high
+    STA scroll_square_x_velocity_low+2
+    STA scroll_square_x_velocity_high+2
+    JMP vw_still
 .vw_ret
+    LDA E_GEN                   ; port: ok (MIN only)
+    STA p_po_g+1
                                 ; and the spawning view screen_offset_*, from the window the playfield bank published and the target
                                 ; this refocus made (screen_start_square_*), their motion, E_GEN: min/gfx.6502)
-    LDA screen_offset_x         ; (water_level, water_level_low for the spawning view's column, as the original leaves them for its view)
-    JSR get_water_level_for_x
-    LDY #$01                    ; Y for redraw_screen, as the original's: 0 if the water is VH squares or more below the view's top
-    LDA water_level_low
-    SBC screen_offset_y_low
-    LDA water_level
-    SBC screen_offset_y
-    BCC p_rf_x
-    CMP #VH
-    BCC p_rf_x
-    DEY
-.p_rf_x
     RTS                         ; (the waterline's raster position, water_level_interrupt and water_level_on_screen, was the BBC's interrupt's: not worked out; no SEI)
 
 
@@ -3007,6 +3006,11 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     LDY screen_background_flash_counter         ; (P70: process_screen_background_flash) is the background flashing?
     BEQ P%+5                    ; if not, leave
     JSR o_y08                   ; (BY: rare, outlined to the cold area)
+    LDA loop_counter_every_10   ; the velocities' decay tick, one loop in sixteen: then every velocity takes the long way
+    EOR #$FF                    ; (&FF -> 0; 0 to 3 -> &40)
+    AND #$40
+    STA p_acy_c+1
+    STA p_acx_c+1
     JSR process_objects         ; Port: process_objects' two exits JMP process_events, whose RTS returns here
     LDA red_mushroom_daze+1     ; Port: all four timers zero (the common case): straight back to the loop (A = 0, Z = 1 as the L19E7 path leaves them)
     ORA red_mushroom_daze
@@ -3600,7 +3604,6 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     CMP #$00                        ; SMC: operand patched above
     BCS gbi2_out
 .p_gbi2_z                           ; (A = 0, Y = the y speed: with Y = 0 too this way leaves what gbi2_out leaves: 0 stored, X = 12 if the collision bit is set)
-    STA zp_various_9d               ; the smaller goes to zp_various_9d, as the routine left it
     CPY #$05                        ; Y = the bigger: test it directly (no TYA)
     BCS L1BDB
     LDA any_collision_top_bottom
@@ -3608,7 +3611,6 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     LDX #$0C                        ; (section 92: X = 4 * 3, for the original's INX from 2)
     BCC L1BDB
 .gbi2_out
-    STY zp_various_9d               ; the smaller (Y) goes to zp_various_9d (the compare no longer stores it)
     CMP #$05
     BCS L1BDB                       ; A >= 5: bit 7 after ROR/EOR would be 0, no INX
     LDA any_collision_top_bottom    ; A < 5: INX iff bit 7 of any_collision_top_bottom
@@ -3619,6 +3621,7 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     AND #$08
     AND player_teleporting_flag
     BNE so_rare
+IF SUBSQ                        ; (section 77: the measuring build's sub-square term)
     LDY p_gfh4t-4,X                 ; (section 92: funny_table_19a7's bytes at X = 4, 8, 12: the radius, for the call only)
                                     ; (R4-04) is_object_offscreen in line (its text, the two returns become the two ways on)
     TYA                             ; standard version's short view does: radius+2 in one store
@@ -3634,19 +3637,12 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     CLC
     SBC zp_various_9b ; radius                                        ; is (screen_offset - object - radius) > 0
     BPL p_io_off                         ; if so, object is offscreen
-IF SUBSQ                        ; (section 77: SUBSQ=1, the measuring build, keeps the original's sub-square term; VWM=1 implies it)
     LDA screen_offset_x_low+2
     CMP #$40                        ; C = carry of (low + &C0)
     LDA #VH-1
     ADC zp_various_9d
     CLC
     ADC zp_various_9b ; radius                                        ; is (screen_size + screen_offset - object + radius) < 0
-ELSE                            ; (section 77: whole squares only, as the 1988 Electron original: no carry from the view's sub-square
-    TYA                         ; part; (VH-1) + d + (R+2) = d + R + VH+1, the same byte; C = 0 after the ADC #: R + VH+1 < 256)
-    CLC
-    ADC #VH+1
-    ADC zp_various_9d
-ENDIF
     BMI p_io_off                         ; if so, object is offscreen
     STY zp_various_9b ; radius (= Y: the +2 and the -2 cancel; Y is still the entry radius)
     LDA screen_offset_x+0
@@ -3656,24 +3652,29 @@ ENDIF
     CLC
     SBC zp_various_9b ; radius                                        ; is (screen_offset - object - radius) > 0
     BPL p_io_off                         ; if so, object is offscreen
-IF SUBSQ
     LDA screen_offset_x_low+0
     CMP #$20                        ; C = carry of (low + &E0)
     LDA #VW-1
     ADC zp_various_9d
     CLC
     ADC zp_various_9b ; radius                                        ; is (screen_size + screen_offset - object + radius) < 0
-ELSE                            ; (section 77: whole squares: (VW-1) + d + R)
-    TYA
-    CLC
-    ADC #VW-1
-    ADC zp_various_9d
-ENDIF
     BMI p_io_off                         ; if so, object is offscreen
-    TYA                                                               ; (9b = Y here: the first block's value)
+ELSE                            ; one compare an axis: with d = screen offset - object and R the radius, off if d - R - 1 >= 0 (down: R + 2) or
+    LDA screen_offset_x+2       ; d + R + VH + 1 < 0 (across: d + R + VW - 1): on if d + R + VH + 1 < 2R + VH + 4 (2R + VW), unsigned (all are small)
     SEC
-    SBC #2                                                            ; smaller radius in x direction
-    STA zp_various_9b ; radius
+    SBC this_object_x+2
+    CLC
+    ADC p_ofs_t-4,X
+    CMP p_ofs_t-3,X
+    BCS p_io_off
+    LDA screen_offset_x+0
+    SEC
+    SBC this_object_x+0
+    CLC
+    ADC p_ofs_t-2,X
+    CMP p_ofs_t-1,X
+    BCS p_io_off
+ENDIF
     ; (p_so_k: the block's own way back)
 .p_so_k
     JMP not_teleporting             ; on the screen: bit 7 stays clear
@@ -3682,6 +3683,8 @@ ENDIF
     ORA #$80                        ; offscreen: set bit 7 (the old ROR with C=1)
     STA this_object_offscreen
     BNE p_so_k                      ; (always: bit 7 is set)
+.p_ofs_t                        ; X = 4, 8, 12: radius 1, 12, 4 (p_gfh4t's bytes): R + VH + 1, 2R + VH + 4, R + VW - 1, 2R + VW
+    EQUB VH+2, VH+6, VW, VW+2, VH+13, VH+28, VW+11, VW+24, VH+5, VH+12, VW+3, VW+8
 .p_tele
     LDA this_object_timer
     STA this_object_timer_old
@@ -3712,6 +3715,7 @@ ENDIF
 .r_y09
 .no_teleport_square_change
     DEC this_object_timer                             ; decrement timer for teleporting object
+    LDX current_object
     JMP L1D2E
 .L1C3E
     LDA this_object_flags
@@ -3886,48 +3890,9 @@ ENDIF
     LDA object_stack_x,X        ; (P05: loaded last, X still the slot: the range test below needs no reload)
     STA this_object_x
     STA this_object_x_old
-    CMP #$74                    ; inline fast path of get_water_level_for_x for its commonest range (A in &74..&9F, X=2)
-    BCC pwl_lo                  ; (A is still this_object_x: CMP leaves it)
-    CMP #$A0
-    BCS pwl_hi
-    LDA water_level_low_by_x_range+2
-    STA water_level_low
-    LDA water_level_by_x_range+2
-    STA water_level
-    CMP water_level_by_x_range+1    ; (P76: the high bytes first: the low ones only when they are equal, in the flood)
-    BCC pwl_done                ; range 2's level stands (the routine's RTS path)
-.pwl_eq                         ; C = 1: not below the endgame's by the high byte
-    BNE pwl_e1
-    LDA water_level_low
-    CMP water_level_low_by_x_range+1
-    BCC pwl_done
-.pwl_e1                         ; (W27) the endgame level (range 1) is the lower: its two bytes loaded directly.  C = 1 on every way in, and the loads and stores keep it
-    LDA water_level_low_by_x_range+1 ; ran the range body again with X = 1: the same two stores after two subtractions of the level from
-    STA water_level_low         ; itself; A, X, flags are dead at pwl_done).  C = 1 on every way in (the BCC above not taken, pwl_body's
-    LDA water_level_by_x_range+1 ; BCS, pwl_lo's BCS) and the loads and stores keep it
-    STA water_level
-    BCS pwl_done                ; (always)
-.pwl_hi
-    LDX #$03                    ; A >= &A0
-.pwl_body                       ; X = range: the routine's L2CC4, inline (Y untouched; A, X, flags dead at pwl_done)
-    LDA water_level_low_by_x_range,X
-    STA water_level_low
-    LDA water_level_by_x_range,X
-    STA water_level
-    CMP water_level_by_x_range+1
-    BCC pwl_done
-    BCS pwl_eq                  ; (always)
-.pwl_lo
-    CMP #$54                    ; A < &74
-    BCS pwl_e1                  ; &54..&73: range 1
-    LDX #$00                    ; A < &54: range 0, C=0 from the CMP
-    BEQ pwl_body                ; always
-.p_pwl_wh                       ; out of line (never in the stimulus): reached only with CPY equal, so C=1 and the ROR sets bit 7 (N=1)
-    ROR whistle2_played         ; reset whistle2_played
-    BMI not_being_used          ; always (C=1 rotated into bit 7)
-.pwl_done
-    CPY whistle2_played
-    BEQ p_pwl_wh                ; (rare: the common path falls through at 2 cycles, not 3)
+    CPY whistle2_played         ; (the water level is worked out where it is wanted: p_wl_wet)
+    BNE not_being_used
+    ROR whistle2_played         ; (C = 1) reset whistle2_played
 .not_being_used
 .no_anti_gravity
     LDX #$00
@@ -3939,8 +3904,14 @@ ENDIF
     DEX
     LDA this_object_vel_x
     BEQ no_move_static          ; (R3-01) no x velocity (seven objects in eight): nothing below changes anything; C and A are dead at no_move_static
-    BPL *+4
+    BPL p_mv_xp
+    CLC                         ; (left: its own way, no DEC and INC that cancel)
+    ADC this_object_x_low
+    STA this_object_x_low
+    BCS no_move_static
     DEC this_object_x
+    BCC no_move_static          ; (always)
+.p_mv_xp
     CLC
     ADC this_object_x_low
     STA this_object_x_low
@@ -4012,13 +3983,13 @@ ENDIF
     BCC p_nhj                   ; (always)    ; port: ok (always taken)
 .not_held_object
     LDA this_object_vel_y       ; move_object down (P67: here, for the objects not held: a held one's place is written whole above)
-    BPL *+4
-    DEC this_object_y
+    BMI p_mv_yn                 ; (up)
     CLC
     ADC this_object_y_low
     STA this_object_y_low
     BCC p_nhj
     INC this_object_y
+.p_mv_yc
     CLC
 .p_nhj                          ; C = 0
                                 ; calculate_object_maxes inlined (hot caller, 7.5 a loop); the second call site keeps the routine
@@ -4026,22 +3997,25 @@ ENDIF
     STA this_object_y_max_low
     LDA this_object_y
     BCS p_nhy_c                     ; carry (rare, 0.5 a loop): fixed up out of line, so the common path falls through at 2 cycles, not 3
-.p_nhy_b
     STA this_object_y_max
-    ROR object_spans_two_squares_y
+    STY object_spans_two_squares_y  ; (Y = the slot: bit 7 clear; only the sign of the two is read)
+.p_nhy_b                        ; C = 0
     LDA this_object_width
-    CLC
     ADC this_object_x_low
     STA this_object_x_max_low
     LDA this_object_x
     BCS p_nhx_c                     ; carry (rare): fixed up out of line, common path falls through at 2 cycles
-.p_nhx_b
     STA this_object_x_max
-    ROR object_spans_two_squares_x
+    STY object_spans_two_squares_x
+.p_nhx_b
 .p_st_t
     LDA #$00                    ; SMC: 7 if the object is static, by its type's weight at the load (p_ld_ns); 0 again at p_st_s
     BNE p_st_s
     JMP determine_what_supporting       ; returns (after csr's tail, L306B, L30FB) are JMP dws_ret; flags pass as they did)
+.p_st_s
+    LDA #$00
+    STA p_st_t+1
+    JMP static_object
 .dws_ret
     LDY current_object
     BNE not_player2             ; is this the player?
@@ -4088,14 +4062,26 @@ ENDIF
     TXA
     ORA wall_collision_bottom_minus_top
     JMP p_np2_j                     ; (N is the ORA's: STA and JMP keep it)
+.p_mv_yn
+    CLC
+    ADC this_object_y_low
+    STA this_object_y_low
+    BCS p_mv_yc
+    DEC this_object_y
+    BCC p_nhj                   ; (always)
 .p_nhy_c                            ; out of line: carry out of the y_max_low add (A = this_object_y)
     ADC #$00
+    STA this_object_y_max
     SEC
-    BCS p_nhy_b
+    ROR object_spans_two_squares_y
+    CLC
+    BCC p_nhy_b
 .p_nhx_c                            ; the same for x
     ADC #$00
+    STA this_object_x_max
     SEC
-    BCS p_nhx_b
+    ROR object_spans_two_squares_x
+    BMI p_nhx_b
 .L1B98
     TXA                             ; (the any_collision_top_bottom the BMI skipped)
     ORA wall_collision_bottom_minus_top
@@ -4110,11 +4096,9 @@ ENDIF
     JMP p_so_v
 .p_so_w
     JMP p_nw_go
-.p_st_s
-    LDA #$00
-    STA p_st_t+1
 .static_object
     LDA this_object_flags
+.static_object_a                ; A = this_object_flags
     AND #$10 ; is the object teleporting?
     BNE p_so_t
     LDA current_object_rotator_low
@@ -4165,6 +4149,7 @@ ENDIF
     ORA object_gravity_flags,Y
     EOR #$80
 .L1CD7
+    LDX current_object
     ORA wall_collision_top_or_bottom
     STA can_player_support_held_object
     BPL not_held_object2
@@ -4187,14 +4172,14 @@ ENDIF
     LDA this_object_offscreen           ; (the type's flags: a change of type, p_wbs_type or explode_without_sound, puts the new type's bits 4 and 3 here)
     AND #$18
     BEQ L1D2B
-    TAX
+    TAY                         ; (X stays the slot, to L1D2E)
     LDA this_object_flags
     AND #$20
     BNE p_l1d26_flag
     LDA this_object_data
     BIT this_object_offscreen                           ; is it offscreen?
     BPL L1D26
-    CPX #$10
+    CPY #$10
     BEQ L1D24 ; mark_offscreen
     CLC
     ADC #$04
@@ -4204,8 +4189,8 @@ ENDIF
 .L1D24
     ORA #$80 ; &80 in data is offscreen
 .L1D26
-    LDX this_object_data_pointer
-    STA background_objects_data,X ; object_data
+    LDY this_object_data_pointer
+    STA background_objects_data,Y ; object_data
 .L1D2B
     ; accelerate object, inlined (Port: the routine's body, labels suffixed i); C = 1 here on every path (C = (X == 2) carry-in for the Y axis)
     LDA acceleration_x+2
@@ -4232,6 +4217,7 @@ ENDIF
     ROL A
     ADC #$10
     JSR handle_current_object                       ; call explosion handler
+    LDX current_object
     JMP not_exploding
 .p_acy_pbigi                            ; Port: the rare tails need Y = A (the hot path keeps A alone)
     TAY
@@ -4261,10 +4247,9 @@ ENDIF
     BNE p_acy_pbigi
 .p_acy_posi
     ADC this_object_vel_x+2
-    CMP #$40
+.p_acy_c
+    CMP #$40                         ; SMC: 0 when the decay ticks (main_loop)
     BCS p_acy_ovfi                   ; Port: hot path first: A < &40, no decay tick
-    BIT loop_counter_every_10
-    BMI p_acy_pbigi
     STA this_object_vel_x+2
 .p_acy_xi                               ; (C = 0 on entry: the hot fall-through has just failed a BCS on CMP #$40, and .p_acy_36i clears it)
     LDA acceleration_x+0
@@ -4324,14 +4309,13 @@ ENDIF
 .p_acx_pos2
     ADC this_object_vel_x+0
 .p_acx_p3
-    CMP #$40
+.p_acx_c
+    CMP #$40                         ; SMC: as p_acy_c
     BCS p_acx_ovfi                   ; Port: hot path first: A < &40, no decay tick
-    BIT loop_counter_every_10
-    BMI p_acx_pbigi
     STA this_object_vel_x+0
 .p_acx_endi
-.L1D2E
-    LDX current_object
+.L1D2E                          ; X = current_object
+    TXA
     CLC
     BEQ is_player
     LDA this_object_flags
@@ -4432,8 +4416,7 @@ ENDIF
 .p_wb_clean
     TXA                         ; (player_object_number is 0 and nothing writes it)
     BNE L1DFA
-    JSR focus_on_player_maybe
-    JSR refocus_on_player
+    JSR focus_on_player_maybe   ; and refocus_on_player
     JSR rd_b                    ; (cam: redraw_screen's: min/gfx.6502, min/redraw.6502)
     LDX #$00
     STX can_we_scroll_screen
@@ -4526,7 +4509,8 @@ ENDIF
     LDA this_object_flags_old
     AND #$C0
     STA this_object_flipping_flags_old
-    LDA E_GEN                   ; port: ok (MIN only: main memory, pf/ipc.6502)
+.p_po_g
+    LDA #$00                    ; SMC: E_GEN, as the man's refocus left it (vw_ret): he comes first in every loop
     CMP p_es_g,X
     BNE p_po_ng
     LDA p_es_st,X
@@ -4925,7 +4909,7 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     LDA #$F0
     STA skip_sprite_calculation_flags
     STA consider_secondary_stack_objects            ; do
-    RTS
+    JMP refocus_on_player
 .accelerate_object                      ; (one caller, the moving fireball's o_c21: the axes in a loop, y (X = 2) then x (X = 0))
     LDX #$02
 .p_ac_l
@@ -5426,9 +5410,7 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     BNE p_gwb_m
     LDA mm_wv,Y
     BEQ gw_slow                 ; (GWMB: C = 1 here, the CMP above was equal)
-    AND #$C0                 ; (04: A is still the square's final byte: no reload)
-    STA square_orientation
-    EOR mm_wv,Y
+    AND #$3F                 ; (square_orientation: as p_wl_0's: for a type below &10 alone, at gw_ht)
     STA square_sprite
     CMP #$10
     BCC gw_ht
@@ -5447,6 +5429,8 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
 .gw_ht                          ; a background object's square, kept: C = 0, A = the type
     STX gw_hx+1
     TAX
+    EOR mm_wv,Y
+    STA square_orientation
     LDA object_handler_table_h,X
 .gw_hx
     LDX #$00                    ; SMC: 0 or 4
@@ -5518,7 +5502,6 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     LDA support_delta_x_OR_wall_y_start_lookup_pointer,X
     STA mm_w2,Y
 .gw_x
-    LDA #HI(wall_base_y_lookup)
 .L248F
     LDX #$00 ; modified by &2456; actually LDX #X
     RTS
@@ -5798,7 +5781,6 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     BNE L2630 ; of &fe or &02 water level movements
     LDX #$02 ; so the water level bobs up and down
 .L2630
-    STX zp_various_a2 ; water_level_change
     STX wl_chg+1                                  ; SMC: operand of the ADC below (zp_various_a2 is still stored: it is gated state)
     LDX #$03
 .water_level_loop
@@ -5830,8 +5812,9 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     BCC L2659
     INC water_level_by_x_range,X
 .wl_pubh                                          ; (wa) the high byte: main memory's copy (pf/ipc.6502 WL_H)
-    INC WL_SEQ                                    ; odd while the pair is written (an interrupt between the stores: the reader keeps its last)
     PHA
+    JSR wl_min                                    ; (Y is free here)
+    INC WL_SEQ                                    ; odd while the pair is written (an interrupt between the stores: the reader keeps its last)
     LDA water_level_by_x_range,X
     STA WL_H,X
     PLA
@@ -6132,8 +6115,6 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
 .L281E
     LDX npc_type
 .L281E_x
-    LDY npc_bit_flags_lookup,X
-    STY zp_various_9c
     LDA this_object_flags
     AND #$08
     CMP #$08
@@ -6153,6 +6134,8 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     ROL A
     AND timer_2
     BEQ L2866
+    LDY npc_bit_flags_lookup,X  ; (once in seventy)
+    STY zp_various_9c
     LDX #$00
     LDY #$07
 .L2847
@@ -6232,12 +6215,14 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     BPL p_dws_s1
     RTS
 .p_dws_first                    ; (R3-06) the first process_objects after the bank is loaded (a start, a restored position): the blocks made to agree
+    JSR wl_min
     JSR p_dws_sync              ; with the stack as it was loaded, then process_objects' own first two instructions put back over the JMP that came here
     LDA #$18                    ; CLC
     STA process_objects
     LDA #$A2                    ; LDX #$00
     STA process_objects+1
     LDA #$00
+    STA intro_one               ; (p_wl_0)
     STA process_objects+2
     CLC
     TAX
@@ -7105,6 +7090,20 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .p_wh_x
     RTS
 ; Area: hot
+.wl_min                         ; the least of the four ranges' high bytes, for wl_b: when one changes (wl_pubh) and at a start or a restored position
+    LDY #$03
+    LDA #$FF
+.wl_mn
+    CMP water_level_by_x_range,Y
+    BCC wl_mx
+    LDA water_level_by_x_range,Y
+.wl_mx
+    DEY
+    BPL wl_mn
+    STA wl_b+1
+    RTS
+.wl_this                        ; the level at the object's column as it was loaded
+    LDA this_object_x_old
 .get_water_level_for_x
     LDX #$02                                       ; test the commonest range (X=2, A in &74..&9F) first, falling into L2CC4
     CMP #$74
@@ -7283,79 +7282,60 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-.do_object_wall_collisions
-    LDA #$20
-    STA background_processing_flag
-    LSR object_onscreen                               ; how much of the object is underwater (P63: the high bytes first)
-    LDX #$00
-    LDA this_object_y_max
-    CMP water_level
-    BCC L2F01                   ; above the water's square (nineteen in twenty): X = 0
-    LDA this_object_y_max_low
-    SBC water_level_low         ; (C = 1)
-    TAX
-    LDA this_object_y_max
-    SBC water_level
-    BEQ p_wl_d
-    LDX #$00
-    BCC L2F01
+.p_wl_wet                       ; A = this_object_y_max: not above every range's level by the high byte: this column's own (get_water_level_for_x's, straight)
+    LDY this_object_x_old       ; (the column as it was loaded)
+    LDX #$03
+    CPY #$A0
+    BCS p_ww_x
     DEX
-.p_wl_d
-    STX this_object_water_level
+    CPY #$74
+    BCS p_ww_x
     LDX #$00
-    BEQ p_wl_0                  ; (always)
-.L2F01                          ; X = 0
-    STX this_object_water_level                       ; and store in this_object_water_level
-.p_wl_0
-    ; (section 28, worklist item 32: get_wall_start_7c_7f's memo hit (5.0 of this call's 5.4 a loop) in line, for X = 0: no
-    ; JSR/RTS, no X to keep, plain zero-page stores; the same stores in the same order as the routine's hit, and A =
-    ; HI(wall_base_y_lookup) at the end as it leaves it.  Anything else (another square in the place, a background
-    ; object's square) goes to the routine, which makes the place and the compares again)
-    STX intro_one
-    LDA this_object_y
-    STA square_y
-    ASL A
-    ASL A
-    ASL A
-    ASL A
-    EOR this_object_x           ; (P07: this_object_x read twice, not three times)
-    AND #$7F
+    CPY #$54
+    BCC p_ww_x
+    INX
+.p_ww_x
+    CMP water_level_by_x_range+1
+    BCS p_ww_f                  ; not above the endgame's level (range 1) either: a flood, or range 1 itself
+    CMP water_level_by_x_range,X
+    BCC p_ww_0                  ; above the water's square
+.p_ww_c
+    LDA this_object_y_max_low
+    SEC
+    SBC water_level_low_by_x_range,X
     TAY
-    LDA this_object_x
-    STA square_x
-    CMP mm_x,Y
-    BNE p_wl_m
-    LDA square_y
-    CMP mm_y,Y
-    BNE p_wl_m
-    LDA mm_wv,Y
-    BEQ p_wl_slow               ; (GWMB: C = 1 here, the CMP above was equal)
-    AND #$C0                 ; (04: A is still the square's final byte: no reload)
-    STA square_orientation
-    EOR mm_wv,Y
-    STA square_sprite
-    CMP #$10
-    BCC p_wl_hs                 ; a background object's square, kept: its handler, then the three bytes
-                                ; (P53) new_object_data_pointer: as in get_wall_start_7c_7f
-.p_wl_wb
-    LDA mm_w0,Y
-    STA support_delta_y_OR_wall_y_start_base
-    STA support_overlap_y_OR_wall_y_start_base_4   ; (R4-03: L2F2D's copy, made here: the second square's way overwrites it)
-    LDA mm_w1,Y
-    STA support_overlap_x_low_OR_wall_sprite
-    STA distance_OR_wall_sprite_4   ; (R4-03: L2F2D's copy, made here: the second square's way overwrites it)
-    LDA mm_w2,Y
-    STA support_delta_x_OR_wall_y_start_lookup_pointer
-    STA support_overlap_x_OR_wall_y_start_lookup_pointer_4   ; (R4-03: L2F2D's copy, made here: the second square's way overwrites it)
-    LDA #HI(wall_base_y_lookup)
-    STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4
-    STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4    ; (P06: p_wl_got's store; intro_one is 0 here: its ASL and BCS do nothing)
-    BIT object_spans_two_squares_y                  ; (R4-03) L2F19's test, here: one square: the copies are made
-    BMI p_wl_two                                    ; (R4-06: L2F39 is out of a branch's reach now)
-    JMP L2F39
+    LDA this_object_y_max
+    SBC water_level_by_x_range,X
+    BEQ p_ww_y                  ; how much of the object is underwater
+    LDY #$FF
+    BCS p_ww_y
+.p_ww_0
+    LDY #$00
+.p_ww_y
+    STY this_object_water_level
+    LDX #$00
+    JMP p_wl_0
+.p_ww_f                         ; the endgame's level when it is not below this range's
+    LDA water_level_low_by_x_range,X
+    CMP water_level_low_by_x_range+1
+    LDA water_level_by_x_range,X
+    SBC water_level_by_x_range+1
+    BCC p_ww_c
+    LDX #$01
+    BCS p_ww_c                  ; (always)
+.p_wl_m                         ; (GWMB) the probe failed on x or y: C = 0 for gw_slow
+    CLC
+.p_wl_slow                      ; X = 0, Y = the place
+    STX L248F+1                 ; (get_wall_start_7c_7f's own store)
+    JSR gw_slow
+    JMP p_wl_got
+.p_ww_t
+    JMP p_wl_wet
 .p_wl_hs                        ; X = 0, Y = the place, A = the type, C = 0 (background_processing_flag is &20)
     STY gw_i
     TAX
+    EOR mm_wv,Y
+    STA square_orientation
     LDA object_handler_table_h,X
     AND #$20
     BEQ p_wl_hn                 ; no handler in this pass
@@ -7380,14 +7360,134 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     ASL intro_one               ; (water's handler sets it)
     BCC p_wl_wb
     DEX
-    BNE p_wl_wb                 ; (always)
-.p_wl_m                         ; (GWMB) the probe failed on x or y: C = 0 for gw_slow
+    JMP p_wl_cp
+.do_object_wall_collisions
+    LDA #$20
+    STA background_processing_flag
+    STA object_onscreen         ; (bit 7 clear: only the sign is ever read)
+    LDA this_object_y_max       ; how much of the object is underwater
+.wl_b
+    CMP #$00                    ; SMC: the least of the four levels' high bytes (wl_min; 0 in the image: until then every object asks)
+    BCS p_ww_t
+    LDX #$00                    ; above the water (nineteen in twenty)
+    STX this_object_water_level
+.p_wl_0
+    ; (section 28, worklist item 32: get_wall_start_7c_7f's memo hit (5.0 of this call's 5.4 a loop) in line, for X = 0: no
+    ; JSR/RTS, no X to keep, plain zero-page stores; the same stores in the same order as the routine's hit, and A =
+    ; HI(wall_base_y_lookup) at the end as it leaves it.  Anything else (another square in the place, a background
+    ; object's square) goes to the routine, which makes the place and the compares again)
+    ; (intro_one is 0 here: only water's handler sets it, in this pass, and the ASL after the look-up clears it; p_dws_first makes the first 0)
+    LDA this_object_y
+    STA square_y
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    EOR this_object_x           ; (P07: this_object_x read twice, not three times)
+    AND #$7F
+    TAY
+    LDA this_object_x
+    STA square_x
+    CMP mm_x,Y
+    BNE p_wl_m
+    LDA square_y
+    CMP mm_y,Y
+    BNE p_wl_m
+    LDA mm_wv,Y
+    BEQ p_wl_slow               ; (GWMB: C = 1 here, the CMP above was equal)
+    AND #$3F                    ; (square_orientation is for the handlers: made at p_wl_hs; a plain square's is not read)
+    STA square_sprite
+    CMP #$10
+    BCC p_wl_hs                 ; a background object's square, kept: its handler, then the three bytes
+                                ; (P53) new_object_data_pointer: as in get_wall_start_7c_7f
+.p_wl_wb                        ; X = 0.  One open square, nothing touched, out of the water, as most objects are: all that is read later is stored here
+    LDA object_spans_two_squares_y
+    BMI p_wl_cp
+    LDA #$7F                    ; open: (sprite bit 7 ? 0 : &FF) = y start base, and pointer 0
+    CMP mm_w1,Y
+    LDA mm_w0,Y
+    ADC #$00
+    ORA mm_w2,Y
+    ORA this_object_water_level
+    ORA object_collision_with_other_object_top_bottom
+    BNE p_wl_cp
+    BIT object_spans_two_squares_x
+    BMI p_wl_x
+.p_wl_o                         ; A = 0
+    STA wall_collision_bottom_minus_top
+    STA any_collision_top_bottom
+    BCS p_wl_c1                 ; C = 1: y start base &FF
+    LDA this_object_y_max_low
+    AND #$F8
+    ORA #$04
+.p_wl_c1
+    STA find_carry              ; (and find_nearest_object this byte's)
+    LSR wall_collision_top_or_bottom ; (all of it: move_npc hands its bits to the random numbers)
+    SEC                         ; not in water: shifted in (the byte's bit 0, eight objects later, is a borrow at L2F57: all of it is wanted)
+    ROR underwater
+    LDY current_object
+    BEQ p_wl_man
+    LDA this_object_flags
+    AND #$FD
+    STA this_object_flags
+    JMP static_object_a
+.p_wl_man                       ; (Y = 0)
+    STY wall_collision_top_minus_bottom
+    SEC
+    JMP dws_ret
+.p_wl_cp
+    LDA mm_w0,Y
+    STA support_delta_y_OR_wall_y_start_base
+    STA support_overlap_y_OR_wall_y_start_base_4   ; (L2F2D's copy, made here, and the only one of the four that an object one square high reads)
+    LDA mm_w1,Y
+    STA support_overlap_x_low_OR_wall_sprite
+    LDA mm_w2,Y
+    STA support_delta_x_OR_wall_y_start_lookup_pointer
+    LDA #HI(wall_base_y_lookup)
+    STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4
+    BIT object_spans_two_squares_y                  ; (R4-03) L2F19's test, here: one square: the copies are made
+    BMI p_wl_two                                    ; (R4-06: L2F39 is out of a branch's reach now)
+    JMP L2F39
+.p_wl_x                         ; open, and an x edge crossed: the square to the right too, if the width reaches it and it is known and plain
+    LDA this_object_width
+    AND #$E0
     CLC
-.p_wl_slow                      ; X = 0, Y = the place
-    STX L248F+1                 ; (get_wall_start_7c_7f's own store)
-    JSR gw_slow
+    ADC this_object_x_low
+    BCC p_wl_cp
+    STY gw_i
+    INC square_x
+    LDA square_y
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    EOR square_x
+    AND #$7F
+    TAY
+    LDA square_x
+    CMP mm_x,Y
+    BNE p_wl_xn
+    LDA square_y
+    CMP mm_y,Y
+    BNE p_wl_xn
+    LDA mm_wv,Y
+    BEQ p_wl_xn
+    AND #$3F
+    STA square_sprite
+    CMP #$10
+    BCC p_wl_xn
+    LDA #$7F
+    CMP mm_w1,Y
+    LDA mm_w0,Y
+    ADC #$00
+    ORA mm_w2,Y
+    BNE p_wl_xn
+    JMP p_wl_o
+.p_wl_xn                        ; no: as if nothing had been asked
+    DEC square_x
+    LDY gw_i
+    JMP p_wl_cp
 .p_wl_got
-    STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4
     ASL intro_one
     BCS p_wl_dex2
 .L2F19
@@ -7411,12 +7511,10 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     BNE p_w2_m
     LDA mm_wv,Y
     BEQ p_w2_s                  ; (GWMB: C = 1 here, the CMP above was equal)
-    AND #$C0
-    STA square_orientation
-    EOR mm_wv,Y
+    AND #$3F
     STA square_sprite
     CMP #$10
-    BCC p_w2_h
+    BCC p_w2_h                  ; (gw_slow makes square_orientation)
                                 ; (P53) new_object_data_pointer: as in get_wall_start_7c_7f
     LDA mm_w0,Y
     STA support_overlap_y_OR_wall_y_start_base_4
@@ -7452,10 +7550,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .L2F2D
     LDA support_delta_y_OR_wall_y_start_base
     STA support_overlap_y_OR_wall_y_start_base_4
-    LDA support_delta_x_OR_wall_y_start_lookup_pointer
-    STA support_overlap_x_OR_wall_y_start_lookup_pointer_4
-    LDA support_overlap_x_low_OR_wall_sprite
-    STA distance_OR_wall_sprite_4
 .L2F39
     CPX this_object_water_level
     BCC p_wl_ldx
@@ -7521,33 +7615,26 @@ ASSERT dws_n16 = dws_chain + 15 * 16
                                 ; 0, and base 0 if the wall sprite's bit 7 is set, &FF if not.  X is kept
     LDY #$00                    ; 0: the first squares; 1: those to the right (from L300B)
 .p_osq
-    LDA support_overlap_x_low_OR_wall_sprite
-    ASL A
-    LDA #$00
-    SBC #$00
-    EOR support_delta_y_OR_wall_y_start_base
+    LDA #$7F                    ; (C = NOT the sprite's bit 7: the base + C is 0 for an open square)
+    CMP support_overlap_x_low_OR_wall_sprite
+    LDA support_delta_y_OR_wall_y_start_base
+    ADC #$00
     ORA support_delta_x_OR_wall_y_start_lookup_pointer
     BNE p_osq_no
     BIT object_spans_two_squares_y
     BPL p_osq_1
-    LDA distance_OR_wall_sprite_4
-    ASL A
-    LDA #$00
-    SBC #$00
-    EOR support_overlap_y_OR_wall_y_start_base_4
+    LDA #$7F
+    CMP distance_OR_wall_sprite_4
+    LDA support_overlap_y_OR_wall_y_start_base_4
+    ADC #$00
     ORA support_overlap_x_OR_wall_y_start_lookup_pointer_4
     BNE p_osq_no
 .p_osq_1                        ; A = 0
     STA wall_collision_count_left
-    STA wall_collision_count_top
-    STA wall_collision_count_bottom
     BIT object_spans_two_squares_x
     BMI p_osq_x
 .p_osq_out                      ; A = 0
-    STA zp_various_a3
     STA wall_collision_count_right
-    STA velocity_x
-    STA velocity_y
     STA wall_collision_top_minus_bottom
     STA wall_collision_bottom_minus_top
     LSR wall_collision_top_or_bottom
@@ -7558,6 +7645,8 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     SEC
     JMP dws_ret
 .p_osq_x                        ; open, and an x edge crossed: would the width loop reach the squares to the right (column + width / 32 >= 8)?
+    STA wall_collision_count_top
+    STA wall_collision_count_bottom
     LDA this_object_width
     AND #$E0
     CLC
@@ -7596,8 +7685,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LDA #$00
     STA wall_collision_count_top
     STA wall_collision_count_bottom
-.cwld_join                      ; A = 0.  A side at column Y: the left one (X not negative), then the right one (X = &FF, when the width is done)
-    STA zp_various_a3           ; (here: a handler may have used it since the left side)
+.cwld_join                      ; A side at column Y: the left one (X not negative), then the right one (X = &FF, when the width is done)
     LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y
     SEC
     ADC support_delta_y_OR_wall_y_start_base
@@ -7792,8 +7880,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     ADC #$01
     STA wall_collision_bottom_minus_top
     SEC
-    ROR wall_collision_top_or_bottom
-    LDA #$00                                        ; (cwld_join wants it)
+    ROR wall_collision_top_or_bottom                                        ; (cwld_join wants it)
     JMP cwld_join
 .p_lg_cwo_next                  ; (CWO: the count-only loop's way to the next square)
     INC square_x                                      ; if so, recalculate the square
@@ -9367,8 +9454,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .not_scrolling_x
 .elk_cleared_rows
 ;;  done_scrolling                                                                ; X = 0 for y scrolling, X = 2 for x scrolling
-.L375B_0                        ; (P91) the pass with no motion: the byte it counts up and puts back, for want of an axis: the axis itself, which nothing else
-    LDA #strip_axis             ; reads (it was &00, dead scratch by P68, and so read here)
 .L375B
     STA strip_axis              ; Port: (was STA L10EB+1: the strip plotter is in the other bank now)
     STA L378A+1 ; self modifying code                   ; use square_[x|y] variable depending on direction
@@ -11373,6 +11458,7 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
     AND #$3F
     TAX
     BNE p_oc12a_L41BD
+    JSR wl_this
     LDA this_object_y
     CMP water_level                                     ; is the maggot machine above the water level?
     BCC p_oc12a_L41B7

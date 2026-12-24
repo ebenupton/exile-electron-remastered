@@ -28,3 +28,23 @@ af P70 strip_length
 8a P92 stack_object_y_centre_low
 8c P92 stack_object_x_centre
 8e P92 stack_object_y_centre
+09 P93 g3a.md: wall and support scratch, written before every read
+1a P93 g3a.md: wall and support scratch, written before every read
+77 P93 g3a.md: wall and support scratch, written before every read
+78 P93 g3a.md: wall and support scratch, written before every read
+79 P93 g3a.md: wall and support scratch, written before every read
+7a P93 g3a.md: wall and support scratch, written before every read
+7c P93 g3a.md: wall and support scratch, written before every read
+7d P93 g3a.md: wall and support scratch, written before every read
+7e P93 g3a.md: wall and support scratch, written before every read
+7f P93 g3a.md: wall and support scratch, written before every read
+80 P93 g3a.md: wall and support scratch, written before every read
+81 P93 g3a.md: wall and support scratch, written before every read
+82 P93 g3a.md: wall and support scratch, written before every read
+83 P93 g3a.md: wall and support scratch, written before every read
+84 P93 g3a.md: wall and support scratch, written before every read
+85 P93 g3a.md: wall and support scratch, written before every read
+a3 P93 g3a.md: wall and support scratch, written before every read
+b4 P93 g3a.md: wall and support scratch, written before every read
+b6 P93 g3a.md: wall and support scratch, written before every read
+17:7f P93 g3a.md: only bit 7 is read

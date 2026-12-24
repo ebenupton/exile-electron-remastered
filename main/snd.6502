@@ -152,14 +152,13 @@ ASSERT P% = VM_ML AND VM_ML + 19 = vm_s AND VM_ML + 21 = vm_ec      \ (E6)
 \ nothing of the cold area: S_s moved as the target did (vm_fz): the original's pass with no motion (A = 0, X = 0, Y the water's, no
 \ handlers); else nothing enters.  Otherwise main/redraw.6502's rd_go
 .rd_b
-    STY rd_y
     LDA vm_sm
     BNE rb_mv
     BIT vm_fz
     BPL rb_x
-    STA rd_flag
-    TAX
-    JMP L375B_0
+    LDX #&FF                    \ (the original's pass with no motion looked up the last square again, once or twice, and dropped what it got)
+    STX plotter_x               \ (all it left that is read, or compared)
+    RTS
 .rb_mv
     JMP rd_go
 .rb_x

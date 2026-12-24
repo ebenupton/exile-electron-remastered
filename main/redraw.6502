@@ -17,22 +17,16 @@ ASSERT scroll_square_offset_x = scroll_square_offset_x_low + 2 AND scroll_square
     LDA vm_ds
     ORA vm_ds+1
     BNE mv
-    LDX #2
-    LDA vm_ds+2
-    ORA vm_ds+3
-    BNE mv
-
-    STA rd_flag
-    TAX
-    LDY rd_y
-    JMP L375B_0
+    LDX #2                      \ (vm_sm is not 0: then it is this one)
 .mv
-    LDY #0                      \ the handlers if the low byte was 0 before (now, less the motion)
-    LDA screen_offset_x_low,X
-    CMP vm_ds,X
-    BNE f
-    LDY #$80
+    LDA screen_offset_x_low,X   \ the handlers if the low byte was 0 before (now, less the motion); without them the
+    CMP vm_ds,X                 \ strip's look-ups would only be dropped
+    BEQ f
+    LDX #&FF
+    STX plotter_x
+    RTS
 .f
+    LDY #$80
     STY rd_flag
     LDY vm_ds+1,X
     INY                         \ Y = &00 back, &01 on (velocities' high bytes are &FF or 0)
