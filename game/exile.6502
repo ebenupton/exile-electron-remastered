@@ -307,64 +307,27 @@ org base_address
     LDA KB_PK
     BEQ pk_none                 ; no key of the game's is down
     ; only keys 37 to 33, 31, 21 and 20 can be down: the others are not looked at.  Each by its bit of KB_PK, shifted out of A
-    ; (pk_dn8 keeps A in pk_t; a key's function returns here)
+    ; (A is not 0, so each scan ends at a set bit, and pk_ka's BNE ends the loop after the last)
+    LDX #8
+.pk_kl
+    DEX
     ASL A
-    BCC pk_y37
-.pk_d37
-    LDX #37
-    JSR pk_dn8
-    LDA pk_t
-.pk_y37
-    ASL A
-    BCC pk_y36
-.pk_d36
-    LDX #36
-    JSR pk_dn8
-    LDA pk_t
-.pk_y36
-    ASL A
-    BCC pk_y35
-.pk_d35
-    LDX #35
-    JSR pk_dn8
-    LDA pk_t
-.pk_y35
-    ASL A
-    BCC pk_y34
-.pk_d34
-    LDX #34
-    JSR pk_dn8
-    LDA pk_t
-.pk_y34
-    ASL A
-    BCC pk_y33
-.pk_d33
-    LDX #33
-    JSR pk_dn8
-    LDA pk_t
-.pk_y33
-
-    ASL A
-    BCC pk_y31
-.pk_d31
-    LDX #31
-    JSR pk_dn8
-    LDA pk_t
-.pk_y31
-
-    ASL A
-    BCC pk_y21
-.pk_d21
-    LDX #21
-    JSR pk_dn8
-    LDA pk_t
-.pk_y21
-    ASL A
-    BCC pk_y20
-.pk_d20
-    LDX #20
-    JSR pk_dn8
-.pk_y20
+    BCC pk_kl
+.pk_dn8                         ; (a key of the eight down; kbtest checks KB_SO, KB_PK and KB_PKH only in a build with this label)
+    STA pk_ka+1                 ; SMC: the keys still to test, across the key's function
+    STX pk_kx+1                 ; SMC: and which this is
+    LDA pk_kt,X
+    TAX                         ; X = the key.  Y is the functions' own: not touched here
+    LDA KB_PKH
+    AND pk_m,X                  ; its bit of KB_PKH is the every-key way's (pk_hm was a copy)
+.pk_cmp
+    CMP #1                      ; C = held
+    JSR pk_down
+.pk_kx
+    LDX #0
+.pk_ka
+    LDA #0
+    BNE pk_kl
 .pk_none
     LDA kb_fire                 ; (WT10) key 13, the fire key: down (bit 7), held (bit 6: PK_FH's bit 7).  LDA, ASL: V untouched
     BPL pk_nf
@@ -401,17 +364,8 @@ org base_address
     LDY pk_t
     DEY
     BMI pk_out
-    TYA                         ; (the loop is two keys a pass: odd keys in its first half, even in its second)
-    LSR A
-    BCC pk_lp2
 .pk_lp
     LDX pk_dc,Y                 ; the key's byte: KB_PREV + this
-    LDA KB_PREV,X
-    AND pk_m,Y
-    BNE pk_hit
-    DEY
-.pk_lp2
-    LDX pk_dc,Y
     LDA KB_PREV,X
     AND pk_m,Y
     BNE pk_hit
@@ -433,19 +387,13 @@ ENDIF
     INX                         ; X=0, as the original's last LDX key_number left it
     RTS
 .kb_fire    EQUB 0              ; the fire key's history (process_keys)
-.pk_t       EQUB 0              ; (process_keys: the packed keys still to test, KB_PK shifted, across a key's function)
-.pk_hm      EQUB $01,$02,0,0,0,0,0,0,0,0,0,$04,0,$08,$10,$20,$40,$80   ; (pk_dn8: key 20 ... 37's bit in KB_PKH)
+.pk_t       EQUB 0              ; (pk_all: the key, across its function)
+.pk_kt      EQUB 20, 21, 31, 33, 34, 35, 36, 37   ; (process_keys: KB_PK's bits 0 to 7: the keys)
 .pk_y       EQUB 0              ; (g85: pk_all: Y, kept for the key functions)
 .pk_dc                          ; (g85: pk_all) each key's down byte, KB_PREV + this: KB_BUF + its column, KB_PK (&3F), PK_F (&4C)
     EQUB $30, $33, $3C, $3B, $3A, $39, $38, $37, $36, $35, $34, $34, $38, $4C, $35, $31, $30, $32, $31, $35, $3F, $3F, $3D, $3D, $37, $36, $38, $39, $34, $36, $35, $3F, $39, $3F, $3F, $3F, $3F, $3F
 .pk_m                           ; (g85: pk_all) its bit
     EQUB $02, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $04, $80, $02, $01, $01, $02, $02, $04, $01, $02, $04, $02, $02, $02, $02, $02, $08, $08, $08, $04, $08, $08, $10, $20, $40, $80
-.pk_dn8                         ; a key of the eight down (X): A, the packed keys after it, kept; C = held, by its bit of KB_PKH;
-    STA pk_t                    ; into pk_down (its function returns to process_keys, which takes A back from pk_t)
-    LDA KB_PKH
-    AND pk_hm-20,X
-.pk_cmp
-    CMP #1
 .pk_down
     LDA function_table_f,X      ; (H2) the table's flag into C, held (C on entry) into bit 7
     ROR A
@@ -3078,21 +3026,6 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     INC explosion_timer
 .L19E7
     JMP main_loop               ; go round the loop again
-; Area: cold
-.do_wind_motion_hot             ; Port: the particle part of do_wind_motion and add_wind_like_particles (copied: the
-    LDY #$6E                    ; original is in the cold bank); the call site tests the wind. &6e = wind particles
-    LDX #$02
-.p_dwm_loop
-    LDA this_object_x_low,X
-    SBC #$40
-    STA this_object_x_centre_low_OR_particle_x_low,X
-    LDA this_object_x,X
-    SBC #$00
-    STA this_object_x_centre_OR_particle_x,X
-    DEX
-    DEX
-    BEQ p_dwm_loop
-    JMP add_particle
 ; Area: hot
 .handle_background_object
     TXA                         ; (P69: X = square_sprite, the handler index, from the one caller's TAX)
@@ -3821,7 +3754,7 @@ ENDIF
     BNE wind_wia                    ; X = $FE here, so always taken (cold path of the x pass only)
 .wind_h2
     LDA velocity_y                  ; y pass writes velocity_y only), and with velocity_y 0 too the inlined calculate_angle below works on (0, 0)
-    BNE wind_h2s                    ; and leaves constants: some_kind_of_velocity 0, angle &1F (the quotient &8F rotated, angle_modification_table + 7 = 0),
+    BNE L1C87                       ; and leaves constants: some_kind_of_velocity 0, angle &1F (the quotient &8F rotated, angle_modification_table + 7 = 0),
     STA some_kind_of_velocity       ; the three sign bits 7, V = 0 from its last SBC, and timer_2 / 2 >= 0 always skips the wind.  A, X, Y, C, N, Z
     LDA #$1F                        ; are dead at no_wind (loaded there; CPY #0 before the handler); ca_tmp and wia_or + 1 are scratch written
     STA angle                       ; before every read, so they are not stored)
@@ -3833,78 +3766,9 @@ ENDIF
     STA velocity_signs_OR_pixel_colour
     CLV
     BVC p_nw_k                      ; (always)
-.wind_h2s
-    LDA this_object_x               ; Port: the x pass's hot exit: no DEX/DEX/BEQ (X is dead from here on: in: sets at wia exclude X)
-    SBC #$9B
 .wind_wia
-    SEC                             ; Port: calculate_angle_from_velocities (get_opposite_velocities + calculate_angle) inlined here: JSR/RTS gone
-    LDX #$06                        ; X (dead here) carries the three sign bits: bit2 = vy>=0, bit1 = vx>=0, bit0 = |x|>=|y|
-    LDA velocity_x+2
-    BPL wia_y
-    EOR #$FF
-    ADC #$00
-    DEX
-    DEX
-    DEX
-    DEX
-.wia_y
-    STA some_kind_of_velocity
-    SEC
-    LDA velocity_x
-    BPL wia_x
-    EOR #$FF
-    ADC #$00
-    DEX
-    DEX
-.wia_x
-    CMP some_kind_of_velocity
-    BCC wia_nsw
-    INX
-    TAY
-    LDA some_kind_of_velocity
-    STY some_kind_of_velocity
-.wia_nsw
-    ASL A
-    CMP some_kind_of_velocity
-    LDY #$10
-    BCC *+5
-    SBC some_kind_of_velocity
-    INY
-    STY ca_tmp
-    ASL A
-    CMP some_kind_of_velocity
-    BCC *+4
-    SBC some_kind_of_velocity
-    ROL ca_tmp
-    ASL A
-    CMP some_kind_of_velocity
-    BCC *+4
-    SBC some_kind_of_velocity
-    ROL ca_tmp
-    ASL A
-    CMP some_kind_of_velocity
-    BCC *+4
-    SBC some_kind_of_velocity
-    ROL ca_tmp
-    ASL A
-    CMP some_kind_of_velocity
-    LDA ca_tmp
-    ROL A
-    EOR angle_modification_table,X
-    STA angle
-    STX wia_or+1                    ; SMC: the sign bits become the ORA operand below
-    LDA velocity_signs_OR_pixel_colour
-    ASL A
-    ASL A
-    ASL A
-.wia_or
-    ORA #$00                        ; SMC: operand = the 3 sign bits (what three ROLs of the byte used to insert)
-    STA velocity_signs_OR_pixel_colour
-    LDA timer_2
-    LSR A
-    CMP some_kind_of_velocity
-    BCS p_nw_k
-    JSR do_wind_motion_hot      ; Port: a copy in this bank (do_wind_motion is in the cold bank, and
+    JSR do_wind_motion              ; (the angle worked out in line and do_wind_motion_hot were copies of it: 0.00 a loop in the windows; C, V and the
+                                    ; three bytes as there.  X, dead, is $FE here from wind_h2 as from the x pass: L1C87's)
 .p_nw_k
     JMP no_wind
 ; Area: hot

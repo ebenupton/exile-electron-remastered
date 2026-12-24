@@ -1444,5 +1444,14 @@
   "desc": "A line of sight starts from the centre just made, and a suck makes its own once; closeness shifted the short way; a suck passes over empty and fixed objects and those out of range first (night/out/g2d.md B, but for the halving in the bank: 14 bytes). The support scan's right-hand bound is where the object ends; stop_supporting_objects and the next object's first test shorter (g2b.md s4a, s7, s9). P82 in its smaller form; two beeps to main memory.",
   "worth": "about 1,300 cycles a loop in the worst 1%, 3,900 in the sucker's scenes",
   "hunks": 33
+ },
+ {
+  "id": "P86",
+  "name": "two-hundred-bytes",
+  "group": "P",
+  "title": "The strong wind calls do_wind_motion; the packed keys in a loop",
+  "desc": "The wind's in-line copy of a routine that is in the bank itself; the eight keys' tests in one loop, one way for all of them (night/out/bytes.md W, K, A).",
+  "worth": "205 game-bank bytes, 23 of main memory; about 20 cycles a loop spent",
+  "hunks": 6
  }
 ]
