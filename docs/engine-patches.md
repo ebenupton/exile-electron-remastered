@@ -570,3 +570,33 @@ The man falls so many lines a loop; with loops 15% shorter that is 3.3 lines a f
 - More than four lines behind (`PF_TV`, was eight), such a tail makes four squares, not two: half as many tails are lost to them.
 - An op nobody waits for no longer gets a tail without squares (E56) while the window is more than eight lines behind.
 Scene 3000: most 22 lines behind again; the six worst scenes 3.30 lines a field (fin13 3.19; before this 11.2).
+
+## E72 An image the bands cut: the shared lines in one span
+An image lies in two map squares at the most, and each square holds its own range of lines (they differ by 16 while a square's row is being changed). A cut image was drawn a square at a time, two runs with two set-ups of columns and rows; a narrow one of a large image went by the plain loop, black lines and all. Now each square's lines
+are looked up once; what both hold is one span, and only what is left over of one of them is a second. Over the image's own charge that is 13 units at the most, not 28 (`XB_CB`; 7 if it is in one square, `XB_C1`): `hot/cuttest.py`. So ops cut by the bands also fit more tails.
+
+## E73 What the window shows first
+An op that may take more than any tail has (its two images' charges and 9 over 190 units) is begun only in a clean tail, 192 units. Large pairs could still pass that where they were cut, by up to 85 units. The ring holds up to 18 lines more than the window shows, and only there is an image cut; every square holds all the
+visible lines. So such an op draws the visible lines of both images first, one span each (`x_vf` 1), and the hidden ones after them (2). A display end that falls in the second part shows nothing of it: a clean tail has no step prepared, and while a tail's drawing is under way (`pf_hold`) none is made, so the window that follows
+is the one just drawn. `bench/flick.py` counts displays up to `xv_vis`, the end of the visible part, and says on its own line how many fell after it.
+
+## E74 The line loop's set-up
+- The pool's pages are aligned and a large image's columns are 32 bytes, so a block's low byte never changes and its page changes only with the image (`ln_pg`). A span begins at the block of its first column and ends by a JMP in place of the one after its last: some 100 cycles a span for 420.
+- Only the blocks a span uses get their screen addresses, from the last one back.
+- A cell row at the ring's end is drawn by lines too, the columns past the end moved &5000 down; it went to the plain loop, 14 to 25 units more.
+
+## E75 The queued rows of a large image as one
+The whole cell rows of a large image went to the long slot's queue one at a time, three at the most. They go as one image of up to three rows: one set-up for three, 18 quanta less, and the odd image's ninth column, which the tail draws, once for all of them.
+
+**Together**, the time to the last visible byte (`hot/allpairs.sh`: every first line, phase, column, pixel, move of up to 16 lines, with random moves across, edges and places in the ring; the hot bank as built, on a bus-exact model in C checked against the Python one):
+
+| pair | most before (cut / whole) | now |
+|---|---|---|
+| giant wall, moving | 277 / 231 | @WALL@ |
+| maggot machine, one colour to the other | 312 / 301 | @MACHINE@ |
+| maggot machine to its explosion | 247 | @BLAST@ |
+| any other image from the sheet to its ready-made one | 213 | @SHEET@ |
+
+The tool also adds the longest any old image took to the longest any new one took after it, whatever the pair: @ANY@. A clean tail holds 192 (the least seen 193.0).
+**What is not covered.** With two large images standing on one screen both of the pool's pages are held (a large one is never sent back to the sheet), and a third object's image comes from the sheet every time: sheet to sheet is up to 290 units. The game has three such objects, two giant walls (&2E,&C8 and &E7,&80) and the maggot machine
+(&61,&D8), dozens of squares apart. One-pass drawing (both images into each screen byte at once) was built and measured too: the machine 181 to 198, the wall worse than before (its 13 black lines are no longer skipped, and each leftover strip is a set-up), 650 bytes. Not kept.

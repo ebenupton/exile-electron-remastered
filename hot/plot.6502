@@ -250,6 +250,13 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
 .dc_4
     LDA q_t
 .dc_3
+    LDY R_k,X                   \ (E77) a large one at the even alignment: eight less (hot/largecost.py)
+    CPY #&84
+    BCC dc_5
+    LDY q_odd
+    BNE dc_5
+    SBC #8                      \ (C = 1)
+.dc_5
     STA R_cs,X
 .dc_q                           \ (rq) what it takes in the long slot's queue, whole, in quanta (sj_w), or 0: never whole: known here once, for the op's bound (hot/dx.6502 xr_ci)
     LDA R_f,X                   \ and for its drawing on and off (xi_f).  The sheet's

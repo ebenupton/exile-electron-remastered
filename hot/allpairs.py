@@ -37,9 +37,9 @@ def main(cl, part, parts, moves):
             B[y_('w_pa') + 1] = cb >> 8; B[y_('w_y') + 1] = wy >> 8; ram[XD] = 0; ram[ipc['LW_WW']] = 1; ram[0xFB] = 192; q.t = 1; q.s = 0xE0; q.x = 4; q.pc = Y['xr_q']; f.go((Y['xr_0c'],)); q.t = 1; q.s = 0xE0; q.x = 4; q.pc = Y['xr_g0']
             if TR: keep = (bytes(ram), {i: bytes(b) for i, b in m.b.items()})
             r = f.go((ret, Y['xr_7'], Y['xr_wt'])); assert r < 2, 'it waits in a clean tail'
-            if r: u = q.t / 64 + 3; other += 1
+            if r: u = q.t / 64 + 3.8; other += 1
             else:
-                t1 = q.t; g = (B[y_('jq_g')], B[y_('jq_n')]); f.go((Y['xv_vis'],)); u = q.t / 64 + 3; T1[g] = max(T1.get(g, 0), t1); T2[g] = max(T2.get(g, 0), q.t - t1); f.go((Y['xr_7'],))
+                t1 = q.t; g = (B[y_('jq_g')], B[y_('jq_n')]); f.go((Y['xv_vis'],)); u = q.t / 64 + 3.8; T1[g] = max(T1.get(g, 0), t1); T2[g] = max(T2.get(g, 0), q.t - t1); f.go((Y['xr_7'],))
             n += 1; hist[int(u) // 10 * 10] += 1
             if u > most[0] and TR: worst = keep
             if u > most[0]: most = (round(u, 1), f'line {l0}{dy:+d} phase {w} square column {c >> 1} odd {odd}{dx:+d} column {col} ring {cb:04X} across {ac} ud {ud}')
@@ -53,7 +53,7 @@ def main(cl, part, parts, moves):
             if TR == '2' and c.pc in (Y['ln_c1'], Y['ln_w'], Y['ln_r'], Y['ln_go'], Y['ln_g0']): print('     ', hex(c.pc), 'Y', c.y, {v: G(m, v) for v in ('ln_l', 'ln_s', 'x_r', 'x_cnt', 'x_nc', 'x_l0', 'jq_g', 'jq_n', 'x_q')}, 'en', B[y_('ln_c', 1)])
             t = c.t; g = labs[bisect.bisect_right(av, c.pc) - 1][1]; c.step(); A[g] += c.t - t; N_[g] += g != last; last = g
         print('   ' + ' '.join(f'{g} {v / 64:.1f}/{N_[g]}' for g, v in A.most_common(30)))
-    b = max((T1[g] + T2[g]) / 64 + 3 for g in T1) if T1 else 0
+    b = max((T1[g] + T2[g]) / 64 + 3.8 for g in T1) if T1 else 0
     print(f'{name}: part {part}/{parts}: {n} pairs ({other} whose charge a tail holds, {notready} not of this kind), the most {most[0]} units, over {LIM}: {over}; any old with any new: {b:.1f}; longest: {most[1]}; ' + ' '.join(f'{k}:{hist[k]}' for k in sorted(hist)[-4:]), flush=True); return over
 if __name__ == '__main__':
     a, b = map(int, AV[1].split('/')); mv = [int(v) for v in AV[2].split(',')] if len(AV) > 2 else list(range(-16, 17)); sys.exit(main(AV[0], a, b, mv) > 0)

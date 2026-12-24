@@ -12,7 +12,7 @@
     SEC
     SBC pf_y
     CLC
-    ADC #PF_TV
-    CMP #2 * PF_TV + 1
+    ADC #PF_FR
+    CMP #2 * PF_FR + 1
     RTS
     SKIP 5

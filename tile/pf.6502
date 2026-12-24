@@ -120,7 +120,8 @@ ENDIF
 PF_WANTAT = &A4BA               \ (jump: pf_want's place, and pf_hb's: fixed)
 PF_HBAT = &A4F3
 PJ_ALL = 0                      \ (jump) 1: the whole ring as it always was after pf_init; 0: only what can be shown
-PF_TV = 4                       \ (the tail's double vertical step: more than PF_TV lines from the target)
+PF_TV = 2                       \ (the tail's double vertical step: more than PF_TV lines from the target)
+PF_FR = 4                       \ (E71: four squares a tail: more than PF_FR lines from it)
 ORG PF_G1
 GUARD PF_G1E
 \ ---- the variables
@@ -1414,6 +1415,7 @@ NEXT
     LDA pt_bits,X
     STA pf_done
     LDA #0
+    STA PF_CT
     STA pf_tv
     STA pf_busy
     JSR pt_bnd
@@ -1436,8 +1438,13 @@ NEXT
     \ the moves wanted: toward the target, each axis the shorter way round the world (again after a vertical step here).
     \ (eq, plan section 63: section 55's shudder, the column target one less while QK_R2 was &5A, is gone: in an earthquake pf_tgx
     \ and pf_tgy are the game's target plus the shake's offset, eq_m: pt_qe)
+.pt_jh                          \ (E69) no step for the next slot: the game stands still for an op that needs a clean tail (PF_YF bit 6: hot/dx.6502 xr_hd): the next is clean then, and draws it.  Without this the wait was as long as the window's lag: up to 66 fields on B1
+    STX pf_job
+    RTS
 .pt_re
     LDX #0
+    BIT PF_YF                   \ (E79: and none is worked out)
+    BVS pt_jh
     SEC
     LDA pf_tgx
     SBC pf_x
@@ -1548,10 +1555,7 @@ NEXT
     JMP pt_jb
 .pt_vo
     LDA pf_t+3                  \ only a vertical move: the slot's
-.pt_jb                          \ (E69) A = the next slot's step: none if the game has stood still for two tails for an op that needs a clean one (PF_YF bit 6: hot/dx.6502
-    BIT PF_YF                   \ xr_hd): the next tail is clean then, and draws it.  Without this the wait was as long as the window's lag: up to 66 fields on B1
-    BVC P% + 4
-    LDA #0
+.pt_jb                          \ A = the next slot's step
     STA pf_job
     RTS
 \ pt_bnd: after move X: the rectangle of squares wanted moves only when the window's first square column or row
@@ -1573,6 +1577,7 @@ NEXT
 \ pf_sqs: the squares of the window at (pf_px, pf_py): X = its first square column, A = its last, Y = the first
 \ square row of its twenty-two rows (the half row above the top line's)
 .pf_sqs
+    INC PF_CT                   \ (E76) the tail's own dear work, counted for its time (hot/sp.6502 xl_mk)
     SEC
     LDA pf_py
     SBC #16
@@ -1589,14 +1594,9 @@ NEXT
     ROL pf_t+1
     LDY pf_t+1
     LDA pf_px+1
-    STA pf_t
+    STA pf_t+1
     LDA pf_px
-    LSR pf_t
-    ROR A
-    LSR pf_t
-    ROR A
-    LSR pf_t
-    ROR A
+    JSR pf_sq8
     TAX
     CLC
     LDA pf_px
@@ -1606,6 +1606,7 @@ NEXT
     ADC #0
     STA pf_t+1
     LDA pf_t
+.pf_sq8
     LSR pf_t+1
     ROR A
     LSR pf_t+1

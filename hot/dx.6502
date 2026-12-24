@@ -26,13 +26,16 @@ NSLOT = 16
 \ (s47; E55: remade) the tail's time before display end, 64-cycle units, by what the playfield's tail did (sp_field's Y, X), from sp_exec to the stub's entry: the least that a
 \ bus-exact model of the playfield bank gave in 4.7 million fields of random scrolling with every particle alive (build/stage/night/out/refute1.md H5).  The game's own runs (133,000
 \ tails: bench/tailset.sh, tailtime.py) come down to 43, 113, 150 and 165: a square's lookup and a step's cost depend on the map and the particles
-XB_ID  = 165                    \ nothing: no step prepared
-XB_ST  = 147                    \ a step prepared (sp_field's particles' work)
-XB_YF  = 136                    \ map squares left for this field (E56), whatever else it did
-XB_SQ  = 101                    \ map squares made (two, nearly always)
-XB_S4  = 56                     \ (E71) four squares made: XB_SQ less two of pf_sq's most (1,387 cycles)
-XB_LD  = 16                      \ an L job's draw: this + 8 a column + its record's cost (xr_ci), a record it drew (pm, plan section 65: a bound)
-XB_TV  = 28                     \ the tail's own vertical step
+XB_ID  = 168                    \ (E76: bench/tailmodel.py, the tile and hot banks' own code over millions of fields, less what the way from sp_exec to the first op, 3.8, needs over the 2.3 and more that an op's charge has in hand: 1.6) nothing: no step prepared
+XB_ST  = 155                    \ a step prepared (sp_field's particles' work)
+XB_YN  = 161                    \ map squares left for this field (E56): no step prepared; one
+XB_YF  = 146
+XB_QN  = 129                    \ map squares made (two, nearly always): the same
+XB_SQ  = 109
+XB_SN  = 113                    \ (E71) four squares made: the same
+XB_S4  = 76
+XB_LD  = 6                       \ an L job's draw: this + its record's cost (xr_ci), a record it drew (E78: by runs of columns, hot/ljtest.py: 4.1 over it at the most)
+XB_TV  = 46                     \ the tail's own vertical step
 ASSERT XB_NT = 192               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
 XB_HD  = 190                    \ (E53) the head of a clean tail: no step, no L job, nothing drawn yet (192).  An op is begun only if the most it can take fits what
                                 \ is left, or here, whatever it is: no tail has more
@@ -44,6 +47,8 @@ XB_C1  = 7
 XB_CS  = 38
 XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping, the costing and the way to it from the one before (out/bound.md: 3.2 to 9; from the tail's start
                                 \ 11.6 at most, of which the constants above have 6 or more in hand)
+.xb_t       EQUB XB_ID, XB_YN, XB_QN, XB_SN, XB_ST, XB_YF, XB_SQ, XB_S4
+.xb_c       EQUB 0, 8, 13, 18, 24, 30, 36, 42      \ (less this for each time the tail worked out a window's squares: PF_CT)
 \ ---- the records (2k + b)
 .R_cl       SKIP 32             \ its first byte column in the world (low byte; bits 3-5 the class).  (pool A: the first eight arrays in one run: hot/bf.6502 bd_1 copies them)
 .R_wl       SKIP 32             \ its first line in the world (13 bits)
@@ -246,20 +251,13 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
     JSR xl_run
     LDA #0                      \ (rq: column by column: its bound is as if drawn)
     STA q_rm
-    LDY xl_hn                   \ (pm, plan section 65) its time charged: for each record it drew, XB_LD + 8 a column + the record's whole
+    LDY xl_hn                   \ (pm, plan section 65) its time charged: for each record it drew, XB_LD + the record's whole
 .xr_lj                          \ cost (xr_ci): a bound on the L job's time in the recording and the bed (plan 65), xb at least 0.  (A display
     STY xl_i                    \ end during it zeroed xb already: main/snd.6502 pm_nst)
     LDX xl_h - 1,Y
     JSR xr_ci
-    STA xe_t
-    LDA R_n,X                   \ (its columns: the L job draws column by column, xe_cut, at about 500 cycles a column more)
-    ASL A
-    ASL A
-    ASL A
-    BCS xr_lz
+    CLC                         \ (E78: hot/ljtest.py)
     ADC #XB_LD
-    BCS xr_lz
-    ADC xe_t
     BCS xr_lz
     STA xe_t
     LDA xb
@@ -485,6 +483,10 @@ ENDIF
     RTS
 .ci_w
     LDA R_cs,X
+    LDY R_k,X
+    CPY #&84
+    BCS ci_g
+.ci_l
     LDY R_f,X                   \ a hot one that may look at the queue and find too little room: that look
     BPL ci_x
     LDY jq_g
@@ -495,6 +497,16 @@ ENDIF
     ADC #XB_LK - 1              \ (C = 1; under 256)
 .ci_x
     RTS
+.ci_g                           \ (E77) a large one: less what the queue takes of it, if all its room is promised to it (hot/largecost.py)
+    LDY q_rm
+    CPY #130
+    BCC P% + 8
+    LDY R_n,X
+    SBC ci_t - 1,Y
+    LDY #0
+    STY q_rm
+    RTS
+.ci_t       EQUB 0, 0, 0, 0, 0, 0, 0, 39, 26
 .ci_c                           \ (E70) cut.  It is drawn in two runs only if it is in two map squares and the bands' step, now or after the window's, is between them
     LDA #XB_CS                  \ (hot/cuttest.py: which, and the most each takes over the image's own; from the sheet, which that test does not have, as it was)
     LDY R_f,X
@@ -524,7 +536,7 @@ ENDIF
 .ci_s
     CLC
     ADC R_cs,X
-    BCC ci_x
+    BCC ci_l                    \ (it may look at the queue too, and take some of its room)
 .ci_f
     LDA #&FF
     RTS
@@ -929,33 +941,8 @@ ENDIF
     CMP xn_le
     BEQ xn_z
 .xn_5
-    LDA x_nx                    \ on by the first's columns: the screen, the image
-    ASL A
-    ASL A
-    ASL A
-    CLC
-    ADC x_cb
-    STA x_cb
-    BCC P% + 5
-    INC x_cb + 1
-    LDX x_nx
-    LDA x_hot
-    BNE xn_h
-.xn_c
-    JSR xc_nx
-    DEX
-    BNE xn_c
-    BEQ xn_c2                   \ (always)
-.xn_h
-    LDA x_cp
-.xn_h1
-    CLC
-    ADC x_h
-    BCC P% + 5
-    INC x_cp + 1
-    DEX
-    BNE xn_h1
-    STA x_cp
+    LDX x_nx                    \ on by the first's columns
+    JSR xn_ad
 .xn_c2
     PLA
     STA x_nc
@@ -978,6 +965,35 @@ ENDIF
     JMP xn_dr
 .xn_z
     PLA
+    RTS
+\ xn_ad: on by X columns: the screen, the image
+.xn_ad
+    TXA
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC x_cb
+    STA x_cb
+    BCC P% + 5
+    INC x_cb + 1
+    LDA x_hot
+    BNE xn_h
+.xn_c
+    JSR xc_nx
+    DEX
+    BNE xn_c
+    RTS
+.xn_h
+    LDA x_cp
+.xn_h1
+    CLC
+    ADC x_h
+    BCC P% + 5
+    INC x_cp + 1
+    DEX
+    BNE xn_h1
+    STA x_cp
     RTS
 \ xn_dr: X = the first line, A = the end, of the x_nc columns at x_cb, x_cp: drawn, if there are any
 .xn_dr
@@ -1101,9 +1117,24 @@ ENDIF
     LDA R_cl,X
     ADC x_sk
     STA x_clw
-    LDA #1                      \ (s48: x_span changes neither x_cb nor x_cp: no working copies of them)
+.xc_class                       \ (s48: x_span changes neither x_cb nor x_cp: no working copies of them)
+    LDA x_clw                   \ (E78) a run of columns: to its square's end, or the image's, or up to the column a step brought in, which is one alone
+    ORA #&F8
+    EOR #&FF
+    CLC
+    ADC #1
+    CMP x_nx
+    BCC P% + 5
+    LDA x_nx
     STA x_nc
-.xc_class
+    LDA xl_c
+    SEC
+    SBC x_clw
+    BNE P% + 4
+    LDA #1
+    CMP x_nc
+    BCS P% + 5
+    STA x_nc
     LDA x_clw                   \ its class: the two first lines
     LSR A
     LSR A
@@ -1187,18 +1218,19 @@ ENDIF
 .xc_g
     STA x_r
     JSR x_span
-.xc_x                           \ the next column: its place in the world and on the screen; its stored column
-    DEC x_nx
+.xc_x                           \ on by its columns
+    LDA x_nx
+    SEC
+    SBC x_nc
     BNE P% + 3
     RTS
-    INC x_clw
+    STA x_nx
+    LDA x_clw
     CLC
-    LDA x_cb
-    ADC #8
-    STA x_cb
-    BCC P% + 5
-    INC x_cb + 1
-    JSR xc_nx
+    ADC x_nc
+    STA x_clw
+    LDX x_nc
+    JSR xn_ad
     JMP xc_class
 
 \ ---- (s47) the L job: the cells the steps since the last tail made new (rendered from the map) that a drawn record covers,

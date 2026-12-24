@@ -7,11 +7,11 @@ write included.  Exit 0: all of it so.
  tail   random ops by the built tail (xe_img) with room and without: the same picture once the slot has run; its room never over the slot's; one length"""
 import re, sys, os, random, collections
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H); from bus6502 import C
-R = H + '/..'; rd = lambda f: open(f'{R}/build/{f}', 'rb').read()
-Y = {m[1]: int(m[2]) for m in re.finditer(r"'([\w.]+)':(\d+)L?", open(f'{R}/build/sp/symbols.txt').read())}
+R = H + '/..'; BR = os.environ.get('TREE', R); rd = lambda f: open(f'{BR}/build/{f}', 'rb').read()      # (TREE: another tree's build)
+Y = {m[1]: int(m[2]) for m in re.finditer(r"'([\w.]+)':(\d+)L?", open(f'{BR}/build/sp/symbols.txt').read())}
 K = {m[1]: int(m[2]) for m in re.finditer(r'^(\w+)\s*=\s*(\d+)', open(f'{R}/hot/costs.6502').read(), re.M)}
 ipc = {m[1]: int(m[2], 16) for m in re.finditer(r'^(\w+)\s*=\s*&(\w+)', open(f'{R}/common/ipc.6502').read(), re.M)}
-SP, AX, LOW = rd('min/e/SP.bin'), rd('min/e/AUX.bin'), rd('min/e/LOW.bin'); Z = {m[1]: int(m[2]) for m in re.finditer(r"'([\w.]+)':(\d+)L?", open(f'{R}/build/min/e/symbols.txt').read())}
+SP, AX, LOW = rd('min/e/SP.bin'), rd('min/e/AUX.bin'), rd('min/e/LOW.bin'); Z = {m[1]: int(m[2]) for m in re.finditer(r"'([\w.]+)':(\d+)L?", open(f'{BR}/build/min/e/symbols.txt').read())}
 RQ0, PGQ, JQN = K['RQ0'], K['PGQ'], 8; SQ_N, SND_W1 = ipc['SQ_N'], ipc['SND_W1']; N = int(sys.argv[1]) if len(sys.argv) > 1 else 1500; PAGE = 0x9A00
 class Mem:
     def __init__(s, rng):

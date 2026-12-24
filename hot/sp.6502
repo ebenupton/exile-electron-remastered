@@ -46,6 +46,7 @@ JQN     = 8                     \ (rq) the queue of images for the long slot: en
 JQ_G    = RQ0 / 2               \ what a tail may queue when the next long slot does not step: its ledger, two quanta of 20 cycles each; when it does: nothing
 JQ_GS   = 0
 KP_FZ   = 3                     \ (E67, spr/pa.6502 kp_open2)
+KP_MK   = 52                    \ (E80) ... and this many particles asked for since the last such pass
 JQ_L    = 13                    \ the least room worth looking at
 JQ_T    = 30                    \ an image of one or two lines is queued only behind something larger (this much of the room taken)
 ORG &8000
@@ -311,30 +312,27 @@ INCLUDE "hot/dx.6502"
     PHP
     LDA #1
     STA xr_nw
-    LDX iq_x                    \ (rq: the room of the next long slot's ledger: none if it steps;
-    BEQ xm_id                   \ and the time: by what the tail did)
-    LDA #JQ_GS
-    LDY #XB_ST
-    BNE xm_st0                  \ (always)
-.xm_id
+    LDX iq_x                    \ (rq: the room of the next long slot's ledger: none if it steps)
     LDA #JQ_G
-    LDY #XB_ID
-.xm_st0
+    CPX #1                      \ (C = 1: it steps)
+    BCC P% + 4
+    LDA #JQ_GS
     STA jq_g
-    TYA
-    BIT xm_y
-    BMI sq_0
-    BVC sq_1
-    LDA #XB_YF                  \ (E56: the squares left for this field)
+    LDY iq_y                    \ (E76) the time: by what the tail did, ...
+    BEQ sq_0
+    LDA #XB_TV                  \ (a step of its own: then it made no square)
     BNE sq_1                    \ (always)
 .sq_0
-    LDA #XB_SQ
-    BVC sq_1
-    LDA #XB_S4                  \ (E71: four squares)
+    LDA xm_y                    \ (bits 7, 6: the squares; 5-0 are 0: with C, 0 to 7)
+    ROL A
+    ROL A
+    ROL A
+    TAY
+    LDA xb_t,Y
 .sq_1
-    LDY iq_y
-    BEQ P% + 4
-    LDA #XB_TV
+    LDY PF_CT                   \ ... less its dear work
+    SEC
+    SBC xb_c,Y
     STA xb
     LDA xl_px
     ORA iq_y

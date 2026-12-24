@@ -61,6 +61,7 @@ ASSERT HI(pa_r5l) = HI(pa_r5h + 31)
 .kp_n       EQUB 0              \ the last particle (&FF: none)
 .kp_left    EQUB 0              \ the particles of this pass still to step (the next: kp_left - 1)
 .kp_seen    EQUB 0              \ the game's loop count at the last pass's start
+.kp_mk      EQUB 0              \ (E80) the particles asked for since the last pass begun in kp_open2
 .kp_wl      EQUW 0              \ the waterline (the game's units), as that pass found it
 .p_hold     EQUB 0              \ (always 0: a unit no longer tests it; for the harnesses)
 .cl_pa      EQUW 0              \ the clip's first cell (pa_clpa); its low byte / 8; 4 x cl_r (the step's forms)
@@ -228,6 +229,7 @@ NEXT
     STX kp_left
     STX cr_n
     STX cr_ph
+    STX kp_mk
     STX p_hold
 .pi_1
     LDA #0
@@ -256,6 +258,20 @@ NEXT
     INX
     STX kp_left
     JMP kt_new
+
+\ #PBLOCK pads
+    SKIP PAD_pads
+.kb_pads
+.kt_none
+    KBOXA KP_NONE
+.kt_new
+    KBOXA KP_NEW
+.kt_o1
+    KBOXA KP_O1
+.kt_o2
+    KBOXA KP_O2
+.kt_make
+    KBOXA KP_MAKE
 
 \ #PBLOCK unit
     SKIP PAD_unit
@@ -552,6 +568,9 @@ ENDIF
     STA cr_p+2
     LDA PQ_Q+1,X                \ how many
     STA cr_n
+    ADC kp_mk                   \ (E80: made since the last pass begun here.  C = 0: a place's high byte does not overflow)
+    STA kp_mk
+    TAY
     TXA                         \ the request is done with
     CLC
     ADC #16
@@ -565,13 +584,20 @@ ENDIF
     SBC kp_seen
     CMP #KP_FZ
     BCC ko_nf
+    CPY #KP_MK                  \ (E80) ... and as many made since as leave the making its share: in the fullest scene a pass every three loops, now that they are short, took 7% of it
+    BCC ko_ne
     STX kp_seen
     LDX kp_n
     INX
     STX kp_left
+    LDA #0
+    STA kp_mk
+    JMP kt_o2
+.ko_ne
+    KD 19
     JMP kt_o2
 .ko_nf
-    KD 13
+    KD 23
     JMP kt_o2
 
 \ #PBLOCK make
@@ -802,19 +828,6 @@ ENDIF
     LDA #1
     STA cr_ph
     JMP kt_o1
-\ #PBLOCK pads
-    SKIP PAD_pads
-.kb_pads
-.kt_none
-    KBOXA KP_NONE
-.kt_new
-    KBOXA KP_NEW
-.kt_o1
-    KBOXA KP_O1
-.kt_o2
-    KBOXA KP_O2
-.kt_make
-    KBOXA KP_MAKE
 .pa_tend
 .pa_end
 \ (port4: the plot logic follows, spr/pl.6502; hot/sp.6502 saves build/sp/PAX.bin after it)
