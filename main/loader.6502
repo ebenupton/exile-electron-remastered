@@ -17,9 +17,10 @@ LOW_PAGES  = (cold_end - LOW_ORG + 255) DIV 256
 ZP_IMAGE   = LOAD_BUF + (cold_end - LOW_ORG)
 SND_IMAGE  = ZP_IMAGE + &E0      \ (sfx: the sound driver, page 2 then page 1: after the zero page in LOW)
 SND1_IMAGE = SND_IMAGE + (snd_a_end - snd_a_start)
+P3_IMAGE   = SND1_IMAGE + (snd_b_end - snd_b_start)      \ (E86: page 3's code)
 LD_TMP     = &4C00               \ (ld_run: the position on its way from AUX to the game bank; above LOW in LOAD_BUF)
 lm_s = &75 : lm_d = &77 : lm_c = &79 : lm_t = &7B   \ (pre-game: the OS's user zero page)
-ASSERT LOAD_BUF + &4000 <= LOADER_ORG AND SND1_IMAGE + (snd_b_end - snd_b_start) <= LD_TMP AND cold_end <= &3000
+ASSERT LOAD_BUF + &4000 <= LOADER_ORG AND P3_IMAGE + (p3_end - P3) <= LD_TMP AND cold_end <= &3000
 ORG LOADER_ORG
 GUARD &6000
 .ld_start                       \ (the start of LOADER.bin, the disc's GO: the harness loads it here)
@@ -241,6 +242,12 @@ GUARD &6000
     INX
     CPX #snd_b_end - snd_b_start
     BNE ld_s1
+    LDX #p3_end - P3            \ (E86) page 3's code
+.ld_p3
+    LDA P3_IMAGE - 1,X
+    STA P3 - 1,X
+    DEX
+    BNE ld_p3
     LDA #0                      \ (the driver's zero page, main/snd.6502: not suspended, a write due, the LFSR seeded)
     STA snd_susp
     STA snd_wx                  \ (st: nothing for snd_w1 to write before the first tick; no tick under way or owed)

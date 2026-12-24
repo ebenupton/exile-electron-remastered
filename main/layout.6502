@@ -64,6 +64,8 @@ ASSERT P% <= KB_PREV AND KB_PREV + 14 <= P_EP                \ (the plotter's vi
 INCLUDE "main/snd.6502"          \ (sfx: the sound driver, page 2 and the stack page's foot; LOWIMG's tail)
 SAVE "build/min/e/SND.bin", snd_a_start, snd_a_end
 SAVE "build/min/e/SND1.bin", snd_b_start, snd_b_end
+INCLUDE "main/page3.6502"        \ (E86: page 3; LOWIMG's tail too)
+SAVE "build/min/e/P3.bin", P3, p3_end
 ORG &8000
 IF NOGUARD=0
 GUARD TH_SPDRAW                    \ (NOGUARD=1 main/build.sh: to see how far over an overflowing bank is)

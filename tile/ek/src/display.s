@@ -142,7 +142,9 @@ setup_frame:
 	lda	wx
 	and	#7
 	tax
+	.if	.not PF
 	bit	tv			; (4 cycles, 3 bytes: the fixed work's length and layout kept)
+	.endif
 	lda	VSP_BY_X,x
 	sta	VVECP
 	lda	VSPH_BY_X,x
@@ -157,6 +159,10 @@ setup_frame:
 	sta	vcv
 	sta	vcA+1
 	sta	vcB+1
+	.if	PF
+	lda	#0			; (E86) the leak byte: zero from here through the window: whatever wrote the map to the ring is
+	sta	LEAK			; before this, and the strip has none for it (main/page3.6502).  Its time: CAL_PFREM's
+	.endif
 	rts
 
 	.if	.not PF
@@ -190,9 +196,7 @@ rowaddr:
 ; Its three writes fall on line 311, below the displayed lines, so they take no video
 ; slot and the new screen start applies from the next field's line 0.
 ula_apply:
-	.if	PF
-	lda	fe02v			; (the pair is written: setup_frame.  What is left of its time, and its bytes)
-	.else
+	.if	.not PF			; (PF: the pair is written: setup_frame)
 	lda	fe02v
 	sta	ULA_SA_L
 	lda	fe03v

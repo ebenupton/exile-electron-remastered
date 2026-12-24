@@ -188,6 +188,19 @@ ORG SND_B
     STA &FE06
 .sw_x
     RTS
+    SKIP LK_S - P%              \ (something of the game's writes &0118-&012E: gate/glitch's `used`)
+.lk_s                           \ (E86) the tile bank's pt_sl, to the instruction (tile/pf.6502: the window's last lines at half pace), which the game's copy of that bank has here for the room (main/mkbanks.py); that bank paged, not timed
+    LDA TL_T2
+    ADC #4
+    CMP #10
+    LDA TL_T2 + 1
+    BCS lk_s1
+    CMP TL_LAST
+    BNE lk_s1
+    LDA #0
+.lk_s1
+    RTS
+ASSERT lk_s = LK_S
 .snd_b_end
 \ ---- snd_nr: in the cold area's last free bytes (sndc.6502); snd_w1, snd_rx: page 4 (sndl.6502)
 ASSERT snd_b_end <= &0180             \ (88 bytes at least between it and the deepest stack seen, &01D8: over the whole recording)
