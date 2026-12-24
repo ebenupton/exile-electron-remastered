@@ -17,7 +17,6 @@ bd P53 new_object_data_pointer
 9d P67 zp_various_9d
 44 P67 this_object_vel_x_old
 46 P67 this_object_vel_y_old
-13 P67 this_object_timer_old
 72 P67 this_object_flipping_flags_old
 7b P61 support_delta_x_low
 00 P68 square_is_mapped_data

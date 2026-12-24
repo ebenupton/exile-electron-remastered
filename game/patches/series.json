@@ -1426,5 +1426,14 @@
   "desc": "L2B51's loop unrolled, the exchange without its scratch; the flash without PHP / PLP.",
   "worth": "about 110 cycles a loop in the worst windows",
   "hunks": 6
+ },
+ {
+  "id": "P84",
+  "name": "old-timer-and-bytes",
+  "group": "P",
+  "title": "The man's old timer always stored; a dozen bytes",
+  "desc": "&13 equals the reference at every sample again (the taint run had found it read after one). The analyser's second list: loads of what is there, jumps whose condition is known.",
+  "worth": "12 bytes; 6 cycles a loop spent",
+  "hunks": 12
  }
 ]

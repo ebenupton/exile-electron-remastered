@@ -1850,7 +1850,6 @@ RTS
 ; entering squares are run by redraw_screen's determine_background, not by this.  What is left: the count as the loop
 ; left it, and X as change_display_mode left it)
 .plot_background_strip_from_cache
-    LDX #&FF
     RTS
 
 ; Area: hot
@@ -4094,6 +4093,8 @@ ENDIF
     STY gun_aim_acceleration
     STY child_created
     STY collided_in_last_cycle
+    LDA this_object_timer
+    STA this_object_timer_old   ; (P84: the man's always, not only while he teleports: the state is sampled in his handler, and the teleport shrink reads it after)
     LDX object_held             ; if so, are we holding something?  (Y stays 0 = current_object)
     BMI not_player
     TXA
@@ -4147,7 +4148,7 @@ ENDIF
     LDY current_object          ; (P64: Y is the slot at determine_what_supporting)
     LDA this_object_y_low
     CLC
-    JMP p_nhj
+    BCC p_nhj                   ; (always)    ; port: ok (always taken)
 .not_held_object
     LDA this_object_vel_y       ; move_object down (P67: here, for the objects not held: a held one's place is written whole above)
     BPL *+4
@@ -6392,7 +6393,7 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     LDA #$00
     STA process_objects+2
     CLC
-    LDX #$00
+    TAX
     JMP p_po_scan
 .p_wb_mark_y                    ; (P19) a store to slot Y's row of a group table (sprite, type, data_pointer, tx, ty): a mark if Y is
     PHP                         ; the object being processed.  Every register and flag is kept
@@ -6426,7 +6427,7 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     JMP p_wb_mark               ; (the PHP is after the DEC: its N and Z go back)
 .p_wbs_type_y
     STA object_stack_type,Y
-    JMP p_wb_mark_y
+    BNE p_wb_mark_y             ; (always)    ; port: ok (always taken)
 .p_wbs_dp_y
     STA object_stack_data_pointer,Y
     JMP p_wb_mark_y
@@ -6688,7 +6689,7 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     DEX
     CPX #$FC
     BCS dws_wrap
-    LDA #$00                                    ; this object's own slot: x = 0 while the chain runs, so its CPX leaves C = 1: passed over
+                                                ; (A = 0) this object's own slot: x = 0 while the chain runs, so its CPX leaves C = 1: passed over
     STA object_stack_x,Y                        ; (C = 0 kept for the ADC)
     STX dws_rx+1
     TXA
@@ -7966,7 +7967,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     JMP cwld_join
 .csr_done                                           ; get result for right hand side (A), Y preserved, as the JSR version left them
     STA wall_collision_count_right
-    SEC
     SBC wall_collision_count_left
     STA velocity_y                                    ; (actually the x velocity change for now)
     ORA velocity_x
@@ -8808,7 +8808,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .p_sk_rej
     JMP p_sk_rejc                                   ; (P52) rejected before the line of sight: out of line
 .p_sk_bl
-    JMP p_sk_blc                                    ; (P52) its line blocked: `angle` as given again
+    BCS p_sk_blc                                    ; (always)    ; port: ok (always taken)   (P52) its line blocked: `angle` as given
 ; Area: cold
 .o_y24
     CMP #$04
@@ -9477,7 +9477,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     DEY                         ; Port: plotter_x = strip_length-1 from Y, not a main-RAM DEC (STY leaves N)
     STY plotter_x ; strip_length_two
     BMI done_strip_plotting
-    INY                         ; Y = strip_length again for determine_background (it reads Y)
 .L3779
     JSR determine_background                    ; this actually plots for movement and teleporting
     LDX plotter_x ; strip_length_two
@@ -11030,7 +11029,7 @@ ENDIF
 ;;  Y = &bd new_object_data_pointer; CPY #&00
 .handle_background_switch
     LDA #$42 ; &42 = switch
-    JMP pull_objects_in_from_tertiary_stack
+    BNE pull_objects_in_from_tertiary_stack    ; (always)    ; port: ok (always taken)
 ;;  called with:
 ;;  A, X = &bc this_object_data
 ;;  Y = &bd new_object_data_pointer; CPY #&00
@@ -11198,7 +11197,7 @@ ENDIF
     JSR increment_game_time_X                       ; increment player deaths
     JMP teleport_player
 .p_oc32_t0
-    JMP L40AC
+    BPL L40AC                   ; (always)    ; port: ok (always taken)
 .handle_explosion_type_80
     JMP turn_to_fireball_energy_7                   ; an inorganic object that burns
 .handle_explosion_type_40
@@ -11440,11 +11439,11 @@ equb $FF,$3E,$11,$55,$10,$FF,$55,$10,$0F ; &3e = door, &10 = pirahna, &55 = coro
 .handle_coronium_boulder
     TYA
     BMI no_explosion ; is it touching anything?
-    JMP o_c24                   ; (g84: outlined, rare: o_c24)
+    BPL o_c24                   ; (g84: outlined, rare: o_c24) (always)    ; port: ok (always taken)
 .L41E5                         ; (g84: an entry from outside: into the moved copy)
-    JMP p_oc24_L41E5
+    BCS p_oc24_L41E5            ; (always)    ; port: ok (always taken)
 .L41E8                         ; (g84: an entry from outside: into the moved copy)
-    JMP p_oc24_L41E8
+    BMI p_oc24_L41E8            ; (always)    ; port: ok (always taken)
 .o_c12a                         ; (g84: outlined from lines 14700-14716 of the installed source: rare on every profile; a block of its own for the placement)
     LDA loop_counter
     AND #$3F

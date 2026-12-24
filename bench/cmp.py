@@ -10,12 +10,16 @@ def load(t):
         d = f'{B}w-{t}{j}/'
         if not os.path.isdir(d): print('no', d); continue
         for l in os.listdir(d):
-            if l.isdigit(): o.setdefault(l, []).append(np.diff(bl(f'{d}{l}/g.bin', 1)[0])[3:] / 8 / U)
+            if l.isdigit():
+                g = bl(f'{d}{l}/g.bin', 1)[0].astype(np.int64); c = np.diff(g)[3:] / 8 / U; i = bl(f'{d}{l}/i.bin', 1)      # (a loop with a jump in it, sp_init: a teleport's picture made anew: 100 is added, told apart below)
+                if i is not None and len(i[0]) and not os.environ.get('JUMPS'):
+                    k = np.unique(np.searchsorted(g, i[0].astype(np.int64), 'right') - 1) - 3; k = k[(k >= 0) & (k < len(c))]; c[k] += 1000
+                o.setdefault(l, []).append(c)
     return o
 X, Y = load(a), load(b); A = []; C = []; W = []
 for l in sorted(set(X) & set(Y)):
     n = min(min(map(len, X[l])), min(map(len, Y[l]))); A.append(np.mean([v[:n] for v in X[l]], 0)); C.append(np.mean([v[:n] for v in Y[l]], 0)); W += [l] * n
-A, C, W = np.concatenate(A), np.concatenate(C), np.array(W); k = (A < 60) & (C < 60); A, C, W = A[k], C[k], W[k]; n = len(A); q = n // 100
+A, C, W = np.concatenate(A), np.concatenate(C), np.array(W); J = (A > 900) | (C > 900); print(f'{J.sum()} loops with a teleport in them, left out (JUMPS=1: in): {A[J].mean() % 1000 if J.any() else 0:.1f} -> {C[J].mean() % 1000 if J.any() else 0:.1f} fields each'); k = (A < 60) & (C < 60); A, C, W = A[k], C[k], W[k]; n = len(A); q = n // 100
 p = lambda nm, i: print(f'{nm:42s} {A[i].mean():7.3f} -> {C[i].mean():7.3f} fields  {100 * (C[i].mean() / A[i].mean() - 1):+6.2f}%   ({A[i].mean() * U:8.0f} -> {C[i].mean() * U:8.0f} cycles)')
 print(f'{a} -> {b}: {n} loops, builds a side {[len(v) for v in list(X.values())[:1]]}')
 p('mean', slice(None)); p('the 1% heaviest by the average of the two', np.argsort(A + C)[-q:]); p(f'the 1% heaviest of {a}', np.argsort(A)[-q:]); p(f'the 1% heaviest of {b}', np.argsort(C)[-q:])
