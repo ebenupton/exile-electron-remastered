@@ -12,7 +12,7 @@
  ; Area: cold
  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 \ No newline at end of file
-@@ -2549,20 +2545,18 @@
+@@ -2549,8 +2545,7 @@
  .no_objects_to_create
      RTS
  .no_background_object_in_hash
@@ -22,32 +22,18 @@
      EOR square_orientation
      BCS L1761                   ; (always: C = 1 from the BCS that came here)    ; port: ok (always taken)
  
- .determine_background
-     LDX #$00
-     STX new_object_data_pointer
--    LDA square_y
-+    LDA square_x                ; (P96) the place: (square_x * 8 EOR square_y) AND 127
-     ASL A
-     ASL A
-     ASL A
--    ASL A
--    EOR square_x
-+    EOR square_y
-     AND #$7F
-     TAY
- .p_lg_gwm_k                     ; (GWM-lite) entered here by gw_slow with Y = the place, X = 0, new_object_data_pointer = 0 (C, N, Z: dead, the CMP below)
 \ No newline at end of file
-@@ -2962,8 +2956,6 @@
-     equb $00
+@@ -2963,8 +2958,6 @@
  ; Area: hot
  .collided_in_last_cycle
--    equb $00
--.player_teleporting_flag
      equb $00
+-.player_teleporting_flag
+-    equb $00
  .main_loop
  IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: sprites, the window: min/gfx.6502)
+     LSR whistle1_played         ; reset whistle1
 \ No newline at end of file
-@@ -3613,7 +3605,8 @@
+@@ -3613,7 +3606,8 @@
  .L1BDB
      LDA this_object_offscreen
      AND #$08
@@ -58,7 +44,7 @@
  IF SUBSQ                        ; (section 77: the measuring build's sub-square term)
      LDY p_gfh4t-4,X                 ; (section 92: funny_table_19a7's bytes at X = 4, 8, 12: the radius, for the call only)
 \ No newline at end of file
-@@ -3689,7 +3682,7 @@
+@@ -3689,7 +3683,7 @@
      LDX current_object
      BNE not_player3                                 ; is it the player?
      DEX
@@ -68,7 +54,7 @@
      CMP #$10 ; half way through the teleport, change the square
      BNE no_teleport_square_change
 \ No newline at end of file
-@@ -3698,7 +3691,7 @@
+@@ -3698,7 +3692,7 @@
  .o_y09
      LDX current_object
      BNE not_player4                                 ; is it the player?
@@ -78,7 +64,7 @@
      JMP o_b8b                   ; (g84: outlined, rare: o_b8b)
  .p_ob8b_r                    ; (g84: o_b8b returns here)
 \ No newline at end of file
-@@ -3759,7 +3752,7 @@
+@@ -3759,7 +3753,7 @@
      LDA velocity_y                  ; y pass writes velocity_y only), and with velocity_y 0 too the inlined calculate_angle below works on (0, 0)
      BNE L1C87                       ; and leaves constants: some_kind_of_velocity 0, angle &1F (the quotient &8F rotated, angle_modification_table + 7 = 0),
      STA some_kind_of_velocity       ; the three sign bits 7, V = 0 from its last SBC, and timer_2 / 2 >= 0 always skips the wind.  A, X, Y, C, N, Z
@@ -88,7 +74,7 @@
      LDA velocity_signs_OR_pixel_colour
      ASL A
 \ No newline at end of file
-@@ -3900,9 +3893,10 @@
+@@ -3900,9 +3894,10 @@
      LDA object_stack_x,X        ; (P05: loaded last, X still the slot: the range test below needs no reload)
      STA this_object_x
      STA this_object_x_old
@@ -102,7 +88,7 @@
  .no_anti_gravity
                                  ; (the object accelerations are 0: p_acy_nz, p_acx_nz)
 \ No newline at end of file
-@@ -4067,7 +4061,7 @@
+@@ -4067,7 +4062,7 @@
      JSR damage_object        ; take damage from colliding with scenery
      STA this_object_energy
  .not_player2
@@ -112,7 +98,7 @@
      LDA wall_collision_top_minus_bottom ; none: the byte is as it was (ASL of 0, ORA, STA: nothing), and N is its bit 7
      BMI L1B98                       ; (N is the stored byte's bit 7: no BIT needed)
 \ No newline at end of file
-@@ -4236,6 +4230,7 @@
+@@ -4236,6 +4231,7 @@
      JMP not_exploding
  .p_acy_pbigi                            ; Port: the rare tails need Y = A (the hot path keeps A alone)
      TAY
@@ -121,7 +107,7 @@
      CMP #$40                            ; fall through only if A is in &40..&7F
      BCC p_acy_2ai
 \ No newline at end of file
-@@ -4288,6 +4283,7 @@
+@@ -4288,6 +4284,7 @@
      JMP p_acx_joini
  .p_acx_pbigi                            ; Port: the rare tails need Y = A (the hot path keeps A alone)
      TAY
@@ -130,7 +116,7 @@
      CMP #$40                            ; fall through only if A is in &40..&7F
      BCC p_acx_2ai
 \ No newline at end of file
-@@ -4431,7 +4427,7 @@
+@@ -4431,7 +4428,7 @@
      LDA #$00
      STA wall_collision_angle
      STA wall_collision_frict_y_vel
@@ -140,7 +126,7 @@
      STA p_wb_j+1                ; (the group is written: clean again)
      STA object_onscreen         ; (bit 7 clear: only the sign is ever read; its one setter marks the group)
 \ No newline at end of file
-@@ -5008,7 +5004,7 @@
+@@ -5008,7 +5005,7 @@
      EOR square_x
      AND #$7F
      TAY
@@ -150,7 +136,7 @@
      BMI p_ost_t0
      LDY #$4D ; &4d = stars
 \ No newline at end of file
-@@ -5282,32 +5278,37 @@
+@@ -5282,32 +5279,37 @@
      BEQ ca_z                    ; nothing to divide
  .ca_go
      CMP some_kind_of_velocity
@@ -200,7 +186,7 @@
      EOR angle_modification_table,Y
      STA angle
 \ No newline at end of file
-@@ -5322,8 +5323,6 @@
+@@ -5322,8 +5324,6 @@
      STA angle
      SEC                         ; (the sentinel's bit)
      RTS
@@ -210,23 +196,7 @@
  ;;  returns &b7 as y_vel, A as x_vel
  .get_opposite_velocities
 \ No newline at end of file
-@@ -5408,12 +5407,11 @@
-     ; the square's final byte in mm_wv and the type in mm_d.  The kept test is the outcome's, below)
-     STX L248F+1
-     TAX
--    LDA square_y
-+    LDA square_x                ; (P96) the place: (square_x * 8 EOR square_y) AND 127
-     ASL A
-     ASL A
-     ASL A
--    ASL A
--    EOR square_x
-+    EOR square_y
-     AND #$7F
-     TAY
-     LDA square_x
-\ No newline at end of file
-@@ -6323,8 +6321,6 @@
+@@ -6323,8 +6323,6 @@
  ; Area: low
  .object_being_fired
      equb $FF
@@ -236,7 +206,7 @@
  .object_spans_two_squares_x
      equb $00
 \ No newline at end of file
-@@ -6348,9 +6344,6 @@
+@@ -6348,9 +6346,6 @@
      equb $EA; (unused)
  .support_granularity_y_and
      equb $F8
@@ -247,7 +217,7 @@
  .object_collision_with_other_object_sides
      equb $00
 \ No newline at end of file
-@@ -6745,8 +6738,7 @@
+@@ -6745,8 +6740,7 @@
      SBC this_object_x_max+0
      BPL p_lg_lo_x
  .sux_in
@@ -258,7 +228,7 @@
      ORA #$0F
      SEC
 \ No newline at end of file
-@@ -6777,33 +6769,35 @@
+@@ -6777,33 +6771,35 @@
      BNE L2B10 ; is the player supporting
      CMP object_held                                     ; the object they're holding?
      BEQ L2B2F ; if so, ignore this and continue loop
@@ -305,7 +275,7 @@
  .L2B27
      LDX object_stack_type,Y
 \ No newline at end of file
-@@ -6889,7 +6883,7 @@
+@@ -6889,7 +6885,7 @@
      STA number_particles_OR_this_object_gravity_flags ; collision_velocity_flags
      LDA object_collision_with_other_object_sides+1,Y ; &10 (x direction) or &40 (y direction)
      AND #$C0
@@ -315,7 +285,7 @@
      STA p_wb_j+1                ; (the write-back clears it)
      LDA #$02                    ; alter velocity to discourage overlap: up for a distance above 0 (Y = 4, 6), down for one below
 \ No newline at end of file
-@@ -7087,7 +7081,7 @@
+@@ -7087,7 +7083,7 @@
      JSR play_sound                                  ; sound a note
      equb $B0,$24,$B6,$E2; sound data
      LDA current_object
@@ -325,7 +295,7 @@
  ;;  (deactivate)
  .play_whistle_1
 \ No newline at end of file
-@@ -7123,10 +7117,10 @@
+@@ -7123,10 +7119,10 @@
      BCS wl_range3
  .L2CC4                                             ; entered with carry clear
      LDA water_level_low_by_x_range,X               ; the water level depends on where we are
@@ -339,7 +309,7 @@
      LDX #$01 ; is above, in which case we use that
      BCS wl_clc
 \ No newline at end of file
-@@ -7310,9 +7304,8 @@
+@@ -7310,9 +7306,8 @@
      BCS p_ww_f                  ; not above the endgame's level (range 1) either: a flood, or range 1 itself
      CMP water_level_by_x_range,X
      BCC p_ww_0                  ; above the water's square
@@ -351,40 +321,7 @@
      TAY
      LDA this_object_y_max
 \ No newline at end of file
-@@ -7387,22 +7380,21 @@
-     ; HI(wall_base_y_lookup) at the end as it leaves it.  Anything else (another square in the place, a background
-     ; object's square) goes to the routine, which makes the place and the compares again)
-     STX intro_one               ; (0: the plotting uses the byte too, so not left out: g3a's FP did, and 4 of 112 positions differed)
--    LDA this_object_y
--    STA square_y
-+    LDA this_object_x
-+    STA square_x
-+    ASL A                       ; (P96) the memo's place: (square_x * 8 EOR square_y) AND 127
-     ASL A
-     ASL A
--    ASL A
--    ASL A
--    EOR this_object_x           ; (P07: this_object_x read twice, not three times)
-+    EOR this_object_y
-     AND #$7F
-     TAY
--    LDA this_object_x
--    STA square_x
--    CMP mm_x,Y
--    BNE p_wl_m
--    LDA square_y
-+    LDA this_object_y
-+    STA square_y
-     CMP mm_y,Y
-     BNE p_wl_m
-+    LDA square_x
-+    CMP mm_x,Y
-+    BNE p_wl_m
-     LDA mm_wv,Y
-     BEQ p_wl_slow               ; (GWMB: C = 1 here, the CMP above was equal)
-     AND #$3F                    ; (square_orientation is for the handlers: made at p_wl_hs; a plain square's is not read)
-\ No newline at end of file
-@@ -7419,7 +7411,8 @@
+@@ -7419,7 +7414,8 @@
      ADC #$00
      ORA mm_w2,Y
      ORA this_object_water_level
@@ -395,39 +332,7 @@
      BIT object_spans_two_squares_x
      BMI p_wl_x
 \ No newline at end of file
-@@ -7461,12 +7454,11 @@
-     BCC p_wl_cp
-     STY gw_i
-     INC square_x
--    LDA square_y
-+    LDA square_x                ; (P96) the place: (square_x * 8 EOR square_y) AND 127
-     ASL A
-     ASL A
-     ASL A
--    ASL A
--    EOR square_x
-+    EOR square_y
-     AND #$7F
-     TAY
-     LDA square_x
-\ No newline at end of file
-@@ -7500,12 +7492,11 @@
-     BPL L2F2D
- .p_wl_two
-     INC square_y
--    LDA square_y                ; (R4-06) get_wall_start_80_83's memo hit in line (as the first square's: P08): same stores, to &80-&83 by name;
-+    LDA square_x                ; (R4-06) get_wall_start_80_83's memo hit in line (as the first square's: P08): same stores, to &80-&83 by name;
-     ASL A                       ; X is not touched (the routine kept it in L248F+1 and gave it back)
-     ASL A
-     ASL A
--    ASL A
--    EOR square_x
-+    EOR square_y
-     AND #$7F
-     TAY
-     LDA square_x
-\ No newline at end of file
-@@ -7961,8 +7952,7 @@
+@@ -7961,8 +7957,7 @@
      AND p_wb_j+1
      STA p_wb_j+1
      JSR calculate_angle_from_velocities
@@ -438,7 +343,7 @@
      AND #$C0
      ASL A
 \ No newline at end of file
-@@ -8004,8 +7994,7 @@
+@@ -8004,8 +7999,7 @@
      BCC mn_ic
      INC this_object_x,X
      BCS mn_ic
@@ -449,7 +354,7 @@
      STA this_object_x_low,X
      BCS mn_ic
 \ No newline at end of file
-@@ -8026,8 +8015,7 @@
+@@ -8026,8 +8020,7 @@
      STA wall_collision_post_angle
      LDY some_kind_of_velocity
      STY wall_collision_frict_y_vel
@@ -460,7 +365,7 @@
      BPL L30D2
      SBC #$C0
 \ No newline at end of file
-@@ -9097,8 +9085,6 @@
+@@ -9097,8 +9090,6 @@
      equb $00
      equb VH-1                       ; Port: (7; 3)
  ; Area: hot
@@ -470,7 +375,7 @@
  .door_data_pointer_store
      equb $00
 \ No newline at end of file
-@@ -9238,9 +9224,11 @@
+@@ -9238,9 +9229,11 @@
      LDA square_x
      JSR get_water_level_for_x
      LDA los_yl+1 ; square_y_low
@@ -485,7 +390,7 @@
      ROR A
      ROR A
 \ No newline at end of file
-@@ -9294,7 +9282,7 @@
+@@ -9294,7 +9287,7 @@
      LDA #$00                    ; SMC: the longest line that cannot meet the water's level (los_w)
      CMP p_lg_los_l0+1
      BCC p_lg_los_wk
@@ -495,7 +400,7 @@
      EQUB &2C
  .p_lg_los_wk
 \ No newline at end of file
-@@ -9414,12 +9402,13 @@
+@@ -9414,12 +9407,13 @@
      EOR support_overlap_x_low_OR_wall_sprite
      BPL p_lg_los_wall           ; if so, there's an obstruction
  .p_lg_los_w
@@ -513,7 +418,7 @@
      BCC p_lg_los_wall           ; SMC: BCC or BCS (los_w)
  .los_ignore_water
 \ No newline at end of file
-@@ -9431,12 +9420,10 @@
+@@ -9431,12 +9425,10 @@
  .p_lg_los_ob
      LDX #$00                    ; SMC: the object
      CLC ; no obstructions found; return carry clear
@@ -529,7 +434,7 @@
      RTS
  .p_lg_los_s1
 \ No newline at end of file
-@@ -10069,7 +10056,7 @@
+@@ -10069,7 +10061,7 @@
      BIT something_about_player_angle
      BPL L3B0B_a
      LDA wall_collision_top_or_bottom
@@ -539,7 +444,7 @@
      BPL L3B0B_c
      JSR compare_wall_collision_angle_with_3962
 \ No newline at end of file
-@@ -10111,7 +10098,7 @@
+@@ -10111,7 +10103,7 @@
      BIT something_about_player_angle
      BPL p_or0f
      LDA wall_collision_top_or_bottom                  ; has it collided with a wall?
@@ -549,7 +454,7 @@
      BPL L3A7C
      JSR compare_wall_collision_angle_with_3962
 \ No newline at end of file
-@@ -10318,13 +10305,9 @@
+@@ -10318,13 +10310,9 @@
  .find_object_probabilities
      equb $80,$FF,$20,$80
  ; Area: hot
@@ -564,7 +469,7 @@
  .find_first
      equb $00
 \ No newline at end of file
-@@ -10349,8 +10332,8 @@
+@@ -10349,8 +10337,8 @@
      STA fo_f+1                  ; SMC: the first type
      STY find_second
      LDX #$FF
@@ -576,7 +481,7 @@
      STX zp_various_a0 ; result                                        ; initially &00
      STX number_particles_OR_this_object_gravity_flags ; count                                         ; initially &00
 \ No newline at end of file
-@@ -10433,14 +10416,15 @@
+@@ -10433,14 +10421,15 @@
  .L3CB2
      JSR increment_timers
      AND #$4F
@@ -596,7 +501,7 @@
      LDX zp_various_9e ; y_store                                       ; move on to considering the next object
  .find_object_skip
 \ No newline at end of file
-@@ -10452,7 +10436,8 @@
+@@ -10452,7 +10441,8 @@
      LDY #$FF
      LSR zp_various_a0 ; result
      LSR zp_various_a0 ; result                                        ; carry set to be result & &02
@@ -607,7 +512,7 @@
      ; (P94) the last slot (Y) matched nothing or was the object itself: A as it was left (random numbers are made of it): the object's own y,
      ; or the type, or for a range the type's range and &80
 \ No newline at end of file
-@@ -10477,7 +10462,7 @@
+@@ -10477,7 +10467,7 @@
      LDA #$00
      JSR is_object_close_enough                      ; get distance to object
      LDA distance_OR_wall_sprite_4 ; distance
@@ -617,7 +522,7 @@
      BCS p_ob23_t1                     ; if further away, ignore it
  IF MIN=0
 \ No newline at end of file
-@@ -10666,7 +10651,7 @@
+@@ -10666,7 +10656,7 @@
      JSR increment_timers
      AND #$1F ; consider a random distance &10 - &3f
      ADC #$10
@@ -627,7 +532,7 @@
      PLA
      BCC store_square_x_y_in_tx_ty                   ; if not, we've got a route - use it
 \ No newline at end of file
-@@ -11481,7 +11466,7 @@
+@@ -11481,7 +11471,7 @@
      BNE p_oc12a_L41BD
      JSR wl_this
      LDA this_object_y
@@ -637,7 +542,7 @@
      LDA #$80
      STA earthquake_triggered                    ; trigger earthquake!
 \ No newline at end of file
-@@ -11656,7 +11641,7 @@
+@@ -11656,7 +11646,7 @@
      LDY #$86
      JSR L3C2B+1
      BMI L42C9
@@ -647,7 +552,7 @@
      BCS L42C9
  .L42BE
 \ No newline at end of file
-@@ -11999,7 +11984,7 @@
+@@ -11999,7 +11989,7 @@
  ;;  Y = this_object_supporting ; CPY #&00
  .o_c23                         ; (g84: outlined from lines 15248-15268 of the installed source: rare on every profile; a block of its own for the placement)
      LDA #$09
@@ -657,7 +562,7 @@
      LDA npc_speed
      LSR A
 \ No newline at end of file
-@@ -12906,7 +12891,7 @@
+@@ -12906,7 +12896,7 @@
  .p_oc14b_t0
      JMP no_chatter_song
  .o_c14c                         ; (g84: outlined from lines 16080-16092 of the installed source: rare on every profile; a block of its own for the placement)
@@ -667,7 +572,7 @@
      JSR is_object_close_enough_80
      BCS p_oc14c_L494C ; is chatter close enough to the player?
 \ No newline at end of file
-@@ -13729,7 +13714,7 @@
+@@ -13729,7 +13719,7 @@
      DEX
      BMI L4E94 ; is it underwater?
      LDX loop_counter_every_10

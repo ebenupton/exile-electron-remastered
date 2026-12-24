@@ -2552,11 +2552,12 @@ num_keys=39
 .determine_background
     LDX #$00
     STX new_object_data_pointer
-    LDA square_x                ; (P96) the place: (square_x * 8 EOR square_y) AND 127
+    LDA square_y
     ASL A
     ASL A
     ASL A
-    EOR square_y
+    ASL A
+    EOR square_x
     AND #$7F
     TAY
 .p_lg_gwm_k                     ; (GWM-lite) entered here by gw_slow with Y = the place, X = 0, new_object_data_pointer = 0 (C, N, Z: dead, the CMP below)
@@ -5407,11 +5408,12 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     ; the square's final byte in mm_wv and the type in mm_d.  The kept test is the outcome's, below)
     STX L248F+1
     TAX
-    LDA square_x                ; (P96) the place: (square_x * 8 EOR square_y) AND 127
+    LDA square_y
     ASL A
     ASL A
     ASL A
-    EOR square_y
+    ASL A
+    EOR square_x
     AND #$7F
     TAY
     LDA square_x
@@ -7380,20 +7382,21 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     ; HI(wall_base_y_lookup) at the end as it leaves it.  Anything else (another square in the place, a background
     ; object's square) goes to the routine, which makes the place and the compares again)
     STX intro_one               ; (0: the plotting uses the byte too, so not left out: g3a's FP did, and 4 of 112 positions differed)
-    LDA this_object_x
-    STA square_x
-    ASL A                       ; (P96) the memo's place: (square_x * 8 EOR square_y) AND 127
-    ASL A
-    ASL A
-    EOR this_object_y
-    AND #$7F
-    TAY
     LDA this_object_y
     STA square_y
-    CMP mm_y,Y
-    BNE p_wl_m
-    LDA square_x
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    EOR this_object_x           ; (P07: this_object_x read twice, not three times)
+    AND #$7F
+    TAY
+    LDA this_object_x
+    STA square_x
     CMP mm_x,Y
+    BNE p_wl_m
+    LDA square_y
+    CMP mm_y,Y
     BNE p_wl_m
     LDA mm_wv,Y
     BEQ p_wl_slow               ; (GWMB: C = 1 here, the CMP above was equal)
@@ -7454,11 +7457,12 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     BCC p_wl_cp
     STY gw_i
     INC square_x
-    LDA square_x                ; (P96) the place: (square_x * 8 EOR square_y) AND 127
+    LDA square_y
     ASL A
     ASL A
     ASL A
-    EOR square_y
+    ASL A
+    EOR square_x
     AND #$7F
     TAY
     LDA square_x
@@ -7492,11 +7496,12 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     BPL L2F2D
 .p_wl_two
     INC square_y
-    LDA square_x                ; (R4-06) get_wall_start_80_83's memo hit in line (as the first square's: P08): same stores, to &80-&83 by name;
+    LDA square_y                ; (R4-06) get_wall_start_80_83's memo hit in line (as the first square's: P08): same stores, to &80-&83 by name;
     ASL A                       ; X is not touched (the routine kept it in L248F+1 and gave it back)
     ASL A
     ASL A
-    EOR square_y
+    ASL A
+    EOR square_x
     AND #$7F
     TAY
     LDA square_x
