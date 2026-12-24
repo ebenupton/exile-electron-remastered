@@ -155,6 +155,8 @@ GF_FAR_Y = 33                   \ ... or this many lines
 .gs_end
     RTS
 .gs_far
+    BIT gf_e                    \ (P97) the early one: left to the top of the loop
+    BMI gs_end
 \ (section 27, worklist item 34: a far target is not taken at once: the window stays where it is for this loop, and the next
 \ loop jumps to wherever the target is then, far or not.  A teleport moves the view twice in two loops: to the player's hidden
 \ place (y = &11) for one loop, then to where he arrives; each was a jump, and the first one's picture was up for one loop only.
@@ -164,6 +166,22 @@ GF_FAR_Y = 33                   \ ... or this many lines
 \ slot's record: its next plot is not preceded by an unplot); then the rest of the way (within the square) by
 \ seeking
 \ (fpl: gs_jump is in main memory, page 2: main/snd.6502)
+\ ---- gs_e (P97): the camera's new target given to the playfield as soon as the man is plotted, not at the top of the next loop, one to three fields later: his new place and the window's step that
+\ goes with it are then shown in the same field: the man stands still on the screen while the window follows him.  Only the ordinary target: a jump, a far one, are gfx_sync's, which finds this one given
+.gs_e
+    LDA gf_up
+    BEQ gs_er
+    LDA scroll_square_x_velocity_low
+    ORA scroll_square_x_velocity_high
+    ORA scroll_square_y_velocity_low
+    ORA scroll_square_y_velocity_high
+    BEQ gs_er
+    DEC gf_e
+    JSR gs_go
+    INC gf_e
+.gs_er
+    RTS
+.gf_e       EQUB 0
 \ ---- vw_make (cam, plan section 76; win, section 67): from elk_soff_done (min/exile.6502), every refocus.  The game has no view of its
 \ own.  Its camera state, target_square_* (the TARGET T: read only by the scroll maths, gfx_sync and here), is published as the
 \ window's target; everything that used Exile's view reads the true screen S instead: the window the playfield bank last published

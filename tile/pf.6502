@@ -269,7 +269,7 @@ ENDIF
     AND #&44
     ORA pf_tv
     ORA pf_busy
-    RTS
+    JMP pt_man                  \ (E83)
 \ (g86, plan section 86) pq_t: the earthquake's tail (pt_qe's JSR): with an offset out (eq_m), the rectangle of squares wanted is
 \ worked out again first, every tail.  pt_bnd's test is on the window's own edges, and the rectangle is the unshaken window's (the
 \ window less eq_m: pf_want): a step of the game's that takes the unshaken window across a square's edge with the offset out passed
@@ -2236,6 +2236,19 @@ ENDIF
 ORG PF_WPAGE                    \ (wa) the water's page: the step tables, T9X; T9X5 in the next (mkpf.py fills them)
 .pf_wpage   SKIP 278            \ (its tables end there)
 INCLUDE "tile/jump.6502"
+\ pt_man (E83; pt_tvb's end, A and Z from its tests): nor when an op is outstanding (LW_WW) and the window is four lines or less from its target: beside a double step no tail has time for the man's image (some 85 units;
+\ XB_TV): he would be shown after the last step, eight lines out until then.  The game moves its target eight lines at a time: now 4, 2 with him, 2
+.pt_man
+    BNE pm_x
+    LDA pf_t+2                  \ (the distance's low byte: pt_re)
+    CLC
+    ADC #4
+    CMP #9
+    LDA #0
+    BCS pm_x
+    LDA LW_WW
+.pm_x
+    RTS
 ASSERT P% <= PF_WPAGE + 512
     SKIP PF_WPAGE + 512 - P%
 \ (eq) eq_rnd: a move at random (1-4) one time in two, else 0: the engine's own generator (eq_r, an 8-bit LFSR), never the game's
