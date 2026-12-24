@@ -1354,5 +1354,14 @@
   "desc": "process_gun_aim, pq_tick, mx_sync, the target test, the man's sprite, the imp's damage test; vw_make entered and left by jumps; energy not stored back unchanged; the bob's one-in-four test before the call; the sound tick's mark (game/gfx.6502, sndg.6502, main/vwe.6502 with it).",
   "worth": "about 180 cycles a loop, 35 bytes",
   "hunks": 15
+ },
+ {
+  "id": "P76",
+  "name": "water-range-high-first",
+  "group": "P",
+  "title": "The water level's range by the high bytes first",
+  "desc": "An object's column level is below the endgame's by the high byte in every case but the flood.",
+  "worth": "44 cycles a loop",
+  "hunks": 1
  }
 ]
