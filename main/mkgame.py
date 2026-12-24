@@ -26,6 +26,7 @@ snd = b''                       # (sfx: the sound driver, page 2 and page 1: cop
 if 'snd_a_start' in sym:
     snd = open(B + '/SND.bin', 'rb').read() + open(B + '/SND1.bin', 'rb').read()
     assert len(snd) == sym['snd_a_end'] - sym['snd_a_start'] + sym['snd_b_end'] - sym['snd_b_start']
+snd += open(B + '/P3.bin', 'rb').read()      # (E86: page 3's)
 open(B + '/LOWIMG', 'wb').write(low + init[:0xE0] + snd)
 # the disc: !BOOT, EXILE (the loader), PF, SP, GAME, LOW
 # (wa: the disc carries AUX, the fourth bank, too)

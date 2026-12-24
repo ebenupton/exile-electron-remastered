@@ -38,11 +38,19 @@
     STA vm_e
     LDX #2
 .vm_l
-    SEC                         \ d = T - W
+    SEC                         \ d = T - W (E85: T here the window's aim, in whole columns and half rows: a view that moves by less has every object worked out again for nothing)
+IF VWM = 0
+    LDA cm_p,X
+    AND #&E0
+    SBC vm_e,X
+    STA vm_d
+    LDA cm_p+1,X
+ELSE
     LDA target_square_x_low,X
     SBC vm_e,X
     STA vm_d
     LDA target_square_x,X
+ENDIF
     SBC vm_e+1,X
     STA vm_d+1
     TXA                         \ S_v (Y: its lead's place)

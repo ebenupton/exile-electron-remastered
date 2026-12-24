@@ -120,8 +120,8 @@ ENDIF
 PF_WANTAT = &A4BA               \ (jump: pf_want's place, and pf_hb's: fixed)
 PF_HBAT = &A4F3
 PJ_ALL = 0                      \ (jump) 1: the whole ring as it always was after pf_init; 0: only what can be shown
-PF_TV = 2                       \ (the tail's double vertical step: more than PF_TV lines from the target)
-PF_FR = 4                       \ (E71: four squares a tail: more than PF_FR lines from it)
+PF_TV = 16                      \ (E84) the tail's double vertical step: only more than PF_TV lines from the target (16: the evenest falls short of standing further back).  It was 4, then 2: the window ran to its target at four lines a field and stood there until the next one
+PF_FR = 16                      \ (E71: four squares a tail: more than PF_FR lines from it.  4 until E84: the window is now some lines behind as a rule, and two squares leave the drawing its time)
 ORG PF_G1
 GUARD PF_G1E
 \ ---- the variables
@@ -1554,7 +1554,7 @@ NEXT
     LDA pf_t+2
     JMP pt_jb
 .pt_vo
-    LDA pf_t+3                  \ only a vertical move: the slot's
+    JSR pt_sl                   \ only a vertical move: the slot's
 .pt_jb                          \ A = the next slot's step
     STA pf_job
     RTS
@@ -2236,6 +2236,18 @@ ENDIF
 ORG PF_WPAGE                    \ (wa) the water's page: the step tables, T9X; T9X5 in the next (mkpf.py fills them)
 .pf_wpage   SKIP 278            \ (its tables end there)
 INCLUDE "tile/jump.6502"
+\ pt_sl (E84; pt_vo): the slot's vertical move, X unused: none if the window is four lines or less from its target and the last slot made one: the last lines at half the pace, not a sprint and a stop
+.pt_sl
+    LDA pf_t+2                  \ (the distance's low byte: pt_re)
+    ADC #4                      \ (even: C, whatever it is, does not matter)
+    CMP #10
+    LDA pf_t+3
+    BCS ps_x
+    CMP pf_last
+    BNE ps_x
+    LDA #0
+.ps_x
+    RTS
 ASSERT P% <= PF_WPAGE + 512
     SKIP PF_WPAGE + 512 - P%
 \ (eq) eq_rnd: a move at random (1-4) one time in two, else 0: the engine's own generator (eq_r, an 8-bit LFSR), never the game's

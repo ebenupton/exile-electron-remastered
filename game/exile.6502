@@ -4608,6 +4608,7 @@ ASSERT p_wb_c - p_wb_grp = $0F AND p_wb_clean - p_wb_grp = $1F      ; (do_wall_c
 .next_object
     JMP po_nx                   ; the slot after this one: the scan's own second test (X + 1), and its end past slot 15
 .p_plot_player                  ; hottest site (a loop each): the JSR/RTS pairs gone; A and the flags as the calls left them
+    JSR gs_e                    ; (P97: the window's target with the man's plot, not at the next loop's top: game/gfx.6502)
     LDA can_we_scroll_screen
     BNE pp_nss                  ; (scroll_screen's guard: A and the flags as its early RTS left them)
     DEC can_we_scroll_screen    ; don't scroll again until we've redrawn objects (set_screen_start_address: nothing in MIN)
