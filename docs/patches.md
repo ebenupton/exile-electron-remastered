@@ -175,3 +175,4 @@
 - **P86 two-hundred-bytes** — The strong wind calls do_wind_motion; the packed keys in a loop. The wind's in-line copy of a routine that is in the bank itself; the eight keys' tests in one loop, one way for all of them (night/out/bytes.md W, K, A). *Worth: 205 game-bank bytes, 23 of main memory; about 20 cycles a loop spent.*
 - **P87 kept-plots-and-scans** — A kept plot compared only with what was kept; the support scan's left square; the rest of the held-back edits. g2b.md s4b, s5, s8, sA; the angle's halving in the bank (g2d.md); P82 in its full form. *Worth: about 350 cycles a loop in the worst windows.*
 - **P88 bounce-and-table** — The wall bounce works out one axis's edge; 7/8 of its speed by table. struct.md S-E, g2c.md W3. *Worth: about 65 cycles a loop.*
+- **P89 rare-code-out** — Rare code to main memory, shared tails, loops for what hardly runs. night/out/bytes.md, second part (but the suck's sign, which heavy scenes run). *Worth: 223 game-bank bytes.*

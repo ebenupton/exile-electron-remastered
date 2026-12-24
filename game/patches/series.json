@@ -1471,5 +1471,14 @@
   "desc": "struct.md S-E, g2c.md W3.",
   "worth": "about 65 cycles a loop",
   "hunks": 4
+ },
+ {
+  "id": "P89",
+  "name": "rare-code-out",
+  "group": "P",
+  "title": "Rare code to main memory, shared tails, loops for what hardly runs",
+  "desc": "night/out/bytes.md, second part (but the suck's sign, which heavy scenes run).",
+  "worth": "223 game-bank bytes",
+  "hunks": 35
  }
 ]

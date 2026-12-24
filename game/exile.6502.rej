@@ -1,0 +1,33 @@
+@@ -2147,6 +2147,7 @@
+     SEC
+ .just_rts
+     RTS
++; Area: cold
+ .play_middle_beep
+     JSR play_sound
+     equb $17,$E3,$2F,$72; sound data
+@@ -8791,19 +8742,11 @@
+     LDA p_sq_n
+ .p_sq_d
+     SBC #$00                    ; SMC: and high: N = the delta's sign
+-    BMI p_sq_neg
+-    LDA velocity_signs_OR_pixel_colour
+-    ASL A
+-    ASL A
+-    ORA #$01                    ; the x bit: 1, not negated
+-    BNE p_sq_st                 ; (always)
+-.p_sq_neg
+-    LDA velocity_signs_OR_pixel_colour
+-    ASL A
+-    ASL A
+-.p_sq_st
+-    ASL A
+-    STA velocity_signs_OR_pixel_colour
++    ASL velocity_signs_OR_pixel_colour
++    EOR #$80
++    ASL A                       ; the x bit: 1, not negated
++    ROL velocity_signs_OR_pixel_colour ; (three shifts in all, the x bit in the middle one)
++    ASL velocity_signs_OR_pixel_colour
+ .p_sq_lv
+     JMP leave_with_carry_set
+ ; Area: cold
