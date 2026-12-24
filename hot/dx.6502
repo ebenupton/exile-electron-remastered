@@ -39,8 +39,8 @@ XB_HD  = 190                    \ (E53) the head of a clean tail: no step, no L 
 XB_QU  = 7                      \ (rq, hot/cutest.py) an image certain to be queued; cut by the window's side; one that looks at the queue in vain
 XB_QC  = 14
 XB_LK  = 5
-XB_CB  = 28                     \ (E70) an image the bands cut, over its own charge: two runs possible; not
-XB_C1  = 6
+XB_CB  = 13                     \ (E70) an image the bands cut, over its own charge: two runs possible; not
+XB_C1  = 7
 XB_CS  = 38
 XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping, the costing and the way to it from the one before (out/bound.md: 3.2 to 9; from the tail's start
                                 \ 11.6 at most, of which the constants above have 6 or more in hand)
@@ -309,9 +309,11 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
     JSR xr_ci
     CLC
     ADC xe_t
-    BCS xr_hd
+    BCS xr_bg
     ADC #XB_OP
-    BCS xr_hd
+    BCS xr_bg
+    CMP #XB_HD
+    BCS xr_bg
     CMP xb                      \ (E53) begun if it fits, or ...
     BCC xr_4
     CMP #XB_YF - 4              \ (less what a tail has spent when it comes here)
@@ -326,6 +328,11 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
                                 \ it stands); and the tail after that is one the stub leaves without the playfield's (main/lwaft.6502: lw_nq): XB_NT, over XB_HD: so every wait ends,
                                 \ with the window's arrival (30 fields and more, the man falling)
     BNE xr_wt                   \ (always)
+.xr_bg                          \ (E73) more than any tail has: in a clean one, and what the window shows of it first
+    LDA xb
+    CMP #XB_HD
+    BCC xr_hd
+    JMP xv_go
 .xr_yf
     LDA dw_wf
     BNE xr_ys
@@ -382,6 +389,7 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
     EOR #1
     TAX
     JSR xe_img
+.xs_2
     LDX xe_k
     LDA D_b,X
     EOR #1
@@ -765,29 +773,50 @@ ENDIF
     CMP x_ae
     BCS xi_rn
     JMP x_span
-.xi_rn                          \ (clip) no: in the L job column by column (xe_cut); else by runs of one class's columns (xe_rn)
-    LDA xl_m
+\ xv_go (E73): an op that may take more than any tail has.  The ring holds up to 18 lines more than the window shows, and an image cut there is drawn in pieces.  So: of each image first the lines the window shows, one span (every
+\ square holds them all); then the others.  A display end in that second part shows nothing of it: no step is prepared in a clean tail, and none is made while this goes on (pf_hold): the window stays where it is.
+.xv_go
+    LDA w_y
+    AND #7
+    CLC
+    ADC #48
+    STA x_v0
+    ADC #128
+    STA x_v1
+    LDA #0                      \ (all of the tail)
+    STA xb
+    LDX xe_d
+    JSR xv_1
+    LDA xe_d
+    EOR #1
+    TAX
+    JSR xv_1
+.xv_vis                         \ (all that is seen is right)
+    LDA xe_d                    \ the hidden lines, of the images that were cut
+    EOR #1
+    TAX
+    BIT x_vc
+    BPL P% + 5
+    JSR xv_2
+    LDX xe_d
+    BIT x_vc
+    BVC P% + 5
+    JSR xv_2
+    LDA #0
+    STA x_vf
+    JMP xs_2
+.xv_1                           \ (x_vc: bit 7: this one was cut; the one before in bit 6)
+    LSR x_vc
+    LDA #1
+    BNE P% + 4
+.xv_2
+    LDA #2
+    STA x_vf
+    JMP xe_img
+.xi_rn                          \ (clip) no: in the L job column by column (xe_cut); else (E72) by the one or two map squares it is in (nine columns at the most): each square's
+    LDA xl_m                    \ lines looked up once: if they are the same, one span; else one a square
     BEQ P% + 5
     JMP xe_cut
-    LDA x_nc                    \ (E49) not in what every class holds, but an image of nine columns at most lies in two squares: do those two hold all of it?
-    CMP #10                     \ then it is one span
-    BCS xe_rn
-    LDX xe_i
-    LDA R_cl,X
-    ADC x_sk                    \ (C = 0)
-    STA x_clw
-    JSR xn_in
-    BCS xe_rn
-    LDA x_clw
-    ADC x_nc                    \ (C = 0)
-    SEC                         \ (its last)
-    SBC #1
-    JSR xn_in
-    BCS xe_rn
-    JMP x_span
-\ xe_rn (clip): the image cut to the rows each class holds both now and after the step, a run of columns of one class (a
-\ square's, in the world) at a time: at most three spans for an image of up to sixteen columns, not one a column
-.xe_rn
     LDA x_l0
     STA x_tbx
     CLC
@@ -797,46 +826,162 @@ ENDIF
     STA x_te
     LDA x_r
     STA x_r0x
-    LDA x_nc
-    STA x_nx
+    LDA x_vf                    \ (E73) the lines the window shows, in one span?
+    LSR A
+    BCC xi_r1
+    LDA x_vc
+    ORA #&80
+    STA x_vc
+    LDX x_tbx
+    CPX x_v0
+    BCS P% + 5
+    LDX x_v0
+    LDA x_te
+    CMP x_v1
+    BCC P% + 5
+    LDA x_v1
+    JMP xn_dr
+.xi_r1
     LDX xe_i
     CLC
     LDA R_cl,X
     ADC x_sk
     STA x_clw
-.xn_run
-    LDA x_clw                   \ the run: to the end of its square's columns, or of the image's
-    AND #7
-    EOR #7
+    AND #7                      \ the columns in the first square
+    EOR #&FF
     CLC
-    ADC #1
-    CMP x_nx
-    BCC P% + 5
-    LDA x_nx
-    STA x_nc
-    LDA x_clw                   \ its lines: its class's band, now and after the step: the later first line, the earlier end
+    ADC #9
+    STA x_nx
+    LDA x_clw
     JSR xn_ln
+    LDY x_vf
+    BNE xn_v
+.xn_1
+    LDY x_nx
+    CPY x_nc
+    BCS xn_dj                   \ (all of them)
     STX x_l0
     STA x_cnt
-.xn_j                           \ (E63) the next square's columns with it if they have the same lines: one span, not two (a boulder a column past a square's edge
-    LDA x_nc                    \ was cut in 7 and 2, and with the bands' cut took more than a clean tail has: the last flicker of B2)
-    CMP x_nx
-    BCS xn_jx
-    ADC x_clw                   \ (C = 0)
+    LDA x_clw
+    ADC #8                      \ (C = 0)
     JSR xn_ln
     CPX x_l0
-    BNE xn_jx
+    BNE xn_2
     CMP x_cnt
-    BNE xn_jx
-    LDA x_nc
-    ADC #7                      \ (C = 1: a square's eight, or what is left)
-    CMP x_nx
+    BNE xn_2
+.xn_dj
+    JMP xn_dr
+.xn_v                           \ (E73) the lines it does not show: each square's own
+    STX xn_t
+    STA xn_b
+    LDX x_v0
+    STX xn_ls
+    LDX x_v1
+    STX xn_le
+    LDY #0
+    LDX x_nx
+    CPX x_nc
     BCC P% + 5
+    JMP xn_pc
+    LDA x_clw
+    ADC #8                      \ (C = 0)
+    JSR xn_ln
+    STX xn_t + 1
+    STA xn_b + 1
+    BNE xn_4                    \ (always)
+.xn_2                           \ two squares with different lines: the lines both hold in one span, then what is left of each square's
+    STX xn_t + 1
+    STA xn_b + 1
+    LDX x_l0
+    STX xn_t
+    CPX xn_t + 1
+    BCS P% + 5
+    LDX xn_t + 1
+    LDY x_cnt
+    STY xn_b
+    CMP xn_b
+    BCC P% + 5
+    LDA xn_b
+    STX xn_ls
+    STA xn_le
+    CPX xn_le
+    BCS xn_3
+    JSR xn_dr
+    JMP xn_4
+.xn_3
+    LDX #&FF                    \ (none: each square's own whole)
+    STX xn_ls
+    STX xn_le
+.xn_4
+    LDA x_nc
+    SEC
+    SBC x_nx
+    PHA
     LDA x_nx
     STA x_nc
-    BNE xn_j                    \ (always)
-.xn_jx
-    LDA x_cnt
+    LDY #0
+    JSR xn_pc
+    LDY #1                      \ (nothing left of the second's: done)
+    LDA xn_t + 1
+    CMP xn_ls
+    BNE xn_5
+    LDA xn_b + 1
+    CMP xn_le
+    BEQ xn_z
+.xn_5
+    LDA x_nx                    \ on by the first's columns: the screen, the image
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC x_cb
+    STA x_cb
+    BCC P% + 5
+    INC x_cb + 1
+    LDX x_nx
+    LDA x_hot
+    BNE xn_h
+.xn_c
+    JSR xc_nx
+    DEX
+    BNE xn_c
+    BEQ xn_c2                   \ (always)
+.xn_h
+    LDA x_cp
+.xn_h1
+    CLC
+    ADC x_h
+    BCC P% + 5
+    INC x_cp + 1
+    DEX
+    BNE xn_h1
+    STA x_cp
+.xn_c2
+    PLA
+    STA x_nc
+\ xn_pc: Y = a square: its lines above those both hold, and below
+.xn_pc
+    STY xn_y
+    LDX xn_t,Y
+    LDA xn_ls
+    CMP xn_b,Y
+    BCC P% + 5
+    LDA xn_b,Y
+    JSR xn_dr
+    LDY xn_y
+    LDX xn_le
+    TXA
+    CMP xn_t,Y
+    BCS P% + 5
+    LDX xn_t,Y
+    LDA xn_b,Y
+    JMP xn_dr
+.xn_z
+    PLA
+    RTS
+\ xn_dr: X = the first line, A = the end, of the x_nc columns at x_cb, x_cp: drawn, if there are any
+.xn_dr
+    STX x_l0
     SEC
     SBC x_l0
     BCC xn_n
@@ -849,40 +994,16 @@ ENDIF
     BNE xn_f
     CLC
     ADC x_r0x
-    JMP xn_g
+    STA x_r
+    JMP x_span
 .xn_f
     EOR #&FF
     SEC
     ADC x_r0x
-.xn_g
     STA x_r
-    JSR x_span
-.xn_n                           \ the next run: its place in the world and on the screen; its stored column
-    LDA x_nx
-    SEC
-    SBC x_nc
-    BNE P% + 3
+    JMP x_span
+.xn_n
     RTS
-    STA x_nx
-    LDA x_nc
-    CLC
-    ADC x_clw
-    STA x_clw
-    LDA x_nc
-    ASL A
-    ASL A
-    ASL A
-    CLC
-    ADC x_cb
-    STA x_cb
-    BCC P% + 5
-    INC x_cb + 1
-    LDY x_nc
-.xn_c
-    JSR xc_nx
-    DEY
-    BNE xn_c
-    JMP xn_run
 \ xn_bd: A = a byte column in the world: xe_t the first line its class (its square's place in the row) holds both now and after the step, x_be the line after the last: the later first
 \ line, the earlier end
 .xn_bd
@@ -924,21 +1045,6 @@ ENDIF
     CMP x_te
     BCC P% + 5
     LDA x_te
-    RTS
-\ xn_in: A = a column of the image: C = 0: its class holds all the lines x_l0, x_cnt
-.xn_in
-    JSR xn_bd
-    LDA x_l0
-    CMP xe_t
-    BCC xn_no
-    CLC
-    ADC x_cnt
-    BCS xn_no                   \ (C = 1: no)
-    SBC #0                      \ (C = 0: the last line)
-    CMP x_be                    \ (C = 0: before the end)
-    RTS
-.xn_no
-    SEC
     RTS
 \ xc_nx: the image's next column (its stored column; the sheet's pair, and its stored column when the pair's is another)
 \ in x_cp, x_k.  Y kept

@@ -4,7 +4,7 @@
 \ lines goes to the units while there is room for its columns (qu_cell queues it, as any hot image's); one that meets the ring's end is qu_cell's too.
 \ A block: Y the image's line; the image's operand its column, the screen's the cell row's address there less the cell row's first line.  An interrupt between a screen byte's read
 \ and its store goes back to the block's start (sp_iq).  After the last column's block a JMP stands in the next one's place.
-LN_MIN = 4                      \ (the blocks, ln_b, are in the bank's first page: hot/sp.6502)
+LN_MIN = 2                      \ (the blocks, ln_b, are in the bank's first page: hot/sp.6502)
 ln_t = ((sp_data + &FF) AND &FF00) + &220      \ (66 bytes; hot/mksp.py BF_POOL)
 ASSERT ln_e = ln_b + 9 * LN_B AND HI(ln_b) = HI(ln_e - 1)
 .ln_nx                          \ the next line that has anything (by the image: ln_t, or 33 on)
@@ -13,7 +13,8 @@ ASSERT ln_e = ln_b + 9 * LN_B AND HI(ln_b) = HI(ln_e - 1)
 .ln_lm
     CPY #0                      \ (SMC: the cell row's last line + 1)
     BCS ln_c
-    JMP ln_b
+.ln_lj
+    JMP ln_b                    \ (SMC: the span's first block)
 .ln_c                           \ the cell row that holds line Y (x_a, ln_l: the last one's address and end)
     CPY #32                     \ (SMC: the last line + 1)
     BCC ln_c1
@@ -38,25 +39,66 @@ ln_en = ln_c + 1
 .ln_c1
     CPY ln_l
     BCS ln_c0
-    LDA jq_g                    \ (rq) a whole cell row of eight lines goes to the long slot's queue while there is room for one: eight columns (90 quanta) and a page's end
-    SEC
-    SBC #48
+    LDA jq_g                    \ (rq; E75) the whole cell rows from here on, as many as there is room for, go to the long slot's queue as one image: 9 quanta, and 9 a row and 9 a column of it
+    CMP #17
     BCC ln_pj
-    STA ln_g + 1
-    LDA jq_n
-    CMP #JQN
+    LDX jq_n
+    CPX #JQN
     BCS ln_pj
-    LDA ln_en
-    CMP ln_l
-    BCC ln_pj
+    STY ln_y
     JSR ln_f1
     BCC ln_pj
     STX x_r
-.ln_g
-    LDA #0
-    STA jq_g
-    LDA #8
+    LDA jq_g                    \ (in quanta, less a page's end: over 255: all there is)
+    ASL A
+    BCC P% + 6
+    LDA #&FF
+    BCS P% + 4
+    SBC #PGQ - 1                \ (C = 0)
+    STA ln_qr + 1
+    LDA #9
+    STA x_q
+.ln_c2
+    TXA
+    CLC
+    ADC #8
+    CMP ln_en
+    BEQ P% + 4
+    BCS ln_c3
+    TAY
+    LDA x_q
+    CLC
+.ln_q
+    ADC #81                     \ (SMC)
+    BCS ln_c3
+.ln_qr
+    CMP #0                      \ (SMC)
+    BCS ln_c3
+    STA x_q
+    TYA
+    TAX
+    BNE ln_c2                   \ (always)
+.ln_c3
+    TXA
+    SEC
+    SBC x_r
+    BNE ln_c4
+    LDY ln_y                    \ (no room for one)
+.ln_pj
+    JMP ln_r
+.ln_c4
     STA x_cnt
+    STX ln_s                    \ (the rest begins there)
+    LDA x_q
+    CLC
+    ADC #PGQ + 1
+    ROR A
+    STA ln_g + 1
+    LDA jq_g
+    SEC
+.ln_g
+    SBC #0
+    STA jq_g
     LDA x_cp                    \ the ninth column of the odd image among them?  It is in the next page, which the queue's engine does not go to: drawn here
     LSR A
     LSR A
@@ -69,8 +111,6 @@ ln_en = ln_c + 1
     BCS ln_9
     JSR ln_w
     JMP ln_o2
-.ln_pj
-    JMP ln_p
 .ln_9
     DEC x_nc
     LDA x_n8
@@ -99,6 +139,7 @@ ln_en = ln_c + 1
     TYA
     PHA
     LDA #0
+    STA x_kr                    \ (all of its rows)
     JSR qh_cell
     PLA
     CLC
@@ -113,27 +154,8 @@ ln_en = ln_c + 1
     PLA
     STA x_a
     JMP ln_o2
-.ln_p
-    LDA x_a + 1
-    CMP #&7F                    \ (the ring's end may be in it)
-    BCC ln_r
-    JSR ln_f1
-.ln_o                           \ by the plain loop, or queued by it: lines X to ln_l (or the last of all)
-    STX x_r
-    LDA ln_l
-    CMP ln_en
-    BCC P% + 5
-    LDA ln_en
-    SEC
-    SBC x_r
-    STA x_cnt
-    TXA                         \ (its first line's place in the cell: X - (ln_l - 8))
-    SEC
-    SBC ln_l
-    AND #7
-    JSR sj_put
 .ln_o2
-    LDY ln_l
+    LDY ln_s
     DEY
     CPY #31
     BCS ln_x
@@ -141,12 +163,9 @@ ln_en = ln_c + 1
     JMP ln_nx
 .ln_x
     RTS
-.ln_w                           \ a cell row of eight lines, x_nc columns, into the queue: its cost
+.ln_w                           \ those rows, x_nc columns
     LDX xe_i
-    LDA x_n8
-    CLC
-    ADC x_nc
-    ADC #18
+    LDA x_q
     JMP sj_w
 .ln_f1                          \ X = the first line of the cell row that is drawn: ln_l - 8 (C = 1: it is whole above), or the first of all (C = 0)
     LDA ln_l
@@ -168,31 +187,62 @@ ln_en = ln_c + 1
     BCC P% + 5
     LDA ln_en
     STA ln_lm + 1
-    LDX x_a + 1
+    LDX x_a + 1                 \ (E72: from the last column used, back)
     SEC
     LDA x_a
     SBC ln_l
     BCS P% + 3
     DEX
     CLC
-    ADC #8
-    BCC P% + 4
+    ADC x_n8
+    BCC P% + 3
     INX
-    CLC
-FOR k, 0, 8
-    STA ln_b + k * LN_B + 4
-    STA ln_b + k * LN_B + 9
-    STX ln_b + k * LN_B + 5
-    STX ln_b + k * LN_B + 10
-IF k < 8
-    ADC #8                      \ (C = 0)
-    BCC P% + 4
-    INX
-    CLC
+    SEC
+.ln_rj
+    JMP ln_r0                   \ (SMC: that column's)
+.ln_r0
+FOR j, 0, 8
+    STA ln_b + (8 - j) * LN_B + 4
+    STA ln_b + (8 - j) * LN_B + 9
+    STX ln_b + (8 - j) * LN_B + 5
+    STX ln_b + (8 - j) * LN_B + 10
+IF j < 8
+    SBC #8                      \ (C = 1)
+    BCS P% + 4
+    DEX
+    SEC
 ENDIF
 NEXT
+.ln_r9
+ASSERT ln_r9 - ln_r0 = 9 * 18 - 6
+    LDA x_a + 1                 \ the ring's end in it?  The columns from there on are &5000 lower
+    CMP #&7F
+    BCC ln_r8
+    LDA x_a
+    LSR A
+    LSR A
+    LSR A
+    EOR #&1F                    \ (31 less the cells before it)
+    SEC
+    SBC x_nc                    \ (less the columns: - (the columns after the end) - 1)
+    BCS ln_r8
+    TAY
+    LDX ln_j
+.ln_r7
+    INY
+    BEQ ln_r8
+    TXA
+    SEC
+    SBC #LN_B
+    TAX
+    LDA ln_b + 5,X
+    SBC #&50                    \ (C = 1)
+    STA ln_b + 5,X
+    STA ln_b + 10,X
+    BNE ln_r7                   \ (always)
+.ln_r8
     LDY ln_y
-    JMP ln_b
+    JMP ln_lj
 \ ln_go: a span as hot/plot.6502 x_span has it (x_a its first cell, x_l0 its first line, x_cnt lines from the image's line x_r, x_nc columns from x_cp), its record xe_i: drawn
 \ by lines if it can be, else by the plain loop
 .ln_go
@@ -216,49 +266,65 @@ NEXT
     BEQ P% + 4
     LDA #LO(ln_t + 33)
     STA ln_nx + 1
-    LDA x_cp                    \ (the same columns as the last span's, as when an object moves up or down: they are set)
-    CMP ln_b + 1
-    BNE ln_g4
-    LDA x_cp + 1
-    CMP ln_b + 2
-    BNE ln_g4
-    LDA x_nc
-    CMP ln_n
-    BEQ ln_g2
-.ln_g4
-    LDX ln_j                    \ (the block the last span ended with a JMP: a block again)
+    LDX ln_j                    \ (the block the last span ended with a JMP: as it was)
     LDA #&B9
     STA ln_b,X
-    LDA x_nc
-    STA ln_n
-    STA ln_y
-    LDX #0                      \ each column's image operand
-    LDA x_cp
-    LDY x_cp + 1
-.ln_g1
+    LDA ln_jl
     STA ln_b + 1,X
-    PHA
-    TYA
+    LDA ln_jh
     STA ln_b + 2,X
-    TXA
-    CLC
-    ADC #LN_B
+    LDA bk_h - &84,Y            \ (E74) the image is in its page from the start, 32 bytes a column: a block's low byte never changes, its page only with the image
+    CMP ln_pg
+    BEQ ln_g1
+    STA ln_pg
+FOR k, 0, 7
+    STA ln_b + k * LN_B + 2
+NEXT
     TAX
-    PLA
-    ADC #32                     \ (C = 0)
-    BCC P% + 3
-    INY
-    DEC ln_y
-    BNE ln_g1
-    CPX #9 * LN_B
-    BCS ln_g2
-    STX ln_j
-    LDA #&4C                    \ then on to the next line
+    INX
+    STX ln_b + 8 * LN_B + 2
+.ln_g1
+    LDA x_cp                    \ the span's first column: its block is where each line begins
+    ASL A
+    ROL A
+    ROL A
+    ROL A
+    AND #7
+    LDY x_cp + 1
+    CPY ln_pg
+    BEQ P% + 4
+    LDA #8
+    TAX
+    LDY ln_11,X
+    STY ln_lj + 1
+    CLC
+    ADC x_nc                    \ after its last a JMP to the next line stands in a block's place
+    TAY
+    LDA ln_18,Y
+    CLC
+    ADC #LO(ln_r0)
+    STA ln_rj + 1
+    LDA #HI(ln_r0)
+    ADC #0
+    STA ln_rj + 2
+    LDA ln_11,Y
+    SEC
+    SBC #LO(ln_b)
+    STA ln_j
+    TAX
+    LDA ln_b + 1,X
+    STA ln_jl
+    LDA ln_b + 2,X
+    STA ln_jh
+    LDA #&4C
     STA ln_b,X
     LDA #LO(ln_nx)
     STA ln_b + 1,X
     LDA #HI(ln_nx)
     STA ln_b + 2,X
+    LDY x_nc
+    LDA ln_qc - 1,Y
+    STA ln_q + 1
 .ln_g2
     LDA x_l0                    \ the first cell row's end, in the image's lines: x_r + 8 less its place
     AND #7
@@ -278,6 +344,9 @@ NEXT
     LDA #0
     STA ln_lm + 1
     JMP ln_nx
+.ln_11      FOR k, 0, 9 : EQUB LO(ln_b + k * LN_B) : NEXT
+.ln_18      FOR k, 0, 9 : EQUB (9 - k) * 18 AND &FF : NEXT
+.ln_qc      EQUB 18, 27, 36, 45, 54, 63, 72, 81, 81             \ a cell row's cost in the queue (nine columns: eight)
 \ (ln_t: each line's next that has anything (64: none), and last the first one: the even image's, the odd one's (ln_mk): in the pool's third page, after the odd image's last column)
 \ ln_mk: Y = a large image's place (0, 2), just filled (hot/bf.6502): its table.  Y kept (the foreground's scratch, BF_*: the tail may be drawing by lines meanwhile)
 .ln_mk

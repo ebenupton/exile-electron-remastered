@@ -20,7 +20,8 @@ class Mem:
         for q in (5, 7): s.b[q][Y['th_po'] + 1 - 0x8000] = 5
         s.b[7][Y['kp_n'] - 0x8000] = 255          # (no particle: units with nothing due)
         s.ram[0x3000:0x8000] = bytes(rng.choices((0xC0, 0x85, 0x05, 0x90, 0x40), k=0x5000))
-        for a in range(PAGE, PAGE + 0x300): b[a - 0x8000] = 0 if rng.random() < .3 else rng.randrange(1, 64)
+        if __name__ == '__main__':      # (its own images; the other tests use the bank's)
+          for a in range(PAGE, PAGE + 0x300): b[a - 0x8000] = 0 if rng.random() < .3 else rng.randrange(1, 64)
         assert s.ram[SND_W1] in (0xA5, 0xAD) and s.ram[SND_W1 + 28] != 0
     def __getitem__(s, a): return s.ram[a] if a < 0x8000 else s.b[s.cur][a - 0x8000] if a < 0xC000 else s.hi[a - 0xC000]
     def __setitem__(s, a, v):

@@ -38,7 +38,9 @@ bf_y 1
 ln_l 1      (E49, hot/ln.6502) the cell row's end, in the image's lines; a line kept
 ln_y 1
 ln_s 1      its first line drawn
-ln_n 1      its columns (0: no span yet)
+ln_pg 1     (E74) the page the blocks' image is in (0: none yet); what the JMP stands on
+ln_jl 1
+ln_jh 1
 ln_j 1      the block a JMP stands in
 ct_n 1      colour tables: the next to be made anew
 sl_n 1      (pt) the long slot's units still to run
@@ -72,6 +74,15 @@ x_te 1
 x_r0x 1
 x_nx 1
 x_clw 1
+xn_t 2      (E72) the two squares' first lines and ends, what both hold; the square
+xn_b 2
+xn_ls 1
+xn_le 1
+xn_y 1
+x_vf 1      (E73) a pair's visible lines first: 1, then 2: the hidden ones; 0: an image whole
+x_v0 1      the window's first line, its end
+x_v1 1
+x_vc 1      bit 7: the image was cut
 x_kd @&0122
 x_hot 1     (x_span's own)
 x_ud 1      (T2: the span's variables the hot path uses are the bank's again, 2 MHz; a sheet span's are staged: xm_*)

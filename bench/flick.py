@@ -7,13 +7,19 @@ and the old one below, nothing missing: SHEARED, counted apart (bench/mkblog.py 
 Prints ops, ops with a display in them, displayed fields with a flicker, sheared fields, and both as a share of all the fields shown."""
 import sys, os, numpy as np
 B = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/build/stage/bench/'
+HID = []
 def bl(f, n):
     if not os.path.exists(f): return None
     rs = 20 + n; r = np.fromfile(f, np.uint8); r = r[:len(r) // rs * rs].reshape(-1, rs); G = r[:, 4:12].copy().view('<u8')[:, 0].astype(np.int64); k = np.ones(len(G), bool); k[1:] = G[1:] != G[:-1]; return G[k], r[k][:, 20:]
+def seen(d, s, e):      # displays in each op; (E73) in one whose visible lines are drawn first, those before all of them were (k.bin): the hidden lines come after, and no window shows them
+    m = min(len(s[0]), len(e[0])); n = (e[1][:m, 1].astype(int) - s[1][:m, 1]) & 255; k = bl(d + '/k.bin', 1); hid = 0
+    if k is not None and len(k[0]) and m:
+        i = np.searchsorted(s[0][:m], k[0], 'right') - 1; ok = (i >= 0) & (np.asarray(k[0], np.int64) < np.asarray(e[0], np.int64)[i.clip(0)]); i, c = i[ok], k[1][ok, 0].astype(int); v = (c - s[1][i, 1]) & 255; hid = int((n[i] - v).sum()); n[i] = v
+    return n, hid
 def one(d):
     s, e = bl(d + '/s.bin', 3), bl(d + '/e.bin', 2)
     if s is None or e is None: return None
-    m = min(len(s[0]), len(e[0])); n = (e[1][:m, 1].astype(int) - s[1][:m, 1]) & 255; w = 0; per = np.zeros(m, int)
+    m = min(len(s[0]), len(e[0])); n, hid = seen(d, s, e); w = 0; HID.append(hid); per = np.zeros(m, int)
     y, z = bl(d + '/y.bin', 1), bl(d + '/z.bin', 1)
     if y is not None and z is not None and len(y[0]):
         q = min(len(y[0]), len(z[0])); c = (z[1][:q, 0].astype(int) - y[1][:q, 0]) & 255; i = np.searchsorted(s[0][:m], y[0][:q], 'right') - 1; np.add.at(per, i[i >= 0], c[i >= 0])
@@ -28,3 +34,4 @@ if __name__ == '__main__':
             if not os.path.isdir(B + k): continue
             T = np.sum([x for x in (one(f'{B}{k}/{l}') for l in os.listdir(B + k) if l.isdigit()) if x], axis=0)
             print(f'{k:18s} {T[0]:7d} {T[1]:15d} {T[4]:17d} {T[2]:15d} {100 * T[2] / T[5]:15.2f}% {3000 * T[2] / T[5]:9.0f} {T[3]:15d}')
+    if sum(HID): print(f'(and {sum(HID)} displays while lines the window does not show were being drawn)', file=sys.stderr)

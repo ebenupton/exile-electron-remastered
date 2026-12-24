@@ -61,9 +61,9 @@ for s, p in ((0x39, 0x0C), (0x39, 0x35), (0x23, 0x0C), (0x47, 0x3E)):
                 for t in range(10):
                     for jg in (0, 145, 60):
                         cbb = 0x3000 + 8 * random.randrange(2560) if t else 0x7E00 + 8 * random.randrange(64); col = random.randrange(20); l0 = 64 + ph + 8 * random.randrange(6); bg = bytes(random.choice((0x80 | random.randrange(64), random.randrange(128))) for _ in range(0x5000)); n += 1
-                        scene(bg, jg, cbb); rec(4, col, l0, o); b0 = byline; call(Y['xe_img'], 4); full += byline > b0; q = 145 - m[Y['jq_g']] if jg == 145 else 0; tot = unqueue(); q = m[Y['jq_n']] if jg == 145 else 0; assert jg - m[Y['jq_g']] >= tot / 2
+                        scene(bg, jg, cbb); rec(4, col, l0, o); b0 = byline; call(Y['xe_img'], 4); full += byline > b0; q = 145 - m[Y['jq_g']] if jg == 145 else 0; tot = unqueue(); q = sum((m[Y['jq_l'] + i] & 31) + 1 for i in range(m[Y['jq_n']])) if jg == 145 else 0; assert jg - m[Y['jq_g']] >= tot / 2
                         if bytes(m[0x3000:0x8000]) != want(bg, I[o], o, cbb, col, l0): bad += 1; print('ANOTHER PICTURE', hex(s), hex(p), ac, o, ph, jg, hex(cbb)) if bad < 12 else None
-                        if jg == 145 and q < 2: bad += 1; print('QUEUED', q, 'at', o, ph) if bad < 12 else None
+                        if jg == 145 and q < 16: bad += 1; print('QUEUED', q, 'at', o, ph) if bad < 12 else None
         if (s, p, ac) == (0x39, 0x0C, 0):       # cut: the window's left edge, right edge; the bands
             for t in range(200):
                 o = t & 1; bg = bytes([0x80]) * 0x5000; ph = random.randrange(8); scene(bg, 0, 0x4000); m[Y['cl_x']] = 3; k = random.randrange(4); m[Y['cl_w']] = 60; rec(4, k, 64 + ph, o); call(Y['xe_img'], 4); W = bytearray(want(bg, I[o], o, 0x4000 - 24, k, 64 + ph))
