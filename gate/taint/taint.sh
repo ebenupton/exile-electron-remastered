@@ -17,6 +17,8 @@ if [ $W != whole ]; then
       TAINT=1 bench/posrun.sh $O/$k/$L $T $R/bench/${r##*:} $L ${e##*:} tn & done; wait
     np=$(ls -d $O/$k/[0-9]* | wc -l); nl=$(ls $O/$k/*/taint.log 2>/dev/null | wc -l); f=$(cat $O/$k/*/taint.log | grep -c FAULT)
     echo "$k: $np positions, $nl checked, $(cat $O/$k/*/taint.log | awk '/^samples/{s+=$2; r+=$6; w+=$8} END{print s" samples, "r" reads, "w" writes"}'); $f faults"; cat $O/$k/*/taint.log | grep FAULT | sed 's/: .*//' | sort | uniq -c | head -20
+    ns=$(cat $O/$k/*/taint.log | awk '/^samples/{s+=$2} END{print s+0}'); [ $k = b2 ] && wn=34350 || wn=4490      # (34,360 and 4,500 when every scene is played to its end)
+    [ $ns -ge $wn ] || { echo "  $k: only $ns samples: not every scene whole"; bad=1; }
     { [ $np -eq $nl ] && [ $f -eq 0 ]; } || bad=1; rm -f $O/$k/*/trace; done
 fi
 [ $bad = 0 ] && echo "TAINT PASS" || { echo "TAINT FAIL"; exit 1; }
