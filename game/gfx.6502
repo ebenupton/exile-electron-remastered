@@ -155,7 +155,10 @@ CMN = 7
     DEC cm_n,X
     STA cm_m
     JSR cm_pe                   \ with him ...
-    SEC                         \ ... and an eighth of what is left to T
+    LDA scroll_square_x_velocity_low,X      \ ... and, while T moves, an eighth of what is left to it (not when it stands: a drift of its own, seen, and paid for)
+    ORA scroll_square_x_velocity_high,X
+    BEQ cm_3
+    SEC
     LDA target_square_x_low,X
     SBC cm_p,X
     STA cm_t
@@ -193,23 +196,7 @@ CMN = 7
     CMP cm_l,X
     BCC cm_4
     CMP #&FF
-    BNE cm_8
-.cm_4                           \ no: put there
-    ASL A
-    BCC cm_5                    \ (below 0: too far down, or across: &FA, &FD; the others: &FE.FF)
-    CMP #&FE
-    BEQ cm_5
-    LDA cm_l,X
-    BCC cm_6                    \ (always: less than &FE)
-.cm_5
-    LDA #&FE
-    DEY
-.cm_6
-    STA cm_e+1,X
-    TYA
-    STA cm_e,X
-    INC cm_m
-    JSR cm_pe
+    BEQ cm_4
 .cm_8
     DEX
     DEX
@@ -235,6 +222,23 @@ CMN = 7
     STA gf_up
 .cm_9
     RTS
+.cm_4                           \ no: put there
+    ASL A
+    BCC cm_5                    \ (below 0: too far down, or across: &FA, &FD; the others: &FE.FF)
+    CMP #&FE
+    BEQ cm_5
+    LDA cm_l,X
+    BCC cm_6                    \ (always: less than &FE)
+.cm_5
+    LDA #&FE
+    DEY
+.cm_6
+    STA cm_e+1,X
+    TYA
+    STA cm_e,X
+    INC cm_m
+    JSR cm_pe
+    JMP cm_8
 .cm_7
 IF VWM = 0
     LDA cm_m

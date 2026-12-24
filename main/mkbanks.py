@@ -61,13 +61,13 @@ assert len(_mb) == 1024 and xa[mapd - 0x8000:mapd - 0x8000 + 1024] == _mb, 'the 
 # (section 32: low's stub calls the engine's frame itself (PF_FIRQ: pf_frame's first JSR's operand), then the tail, then pf_fr_end:
 # only the closing RTS is written into the game's copy now)
 dd = bytearray(d); dd[fr + 25 - 0x8000] = 0x60; firq = w(fr + 1)
-# (E86, the leak byte: main/page3.6502) the game's copy only: the tail's two choices of the next slot's move go by lk_t; the column job's end, three cycles that did nothing, goes by lk_c: the strip's buffer's byte that would be stored at &7E07
+# (E86, the leak byte: main/page3.6502) the game's copy only: the tail's choice of a column step, and the earthquake's of any, go by lk_t; the column job's end, three cycles that did nothing, goes by lk_c: the strip's buffer's byte that would be stored at &7E07
 # cleared, 24 cycles, two units off what the slot has left.  lk_c lies over pt_sl, which goes to main memory (LK_S, main/page3.6502).  (Not over pf_burn: the first field of a start is run before the banks are linked)
 Y = {m[1]: int(m[2]) for m in re.finditer(r"'([\w.]+)':(\d+)L?", open(sys.argv[4]).read())}; EN = {m[1]: int(m[2], 16) for m in re.finditer(r'^(ENG_\w+) = &(\w+)', open(os.path.join(os.path.dirname(sys.argv[4]), 'engine.6502')).read(), re.M)}
 LK_T = int(re.search(r'^LK_T\s*=\s*&(\w+)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'common', 'ipc.6502'), encoding='latin-1').read(), re.M)[1], 16)
 def put(at, was, now): o = at - 0x8000; assert was is None or bytes(dd[o:o + len(was)]) == bytes(was), (hex(at), dd[o:o + 8].hex()); dd[o:o + len(now)] = bytes(now)
 lo = lambda x: x & 255; hi = lambda x: x >> 8
-sj = [0x8D, lo(job), hi(job)]; put(Y['pt_jb'], sj + [0x60], [0x4C, lo(LK_T), hi(LK_T), 0x60]); pg = Y['pq_g']; k = next(i for i in range(pg, pg + 24) if bytes(dd[i - 0x8000:i - 0x7FFD]) == bytes(sj)); put(k, sj, [0x20, lo(LK_T), hi(LK_T)])
+sj = [0x8D, lo(job), hi(job)]; h2 = Y['pt_h2'] + 3; put(h2, [0x4C, lo(Y['pt_jb']), hi(Y['pt_jb'])], [0x4C, lo(LK_T), hi(LK_T)]); pg = Y['pq_g']; k = next(i for i in range(pg, pg + 24) if bytes(dd[i - 0x8000:i - 0x7FFD]) == bytes(sj)); put(k, sj, [0x20, lo(LK_T), hi(LK_T)])
 LK_S = int(re.search(r'^LK_S\s*=\s*&(\w+)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'common', 'ipc.6502'), encoding='latin-1').read(), re.M)[1], 16)
 bc, lc = Y['pf_bcol'], Y['pt_sl']; vo = Y['pt_vo']; put(vo, [0x20, lo(lc), hi(lc)], [0x20, lo(LK_S), hi(LK_S)]); put(bc, [0x4C, lo(bc + 3), hi(bc + 3)], [0x4C, lo(lc), hi(lc)]); HB = EN['ENG_HBUF0']; assert lo(HB) == 0 and hi(HB) == hi(HB + 175)
 code = [0xAD, lo(Y['cz_a'] + 1), hi(Y['cz_a'] + 1), 0x18, 0x69, 0xFF, 0xAA, 0xA9, 0, 0x9D, lo(HB), hi(HB), 0xEA, 0xEA, 0x4C, lo(bc + 3), hi(bc + 3)]; assert dd[lc + 19 - 0x8000] == 0x60 and len(code) <= 20 and hi(lc) == hi(lc + len(code)); put(lc, None, code); lko = lc + 5
