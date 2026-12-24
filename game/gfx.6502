@@ -8,6 +8,9 @@
 GF_FAR_X = 9                    \ a target this many byte columns from the last, or more, is a jump
 GF_FAR_Y = 33                   \ ... or this many lines
 
+IF VWM
+TQ_X = target_square_x : TQ_XL = target_square_x_low : TQ_Y = target_square_y : TQ_YL = target_square_y_low      \ (E85: the window's aim: the measuring build's is the game's camera itself)
+ENDIF
 .gf_w       EQUW 0, 0           \ the window's target as last given: byte column, line
 .gf_up      EQUB 0              \ 0: no window yet, or the last loop's target was far (gs_far): this loop jumps
 .gf_t       EQUB 0
@@ -278,7 +281,6 @@ CMN = 12
 .cm_n       SKIP 3
 TQ_X = cm_p + 1 : TQ_XL = cm_p : TQ_Y = cm_p + 3 : TQ_YL = cm_p + 2
 ELSE
-TQ_X = target_square_x : TQ_XL = target_square_x_low : TQ_Y = target_square_y : TQ_YL = target_square_y_low
     LDA scroll_square_x_velocity_low    \ (the target moved: the refocus's velocities)
     ORA scroll_square_x_velocity_high
     ORA scroll_square_y_velocity_low
