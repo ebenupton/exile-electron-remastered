@@ -1390,5 +1390,14 @@
   "desc": "P62 carried on: the squares beside are looked up and, if open too, the object leaves the wall routine at once.",
   "worth": "about 350 cycles a loop in the worst windows",
   "hunks": 2
+ },
+ {
+  "id": "P80",
+  "name": "object-loop-two",
+  "group": "P",
+  "title": "The object loop again: the target's place read where it is used",
+  "desc": "tx and ty stay in the object stack (dead scratch &14, &16); the third read of the gravity flags gone; static_object's tests reordered and its rare blocks out of line; the handler's address patched at the load; static objects marked there. (Refused: whistle 2 tested for the man alone: the red bird plays it under its own slot.)",
+  "worth": "about 480 cycles a loop in the worst windows",
+  "hunks": 37
  }
 ]

@@ -1,0 +1,1133 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -1792,10 +1792,9 @@
+     TAY
+ .L0CD8
+     LDA teleports_x,Y    ; get a position from the list of teleports
+-    STA this_object_tx   ; set the player's teleport position to match
++    STA object_stack_tx  ; set the player's teleport position to match (slot 0: only the player comes here)
+     LDA teleports_y,Y
+-    STA this_object_ty
+-    JSR p_wb_mark               ; (P19: this_object_tx and _ty are written: the write-back must store its group)
++    STA object_stack_ty
+     JSR play_teleport_noise
+     ;; Fall through to mark_this_object_as_teleporting
+ }
+\ No newline at end of file
+@@ -3641,6 +3640,283 @@
+     equb LO(handle_explosion_type_80)
+     equb LO(handle_explosion_type_c0)
+ ; Area: hot
++.so_rare                        ; static_object's rare ways, out of line: the off-screen test (a quarter of the objects), teleporting, the wind
++    JMP not_teleporting
++.p_so_v
++    LDA this_object_flags
++    AND #$04
++    BNE so_rare
++    LDA this_object_offscreen
++    AND #$30
++    BEQ so_rare
++    LSR A
++    LSR A
++    TAX
++    CPX #$08
++    BNE L1BDB
++    LDA this_object_vel_y           ; get_biggest_velocity inlined (Y is reloaded below by LDY L19A6,X)
++    BPL gbi2_py
++    EOR #$FF                        ; C = 1 here (CPX #2 with X = 2), so ADC #0 adds the 1 (A <= 128: C = 0 out, as before)
++    ADC #$00
++.gbi2_py
++    TAY
++    LDA this_object_vel_x
++    BEQ p_gbi2_z                    ; (R3-04) no x velocity: the smaller is 0 whichever way the compare goes, and the bigger is Y
++    BPL gbi2_px
++    EOR #$FF
++    CLC
++    ADC #$01
++.gbi2_px
++    STY gbi2_cmp+1                  ; SMC: operand of the CMP # below = Y (the y speed), no main-RAM round trip
++.gbi2_cmp
++    CMP #$00                        ; SMC: operand patched above
++    BCS gbi2_out
++.p_gbi2_z                           ; (A = 0, Y = the y speed: with Y = 0 too this way leaves what gbi2_out leaves: 0 stored, X = 12 if the collision bit is set)
++    STA zp_various_9d               ; the smaller goes to zp_various_9d, as the routine left it
++    CPY #$05                        ; Y = the bigger: test it directly (no TYA)
++    BCS L1BDB
++    LDA any_collision_top_bottom
++    BPL L1BDB
++    LDX #$0C                        ; (section 92: X = 4 * 3, for the original's INX from 2)
++    BCC L1BDB
++.gbi2_out
++    STY zp_various_9d               ; the smaller (Y) goes to zp_various_9d (the compare no longer stores it)
++    CMP #$05
++    BCS L1BDB                       ; A >= 5: bit 7 after ROR/EOR would be 0, no INX
++    LDA any_collision_top_bottom    ; A < 5: INX iff bit 7 of any_collision_top_bottom
++    BPL L1BDB
++    LDX #$0C                        ; (section 92: X = 4 * 3, for the original's INX from 2)
++.L1BDB
++    LDA this_object_offscreen
++    AND #$08
++    AND player_teleporting_flag
++    BNE so_rare
++    LDY p_gfh4t-4,X                 ; (section 92: funny_table_19a7's bytes at X = 4, 8, 12: the radius, for the call only)
++                                    ; (R4-04) is_object_offscreen in line (its text, the two returns become the two ways on)
++    TYA                             ; standard version's short view does: radius+2 in one store
++    CLC
++    ADC #2
++    STA zp_various_9b ; radius
++;; Port: the y direction, then the x direction, unrolled (immediate sizes -- screen_size_*, below, are unused --
++;; direct zero page, no X; X is dead on return)
++    LDA screen_offset_x+2
++    SEC
++    SBC this_object_x+2
++    STA zp_various_9d ; tmp_9d                                        ; screen_offset - object
++    CLC
++    SBC zp_various_9b ; radius                                        ; is (screen_offset - object - radius) > 0
++    BPL p_io_off                         ; if so, object is offscreen
++IF SUBSQ                        ; (section 77: SUBSQ=1, the measuring build, keeps the original's sub-square term; VWM=1 implies it)
++    LDA screen_offset_x_low+2
++    CMP #$40                        ; C = carry of (low + &C0)
++    LDA #VH-1
++    ADC zp_various_9d
++    CLC
++    ADC zp_various_9b ; radius                                        ; is (screen_size + screen_offset - object + radius) < 0
++ELSE                            ; (section 77: whole squares only, as the 1988 Electron original: no carry from the view's sub-square
++    TYA                         ; part; (VH-1) + d + (R+2) = d + R + VH+1, the same byte; C = 0 after the ADC #: R + VH+1 < 256)
++    CLC
++    ADC #VH+1
++    ADC zp_various_9d
++ENDIF
++    BMI p_io_off                         ; if so, object is offscreen
++    STY zp_various_9b ; radius (= Y: the +2 and the -2 cancel; Y is still the entry radius)
++    LDA screen_offset_x+0
++    SEC
++    SBC this_object_x+0
++    STA zp_various_9d ; tmp_9d                                        ; screen_offset - object
++    CLC
++    SBC zp_various_9b ; radius                                        ; is (screen_offset - object - radius) > 0
++    BPL p_io_off                         ; if so, object is offscreen
++IF SUBSQ
++    LDA screen_offset_x_low+0
++    CMP #$20                        ; C = carry of (low + &E0)
++    LDA #VW-1
++    ADC zp_various_9d
++    CLC
++    ADC zp_various_9b ; radius                                        ; is (screen_size + screen_offset - object + radius) < 0
++ELSE                            ; (section 77: whole squares: (VW-1) + d + R)
++    TYA
++    CLC
++    ADC #VW-1
++    ADC zp_various_9d
++ENDIF
++    BMI p_io_off                         ; if so, object is offscreen
++    TYA                                                               ; (9b = Y here: the first block's value)
++    SEC
++    SBC #2                                                            ; smaller radius in x direction
++    STA zp_various_9b ; radius
++    ; (p_so_k: the block's own way back)
++.p_so_k
++    JMP not_teleporting             ; on the screen: bit 7 stays clear
++.p_io_off
++    LDA this_object_offscreen
++    ORA #$80                        ; offscreen: set bit 7 (the old ROR with C=1)
++    STA this_object_offscreen
++    BNE p_so_k                      ; (always: bit 7 is set)
++.p_tele
++    LDA this_object_timer
++    STA this_object_timer_old
++    BEQ L1C3E
++    CMP #$11
++    BNE not_player3
++    STA this_object_y
++    LDX current_object
++    BNE not_player3                                 ; is it the player?
++    DEX
++    STX player_teleporting_flag
++.not_player3
++    CMP #$10 ; half way through the teleport, change the square
++    BNE no_teleport_square_change
++    JMP o_y09                   ; (BY: rare, outlined to the cold area)
++; Area: cold
++.o_y09
++    LDX current_object
++    BNE not_player4                                 ; is it the player?
++    STX player_teleporting_flag
++.not_player4
++    JMP o_b8b                   ; (g84: outlined, rare: o_b8b)
++.p_ob8b_r                    ; (g84: o_b8b returns here)
++    JSR play_sound                                  ; teleporting noise
++    equb $33,$F3,$63,$F3; sound data
++    JMP r_y09
++; Area: hot
++.r_y09
++.no_teleport_square_change
++    DEC this_object_timer                             ; decrement timer for teleporting object
++    JMP L1D2E
++.L1C3E
++    LDA this_object_flags
++    AND #$EF
++    STA this_object_flags
++    JSR gain_one_energy_point
++    BNE p_so_k
++.p_nw_go
++    LDX #$00                                          ; A still = this_object_y (from the CMP #$4F test)
++    STX velocity_x
++    STX velocity_y
++    EOR #$FF                                          ; the y pass: y < &4F always, so y-&4F is always negative and make_positive always negated it: &4F-y = (y EOR &FF) + &50 (C=0 here from the BCC taken above; do this before the LSR, which would clobber C)
++    ADC #$50
++    STX zp_various_9d                                 ; (X = 0: the y pass's bit; the older bits, which an LSR kept, are not read)  SBC #$4E with C=0 and y < &4F always borrowed, so the ROR was an LSR (this does not change A; CMP sets C next)
++    CMP #$1E
++    BCC wind_h1
++    LDX #$02
++    BCS wind_cold
++.wind_h1
++    LDA this_object_x                                 ; consider wind for (x - &9b) next (C = 0: the BCC was taken)
++    SBC #$9B
++.wind_loop                                          ; the x pass, X = 0
++    ROR zp_various_9d
++    TAY                             ; N, Z from A as CMP #$00 gave (Y is dead here, annotation w_0075 line 6323 out:AXN); make_positive then clears C
++    {                               ; make_positive inline, CLC moved into the negating path (carry is dead at the join: CMP follows)
++    BPL p_wind_pos
++    EOR #$FF
++    CLC
++    ADC #$01
++.p_wind_pos
++    }
++    CMP #$1E
++    BCC wind_h2
++.wind_cold
++    LDY this_object_weight                          ; loaded after the early exit: Y is dead on the L1C87 path
++    INY
++    JMP o_b3                   ; (g84: outlined, rare: o_b3)
++.L1C87
++    LDA this_object_x                                 ; consider wind for (x - &9b) next
++    SBC #$9B
++    DEX
++    DEX
++    BEQ wind_loop
++    BNE wind_wia                    ; X = $FE here, so always taken (cold path of the x pass only)
++.wind_h2
++    LDA velocity_y                  ; y pass writes velocity_y only), and with velocity_y 0 too the inlined calculate_angle below works on (0, 0)
++    BNE wind_h2s                    ; and leaves constants: some_kind_of_velocity 0, angle &1F (the quotient &8F rotated, angle_modification_table + 7 = 0),
++    STA some_kind_of_velocity       ; the three sign bits 7, V = 0 from its last SBC, and timer_2 / 2 >= 0 always skips the wind.  A, X, Y, C, N, Z
++    LDA #$1F                        ; are dead at no_wind (loaded there; CPY #0 before the handler); ca_tmp and wia_or + 1 are scratch written
++    STA angle                       ; before every read, so they are not stored)
++    LDA velocity_signs_OR_pixel_colour
++    ASL A
++    ASL A
++    ASL A
++    ORA #$07
++    STA velocity_signs_OR_pixel_colour
++    CLV
++    BVC p_nw_k                      ; (always)
++.wind_h2s
++    LDA this_object_x               ; Port: the x pass's hot exit: no DEX/DEX/BEQ (X is dead from here on: in: sets at wia exclude X)
++    SBC #$9B
++.wind_wia
++    SEC                             ; Port: calculate_angle_from_velocities (get_opposite_velocities + calculate_angle) inlined here: JSR/RTS gone
++    LDX #$06                        ; X (dead here) carries the three sign bits: bit2 = vy>=0, bit1 = vx>=0, bit0 = |x|>=|y|
++    LDA velocity_x+2
++    BPL wia_y
++    EOR #$FF
++    ADC #$00
++    DEX
++    DEX
++    DEX
++    DEX
++.wia_y
++    STA some_kind_of_velocity
++    SEC
++    LDA velocity_x
++    BPL wia_x
++    EOR #$FF
++    ADC #$00
++    DEX
++    DEX
++.wia_x
++    CMP some_kind_of_velocity
++    BCC wia_nsw
++    INX
++    TAY
++    LDA some_kind_of_velocity
++    STY some_kind_of_velocity
++.wia_nsw
++    ASL A
++    CMP some_kind_of_velocity
++    LDY #$10
++    BCC *+5
++    SBC some_kind_of_velocity
++    INY
++    STY ca_tmp
++    ASL A
++    CMP some_kind_of_velocity
++    BCC *+4
++    SBC some_kind_of_velocity
++    ROL ca_tmp
++    ASL A
++    CMP some_kind_of_velocity
++    BCC *+4
++    SBC some_kind_of_velocity
++    ROL ca_tmp
++    ASL A
++    CMP some_kind_of_velocity
++    BCC *+4
++    SBC some_kind_of_velocity
++    ROL ca_tmp
++    ASL A
++    CMP some_kind_of_velocity
++    LDA ca_tmp
++    ROL A
++    EOR angle_modification_table,X
++    STA angle
++    STX wia_or+1                    ; SMC: the sign bits become the ORA operand below
++    LDA velocity_signs_OR_pixel_colour
++    ASL A
++    ASL A
++    ASL A
++.wia_or
++    ORA #$00                        ; SMC: operand = the 3 sign bits (what three ROLs of the byte used to insert)
++    STA velocity_signs_OR_pixel_colour
++    LDA timer_2
++    LSR A
++    CMP some_kind_of_velocity
++    BCS p_nw_k
++    JSR do_wind_motion_hot      ; Port: a copy in this bank (do_wind_motion is in the cold bank, and
++.p_nw_k
++    JMP no_wind
++; Area: hot
+ .process_objects
+     JMP p_dws_first             ; (R3-06) SMC, once: becomes CLC : LDX #$00 (what stood here: the scan leaves C = 0 at p_found on every other way in already; start with object 0)
+ .p_po_scan
+\ No newline at end of file
+@@ -3714,6 +3990,10 @@
+     LDA object_stack_type,X
+     STA this_object_type
+     TAY
++    LDA object_handler_lo,Y     ; the handler's address, by type, into the JSR at hco_typed_jsr: no type changes before it
++    STA hco_typed_jsr+1
++    LDA object_handler_hi,Y
++    STA hco_typed_jsr+2
+     LDA object_gravity_flags,Y
+     AND #$7F
+     STA this_object_offscreen
+\ No newline at end of file
+@@ -3721,6 +4001,7 @@
+     STA this_object_weight
+     CMP #$07
+     BNE p_ld_ns
++    STA p_st_t+1                  ; SMC: static (A = 7): the test before determine_what_supporting
+     LDA #$00
+     STA this_object_vel_x
+     STA this_object_vel_y
+\ No newline at end of file
+@@ -3732,12 +4013,8 @@
+                                 ; (P53) this_object_target_old is not kept: nothing reads it
+     AND #$1F
+     STA this_object_target_object
+-    LDA object_stack_tx,X
+-    STA this_object_tx
+     LDA object_stack_energy,X
+     STA this_object_energy
+-    LDA object_stack_ty,X
+-    STA this_object_ty
+     LDA object_stack_supporting,X
+     STA this_object_supporting
+     LDA object_stack_extra,X
+\ No newline at end of file
+@@ -3869,6 +4146,7 @@
+     STA this_object_angle       ; set object flags_copy2 to match
+     LDY current_object          ; (P64: Y is the slot at determine_what_supporting)
+     LDA this_object_y_low
++    CLC
+     JMP p_nhj
+ .not_held_object
+     LDA this_object_vel_y       ; move_object down (P67: here, for the objects not held: a held one's place is written whole above)
+\ No newline at end of file
+@@ -3877,10 +4155,11 @@
+     CLC
+     ADC this_object_y_low
+     STA this_object_y_low
+-    BCC *+4
++    BCC p_nhj
+     INC this_object_y
+-.p_nhj
+-    CLC                         ; calculate_object_maxes inlined (hot caller, 7.5 a loop); the second call site keeps the routine
++    CLC
++.p_nhj                          ; C = 0
++                                ; calculate_object_maxes inlined (hot caller, 7.5 a loop); the second call site keeps the routine
+     ADC this_object_height
+     STA this_object_y_max_low
+     LDA this_object_y
+\ No newline at end of file
+@@ -3897,10 +4176,9 @@
+ .p_nhx_b
+     STA this_object_x_max
+     ROR object_spans_two_squares_x
+-    LDA this_object_offscreen   ; (P67: the type's flags still) is the object static?  By its type's weight, not by the weight in hand: the man's is
+-    AND #$07                    ; weight_when_held's while he holds something, and could be 7
+-    CMP #$07
+-    BEQ static_object
++.p_st_t
++    LDA #$00                    ; SMC: 7 if the object is static, by its type's weight at the load (p_ld_ns); 0 again at p_st_s
++    BNE p_st_s
+     JMP determine_what_supporting       ; returns (after csr's tail, L306B, L30FB) are JMP dws_ret; flags pass as they did)
+ .dws_ret
+     LDY current_object
+\ No newline at end of file
+@@ -3927,8 +4205,7 @@
+     LDA this_object_flags
+     AND #$FD
+     STA this_object_flags
+-    LDA object_collision_with_other_object_top_bottom
+-    TAX
++    LDX object_collision_with_other_object_top_bottom
+     BNE p_np2_c                     ; (R3-05) another object was hit (rare): the sums, out of line below
+     LDA wall_collision_top_minus_bottom ; none: the byte is as it was (ASL of 0, ORA, STA: nothing), and N is its bit 7
+     BMI L1B98                       ; (N is the stored byte's bit 7: no BIT needed)
+\ No newline at end of file
+@@ -3940,7 +4217,8 @@
+     ORA #$02 ; set flags & &02 if a collision has occurred
+     STA this_object_flags
+     BNE static_object
+-.p_np2_c                            ; (R3-05) out of line: A = X = the object collision byte, not 0
++.p_np2_c                            ; (R3-05) out of line: X = the object collision byte, not 0
++    TXA
+     ASL A
+     ORA wall_collision_top_minus_bottom ; wall_collision_count_bottom
+     STA wall_collision_top_minus_bottom ; wall_collision_count_bottom
+\ No newline at end of file
+@@ -3964,304 +4242,31 @@
+     AND #$02
+     BEQ static_object
+     JMP o_b11                   ; (g84: outlined, rare: o_b11)
++.p_so_t
++    JMP p_tele
++.p_so_o
++    JMP p_so_v
++.p_so_w
++    JMP p_nw_go
++.p_st_s
++    LDA #$00
++    STA p_st_t+1
+ .static_object
+-    LDA this_object_offscreen
+-    AND #$30
+-    BEQ p_so_f9
+     LDA this_object_flags
+-    AND #$14
+-    BNE p_so_f9
++    AND #$10 ; is the object teleporting?
++    BNE p_so_t
+     LDA current_object_rotator_low
+     AND #$03
+     CMP #$03
+-    BCS p_so_v
+-    JMP not_teleporting
+-.p_so_f9
+-    JMP L1BF9
+-.p_so_v
+-    LDA this_object_offscreen
+-    AND #$30
+-    LSR A
+-    LSR A
+-    TAX
+-    CPX #$08
+-    BNE L1BDB
+-    LDA this_object_vel_y           ; get_biggest_velocity inlined (Y is reloaded below by LDY L19A6,X)
+-    BPL gbi2_py
+-    EOR #$FF                        ; C = 1 here (CPX #2 with X = 2), so ADC #0 adds the 1 (A <= 128: C = 0 out, as before)
+-    ADC #$00
+-.gbi2_py
+-    TAY
+-    LDA this_object_vel_x
+-    BEQ p_gbi2_z                    ; (R3-04) no x velocity: the smaller is 0 whichever way the compare goes, and the bigger is Y
+-    BPL gbi2_px
+-    EOR #$FF
+-    CLC
+-    ADC #$01
+-.gbi2_px
+-    STY gbi2_cmp+1                  ; SMC: operand of the CMP # below = Y (the y speed), no main-RAM round trip
+-.gbi2_cmp
+-    CMP #$00                        ; SMC: operand patched above
+-    BCS gbi2_out
+-.p_gbi2_z                           ; (A = 0, Y = the y speed: with Y = 0 too this way leaves what gbi2_out leaves: 0 stored, X = 12 if the collision bit is set)
+-    STA zp_various_9d               ; the smaller goes to zp_various_9d, as the routine left it
+-    CPY #$05                        ; Y = the bigger: test it directly (no TYA)
+-    BCS L1BDB
+-    LDA any_collision_top_bottom
+-    BPL L1BDB
+-    LDX #$0C                        ; (section 92: X = 4 * 3, for the original's INX from 2)
+-    BCC L1BDB
+-.gbi2_out
+-    STY zp_various_9d               ; the smaller (Y) goes to zp_various_9d (the compare no longer stores it)
+-    CMP #$05
+-    BCS L1BDB                       ; A >= 5: bit 7 after ROR/EOR would be 0, no INX
+-    LDA any_collision_top_bottom    ; A < 5: INX iff bit 7 of any_collision_top_bottom
+-    BPL L1BDB
+-    LDX #$0C                        ; (section 92: X = 4 * 3, for the original's INX from 2)
+-.L1BDB
+-    LDA this_object_offscreen
+-    AND #$08
+-    AND player_teleporting_flag
+-    BNE not_teleporting
+-    LDY p_gfh4t-4,X                 ; (section 92: funny_table_19a7's bytes at X = 4, 8, 12: the radius, for the call only)
+-                                    ; (R4-04) is_object_offscreen in line (its text, the two returns become the two ways on)
+-    TYA                             ; standard version's short view does: radius+2 in one store
+-    CLC
+-    ADC #2
+-    STA zp_various_9b ; radius
+-;; Port: the y direction, then the x direction, unrolled (immediate sizes -- screen_size_*, below, are unused --
+-;; direct zero page, no X; X is dead on return)
+-    LDA screen_offset_x+2
+-    SEC
+-    SBC this_object_x+2
+-    STA zp_various_9d ; tmp_9d                                        ; screen_offset - object
+-    CLC
+-    SBC zp_various_9b ; radius                                        ; is (screen_offset - object - radius) > 0
+-    BPL p_io_off                         ; if so, object is offscreen
+-IF SUBSQ                        ; (section 77: SUBSQ=1, the measuring build, keeps the original's sub-square term; VWM=1 implies it)
+-    LDA screen_offset_x_low+2
+-    CMP #$40                        ; C = carry of (low + &C0)
+-    LDA #VH-1
+-    ADC zp_various_9d
+-    CLC
+-    ADC zp_various_9b ; radius                                        ; is (screen_size + screen_offset - object + radius) < 0
+-ELSE                            ; (section 77: whole squares only, as the 1988 Electron original: no carry from the view's sub-square
+-    TYA                         ; part; (VH-1) + d + (R+2) = d + R + VH+1, the same byte; C = 0 after the ADC #: R + VH+1 < 256)
+-    CLC
+-    ADC #VH+1
+-    ADC zp_various_9d
+-ENDIF
+-    BMI p_io_off                         ; if so, object is offscreen
+-    STY zp_various_9b ; radius (= Y: the +2 and the -2 cancel; Y is still the entry radius)
+-    LDA screen_offset_x+0
+-    SEC
+-    SBC this_object_x+0
+-    STA zp_various_9d ; tmp_9d                                        ; screen_offset - object
+-    CLC
+-    SBC zp_various_9b ; radius                                        ; is (screen_offset - object - radius) > 0
+-    BPL p_io_off                         ; if so, object is offscreen
+-IF SUBSQ
+-    LDA screen_offset_x_low+0
+-    CMP #$20                        ; C = carry of (low + &E0)
+-    LDA #VW-1
+-    ADC zp_various_9d
+-    CLC
+-    ADC zp_various_9b ; radius                                        ; is (screen_size + screen_offset - object + radius) < 0
+-ELSE                            ; (section 77: whole squares: (VW-1) + d + R)
+-    TYA
+-    CLC
+-    ADC #VW-1
+-    ADC zp_various_9d
+-ENDIF
+-    BMI p_io_off                         ; if so, object is offscreen
+-    TYA                                                               ; (9b = Y here: the first block's value)
+-    SEC
+-    SBC #2                                                            ; smaller radius in x direction
+-    STA zp_various_9b ; radius
+-    JMP not_teleporting             ; on the screen: bit 7 stays clear
+-.p_io_off
+-    LDA this_object_offscreen
+-    ORA #$80                        ; offscreen: set bit 7 (the old ROR with C=1)
+-    STA this_object_offscreen
+-    BNE not_teleporting             ; (always: bit 7 is set)
+-.L1BF9
+-    LDA this_object_flags
+-    AND #$10 ; is the object teleporting?
+-    BNE p_tele                                      ; Port: the rare teleporting block is out of line below, so the common case falls through
++    BEQ p_so_o                  ; one time in four: is it off the screen?
+ .not_teleporting
+     LDA this_object_y
+     CMP #$4F ; is the object below y = &4f;
+-    BCC p_nw_go                                     ; (Port: no_wind is out of a branch's reach now)
+-    JMP no_wind                                     ; if so, there's no wind
+-.p_tele
+-    LDA this_object_timer
+-    STA this_object_timer_old
+-    BEQ L1C3E
+-    CMP #$11
+-    BNE not_player3
+-    STA this_object_y
+-    LDX current_object
+-    BNE not_player3                                 ; is it the player?
+-    DEX
+-    STX player_teleporting_flag
+-.not_player3
+-    CMP #$10 ; half way through the teleport, change the square
+-    BNE no_teleport_square_change
+-    JMP o_y09                   ; (BY: rare, outlined to the cold area)
+-; Area: cold
+-.o_y09
+-    LDX current_object
+-    BNE not_player4                                 ; is it the player?
+-    STX player_teleporting_flag
+-.not_player4
+-    JMP o_b8b                   ; (g84: outlined, rare: o_b8b)
+-.p_ob8b_r                    ; (g84: o_b8b returns here)
+-    JSR play_sound                                  ; teleporting noise
+-    equb $33,$F3,$63,$F3; sound data
+-    JMP r_y09
+-; Area: hot
+-.r_y09
+-.no_teleport_square_change
+-    DEC this_object_timer                             ; decrement timer for teleporting object
+-    JMP L1D2E
+-.L1C3E
+-    LDA this_object_flags
+-    AND #$EF
+-    STA this_object_flags
+-    JSR gain_one_energy_point
+-    BNE not_teleporting
+-.p_nw_go
+-    LDX #$00                                          ; A still = this_object_y (from the CMP #$4F test)
+-    STX velocity_x
+-    STX velocity_y
+-    EOR #$FF                                          ; the y pass: y < &4F always, so y-&4F is always negative and make_positive always negated it: &4F-y = (y EOR &FF) + &50 (C=0 here from the BCC taken above; do this before the LSR, which would clobber C)
+-    ADC #$50
+-    STX zp_various_9d                                 ; (X = 0: the y pass's bit; the older bits, which an LSR kept, are not read)  SBC #$4E with C=0 and y < &4F always borrowed, so the ROR was an LSR (this does not change A; CMP sets C next)
+-    CMP #$1E
+-    BCC wind_h1
+-    LDX #$02
+-    BCS wind_cold
+-.wind_h1
+-    LDA this_object_x                                 ; consider wind for (x - &9b) next (C = 0: the BCC was taken)
+-    SBC #$9B
+-.wind_loop                                          ; the x pass, X = 0
+-    ROR zp_various_9d
+-    TAY                             ; N, Z from A as CMP #$00 gave (Y is dead here, annotation w_0075 line 6323 out:AXN); make_positive then clears C
+-    {                               ; make_positive inline, CLC moved into the negating path (carry is dead at the join: CMP follows)
+-    BPL p_wind_pos
+-    EOR #$FF
+-    CLC
+-    ADC #$01
+-.p_wind_pos
+-    }
+-    CMP #$1E
+-    BCC wind_h2
+-.wind_cold
+-    LDY this_object_weight                          ; loaded after the early exit: Y is dead on the L1C87 path
+-    INY
+-    JMP o_b3                   ; (g84: outlined, rare: o_b3)
+-.L1C87
+-    LDA this_object_x                                 ; consider wind for (x - &9b) next
+-    SBC #$9B
+-    DEX
+-    DEX
+-    BEQ wind_loop
+-    BNE wind_wia                    ; X = $FE here, so always taken (cold path of the x pass only)
+-.wind_h2
+-    LDA velocity_y                  ; y pass writes velocity_y only), and with velocity_y 0 too the inlined calculate_angle below works on (0, 0)
+-    BNE wind_h2s                    ; and leaves constants: some_kind_of_velocity 0, angle &1F (the quotient &8F rotated, angle_modification_table + 7 = 0),
+-    STA some_kind_of_velocity       ; the three sign bits 7, V = 0 from its last SBC, and timer_2 / 2 >= 0 always skips the wind.  A, X, Y, C, N, Z
+-    LDA #$1F                        ; are dead at no_wind (loaded there; CPY #0 before the handler); ca_tmp and wia_or + 1 are scratch written
+-    STA angle                       ; before every read, so they are not stored)
+-    LDA velocity_signs_OR_pixel_colour
+-    ASL A
+-    ASL A
+-    ASL A
+-    ORA #$07
+-    STA velocity_signs_OR_pixel_colour
+-    CLV
+-    BVC no_wind                     ; (always)
+-.wind_h2s
+-    LDA this_object_x               ; Port: the x pass's hot exit: no DEX/DEX/BEQ (X is dead from here on: in: sets at wia exclude X)
+-    SBC #$9B
+-.wind_wia
+-    SEC                             ; Port: calculate_angle_from_velocities (get_opposite_velocities + calculate_angle) inlined here: JSR/RTS gone
+-    LDX #$06                        ; X (dead here) carries the three sign bits: bit2 = vy>=0, bit1 = vx>=0, bit0 = |x|>=|y|
+-    LDA velocity_x+2
+-    BPL wia_y
+-    EOR #$FF
+-    ADC #$00
+-    DEX
+-    DEX
+-    DEX
+-    DEX
+-.wia_y
+-    STA some_kind_of_velocity
+-    SEC
+-    LDA velocity_x
+-    BPL wia_x
+-    EOR #$FF
+-    ADC #$00
+-    DEX
+-    DEX
+-.wia_x
+-    CMP some_kind_of_velocity
+-    BCC wia_nsw
+-    INX
+-    TAY
+-    LDA some_kind_of_velocity
+-    STY some_kind_of_velocity
+-.wia_nsw
+-    ASL A
+-    CMP some_kind_of_velocity
+-    LDY #$10
+-    BCC *+5
+-    SBC some_kind_of_velocity
+-    INY
+-    STY ca_tmp
+-    ASL A
+-    CMP some_kind_of_velocity
+-    BCC *+4
+-    SBC some_kind_of_velocity
+-    ROL ca_tmp
+-    ASL A
+-    CMP some_kind_of_velocity
+-    BCC *+4
+-    SBC some_kind_of_velocity
+-    ROL ca_tmp
+-    ASL A
+-    CMP some_kind_of_velocity
+-    BCC *+4
+-    SBC some_kind_of_velocity
+-    ROL ca_tmp
+-    ASL A
+-    CMP some_kind_of_velocity
+-    LDA ca_tmp
+-    ROL A
+-    EOR angle_modification_table,X
+-    STA angle
+-    STX wia_or+1                    ; SMC: the sign bits become the ORA operand below
+-    LDA velocity_signs_OR_pixel_colour
+-    ASL A
+-    ASL A
+-    ASL A
+-.wia_or
+-    ORA #$00                        ; SMC: operand = the 3 sign bits (what three ROLs of the byte used to insert)
+-    STA velocity_signs_OR_pixel_colour
+-    LDA timer_2
+-    LSR A
+-    CMP some_kind_of_velocity
+-    BCS no_wind
+-    JSR do_wind_motion_hot      ; Port: a copy in this bank (do_wind_motion is in the cold bank, and
++    BCC p_so_w                                      ; if so, there's no wind
+ .no_wind
+     LDX this_object_data_pointer ; ; this_object_data_pointer
+     LDA background_objects_data,X ; object_data
+     STA this_object_data
+-    LDX this_object_type
+-    LDY object_handler_lo,X                         ; Port: handle_current_object_typed inlined here (its only caller): the handler address is patched into a JSR in this code
+-    STY hco_typed_jsr+1                             ; SMC: the JSR's operand low
+-    LDY object_handler_hi,X     ; (section 92: by type, all 256)
+-    STY hco_typed_jsr+2                             ; SMC: operand high byte
+     TAX                                             ; A still = this_object_data (just stored): X = this_object_data as hco_tail loaded it
+     LDY this_object_supporting                      ; sets N, Z of Y
+     SEC                                             ; C = 1, as hco_tail left it
+\ No newline at end of file
+@@ -4317,8 +4322,7 @@
+     ADC timer_4
+     STA timer_4
+     SEC
+-    LDY this_object_type
+-    LDA object_gravity_flags,Y          ; (section 92: no copy by type)
++    LDA this_object_offscreen           ; (the type's flags: a change of type, p_wbs_type or explode_without_sound, puts the new type's bits 4 and 3 here)
+     AND #$18
+     BEQ L1D2B
+     TAX
+\ No newline at end of file
+@@ -4409,7 +4413,12 @@
+     STA this_object_vel_x+2
+ .p_acy_xi                               ; (C = 0 on entry: the hot fall-through has just failed a BCS on CMP #$40, and .p_acy_36i clears it)
+     LDA acceleration_x+0
+-    BPL p_acx_posi                     ; acceleration >= 0: the hot path
++    BNE p_acx_nz
++    ADC this_object_vel_x+0             ; (acceleration 0: A = the velocity, C and V = 0)
++    BEQ p_acx_endi                      ; both 0 (most objects): the sum, the decay and the store leave 0
++    BNE p_acx_p3                        ; (always)
++.p_acx_nz
++    BPL p_acx_pos2
+     ADC this_object_vel_x+0
+     BVC p_acx_n1i                      ; inline prevent_overflow
+     LDA #$80
+\ No newline at end of file
+@@ -4461,18 +4470,14 @@
+     BVC p_acx_pbigi                     ; no overflow: A is &40..&FF, the rare tail as before
+     LDA #$7F                            ; positive overflow (carry out is 0): saturate; &7F >= &40 so the tail is taken as before
+     BNE p_acx_pbigi
+-.p_acx_posi
+-    BNE p_acx_pos2                  ; (R3-02) acceleration > 0: as before
+-    LDY this_object_vel_x+0         ; acceleration 0 and velocity 0 (most objects): the sum, the decay and the store leave 0, and Y = 0
+-    BEQ p_acx_endi                  ; (A = 0, C = 0 still for the ADC when the velocity is not 0)
+ .p_acx_pos2
+     ADC this_object_vel_x+0
++.p_acx_p3
+     CMP #$40
+     BCS p_acx_ovfi                   ; Port: hot path first: A < &40, no decay tick
+     BIT loop_counter_every_10
+     BMI p_acx_pbigi
+     STA this_object_vel_x+0
+-    TAY                                 ; (Y = the new velocity at exit, as before)
+ .p_acx_endi
+ .L1D2E
+     LDX current_object
+\ No newline at end of file
+@@ -4569,14 +4574,10 @@
+     STA object_stack_type,X
+     LDA this_object_data_pointer
+     STA object_stack_data_pointer,X
+-    LDA this_object_tx
+-    STA object_stack_tx,X
+-    LDA this_object_ty
+-    STA object_stack_ty,X
+     LDA #p_wb_clean-p_wb_grp
+     STA p_wb_j+1                ; (the group is written: clean again)
+ .p_wb_clean
+-    CPX player_object_number
++    TXA                         ; (player_object_number is 0 and nothing writes it)
+     BNE L1DFA
+     JSR focus_on_player_maybe
+     JSR refocus_on_player
+\ No newline at end of file
+@@ -4833,11 +4834,14 @@
+     EOR #$FF
+     LSR A
+     STA this_object_x_low,X ; X = 2, &51 = this_object_y_low ; X = 0, &4f = this_object_x_low
+-    LDA this_object_tx,X ; X = 2, &16 = this_object_ty ; X = 0, &14 = this_object_tx
+-    STA this_object_x,X ; X = 2, &55 = this_object_y ; X = 0, &53 = this_object_x
+     DEX
+     DEX
+     BPL p_ob8b_L1C20
++    LDY current_object
++    LDA object_stack_tx,Y
++    STA this_object_x
++    LDA object_stack_ty,Y
++    STA this_object_y
+     JSR zero_velocities
+     JMP p_ob8b_r                   ; (g84: back)
+ .o_b11                         ; (g84: outlined from lines 6914-6925 of the installed source: rare on every profile; a block of its own for the placement)
+\ No newline at end of file
+@@ -6334,7 +6338,7 @@
+     LDA square_y
+     STA object_stack_y,Y
+     STA object_stack_ty,Y
+-    JMP p_wb_mark_y             ; (P19: slot Y's tx and ty are written; was RTS)
++    RTS
+ .store_object_x_y_in_stack
+     JSR p_dws_set               ; (R3-06) slot Y is reserved: its block of the support scan compares again (A is loaded below; X is reserve_object_in_this_slot's, reloaded there)
+     LDA this_object_x
+\ No newline at end of file
+@@ -6344,11 +6348,12 @@
+     RTS
+ ; Area: cold
+ .get_object_x_y_to_tx_ty
++    LDY current_object
+     LDA object_stack_x,X
+-    STA this_object_tx
++    STA object_stack_tx,Y
+     LDA object_stack_y,X
+-    STA this_object_ty
+-    JMP p_wb_mark               ; (P19: tx and ty are written; was RTS)
++    STA object_stack_ty,Y
++    RTS
+ .p_dws_o                        ; (R3-06) p_dws_set's tables, by slot (compare) and slot + 16 (JMP): the block's offset + 5, and its first three bytes
+     equb 5, 20, 35, 50, 65, 80, 95, 110, 125, 140, 155, 170, 185, 200, 215, 230
+     equb 5, 20, 35, 50, 65, 80, 95, 110, 125, 140, 155, 170, 185, 200, 215, 230
+\ No newline at end of file
+@@ -6404,8 +6409,14 @@
+     PLA
+     PLP
+     RTS
+-.p_wbs_type                     ; (P19) the stubs: the store a hot site made, then the mark
++.p_wbs_type                     ; (P19) the store of a new type, then the mark.  Y = the type back, A lost: bits 4 and 3 of this_object_offscreen are the new type's
+     STA this_object_type
++    TAY
++    LDA object_gravity_flags,Y
++    EOR this_object_offscreen
++    AND #$18
++    EOR this_object_offscreen
++    STA this_object_offscreen
+     JMP p_wb_mark
+ .p_wbs_dp
+     STA this_object_data_pointer
+\ No newline at end of file
+@@ -6413,27 +6424,19 @@
+ .p_wbd_dp
+     DEC this_object_data_pointer
+     JMP p_wb_mark               ; (the PHP is after the DEC: its N and Z go back)
+-.p_wbs_tx
+-    STA this_object_tx
+-    JMP p_wb_mark
+-.p_wbs_ty
+-    STA this_object_ty
+-    JMP p_wb_mark
+ .p_wbs_type_y
+     STA object_stack_type,Y
+     JMP p_wb_mark_y
+ .p_wbs_dp_y
+     STA object_stack_data_pointer,Y
+     JMP p_wb_mark_y
+-.p_wbs_tx_y
+-    STA object_stack_tx,Y
+-    JMP p_wb_mark_y
+ ; Area: hot
+ .store_object_tx_ty_to_seventeenth_stack_slot
+     LDX #$10 ; seventeenth slot is used for targetting
+-    LDA this_object_tx
++    LDY current_object
++    LDA object_stack_tx,Y
+     STA object_stack_x,X
+-    LDA this_object_ty
++    LDA object_stack_ty,Y
+     STA object_stack_y,X
+     LDA #$80
+     STA object_stack_x_low,X
+\ No newline at end of file
+@@ -8453,8 +8456,7 @@
+     RTS
+ ;;  A = object type
+ .convert_object_to_another
+-    JSR p_wbs_type              ; (P19: STA this_object_type, marked) store new object type
+-    TAY
++    JSR p_wbs_type              ; (P19: STA this_object_type, marked) store new object type: Y = it back
+     LDA object_sprite_lookup+101,Y ; object_palette_lookup
+     AND #$7F
+     STA this_object_palette                           ; store new palette
+\ No newline at end of file
+@@ -10013,10 +10015,10 @@
+     LDA this_object_extra
+     AND #$0F
+     CMP #$0A
+-    BCS L3B0B
++    BCS L3ADC
+     STX acceleration_x
+ .L3ADC
+-    BCC L3B0B
++    JMP L3B0B                   ; (out of a branch's reach)
+ .L3A9C
+     JSR compare_extra_with_a_and_f
+     BCC L3ABD
+\ No newline at end of file
+@@ -10074,7 +10076,8 @@
+     BIT something_x_acc
+     JSR make_negative
+     ADC this_object_x
+-    JSR p_wbs_tx                ; (P19: STA this_object_tx, marked; A and C are kept for the ADC below)
++    LDY current_object
++    STA object_stack_tx,Y       ; (A and C are kept for the ADC below)
+ .L3AFC
+     ADC timer_4                                       ; increment_timers inlined (hot caller)
+     ADC timer_1
+\ No newline at end of file
+@@ -10092,11 +10095,12 @@
+ .L3B07
+     RTS
+ .some_other_npc_stuff
+-    LDA this_object_ty          ; L3B77 inlined (its other caller, in recalc, keeps the shared copy)
++    LDY current_object
++    LDA object_stack_ty,Y       ; L3B77 inlined (its other caller, in recalc, keeps the shared copy)
+     CLC
+     SBC this_object_y
+     STA something_y_acc
+-    LDA this_object_tx
++    LDA object_stack_tx,Y
+     SEC
+     SBC this_object_x
+     STA something_x_acc
+\ No newline at end of file
+@@ -10185,11 +10189,12 @@
+ .L3B5B
+     JMP o_b9                   ; (g84: outlined, rare: o_b9)
+ .L3B77
+-    LDA this_object_ty
++    LDY current_object
++    LDA object_stack_ty,Y
+     CLC
+     SBC this_object_y
+     STA something_y_acc
+-    LDA this_object_tx
++    LDA object_stack_tx,Y
+     SEC
+     SBC this_object_x
+     STA something_x_acc
+\ No newline at end of file
+@@ -10580,18 +10585,19 @@
+ .L3D68
+     BIT wall_collision_top_or_bottom                  ; has it collided with a wall? (inline copy of possibly_get_speed_to_y_based_on_same_square_with_bit_1b)
+     BMI L3D68_y7
+-    LDY #$3F
+-    LDA this_object_ty                                ; are we at our target? (copy of compare_this_object_x_y_tx_ty)
++    LDY current_object
++    LDA object_stack_ty,Y                             ; are we at our target? (copy of compare_this_object_x_y_tx_ty)
+     CMP this_object_y
+     BNE L3D68_ne
+-    LDA this_object_tx
++    LDA object_stack_tx,Y
+     CMP this_object_x
++    BEQ L3D68_y7
+ .L3D68_ne
+-    BNE L3D68_t
++    LDA #$3F
++    BNE L3D68_t                 ; (always)
+ .L3D68_y7
+-    LDY #$07
++    LDA #$07
+ .L3D68_t
+-    TYA
+     BIT current_object_rotator
+     BNE L3DA4 ; rotator
+     JSR increment_timers
+\ No newline at end of file
+@@ -10619,18 +10625,20 @@
+     BMI L3D9F
+ ;;  target_&c0 = &80
+ .possibly_get_speed_to_y_based_on_same_square
+-    LDY #$3F
+-    LDA this_object_ty                          ; are we at our target?
++    LDY current_object
++    LDA object_stack_ty,Y                       ; are we at our target?
+     CMP this_object_y
+     BNE L3DA1
+-    LDA this_object_tx
++    LDA object_stack_tx,Y
+     CMP this_object_x
+-    BNE L3DA1
+-.L3D9F
+-    LDY #$07
++    BEQ L3D9F
+ .L3DA1
+-    TYA
++    LDA #$3F
+     BIT current_object_rotator
++    RTS
++.L3D9F
++    LDA #$07
++    BIT current_object_rotator
+ .L3DA4
+     RTS
+ 
+\ No newline at end of file
+@@ -10677,10 +10685,11 @@
+     SBC #$08 ; otherwise move almost to the obstacle
+     JSR line_of_sight_without_obstructions          ; note the destination square as our target
+ .store_square_x_y_in_tx_ty
++    LDY current_object
+     LDA square_x
+-    STA this_object_tx
++    STA object_stack_tx,Y
+     LDA square_y
+-    JSR p_wbs_ty                ; (P19: STA this_object_ty, marked: for the tx store above too)
++    STA object_stack_ty,Y
+ .L3E0D
+     RTS
+ 
+\ No newline at end of file
+@@ -10861,7 +10870,7 @@
+     SBC #$00
+     STA object_stack_extra,Y
+     LDA zp_various_a3
+-    JSR p_wbs_tx_y              ; (P19: STA object_stack_tx,Y, marked if Y is the object being processed: for the ty store above too)
++    STA object_stack_tx,Y
+     RTS                         ; (BY: the bank's next instruction is an RTS)
+ ; Area: hot
+ .r_y03                          ; (BY: a named label, so that the tag above starts a block)
+\ No newline at end of file
+@@ -11236,6 +11245,9 @@
+     equb $17,$03,$11,$04; sound data
+ .explode_without_sound
+     STA this_object_data_pointer ; this_object_supporting                       ; store damage in this_object_supporting
++    LDA this_object_offscreen   ; (an explosion's gravity flags have bits 4 and 3 clear.  X, Y and C are kept: o_y23 wants them)
++    AND #$E7
++    STA this_object_offscreen
+     LDA #$44 ; &44 = explosion
+     STA this_object_type                              ; change to an explosion
+     JSR p_wb_mark               ; (P19: data_pointer and type are written)
+\ No newline at end of file
+@@ -12688,7 +12700,8 @@
+ ENDIF
+ ; Area: hot
+ .teleport_away
+-    JSR p_wbs_ty                ; (P19: STA this_object_ty, marked)
++    LDY current_object
++    STA object_stack_ty,Y
+     JMP mark_this_object_as_teleporting
+ ; Area: cold
+ .clawed_robot_minimum_energy_lookup
+\ No newline at end of file
+@@ -12718,8 +12731,11 @@
+     STA this_object_target                            ; target the player | &40
+     LDA #$03
+     JSR get_random_square_near_player
+-    JSR store_square_x_y_in_tx_ty
++    LDA square_y                ; (before store_square_x_y_in_tx_ty, which takes Y)
+     JSR get_biggest_of_a_and_y
++    PHA
++    JSR store_square_x_y_in_tx_ty
++    PLA
+     JMP teleport_away                   ; (g84: back)
+ .handle_chatter_inactive
+     JSR chatter_subroutine                          ; absorb crystals and listen for whistle 1
+\ No newline at end of file
+@@ -12800,10 +12816,11 @@
+     BMI L49A3 ; is it touching something?
+     JSR can_object_trigger_switch                   ; is that something sufficiently heavy?
+ .L49A3
+-    ROR this_object_tx                                ; if so, mark the switch as touched
+-    JSR p_wb_mark               ; (P19: tx is written; N for the BPL is kept)
++    LDY current_object
++    LDA object_stack_tx,Y
++    ROR A                                             ; if so, mark the switch as touched
++    STA object_stack_tx,Y
+     BPL switch_not_pressed
+-    LDA this_object_tx
+     ASL A ; has the switch been recently touched?
+     BNE switch_not_pressed                          ; if so, don't trigger it again
+     ROL A
+\ No newline at end of file
+@@ -13385,7 +13402,8 @@
+     ROR this_object_supporting
+ .L4C8D
+     LSR this_object_flags_lefted
+-    LDX this_object_ty
++    LDY current_object
++    LDX object_stack_ty,Y
+     LDY this_object_extra
+     STY this_object_x,X
+     LDA #$FF
+\ No newline at end of file
+@@ -13446,7 +13464,8 @@
+     LDA #$FF
+ .L4CEC
+     STA zp_various_9c
+-    LDA this_object_tx
++    LDY current_object
++    LDA object_stack_tx,Y
+     EOR #$80
+     SEC
+     SBC zp_various_9c
+\ No newline at end of file
+@@ -13482,17 +13501,17 @@
+     TYA
+ .L4D3B
+     EOR #$80
+-    LDX this_object_ty
+-    TAY
++    LDY current_object
++    LDX object_stack_ty,Y
++    STA dr_n+1                  ; SMC: the new opening, over the difference
+     SEC
+-    SBC this_object_tx
++    SBC object_stack_tx,Y
+     CMP #$80
+     ROR A
+     STA this_object_vel_x,X
+-    TYA
+-    STA this_object_tx
+-    LDY #$00                    ; (P19: tx is written: the mark, in line; Y is dead to dd_data's LDY, the flags to the ADC)
+-    STY p_wb_j+1
++.dr_n
++    LDA #$00                    ; SMC: the new opening
++    STA object_stack_tx,Y
+     CLC
+     ADC #$10
+     STA this_object_x_low,X
+\ No newline at end of file
+@@ -13616,7 +13635,6 @@
+     STA object_stack_tx,Y                            ; start teleporting the object
+     LDA teleport_destinations_y,X
+     STA object_stack_ty,Y
+-    JSR p_wb_mark_y             ; (P19: slot Y's tx and ty are written)
+     JSR mark_stack_object_as_teleporting
+     JSR set_object_velocities                   ; set the object velocities to those of the beam
+     JSR play_teleport_noise
+\ No newline at end of file

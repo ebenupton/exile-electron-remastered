@@ -23,3 +23,5 @@ bd P53 new_object_data_pointer
 00 P68 square_is_mapped_data
 af P70 strip_length
 31:7f P67 player_crawling (bits 0-6: other objects' collisions, shifted down; only bit 7 is ever tested)
+14 P80 this_object_tx
+16 P80 this_object_ty
