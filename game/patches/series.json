@@ -1525,5 +1525,14 @@
   "desc": "P93 (g3a's FP) left the store out as always 0; the plotting uses the byte too: 4 of 112 positions differed (found by posab after P93 was committed). With it: 0 of 112. Also: lateness counts a loop from the point its drain is done or skipped (bench/mkblog.py j).",
   "worth": "0",
   "hunks": 1
+ },
+ {
+  "id": "P95",
+  "name": "dead-work-two",
+  "group": "P",
+  "title": "Work nobody uses, second look: a static object's far edges, the ways round kept apart, bytes zeroed at every object",
+  "desc": "night/out/g4a.md: 17 steps. New dead scratch &6E, &71; &7D a constant (masked). The plot logic (spr/pl.6502) reads the flags. 112 positions 0 different, taint 0 faults.",
+  "worth": "691 cycles a loop in the worst windows, 457 in random ones (harness), 13 bytes",
+  "hunks": 56
  }
 ]

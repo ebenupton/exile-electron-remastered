@@ -5,7 +5,7 @@ import sys, os, json
 W = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, W); import tan
 R = '/Users/ebenupton/exile/port4'; A = R + '/build/stage/an-worst'; NAME = sys.argv[1]; PREV = sys.argv[2] if len(sys.argv) > 2 else None
 OUT = os.environ.get('W10OUT', f'{A}/w10-{NAME}'); T = f'{R}/build/stage/bench/tree-{NAME}'
-DEAD = [int(l.split()[0], 16) for l in open('/Users/ebenupton/exile/port4/gate/dead-scratch.txt') if l[:1] not in '#\n']   # (docs/audits/dead-scratch.md)
+DEAD = [int(l.split()[0].split(':')[0], 16) for l in open('/Users/ebenupton/exile/port4/gate/dead-scratch.txt') if l[:1] not in '#\n']   # (docs/audits/dead-scratch.md)
 def tnread(f, n):
     """the TN run's cb at main_loop: record k holds what ran from fetch k - 1 to fetch k -> the foreground's nominal cycles and instructions of iteration n"""
     d = open(f, 'rb').read(); p = 0; k = 0

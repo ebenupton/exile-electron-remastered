@@ -38,6 +38,9 @@ XB_HD  = 190                    \ (E53) the head of a clean tail: no step, no L 
 XB_QU  = 7                      \ (rq, hot/cutest.py) an image certain to be queued; cut by the window's side; one that looks at the queue in vain
 XB_QC  = 14
 XB_LK  = 5
+XB_CB  = 28                     \ (E70) an image the bands cut, over its own charge: two runs possible; not
+XB_C1  = 6
+XB_CS  = 38
 XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping, the costing and the way to it from the one before (out/bound.md: 3.2 to 9; from the tail's start
                                 \ 11.6 at most, of which the constants above have 6 or more in hand)
 \ ---- the records (2k + b)
@@ -310,7 +313,7 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
     BCS xr_hd
     CMP xb                      \ (E53) begun if it fits, or ...
     BCC xr_4
-    CMP #XB_YF
+    CMP #XB_YF - 4              \ (less what a tail has spent when it comes here)
     BCC xr_yf
 .xr_hd
     LDA xb                      \ ... at the head of a clean tail, all of it; else it waits.  No wait is for ever: while the game waits for an op (po.6502 sd_wt) nothing is
@@ -318,15 +321,20 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
     BCS xr_4
     LDA dw_wf                   \ (E59) the game stands still for an op and this one needs a clean tail: the playfield asked for five squares next time, not two (&80)
     BEQ xr_wt
-    STA PF_YF
+    STA PF_YF                   \ (E69) ... and the window held (PF_HLD) from the next tail on: no step chosen (tile/pf.6502 pt_jb), no square made (pt_fz: none is needed while
+                                \ it stands); and the tail after that is one the stub leaves without the playfield's (main/lwaft.6502: lw_nq): XB_NT, over XB_HD: so every wait ends,
+                                \ with the window's arrival (30 fields and more, the man falling)
     BNE xr_wt                   \ (always)
 .xr_yf
+    LDA dw_wf
+    BNE xr_ys
     LDA PF_YF                   \ (E56) it would fit in a tail that makes no squares: the playfield asked to leave them next time, if it did not last time.  (Not for an op that
     BNE P% + 5                  \ needs a clean tail: that comes after the last square, so the sooner they are made the better)
     INC PF_YF
 .xr_wt
     LDX xe_k
-    BEQ xr_pw                   \ (the man's: the ring goes on; the others: those after it wait too, in their order)
+    BNE xr_w
+    JMP xr_pw                   \ (the man's: the ring goes on; the others: those after it wait too, in their order)
 .xr_w                           \ (the next tail goes on from there: W_w stays)
     LDA #XB_NT
     BNE xr_xk                   \ (always)
@@ -341,6 +349,17 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
     LDY #JQ_G                   \ X = the room): left to the next long slot's units if SQ_ROOM of their columns are free, else run there; then LW_EP
     STY jq_g                    \ (fj, plan section 72: a tail with no sp_field has a long slot before it that does not step: sp_field says otherwise when there is one)
     JMP SQ_END
+.xr_ys
+    LDA PF_YF                   \ (E69) ... and the game stands still for it: that, and no step of the tail's own, squares due or not (bit 2: tile/pf.6502 pt_tvb): once; if that
+    AND #4                      \ tail did not hold it after all (124 units, some have), the window is held
+    BNE xr_yh
+    LDA #5
+    BNE xr_yt                   \ (always)
+.xr_yh
+    LDA #PF_HLD
+.xr_yt
+    STA PF_YF
+    JMP xr_wt
 .xr_4
     EOR #&FF
     SEC
@@ -404,7 +423,7 @@ ENDIF
     JMP xr_1
 \ xr_ci (E53, E54): X = a record: A = the most its image can take, 64-cycle units, &FF at the most; 0: none.  A bound, not a mean: the whole image's is worked out when the
 \ record is published (hot/plot.6502 dw_dn, from hot/mksp.py's sp_cu: by sprite, over both alignments and ways round, every place in a cell, the ring's end, nothing in front,
-\ no row left to the units); 38 more if the bands cut it (two runs, each with its own set-up).  build/stage/night/out/bound.md
+\ no row left to the units); XB_C1 or XB_CB more if the bands cut it (hot/cuttest.py).  build/stage/night/out/bound.md
 .xr_ci
     LDA R_n,X
     BEQ ci_x
@@ -460,10 +479,35 @@ ENDIF
     ADC #XB_LK - 1              \ (C = 1; under 256)
 .ci_x
     RTS
-.ci_c
-    LDA R_cs,X
+.ci_c                           \ (E70) cut.  It is drawn in two runs only if it is in two map squares and the bands' step, now or after the window's, is between them
+    LDA #XB_CS                  \ (hot/cuttest.py: which, and the most each takes over the image's own; from the sheet, which that test does not have, as it was)
+    LDY R_f,X
+    BPL ci_s
     CLC
-    ADC #38
+    LDA R_cl,X
+    AND #7
+    ADC R_n,X
+    CMP #9
+    BCC ci_1                    \ (in one square)
+    LDA R_cl,X
+    LSR A
+    LSR A
+    LSR A
+    AND #7
+    TAY
+    INY
+    LDA #XB_CB
+    CPY x_ph1
+    BEQ ci_s
+    CPY x_ph2
+    BEQ ci_s
+    CPY #8
+    BEQ ci_s
+.ci_1
+    LDA #XB_C1
+.ci_s
+    CLC
+    ADC R_cs,X
     BCC ci_x
 .ci_f
     LDA #&FF

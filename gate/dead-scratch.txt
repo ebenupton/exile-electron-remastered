@@ -35,7 +35,6 @@ af P70 strip_length
 79 P93 g3a.md: wall and support scratch, written before every read
 7a P93 g3a.md: wall and support scratch, written before every read
 7c P93 g3a.md: wall and support scratch, written before every read
-7d P93 g3a.md: wall and support scratch, written before every read
 7e P93 g3a.md: wall and support scratch, written before every read
 7f P93 g3a.md: wall and support scratch, written before every read
 80 P93 g3a.md: wall and support scratch, written before every read
@@ -48,3 +47,6 @@ a3 P93 g3a.md: wall and support scratch, written before every read
 b4 P93 g3a.md: wall and support scratch, written before every read
 b6 P93 g3a.md: wall and support scratch, written before every read
 17:7f P93 g3a.md: only bit 7 is read
+6e g4a skip_sprite_calculation_flags: written by every object (p_wb_clean, p_po_sp) before its plot reads it; not kept after the off-screen and the unchanged ends
+71 g4a this_object_flipping_flags: no byte any more (this_object_flags' bits 7 and 6)
+7d:ff g4a support_delta_y_low / the walls' pointer: a constant, HI(wall_base_y_lookup), but inside p_dws_dl (masked, not listed plain: it is read without a write)

@@ -24,7 +24,7 @@ SP_INIT  = &8000
 .lw_arr     EQUB 0              \ pf_frame's last result: bit 7 the window is at its target, bit 6 that target's epoch
 .lw_tg      EQUW 0, 0           \ the window's target: byte column (0-2047), line (0-8191, even)
 .lw_nq      EQUB 1              \ 0: the playfield's last tail did nothing and wanted nothing (lw_tail)
-ASSERT lw_gm = TH_HOME AND cur_bank = TH_CUR AND lw_pf = TH_PFB AND lw_sp = TH_SPB AND lw_tg = TH_TG AND lw_kbd = LW_KBD
+ASSERT lw_gm = TH_HOME AND cur_bank = TH_CUR AND lw_pf = TH_PFB AND lw_sp = TH_SPB AND lw_tg = TH_TG AND lw_kbd = LW_KBD AND lw_nq = LW_NQ
 .lw_tail                        \ (a name for the first of low's code: the harness watches for stores from here on)
 \ ---- lw_kbd: the keyboard's matrix read: its fourteen columns (one address line low each: &BFFE ... &BF7F, then
 \ &BEFF ... &9FFF) into KB_BUF (the game's request is cleared by the slot, before: section 32); each column as it was read before has first been copied to KB_PREV by the slot, in the sprite bank at 2 MHz (section 38: it was here, 84 bytes and 56 cycles more; the keys' history is by column: the

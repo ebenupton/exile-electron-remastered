@@ -264,7 +264,9 @@ ENDIF
 \ has made a map square (pf_busy): the step (vj_do, about 6,800 cycles) and two squares (pf_fill's pf_sq, up to 1,387 each) in one tail,
 \ with interrupts off, could reach past the next display end.  Then the slot makes the step: two lines a field for that field.  Z set: it may
 .pt_tvb
-    LDA pf_tv
+    LDA PF_YF                   \ (E69: nor while the game stands still for an op that would fit without it: bit 2; nor while the window is held for one: pt_jb)
+    AND #&44
+    ORA pf_tv
     ORA pf_busy
     RTS
 \ (g86, plan section 86) pq_t: the earthquake's tail (pt_qe's JSR): with an offset out (eq_m), the rectangle of squares wanted is
@@ -279,8 +281,7 @@ ENDIF
     JSR pq_chk                  \ (W23: made again only if the unshaken window's squares have changed since the last make: pq_chk, the bank's end)
 .pq_t1
     JMP pf_tail
-.pt_5e                          \ (E59: after pt_f5's five, tile/eqw.6502) the request answered (&80 to 0); pf_busy &80 to &C0
-    ASL PF_YF
+.pt_5e                          \ (E59: after pt_f5's five, tile/eqw.6502) (the request stays, with its hold: the end of the game's wait takes it back, hot/po.6502 sd_wt); pf_busy &80 to &C0
     LDA pf_busy
     LSR A                       \ (C = 0)
     ORA pf_busy
@@ -1428,10 +1429,7 @@ NEXT
     CMP #PF_TH
     BCS pt_re
 .pt_f
-    JMP pt_fz                   \ (E56: at the bank's end, for the room; three bytes over, so that the timed code after them stays where it is)
-    NOP
-    NOP
-    NOP
+    JMP pt_fz                   \ (E56: at the bank's end, for the room)
     \ the moves wanted: toward the target, each axis the shorter way round the world (again after a vertical step here).
     \ (eq, plan section 63: section 55's shudder, the column target one less while QK_R2 was &5A, is gone: in an earthquake pf_tgx
     \ and pf_tgy are the game's target plus the shake's offset, eq_m: pt_qe)
@@ -1544,10 +1542,13 @@ NEXT
     STA pf_t+2
 .pt_h2
     LDA pf_t+2
-    STA pf_job
-    RTS
+    JMP pt_jb
 .pt_vo
     LDA pf_t+3                  \ only a vertical move: the slot's
+.pt_jb                          \ (E69) A = the next slot's step: none if the game has stood still for two tails for an op that needs a clean one (PF_YF bit 6: hot/dx.6502
+    BIT PF_YF                   \ xr_hd): the next tail is clean then, and draws it.  Without this the wait was as long as the window's lag: up to 66 fields on B1
+    BVC P% + 4
+    LDA #0
     STA pf_job
     RTS
 \ pt_bnd: after move X: the rectangle of squares wanted moves only when the window's first square column or row
@@ -1563,7 +1564,6 @@ NEXT
     BNE pt_b2
 .pt_b1
     JMP pf_wt                   \ (W23: pf_want, the make's keys, pf_trim)
-    EQUB 0, 0, 0                \ (never run: what follows where it was, to the byte)
 .pt_b2
     RTS
 
@@ -2153,8 +2153,9 @@ ENDIF
     BEQ pt_ff
     BPL P% + 5
     JMP pt_f5                   \ (E59: five: tile/eqw.6502)
-    DEX
-    BEQ pt_fy
+    TXA                         \ (1, or 5 while the game stands still: none; then 2, 6: two)
+    LSR A
+    BCS pt_fy
     LDA #0
     STA PF_YF
 .pt_ff
@@ -2175,7 +2176,7 @@ ORG PF_TAILB - &100             \ (W2) the page below the tails: a palette byte'
 INCLUDE "tile/jki.6502"         \ (jump: code in the entries of bytes that are no palette of any square: mkpf.py checks them)
 ASSERT P% <= pf_ki + 256
     SKIP pf_ki + 256 - P%
-ASSERT pf_end <= PF_AFT AND PF_AFT + &93 <= pf_ki
+ASSERT pf_end <= PF_AFT AND PF_AFT + &98 <= pf_ki
 ORG PF_TAILB                    \ (section 50) the engine's tails, as its build would have made them in its line blocks (each block
 .pf_tails                       \ jumps to its own: elkgame WTAILB), the host's to patch two of: tail i, i = 8 x the row's parity + k,
 FOR i, 0, 15                    \ loads the blip's value, the next line's entering byte (HBUF0 + 1 + k, or 9 + k for k < 6 of an odd
@@ -2259,7 +2260,7 @@ ORG TH_MAP
 TH_MAPX                         \ (wa: the map lookup's thunk, the same bytes in the fourth bank: common/ipc.6502)
 PF_TOP = GATE6 - 77             \ the bank's last page: pf_slot's jobs' entries (one page: its JMP's low byte alone is looked up)
 ASSERT P% <= PF_TOP
-ASSERT pf_end <= PF_AFT AND PF_AFT + &93 <= PF_TOP     \ (AF: the stub's part in this bank, main/lwaft.6502, laid in by main/mkgame.py)
+ASSERT pf_end <= PF_AFT AND PF_AFT + &98 <= PF_TOP     \ (AF: the stub's part in this bank, main/lwaft.6502, laid in by main/mkgame.py)
 ORG PF_TOP
 .pf_jcol_r
     LDX #0

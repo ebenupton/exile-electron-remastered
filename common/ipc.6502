@@ -149,6 +149,8 @@ SP_DRAW_E = &8003               \ the sprite bank's entry for Exile's plotter (p
 PF_TARGET = &8BF7               \ pf_target (tile/pf.6502 asserts it)
 \ The keyboard (the sprite bank's slot 7, the smallest of the three above the window, reads the matrix once a
 \ game loop by low's lw_kbd: main/low.6502; hot/part.6502, ss_7)
+PF_HLD  = &41                   \ (E69) PF_YF: the window held for an op the game stands still for: bit 6 no step (pt_jb, pt_tvb), odd no squares (pt_fz)
+LW_NQ   = &040B                 \ (E69) main/low.6502's lw_nq: 0: the playfield's last tail did nothing and wanted nothing: the stub leaves the next out
 LW_KBD  = &040C
 \ (s44, s46: docs/irq-sprites-design.md) the sprites' drawing in interrupt context: main memory the stub (main/low2.6502),
 \ the sprite bank (hot/dx.6502) and the playfield's slot (tile/pf.6502 pf_slot) share
@@ -159,7 +161,7 @@ LOW2_ORG = &29C6                \ the stub (main/low2.6502): its exit's immediat
 LW_RXI  = LOW2_ORG + 1          \ (s48: lw_hold, which nothing called, gone: 22 bytes more for SPLOW; these addresses as they were)
 LW_RYI  = LOW2_ORG + 3
 LW_EP   = LOW2_ORG + 7
-PF_AFT  = &BA6D                 \ (AF) the tile bank's part of the display-end stub (main/lwaft.6502; half a page of the bank's free room: tile/pf.6502 asserts it)
+PF_AFT  = &BA68                 \ (AF) the tile bank's part of the display-end stub (main/lwaft.6502; half a page of the bank's free room: tile/pf.6502 asserts it)
 SP_EXEC = &8006                 \ the sprite bank's tail drawing (sp_exec)
 VM_ML   = &02D1                 \ (E6) vw_make's main-memory block (main/snd.6502 asserts it): vm_ml (16), vm_pb (2), vm_fz, vm_s, vm_sm, vm_ec, VW_F
 VM_N    = &2F3C                 \ (E6) vw_make's views as worked out, S_v and S_s (x low, x, y low, y each), and vm_b: written by

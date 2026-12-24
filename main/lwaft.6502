@@ -36,9 +36,11 @@
     ORA lw_nq
     BEQ pfa_nt
     JSR PF_TAIL
-    LDA PF_JOB                  \ the next slot's move; a square made; a vertical step the tail made itself; the moves wanted
-    ORA PF_BUSY
+    LDA PF_JOB                  \ the next slot's move; a vertical step the tail made itself; a square made; the moves wanted
     ORA PF_TV
+    BIT PF_YF                   \ (E69: these two not while the window is held for an op the game waits for: the next field is then one with no playfield tail, the longest)
+    BVS P% + 8
+    ORA PF_BUSY
     ORA PF_REQ
     STA lw_nq
     JSR PF_FREND                \ (the frame's end: the hot bank's field)

@@ -552,3 +552,14 @@ Steps a field fell under fin13's in the fullest scenes as the loops got faster (
 A unit's order was: the pass in hand, the open request's particles, a request to open, and only then a new pass. In fast loops a request is always waiting, so no pass began: in 85404 every particle stood still for seven loops running (fin13: one; the build before the queue: four). Now the unit
 that opens a request's second half, which had 56 cycles of pad, begins a pass first if three loops have gone by without one (`KP_FZ`; with two, too few were made). It costs no time and no hot byte. Against fin13 (its two twins' mean): steps a field at the least +0.1% (78181), +20% over
 the windows; made a field -6% in one window (53906), else more; still for eight fields or more: 85404 0% of the time (6%), 68541 12% (23%), 72209 30% (41%), 82206 13% (18%), as measured on the build before the refit.
+
+## E68 A giant image at the even alignment may go in the pool's second page
+The man teleporting in held the first; the image came from the sheet, 265 units for 192: the playthrough's last two flicker fields (piece 75000).
+
+## E69, E70 No stall: every wait of the game's for an op ends in four fields
+The start rule (E53) had a price that the windows did not show: on B1 the game stood still for 2.5 fields or more 1,036 times, up to 66 fields, 1,003 of them for the man's own update, which takes 32 to 109 units. Loops of 10 fields or more: 83 (fin13: 0); the own worst 1% 14% over fin12's.
+- **E70, the bound.** An image the window's bands cut was charged 38 units over its own, a figure never measured. `hot/cuttest.py` (every hot shape, phase, step and place; 113,472 images a run): it is drawn in two runs only if it lies in two map squares and the bands' step is between them: then 27 at the most (28 once in 340,000: XB_CB); else 6. The
+  sheet's keep 38: the test does not have them.
+- **E69, the wait.** The first tail that fails an op the game waits for asks the playfield for the small thing (no squares, no step of the tail's own: 124 to 143 units) if that would hold it; if not, or if it did not after all, the window is held (`PF_HLD`): no step chosen, no square made. The tail after that is one the stub leaves without the playfield's work:
+  192 units, which starts any op. Small, held, whole: four fields at the most by construction, and no op can wait for something the wait itself prevents. (Two forms before this one could, and stopped the game on B1, at loops 13,361 and 4,233.) The window is held in 0.38% of fields, one or two running, the game standing still.
+- E59's five squares are no longer asked for (tile/eqw.6502 pt_f5 is dead code, left where it is).

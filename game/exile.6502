@@ -1717,7 +1717,6 @@ RTS
 .p_es_f     SKIP 16
 .p_es_e     SKIP 16             ; (the skip flags at its entry)
 .p_es_w     SKIP 16             ; and the width it left
-.p_es_k     SKIP 16             ; and the skip flags
 
 ; Area: cold
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -3035,20 +3034,15 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
 .L19E7
     JMP main_loop               ; go round the loop again
 ; Area: hot
-.handle_background_object
-    TXA                         ; (P69: X = square_sprite, the handler index, from the one caller's TAX)
-    TSX
-    STX copy_of_stack_pointer
-.handle_current_object
-    TAX
-.L19F5
+.handle_background_object       ; X = the handler's index.  (A and X are not this_object_data in the handlers: none of the sixteen of the
+                                ; squares and three of the four explosions reads them before it writes them; the fourth loads A)
     LDA object_handler_lo+$EC,X ; (section 92: the tables are by type; index X < &14 is type X + &EC's) Port: the handler's address, not on the stack but in dc_lo, dc_hi for
     STA dispatch_jmp+1          ; SMC: the JMP's operand (no pointer in main RAM)
     LDA object_handler_hi+$EC,X ; hot-bank table: HI of the handler's address (dispatch_cold: the original pushed address - 1 and RTSed)
     STA dispatch_jmp+2          ; SMC: operand high byte
 .hco_tail
-    LDX this_object_data        ; Port: the handlers are in this bank (with the main loop): the
-    TXA                         ; original's RTS to the pushed address is a jump to the patched operand
+    TSX
+    STX copy_of_stack_pointer
     CPY #$00
 .dispatch_jmp
     JMP &FFFF                   ; SMC: operand patched above
@@ -3716,6 +3710,7 @@ ENDIF
 .no_teleport_square_change
     DEC this_object_timer                             ; decrement timer for teleporting object
     LDX current_object
+    CLC
     JMP L1D2E
 .L1C3E
     LDA this_object_flags
@@ -3778,8 +3773,20 @@ ENDIF
     JSR do_wind_motion              ; (the angle worked out in line and do_wind_motion_hot were copies of it: 0.00 a loop in the windows; C, V and the
                                     ; three bytes as there.  X, dead, is $FE here from wind_h2 as from the x pass: L1C87's)
 .p_nw_k
+    SEC
     JMP no_wind
 ; Area: hot
+.p_po_1st                       ; (p_dws_first's end, in the bank: what the turns find as the turn before left it.  A = 0)
+    LDX #HI(wall_base_y_lookup)
+    STX support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4
+    STA object_onscreen
+    STA acceleration_x
+    STA acceleration_y
+    STA wall_collision_angle
+    STA wall_collision_frict_y_vel
+    CLC
+    TAX
+    BEQ p_po_scan               ; (always)    ; port: ok (always taken)
 .process_objects
     JMP p_dws_first             ; (R3-06) SMC, once: becomes CLC : LDX #$00 (what stood here: the scan leaves C = 0 at p_found on every other way in already; start with object 0)
 .p_po_scan
@@ -3823,11 +3830,13 @@ ENDIF
     AND #$0F
     STA current_object_rotator_low ; random number from &00-&0f, unique for each object
     LDA object_stack_flags,X
-    STA this_object_flags
     STA this_object_flags_old
     STA this_object_angle
     ASL A
     STA this_object_flags_lefted
+    ROR A
+    AND #$FD                    ; (no collision yet.  A static object keeps the bit: p_st_s)
+    STA this_object_flags
     LDA object_stack_x_low,X
     STA this_object_x_low
     STA this_object_x_low_old
@@ -3865,7 +3874,8 @@ ENDIF
     STA this_object_weight
     CMP #$07
     BNE p_ld_ns
-    STA p_st_t+1                  ; SMC: static (A = 7): the test before determine_what_supporting
+    LDA #$D0                      ; SMC: static: not_held_object's first instruction is a BNE to p_st_s, once
+    STA not_held_object
     LDA #$00
     STA this_object_vel_x
     STA this_object_vel_y
@@ -3895,13 +3905,9 @@ ENDIF
     ROR whistle2_played         ; (C = 1) reset whistle2_played
 .not_being_used
 .no_anti_gravity
-    LDX #$00
-    STX acceleration_x          ; reset object accelerations to 0
-    STX acceleration_y
-    STX object_collision_with_other_object_top_bottom
-    STX wall_collision_frict_y_vel
-    STX wall_collision_angle
-    DEX
+                                ; (the object accelerations are 0: p_acy_nz, p_acx_nz)
+                                ; (wall_collision_frict_y_vel, wall_collision_angle, object_collision_with_other_object_top_bottom and
+                                ; object_onscreen are 0 too: p_wb_c clears them if they were set)
     LDA this_object_vel_x
     BEQ no_move_static          ; (R3-01) no x velocity (seven objects in eight): nothing below changes anything; C and A are dead at no_move_static
     BPL p_mv_xp
@@ -3920,6 +3926,7 @@ ENDIF
 .no_move_static
     TYA                         ; (Y = current_object, set by LDY above and untouched since) is this the player?
     BNE not_player
+    LDX #$FF
     STX object_is_invisible
     STX something_about_player_angle
     STY gun_aim_acceleration
@@ -3978,10 +3985,14 @@ ENDIF
     LDA object_stack_flags      ; get player flags
     STA this_object_angle       ; set object flags_copy2 to match
     LDY current_object          ; (P64: Y is the slot at determine_what_supporting)
+    LDA not_held_object
+    CMP #$D0
+    BEQ p_st_s                  ; (a static object, held: as one that is not)
     LDA this_object_y_low
     CLC
     BCC p_nhj                   ; (always)    ; port: ok (always taken)
-.not_held_object
+.not_held_object                ; SMC, the opcode: BNE p_st_s (always: Z = 0) if the object is static, by its type's weight at the load (p_ld_ns)
+ASSERT this_object_vel_y = p_st_s - not_held_object - 2
     LDA this_object_vel_y       ; move_object down (P67: here, for the objects not held: a held one's place is written whole above)
     BMI p_mv_yn                 ; (up)
     CLC
@@ -4009,13 +4020,31 @@ ENDIF
     STY object_spans_two_squares_x
 .p_nhx_b
 .p_st_t
-    LDA #$00                    ; SMC: 7 if the object is static, by its type's weight at the load (p_ld_ns); 0 again at p_st_s
-    BNE p_st_s
     JMP determine_what_supporting       ; returns (after csr's tail, L306B, L30FB) are JMP dws_ret; flags pass as they did)
-.p_st_s
-    LDA #$00
-    STA p_st_t+1
-    JMP static_object
+.p_np2_c                            ; (R3-05) out of line: X = the object collision byte, not 0
+    TXA
+    ASL A
+    ORA wall_collision_top_minus_bottom ; wall_collision_count_bottom
+    STA wall_collision_top_minus_bottom ; wall_collision_count_bottom
+    BMI L1B98                       ; (N is the stored byte's bit 7: no BIT needed)
+    TXA
+    ORA wall_collision_bottom_minus_top
+    JMP p_np2_j                     ; (N is the ORA's: STA and JMP keep it)
+.p_mv_yn
+    CLC
+    ADC this_object_y_low
+    STA this_object_y_low
+    BCS p_mv_yc
+    DEC this_object_y
+    BCC p_nhj                   ; (always)
+    EQUB 0                      ; (p_st_s's place is the operand of not_held_object's LDA: &45)
+.p_st_s                         ; static: no velocity, no support, no walls; its far edges (this_object_x_max .. and the two span flags) are not made:
+                                ; no static type's handler reads them (night/out/g4a-scratch/livez.py), but a turret's with no bullet: it makes them
+    LDA #$A5                    ; LDA zp
+    STA not_held_object
+    LDA this_object_flags_old
+    STA this_object_flags
+    JMP static_object_a
 .dws_ret
     LDY current_object
     BNE not_player2             ; is this the player?
@@ -4038,9 +4067,6 @@ ENDIF
     JSR damage_object        ; take damage from colliding with scenery
     STA this_object_energy
 .not_player2
-    LDA this_object_flags
-    AND #$FD
-    STA this_object_flags
     LDX object_collision_with_other_object_top_bottom
     BNE p_np2_c                     ; (R3-05) another object was hit (rare): the sums, out of line below
     LDA wall_collision_top_minus_bottom ; none: the byte is as it was (ASL of 0, ORA, STA: nothing), and N is its bit 7
@@ -4053,22 +4079,6 @@ ENDIF
     ORA #$02 ; set flags & &02 if a collision has occurred
     STA this_object_flags
     BNE static_object
-.p_np2_c                            ; (R3-05) out of line: X = the object collision byte, not 0
-    TXA
-    ASL A
-    ORA wall_collision_top_minus_bottom ; wall_collision_count_bottom
-    STA wall_collision_top_minus_bottom ; wall_collision_count_bottom
-    BMI L1B98                       ; (N is the stored byte's bit 7: no BIT needed)
-    TXA
-    ORA wall_collision_bottom_minus_top
-    JMP p_np2_j                     ; (N is the ORA's: STA and JMP keep it)
-.p_mv_yn
-    CLC
-    ADC this_object_y_low
-    STA this_object_y_low
-    BCS p_mv_yc
-    DEC this_object_y
-    BCC p_nhj                   ; (always)
 .p_nhy_c                            ; out of line: carry out of the y_max_low add (A = this_object_y)
     ADC #$00
     STA this_object_y_max
@@ -4114,8 +4124,7 @@ ENDIF
     LDA background_objects_data,X ; object_data
     STA this_object_data
     TAX                                             ; A still = this_object_data (just stored): X = this_object_data as hco_tail loaded it
-    LDY this_object_supporting                      ; sets N, Z of Y
-    SEC                                             ; C = 1, as hco_tail left it
+    LDY this_object_supporting                      ; sets N, Z of Y.  C = 1, as hco_tail leaves it: the CMP's above, or p_nw_k's
 .hco_typed_jsr
     JSR &FFFF                                       ; SMC: call object handler (X = this_object_data, A = this_object_data, Y = supporting)
     LDX current_object
@@ -4194,7 +4203,12 @@ ENDIF
 .L1D2B
     ; accelerate object, inlined (Port: the routine's body, labels suffixed i); C = 1 here on every path (C = (X == 2) carry-in for the Y axis)
     LDA acceleration_x+2
-    BPL p_acy_posi                     ; acceleration >= 0: the hot path
+    BEQ p_acy_posi                     ; no acceleration: the hot path
+.p_acy_nz
+    LDY #$00                           ; it goes back to 0 here, for the next object (only the object's own handler makes it anything else)
+    STY acceleration_x+2
+    TAY                                ; (N: its sign)
+    BPL p_acy_posi
     ADC this_object_vel_x+2
     BVC p_acy_n1i                      ; inline prevent_overflow
     LDA #$7F
@@ -4216,7 +4230,8 @@ ENDIF
     ROL A
     ROL A
     ADC #$10
-    JSR handle_current_object                       ; call explosion handler
+    TAX
+    JSR handle_background_object                    ; call explosion handler
     LDX current_object
     JMP not_exploding
 .p_acy_pbigi                            ; Port: the rare tails need Y = A (the hot path keeps A alone)
@@ -4258,6 +4273,9 @@ ENDIF
     BEQ p_acx_endi                      ; both 0 (most objects): the sum, the decay and the store leave 0
     BNE p_acx_p3                        ; (always)
 .p_acx_nz
+    LDY #$00                            ; (as p_acy_nz)
+    STY acceleration_x+0
+    TAY
     BPL p_acx_pos2
     ADC this_object_vel_x+0
     BVC p_acx_n1i                      ; inline prevent_overflow
@@ -4288,6 +4306,7 @@ ENDIF
     CMP #$88
 .p_acx_36i
     STY this_object_vel_x+0
+    CLC
     JMP p_acx_endi
 .p_inv_sec                      ; an object that has made itself invisible, once: the branch and the byte put back, C made (A kept)
     TAY
@@ -4314,9 +4333,8 @@ ENDIF
     BCS p_acx_ovfi                   ; Port: hot path first: A < &40, no decay tick
     STA this_object_vel_x+0
 .p_acx_endi
-.L1D2E                          ; X = current_object
+.L1D2E                          ; X = current_object; C = 0
     TXA
-    CLC
     BEQ is_player
     LDA this_object_flags
     AND #$20
@@ -4362,17 +4380,15 @@ ENDIF
     BCC p_sk_s
     ORA #$50
 .p_sk_s
-    STA skip_sprite_calculation_flags
-    TAY
+    TAY                         ; (Y: to plot_object.  Stored at p_po_sp, for the plotter, and round the man's refocus)
     LDA this_object_angle
     ASL A
     LDA this_object_flags_lefted
     ROR A
-    AND #$C0
-    STA this_object_flipping_flags
-    LDA this_object_flags
-    AND #$33
-    ORA this_object_flipping_flags
+    EOR this_object_flags       ; bits 7 and 6 (the way round: the plotter reads them here, there is no byte of their own) from A,
+    AND #$C0                    ; the rest the flags' own, less bits 3 and 2
+    EOR this_object_flags
+    AND #$F3
     STA this_object_flags                             ; (object_stack_flags,X is stored by plot_object's three ends, each once)
 ;;  Push the object's details back into the object stack
     LDA this_object_y
@@ -4411,11 +4427,19 @@ ENDIF
     STA object_stack_type,X
     LDA this_object_data_pointer
     STA object_stack_data_pointer,X
+.p_wb_c                         ; (from here if only the collision's bytes are marked: do_wall_collision)
+    LDA #$00
+    STA wall_collision_angle
+    STA wall_collision_frict_y_vel
+    STA object_collision_with_other_object_top_bottom ; (its two setters mark the group)
     LDA #p_wb_clean-p_wb_grp
     STA p_wb_j+1                ; (the group is written: clean again)
+    STA object_onscreen         ; (bit 7 clear: only the sign is ever read; its one setter marks the group)
+ASSERT p_wb_c - p_wb_grp = $0F AND p_wb_clean - p_wb_grp = $1F      ; (do_wall_collision's AND #$0F: clean to p_wb_c, p_wb_c and 0 to themselves)
 .p_wb_clean
     TXA                         ; (player_object_number is 0 and nothing writes it)
     BNE L1DFA
+    STY skip_sprite_calculation_flags ; (a jump of the view makes it &F0)
     JSR focus_on_player_maybe   ; and refocus_on_player
     JSR rd_b                    ; (cam: redraw_screen's: min/gfx.6502, min/redraw.6502)
     LDX #$00
@@ -4443,13 +4467,9 @@ ENDIF
     ; screen's (VW_X, VW_Y: plan section 76; the original's plotter clips to its view).  The skip flags &F0
     ; (neither image to be worked out) need no view: plot_sprite only rotates them to &0F.  (The slot has no image drawn:
     ; its last plot left the new image off, and the sprite bank emptied its record then.)  Anything else: the real plotter
-    CPY #$A0
-    BEQ p_rj_a0
-    CPY #$F0
-    BNE p_po_sp
-    LDA #$0F
-    STA skip_sprite_calculation_flags
-    BNE p_rj_fin                ; (always)
+    CPY #$A0                    ; 0, &50; &A0; &F0
+    BCC p_po_sp
+    BNE p_rj_fin                ; (&F0.  The skip flags are not made &0F: nothing reads them before the next object's own)
 .p_rj_a0                        ; (section 36: a teleporting object takes the same test: its shrunk rectangle is inside its whole one)
 .p_rj_r
     ; dy - 6 (carry already set on every entry)
@@ -4457,41 +4477,39 @@ ENDIF
     SBC VW_Y                    ; (win: the logic's visibility view, min/gfx.6502 vw_make)
     SEC
     SBC #6
-    LDY #$0E                    ; (off down the screen)
     CMP #$F9
     BCC p_rj_x                  ; dy in 6..&FE
     SBC #$FB
     CMP #2
     BCS p_po_sp                 ; dy in &FF, 0, 3, 4, 5: an edge may cut it
-    LDY #$0A                    ; dy in 1, 2: on the screen down it
-.p_rj_x                         ; C = 0 on both ways in (BCC taken, BCS not taken): A = dx - 1
-    LDA this_object_x
+    LDA this_object_x           ; dy in 1, 2: on the screen down it: it must be off across.  C = 0: A = dx - 1
     SBC VW_X
     CMP #7
-    BCC p_rj_xn                 ; dx in 1..7
+    BCC p_po_sp                 ; dx in 1..7
     CMP #$FE
-    BCC p_rj_xfar               ; dx in 8..&FE
+    BCC p_rj_w                  ; dx in 8..&FE
     BCS p_po_sp                 ; dx in &FF, 0
-.p_rj_xn
+.p_rj_x                         ; off down the screen.  C = 0: A = dx - 1
+    LDA this_object_x
+    SBC VW_X
+    CMP #$FE
+    BCS p_po_sp                 ; dx in &FF, 0
+    CMP #7
+    BCS p_rj_w                  ; dx in 8..&FD+1
     CMP #4
     BCS p_po_sp                 ; dx in 5, 6, 7
-    CPY #$0E
-    BNE p_po_sp
-    BEQ p_rj_w
-.p_rj_xfar
-    INY                         ; (off across)
-.p_rj_w
-    STY skip_sprite_calculation_flags
+.p_rj_w                         ; (the skip flags are not made: nothing reads them before the next object's own)
     LDY this_object_sprite
     LDA sprite_width_lookup,Y
     AND #%11110000
     STA this_sprite_width
     LDA this_object_flags       ; (section 36, worklist item 31 (a): a teleporting object off the screen: plot_sprite's shrink of
     AND #$10                    ; its rectangle, which the game reads, is made here: tp_dry)
-    BEQ p_rj_fin
+    BEQ p_rj_fz
     JSR tp_dry                  ; (X = the slot again)
 .p_rj_fin
     LDA #0
+.p_rj_fz                        ; A = 0
     STA p_es_st,X               ; (not as it was: section 20)
     LDA this_object_flags
     ORA #$01
@@ -4506,9 +4524,7 @@ ENDIF
     STA p_es_g,X
     JMP p_po_no
 .p_po_sp
-    LDA this_object_flags_old
-    AND #$C0
-    STA this_object_flipping_flags_old
+    STY skip_sprite_calculation_flags
 .p_po_g
     LDA #$00                    ; SMC: E_GEN, as the man's refocus left it (vw_ret): he comes first in every loop
     CMP p_es_g,X
@@ -4535,8 +4551,9 @@ ENDIF
     LDA this_object_palette
     CMP this_object_palette_old
     BNE p_po_n2
-    LDA this_object_flipping_flags
-    CMP this_object_flipping_flags_old
+    LDA this_object_flags
+    EOR this_object_flags_old
+    AND #$C0
     BNE p_po_n2
     LDA this_object_flags
     ORA this_object_flags_old
@@ -4608,9 +4625,7 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
 .p_po_hit
     LDA this_object_flags       ; (as loaded: its on-screen bit too)
     STA object_stack_flags,X
-    LDA p_es_k,X                ; the hit: nothing is worked out; the flags and the width the plot left
-    STA skip_sprite_calculation_flags
-    LDA p_es_w,X
+    LDA p_es_w,X                ; the hit: nothing is worked out; the width the plot left
     STA this_sprite_width
     JMP pon_cpx
 .p_po_first                     ; unchanged and unscrolled: worked out in full, and what it leaves is kept
@@ -4618,8 +4633,6 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     STA p_es_e,X
     JSR TH_SPDRAW
     LDX current_object
-    LDA skip_sprite_calculation_flags
-    STA p_es_k,X
     LDA this_object_x
     STA p_es_x,X
     LDA this_object_y
@@ -4632,7 +4645,8 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     STA p_es_s,X
     LDA this_object_palette
     STA p_es_p,X
-    LDA this_object_flipping_flags
+    LDA this_object_flags
+    AND #$D0
     STA p_es_f,X
     LDA this_sprite_width
     STA p_es_w,X
@@ -5423,8 +5437,7 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     STA support_overlap_x_low_OR_wall_sprite,X
     LDA mm_w2,Y
     STA support_delta_x_OR_wall_y_start_lookup_pointer,X
-    LDA #HI(wall_base_y_lookup)
-    STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4,X
+                                ; (&7D is always HI(wall_base_y_lookup): p_dws_first, p_ds_4; &81 is made by its two readers' ways)
     JMP L248F
 .gw_ht                          ; a background object's square, kept: C = 0, A = the type
     STX gw_hx+1
@@ -5476,8 +5489,7 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     TAY
     LDA background_wall_y_start_lookup,Y
     STA support_delta_x_OR_wall_y_start_lookup_pointer,X ; X = 0, &7c wall_y_start_lookup_pointer; X = 4, &80 wall_y_start_lookup_pointer_4
-    LDA #HI(wall_base_y_lookup) ; Port: was LDA #$01 (the table was at &0100)
-    STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4,X ; X = 0, &7d wall_y_start_lookup_pointer_h; X = 4, &81 wall_y_start_lookup_pointer_h_4
+                                ; (the pointer's high byte: as at gw_pl)
     LDY gw_i                    ; (the square's place: determine_background has just put it there, or found it there)
     LDA square_sprite           ; (o3-memo) keep the outcome, if it is the square's alone
     CMP #$10
@@ -6224,9 +6236,7 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     LDA #$00
     STA intro_one               ; (p_wl_0)
     STA process_objects+2
-    CLC
-    TAX
-    JMP p_po_scan
+    JMP p_po_1st
 .p_wb_mark_y                    ; (P19) a store to slot Y's row of a group table (sprite, type, data_pointer, tx, ty): a mark if Y is
     PHP                         ; the object being processed.  Every register and flag is kept
     CPY current_object
@@ -6642,8 +6652,10 @@ ASSERT object_spans_two_squares_y = object_spans_two_squares_x + 2      ; (mn_ic
     JSR dws_body
 .dws_n16
     LDY current_object                          ; (the body's collision way changes Y)
-    LDA this_object_x_old                       ; the byte process_object loaded from there
-    STA object_stack_x,Y
+    BNE dws_nr                                  ; its write-back gives the slot its x again; until then only its own distance from the screen's centre
+    LDA this_object_x_old                       ; asks for it (get_object_distance_from_screen_centre).  The man's is wanted by many: as process_object loaded it
+    STA object_stack_x
+.dws_nr
     JMP do_object_wall_collisions
 .p_dws_set                      ; (R3-06) Y = a slot: its block of dws_chain compares again (CPX abs); Y = slot + 16: the block is a JMP to the next
     LDX p_dws_o,Y               ; one (an empty slot with x = 0 can never be in range: 4 cycles less a scan).  Keeps Y; A, X, N, Z lost
@@ -6697,8 +6709,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     BCC sc_l
 .sc_nl
     LDA object_stack_y_low,Y
-    ORA #$07
-    SEC
+    ORA #$07                    ; (C = 1 on both ways in)
     SBC this_object_x_max_low+2
     AND #$F8
     STA sup_lo+1
@@ -6711,8 +6722,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LDA sprite_height_lookup,X
     ORA #$07
     SEC
-    ADC this_object_width+2
-    AND #$F8                    ; (its own size may not be a whole number of lines or columns: the sum rounded as it always was)
+    ADC this_object_width+2     ; (its own size is a whole number of lines, by the load: so is the sum)
     BCS sup_c0
 .sup_lo
     ADC #$00
@@ -6741,7 +6751,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     ORA #$0F
     SEC
     ADC this_object_width+0
-    AND #$F0
     BCS sux_c0
 .sux_lo
     ADC #$00
@@ -6848,7 +6857,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STA support_delta_x_low+2
     LDA sup_hi+1
     SBC #$00
-    STA support_delta_x_OR_wall_y_start_lookup_pointer+2
     LSR A
     LDA support_delta_x_low+2
     ROR A                       ; (C = 0: a whole number of lines)
@@ -6865,7 +6873,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STA support_delta_x_low+0
     LDA sux_hi+1
     SBC #$00
-    STA support_delta_x_OR_wall_y_start_lookup_pointer+0
     LSR A
     LDA support_delta_x_low+0
     ROR A
@@ -6883,6 +6890,8 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LDA object_collision_with_other_object_sides+1,Y ; &10 (x direction) or &40 (y direction)
     AND #$C0
     STA object_collision_with_other_object_top_bottom
+    LDA #$00
+    STA p_wb_j+1                ; (the write-back clears it)
     LDA #$02                    ; alter velocity to discourage overlap: up for a distance above 0 (Y = 4, 6), down for one below
     CPY #$04
     BCS p_ds_4
@@ -6895,6 +6904,8 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     CPY #$04                    ; N = the distance's sign
     JSR move_object_in_one_direction_with_given_velocity ; move objects to reflect collision
     JSR calculate_object_maxes
+    LDA #HI(wall_base_y_lookup) ; (p_ds_1 used it: the walls' pointer again)
+    STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4
     LDY other_object_minus_10_OR_this_object_width_divided_32
     LDX this_object_vel_x
     LDA object_stack_vel_x,Y
@@ -7364,7 +7375,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .do_object_wall_collisions
     LDA #$20
     STA background_processing_flag
-    STA object_onscreen         ; (bit 7 clear: only the sign is ever read)
     LDA this_object_y_max       ; how much of the object is underwater
 .wl_b
     CMP #$00                    ; SMC: the least of the four levels' high bytes (wl_min; 0 in the image: until then every object asks)
@@ -7427,10 +7437,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     ROR underwater
     LDY current_object
     BEQ p_wl_man
-    LDA this_object_flags
-    AND #$FD
-    STA this_object_flags
-    JMP static_object_a
+    JMP static_object
 .p_wl_man                       ; (Y = 0)
     STY wall_collision_top_minus_bottom
     SEC
@@ -7443,8 +7450,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STA support_overlap_x_low_OR_wall_sprite
     LDA mm_w2,Y
     STA support_delta_x_OR_wall_y_start_lookup_pointer
-    LDA #HI(wall_base_y_lookup)
-    STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4
     BIT object_spans_two_squares_y                  ; (R4-03) L2F19's test, here: one square: the copies are made
     BMI p_wl_two                                    ; (R4-06: L2F39 is out of a branch's reach now)
     JMP L2F39
@@ -7540,6 +7545,8 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STX L248F+1
     LDX #$04
     JSR gw_slow
+    LDA #HI(wall_base_y_lookup)
+    STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4
 .p_w2_got
     ASL intro_one
     BCC L2F39
@@ -7666,6 +7673,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     TYA
     BEQ p_osq_go
     LDY #$00                    ; the squares to the right are not open: the loop goes on in them
+    SEC
     JMP wl_calc
 .p_osq_go
     LDA this_object_width                           ; X = the chunks of width &20 (less one): not negative
@@ -7734,10 +7742,10 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     CMP this_object_height
     BCC sd_a4
     LDA this_object_height
-.sd_a4
+    CLC
+.sd_a4                          ; C = 0
     STA zp_various_a2
     LDA (support_overlap_x_OR_wall_y_start_lookup_pointer_4),Y
-    CLC
     ADC support_overlap_y_OR_wall_y_start_base_4
     BCC sd_b6
     LDA #$FF
@@ -7768,9 +7776,8 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     JMP sd_tail
 .sd_left
     STA wall_collision_count_left
-.wl_calc                        ; Y = the column, X = the chunks (less one) from here on
+.wl_calc                        ; Y = the column, X = the chunks (less one) from here on; C = 1 (sd_put's CPX #0)
     LDA this_object_y_max_low_bumped
-    SEC
     SBC support_overlap_y_OR_wall_y_start_base_4
     BCS P%+4
     LDA #$00
@@ -7887,6 +7894,8 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     JSR get_wall_start_80_83
     BIT object_spans_two_squares_y                  ; does the object span a y square boundary?
     BPL L2FFF
+    LDA #HI(wall_base_y_lookup)
+    STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4
     DEC square_y
     JSR get_wall_start_7c_7f                        ; if so, calculate top most square
     JMP L300B
@@ -7903,6 +7912,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     ORA wall_collision_count_bottom
     BEQ L300C                   ; nothing touched so far: perhaps these squares are open
     LDY #$00
+    SEC
     JMP wl_calc
 .L300C
     LSR object_spans_two_squares_x ; (only bit 7 is read, and only at p_osq_1: clear for these squares, the last there can be)
@@ -7939,6 +7949,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STX wall_collision_top_minus_bottom ; wall_collision_count_bottom
     STX object_onscreen
     INX ; X = &00
+    STX p_wb_j+1                ; (the write-back clears it)
     STX wall_collision_count_left
     STX wall_collision_count_right
     STX wall_collision_count_top
@@ -7946,6 +7957,9 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .L306B
     JMP dws_ret                 ; (item 33: determine_what_supporting's one caller's return)
 .do_wall_collision
+    LDA #$0F                    ; the write-back clears the angle and the friction (p_wb_c), if it does not write the group anyway
+    AND p_wb_j+1
+    STA p_wb_j+1
     JSR calculate_angle_from_velocities
     STA wall_collision_angle
     SEC
@@ -9016,9 +9030,15 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 ; Area: low
 .get_object_distance_from_screen_centre
     LDY current_object
-.L355B
-    SEC
     LDA object_stack_x,Y  ; port: ok
+    CMP #$FF                    ; put away by determine_what_supporting (C = 1), or true?
+    BCC gd_x
+    LDA this_object_x_old       ; (the same if it is true)
+    BCS gd_x                    ; (always)    ; port: ok (always taken)
+.L355B
+    LDA object_stack_x,Y  ; port: ok
+.gd_x
+    SEC
     SBC #$04
     SBC screen_offset_x                               ; (cam, plan section 76: the spawning view S_s, not the target)
     {                               ; (INLX) make_positive in line: the same instructions, the RTS gone (C = 0 out is read below)
@@ -9660,10 +9680,10 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     ROR A
     ADC player_angle
     STA player_angle
-    EOR acceleration_x
-    EOR #$80
     DEX
     BMI L38B9
+    EOR acceleration_x
+    EOR #$80
     STA player_facing
 .L38B9
     JSR L3A8F
@@ -11179,6 +11199,7 @@ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
 .p_ob17_t0
     JMP L403F
 .handle_explosion_type_00
+    LDA this_object_data                              ; (it goes to the random numbers)
     LDX current_object                                ; is it the player?
 IF MIN
     BEQ o_c32                   ; (P60)
@@ -12971,7 +12992,6 @@ ENDIF
     STA gun_aim_velocity
     CLC
     ADC gun_aim_value                                 ; add the velocity to the gun aim value
-    STA zp_various_9d
     BPL gp_pos                                      ; inline keep_within_range(A, Y=$3F): clamp to +/- &3f, C=0
     CMP #$C2
     BCS gp_done
@@ -13710,6 +13730,7 @@ ENDIF
     BMI L4E94 ; is it underwater?
     LDX loop_counter_every_10
     STX object_collision_with_other_object_top_bottom
+    JSR p_wb_mark               ; (the write-back clears it)
 .L4E94
     LDA #$10
     BIT this_object_target
@@ -13755,6 +13776,9 @@ ENDIF
     BCS no_firing                                   ; the turret is switched off; don't fire
     TAX ; this_object_data / 2 = bullet type
     BNE turret_firing                               ; which is presumably non-zero, so turret is stationary
+    JSR calculate_object_maxes                      ; (not made for a static object: p_st_s)
+    LDA #$00
+    CLC
 ;;  called with:
 ;;  X = this_object_data
 ;;  A = this_object_data
@@ -13929,8 +13953,7 @@ ENDIF
 ; page (map_address_high, which the trace compares) comes from it.  rd_map reads the byte the pointer names from the spr bank's
 ; copy: A = the byte, N and Z as its load left them, C = 0 and V = 0 as the original's ADC #HI(map_data) left them.
 .rd_map
-    LDA map_address
-    CLC
+    LDA map_address             ; (C = 0: the one caller's ADC #HI(map_data))
     ADC #LO(AUX_MAPD + LO(map_data) - map_data)
     STA p_rm_r+1
     LDA map_address_high

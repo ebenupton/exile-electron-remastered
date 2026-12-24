@@ -419,8 +419,9 @@ this_sprite_vertflip_old = pz + 15
     LDA this_object_palette
     EOR this_object_palette_old
     BNE p_cw_redo
-    LDA this_object_flipping_flags
-    EOR this_object_flipping_flags_old
+    LDA this_object_flags       \ (the way round: bits 7 and 6)
+    EOR this_object_flags_old
+    AND #&C0
     BNE p_cw_redo
     LDA this_object_flags
     ORA this_object_flags_old
@@ -460,7 +461,8 @@ this_sprite_vertflip_old = pz + 15
     ROR A
     AND #&80
     ROR A
-    EOR this_object_flipping_flags
+    EOR this_object_flags       \ (its bits 7 and 6)
+    AND #&C0
     STA this_sprite_flipping_flags
     JMP TH_ACT
 .pl_ens                         \ the hot bank's dw_ensure (which goes on to dw_show if the slot's image is not there: the way round as it is)
