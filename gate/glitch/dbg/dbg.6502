@@ -2,7 +2,7 @@
 \ game for a report on the screen, with switches; RETURN again goes on.  It writes nothing to the card and asks nothing of the OS but its character set.
 \ Times are the ElkSD128's 6522 timer 1 (&FCB4, &FCB5), let run down for ever, its interrupt off; nothing else of the 6522 is touched.
 INCLUDE "build/dbg/syms.6502"
-DV = &031A : DV_S = DV + 34 : DV_T = DV + 36 : DV_R = DV + 38 : DV_M = DV + 39 : DV_O = DV + 40
+DV = &031A : DV_S = DV + 34 : DV_T = DV + 36 : DV_R = DV + 38 : DV_M = DV + 39 : DV_O = DV + 40 : DV_C = DV + 41
 VO = &8AD9                      \ (the tile bank's: &FE02's and &FE03's values, the window, the step ...: copied to DV)
 V_FE02 = DV + ENG_FE02V - VO : V_FE03 = DV + ENG_FE03V - VO : V_PAR = DV + ENG_FPAR - VO : V_X = DV + pf_x - VO : V_Y = DV + pf_y - VO : V_JOB = DV + pf_job - VO : V_TV = DV + pf_tv - VO : V_HOLD = DV + pf_hold - VO
 S1 = &012F : S2 = &0371 : MR = &5E00 : zp = &70
@@ -33,7 +33,7 @@ ORG &8000
     STA S2,X
     DEX
     BPL in_2
-    LDX #40
+    LDX #41
     LDA #0
 .in_3
     STA DV,X
@@ -87,10 +87,14 @@ ASSERT st1e - st1 <= 33
     LDA T_LO
     STX DV_T + 1
     STA DV_T
-    LDA pal8v + 1               \ (the mark: colour 0, the margins', blue)
+    INC DV_C                    \ (the mark: colour 0, the margins', blue: the palette line's values for &FE08, one a field)
+    LDA DV_C
+    AND #30
+    TAX
+    LDA pw_p8,X
     AND DV_M
     ORA DV_O
-    STA pal8v + 1
+    STA pw_p8,X
     LDA dbt
     STA DV_S
     LDA dbt + 1
@@ -214,6 +218,37 @@ ASSERT st2e - st2 <= 75
     LDA d + 1
     CMP #157                    \ (over 40,192 us: a jump, a restore)
     BCS rc_j2
+    LDX n                       \ (the window somewhere else at once: a jump)
+    DEX
+    LDA r_x,Y
+    SEC
+    SBC r_x,X
+    CLC
+    ADC #3
+    CMP #7
+    BCS rc_j2
+    LDA r_y,Y
+    SEC
+    SBC r_y,X
+    CLC
+    ADC #10
+    CMP #21
+    BCS rc_j2
+    LDA V_X + 1
+    SEC
+    SBC pxh
+    CLC
+    ADC #1
+    CMP #3
+    BCS rc_j2
+    LDA V_Y + 1
+    SEC
+    SBC pyh
+    CLC
+    ADC #1
+    CMP #3
+    BCS rc_j2
+    LDA d + 1
     LDX #2                      \ two fields, 40,000: a display missed; anything else: the lock slipped
     CMP #155
     BCS P% + 4
@@ -243,6 +278,15 @@ ASSERT st2e - st2 <= 75
     LDA t + 1
     SBC #HI(E768)
     STA t + 1
+    LDA con                     \ (the cure: both written 65 us before)
+    BEQ rc_l1
+    SEC
+    LDA t
+    SBC #65
+    STA t
+    BCS P% + 5
+    DEC t + 1
+.rc_l1
     LDA t                       \ (signed, and small: kept to a byte)
     STA r_g,Y
     INC nshort
@@ -271,6 +315,10 @@ ASSERT st2e - st2 <= 75
     LDX #0
     JSR odd
 .rc_k
+    LDA V_X + 1
+    STA pxh
+    LDA V_Y + 1
+    STA pyh
     LDA KB_BUF + 1              \ RETURN: a report, once a press
     AND #4
     CMP kh
@@ -648,7 +696,7 @@ NEXT
     LDY #t_no - o_on
     BNE oo_1
 .t_ok   EQUS "good", 0
-.t_no   EQUS " a field: NOT USABLE", 0
+.t_no   EQUS " ? BAD", 0
 .n_vw
     LDX view
     LDA vw_o,X
@@ -921,6 +969,8 @@ INCLUDE "build/dbg/cure.6502"
 .tok        EQUB 0
 .kh         EQUB 0
 .kind       EQUB 0
+.pxh        EQUB 0
+.pyh        EQUB 0
 .kx         EQUB 0
 .ky         EQUB 0
 .kc         EQUB 0

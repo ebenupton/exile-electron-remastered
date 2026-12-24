@@ -35,7 +35,7 @@ x = rep(x, "	forceinline Cycles perform_bus_operation(const CPU::MOS6502::BusOpe
 			case 5: via_.l1 = uint16_t((via_.l1 & 0xff) | v << 8); via_.c1 = via_.l1; via_.t1 = g_now; via_.ifr &= ~0x40; break; case 8: via_.l2 = v; break; case 9: via_.c2 = uint16_t(v << 8 | via_.l2); via_.t2 = g_now; via_.ifr &= ~0x20; break;
 			case 11: via_.acr = v; break; case 12: via_.pcr = v; break; case 13: via_.ifr &= ~v; break; case 14: if(v & 0x80) via_.ier |= v & 0x7f; else via_.ier &= ~v; break; } }
 	const int g_latch = std::getenv("ELKLATCH") ? std::atoi(std::getenv("ELKLATCH")) : 0; std::vector<std::pair<int, uint8_t>> g_held; uint8_t *g_used = nullptr;
-	const bool g_via = std::getenv("ELKVIA") != nullptr;
+	const bool g_via = std::getenv("ELKVIA") && *std::getenv("ELKVIA");
 	forceinline Cycles perform_bus_operation(const CPU::MOS6502::BusOperation operation, const uint16_t address, uint8_t *const value) {
 		bool g_drop = false; int g_ex = g_stall; g_stall = 0; if(g_pre && (address & 0xff00) == 0xfe00) g_ex += g_pre(address, is_read(operation), is_read(operation) ? 0 : *value, g_drop);
 		uint8_t g_vi = 0; if(g_ex > 0) g_vi = video_.run_for(Cycles(g_ex)); else g_ex = 0;

@@ -13,7 +13,7 @@ def sh(c, **k):
     return o
 sym = lambda f: {m[1]: int(m[2]) for m in re.finditer(r"'(\w+)':(\d+)L?", open(f).read())}
 REM = int(os.environ.get('REM', '10')); E768 = int(os.environ.get('E768', '9835'))
-DBC = 0xBEEC; DBT = DBC + 15      # (the tile bank's free bytes after tile/jump.6502)
+DBC = 0xBEEC; DBT = DBC + 17      # (the tile bank's free bytes after tile/jump.6502)
 ed('tile/ek/src/frame.s', ('ft_short:	DELAY	CAL_PFREM\n', f'ft_short:	jmp	${DBC:04X}			; (the recorder: the time just after the display\'s writes: tile/pf.6502)\n	PADN	{REM}\n'))
 ed('tile/mkpf.py', ("'frame_tail', ", "'frame_tail', 'ft_short', "))
 ed('tile/pf.6502', ('INCLUDE "tile/jump.6502"\n', f"""INCLUDE "tile/jump.6502"
@@ -22,6 +22,8 @@ ASSERT P% = &{DBC:04X}
     LDA &FCB4
     STX &{DBT + 1:04X}
     STA &{DBT:04X}
+    NOP                         \\ (the delay as long as it was: the lock where fin24 has it)
+    NOP
     JMP ENG_FT_SHORT + 3
     EQUW 0
 """))
@@ -66,7 +68,7 @@ for l in open('tile/ek/build/pfw/elk.lbl'):
 SP = open('build/min/e/SP.bin', 'rb').read(); k = S['xm_id'] - 0x8000; assert SP[k] == 0xA9, SP[k:k + 6].hex(); assert S['xm_id'] and SP[k + 2] == 0xA0
 os.makedirs('build/dbg', exist_ok=True); I = open('common/ipc.6502', encoding='latin-1').read(); ipc = lambda n: int(re.search(rf'^{n}\s*=\s*&(\w+)', I, re.M)[1], 16)
 B = {m[1]: int(m[2], 16) for m in re.finditer(r'^(\w+) = &(\w+)', open('build/min/e/banks.6502').read(), re.M)}
-v = dict(lw_pf_a=G['lw_pf'], lw_gm_a=G['lw_gm'], lw_sp_a=G['lw_sp'], gfx_sync=G['gfx_sync'], gf_up=G['gf_up'], snd_susp=int('E0', 16), PF_AFT=ipc('PF_AFT'), LW_PRE=ipc('LW_PRE'), PQ_LOOP=ipc('PQ_LOOP'), KB_PK=ipc('KB_PK'), KB_BUF=ipc('KB_BUF'), pal8v=lbl['pal8v'], dbt=DBT,
+v = dict(lw_pf_a=G['lw_pf'], lw_gm_a=G['lw_gm'], lw_sp_a=G['lw_sp'], gfx_sync=G['gfx_sync'], gf_up=G['gf_up'], snd_susp=int('E0', 16), PF_AFT=ipc('PF_AFT'), LW_PRE=ipc('LW_PRE'), PQ_LOOP=ipc('PQ_LOOP'), KB_PK=ipc('KB_PK'), KB_BUF=ipc('KB_BUF'), pw_p8=P['pw_p8'], dbt=DBT,
          pf_x=P['pf_x'], pf_y=P['pf_y'], pf_job=P['pf_job'], pf_tv=P['pf_tv'], pf_hold=P['pf_hold'], ENG_FE02V=E['ENG_FE02V'], ENG_FE03V=E['ENG_FE03V'], ENG_FPAR=E['ENG_FPAR'], QIMM=S['xm_id'] + 1, QVAL=SP[k + 1], E768=E768)
 for n in ('pf_x', 'pf_y', 'pf_job', 'pf_tv', 'pf_hold', 'ENG_FE02V', 'ENG_FE03V', 'ENG_FPAR'): assert 0x8AD9 <= v[n] < 0x8AD9 + 34, (n, hex(v[n]))
 open('build/dbg/syms.6502', 'w').write(''.join(f'{n} = &{x:04X}\n' for n, x in v.items()) + f'CN = {len(dif)}\n')
