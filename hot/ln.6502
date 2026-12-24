@@ -40,7 +40,7 @@ ln_en = ln_c + 1
     CPY ln_l
     BCS ln_c0
     LDA jq_g                    \ (rq; E75) the whole cell rows from here on, as many as there is room for, go to the long slot's queue as one image: 9 quanta, and 9 a row and 9 a column of it
-    CMP #48                     \ (one row of eight columns: fewer columns are drawn: to try in vain at every row is dearer)
+    CMP #49                     \ (one row of eight columns: fewer columns are drawn: to try in vain at every row is dearer)
     BCC ln_pj
     LDX jq_n
     CPX #JQN

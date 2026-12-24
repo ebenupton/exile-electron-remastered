@@ -53,10 +53,10 @@ for s, p in ((0x39, 0x0C), (0x39, 0x35), (0x23, 0x0C), (0x47, 0x3E)):
     for ac in (0, 1):
         I = [K.hotrect(s, p, ac, o) for o in (0, 1)]; m[0x8000:0xC000] = SP; m[P:P + 256] = I[0]; m[P + 256:P + 544] = I[1]
         for o in (0, 1):
-            call(Y['ln_mk'], y=2 * o); T = m[Y['ln_t'] + 33 * o:Y['ln_t'] + 33 * o + 33]; L = [r for r in range(32) if any(I[o][k * 32 + r] for k in range(8 + o))]; nx = lambda r: min([z for z in L if z > r] + [64])
+            m[Y['q_odd']] = 16 * o; call(Y['ln_mk'], y=2 * o); T = m[Y['ln_t'] + 33 * o:Y['ln_t'] + 33 * o + 33]; L = [r for r in range(32) if any(I[o][k * 32 + r] for k in range(8 + o))]; nx = lambda r: min([z for z in L if z > r] + [64])
             if [*T] != [nx(r) for r in range(32)] + [nx(-1)] or c.y != 2 * o: bad += 1; print('TABLE', hex(s), hex(p), o)
         for o in (0, 1):
-            call(Y['ln_mk'], y=2 * o)
+            m[Y['q_odd']] = 16 * o; call(Y['ln_mk'], y=2 * o)
             for ph in range(8):
                 for t in range(10):
                     for jg in (0, 145, 60):
