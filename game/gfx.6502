@@ -10,7 +10,7 @@ GF_FAR_Y = 33                   \ ... or this many lines
 
 cm_e = CM : cm_p = CM + 4       \ (E85) from the man to the aim; the window's aim: x low, x, y low, y, in the game's units
 cm_n = CM + 8                   \ (at 0 across, at 2 down) loops that the aim still follows him
-cm_t = CM + 11 : cm_m = CM + 13 \ not 0: the aim has moved this loop
+cm_d = CM + 9 : cm_t = CM + 12 : cm_m = CM + 13      \ which way T last went (0, &FF); ...; not 0: the aim has moved this loop
 TQ_X = cm_p + 1 : TQ_XL = cm_p : TQ_Y = cm_p + 3 : TQ_YL = cm_p + 2
 .gf_up      EQUB 0              \ 1 as usual; 0 no window yet: this loop jumps, to the game's camera; 2 the aim has gone far in this loop; &80 it had in the last: this loop jumps to it
 .gf_loops                       \ (the harness prints it: no count any more)
@@ -150,7 +150,11 @@ CMN = 7
     LDA cm_n,X
     BEQ cm_3
     DEC cm_n,X
-    STA cm_m
+    LDA this_object_vel_x,X     \ (only the way T went: when he turns back he moves in the view: each step back is another on again, and paid for)
+    EOR cm_d,X
+    BMI cm_3
+    STX cm_m
+    INC cm_m                    \ (1, 3)
     JSR cm_pe                   \ with him ...
     LDA scroll_square_x_velocity_low,X      \ ... and, while T moves, an eighth of what is left to it (not when it stands: a drift of its own, seen, and paid for)
     ORA scroll_square_x_velocity_high,X
@@ -179,9 +183,11 @@ CMN = 7
 .cm_3
     LDA scroll_square_x_velocity_low,X
     ORA scroll_square_x_velocity_high,X
-    BEQ P% + 7
+    BEQ P% + 12
     LDA #CMN
     STA cm_n,X
+    LDA scroll_square_x_velocity_high,X
+    STA cm_d,X
     SEC                         \ from him to the aim
     LDA cm_p,X
     SBC this_object_x_low,X
