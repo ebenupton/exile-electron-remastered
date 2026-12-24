@@ -1,13 +1,13 @@
 \ memo.6502 -- the square memo's tables (docs/minimal-port-plan.md section 14), in main memory after the cold area,
 \ part of the image the loader puts there.  calculate_background (min/exile.6502) is a pure function of square_x and
 \ square_y and tables nothing writes (background_lookup, map_data); determine_background keeps its result for the
-\ last square that fell on each of 128 places (place: (square_y * 16 EOR square_x) AND 127; the square's own x and y
+\ last square that fell on each of 128 places (place: (square_x * 8 EOR square_y) AND 127, P96; the square's own x and y
 \ are the tag) and, on a hit, goes straight to dbg_post, which is never memoised (background objects' squares search
-\ the hash table and run handlers there, every time).  The tables start with no square in them: a place's tag x must
-\ have the place's low four bits, and is given the others.
+\ the hash table and run handlers there, every time).  The tables start with no square in them: a place's tag is x = 0 and
+\ the y of the place beside it.
 ASSERT (P% AND &7F) = 0         \ (main/layout.6502's MEMO_ORG: a table of 128 read by abs,Y from &xx00 or &xx80 crosses no page: section 27)
-.mm_x       FOR i, 0, 127 : EQUB i EOR 1 : NEXT    \ the square: x, y
-.mm_y       FOR i, 0, 127 : EQUB 0 : NEXT
+.mm_x       FOR i, 0, 127 : EQUB 0 : NEXT          \ the square: x, y
+.mm_y       FOR i, 0, 127 : EQUB i EOR 1 : NEXT
 .mm_r       FOR i, 0, 127 : EQUB 0 : NEXT          \ calculate_background's result (dbg_post's A)
 .mm_m       FOR i, 0, 127 : EQUB 0 : NEXT          \ ... and what it leaves that is read afterwards: square_is_mapped_data
 .mm_d       FOR i, 0, 127 : EQUB 0 : NEXT          \ ... and zp_various_9d (o3-memo: as get_wall_start leaves it, where mm_wv is kept)

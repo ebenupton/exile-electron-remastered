@@ -5,12 +5,14 @@
 \ unless the game asks again.  (pan, section 55: the shudder is no longer here: it is the tail's column target, pt_re; the stub's main-
 \ memory lw_fx and this bank's pf_qk, with its tables, are gone.)  A lost
 \ (E57: the stub does this itself now, in line, main/lwaft.6502.  Its 18 bytes, which hold the timed code after them where it is, are the next's)
-\ pt_f5 (E59): PF_YF &80 (hot/dx.6502 xr_hd): the game stands still for an op that needs a clean tail, and nothing is drawn till then: five squares, not two: the
-\ strip is made in two tails instead of five.  Five take 7,000 cycles at the most, 110 units; a tail that makes two has 101 left after them, and makes no step of its own
-.pt_f5
-    JSR pf_fill
-    JSR pf_fill
-    JSR pf_fill
-    JSR pf_fill
-    JSR pf_fill
-    JMP pt_5e
+\ pt_far (E71, in the place of E59's five squares, which E69 made needless: 18 bytes, so that the timed code after them stays where it is): C = 1: the window is more than PF_TV
+\ lines from its target (as pt_h's own test: exact for any distance the window ever has)
+.pt_far
+    LDA pf_tgy
+    SEC
+    SBC pf_y
+    CLC
+    ADC #PF_TV
+    CMP #2 * PF_TV + 1
+    RTS
+    SKIP 5

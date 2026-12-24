@@ -563,3 +563,10 @@ The start rule (E53) had a price that the windows did not show: on B1 the game s
 - **E69, the wait.** The first tail that fails an op the game waits for asks the playfield for the small thing (no squares, no step of the tail's own: 124 to 143 units) if that would hold it; if not, or if it did not after all, the window is held (`PF_HLD`): no step chosen, no square made. The tail after that is one the stub leaves without the playfield's work:
   192 units, which starts any op. Small, held, whole: four fields at the most by construction, and no op can wait for something the wait itself prevents. (Two forms before this one could, and stopped the game on B1, at loops 13,361 and 4,233.) The window is held in 0.38% of fields, one or two running, the game standing still.
 - E59's five squares are no longer asked for (tile/eqw.6502 pt_f5 is dead code, left where it is).
+- The save proof at 20,000 failed on the first build with E69: the pool's place last filled (`bf_i`) and the request (`PF_YF`) outlived a save in the game that went on, and a restored one began without them: one field's difference 1,704 loops later. Both are reset at every start now (`sp_init`).
+
+## E71 The window keeps up with a long fall
+The man falls so many lines a loop; with loops 15% shorter that is 3.3 lines a field, and the window made 2.8: in B2's scene 3000 it fell 118 lines behind (fin13: 22), the man all but off the screen. It can go four a field, two by the slot and two by the tail, but a tail that makes map squares cannot step.
+- More than four lines behind (`PF_TV`, was eight), such a tail makes four squares, not two: half as many tails are lost to them.
+- An op nobody waits for no longer gets a tail without squares (E56) while the window is more than eight lines behind.
+Scene 3000: most 22 lines behind again; the six worst scenes 3.30 lines a field (fin13 3.19; before this 11.2).

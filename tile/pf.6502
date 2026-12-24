@@ -120,7 +120,7 @@ ENDIF
 PF_WANTAT = &A4BA               \ (jump: pf_want's place, and pf_hb's: fixed)
 PF_HBAT = &A4F3
 PJ_ALL = 0                      \ (jump) 1: the whole ring as it always was after pf_init; 0: only what can be shown
-PF_TV = 8                       \ (the tail's double vertical step: more than PF_TV lines from the target)
+PF_TV = 4                       \ (the tail's double vertical step: more than PF_TV lines from the target)
 ORG PF_G1
 GUARD PF_G1E
 \ ---- the variables
@@ -281,6 +281,9 @@ ENDIF
     JSR pq_chk                  \ (W23: made again only if the unshaken window's squares have changed since the last make: pq_chk, the bank's end)
 .pq_t1
     JMP pf_tail
+.pt_4
+    JSR pf_fill
+    JSR pf_fill
 .pt_5e                          \ (E59: after pt_f5's five, tile/eqw.6502) (the request stays, with its hold: the end of the game's wait takes it back, hot/po.6502 sd_wt); pf_busy &80 to &C0
     LDA pf_busy
     LSR A                       \ (C = 0)
@@ -2149,18 +2152,18 @@ ENDIF
 \ pt_fz (E56): pf_tail's two squares; but if an op was passed over for want of time in the last tail (PF_YF 1: hot/dx.6502 xr_hd) none this once: a strip
 \ takes five tails of the eight that its next step leaves it.  Never two tails running (2, then 0)
 .pt_fz
-    LDX PF_YF
+    LDA PF_YF
     BEQ pt_ff
-    BPL P% + 5
-    JMP pt_f5                   \ (E59: five: tile/eqw.6502)
-    TXA                         \ (1, or 5 while the game stands still: none; then 2, 6: two)
-    LSR A
+    LSR A                       \ (1, or 5, PF_HLD while the game stands still: none; then 2, 6: two)
     BCS pt_fy
     LDA #0
     STA PF_YF
 .pt_ff
     JSR pf_fill
     JSR pf_fill
+    JSR pt_far                  \ (E71) far behind, two more: a tail that makes squares cannot step for itself, so the fewer there are, the more fields go four lines: a long fall
+    BCC P% + 5                  \ is 3.3 lines a field now that the loops are this short, and with two squares a tail the window made 2.8 and fell 118 behind
+    JMP pt_4
     JMP pt_re
 .pt_fy
     INC PF_YF
@@ -2176,7 +2179,7 @@ ORG PF_TAILB - &100             \ (W2) the page below the tails: a palette byte'
 INCLUDE "tile/jki.6502"         \ (jump: code in the entries of bytes that are no palette of any square: mkpf.py checks them)
 ASSERT P% <= pf_ki + 256
     SKIP pf_ki + 256 - P%
-ASSERT pf_end <= PF_AFT AND PF_AFT + &98 <= pf_ki
+ASSERT pf_end <= PF_AFT AND PF_AFT + &97 <= pf_ki
 ORG PF_TAILB                    \ (section 50) the engine's tails, as its build would have made them in its line blocks (each block
 .pf_tails                       \ jumps to its own: elkgame WTAILB), the host's to patch two of: tail i, i = 8 x the row's parity + k,
 FOR i, 0, 15                    \ loads the blip's value, the next line's entering byte (HBUF0 + 1 + k, or 9 + k for k < 6 of an odd
@@ -2260,7 +2263,7 @@ ORG TH_MAP
 TH_MAPX                         \ (wa: the map lookup's thunk, the same bytes in the fourth bank: common/ipc.6502)
 PF_TOP = GATE6 - 77             \ the bank's last page: pf_slot's jobs' entries (one page: its JMP's low byte alone is looked up)
 ASSERT P% <= PF_TOP
-ASSERT pf_end <= PF_AFT AND PF_AFT + &98 <= PF_TOP     \ (AF: the stub's part in this bank, main/lwaft.6502, laid in by main/mkgame.py)
+ASSERT pf_end <= PF_AFT AND PF_AFT + &97 <= PF_TOP     \ (AF: the stub's part in this bank, main/lwaft.6502, laid in by main/mkgame.py)
 ORG PF_TOP
 .pf_jcol_r
     LDX #0

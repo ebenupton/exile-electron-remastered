@@ -330,7 +330,7 @@ INCLUDE "hot/dx.6502"
 .sq_0
     LDA #XB_SQ
     BVC sq_1
-    LDA #0                      \ (E59: five squares: no time for anything)
+    LDA #XB_S4                  \ (E71: four squares)
 .sq_1
     LDY iq_y
     BEQ P% + 4
@@ -503,6 +503,8 @@ ORG SPLOW_ORG                   \ (s47: main memory, the game's low image: main/
     STA W_w                     \ (s46: nothing drawn, nothing queued: every record empty; ret: no work for the tail)
     STA q_wr
     STA q_rd
+    STA bf_i                    \ (the pool's place last filled, the request to the playfield: they decide which tail holds an op, so a restored game and one that goes on after
+    STA PF_YF                   \ its save must begin alike in them: the save proof at 20,000, as bk_s below)
     LDX #31
 .si_r
     STA R_n,X

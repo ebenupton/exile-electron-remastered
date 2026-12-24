@@ -30,6 +30,7 @@ XB_ID  = 165                    \ nothing: no step prepared
 XB_ST  = 147                    \ a step prepared (sp_field's particles' work)
 XB_YF  = 136                    \ map squares left for this field (E56), whatever else it did
 XB_SQ  = 101                    \ map squares made (two, nearly always)
+XB_S4  = 56                     \ (E71) four squares made: XB_SQ less two of pf_sq's most (1,387 cycles)
 XB_LD  = 16                      \ an L job's draw: this + 8 a column + its record's cost (xr_ci), a record it drew (pm, plan section 65: a bound)
 XB_TV  = 28                     \ the tail's own vertical step
 ASSERT XB_NT = 192               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
@@ -328,6 +329,13 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
 .xr_yf
     LDA dw_wf
     BNE xr_ys
+    LDA TH_TG + 2               \ (E71: nor while the window is more than eight lines behind its target: its squares are what lets it catch up)
+    SEC
+    SBC w_y
+    CLC
+    ADC #8
+    CMP #17
+    BCS xr_wt
     LDA PF_YF                   \ (E56) it would fit in a tail that makes no squares: the playfield asked to leave them next time, if it did not last time.  (Not for an op that
     BNE P% + 5                  \ needs a clean tail: that comes after the last square, so the sooner they are made the better)
     INC PF_YF

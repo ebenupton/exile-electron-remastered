@@ -1,0 +1,679 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2172,10 +2172,6 @@
+ .scroll_offset_y
+     equb $00
+ .player_object_number
+-    equb $00
+-.water_level_low
+-    equb $00
+-.water_level
+     equb $00
+ ; Area: cold
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+\ No newline at end of file
+@@ -2549,20 +2545,18 @@
+ .no_objects_to_create
+     RTS
+ .no_background_object_in_hash
+-    LDX zp_various_9d ; background_object_number
+-    LDA lookup_for_unmatched_hash,X
++    LDA lookup_for_unmatched_hash,Y ; (Y = the background object's number: bg_have's)
+     EOR square_orientation
+     BCS L1761                   ; (always: C = 1 from the BCS that came here)    ; port: ok (always taken)
+ 
+ .determine_background
+     LDX #$00
+     STX new_object_data_pointer
+-    LDA square_y
++    LDA square_x                ; (P96) the place: (square_x * 8 EOR square_y) AND 127
+     ASL A
+     ASL A
+     ASL A
+-    ASL A
+-    EOR square_x
++    EOR square_y
+     AND #$7F
+     TAY
+ .p_lg_gwm_k                     ; (GWM-lite) entered here by gw_slow with Y = the place, X = 0, new_object_data_pointer = 0 (C, N, Z: dead, the CMP below)
+\ No newline at end of file
+@@ -2962,8 +2956,6 @@
+     equb $00
+ ; Area: hot
+ .collided_in_last_cycle
+-    equb $00
+-.player_teleporting_flag
+     equb $00
+ .main_loop
+ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: sprites, the window: min/gfx.6502)
+\ No newline at end of file
+@@ -3613,7 +3605,8 @@
+ .L1BDB
+     LDA this_object_offscreen
+     AND #$08
+-    AND player_teleporting_flag
++.tf_op
++    AND #$00                    ; (P96) SMC: player_teleporting_flag
+     BNE so_rare
+ IF SUBSQ                        ; (section 77: the measuring build's sub-square term)
+     LDY p_gfh4t-4,X                 ; (section 92: funny_table_19a7's bytes at X = 4, 8, 12: the radius, for the call only)
+\ No newline at end of file
+@@ -3689,7 +3682,7 @@
+     LDX current_object
+     BNE not_player3                                 ; is it the player?
+     DEX
+-    STX player_teleporting_flag
++    STX tf_op+1    ; player_teleporting_flag
+ .not_player3
+     CMP #$10 ; half way through the teleport, change the square
+     BNE no_teleport_square_change
+\ No newline at end of file
+@@ -3698,7 +3691,7 @@
+ .o_y09
+     LDX current_object
+     BNE not_player4                                 ; is it the player?
+-    STX player_teleporting_flag
++    STX tf_op+1    ; player_teleporting_flag
+ .not_player4
+     JMP o_b8b                   ; (g84: outlined, rare: o_b8b)
+ .p_ob8b_r                    ; (g84: o_b8b returns here)
+\ No newline at end of file
+@@ -3759,7 +3752,7 @@
+     LDA velocity_y                  ; y pass writes velocity_y only), and with velocity_y 0 too the inlined calculate_angle below works on (0, 0)
+     BNE L1C87                       ; and leaves constants: some_kind_of_velocity 0, angle &1F (the quotient &8F rotated, angle_modification_table + 7 = 0),
+     STA some_kind_of_velocity       ; the three sign bits 7, V = 0 from its last SBC, and timer_2 / 2 >= 0 always skips the wind.  A, X, Y, C, N, Z
+-    LDA #$1F                        ; are dead at no_wind (loaded there; CPY #0 before the handler); ca_tmp and wia_or + 1 are scratch written
++    LDA #$1F                        ; are dead at no_wind (loaded there; CPY #0 before the handler); the quotient and wia_or + 1 are scratch written
+     STA angle                       ; before every read, so they are not stored)
+     LDA velocity_signs_OR_pixel_colour
+     ASL A
+\ No newline at end of file
+@@ -3900,9 +3893,10 @@
+     LDA object_stack_x,X        ; (P05: loaded last, X still the slot: the range test below needs no reload)
+     STA this_object_x
+     STA this_object_x_old
+-    CPY whistle2_played         ; (the water level is worked out where it is wanted: p_wl_wet)
++.w2_op
++    CPY #$FF                    ; (P96) SMC: whistle2_played       ; (the water level is worked out where it is wanted: p_wl_wet)
+     BNE not_being_used
+-    ROR whistle2_played         ; (C = 1) reset whistle2_played
++    ROR w2_op+1         ; (C = 1) reset whistle2_played
+ .not_being_used
+ .no_anti_gravity
+                                 ; (the object accelerations are 0: p_acy_nz, p_acx_nz)
+\ No newline at end of file
+@@ -4067,7 +4061,7 @@
+     JSR damage_object        ; take damage from colliding with scenery
+     STA this_object_energy
+ .not_player2
+-    LDX object_collision_with_other_object_top_bottom
++    LDX oc_op+1    ; object_collision_with_other_object_top_bottom
+     BNE p_np2_c                     ; (R3-05) another object was hit (rare): the sums, out of line below
+     LDA wall_collision_top_minus_bottom ; none: the byte is as it was (ASL of 0, ORA, STA: nothing), and N is its bit 7
+     BMI L1B98                       ; (N is the stored byte's bit 7: no BIT needed)
+\ No newline at end of file
+@@ -4236,6 +4230,7 @@
+     JMP not_exploding
+ .p_acy_pbigi                            ; Port: the rare tails need Y = A (the hot path keeps A alone)
+     TAY
++    BMI p_acy_2ai                       ; (P96: &80 up, as nearly all here are: no limit)
+ .p_acy_joini
+     CMP #$40                            ; fall through only if A is in &40..&7F
+     BCC p_acy_2ai
+\ No newline at end of file
+@@ -4288,6 +4283,7 @@
+     JMP p_acx_joini
+ .p_acx_pbigi                            ; Port: the rare tails need Y = A (the hot path keeps A alone)
+     TAY
++    BMI p_acx_2ai                       ; (P96: &80 up, as nearly all here are: no limit)
+ .p_acx_joini
+     CMP #$40                            ; fall through only if A is in &40..&7F
+     BCC p_acx_2ai
+\ No newline at end of file
+@@ -4431,7 +4427,7 @@
+     LDA #$00
+     STA wall_collision_angle
+     STA wall_collision_frict_y_vel
+-    STA object_collision_with_other_object_top_bottom ; (its two setters mark the group)
++    STA oc_op+1 ; (its two setters mark the group)  (object_collision_with_other_object_top_bottom)
+     LDA #p_wb_clean-p_wb_grp
+     STA p_wb_j+1                ; (the group is written: clean again)
+     STA object_onscreen         ; (bit 7 clear: only the sign is ever read; its one setter marks the group)
+\ No newline at end of file
+@@ -5008,7 +5004,7 @@
+     EOR square_x
+     AND #$7F
+     TAY
+-    LDA player_teleporting_flag                     ; no stars while player teleporting
++    LDA tf_op+1                     ; no stars while player teleporting  (player_teleporting_flag)
+     ORA mm_m,Y                                      ; no stars inside the spaceships
+     BMI p_ost_t0
+     LDY #$4D ; &4d = stars
+\ No newline at end of file
+@@ -5282,32 +5278,37 @@
+     BEQ ca_z                    ; nothing to divide
+ .ca_go
+     CMP some_kind_of_velocity
+-    LDY #$10                ; LDY leaves C alone
+-    BCC *+5
++    LDY #$80                ; (P96) the quotient's bits go into Y by their weights, 8, 4, 2, 1: only a 1 costs anything (it was a byte shifted at
++    BCC *+6                 ; every step); &80 is the sentinel that makes C = 1 at the end.  LDY and INY leave C alone
+     SBC some_kind_of_velocity
+-    INY                     ; angle = &10 + carry
+-    STY ca_tmp                  ; the quotient accumulates in a bank-local byte: sideways RAM, not main-RAM zero page
++    LDY #$88
+     ASL A
+     CMP some_kind_of_velocity
+-    BCC *+4
++    BCC *+8
+     SBC some_kind_of_velocity
+-    ROL ca_tmp
++    INY
++    INY
++    INY
++    INY
+     ASL A
+     CMP some_kind_of_velocity
+-    BCC *+4
++    BCC *+6
+     SBC some_kind_of_velocity
+-    ROL ca_tmp
++    INY
++    INY
+     ASL A
+     CMP some_kind_of_velocity
+-    BCC *+4
++    BCC *+5
+     SBC some_kind_of_velocity
+-    ROL ca_tmp
++    INY
+     ASL A
+     CMP some_kind_of_velocity ; step 5: only the carry matters, the remainder in A is dead
++    STY ca_q+1
+     LDA velocity_signs_OR_pixel_colour ; velocity_signs (LDA/AND/TAY/LDA leave C alone)
+     AND #$07
+     TAY
+-    LDA ca_tmp
++.ca_q
++    LDA #$00                ; SMC: the quotient's first four bits, and the sentinel
+     ROL A                   ; the fifth quotient bit; the sentinel (bit 7 of the quotient) goes out to C, so C=1 as before
+     EOR angle_modification_table,Y
+     STA angle
+\ No newline at end of file
+@@ -5322,8 +5323,6 @@
+     STA angle
+     SEC                         ; (the sentinel's bit)
+     RTS
+-.ca_tmp
+-    equb 0                  ; calculate_angle's quotient accumulator (hot-bank local; angle gets only the final value)
+ ;;  leaves with A = support_delta_x_low, &b7 = support_delta_y_low, &b8 = delta_magnitude
+ ;;  returns &b7 as y_vel, A as x_vel
+ .get_opposite_velocities
+\ No newline at end of file
+@@ -5408,12 +5407,11 @@
+     ; the square's final byte in mm_wv and the type in mm_d.  The kept test is the outcome's, below)
+     STX L248F+1
+     TAX
+-    LDA square_y
++    LDA square_x                ; (P96) the place: (square_x * 8 EOR square_y) AND 127
+     ASL A
+     ASL A
+     ASL A
+-    ASL A
+-    EOR square_x
++    EOR square_y
+     AND #$7F
+     TAY
+     LDA square_x
+\ No newline at end of file
+@@ -6323,8 +6321,6 @@
+ ; Area: low
+ .object_being_fired
+     equb $FF
+-.whistle2_played
+-    equb $FF
+ ; Area: hot
+ .object_spans_two_squares_x
+     equb $00
+\ No newline at end of file
+@@ -6348,9 +6344,6 @@
+     equb $EA; (unused)
+ .support_granularity_y_and
+     equb $F8
+-; Area: low
+-.object_collision_with_other_object_top_bottom
+-    equb $00
+ ; Area: hot
+ .object_collision_with_other_object_sides
+     equb $00
+\ No newline at end of file
+@@ -6745,8 +6738,7 @@
+     SBC this_object_x_max+0
+     BPL p_lg_lo_x
+ .sux_in
+-    STA sux_hi+1
+-    LDX object_stack_sprite,Y
++    STA sux_hi+1                ; (P96: X is its sprite still, from sup_in)
+     LDA sprite_width_lookup,X
+     ORA #$0F
+     SEC
+\ No newline at end of file
+@@ -6777,33 +6769,35 @@
+     BNE L2B10 ; is the player supporting
+     CMP object_held                                     ; the object they're holding?
+     BEQ L2B2F ; if so, ignore this and continue loop
+-.L2B10
+-    TAX
++.L2B10                          ; (Y = A, the object)
+     ADC timer_4                                       ; (INL) increment_timers in line: the same instructions, the RTS gone
+     ADC timer_1
+-    STA timer_1
++    STA sr_1+1                                        ; (P96: three of the four go straight into the second step's operands)
+     ADC timer_3
+-    STA timer_3
++    STA sr_3+1
+     ADC timer_2
+-    STA timer_2
++    STA sr_2+1
+     ADC timer_4
+     STA timer_4
+     ORA this_object_supporting                  ; only note the support half the time
+     BPL L2B1A
+-    STX this_object_supporting                  ; note the supported object
++    STY this_object_supporting                  ; note the supported object
+ .L2B1A
+     ADC timer_4                                       ; (INL) increment_timers in line: the same instructions, the RTS gone
+-    ADC timer_1
++.sr_1
++    ADC #$00                                          ; SMC: timer_1
+     STA timer_1
+-    ADC timer_3
++.sr_3
++    ADC #$00                                          ; SMC: timer_3
+     STA timer_3
+-    ADC timer_2
++.sr_2
++    ADC #$00                                          ; SMC: timer_2
+     STA timer_2
+     ADC timer_4
+     STA timer_4
+     ORA object_stack_supporting,Y
+     BPL L2B27 ; only note the support in the stack half the time
+-    LDA current_object
++    TXA                                         ; (current_object: X is as p_sup_found loaded it)
+     STA object_stack_supporting,Y
+ .L2B27
+     LDX object_stack_type,Y
+\ No newline at end of file
+@@ -6889,7 +6883,7 @@
+     STA number_particles_OR_this_object_gravity_flags ; collision_velocity_flags
+     LDA object_collision_with_other_object_sides+1,Y ; &10 (x direction) or &40 (y direction)
+     AND #$C0
+-    STA object_collision_with_other_object_top_bottom
++    STA oc_op+1    ; object_collision_with_other_object_top_bottom
+     LDA #$00
+     STA p_wb_j+1                ; (the write-back clears it)
+     LDA #$02                    ; alter velocity to discourage overlap: up for a distance above 0 (Y = 4, 6), down for one below
+\ No newline at end of file
+@@ -7087,7 +7081,7 @@
+     JSR play_sound                                  ; sound a note
+     equb $B0,$24,$B6,$E2; sound data
+     LDA current_object
+-    STA whistle2_played                             ; mark the whistle as being played
++    STA w2_op+1                             ; mark the whistle as being played  (whistle2_played)
+     BPL play_whistle_sound
+ ;;  (deactivate)
+ .play_whistle_1
+\ No newline at end of file
+@@ -7123,10 +7117,10 @@
+     BCS wl_range3
+ .L2CC4                                             ; entered with carry clear
+     LDA water_level_low_by_x_range,X               ; the water level depends on where we are
+-    STA water_level_low
++    STA wl_op+1    ; water_level_low
+     SBC water_level_low_by_x_range+1               ; (C=0: SBC m = A-m-1, as CLC:SBC was)
+     LDA water_level_by_x_range,X
+-    STA water_level
++    STA wh_op+1    ; water_level
+     SBC water_level_by_x_range+1 ; water_level_by_x_range_range1               ; unless range 1 (the endgame water level)
+     LDX #$01 ; is above, in which case we use that
+     BCS wl_clc
+\ No newline at end of file
+@@ -7310,9 +7304,8 @@
+     BCS p_ww_f                  ; not above the endgame's level (range 1) either: a flood, or range 1 itself
+     CMP water_level_by_x_range,X
+     BCC p_ww_0                  ; above the water's square
+-.p_ww_c
++.p_ww_c                         ; (C = 1)
+     LDA this_object_y_max_low
+-    SEC
+     SBC water_level_low_by_x_range,X
+     TAY
+     LDA this_object_y_max
+\ No newline at end of file
+@@ -7387,22 +7380,21 @@
+     ; HI(wall_base_y_lookup) at the end as it leaves it.  Anything else (another square in the place, a background
+     ; object's square) goes to the routine, which makes the place and the compares again)
+     STX intro_one               ; (0: the plotting uses the byte too, so not left out: g3a's FP did, and 4 of 112 positions differed)
+-    LDA this_object_y
+-    STA square_y
++    LDA this_object_x
++    STA square_x
++    ASL A                       ; (P96) the memo's place: (square_x * 8 EOR square_y) AND 127
+     ASL A
+     ASL A
+-    ASL A
+-    ASL A
+-    EOR this_object_x           ; (P07: this_object_x read twice, not three times)
++    EOR this_object_y
+     AND #$7F
+     TAY
+-    LDA this_object_x
+-    STA square_x
+-    CMP mm_x,Y
+-    BNE p_wl_m
+-    LDA square_y
++    LDA this_object_y
++    STA square_y
+     CMP mm_y,Y
+     BNE p_wl_m
++    LDA square_x
++    CMP mm_x,Y
++    BNE p_wl_m
+     LDA mm_wv,Y
+     BEQ p_wl_slow               ; (GWMB: C = 1 here, the CMP above was equal)
+     AND #$3F                    ; (square_orientation is for the handlers: made at p_wl_hs; a plain square's is not read)
+\ No newline at end of file
+@@ -7419,7 +7411,8 @@
+     ADC #$00
+     ORA mm_w2,Y
+     ORA this_object_water_level
+-    ORA object_collision_with_other_object_top_bottom
++.oc_op
++    ORA #$00                    ; (P96) SMC: object_collision_with_other_object_top_bottom
+     BNE p_wl_cp
+     BIT object_spans_two_squares_x
+     BMI p_wl_x
+\ No newline at end of file
+@@ -7461,12 +7454,11 @@
+     BCC p_wl_cp
+     STY gw_i
+     INC square_x
+-    LDA square_y
++    LDA square_x                ; (P96) the place: (square_x * 8 EOR square_y) AND 127
+     ASL A
+     ASL A
+     ASL A
+-    ASL A
+-    EOR square_x
++    EOR square_y
+     AND #$7F
+     TAY
+     LDA square_x
+\ No newline at end of file
+@@ -7500,12 +7492,11 @@
+     BPL L2F2D
+ .p_wl_two
+     INC square_y
+-    LDA square_y                ; (R4-06) get_wall_start_80_83's memo hit in line (as the first square's: P08): same stores, to &80-&83 by name;
++    LDA square_x                ; (R4-06) get_wall_start_80_83's memo hit in line (as the first square's: P08): same stores, to &80-&83 by name;
+     ASL A                       ; X is not touched (the routine kept it in L248F+1 and gave it back)
+     ASL A
+     ASL A
+-    ASL A
+-    EOR square_x
++    EOR square_y
+     AND #$7F
+     TAY
+     LDA square_x
+\ No newline at end of file
+@@ -7961,8 +7952,7 @@
+     AND p_wb_j+1
+     STA p_wb_j+1
+     JSR calculate_angle_from_velocities
+-    STA wall_collision_angle
+-    SEC
++    STA wall_collision_angle    ; (C = 1, as calculate_angle leaves it)
+     SBC #$60
+     AND #$C0
+     ASL A
+\ No newline at end of file
+@@ -8004,8 +7994,7 @@
+     BCC mn_ic
+     INC this_object_x,X
+     BCS mn_ic
+-.mn_s1
+-    CLC
++.mn_s1                          ; (C = 0: N = 1 comes only from the CPY #2 of 0 or 1)
+     ADC this_object_x_low,X
+     STA this_object_x_low,X
+     BCS mn_ic
+\ No newline at end of file
+@@ -8026,8 +8015,7 @@
+     STA wall_collision_post_angle
+     LDY some_kind_of_velocity
+     STY wall_collision_frict_y_vel
+-    SEC
+-    SBC wall_collision_angle
++    SBC wall_collision_angle    ; (C = 1, as calculate_angle leaves it)
+     STA angle
+     BPL L30D2
+     SBC #$C0
+\ No newline at end of file
+@@ -9097,8 +9085,6 @@
+     equb $00
+     equb VH-1                       ; Port: (7; 3)
+ ; Area: hot
+-.los_consider_water
+-    equb $00
+ ; Area: low
+ .door_data_pointer_store
+     equb $00
+\ No newline at end of file
+@@ -9238,9 +9224,11 @@
+     LDA square_x
+     JSR get_water_level_for_x
+     LDA los_yl+1 ; square_y_low
+-    CMP water_level_low
++.wl_op
++    CMP #$00                    ; (P96) SMC: water_level_low
+     LDA square_y
+-    SBC water_level
++.wh_op
++    SBC #$00                    ; SMC: water_level
+     TAY                         ; (WG-b) the rows between the line's start and the water
+     ROR A
+     ROR A
+\ No newline at end of file
+@@ -9294,7 +9282,7 @@
+     LDA #$00                    ; SMC: the longest line that cannot meet the water's level (los_w)
+     CMP p_lg_los_l0+1
+     BCC p_lg_los_wk
+-    LSR los_consider_water
++    LSR lw_op+1    ; los_consider_water
+     LDY #LO(los_ignore_water - (L3642+2))
+     EQUB &2C
+ .p_lg_los_wk
+\ No newline at end of file
+@@ -9414,12 +9402,13 @@
+     EOR support_overlap_x_low_OR_wall_sprite
+     BPL p_lg_los_wall           ; if so, there's an obstruction
+ .p_lg_los_w
+-    BIT los_consider_water
++.lw_op
++    LDA #$00                    ; (P96) SMC: los_consider_water
+     BPL los_ignore_water ; is water considered a barrier?
+     LDA los_yl+1 ; square_y_low
+-    CMP water_level_low                             ; if so, have we passed through the water?
++    CMP wl_op+1                             ; if so, have we passed through the water?  (water_level_low)
+     LDA square_y
+-    SBC water_level                                 ; if so, there's an obstruction
++    SBC wh_op+1                                 ; if so, there's an obstruction  (water_level)
+ .L3670
+     BCC p_lg_los_wall           ; SMC: BCC or BCS (los_w)
+ .los_ignore_water
+\ No newline at end of file
+@@ -9431,12 +9420,10 @@
+ .p_lg_los_ob
+     LDX #$00                    ; SMC: the object
+     CLC ; no obstructions found; return carry clear
+-    equb $24; BIT &xx
+-.leave_with_carry_set
+-    SEC ; obstructions found; return carry set
++.leave_with_carry_set           ; (C = 1 on every way in: obstructions found; return carry set)
+     LDA #$FF
+     STA door_data_pointer_store
+-    STA los_consider_water                          ; consider water unless otherwise ignored
++    STA lw_op+1                          ; consider water unless otherwise ignored  (los_consider_water)
+ .L3683
+     RTS
+ .p_lg_los_s1
+\ No newline at end of file
+@@ -10069,7 +10056,7 @@
+     BIT something_about_player_angle
+     BPL L3B0B_a
+     LDA wall_collision_top_or_bottom
+-    ORA object_collision_with_other_object_top_bottom
++    ORA oc_op+1    ; object_collision_with_other_object_top_bottom
+     SEC
+     BPL L3B0B_c
+     JSR compare_wall_collision_angle_with_3962
+\ No newline at end of file
+@@ -10111,7 +10098,7 @@
+     BIT something_about_player_angle
+     BPL p_or0f
+     LDA wall_collision_top_or_bottom                  ; has it collided with a wall?
+-    ORA object_collision_with_other_object_top_bottom
++    ORA oc_op+1    ; object_collision_with_other_object_top_bottom
+     SEC
+     BPL L3A7C
+     JSR compare_wall_collision_angle_with_3962
+\ No newline at end of file
+@@ -10318,13 +10305,9 @@
+ .find_object_probabilities
+     equb $80,$FF,$20,$80
+ ; Area: hot
+-.nearest_object
+-    equb $00
+ .find_second
+     equb $00
+ ; Area: low
+-.nearest_distance
+-    equb $00
+ ; Area: cold
+ .find_first
+     equb $00
+\ No newline at end of file
+@@ -10349,8 +10332,8 @@
+     STA fo_f+1                  ; SMC: the first type
+     STY find_second
+     LDX #$FF
+-    STX nearest_object                              ; initially &ff
+-    STX nearest_distance                            ; initially &ff
++    STX no_op+1                              ; initially &ff  (nearest_object)
++    STX nd_op+1                            ; initially &ff  (nearest_distance)
+     INX
+     STX zp_various_a0 ; result                                        ; initially &00
+     STX number_particles_OR_this_object_gravity_flags ; count                                         ; initially &00
+\ No newline at end of file
+@@ -10433,14 +10416,15 @@
+ .L3CB2
+     JSR increment_timers
+     AND #$4F
+-    EOR nearest_distance
++.nd_op
++    EOR #$00                    ; (P96) SMC: nearest_distance
+     JSR is_object_close_enough                      ; otherwise, pick one at random
+     BCS find_object_next_object
+     LDA distance_OR_wall_sprite_4 ; distance
+ .find_object_store_distance
+-    STA nearest_distance
++    STA nd_op+1    ; nearest_distance
+     ASL zp_various_a0 ; result
+-    STX nearest_object
++    STX no_op+1    ; nearest_object
+ .find_object_next_object
+     LDX zp_various_9e ; y_store                                       ; move on to considering the next object
+ .find_object_skip
+\ No newline at end of file
+@@ -10452,7 +10436,8 @@
+     LDY #$FF
+     LSR zp_various_a0 ; result
+     LSR zp_various_a0 ; result                                        ; carry set to be result & &02
+-    LDX nearest_object
++.no_op
++    LDX #$00                    ; (P96) SMC: nearest_object
+     RTS
+     ; (P94) the last slot (Y) matched nothing or was the object itself: A as it was left (random numbers are made of it): the object's own y,
+     ; or the type, or for a range the type's range and &80
+\ No newline at end of file
+@@ -10477,7 +10462,7 @@
+     LDA #$00
+     JSR is_object_close_enough                      ; get distance to object
+     LDA distance_OR_wall_sprite_4 ; distance
+-    CMP nearest_distance                            ; is it nearer than earlier finds?
++    CMP nd_op+1                            ; is it nearer than earlier finds?  (nearest_distance)
+     BCC p_ob23_t0                  ; if nearer, store it
+     BCS p_ob23_t1                     ; if further away, ignore it
+ IF MIN=0
+\ No newline at end of file
+@@ -10666,7 +10651,7 @@
+     JSR increment_timers
+     AND #$1F ; consider a random distance &10 - &3f
+     ADC #$10
+-    LSR los_consider_water                          ; ignore water
++    LSR lw_op+1                          ; ignore water  (los_consider_water)
+     JSR line_of_sight_without_obstructions          ; are there any obstacles over that distance?
+     PLA
+     BCC store_square_x_y_in_tx_ty                   ; if not, we've got a route - use it
+\ No newline at end of file
+@@ -11481,7 +11466,7 @@
+     BNE p_oc12a_L41BD
+     JSR wl_this
+     LDA this_object_y
+-    CMP water_level                                     ; is the maggot machine above the water level?
++    CMP wh_op+1                                     ; is the maggot machine above the water level?  (water_level)
+     BCC p_oc12a_L41B7
+     LDA #$80
+     STA earthquake_triggered                    ; trigger earthquake!
+\ No newline at end of file
+@@ -11656,7 +11641,7 @@
+     LDY #$86
+     JSR L3C2B+1
+     BMI L42C9
+-    LDA nearest_distance
++    LDA nd_op+1    ; nearest_distance
+     CMP timer_2
+     BCS L42C9
+ .L42BE
+\ No newline at end of file
+@@ -11999,7 +11984,7 @@
+ ;;  Y = this_object_supporting ; CPY #&00
+ .o_c23                         ; (g84: outlined from lines 15248-15268 of the installed source: rare on every profile; a block of its own for the placement)
+     LDA #$09
+-    BIT object_collision_with_other_object_top_bottom
++    BIT oc_op+1    ; object_collision_with_other_object_top_bottom
+     BMI p_oc23_L44D1
+     LDA npc_speed
+     LSR A
+\ No newline at end of file
+@@ -12906,7 +12891,7 @@
+ .p_oc14b_t0
+     JMP no_chatter_song
+ .o_c14c                         ; (g84: outlined from lines 16080-16092 of the installed source: rare on every profile; a block of its own for the placement)
+-    LDX whistle2_played                         ; has whistle 2 been played?
++    LDX w2_op+1                         ; has whistle 2 been played?  (whistle2_played)
+     BMI p_oc14c_L494C ; no_whistle2
+     JSR is_object_close_enough_80
+     BCS p_oc14c_L494C ; is chatter close enough to the player?
+\ No newline at end of file
+@@ -13729,7 +13714,7 @@
+     DEX
+     BMI L4E94 ; is it underwater?
+     LDX loop_counter_every_10
+-    STX object_collision_with_other_object_top_bottom
++    STX oc_op+1    ; object_collision_with_other_object_top_bottom
+     JSR p_wb_mark               ; (the write-back clears it)
+ .L4E94
+     LDA #$10
+\ No newline at end of file

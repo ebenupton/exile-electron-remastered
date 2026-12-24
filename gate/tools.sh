@@ -14,3 +14,6 @@ wait
 python3 hot/mksp.py report > $G/hot.log 2>&1
 for f in lwtest bftest lntest rqtest optest cutest cuttest tcheck ebtest kftest pslot pstep pmake kbtest pcal jcal sim sim-k12 sim-near sim-corner sqcheck memcheck hot; do echo "== $f: $(tail -${TL:-2} $G/$f.log | cut -c1-300 | tr '\n' ' ')"; done
 echo "== pftb:"; grep -E "^pftb|^timing|^lock|^leak" $G/pftb.log | cut -c1-300
+# the verdict (2026-12-24: a line of memcheck's had said OTHER ACCESSES for a day, and nobody saw it): a tool that says so, or did not end
+V='Traceback|OTHER ACCESSES|FAIL|WRONG|NOT SO|the ways are NOT|(^|[^0-9.])[1-9][0-9]* (wrong|not of their length|over (its|their|what)|differences|not identical)'
+bad=$(grep -lE "$V" $G/*.log | xargs -n1 basename 2>/dev/null | tr '\n' ' '); for f in $G/*.log; do [ -s $f ] || bad="$bad$(basename $f):empty "; done; [ -z "$bad" ] && echo "TOOLS PASS" || echo "TOOLS FAIL: $bad"

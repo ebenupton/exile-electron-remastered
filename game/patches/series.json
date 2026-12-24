@@ -1534,5 +1534,14 @@
   "desc": "night/out/g4a.md: 17 steps. New dead scratch &6E, &71; &7D a constant (masked). The plot logic (spr/pl.6502) reads the flags. 112 positions 0 different, taint 0 faults.",
   "worth": "691 cycles a loop in the worst windows, 457 in random ones (harness), 13 bytes",
   "hunks": 56
+ },
+ {
+  "id": "P96",
+  "name": "worst-loops-four",
+  "group": "P",
+  "title": "The worst loops again: the angle's quotient, a better hash of the kept squares, bank variables in the operands that read them, loads that change nothing",
+  "desc": "night/out/g4b.md: parts Q, R, I, A, N, H (E, the explosion's squares, wants 67 bytes; F and J are P95's; K, X, G, M rest on code P95 changed: K read &81, which is no longer always written: 31 of 112 positions). 0 of 112 positions different, taint 0 faults.",
+  "worth": "about 600 cycles a loop in the worst 1% (harness, part by part), 30 bytes freed",
+  "hunks": 49
  }
 ]
