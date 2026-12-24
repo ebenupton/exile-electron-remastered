@@ -635,3 +635,16 @@ going up, the other way. The ULA takes the start once a field. The FPGA model, a
 h 560 to 728 and &FE03 5 us later, at 640 to 808: before and after the sync in one field of some two thousand five hundred that change it. In every build so far, the baseline's engine too.
 **Seen in the emulator** with the start taken at h 768 (`gate/glitch`: ELKLATCH=768): fin24, 13 minutes of play from sixteen places: five fields displaced, three of them 8 left and 8 down, two 8 right and 8 up, none another way. `gate/glitch/faults.sh` puts in one fault at a time: nothing else gives that picture.
 **The cure**: `setup_frame` works the start out first and writes both bytes there; the look-ups that came between (the top band's modes) follow. The same instructions in another order, so the length, the lock and line 0's mode stay where they were; the pair falls 60 us earlier, 62 us before the sync at the latest. No taking of the start from h 640 to 1023 tears it (39,780 fields).
+
+One fault at a time, on a short field whose high byte changes, fin24 (`W=469 LOOPS=300 gate/glitch/faults.sh fin24`; pixels of 320 across):
+
+| fault, for one field | the picture |
+|---|---|
+| &FE03 lost, or 24 us late (past h 1023 here) | **32 pixels left, 8 lines down**, every line |
+| &FE02 lost | 32 pixels right, no lines |
+| both lost, or the interrupt 60 us late or more | 0, 8 lines down |
+| the interrupt 25 us late | 28 left, 8 down (the lock's read just too late as well) |
+| the interrupt 30 to 40 us late | sheared: a third of the lines each at another place, 8 down |
+| the interrupt up to 22 us late; &FE02 or &FE03 written at another time of the field | the same picture |
+| an &FE07 write of the lead-in 1 to 4 us late | 4 to 16 left, no lines |
+| line 0's mode lost; the field's length taken for the other's | 132 left, 6 down (the second: every other field from then on) |
