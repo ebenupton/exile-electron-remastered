@@ -1,6 +1,6 @@
 # Report: the tidy build (port4) against the baseline (`port` @ `5968c52`)
 
-Date: 2026-12-24 (the eighth round's section added; the rest is as of 2026-12-23, the sixth round). Disc image: `dist/exile-electron.ssd` is fin12.
+Date: 2026-12-24 (the eighth round's section added; the rest is as of 2026-12-23, the sixth round). Disc image: `dist/exile-electron.ssd` is fin24, interim.
 
 ## The short of it
 
@@ -88,7 +88,7 @@ Each committed on its own, state-identical on the 112 positions (P52 and P53: bu
 
 ## The eighth round: no flicker, the worst loops, nothing given for them
 
-The goal, in the user's words: "zero flickers anywhere, performance up by another 5% on the worst loops without sacrificing more than 5% on the fastest loops ... no other sacrificing (including audio) to get there". The reference is the last round's build, fin13. The build reported here is **fin24, commit 50ec5b5. It is NOT installed: `dist/` still holds fin12.** It passes every gate but the flicker gate, which it fails by one update (below).
+The goal, in the user's words: "zero flickers anywhere, performance up by another 5% on the worst loops without sacrificing more than 5% on the fastest loops ... no other sacrificing (including audio) to get there". The reference is the last round's build, fin13. The build reported here is **fin24, commit 50ec5b5. It is installed as an INTERIM build** (`dist/exile-electron.ssd`, tag `fin24`; fin12's image is kept as `dist/exile-electron-fin12.ssd`). It misses two things: one known flicker (the flicker gate fails by one update), and the scroll pauses for two or three fields running 7 times in the scroll set, which fin13 never does. Both below.
 
 | the long loops, by set | fin13: longest / of 10 fields or more / own worst 1% | now | own worst 1% |
 |---|---|---|---|
@@ -101,7 +101,7 @@ The goal, in the user's words: "zero flickers anywhere, performance up by anothe
 (The two loops of 36 fields in the pieces are the game's own, the same in fin12 and fin13.) B1's mean is 12.2% down (2.654 to 2.330 fields). The lightest quarter of the windows' loops is 6.6% faster taken build by build, 10.6% like for like: the fastest loops gained too.
 
 - **Flicker: one update in 288,508 (windows, B2, B4, B1, the playthrough's pieces), so the zero gate FAILS.** It is the boulder of B2's scene 53000, loop 249, seen in two of the sets: one column past a map square's edge and cut by the scroll's edge, so that its two parts have different lines (30 and 32). Drawn in two runs it takes 232 units; the longest gap has 192. fin23,
-  the build before, did not meet that position. fin12, which is installed, shows 71 such fields in the windows, 202 in B2 and 1 in B4.
+  the build before, did not meet that position. fin12 shows 71 such fields in the windows, 202 in B2 and 1 in B4.
 - **How.** An update is begun only in a gap of the display that is proven to hold it; else it waits. That needed three things: a true bound of what each image costs; whole images drawn by a queue in the fixed-time slot below the window at 20 cycles a line, with nothing padded; and ready-made copies of every image too dear to draw from the sheet.
 - **What that nearly cost.** The wait was at first as long as the scrolling took to catch up. The windows were 15% better and hid it; the whole recording had 45 loops of 11 to 30 fields that fin13 does not have, and its worst 1% was 12% WORSE. Two builds that had passed nearly everything were refused for it. Now a wait ends within four fields by
   construction, and the long loops of all five sets are a gate.
