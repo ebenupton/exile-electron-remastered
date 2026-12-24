@@ -5,6 +5,7 @@
 case $K in w) LIST=$R/bench/win-all.txt; PD=$R/bench/pos-win; C=1;; b2) LIST=$R/bench/gate-list.txt; PD=$R/bench/pos-b2; C=;; b4) LIST=$R/bench/b4-list.txt; PD=$R/bench/pos-b4; C=;; esac
 [ -n "$LOG" ] && C=1   # (LOG=1: the loggers on b2 / b4 too: bench/late.sh)
 [ $M = tn ] && C=
+[ -f $T/build/min/e/symbols.txt ] || { echo "no tree-$N"; exit 1; }
 SET=$BS/$K-$N${LOG:+-log}; [ $M = tn ] && SET=$SET-tn; mkdir -p $SET; echo $T > $SET/tree
 for e in $(tr ' ' '\n' < $LIST | grep :); do L=${e%%:*}; n=${e##*:}
   while [ $(jobs -rp | wc -l) -ge $(emu $J) ]; do sleep 0.5; done

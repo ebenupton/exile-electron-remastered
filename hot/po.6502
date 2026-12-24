@@ -47,11 +47,15 @@
     PLA
     AND #4
     BNE sw_x
+    LDA #&80
+    STA dw_wf
 .sd_w
     LDA D_c,X
     BNE sd_w
+    STA dw_wf
 .sw_x
     RTS
+.dw_wf      EQUB 0              \ &80: the game waits for an op (hot/dx.6502 xr_hd)
 \ ---- sp_act (TH_ACT, from the spr bank's plot logic, spr/pl.6502): X = 0 show (dw_show), 1 ensure (dw_ensure), >= &80 a loop's start (sp_dr, Y = the man's palette)
 \ po_init: (sp_init, a jump: in main memory, SPLOW) the views are worked out afresh at the next plot
 \ mx_go (g91, plan section 91): the man's hot block (MX_LO-MX_HI: hot/mksp.py, his sixteen images, nothing else) turned over to his

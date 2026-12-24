@@ -135,7 +135,7 @@ GUARD PF_G1E
 .pf_last    EQUB 0              \ the move the last slot made
 .pf_done    EQUB 0              \ the moves made since the last call, as the request's bits (pf_frame's result; bit 4: two vertical)
 .pf_tv      EQUB 0              \ the vertical move the last tail made itself (3 down, 4 up; 0 none): the next field shows it
-.pf_busy    EQUB 0              \ &80: this tail made a map square; &40 (E56): it left them for one field (for the sprite bank: little time is left this field)
+.pf_busy    EQUB 0              \ &80: this tail made a map square; &40 (E56): it left them for one field; &C0 (E59): five (for the sprite bank: little time is left this field)
 .pf_bn      EQUB 0              \ this slot's blank cells; its other units saved (blank tiles' set-ups, the aligned column's)
 .pf_bu      EQUB 0
 .pf_vx      EQUB 0              \ the grid's whole squares: a rectangle
@@ -276,6 +276,12 @@ ENDIF
     JSR pq_chk                  \ (W23: made again only if the unshaken window's squares have changed since the last make: pq_chk, the bank's end)
 .pq_t1
     JMP pf_tail
+.pt_5e                          \ (E59: after pt_f5's five, tile/eqw.6502) the request answered (&80 to 0); pf_busy &80 to &C0
+    ASL PF_YF
+    LDA pf_busy
+    LSR A                       \ (C = 0)
+    ORA pf_busy
+    JMP pt_fs
 .pf_g1free  SKIP PF_TARGET - P%  \ (free: pf_target is at a fixed address)
 
 \ pf_target (through its thunk, common/ipc.6502: TH_PFTARGET): the window's target, whole: the four bytes at TH_TG in main memory (byte
@@ -2191,6 +2197,8 @@ ENDIF
 .pt_fz
     LDX PF_YF
     BEQ pt_ff
+    BPL P% + 5
+    JMP pt_f5                   \ (E59: five: tile/eqw.6502)
     DEX
     BEQ pt_fy
     LDA #0
@@ -2202,6 +2210,7 @@ ENDIF
 .pt_fy
     INC PF_YF
     LDA #&40                    \ (no step of the tail's own either, as if it had made the squares: pt_tvb.  The time is the op's)
+.pt_fs
     STA pf_busy
     JMP pt_re
 .pf_end

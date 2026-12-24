@@ -307,7 +307,10 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
     LDA xb                      \ ... at the head of a clean tail, all of it; else it waits.  No wait is for ever: while the game waits for an op (po.6502 sd_wt) nothing is
     CMP #XB_HD                  \ published and the window's target stands still, so the steps end within the window's lag, every tail after is clean, and each draws one op at least
     BCS xr_4
-    BCC xr_wt                   \ (always)
+    LDA dw_wf                   \ (E59) the game stands still for an op and this one needs a clean tail: the playfield asked for five squares next time, not two (&80)
+    BEQ xr_wt
+    STA PF_YF
+    BNE xr_wt                   \ (always)
 .xr_yf
     LDA PF_YF                   \ (E56) it would fit in a tail that makes no squares: the playfield asked to leave them next time, if it did not last time.  (Not for an op that
     BNE P% + 5                  \ needs a clean tail: that comes after the last square, so the sooner they are made the better)

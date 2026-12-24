@@ -311,8 +311,11 @@ INCLUDE "hot/dx.6502"
     BEQ P% + 4
     LDA #XB_ST
     BIT xm_y
-    BPL P% + 4
+    BPL sq_1
     LDA #XB_SQ
+    BVC sq_1
+    LDA #0                      \ (E59: five squares: no time for anything)
+.sq_1
     LDY iq_y
     BEQ P% + 4
     LDA #XB_TV
