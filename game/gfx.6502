@@ -14,8 +14,8 @@ cm_n = CM + 8                   \ (at 0 across, at 2 down) loops that the aim st
 cm_t = CM + 11 : cm_m = CM + 13 \ not 0: the aim has moved this loop
 TQ_X = cm_p + 1 : TQ_XL = cm_p : TQ_Y = cm_p + 3 : TQ_YL = cm_p + 2
 .gf_up      EQUB 0              \ 1 as usual; 0 no window yet: this loop jumps, to the game's camera; 2 the aim has gone far in this loop; &80 it had in the last: this loop jumps to it
+.gf_loops                       \ (the harness prints it: no count any more)
 .gf_t       EQUB 0
-gf_loops = gf_t                 \ (the harness prints it: no count any more)
 .gf_jumps   EQUW 0
 
 \ ---- the start: the loader has put the game's first state in the bank and zero page, the three banks' numbers
