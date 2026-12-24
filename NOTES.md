@@ -4,14 +4,18 @@
 **Goal: round eight, below ("THE GOAL"). The user, 2026-12-23 evening: "really beat the hell out of this overnight; tokens no object".** Read-only Opus helpers up to 10 at once; one implementation stream; emulators 6 at nice 10 until
 08:00 on the 24th, then 4 (bench/limit.sh does it); no command that raises an approval prompt; commit every kept step; helpers write to `build/stage/night/` as they go.
 
-**Running** (2026-12-23 23:25): every gate on fin14 (`build/stage/steps/gates.sh fin14`: ends with build/stage/log/fin14.allgates; look with `build/stage/steps/gstat.sh fin14 1` and build/stage/gate/fin14/proofs.out). The live tree is
-frozen until build/stage/gate-whole-fin14.out says GATE PASS: the render queue is being built in the copy build/stage/gt-q8 (made by gate/gtree.sh from the fin14 sources; carry changes back as a patch).
-**Next**: install fin14 (merge branch `whole` into master, dist/, REPORT.md by build/stage/steps/fill.py, notes); render queue (docs/render-queue.md); zero flicker by construction; the window grind.
-**fin13 was refused**: the save proof at 3,000 failed (the sprite pool, which decides which tail holds an op, was not reset at a display restart). fin14 = fin13 + that, and the proofs now run from gate/h/elkrun-sv.mjs and must compare every loop.
+**Running** (01:00): fin14's last gates (build/stage/steps/gates.sh fin14: whole, sound, B1, ten loops; ends with build/stage/log/fin14.allgates): proofs, TN whole recording, taint, positions, tools, edge sweep all PASSED. r5's flicker sets
+(build/stage/log/r5.sets), then a profile of r5 for the grind's second round. A helper BUILDS the render queue in build/stage/gt-rq (its own git; report out/rq-build.md, patch out/rq-build.diff, against commit 1e9b535: do not change hot/part, loops,
+plot's qu_n1, dx's executor much meanwhile). An adversary: out/refute1.md. The structure helper: out/struct.md.
+**Branch r8 is the work** (P60-P76, E51-E57). Newest measured build r5 = commit 895e707: windows 0 flicker fields, mean -7.5%, own worst 1% -4.4% in cycles against fin13 (one run a side; the twins at the end), latency as before, lag as before.
+**Next**: when fin14's gates end: install it (merge `whole` into master, dist/, REPORT by fill.py). Then freeze r8 as fin15 with every gate, once struct.md's S-A and the flicker leftovers are in. Then the queue.
+**Flicker left, known**: a boulder pair cut by the window's edge (B2 53000 loop 251, 221 units); two different 16 x 32 images in one place (the maggot machine, never in the recording: refute1.md H4). Both wait for the render queue's room.
+**Races fixed tonight** (refute1.md): two in the new pool code, one in mx_go that fin12 has too.
 
 ### Progress table
 | time | commit | what | flicker fields W / B2 / B4 | own worst 1% in cycles (twins' mean) | lightest quarter | bytes free game / hot / tile / spr / main | gates |
 |---|---|---|---|---|---|---|---|
+| 12-24 00:55 | 895e707 | r5 (branch r8), not gated yet | 0 / 1 / 0 so far | -4.4% (one run) | -2.2% | 72 / 30 / 88 / 94 / 29 | state at five scenes, bank tests |
 | 12-23 09:02 | 582a587 | fin12, in dist/ | 71 / 202 / 1 | reference c1 | | 29 / 32 / 88 / 111 / 67 | all passed |
 
 ### Helpers (output files)
