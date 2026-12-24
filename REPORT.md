@@ -108,6 +108,24 @@ The goal, in the user's words: "zero flickers anywhere, performance up by anothe
 - **The game's own logic** gave most of the speed: 36 patches (P60 to P95), above all work whose result nobody used (the largest: the original's look-ups of the squares that enter the screen, which here the display bank draws by itself).
 - **A teleport** takes 13 fields, not 25.
 
+### Not met: "zero flickers anywhere"
+None was seen in 234,721 updates of play, but two pairs of 16 x 32 images can still take longer than the longest gap (192 units of 64 cycles) in some places. Measured on the model over random positions (`hot/gianttest.py`):
+
+| | in full view | cut by the scroll's edge | most |
+|---|---|---|---|
+| the boulder, moving | 0 to 0.35% of positions too long | 2 to 7% | 277 |
+| the maggot machine changing colour, twice every 64 loops while on the screen | about 10% (95% before this round) | 20 to 29% | 312 |
+
+What each would take:
+- **Both, by one means: draw the old and the new image in one pass.** Taking the old off and putting the new on touches the same bytes twice; a line loop that works out both together touches them once, about 40% less time (estimated from the loop's cycle counts, not built). The boulder moving by a few lines needs a loop that reads its image at two lines at once; the machine needs its two colours' images side by side, which
+  the pool now has. About 150 to 200 bytes of the hot bank (estimated), which is full: some 3 or 4 ready-made images fewer, 0.1% of speed or so.
+- **The machine alone, more simply:** one ready-made image that is the difference of its two colours, drawn once at each change: about 130 units, always inside the gap. Some 60 to 80 bytes (estimated).
+
+### Files changed outside port4
+One of the night's helpers ran the tile bank's build without telling it where port4's own copy of the engine is. That rebuilt seven generated files in `~/exile/elkgame/build/pfw` at 01:43 on 24 December: `elk.bin`, `.dbg`, `.lbl`, `.lst`, `.map`, `.o` and `defines`. The directory is ignored by git and no source was touched.
+Only the baseline's build (`~/exile/port/pf/build.sh`) uses them, and it runs `make` there first with the same options. What was rebuilt is what the baseline was made from: its bank of 15 December differs from the new `elk.bin` in three small segments, by 10, 6 and 2 bytes, exactly where and by as many bytes as port4's own bank differs from port4's own file: those are the places the image tool
+fills in. Nothing needs doing.
+
 **Not given for it**, each against fin13: @SACRIFICE@
 
 ## The sixth round: the boulder's space
