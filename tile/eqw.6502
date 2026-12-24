@@ -4,6 +4,7 @@
 \ colour 8 white, or 0) for the next field's window (tile/water.6502 pf_haw: pw_fx), and taken (FL_W = 0): the field after shows no flash
 \ unless the game asks again.  (pan, section 55: the shudder is no longer here: it is the tail's column target, pt_re; the stub's main-
 \ memory lw_fx and this bank's pf_qk, with its tables, are gone.)  A lost
+\ (E57: the stub does this itself now, in line, main/lwaft.6502.  Kept, not called: its 18 bytes hold the timed code after it where it is)
 .pf_fl
     LDA FL_W
     STA pw_fx
