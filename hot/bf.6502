@@ -291,7 +291,9 @@ BF_N = 4
     LDA D_c,X
     BNE bg_u
     STY bf_y
-    LDX bf_r                    \ its fields into the slot's other record, which nothing reads while the slot has no op: R_cl to R_ct ...
+    LDX bf_r                    \ (a tail may have drawn the slot's op since R_n was read, and taken this record off: only now that no op waits is it certain)
+    LDA R_n,X
+    BEQ bg_6                    \ its fields into the slot's other record, which nothing reads while the slot has no op: R_cl to R_ct ...
 .bd_1
     TXA
     EOR #1
@@ -322,14 +324,27 @@ BF_N = 4
     STA R_cpl,Y
     LDA bk_ch,X
     STA R_cph,Y
-    TYA                         \ the drawn list's entry, one store: a tail before it reads the pool's record, one after it the sheet's
-    LSR A
-    TAX
+    TYA                         \ the drawn record is the other one now; then its entry in the drawn list, one store: a tail before it reads the pool's record, one
+    LSR A                       \ after it the sheet's.  A tail between the reading of the entry's place and that store may take a hidden slot out of the list and move
+    TAX                         \ the last entry into its place: so every slot's entry is written, and all of them again if a place has changed meanwhile
     TYA
-    LDY D_lp,X
-    STA D_l - 1,Y
     AND #1
     STA D_b,X
+.bd_2
+    LDX #15
+.bd_3
+    LDY D_lp,X
+    BEQ bd_4
+    TXA
+    ASL A
+    ORA D_b,X
+    STA D_l - 1,Y
+    TYA
+    CMP D_lp,X
+    BNE bd_2
+.bd_4
+    DEX
+    BPL bd_3
     LDX bf_r
     LDA #0
     STA R_n,X

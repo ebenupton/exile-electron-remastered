@@ -59,8 +59,6 @@
 \ an image in the block and no job is queued (the foreground is here: nothing is published meanwhile, and a tail draws only what is
 \ queued); else at a later loop.  About 23 cycles a byte, interrupts on (tails go on)
 .mx_go
-    LDA jq_n
-    BNE mx_r
     LDX #31
 .mx_c
     LDA R_n,X
@@ -80,6 +78,8 @@
 .mx_n
     DEX
     BPL mx_c
+    LDA jq_n                    \ (after the records, not before: a tail during the loop may take an image of the block off and leave its rows to the units)
+    BNE mx_r
     JSR mx_turn                 \ (E39: the block's bytes, in main memory: hot/pot.6502)
     LDX #SP_NHOT - 1
 .mx_p
