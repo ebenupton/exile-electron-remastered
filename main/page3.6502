@@ -1,9 +1,47 @@
-\ page3.6502 -- code in the MOS's page 3 (&0371-&03FF: nothing uses it while the game runs; gate/glitch/used.sh; the stack page is no place: some scenes push to &0150), at 1 MHz: the loader brings it down with the sound driver (LOWIMG's tail)
+\ page3.6502 -- code in the MOS's page 3 (&0300-&03FF: nothing uses it while the game runs; gate/glitch/used.sh; the stack page is no place: some scenes push to &0150), at 1 MHz: the loader brings it down with the sound driver (LOWIMG's tail)
 \ ---- lk_t (E86): the leak byte.  On a real ULA a write to &FE07 while the display is fetched shows RAM[&7E07] (tile/ek/docs/ULA-NOTES.md 15.4), so that byte is kept zero: setup_frame clears it once a field, after everything that
 \ writes the map to the ring; a zero byte is nothing to any image (they look at bit 7 first).  Only the strip can put it back in the window's lines: an entering column one of whose cells is &7E00.  Its byte in the strip's buffer is
 \ then cleared, in the column's own slot (main/mkbanks.py lk_c), at a place worked out here, when the tail has chosen the next slot's move: A = the move (kept): 0 none, 1 right, 2 left, 3 down, 4 up.  The tile bank paged
-P3 = &0371
+CM = &0330                      \ (the MOS's page 3, which nothing uses while the game runs: gate/glitch's `used`)
+P3 = &0300 : CLEAR &0300, &0400
 ORG P3
+\ ---- gs_r: gfx_sync's rare ways (game/gfx.6502; the game bank paged): A = gf_up: 0 a start, a restored game: a jump to the game's camera; &80 a jump to the aim; 2 the aim went far in the last loop: the jump is the next loop's; 1 a driver has set the camera
+.gs_r
+    TAX
+    BMI gs_k
+    CMP #2
+    BEQ gs_fr
+    JSR gs_c
+    LDA gf_up
+    BEQ gs_k
+    JMP gs_s
+.gs_k
+    JSR gs_tg
+    JMP gs_jump                 \ (fpl: page 2)
+.gs_fr
+    JMP gs_far_c
+ASSERT P% <= CM
+    SKIP CM + 14 - P%           \ (the camera's variables)
+\ ---- cm_out: he is too near the window's edge: the aim put where he is a square in
+.cm_out                         \ (vw_make: A = cm_e's high byte, Y = 0, X the axis)
+    ASL A
+    BCC cm_5                    \ (below 0: too far down, or across: &FA, &FD; the others: &FE.FF)
+    CMP #&FE
+    BEQ cm_5
+    LDA cm_l,X
+    BCC cm_6                    \ (always: less than &FE)
+.cm_5
+    LDA #&FE
+    DEY
+.cm_6
+    STA cm_e+1,X
+    TYA
+    STA cm_e,X
+    INC cm_m
+    JSR cm_pe
+    JMP cm_8
+ASSERT P% <= LK_S
+    SKIP LK_S - P%
 .lk_s                           \ (E86) the tile bank's pt_sl, to the instruction (tile/pf.6502: the window's last lines at half pace), which the game's copy of that bank has here for the room (main/mkbanks.py); that bank paged, not timed
     LDA TL_T2
     ADC #4
@@ -81,4 +119,4 @@ ORG P3
     RTS
 .lk_a       EQUW 0
 .p3_end
-ASSERT P3 = LK_S AND lk_t = LK_T AND p3_end <= &0400
+ASSERT lk_s = LK_S AND lk_t = LK_T AND p3_end <= &0400

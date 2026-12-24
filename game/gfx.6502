@@ -8,7 +8,6 @@
 GF_FAR_X = 9                    \ a target this many byte columns from the last, or more, is a jump
 GF_FAR_Y = 33                   \ ... or this many lines
 
-CM = &0330                      \ (the MOS's page 3, which nothing uses while the game runs: gate/glitch's `used`)
 cm_e = CM : cm_p = CM + 4       \ (E85) from the man to the aim; the window's aim: x low, x, y low, y, in the game's units
 cm_n = CM + 8                   \ (at 0 across, at 2 down) loops that the aim still follows him
 cm_t = CM + 11 : cm_m = CM + 13 \ not 0: the aim has moved this loop
@@ -47,21 +46,12 @@ TQ_X = cm_p + 1 : TQ_XL = cm_p : TQ_Y = cm_p + 3 : TQ_YL = cm_p + 2
     \ re-centred; so velocities of 0 at the last refocus are the target as it was.  The drivers, world/bed and gate/edgetest, which set
     \ the target themselves, say so by vm_ec)
     LDA gf_up                   \ 0 a start, a restored game: a jump, the aim the camera; &80 the aim went far in the loop before the last: a jump to where it is now
-    BMI gs_k
-    BEQ gs_j
-    LSR A                       \ (2) it went far in the last loop: a jump in the next (gs_far_c)
-    BNE gs_fr
+    CMP #1                      \ (2: it went far in the last loop: a jump in the next (gs_far_c).  All these: gs_r, page 3)
+    BNE gs_r1
     LDA vm_ec                   \ (the drivers, world/bed and gate/edgetest, which set the camera themselves, say so by vm_ec)
     BEQ gs_er
-.gs_j
-    JSR gs_c                    \ (the cold area: rare)
-    LDA gf_up
-    BNE gs_s
-.gs_k
-    JSR gs_tg
-    JMP gs_jump                 \ (fpl: page 2)
-.gs_fr
-    JMP gs_far_c
+.gs_r1
+    JMP gs_r
 \ ---- gs_e (P97): the window's new target given to the playfield as soon as the man is plotted, not at the top of the next loop, one to three fields later: his new place and the window's step that goes with it are then shown in
 \ the same field.  Nothing if the aim has not moved, or a jump is coming
 .gs_e
@@ -140,12 +130,19 @@ VW_MX = VWMX * 32               \ (the leads in 256ths of a square: S_v's, S_s's
 VW_MY = VWMY * 8
 VS_MX = VWSX * 32
 VS_MY = VWSY * 8
-.vw_make
 \ cam (E85): the window's aim, cm_p, is not the game's camera T: that moves by nothing, eight or sixteen lines a loop, and so hunts: in a steady fall it stands, creeps, runs, and stands again, two seconds a turn, the man sliding
 \ down the view and back.  While T moves (and CMN loops more) the aim moves as the man does, cm_e from him, and cm_e goes an eighth of the way to T's each loop.  When T stands the aim stands, wherever it is: it does not drift
 \ back by itself.  Always the man is wholly in the window: cm_e from cm_l to 0.  T itself if that is two squares off or more (a teleport, a redraw: gs_far).  Both axes alike
 CMN = 7
-.vw_still
+.vw_still                       \ T stands ...
+    LDA cm_n
+    ORA cm_n+2
+    BNE cm_0
+    BIT loop_counter_every_02   \ ... and nothing follows: is he still well in the view?  Looked at every other loop
+    BPL cm_0
+    JMP cm_7
+.vw_make
+.cm_0
     LDA #0
     STA cm_m
     LDX #2
@@ -222,23 +219,8 @@ CMN = 7
     STA gf_up
 .cm_9
     RTS
-.cm_4                           \ no: put there
-    ASL A
-    BCC cm_5                    \ (below 0: too far down, or across: &FA, &FD; the others: &FE.FF)
-    CMP #&FE
-    BEQ cm_5
-    LDA cm_l,X
-    BCC cm_6                    \ (always: less than &FE)
-.cm_5
-    LDA #&FE
-    DEY
-.cm_6
-    STA cm_e+1,X
-    TYA
-    STA cm_e,X
-    INC cm_m
-    JSR cm_pe
-    JMP cm_8
+.cm_4
+    JMP cm_out                  \ (rare: page 3)
 .cm_7
 IF VWM = 0
     LDA cm_m
