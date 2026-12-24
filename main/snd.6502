@@ -114,8 +114,8 @@ GUARD &0300
     JSR p_es_forget             \ (none is as it was: plot_object's skip, section 20)
     LDA #1                      \ (no slot has an old view: the sprite bank's sp_init, hot/po.6502)
     STA gf_up
-    JSR TH_PFTARGET
-    JMP gs_keep
+    JMP TH_PFTARGET
+    EQUB 0, 0, 0                \ (what follows is at fixed places)
 \ (cam, plan section 76: the dead particle wrappers' save area p_pt_* removed: min/exile.6502's wrappers are IF MIN=0; the names stay
 \ for game/streams.py, which reads every line)
 p_pt_a = 0

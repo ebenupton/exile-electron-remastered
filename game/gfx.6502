@@ -8,13 +8,15 @@
 GF_FAR_X = 9                    \ a target this many byte columns from the last, or more, is a jump
 GF_FAR_Y = 33                   \ ... or this many lines
 
-IF VWM
-TQ_X = target_square_x : TQ_XL = target_square_x_low : TQ_Y = target_square_y : TQ_YL = target_square_y_low      \ (E85: the window's aim: the measuring build's is the game's camera itself)
-ENDIF
-.gf_w       EQUW 0, 0           \ the window's target as last given: byte column, line
+CM = &0330                      \ (the MOS's page 3, which nothing uses while the game runs: gate/glitch's `used`)
+cm_e = CM : cm_p = CM + 4       \ (E85) from the man to the aim; the window's aim: x low, x, y low, y, in the game's units
+cm_n = CM + 8                   \ (at 0 across, at 2 down) loops that the aim still follows him
+cm_t = CM + 11 : cm_m = CM + 13 \ not 0: the aim has moved this loop
+cm_f = CM + 14                  \ 1: the camera is far from the aim (a jump, at the loop after the next one's top)
+TQ_X = cm_p + 1 : TQ_XL = cm_p : TQ_Y = cm_p + 3 : TQ_YL = cm_p + 2
 .gf_up      EQUB 0              \ 0: no window yet, or the last loop's target was far (gs_far): this loop jumps
 .gf_t       EQUB 0
-.gf_loops   EQUW 0              \ (counts: loops, jumps: for the harness)
+gf_loops = gf_t                 \ (the harness prints it: no count any more)
 .gf_jumps   EQUW 0
 
 \ ---- the start: the loader has put the game's first state in the bank and zero page, the three banks' numbers
@@ -27,10 +29,6 @@ ENDIF
 
 \ ---- gfx_sync: the top of the main loop: the window's target given to the playfield (not waited for)
 .gfx_sync
-    INC gf_loops
-    BNE gs_t
-    INC gf_loops+1
-.gs_t
                                                   \ (R4-05: the test runs in the bank\ mx_go, which pages the hot bank itself, MUST stay in the cold area)
     LDA weapon_energy_h+5                         \ suit's if he has it and its energy is &200 or more (he then wears &33 at least half the
     CMP #2                                        \ time: change_palettes_for_player_like_objects)
@@ -49,28 +47,39 @@ ENDIF
     \ (cam, plan section 76: the target moves only at a refocus, by its velocities, or at a jump: gf_up 0, or VW_F set by the view
     \ re-centred; so velocities of 0 at the last refocus are the target as it was.  The drivers, world/bed and gate/edgetest, which set
     \ the target themselves, say so by vm_ec)
-IF VWM
-    LDA gf_up
-    BEQ gs_go
-    LDA scroll_square_x_velocity_low
-    ORA scroll_square_x_velocity_high
-    ORA scroll_square_y_velocity_low
-    ORA scroll_square_y_velocity_high
-    ORA VW_F
-    ORA vm_ec
-    BNE gs_go
-    RTS
-ELSE
-    LDA gf_up                   \ a start, a jump, a restored game: the aim is T
-    BNE gs_go
+    LDA gf_up                   \ a start, a jump, a restored game: now, and the aim is the camera
+    BEQ gs_j
+    LSR cm_f                    \ the camera went far in the last loop: a jump in the next (gs_far_c)
+    BCS gs_fr
+    LDA vm_ec                   \ (the drivers, world/bed and gate/edgetest, which set the camera themselves, say so by vm_ec)
+    BEQ gs_er
+.gs_j
     LDX #3
 .gs_p
     LDA target_square_x_low,X
     STA cm_p,X
     DEX
     BPL gs_p
-ENDIF
-.gs_go
+    JSR gs_tg
+    LDA gf_up
+    BNE gs_s
+.gs_fr
+    JMP gs_far_c
+\ ---- gs_e (P97): the window's new target given to the playfield as soon as the man is plotted, not at the top of the next loop, one to three fields later: his new place and the window's step that goes with it are then shown in
+\ the same field.  Nothing if the aim has not moved, or a jump is coming
+.gs_e
+    LDA cm_m
+    BEQ gs_er
+    LDA cm_f
+    EOR #1
+    AND gf_up
+    BEQ gs_er
+    JSR gs_tg
+.gs_s
+    JMP TH_PFTARGET             \ (pf_target, by its thunk: the target is lw_tg)
+.gs_er
+    RTS
+.gs_tg
     \ the target: column = target_square_x * 8 + target_square_x_low >> 5; line =
     \ target_square_y * 32 + target_square_y_low >> 3 (even)
     LDA TQ_X
@@ -115,79 +124,7 @@ ENDIF
     ORA lw_tg+3
     STA lw_tg+2
     STY lw_tg+3
-    LDA gf_up
-    BEQ gs_far
-    \ the move from the last target: columns, lines
-    SEC
-    LDA lw_tg
-    SBC gf_w
-    TAY
-    LDA lw_tg+1
-    SBC gf_w+1
-    AND #7
-    BEQ gs_x1                   \ (on, by Y columns)
-    CMP #7
-    BNE gs_far
-    TYA                         \ (back)
-    BEQ gs_far
-    EOR #&FF
-    TAY
-    INY
-.gs_x1
-    CPY #GF_FAR_X
-    BCS gs_far
-    STY gf_t
-    SEC
-    LDA lw_tg+2
-    SBC gf_w+2
-    TAY
-    LDA lw_tg+3
-    SBC gf_w+3
-    AND #&1F
-    BEQ gs_y1
-    CMP #&1F
-    BNE gs_far
-    TYA
-    BEQ gs_far
-    EOR #&FF
-    TAY
-    INY
-.gs_y1
-    CPY #GF_FAR_Y
-    BCS gs_far
-    TYA
-    ORA gf_t
-    BEQ gs_end                  \ (the same target)
-    JSR TH_PFTARGET             \ (pf_target, by its thunk: the target is lw_tg)
-.gs_keep
-    LDX #3
-.gs_c
-    LDA lw_tg,X
-    STA gf_w,X
-    DEX
-    BPL gs_c
-.gs_end
     RTS
-.gs_far
-    BIT gf_e                    \ (P97) the early one: left to the top of the loop
-    BMI gs_end
-\ (section 27, worklist item 34: a far target is not taken at once: the window stays where it is for this loop, and the next
-\ loop jumps to wherever the target is then, far or not.  A teleport moves the view twice in two loops: to the player's hidden
-\ place (y = &11) for one loop, then to where he arrives; each was a jump, and the first one's picture was up for one loop only.
-\ gf_up = 0 is "jump at this loop": the start, and the loop after a far target)
-    JMP gs_far_c                \ (BY: a far target is rare (0.003 a loop): its code is in the cold area, main/gfxc.6502)
-\ ---- a jump: both banks started afresh at the target's square; what was on the screen is forgotten (every
-\ slot's record: its next plot is not preceded by an unplot); then the rest of the way (within the square) by
-\ seeking
-\ (fpl: gs_jump is in main memory, page 2: main/snd.6502)
-\ ---- gs_e (P97): the camera's new target given to the playfield as soon as the man is plotted, not at the top of the next loop, one to three fields later: his new place and the window's step that
-\ goes with it are then shown in the same field: the man stands still on the screen while the window follows him.  Only the ordinary target: a jump, a far one, are gfx_sync's, which finds this one given
-.gs_e
-    DEC gf_e
-    JSR gs_go
-    INC gf_e
-    RTS
-.gf_e       EQUB 0
 \ ---- vw_make (cam, plan section 76; win, section 67): from elk_soff_done (min/exile.6502), every refocus.  The game has no view of its
 \ own.  Its camera state, target_square_* (the TARGET T: read only by the scroll maths, gfx_sync and here), is published as the
 \ window's target; everything that used Exile's view reads the true screen S instead: the window the playfield bank last published
@@ -208,42 +145,55 @@ VW_MY = VWMY * 8
 VS_MX = VWSX * 32
 VS_MY = VWSY * 8
 .vw_make
-IF VWM = 0
 \ cam (E85): the window's aim, cm_p, is not the game's camera T: that moves by nothing, eight or sixteen lines a loop, and so hunts: in a steady fall it stands, creeps, runs, and stands again, two seconds a turn, the man sliding
-\ down the view and back.  The aim moves as the man does (cm_e: from him to the aim, kept) and 1/2^CMK of the way to T each loop; T itself if that is two squares away or more (a teleport, a redraw).  Both axes alike
-CMK = 3
+\ down the view and back.  While T moves (and CMN loops more) the aim moves as the man does, cm_e from him, and cm_e goes an eighth of the way to T's each loop.  When T stands the aim stands, wherever it is: it does not drift
+\ back by itself.  Always the man is wholly in the window: cm_e from cm_l to 0.  T itself if that is two squares off or more (a teleport, a redraw: gs_far).  Both axes alike
 CMN = 12
 .vw_still
+    LDA #0
+    STA cm_m
     LDX #2
 .cm_1
-    LDA cm_n,X                  \ (only while T follows him: it moved on this axis in the last CMN loops; else he is let move about in the view, as by T)
-    BEQ cm_4
+    LDA cm_n,X
+    BEQ cm_st
     DEC cm_n,X
-    CLC
-    LDA cm_e,X
-    ADC this_object_x_low,X
-    STA cm_p,X
-    LDA cm_e+1,X
-    ADC this_object_x,X
-    STA cm_p+1,X
-.cm_4
-    LDA scroll_square_x_velocity_low,X
+    STA cm_m
+    BNE cm_3                    \ (always)
+.cm_st                          \ the aim stands: he moves in it
+    SEC
+    LDA cm_p,X
+    SBC this_object_x_low,X
+    STA cm_e,X
+    LDA cm_p+1,X
+    SBC this_object_x,X
+    STA cm_e+1,X
+.cm_3
+    LDA scroll_square_x_velocity_low,X      \ (after cm_e is known: it is nothing after a jump)
     ORA scroll_square_x_velocity_high,X
     BEQ P% + 7
     LDA #CMN
     STA cm_n,X
-    SEC
+    SEC                         \ from him to T ...
     LDA target_square_x_low,X
-    SBC cm_p,X
-    STA cm_t
+    SBC this_object_x_low,X
+    TAY
     LDA target_square_x,X
-    SBC cm_p+1,X
+    SBC this_object_x,X
+    STA cm_t+1
+    TYA                         \ ... less from him to the aim
+    SEC
+    SBC cm_e,X
+    STA cm_t
+    LDA cm_t+1
+    SBC cm_e+1,X
     CLC
     ADC #2
     CMP #4
     BCS cm_s
+    LDY cm_n,X
+    BEQ cm_5
     SBC #1                      \ (C = 0: 2 off again)
-    LDY #CMK
+    LDY #3
 .cm_2
     CMP #&80
     ROR A
@@ -253,64 +203,69 @@ CMN = 12
     TAY
     CLC
     LDA cm_t
-    ADC cm_p,X
-    STA cm_p,X
-    TYA
-    ADC cm_p+1,X
-.cm_3
-    STA cm_p+1,X
-    SEC
-    LDA cm_p,X
-    SBC this_object_x_low,X
+    ADC cm_e,X
     STA cm_e,X
-    LDA cm_p+1,X
-    SBC this_object_x,X
+    TYA
+    ADC cm_e+1,X
     STA cm_e+1,X
-    DEX
-    DEX
-    BPL cm_1
-    BMI vm_go                   \ (always)
-.cm_s
-    LDA target_square_x_low,X
+.cm_5
+    LDA cm_e+1,X                \ within the view?
+    CMP cm_l,X
+    BCS cm_6
+    LDY #0
+    ASL A
+    LDA cm_l,X
+    BCS P% + 5
+    LDA #&FF
+    TAY
+    STA cm_e+1,X
+    TYA
+    STA cm_e,X
+    INC cm_m
+.cm_6
+    CLC
+    LDA cm_e,X
+    ADC this_object_x_low,X
     STA cm_p,X
-    LDA target_square_x,X
-    BCS cm_3                    \ (always)
-.cm_e       EQUW 0, 0
-.cm_p       EQUW 0, 0
-.cm_t       EQUB 0
-.cm_n       SKIP 3
-TQ_X = cm_p + 1 : TQ_XL = cm_p : TQ_Y = cm_p + 3 : TQ_YL = cm_p + 2
-ELSE
-    LDA scroll_square_x_velocity_low    \ (the target moved: the refocus's velocities)
+    LDA cm_e+1,X
+    ADC this_object_x,X
+    STA cm_p+1,X
+    DEX
+    DEX
+    BMI cm_7
+    JMP cm_1
+.cm_l       EQUB &FA, &DB, &FD  \ (six squares of seven, three of four: the man is a square high at the most)
+.cm_s                           \ far: the jump puts the aim onto T (gs_j)
+    LDA #1
+    STA cm_f
+    STA cm_m
+    BNE cm_5                    \ (always)
+.cm_7
+IF VWM = 0
+    LDA cm_m
+    ORA vm_ec                   \ (a driver's, a jump's: worked out again)
+    ORA VW_F
+    ORA E_VL                    \ (nor did it move at the last refocus: once more, for a motion of 0)
+    ORA vm_sm
+    BNE vm_go                   \ (E29: the long way, whole, is main/vwe.6502, in this bank)
+    LDA vm_b                    \ (both views the aim at the last work and the aim still: the window only nears it, so they stay so)
+    BEQ vm_q
+    LDA WP_SEQ                  \ (the window moved)
+    CMP vm_s
+    BNE vm_go
+.vm_q
+    LDA vm_pb                   \ (S_s is T if it was)
+ELSE                            \ (the measuring build: the game's views are its own camera, as they were; only the window has the aim)
+    LDA scroll_square_x_velocity_low
     ORA scroll_square_x_velocity_high
     ORA scroll_square_y_velocity_low
     ORA scroll_square_y_velocity_high
-    BNE vm_go
-.vw_still
-    LDA vm_ec                   \ (a driver's: worked out again)
+    ORA vm_ec
     ORA VW_F
-    BNE vm_go                   \ (E29: the long way, whole, is main/vwe.6502, in this bank)
-    LDA vm_b                    \ (both views T at the last work and the target still: the window only nears T, so they stay T)
-    BEQ vm_sl
-    LDA WP_SEQ                  \ (the window moved)
-    CMP vm_s
-    BNE vm_rd
-.vm_sl
-    LDA E_VL                    \ nothing moved: S_v and S_s as they were, their motion 0 (already, if it was at the last refocus)
+    ORA E_VL
     ORA vm_sm
-    BEQ vm_q
-    LDA #0
-    STA E_VL
-    STA vm_sm
-    LDX #3
-.vm_z
-    STA VW_DV,X
-    STA vm_ds,X
-    DEX
-    BPL vm_z
-    INC E_GEN                   \ (the old view is the whole view again)
-.vm_q
-    LDA vm_pb                   \ (S_s is T if it was)
+    BNE vm_go
+    LDA vm_pb
 ENDIF
 .vm_s2
     CMP #1                      \ vm_fz: S_s is T now and was at the last refocus (A = 0)
