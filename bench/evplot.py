@@ -7,7 +7,7 @@ plt.rcParams.update({'font.family': 'Helvetica Neue', 'font.size': 11, 'axes.edg
 fig, ax = plt.subplots(3, 2, figsize=(14, 10), facecolor='#fcfcfb'); N = 400
 def run(t, l, axis, a):
     r = J.load(f'{S}{t}/{l}'); w = r['W'][:, axis] * (1 if axis else 2); v = np.diff(w).astype(float); v[np.abs(v) > 8] = 0; v = np.convolve(v, np.ones(5) / 5, 'same')[a:a + N]; s = (r['sy'] if axis else r['sx']).astype(float); s[~r['ok']] = np.nan; s[(s < -20) | (s > (150 if axis else 130))] = np.nan; return np.arange(len(v)) / 50, v, s[a:a + N]
-for i, (l, axis, a, name) in enumerate((('3000', 1, 150, 'A long fall'), ('66139', 1, 100, 'A long flight up'), ('68087', 0, 330, 'A run across'))):
+for i, (l, axis, a, name) in enumerate((("3000", 1, 150, "A long fall"), ("66139", 1, 100, "A long flight up"), ("68087", 0, 330, "A run across"))):
     for c, t in C:
         x, v, s = run(t, l, axis, a); ax[i, 0].plot(x, v, color=c, lw=2 if t == B else 1.5, label=t); ax[i, 1].plot(x, s, color=c, lw=2 if t == B else 1.5, label=t)
     un = 'lines' if axis else 'pixels'; ax[i, 0].set_title(f'{name}: how fast the picture scrolls ({un} a field)', loc='left', fontsize=12, color=P1); ax[i, 1].set_title(f'{name}: where the man is on the screen ({un} from the {"top" if axis else "left"})', loc='left', fontsize=12, color=P1)
