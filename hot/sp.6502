@@ -203,7 +203,7 @@ INCLUDE "hot/dx.6502"
     LDA m_dy,X                  \ (s46: the lines of the step the next long slot makes: the executor's rows held now)
     STA LW_XD
     TYA
-    AND #&7F
+    AND #&3F                    \ (bits 7 and 6: the squares)
     STA iq_y
     TAY
 \ sf_step (s48: in line): iq_x, iq_y (X, Y) = the moves: the window's place and the clip.  C = 1 if it stepped

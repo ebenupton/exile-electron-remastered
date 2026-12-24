@@ -23,13 +23,14 @@
 \ the window and its step both hold (cl_x, cl_w) and, by class, to the rows the ring holds now and after the step
 \ prepared (LW_XD: its lines; 0 when the tail made no step).
 NSLOT = 16
-\ (s47; E55: remade) the tail's time before display end, 64-cycle units, by what the playfield's tail did (sp_field's Y, X): the least real time in any of 133,000 tails of the
-\ windows, B2 and B4 (bench/tailset.sh, tailtime.py), from sp_exec to the stub's entry.  A square's lookup depends on the map: 118 was over it at times
+\ (s47; E55: remade) the tail's time before display end, 64-cycle units, by what the playfield's tail did (sp_field's Y, X), from sp_exec to the stub's entry: the least that a
+\ bus-exact model of the playfield bank gave in 4.7 million fields of random scrolling with every particle alive (build/stage/night/out/refute1.md H5).  The game's own runs (133,000
+\ tails: bench/tailset.sh, tailtime.py) come down to 43, 113, 150 and 165: a square's lookup and a step's cost depend on the map and the particles
 XB_ID  = 165                    \ nothing: no step prepared
-XB_ST  = 149                    \ a step prepared (sp_field's particles' work)
-XB_SQ  = 113                    \ map squares made (two, nearly always)
+XB_ST  = 147                    \ a step prepared (sp_field's particles' work)
+XB_SQ  = 101                    \ map squares made (two, nearly always)
 XB_LD  = 16                      \ an L job's draw: this + 8 a column + its record's cost (xr_ci), a record it drew (pm, plan section 65: a bound)
-XB_TV  = 43                     \ the tail's own vertical step
+XB_TV  = 28                     \ the tail's own vertical step
 ASSERT XB_NT = 192               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
 XB_HD  = 190                    \ (E53) the head of a clean tail: no step, no L job, nothing drawn yet (192).  An op is begun only if the most it can take fits what
                                 \ is left, or here, whatever it is: no tail has more
@@ -300,13 +301,18 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
     BCS xr_hd
     CMP xb                      \ (E53) begun if it fits, or ...
     BCC xr_4
+    CMP #XB_ST
+    BCC xr_yf
 .xr_hd
     LDA xb                      \ ... at the head of a clean tail, all of it; else it waits.  No wait is for ever: while the game waits for an op (po.6502 sd_wt) nothing is
     CMP #XB_HD                  \ published and the window's target stands still, so the steps end within the window's lag, every tail after is clean, and each draws one op at least
     BCS xr_4
-    LDA PF_YF                   \ (E56) the playfield asked to leave its squares next time, if it did not last time
-    BNE P% + 5
+    BCC xr_wt                   \ (always)
+.xr_yf
+    LDA PF_YF                   \ (E56) it would fit in a tail that makes no squares: the playfield asked to leave them next time, if it did not last time.  (Not for an op that
+    BNE P% + 5                  \ needs a clean tail: that comes after the last square, so the sooner they are made the better)
     INC PF_YF
+.xr_wt
     LDX xe_k
     BEQ xr_pw                   \ (the man's: the ring goes on; the others: those after it wait too, in their order)
 .xr_w                           \ (the next tail goes on from there: W_w stays)

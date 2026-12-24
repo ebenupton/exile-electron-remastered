@@ -135,7 +135,7 @@ GUARD PF_G1E
 .pf_last    EQUB 0              \ the move the last slot made
 .pf_done    EQUB 0              \ the moves made since the last call, as the request's bits (pf_frame's result; bit 4: two vertical)
 .pf_tv      EQUB 0              \ the vertical move the last tail made itself (3 down, 4 up; 0 none): the next field shows it
-.pf_busy    EQUB 0              \ &80: this tail made a map square (for the sprite bank: little time is left this field)
+.pf_busy    EQUB 0              \ &80: this tail made a map square; &40 (E56): it left them for one field (for the sprite bank: little time is left this field)
 .pf_bn      EQUB 0              \ this slot's blank cells; its other units saved (blank tiles' set-ups, the aligned column's)
 .pf_bu      EQUB 0
 .pf_vx      EQUB 0              \ the grid's whole squares: a rectangle
@@ -2201,6 +2201,8 @@ ENDIF
     JMP pt_re
 .pt_fy
     INC PF_YF
+    LDA #&40                    \ (no step of the tail's own either, as if it had made the squares: pt_tvb.  The time is the op's)
+    STA pf_busy
     JMP pt_re
 .pf_end
 IF BG8
