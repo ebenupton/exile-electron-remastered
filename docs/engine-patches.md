@@ -593,11 +593,11 @@ The whole cell rows of a large image went to the long slot's queue one at a time
 | pair | most before (cut / whole) | now |
 |---|---|---|
 | giant wall, moving | 277 / 231 | 183 |
-| maggot machine, one colour to the other | 312 / 301 | 191 |
-| maggot machine to its explosion | 247 | @BLAST@ |
-| any other image from the sheet to its ready-made one | 213 | @SHEET@ |
+| maggot machine, one colour to the other | 312 / 301 | 190.5 |
+| maggot machine to its explosion | 247 | 167 |
+| any other image from the sheet to its ready-made one | 213 | 174 |
 
-The tool also adds the longest any old image took to the longest any new one took after it, whatever the pair: @ANY@. A clean tail holds 192 (the least seen 193.0).
+The tool also adds the longest any old image took to the longest any new one took after it, whatever the pair: 190.5 at the most. A clean tail holds 192 (the least seen 193.0).
 **What is not covered.** With two large images standing on one screen both of the pool's pages are held (a large one is never sent back to the sheet), and a third object's image comes from the sheet every time: sheet to sheet is up to 290 units. The game has three such objects, two giant walls (&2E,&C8 and &E7,&80) and the maggot machine
 (&61,&D8), dozens of squares apart. One-pass drawing (both images into each screen byte at once) was built and measured too: the machine 181 to 198, the wall worse than before (its 13 black lines are no longer skipped, and each leftover strip is a set-up), 650 bytes. Not kept.
 
