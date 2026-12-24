@@ -2490,8 +2490,6 @@ num_keys=39
     STA mm_y,Y
     LDA square_is_mapped_data
     STA mm_m,Y
-    LDA zp_various_9d
-    STA mm_d,Y
     LDA #0                      ; (get_wall_start's bytes for the place were another square's)
     STA mm_wv,Y
     STA mm_h,Y                  ; (and the hash search's index: bg_lt16)
@@ -2633,11 +2631,7 @@ num_keys=39
     LDA square_y
     CMP mm_y,Y
     BNE mm_miss
-    LDA mm_m,Y                  ; the hit: what calculate_background would leave, and its result to dbg_post
-    STA square_is_mapped_data   ; (P68: for determine_background alone: the stars read it; the wall lookups come in below)
 .p_gwb_h                        ; (GWMB) gw_slow's known square comes here (via p_gwb_e)
-    LDA mm_d,Y
-    STA zp_various_9d
     LDA mm_r,Y
     JMP dbg_hit
 .mm_i       EQUB 0              ; the place of the square being worked out
@@ -4142,7 +4136,7 @@ ENDIF
     STX velocity_y
     EOR #$FF                                          ; the y pass: y < &4F always, so y-&4F is always negative and make_positive always negated it: &4F-y = (y EOR &FF) + &50 (C=0 here from the BCC taken above; do this before the LSR, which would clobber C)
     ADC #$50
-    LSR zp_various_9d                                 ; SBC #$4E with C=0 and y < &4F always borrowed, so the ROR was an LSR (this does not change A; CMP sets C next)
+    STX zp_various_9d                                 ; (X = 0: the y pass's bit; the older bits, which an LSR kept, are not read)  SBC #$4E with C=0 and y < &4F always borrowed, so the ROR was an LSR (this does not change A; CMP sets C next)
     CMP #$1E
     BCC wind_h1
     LDX #$02
@@ -5576,8 +5570,6 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
 .gw_pl
                                 ; (section 20: an ASL A here was dead: A and every flag are dead to the exit)
                                 ; (P53) new_object_data_pointer: determine_background sets it before any reader
-    LDA mm_d,Y
-    STA zp_various_9d
     LDA mm_w0,Y
     STA support_delta_y_OR_wall_y_start_base,X
     LDA mm_w1,Y
@@ -5642,7 +5634,7 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     CMP #$10
     BCC gw_kh                   ; a background object's: its handler has run, or has none for this pass
     LDA new_object_data_pointer ; a plain sprite's is, but for a door's (its handler puts it there)
-    BEQ gw_kp                   ; no hash entry (a found one's pointer is never 0)
+    BEQ gw_k2                   ; no hash entry (a found one's pointer is never 0)
     LDA mm_h,Y                  ; the entry's index + 1
     TAY
     LDA background_objects_handler_lookup-1,Y
@@ -5650,9 +5642,6 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     AND #$3F
     CMP #$10
     BCC gw_x                    ; a door
-.gw_kp
-    LDA zp_various_9d
-    STA mm_d,Y
 .gw_k2
     LDA square_sprite
     ORA square_orientation
@@ -6001,8 +5990,16 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     LDA #$00
     STA this_object_y_centre_low_OR_particle_y_low
     STA this_object_x_centre_low_OR_particle_x_low
+    LDA square_y                ; the square's place in the memo: determine_background, above, put it there or found it there
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    EOR square_x
+    AND #$7F
+    TAY
     LDA player_teleporting_flag                     ; no stars while player teleporting
-    ORA square_is_mapped_data                         ; no stars inside the spaceships
+    ORA mm_m,Y                                      ; no stars inside the spaceships
     BMI no_stars
     LDY #$4D ; &4d = stars
     JSR add_particle                            ; create star particle
@@ -7471,8 +7468,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     CMP #$10
     BCC p_wl_hs                 ; a background object's square, kept: its handler, then the three bytes
                                 ; (P53) new_object_data_pointer: as in get_wall_start_7c_7f
-    LDA mm_d,Y
-    STA zp_various_9d
 .p_wl_wb
     LDA mm_w0,Y
     STA support_delta_y_OR_wall_y_start_base
@@ -7554,8 +7549,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     CMP #$10
     BCC p_w2_h
                                 ; (P53) new_object_data_pointer: as in get_wall_start_7c_7f
-    LDA mm_d,Y
-    STA zp_various_9d
     LDA mm_w0,Y
     STA support_overlap_y_OR_wall_y_start_base_4
     LDA mm_w1,Y
@@ -7655,51 +7648,72 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     AND #$F8
     ORA #$04
     STA this_object_y_max_low_bumped                  ; and y_max_low_bumped
-                                ; (P62) both squares open and none beside them: no wall can touch it: all nine results 0, and out
-    LDA support_delta_x_OR_wall_y_start_lookup_pointer
+                                ; (P62) every square open: no wall can touch it: all nine results 0, and out.  Open: the pointer's low byte
+                                ; 0, and base 0 if the wall sprite's bit 7 is set, &FF if not.  X is kept
+    LDY #$00                    ; 0: the first squares; 1: those to the right (from L300B)
+.p_osq
+    LDA support_overlap_x_low_OR_wall_sprite
+    ASL A
+    LDA #$00
+    SBC #$00
+    EOR support_delta_y_OR_wall_y_start_base
+    ORA support_delta_x_OR_wall_y_start_lookup_pointer
+    BNE p_osq_no
+    BIT object_spans_two_squares_y
+    BPL p_osq_1
+    LDA distance_OR_wall_sprite_4
+    ASL A
+    LDA #$00
+    SBC #$00
+    EOR support_overlap_y_OR_wall_y_start_base_4
     ORA support_overlap_x_OR_wall_y_start_lookup_pointer_4
     BNE p_osq_no
-    BIT object_spans_two_squares_x
-    BMI p_osq_no
-    LDA support_delta_y_OR_wall_y_start_base
-    BEQ p_osq_t0
-    CMP #$FF
-    BNE p_osq_no
-    LDA support_overlap_x_low_OR_wall_sprite
-    BMI p_osq_no
-    BPL p_osq_b
-.p_osq_t0
-    LDA support_overlap_x_low_OR_wall_sprite
-    BPL p_osq_no
-.p_osq_b
-    BIT object_spans_two_squares_y
-    BPL p_osq_open
-    LDX support_overlap_y_OR_wall_y_start_base_4
-    INX
-    CPX #$02
-    BCS p_osq_no
-    LDA support_overlap_y_OR_wall_y_start_base_4
-    EOR distance_OR_wall_sprite_4
-    BPL p_osq_no
-.p_osq_open
-    LDA support_overlap_y_OR_wall_y_start_base_4
-    EOR #$FF
-    AND this_object_y_max_low_bumped
-    STA find_carry
-    LDA #$00
-    STA zp_various_a3
+.p_osq_1                        ; A = 0
     STA wall_collision_count_left
-    STA wall_collision_count_right
     STA wall_collision_count_top
     STA wall_collision_count_bottom
+    BIT object_spans_two_squares_x
+    BMI p_osq_x
+.p_osq_out                      ; A = 0
+    STA zp_various_a3
+    STA wall_collision_count_right
     STA velocity_x
     STA velocity_y
     STA wall_collision_top_minus_bottom
     STA wall_collision_bottom_minus_top
     LSR wall_collision_top_or_bottom
+    LDA support_overlap_y_OR_wall_y_start_base_4
+    EOR #$FF
+    AND this_object_y_max_low_bumped
+    STA find_carry
     SEC
     JMP dws_ret
+.p_osq_x                        ; open, and an x edge crossed: would the width loop reach the squares to the right (column + width / 32 >= 8)?
+    LDA this_object_x_low
+    AND #$E0
+    STA osq_t+1
+    LDA this_object_width
+    AND #$E0
+    CLC
+.osq_t
+    ADC #$00                    ; SMC
+    BCC p_osq_z
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    TAX                         ; X = the chunks of the width left there, as the loop would have it
+    JMP p_lg_cwo_next           ; (the lookups must be made: they run the squares' handlers)
+.p_osq_z
+    LDA #$00
+    BEQ p_osq_out               ; (always)
 .p_osq_no
+    TYA
+    BEQ p_osq_go
+    LDY #$00                    ; the squares to the right are not open: the loop goes on in them
+    JMP collision_width_loop_with_recalc
+.p_osq_go
     LDA this_object_x_low
     LSR A
     LSR A
@@ -7845,8 +7859,16 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LDA distance_OR_wall_sprite_4
     STA support_overlap_x_low_OR_wall_sprite
 .L300B
+    LDA wall_collision_count_left
+    ORA wall_collision_count_top
+    ORA wall_collision_count_bottom
+    BEQ L300C                   ; nothing touched so far: perhaps these squares are open
     LDY #$00
-    BEQ collision_width_loop_with_recalc
+    BEQ collision_width_loop_with_recalc ; (always)
+.L300C
+    LSR object_spans_two_squares_x ; (only bit 7 is read, and only at p_osq_1: clear for these squares, the last there can be)
+    LDY #$01
+    JMP p_osq
 .cwld_open                      ; (P04) both counts 0 (A = 0): what the block below leaves for 0 and 0
     STA velocity_x
     STA wall_collision_top_minus_bottom
@@ -9249,7 +9271,39 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LDA #LO(p_lg_los_w - (L3642+2))
     STA p_lg_los_ow
     LDX zp_various_9d ; tmp_x
-    JSR get_wall_start_7c_7f    ; (the start square is an ordinary hit of the square memo: P56's one kept square is gone)
+    ; (P56, worst-ten findings 17 and 24) every line from the same object starts with the same square, and if that square holds a background
+    ; object with no handler to run here its lookup goes the slow way (some 275 cycles) to the same answer each time.  The last such
+    ; square's answer is kept in the operands below, every byte the lookup leaves.  It is a function of the square alone: the flag is &40
+    ; here, so only the doors' handlers (types 3 and 4) could run; a door leaves &17 or more in square_sprite (door_square_sprite_lookup),
+    ; or 3 or 4 itself when it is the door to be ignored: main/losmemo.6502 keeps neither.  (The key starts as row 0, where no object is)
+    LDA square_x
+.p_ls_x
+    CMP #$00                    ; SMC: the kept square
+    BNE p_ls_m
+    LDA square_y
+.p_ls_y
+    CMP #$00                    ; SMC
+    BNE p_ls_m
+.p_ls_0
+    LDA #$00                    ; SMC, and the four below
+    STA support_delta_x_OR_wall_y_start_lookup_pointer
+    LDA #$00
+    STA support_delta_y_OR_wall_y_start_base
+    LDA #$00
+    STA support_overlap_x_low_OR_wall_sprite
+    LDA #$00
+    STA square_sprite
+    LDA #$00
+    STA square_orientation
+    LDA #HI(wall_base_y_lookup)
+    STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4
+    BNE p_ls_n                  ; (always)
+.p_ls_m
+    JSR get_wall_start_7c_7f
+    LDA square_sprite
+    CMP #$10
+    BCS p_ls_n                  ; (a plain square: the memo has it)
+    JMP p_ls_st                 ; (main memory: kept, unless it is a door)
 .p_ls_n
     ; (LOS: v3's patch 0019, the line-of-sight loop, for this build: an/LOS.md.  X counts distance_left down (the object is
     ; kept in p_lg_los_ob/ob2; get_wall_start keeps X); distance = the count at the start - X, and both are written at the

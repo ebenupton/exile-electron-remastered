@@ -1,1 +1,22 @@
-\ losmemo.6502: nothing here now (P56's kept start square: the square memo keeps background objects' squares itself, game/exile.6502 gw_kh)
+\ losmemo.6502 (P56) -- the line of sight's start square kept (game/exile.6502 p_ls_x): square_sprite is below &10 (A, C = 0): a background object
+\ whose handler did not run, or a door to be ignored (3, 4), which is not kept.  In main memory's room between the stub and the memo's tables
+.p_ls_st
+    SBC #2                      \ (C = 0: less 3) 3 or 4: a door
+    CMP #2
+    BCC p_ls_s9
+    LDA support_delta_x_OR_wall_y_start_lookup_pointer
+    STA p_ls_0 + 1
+    LDA support_delta_y_OR_wall_y_start_base
+    STA p_ls_0 + 5
+    LDA support_overlap_x_low_OR_wall_sprite
+    STA p_ls_0 + 9
+    LDA square_sprite
+    STA p_ls_0 + 13
+    LDA square_orientation
+    STA p_ls_0 + 17
+    LDA square_x
+    STA p_ls_x + 1
+    LDA square_y
+    STA p_ls_y + 1
+.p_ls_s9
+    JMP p_ls_n
