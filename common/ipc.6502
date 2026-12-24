@@ -171,6 +171,8 @@ VM_N    = &2F3C                 \ (E6) vw_make's views as worked out, S_v and S_
 VM_M    = &2F40                 \ bank's vw_rd (spr/vw.6502), read by the game bank's part (game/gfx.6502)
 VM_B    = &2F44
 MX_ST   = &2F05                 \ (M1) the hot bank's mx_in (bit 7: the man's hot block is in palette &33), for the game's mx_sync
+PF_YF   = &2F07                 \ (E56) an op was passed over for want of time in the last tail (hot/dx.6502 xr_hd: 1): the playfield's next tail leaves its map squares for one
+                                \ field (tile/pf.6502 pt_f: 2, that field; then 0): never two running
 LW_VS   = &2F06                 \ (P59) the display ends since the game last waited for two (its vs_wait: the original's two-vsync minimum a loop): the stub counts
 LW_WW   = &2F01                 \ (T1) the sprite bank's W_w (not 0: a slot dirty), in main memory for the stub's test (hot/mkvars.py; hot/sp.6502 asserts it)
 XB_NT   = 192                   \ (T1; hot/dx.6502's) the tail's time, 64-cycle units, in a field with no sp_field

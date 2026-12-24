@@ -304,6 +304,9 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
     LDA xb                      \ ... at the head of a clean tail, all of it; else it waits.  No wait is for ever: while the game waits for an op (po.6502 sd_wt) nothing is
     CMP #XB_HD                  \ published and the window's target stands still, so the steps end within the window's lag, every tail after is clean, and each draws one op at least
     BCS xr_4
+    LDA PF_YF                   \ (E56) the playfield asked to leave its squares next time, if it did not last time
+    BNE P% + 5
+    INC PF_YF
     LDX xe_k
     BEQ xr_pw                   \ (the man's: the ring goes on; the others: those after it wait too, in their order)
 .xr_w                           \ (the next tail goes on from there: W_w stays)

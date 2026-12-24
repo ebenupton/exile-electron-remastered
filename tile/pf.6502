@@ -1416,8 +1416,10 @@ NEXT
     CMP #PF_TH
     BCS pt_re
 .pt_f
-    JSR pf_fill
-    JSR pf_fill
+    JMP pt_fz                   \ (E56: at the bank's end, for the room; three bytes over, so that the timed code after them stays where it is)
+    NOP
+    NOP
+    NOP
     \ the moves wanted: toward the target, each axis the shorter way round the world (again after a vertical step here).
     \ (eq, plan section 63: section 55's shudder, the column target one less while QK_R2 was &5A, is gone: in an earthquake pf_tgx
     \ and pf_tgy are the game's target plus the shake's offset, eq_m: pt_qe)
@@ -2184,6 +2186,22 @@ ENDIF
     ADC pf_tgx+1,Y
     STA pf_tgx+1,Y
     RTS
+\ pt_fz (E56): pf_tail's two squares; but if an op was passed over for want of time in the last tail (PF_YF 1: hot/dx.6502 xr_hd) none this once: a strip
+\ takes five tails of the eight that its next step leaves it.  Never two tails running (2, then 0)
+.pt_fz
+    LDX PF_YF
+    BEQ pt_ff
+    DEX
+    BEQ pt_fy
+    LDA #0
+    STA PF_YF
+.pt_ff
+    JSR pf_fill
+    JSR pf_fill
+    JMP pt_re
+.pt_fy
+    INC PF_YF
+    JMP pt_re
 .pf_end
 IF BG8
 ASSERT P% <= PF_TAILB
