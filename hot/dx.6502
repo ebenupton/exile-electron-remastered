@@ -28,6 +28,7 @@ NSLOT = 16
 \ tails: bench/tailset.sh, tailtime.py) come down to 43, 113, 150 and 165: a square's lookup and a step's cost depend on the map and the particles
 XB_ID  = 165                    \ nothing: no step prepared
 XB_ST  = 147                    \ a step prepared (sp_field's particles' work)
+XB_YF  = 136                    \ map squares left for this field (E56), whatever else it did
 XB_SQ  = 101                    \ map squares made (two, nearly always)
 XB_LD  = 16                      \ an L job's draw: this + 8 a column + its record's cost (xr_ci), a record it drew (pm, plan section 65: a bound)
 XB_TV  = 28                     \ the tail's own vertical step
@@ -80,7 +81,17 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
 \ xe_run: every queued slot, in order, up to the one the foreground owns (if any: it and those after wait for the next tail)
 .xe_run
     LDA xl_f                    \ (s47) an L job: the drawn records that meet it (the column brought in among their columns, or
-    BEQ xr_q + 3                \ their lines a strip's and one of their columns of the strip's class) listed in xl_h; no job if none;
+    BNE P% + 5                  \ their lines a strip's and one of their columns of the strip's class) listed in xl_h; no job if none;
+    JMP xr_q + 3
+    LDA D_ln                    \ (E53) its scan's time, met or not: two units a drawn record and two (here, before it: with none met xl_f is 0 after it)
+    ASL A
+    ADC #2
+    EOR #&FF
+    SEC
+    ADC xb
+    BCS P% + 4
+    LDA #0
+    STA xb
     LDA #0                      \ and nothing to do at all without one and with the queue empty
     STA xl_hn
     LDY #xq_3 - xq_2b - 2       \ (w10, finding 7: with no second strip and no column, the first strip's miss goes straight to the next
@@ -224,15 +235,6 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
 .xr_0c
     LDA xl_f                    \ (s47) the L job first: what the steps since the last tail made new, in the drawn records
     BEQ xr_0
-    LDA D_ln                    \ (E53) its scan's time, met or not: two units a drawn record and two
-    ASL A
-    ADC #2
-    EOR #&FF
-    SEC
-    ADC xb
-    BCS P% + 4
-    LDA #0
-    STA xb
     JSR xl_run
     LDY xl_hn                   \ (pm, plan section 65) its time charged: for each record it drew, XB_LD + 8 a column + the record's whole
 .xr_lj                          \ cost (xr_ci): a bound on the L job's time in the recording and the bed (plan 65), xb at least 0.  (A display
@@ -301,7 +303,7 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
     BCS xr_hd
     CMP xb                      \ (E53) begun if it fits, or ...
     BCC xr_4
-    CMP #XB_ST
+    CMP #XB_YF
     BCC xr_yf
 .xr_hd
     LDA xb                      \ ... at the head of a clean tail, all of it; else it waits.  No wait is for ever: while the game waits for an op (po.6502 sd_wt) nothing is

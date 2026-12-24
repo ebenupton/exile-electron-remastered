@@ -31,10 +31,10 @@ BF_N = 4
     LDY #4
     CLC
     RTS
-.dw_cs                          \ (E54) A = an image's cost ready-made: from the sheet: twice that and 14 (hot/mksp.py sees that it covers every sprite), &FF at the most
+.dw_cs                          \ (E54) A = an image's cost ready-made: from the sheet: twice that and 2 (hot/mksp.py sees that it covers every sprite), &FF at the most
     ASL A
     BCS P% + 6
-    ADC #14
+    ADC #2                      \ (C = 0)
     BCC P% + 4
     LDA #&FF
     RTS
@@ -339,6 +339,11 @@ BF_N = 4
     ASL A
     ORA D_b,X
     STA D_l - 1,Y
+    TXA                         \ (nor may the slot's op have been drawn between those two: its entry made again and compared)
+    ASL A
+    ORA D_b,X
+    CMP D_l - 1,Y
+    BNE bd_2
     TYA
     CMP D_lp,X
     BNE bd_2
