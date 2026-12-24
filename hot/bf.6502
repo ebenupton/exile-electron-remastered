@@ -15,11 +15,16 @@ BF_LC = 86                      \ a large hot image's cost, 64-cycle units (E49:
 .bk_g       SKIP BF_N                   \ bit 7: a large image, in the page's first place
 .bk_l       SKIP BF_N                   \ its address (hot/mksp.py): within a page
 .bk_h       SKIP BF_N
+.bk_k       SKIP BF_N                   \ (pool A) its image as the sheet has it: the first pair, the stored column (qc_s, at the fill)
+.bk_cl      SKIP BF_N
+.bk_ch      SKIP BF_N
 \ bf_get: X = the record: C = 0: the image is in a buffer, its address at q_b + 4 (Y = 4), R_k the buffer's mark; C = 1: none.  X kept
 .bg_hit
     TYA
     ORA bf_g
     STA R_k,X
+    LDA q_ctv                   \ (pool A) its colour table stays its own (ct_used): it may have to be drawn from the sheet yet
+    STA R_ct,X
     LDA bk_l,Y
     STA q_b + 4
     LDA bk_h,Y
@@ -35,6 +40,9 @@ BF_LC = 86                      \ a large hot image's cost, 64-cycle units (E49:
 .bf_get
     LDY #0
     STY bf_pg
+    STY bf_m
+    TYA                         \ (pool A) this record's mark is the one of two ops ago: it shows no place
+    STA R_k,X
     LDY #&80                    \ a large one?  (16 x 32: mksp: no other marked has 32 rows and more than 8 pixels across)
     LDA q_w
     BPL bg_m
@@ -61,6 +69,7 @@ BF_LC = 86                      \ a large hot image's cost, 64-cycle units (E49:
 .bg_2
     DEY
     BPL bg_1
+.bg_ag
     LDA bf_g
     AND #4
     BEQ bg_md
@@ -82,7 +91,26 @@ BF_LC = 86                      \ a large hot image's cost, 64-cycle units (E49:
     DEY
     JSR bg_fr
     BCC bf_fill
-.bg_no
+.bg_no                          \ (pool A) no place free: again, sending back to the sheet what stands still (bf_m); then again after each op still waiting
+    LDA bf_m
+    BMI bg_w
+    DEC bf_m
+    BMI bg_ag                   \ (always)
+.bg_w
+    LDA q_rd                    \ nothing waits, no job is queued: what holds the places keeps them: the sheet
+    EOR q_wr
+    ORA D_c
+    ORA jq_n
+    BEQ bg_x
+    LDX #0                      \ the man's op, else the ring's oldest (none, and only jobs to wait for: a slot with no op: back at once)
+    LDA D_c
+    BNE bg_w1
+    LDY q_rd
+    LDX D_q,Y
+.bg_w1
+    JSR sd_wt
+    BEQ bg_ag                   \ (Z = 0: interrupts off: no tail can come)
+.bg_x
     LDX q_ri
     SEC
     RTS
@@ -144,12 +172,16 @@ BF_LC = 86                      \ a large hot image's cost, 64-cycle units (E49:
     JSR qc_s
     PLA
     STA q_c0
+    LDY bf_i
     LDA R_k,X
     STA BF_K
+    STA bk_k,Y
     LDA R_cpl,X
     STA BF_CP
+    STA bk_cl,Y
     LDA R_cph,X
     STA BF_CP + 1
+    STA bk_ch,Y
     LDA q_ctv
     STA BF_CT
     LDA q_h
@@ -235,9 +267,69 @@ BF_LC = 86                      \ a large hot image's cost, 64-cycle units (E49:
 .bg_f
     CLC
     RTS
-.bg_5
-    LDA R_n,X
-    BEQ bg_6
 .bg_u
     SEC
     RTS
+.bg_5
+    LDA R_n,X
+    BEQ bg_6
+    BIT bf_m                    \ (pool A) the second time round: record X sent back to the sheet, if its slot has no op waiting
+    BPL bg_u
+    LDA R_k,X                   \ (never a large image; nor a teleporting object's, cut: its columns do not begin with the place's)
+    CMP #&84
+    BCS bg_u
+    LDA R_cpl,X
+    CMP bk_l,Y
+    BNE bg_u
+    STX bf_r
+    TXA
+    LSR A
+    TAX
+    CPX W_own                   \ (nor the slot being published: its other record is the new image's: so its old image stays ready too)
+    BEQ bg_u
+    LDA D_c,X
+    BNE bg_u
+    STY bf_y
+    LDX bf_r                    \ its fields into the slot's other record, which nothing reads while the slot has no op: R_cl to R_ct ...
+.bd_1
+    TXA
+    EOR #1
+    TAY
+    LDA R_cl,X
+    STA R_cl,Y
+    TXA
+    CLC
+    ADC #32
+    TAX
+    BCC bd_1
+    EOR #1                      \ (X = the record again)
+    TAY
+    LDA R_f,X
+    AND #&40
+    LDX bf_y                    \ ... and the sheet's own: across, pair, column
+    LSR bk_a,X
+    BCC P% + 4
+    ORA #1
+    ROL bk_a,X
+    STA R_f,Y
+    LDA bk_k,X
+    STA R_k,Y
+    LDA bk_cl,X
+    STA R_cpl,Y
+    LDA bk_ch,X
+    STA R_cph,Y
+    LDA #0
+    STA R_cs,Y
+    TYA                         \ the drawn list's entry, one store: a tail before it reads the pool's record, one after it the sheet's
+    LSR A
+    TAX
+    TYA
+    LDY D_lp,X
+    STA D_l - 1,Y
+    AND #1
+    STA D_b,X
+    LDX bf_r
+    LDA #0
+    STA R_n,X
+    LDY bf_y
+    JMP bg_6

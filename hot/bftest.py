@@ -23,10 +23,13 @@ H = M.b[5]; h = lambda n: Y[n] - 0x8000
 for i in range(16): H[h('ct_a') + i] = 0xFF      # (as sp_init leaves them)
 def call(pc, x=0, y=0, a=0):
     c.sp = 0xF0; M[0x1F1] = 0xFF; M[0x1F2] = 0x5F; c.sp = 0xF0; c.pc = pc; c.x, c.y, c.a = x, y, a; n = c.processorCycles
+    global waits
     while c.pc != 0x6000:
+        if c.pc == Y['sd_wt']:      # (pool A) the wait for a tail: what one would do: the op of slot X drawn, the jobs done; Z = 1, and back
+            waits += 1; H[h('D_c') + c.x] = 0; H[h('jq_n')] = 0; H[h('q_rd')] = H[h('q_wr')]; c.p |= 2; lo, hi = M[0x100 + ((c.sp + 1) & 255)], M[0x100 + ((c.sp + 2) & 255)]; c.sp = (c.sp + 2) & 255; c.pc = (lo | hi << 8) + 1; continue
         c.step(); assert c.processorCycles - n < 200000
     assert M.bk == 5 and M[Y['TH_CUR']] == 5; return c.processorCycles - n
-bad = n = 0; cyc = []
+bad = n = waits = 0; cyc = []
 def ask(s, p, ac, odd, x=4):
     M[Y['this_object_palette']] = p; H[h('q_c0')] = 0; H[h('q_ri')] = x; H[h('q_odd')] = 16 * odd; H[h('q_ud')] = 0
     call(Y['q_locate'], y=s, a=ac); assert not H[h('q_hot')]; t = call(Y['bf_get'], x=x); return None if c.p & 1 else H[h('q_b') + 4] | H[h('q_b') + 5] << 8, t
@@ -56,12 +59,20 @@ def chk(c, t):
     global bad
     if not c: bad += 1; print('WRONG:', t)
 S = [s for s in K.sprs if K.bfok(s) and s != 0x17]; B, P = 0x39, [q[1] for q in K.U if q[0] == 0x39][0]
-clear(); got = []
-for i in range(5): got.append(ask(S[i], 0xD7, 0, 0, x=2 * i)[0]); hold(2 * i)
-chk(None not in got[:4] and len(set(got[:4])) == 4 and got[4] is None, f'four held, the fifth from the sheet {got}')
-hold(2, 0); H[h('jq_n')] = 1; H[h('jq_rd')] = 2; H[h('jq_wr')] = 3; H[h('jq_ih') + 2] = got[1] >> 8
-chk(ask(S[5], 0xD7, 0, 0, x=20)[0] is None, 'a queued job\'s place is not taken'); H[h('jq_n')] = 0
-chk(ask(S[5], 0xD7, 0, 0, x=20)[0] == got[1], 'a freed place is taken')
+def four(wait=()):      # four medium images held by slots 0-3; those in wait have an op waiting
+    clear(); g = []
+    for i in range(4): g.append(ask(S[i], 0xD7, 0, 0, x=2 * i)[0]); hold(2 * i); H[h('R_cpl') + 2 * i] = (g[-1] or 0) & 255; H[h('R_cph') + 2 * i] = (g[-1] or 0) >> 8; H[h('R_f') + 2 * i] = 0x80; H[h('D_lp') + i] = i + 1; H[h('D_l') + i] = 2 * i; H[h('D_c') + i] = int(i in wait)
+    H[h('W_own')] = 9; chk(None not in g and len(set(g)) == 4, f'four places {g}'); return g
+g = four(); a = ask(S[4], 0xD7, 0, 0, x=18)[0]; back = [i for i in range(4) if H[h('D_l') + i] != 2 * i]
+chk(a in g and back == [g.index(a)] and waits == 0, f'four standing: one is sent back and its place taken {a} {back}')
+for i in back: x = H[h('D_l') + i]; chk(x == 2 * i + 1 and H[h('R_n') + x] == 3 and H[h('R_n') + 2 * i] == 0 and H[h('R_f') + x] < 0x80 and H[h('R_k') + x] < 0x90, f'the record sent back is a sheet record {x}')
+g = four((0, 1, 3)); a = ask(S[4], 0xD7, 0, 0, x=18)[0]; chk(a == g[2] and waits == 0, 'only the one that stands still gives its place')
+g = four((0, 1, 2, 3)); H[h('q_rd')] = 0; H[h('q_wr')] = 1; H[h('D_q')] = 2; a = ask(S[4], 0xD7, 0, 0, x=18)[0]; chk(a in g and waits > 0, f'all waiting: the oldest is waited for {waits}'); H[h('q_rd')] = H[h('q_wr')] = 0
+waits = 0; g = four()
+for k in range(4): H[h('jq_ih') + 2 + k] = g[k] >> 8
+H[h('jq_n')] = 4; H[h('jq_rd')] = 2; H[h('jq_wr')] = 6; a = ask(S[4], 0xD7, 0, 0, x=18)[0]; chk(a in g and waits == 1, f'pages with queued jobs: the jobs are waited for {waits}')
+clear()
+for i in range(16): H[h('D_c') + i] = 0
 # the boulder: each alignment its page; with a medium image held in the page: none; a medium image never into its page while it is held, and gone from the keys once one is
 for odd in (0, 1):
     clear(); a, t = ask(B, P, 0, odd, x=0); chk(a == POOL + 256 * odd, 'the boulder\'s page'); hold(0); m = [ask(S[i], 0xD7, 0, 0, x=2 * i + 2)[0] for i in range(3) if not hold(2 * i + 2, 0) and True]
@@ -74,5 +85,5 @@ for odd in (0, 1):
     a2, t2 = ask(B, P, 0, odd, x=0); chk(a2 is None or t2 > 5000, 'the boulder found though its page was used'); 
 clear(); ask(0x17, 0x01, 0, 1, x=0); hold(0); a = ask(0x17, 0x02, 0, 1, x=2)[0]; hold(2); chk(a is not None and a & 255 == 0 and ask(0x17, 0x03, 0, 1, x=4)[0] is None, 'the 133-byte explosion in a second place')
 clear(); a, _ = ask(B, P, 0, 1, x=0); H[h('bk_s') + 2] = 0xFF; H[h('jq_n')] = 1; H[h('jq_rd')] = 2; H[h('jq_wr')] = 3; H[h('jq_ih') + 2] = (POOL >> 8) + 2
-chk(ask(B, P, 0, 1, x=0)[0] is None, 'the odd boulder filled over a job reading its last column')
+waits = 0; chk(ask(B, P, 0, 1, x=0)[0] is not None and waits == 1, 'the odd boulder filled over a job reading its last column, not waited for')
 print(f'bftest: {n} fills, {bad} wrong; cycles a fill {min(cyc)[0]} to {max(cyc)[0]} ({sum(t for t, _ in cyc) / sum(b for _, b in cyc):.1f} a byte)'); sys.exit(bad > 0)

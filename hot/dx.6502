@@ -47,18 +47,18 @@ XB_PMW = 181                    \ drawn at the head of a tail with this much tim
 XB_PWN = 2                      \ the tails a player's op waits (pm_n counts them) before he goes without his margin (the margins are maxima:
 XB_PWX = 25                     \ ... after which it is drawn at the head of the next tail whatever its time (half a second: the waits bounded)
 \ ---- the records (2k + b)
-.R_cl       SKIP 32             \ its first byte column in the world (low byte; bits 3-5 the class)
+.R_cl       SKIP 32             \ its first byte column in the world (low byte; bits 3-5 the class).  (pool A: the first eight arrays in one run: hot/bf.6502 bd_1 copies them)
 .R_wl       SKIP 32             \ its first line in the world (13 bits)
 .R_wh       SKIP 32
 .R_hc       SKIP 32             \ its lines
 .R_r0       SKIP 32             \ the image's row for its first line
 .R_n        SKIP 32             \ its byte columns (0: no image)
+.R_h        SKIP 32             \ the image's rows (a stored column's length)
+.R_ct       SKIP 32             \ (the sheet's) its colour table
 .R_cpl      SKIP 32             \ its first column's stored column
 .R_cph      SKIP 32
-.R_h        SKIP 32             \ the image's rows (a stored column's length)
 .R_f        SKIP 32             \ &80 a hot image; &40 mirrored up-down; bit 0 (the sheet's) across
-.R_k        SKIP 32             \ (the sheet's) its first byte column's pair; its colour table
-.R_ct       SKIP 32
+.R_k        SKIP 32             \ (the sheet's) its first byte column's pair
 \ ---- each slot
 .D_q        SKIP 32             \ the queue: slots, from q_rd (the executor's) to before q_wr (the foreground's)
 \ ---- the executor's

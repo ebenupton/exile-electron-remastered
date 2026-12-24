@@ -36,6 +36,9 @@ bf_c 1
 bf_t 1
 bf_g 1      (E43) &80, &84 a large image; a page no job may be reading (a large image's fill), or 0
 bf_pg 1
+bf_m 1
+bf_r 1
+bf_y 1
 ln_l 1      (E49, hot/ln.6502) the cell row's end, in the image's lines; a line kept
 ln_y 1
 ln_s 1      its first line drawn

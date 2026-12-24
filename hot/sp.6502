@@ -122,8 +122,9 @@ ASSERT P% = &8100
 .cu_3
     LDA R_n,Y
     BEQ cu_2
-    LDA R_f,Y
-    BMI cu_2
+    LDA R_k,Y                   \ (pool A) a hot image's record (&FF) uses none; a pool image's keeps its own: it may be sent back to the sheet
+    CMP #&90
+    BCS cu_2
     SEC
     RTS
             SKIP (-P%) AND 255  \ (the line loops: from a page's start, hot/loops.6502's one-page rule)
