@@ -8,11 +8,11 @@
 Read EACH gate's own last line before installing: fin14 and fin16 both had one bad (taint) among good ones. fin14, fin15, fin16: superseded, none installed (fin13: a save proof; fin14: its positions' taint run used a list that had moved; fin15, fin16: the
 taint run found &13 and &00 read: cured by P84, P91).
 **Branch r8 is the work**, ahead of fin16: P86 to P90 (bytes, kept plots, the scan). Always the 112 positions (`gate/posab.sh NAME`, some 8 minutes) after a merge: five scenes were not enough twice.
-**Builders in private copies**: the render queue (build/stage/gt-rq, merged onto b5c8260 there; out/rq-build.diff soon), faster teleports (build/stage/gt-jump, out/jump.diff soon, against f959a12). **Readers, round three** (buy speed with 310 free bytes): g3a, g3b. g2e
+**Merged since**: the queue, the jump, P91, P92 (05b41a1: g3b without its explosion squares, which are not exact in map column 0; tree-w2: 0 of 112 positions, taint positions running). The builders' copies are deleted. **Particles against fin13** (bench/partset.sh, bench/parts.py): steps a field +14% over the windows, but 68541 -5.6% and 82206 -4.3%: twins running to see if that is noise; NOT settled. **Readers, round three**: g3a,
 (pool fill, publishing) still running. Brief: build/stage/night/GRIND5.md.
 **Refused, with the reason**: whistle 2 tested for the man alone (the red bird plays it); W1's first form (a handler can write &A3); the pool's list rewritten without a check (refute1.md).
 **Parked**: branch `reorder` (E58, the user's question "can you reorder the queue rather than waiting?": built: publish waits 1,017 cycles a loop against 1,009, mean lateness 1.15 fields against 1.16, 125 bytes: no gain; the waits are ops that fit no such
-tail, not small ones behind them. To be tried again on top of the render queue).
+tail, not small ones behind them. Tried again on top of the render queue (branch reorder2, tree-ro2 against q3a, one run a side): mean +0.23%, own worst 1% -0.80%, publish waits 1,038 cycles a loop, one flicker field, one update TWO loops late (the bound is one): REFUSED).
 **To tell the user**: the teleport builder once ran tile/build.sh without ELKGAME and so rebuilt generated, git-ignored files in ~/exile/elkgame/build/pfw (no source touched).
 **Flicker left, known**: a boulder pair cut by the window's edge (B2 53000 loop 251: the queue should hold it); the maggot machine and its explosion (two different 16 x 32 images in one place: out/refute1.md H4; never in the recording).
 
