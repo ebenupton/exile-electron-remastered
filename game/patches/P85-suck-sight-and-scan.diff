@@ -1,0 +1,698 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2199,10 +2199,6 @@
+     SEC
+ .just_rts
+     RTS
+-.play_middle_beep
+-    JSR play_sound
+-    equb $17,$E3,$2F,$72; sound data
+-    RTS
+ .play_high_beep
+     JSR play_sound
+     equb $17,$82,$13,$F2; sound data
+\ No newline at end of file
+@@ -2210,10 +2206,6 @@
+ .play_low_beep
+     JSR play_sound
+     equb $5D,$04,$FF,$05; sound data
+-    RTS
+-.play_squeal
+-    JSR play_sound
+-    equb $33,$03,$2D,$84
+     RTS
+ .game_paused
+     equb $92
+\ No newline at end of file
+@@ -3922,6 +3914,7 @@
+ .L1A0D
+     LDA object_stack_y,X        ; is there an object here?
+     BNE p_found                 ; if so, process it (current_object is stored there: an empty slot's store is skipped)
++.po_nx
+     LDA object_stack_y+1,X      ; Port: four slots a group, no bound test per slot; a read past slot 15 (the bytes after the table)
+     BNE po_f1                   ; can only show as a 'found' at X+k >= 16, which po_f1's test turns into the end
+     LDA object_stack_y+2,X
+\ No newline at end of file
+@@ -4494,6 +4487,7 @@
+     LDX current_object
+ .not_marked_for_removal
+     TXA
++    TAY
+     JSR stop_supporting_objects                     ; stop other objects resting on it
+     TAX
+     LDA #$00
+\ No newline at end of file
+@@ -4751,12 +4745,7 @@
+     CPX #$00                    ; SMC: operand = player_object_number (initially 0; patched wherever that byte is written)
+     BEQ p_plot_player ; is it the player? (out of line: the 15 other objects fall through)
+ .next_object
+-    INX
+-    CPX #$10 ; sixteen objects
+-    BCS L1E18
+-    JMP L1A0D ; loop for next one
+-.L1E18
+-    JMP process_events          ; was RTS (the main loop's next call, tail-chained)
++    JMP po_nx                   ; the slot after this one: the scan's own second test (X + 1), and its end past slot 15
+ .p_plot_player                  ; hottest site (a loop each): the JSR/RTS pairs gone; A and the flags as the calls left them
+     LDA can_we_scroll_screen
+     BNE pp_nss                  ; (scroll_screen's guard: A and the flags as its early RTS left them)
+\ No newline at end of file
+@@ -4768,7 +4757,7 @@
+ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a step each: the loop counted (P75: pq_tick, in line))    ; port: ok
+     JSR consider_objects_on_secondary_stack
+     LDX current_object
+-    JMP next_object
++    JMP po_nx
+ .p_po_first                     ; unchanged and unscrolled: worked out in full, and what it leaves is kept
+     LDA skip_sprite_calculation_flags
+     STA p_es_e,X
+\ No newline at end of file
+@@ -4873,11 +4862,9 @@
+     LDX object_stack_type,Y
+     AND object_gravity_flags,X
+     RTS
+-.stop_supporting_objects
++.stop_supporting_objects                            ; A = Y = the object
+     STA ssp_eor+1                                   ; SMC: A is loop-invariant; keep it in the code instead of PHA/PLA
+-    STA ssp_lda+1                                   ; SMC: operand
+     STA ssp_eor2+1                                  ; SMC: the same for the unrolled second copy
+-    STA ssp_lda2+1
+     LDX #$0F ; starting at the last object
+ .L1E2B
+     CMP object_stack_supporting,X                   ; are we touching object A?
+\ No newline at end of file
+@@ -4890,7 +4877,7 @@
+     BEQ ssp_rare2
+ .L1E3F
+ .ssp_lda
+-    LDA #$00                                        ; SMC: operand = A on entry (restore A)
++    TYA
+     CMP object_stack_supporting-1,X                 ; Port: unrolled x2: the object X-1 (X = 15, 13 .. 1)
+     BEQ ssp_rare1b
+ .ssp_t2
+\ No newline at end of file
+@@ -4900,7 +4887,7 @@
+     AND #$1F
+     BEQ ssp_rare2b
+ .ssp_lda2
+-    LDA #$00                                        ; SMC: operand = A on entry (restore A)
++    TYA
+     DEX
+     DEX ; repeat for all sixteen objects, two a time
+     BPL L1E2B
+\ No newline at end of file
+@@ -5317,7 +5304,8 @@
+ ;;  this_object
+ ;;  X = other object
+ .get_angle_between_objects
+-    JSR get_object_centre
++.gab_c
++    JSR get_object_centre       ; SMC, the opcode: BIT (nothing done: A, C and the flags are remade below) while a suck runs (wg_sq_set, p_sk_end)
+     LDY object_stack_sprite,X
+     LDA sprite_width_lookup,Y
+     LSR A ; add half the width
+\ No newline at end of file
+@@ -5675,6 +5663,15 @@
+     STA mm_d,Y                  ; the object number
+     BPL gw_k2                   ; port: ok (always taken)
+ ; Area: cold
++.play_middle_beep
++    JSR play_sound
++    equb $17,$E3,$2F,$72; sound data
++    RTS
++.play_squeal
++    JSR play_sound
++    equb $33,$03,$2D,$84
++    RTS
++; Area: cold
+ .scream_if_damaged
+     JSR is_this_object_damaged                      ; is the object damaged?
+     BCC L24A5 ; if not, leave
+\ No newline at end of file
+@@ -6359,7 +6356,7 @@
+     equb 5, 20, 35, 50, 65, 80, 95, 110, 125, 140, 155, 170, 185, 200, 215, 230
+     equb 5, 20, 35, 50, 65, 80, 95, 110, 125, 140, 155, 170, 185, 200, 215, 230
+ .p_dws_a
+-    equb &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC
++    equb &CD, &CD, &CD, &CD, &CD, &CD, &CD, &CD, &CD, &CD, &CD, &CD, &CD, &CD, &CD, &CD
+     equb &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C
+ .p_dws_b
+     equb LO(object_stack_x+0), LO(object_stack_x+1), LO(object_stack_x+2), LO(object_stack_x+3), LO(object_stack_x+4), LO(object_stack_x+5), LO(object_stack_x+6), LO(object_stack_x+7), LO(object_stack_x+8), LO(object_stack_x+9), LO(object_stack_x+10), LO(object_stack_x+11), LO(object_stack_x+12), LO(object_stack_x+13), LO(object_stack_x+14), LO(object_stack_x+15)
+\ No newline at end of file
+@@ -6670,7 +6667,7 @@
+     BCS dws_wn ; is the other object near us? if not, continue loop
+     CPY current_object                          ; an object does not support itself! (02: the slot itself; A and the flags are dead: SEC and the body's LDA follow)
+     BEQ dws_wn
+-    SEC                                         ; dws_body wants C = 1
++    CLC
+     JSR dws_body                                ; (02: comes back with Y the slot, or &F0 + slot after a collision's LDY)
+     TYA
+     AND #$0F
+\ No newline at end of file
+@@ -6682,7 +6679,7 @@
+ ; (P64) this object's own slot is passed over by its x, 0 while the chain runs (the chain's CPX then leaves C = 1), not by a patched opcode
+ .determine_what_supporting                      ; Y = current_object (its one caller, 3930)
+     LDX this_object_y
+-    DEX
++    INX
+     STX L2A8C+1
+     LDX this_object_x
+     DEX
+\ No newline at end of file
+@@ -6690,121 +6687,121 @@
+     CPX #$FC
+     BCS dws_wrap
+                                                 ; (A = 0) this object's own slot: x = 0 while the chain runs, so its CPX leaves C = 1: passed over
+-    STA object_stack_x,Y                        ; (C = 0 kept for the ADC)
++    LDA #$FF                                    ; (P86) this object's own slot: x = &FF while the chain runs: over the right-hand bound, passed over
++    STA object_stack_x,Y
+     STX dws_rx+1
+-    TXA
+-    ADC #$03
++    LDA this_object_x_max                       ; (P86: the bound is where it ends, not the square after it: five body calls in 23 were for objects it could never meet)
+     STA dws_ra+1
+ .dws_chain
++    CMP object_stack_x+0
++    BCC dws_n1
+     CPX object_stack_x+0
+     BCS dws_n1
+-    CMP object_stack_x+0                       ; (the opcode dws_unp and the patch above write: dws_chain+5+15*slot)
+-    BCC dws_n1
+     LDY #$00
+     JSR dws_body
+ .dws_n1
+-    CPX object_stack_x+1
+-    BCS dws_n2
+     CMP object_stack_x+1
+     BCC dws_n2
++    CPX object_stack_x+1
++    BCS dws_n2
+     LDY #$01
+     JSR dws_body
+ .dws_n2
+-    CPX object_stack_x+2
+-    BCS dws_n3
+     CMP object_stack_x+2
+     BCC dws_n3
++    CPX object_stack_x+2
++    BCS dws_n3
+     LDY #$02
+     JSR dws_body
+ .dws_n3
+-    CPX object_stack_x+3
+-    BCS dws_n4
+     CMP object_stack_x+3
+     BCC dws_n4
++    CPX object_stack_x+3
++    BCS dws_n4
+     LDY #$03
+     JSR dws_body
+ .dws_n4
+-    CPX object_stack_x+4
+-    BCS dws_n5
+     CMP object_stack_x+4
+     BCC dws_n5
++    CPX object_stack_x+4
++    BCS dws_n5
+     LDY #$04
+     JSR dws_body
+ .dws_n5
+-    CPX object_stack_x+5
+-    BCS dws_n6
+     CMP object_stack_x+5
+     BCC dws_n6
++    CPX object_stack_x+5
++    BCS dws_n6
+     LDY #$05
+     JSR dws_body
+ .dws_n6
+-    CPX object_stack_x+6
+-    BCS dws_n7
+     CMP object_stack_x+6
+     BCC dws_n7
++    CPX object_stack_x+6
++    BCS dws_n7
+     LDY #$06
+     JSR dws_body
+ .dws_n7
+-    CPX object_stack_x+7
+-    BCS dws_n8
+     CMP object_stack_x+7
+     BCC dws_n8
++    CPX object_stack_x+7
++    BCS dws_n8
+     LDY #$07
+     JSR dws_body
+ .dws_n8
+-    CPX object_stack_x+8
+-    BCS dws_n9
+     CMP object_stack_x+8
+     BCC dws_n9
++    CPX object_stack_x+8
++    BCS dws_n9
+     LDY #$08
+     JSR dws_body
+ .dws_n9
+-    CPX object_stack_x+9
+-    BCS dws_n10
+     CMP object_stack_x+9
+     BCC dws_n10
++    CPX object_stack_x+9
++    BCS dws_n10
+     LDY #$09
+     JSR dws_body
+ .dws_n10
+-    CPX object_stack_x+10
+-    BCS dws_n11
+     CMP object_stack_x+10
+     BCC dws_n11
++    CPX object_stack_x+10
++    BCS dws_n11
+     LDY #$0A
+     JSR dws_body
+ .dws_n11
+-    CPX object_stack_x+11
+-    BCS dws_n12
+     CMP object_stack_x+11
+     BCC dws_n12
++    CPX object_stack_x+11
++    BCS dws_n12
+     LDY #$0B
+     JSR dws_body
+ .dws_n12
+-    CPX object_stack_x+12
+-    BCS dws_n13
+     CMP object_stack_x+12
+     BCC dws_n13
++    CPX object_stack_x+12
++    BCS dws_n13
+     LDY #$0C
+     JSR dws_body
+ .dws_n13
+-    CPX object_stack_x+13
+-    BCS dws_n14
+     CMP object_stack_x+13
+     BCC dws_n14
++    CPX object_stack_x+13
++    BCS dws_n14
+     LDY #$0D
+     JSR dws_body
+ .dws_n14
+-    CPX object_stack_x+14
+-    BCS dws_n15
+     CMP object_stack_x+14
+     BCC dws_n15
++    CPX object_stack_x+14
++    BCS dws_n15
+     LDY #$0E
+     JSR dws_body
+ .dws_n15
+-    CPX object_stack_x+15
+-    BCS dws_n16
+     CMP object_stack_x+15
+     BCC dws_n16
++    CPX object_stack_x+15
++    BCS dws_n16
+     LDY #$0F
+     JSR dws_body
+ .dws_n16
+\ No newline at end of file
+@@ -6859,8 +6856,8 @@
+     LDA object_stack_y,Y
+ .L2A8C
+     SBC #$53
+-    CMP #$03
+-    BCS dws_ra
++    CMP #$FD
++    BCC dws_ra
+     LDA object_stack_y_low,Y
+     ORA #$07
+     SEC
+\ No newline at end of file
+@@ -7070,6 +7067,11 @@
+     STA this_object_vel_y
+     LDA find_carry
+     STA object_stack_vel_y,Y
++    LDX dws_rx+1                ; (P86: it has been moved: the old bound, x + 1, for the rest of this scan, as the original's)
++    INX
++    INX
++    INX
++    STX dws_ra+1
+     JMP consider_next_support
+ .alter_velocity_in_collision    ; A = the other's velocity, X = this one's; out: &A1, &A0.  Y is lost
+     STA find_carry ; collision_velocity_other
+\ No newline at end of file
+@@ -7832,50 +7834,33 @@
+     LDA #$00
+     BIT object_spans_two_squares_y
+     BMI cw2_set
+-    BIT support_overlap_x_low_OR_wall_sprite        ; one square down: one look at the wall a column for both edges, a loop for each way up
+-    BPL cw3_set
+     STA cw1_a+1
+     LDA find_carry
+     STA cw1_b+1
++    LDA support_overlap_x_low_OR_wall_sprite        ; one square down: one look at the wall a column for both edges.  Wall where the byte is less, or
++    AND #$80                    ; (bit 7 set) not less than y less the base: the two branches are made BCS (&B0) or BCC (&90)
++    LSR A
++    LSR A
++    EOR #$B0
++    STA cw1_c
++    STA cw1_d
+ .cw1_l
+     LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y
+ .cw1_a
+     CMP #$00                    ; SMC: y_low less the wall's base
+ .cw1_c
+-    BCC P%+4
++    BCS P%+4
+     DEC wall_collision_count_top
+ .cw1_b
+     CMP #$00                    ; SMC: y_max less the wall's base
+ .cw1_d
+-    BCC P%+4
+-    DEC wall_collision_count_bottom
+-    DEX
+-    BMI collision_width_loop_done                   ; leave when we've considered our entire width (X = &FF)
+-    INY
+-    CPY #$08 ; does the object span a x square boundary?
+-    BCC cw1_l
+-    BCS p_lg_cwo_next           ; (always)
+-.cw3_set
+-    STA cw3_a+1
+-    LDA find_carry
+-    STA cw3_b+1
+-.cw3_l
+-    LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y
+-.cw3_a
+-    CMP #$00                    ; SMC: y_low less the wall's base
+-.cw3_c
+-    BCS P%+4
+-    DEC wall_collision_count_top
+-.cw3_b
+-    CMP #$00                    ; SMC: y_max less the wall's base
+-.cw3_d
+     BCS P%+4
+     DEC wall_collision_count_bottom
+     DEX
+     BMI collision_width_loop_done                   ; leave when we've considered our entire width (X = &FF)
+     INY
+     CPY #$08 ; does the object span a x square boundary?
+-    BCC cw3_l
++    BCC cw1_l
+     BCS p_lg_cwo_next           ; (always)
+ .cw2_set
+     STA smc_cmp_a0+1 ; SMC: patch the CMP operand below
+\ No newline at end of file
+@@ -8715,6 +8700,10 @@
+ .p_sk_end
+     LDA #p_sk_los1 - L35CE - 2                      ; (P52) is_object_close_enough goes on to the line of sight again
+     STA L35CE+1
++    LDA #$20                                    ; and get_angle_between_objects works out the centre again (JSR)
++    STA gab_c
++    LDA #los_w - los_k - 2
++    STA los_k+1
+     LSR sucking_damage                                ; clear sucking_damage
+     LDA #$28
+     STA sucking_distance                              ; reset sucking_distance
+\ No newline at end of file
+@@ -8736,6 +8725,7 @@
+     CPX #$10                    ; SMC: the third live slot from 0, + 1
+     BCC p_sq_full
+     LDA object_stack_y,X        ; (C = 1: the BCC fell through)
++    BEQ suck_loop_next          ; no object
+     SBC this_object_y
+     BCS P%+4
+     EOR #$FF                    ; (C = 0: the SBC below takes one more: the difference less one, the safe way)
+\ No newline at end of file
+@@ -8752,7 +8742,14 @@
+     SBC #$00                    ; SMC: T
+ .p_sq_k2
+     CMP #$00                    ; SMC: 124 - T
+-    BCS p_sq_full
++    BCC p_sq_far
++    LDY object_stack_type,X     ; near: but fixed, and nothing is to be damaged: rejected whatever its angle and distance
++    LDA object_gravity_flags,Y
++    AND #$07
++    CMP #$07
++    BNE p_sq_full
++    BIT sucking_damage
++    BMI p_sq_full
+ .p_sq_far
+     JSR wg_sq_far               ; (velocity_signs' three bits, then the reject's exit, leave_with_carry_set: C = 1.  &99 takes
+                                 ; three bits a call and its bit 7, the x delta's sign of three calls back, is the borrow into a call's
+\ No newline at end of file
+@@ -8799,8 +8796,10 @@
+ .p_sk_los
+     PHA
+     LDA distance_OR_wall_sprite_4 ; distance
+-    JSR line_of_sight_without_obstructions          ; have we got line of sight to it?
+-    PLA                                             ; (C kept)
++    JSR los_c                                       ; have we got line of sight to it?
++    LDA #los_v - los_k - 2                          ; (this suck's next line starts where this one did: C kept)
++    STA los_k+1
++    PLA
+     BCS p_sk_bl                                     ; if not, ignore it
+     BIT sucking_damage
+     BPL suck_no_damage                              ; only damage objects if sucking_damage set
+\ No newline at end of file
+@@ -8808,7 +8807,7 @@
+ .p_sk_rej
+     JMP p_sk_rejc                                   ; (P52) rejected before the line of sight: out of line
+ .p_sk_bl
+-    BCS p_sk_blc                                    ; (always)    ; port: ok (always taken)   (P52) its line blocked: `angle` as given
++    JMP p_sk_blc                                    ; (P52) its line blocked: `angle` as given
+ ; Area: cold
+ .o_y24
+     CMP #$04
+\ No newline at end of file
+@@ -8842,11 +8841,17 @@
+ .wg_sq_set                       ; (WG-a) the far reject's operands for this suck.  A, X and flags lost (dead at the call); Y kept
+     LDA #p_sk_rts - L35CE - 2    ; (P52) is_object_close_enough: the range alone
+     STA L35CE+1
++    JSR get_object_centre        ; the one centre of the suck: this object does not move in it (slot 0 is always live and never sucks: the original makes it too)
++    LDA #$2C                     ; (BIT)
++    STA gab_c
+     LDA #$FF
+     STA p_sk_l0+1
+     LDA sucking_distance
++    CMP #232                    ; (11 for 18: from sucking_distance - 7 on the weight test rejects even the lightest)
++    BCC P%+4
++    LDA #&FF                    ; (from 232 on that test's sum could wrap: T = 33, the safe side for all of them)
+     CLC
+-    ADC #18
++    ADC #11
+     ROR A                       ; (the carry back in: nine bits)
+     LSR A
+     LSR A
+\ No newline at end of file
+@@ -8898,15 +8903,8 @@
+ .p_sk_rn
+     JMP suck_loop_next
+ .wg_sq_far                      ; (WG-a) X = the far object.  The x delta's sign as calculate_object_centre_deltas makes it: the
+-    LDA object_stack_y,X        ; (an empty slot shifts nothing in the original: only the exit)
+-    BEQ p_sq_lv
+-    LDA this_object_width       ; two centres (get_object_centre's, get_angle_between_objects'), the borrow from velocity_signs'
+-    LSR A                       ; bit 7 (what its first ROL hands the x pass).  A, Y lost (dead: a full call follows)
+-    ADC this_object_x_low
+-    STA p_sq_c+1
+-    LDA this_object_x
+-    ADC #$00
+-    STA p_sq_d+1
++                                ; two centres (get_object_centre's, get_angle_between_objects'), the borrow from velocity_signs'
++                                ; bit 7 (what its first ROL hands the x pass).  A, Y lost (dead: a full call follows)
+     LDY object_stack_sprite,X
+     LDA sprite_width_lookup,Y
+     LSR A
+\ No newline at end of file
+@@ -8919,10 +8917,10 @@
+     ASL A                       ; C = bit 7
+     TYA
+ .p_sq_c
+-    SBC #$00                    ; SMC: this object's centre, low
++    SBC this_object_x_centre_low_OR_particle_x_low      ; this object's centre, low
+     LDA p_sq_n
+ .p_sq_d
+-    SBC #$00                    ; SMC: and high: N = the delta's sign
++    SBC this_object_x_centre_OR_particle_x ; and high: N = the delta's sign
+     BMI p_sq_neg
+     LDA velocity_signs_OR_pixel_colour
+     ASL A
+\ No newline at end of file
+@@ -8936,8 +8934,8 @@
+ .p_sq_st
+     ASL A
+     STA velocity_signs_OR_pixel_colour
+-.p_sq_lv
+-    JMP leave_with_carry_set
++    SEC                         ; (the exit's two bytes are &FF already or are written by the lowest live slots, which come after)
++    RTS
+ ; Area: cold
+ .o_c30c                         ; (g84: outlined from lines 12068-12073 of the installed source: rare on every profile; a block of its own for the placement)
+     BIT this_object_angle                             ; alter x velocity to match orientation
+\ No newline at end of file
+@@ -9154,33 +9152,43 @@
+ .not_door
+     LDA #$20 ; magnitude
+     JSR get_object_centre_and_determine_velocities_from_angle
+-    LDY delta_magnitude
+-    INY
+-    INY
+-    INY
+-    LDA #$00
++    LDA this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; (the byte shifted left delta_magnitude + 3 times into A: eight of them move it whole;
++    LDY delta_magnitude         ; so right 5 - delta_magnitude times, or left delta_magnitude - 5)
++    CPY #$05
++    BCS cl_far
+ .closeness_loop
+-    ASL this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; some_kind_of_velocity_copy                    ; push bits from some_kind_of_velocity_copy
+-    ROL A ; depending on delta_magnitude
+-    BCC L35C7
+-    LDA #$FD ; or set to &fd if overflowed
+-.L35C7
+-    DEY
++    LSR A
++    INY
++    CPY #$05
+     BNE closeness_loop
++.cl_ok
++    CLC
++.cl_j
+     ADC #$01
+ .L35CC
+     CMP #$40 ; modifed by &359c (CMP #range)
+ .L35CE
+-    BCC line_of_sight_without_obstructions          ; if not an object, branch
++    BCC los_c                                       ; if not an object, branch
+     STA distance_OR_wall_sprite_4 ; distance
+     JMP leave_with_carry_set
+ .p_sk_rts
+     RTS                                             ; (P52) where the branch at L35CE goes while a suck runs
++.cl_far                         ; delta_magnitude 5 or more
++    BEQ cl_ok
++.cl_l
++    ASL A
++    BCS cl_ov
++    DEY
++    CPY #$05
++    BNE cl_l
++    BEQ cl_ok                   ; (always)
++.cl_ov
++    LDA #$FD                    ; overflowed: &FD and the carry
++    BCS cl_j                    ; (always)
+ ;;  distance to consider
+-.p_sk_los1
+-.line_of_sight_without_obstructions
++.line_of_sight_without_obstructions                     ; the callers that have not just had the centre made
+     STA this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
+-    STX zp_various_9d ; tmp_x                                         ; preserve X
++    STX p_lg_los_ob+1           ; SMC: the object, for the exits
+     LDX #$02 ; first y direction (X = 2), then x direction (X = 0)
+ .los_dir
+     LDA this_object_width,X ; X = 2, &3c this_object_height; X = 0, &3a this_object_width
+\ No newline at end of file
+@@ -9190,21 +9198,25 @@
+     LDA this_object_x,X ; X = 2, &55 this_object_y
+     ADC #$00
+     STA square_x,X ; X = 2, &97 square_y                   ; get centre of object into square, square_low
+-    LDA velocity_x,X ; X = 2, &b6 velocity_y
+-    LSR A
+-    AND #$20
+-    EOR #$90 ; A = &B0 (BCS) or &90 (BCC)            ; is the velocity positive or negative?
+     DEX
+     DEX
+-    BMI los_dx
+-    STA L3634 ; A = &b0 (BCS) or &90 (BCC)            ; self modifying code
+-    EOR #$76
+-    STA L3636 ; A = &c6 (DEC) or &e6 (INC)            ; self modifying code
+-    BMI los_dir      ; (always: &C6 or &E6) do it again for x direction
+-.los_dx
+-    STA L3642 ; A = &b0 (BCS) or &90 (BCC)            ; self modifying code
+-    EOR #$76
+-    STA L3644 ; A = &c6 (DEC) or &e6 (INC)            ; self modifying code
++    BPL los_dir
++    BMI los_w                   ; (always)
++.p_sk_los1                      ; is_object_close_enough's way in, and the suck's (los_c): get_object_centre has just made the centre
++.los_c
++    STA this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
++    STX p_lg_los_ob+1           ; SMC: the object, for the exits
++    LDA this_object_x_centre_low_OR_particle_x_low
++    STA support_overlap_x_OR_wall_y_start_lookup_pointer_4 ; square_x_low
++    LDA this_object_y_centre_low_OR_particle_y_low
++    STA support_overlap_y_OR_wall_y_start_base_4 ; square_y_low
++    LDA this_object_y_centre_OR_particle_y
++    STA square_y
++    LDA this_object_x_centre_OR_particle_x
++    STA square_x
++.los_k
++    BNE los_w                   ; SMC, the offset: los_w, or los_v from a suck's second line on (always taken: no object's centre is in column 0: see los_w)
++.los_w                          ; what is a function of the start alone (los_k's branch not taken comes here too)
+     LDA #$40
+     STA background_processing_flag                    ; doors
+     LDA square_x
+\ No newline at end of file
+@@ -9213,13 +9225,30 @@
+     CMP water_level_low
+     LDA square_y
+     SBC water_level
+-    TAX                         ; (WG-b) the rows between the line's start and the water, kept for the test below
++    STA p_los_wr+1              ; SMC (WG-b) the rows between the line's start and the water, kept for the test below
+     ROR A
+     ROR A
+     ROR A
+     AND #$20 ; are we underwater or not?
+     EOR #$B0
+     STA L3670 ; A = &b0 (BCS) or &90 (BCC)            ; self modifying code
++.los_v
++    LDA velocity_y
++    STA p_lg_los_vy+1           ; SMC
++    LSR A
++    AND #$20
++    EOR #$90 ; A = &B0 (BCS) or &90 (BCC)            ; is the velocity positive or negative?
++    STA L3634 ; self modifying code
++    EOR #$76
++    STA L3636 ; A = &c6 (DEC) or &e6 (INC)            ; self modifying code
++    LDA velocity_x
++    STA p_lg_los_vx+1           ; SMC
++    LSR A
++    AND #$20
++    EOR #$90
++    STA L3642 ; A = &b0 (BCS) or &90 (BCC)            ; self modifying code
++    EOR #$76
++    STA L3644 ; A = &c6 (DEC) or &e6 (INC)            ; self modifying code
+     ; (WG-b, worst-ten finding 4) the line is at most 255 steps of at most &20 (every caller's velocities are
+     ; determine_velocities_from_angle's of magnitude &20): 8,160 of a row's 256ths, under 32 rows.  The water test's carry can
+     ; change only where the line crosses the level or the map's top/bottom wrap: with the start 33 rows or more from the level
+\ No newline at end of file
+@@ -9228,7 +9257,8 @@
+     ; (WG-b2) by the line's own length: m = the whole rows between (X, or its complement below the level); the line moves at most
+     ; distance_left / 8 rows; 8m >= distance_left and it cannot reach the level (at exactly the level from below-side the carry
+     ; is as at the start).  32 rows or more: always
+-    TXA
++.p_los_wr
++    LDA #$00                    ; SMC: the rows
+     BPL P%+4
+     EOR #$FF
+     CMP #32
+\ No newline at end of file
+@@ -9249,7 +9279,6 @@
+ .p_lg_los_wk
+     LDA #LO(p_lg_los_w - (L3642+2))
+     STA p_lg_los_ow
+-    LDX zp_various_9d ; tmp_x
+     ; (P56, worst-ten findings 17 and 24) every line from the same object starts with the same square, and if that square holds a background
+     ; object with no handler to run here its lookup goes the slow way (some 275 cycles) to the same answer each time.  The last such
+     ; square's answer is kept in the operands below, every byte the lookup leaves.  It is a function of the square alone: the flag is &40
+\ No newline at end of file
+@@ -9293,11 +9322,6 @@
+     ; any bytes get_wall_start leaves (the test reads only those).  square_y_low_max (&81) and the column (Y) are made only
+     ; when the test runs, and made at the exits that need them (the normal exit, the water's), so every exit leaves A, X, Y,
+     ; C, V, &81, &83, &84 as the original's.  Out of line: p_lg_los_wet, p_lg_los_wall, p_lg_los_yo after L3683)
+-    STX p_lg_los_ob+1           ; SMC: the object, for the normal exit
+-    LDA velocity_y
+-    STA p_lg_los_vy+1           ; SMC
+-    LDA velocity_x
+-    STA p_lg_los_vx+1           ; SMC
+     LDA this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; distance_left at the start
+     STA p_lg_los_l0+1           ; SMC
+     TAX                         ; X = distance_left from here on
+\ No newline at end of file
