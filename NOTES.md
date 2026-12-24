@@ -4,8 +4,8 @@
 **Goal: round eight, below ("THE GOAL"). The user, 2026-12-23 evening: "really beat the hell out of this overnight; tokens no object".** Read-only Opus helpers up to 10 at once; one implementation stream; emulators 6 at nice 10 until
 08:00 on the 24th, then 4 (bench/limit.sh does it); no command that raises an approval prompt; commit every kept step; helpers write to `build/stage/night/` as they go.
 
-**Now** (11:15, 24 Dec): **fin24 = commit 50ec5b5** in every gate since 10:57 (`GOV=4 build/stage/steps/gates.sh fin24`; build/stage/log/fin24.allgates, .flick, .long; then rest22.sh: fin24.lag, .parts; partwin/partseeds: build/stage/log/pw.done; later.sh: the outputs' checksums whole, build/stage/outs, and the stars, build/stage/log/later.done).
-The machine's load is over 100 from other projects: the gates go at two emulators. Then: `bench/sacrifice.sh fin24`, `python3 bench/partseeds.py fin12 fin13 fin24`, `gate/outs/outs.py cmp build/stage/outs/fin13-115570.txt build/stage/outs/fin24-115570.txt`; if all holds install in dist/, tag, merge r8 -> master, REPORT.
+**Now** (13:00, 24 Dec): **fin24 (50ec5b5) is through its gates: all pass but FLICK**, by one update (B2 scene 53000, loop 249, slot 4: the boulder in runs of 7 and 2 columns with 30 and 32 lines: 232 units, a whole tail has 192; hot/gianttest.py knows the case). NOT installed; dist/ is fin12. Everything else, with numbers: REPORT.md, the eighth round.
+Reported to the coordinator; nothing new is to be started before the answer. Cures thought of, none built: the lines both runs share as one span and the two odd lines after it (about 185 units by loop 251's figures: too near 192 to be sure); one pass for the old and the new image (REPORT: "Not met").
 **fin23 (fd4491d) REFUSED at 10:55**: P96's part H changed the hash of the kept squares in five places and missed the sixth, the stars' "no stars inside the spaceships" (o_st): it read other squares' flags: 1,115 particle requests too many over the recording, every loop's state identical. gate/partreq.sh (requests + dropped = 68,123) and gate/outs (checksums of
 everything the game sends out, timing-neutral: sounds asked for, plots, the scroll's target, water, flash, quake, particle requests) are for that. The older hash: 30,743 stars' tests, each its own square (bench/starlog.py, starchk.py).
 **fin22 (0238023) REFUSED at 08:38**: the save proof at 20,000 (bf_i and PF_YF not reset at a start: E69's paragraph), and the scroll's lag 1.20 lines against fin13's 0.70 (E71).
@@ -32,7 +32,7 @@ tail, not small ones behind them. Tried again on top of the render queue (branch
 ### Progress table
 | time | commit | what | flicker fields W / B2 / B4 | own worst 1% in cycles (twins' mean) | lightest quarter | bytes free game / hot / tile / spr / main | gates |
 |---|---|---|---|---|---|---|---|
-| 12-24 10:57 | 50ec5b5 | **fin24**, in its gates | as fin23 | as fin23 | as fin23 | 90 / 0 / - / 9 / 11 | running |
+| 12-24 13:00 | 50ec5b5 | **fin24**, NOT installed (flicker) | 0 / 1 / 0; B1 0; pieces 1 (the same update) | windows -14.8%, B2 -15.4%, B4 -14.1%, pieces -14.0%, B1 -7.7% | -6.6%; -10.6% like for like | 90 / 0 / - / 9 / 11 | all pass but FLICK |
 | 12-24 09:18 | fd4491d | fin23, REFUSED (particles asked for) | 0 / 0 / 0; pieces 0 | windows -15.3%, **B1 -7.9%** | about -10% by the average | 95 / 0 / - / 9 / 5 | running |
 | 12-24 08:06 | 0238023 | fin22, REFUSED (a save proof; the scroll's lag) | 0 (W; the rest running) | windows about -15%; **B1 -8.8%** | about -10% | 65 / 0 / - / 9 / 11 | running |
 | 12-24 06:50 | 51b202f | fin21, REFUSED (stalls on B1; its gates stopped) | 0 / 0 / 0 (s1, before E68); piece 75000: 0 | -14.9% (one run, s1) | -6.3%; -10.2% by the average | 78 / 0 / - / 13 / 13 | running |

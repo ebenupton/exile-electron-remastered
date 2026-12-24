@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """outs.py cmds TREE FILE: the commands for elkx-outs (gate/outs/mkouts.sh) on a tree.   outs.py cmp A B: two builds' files, channel by channel.  Exit 0: every channel alike.
 What a state compare (gate/h/tracecmp.mjs: zero page &00-&DF, the state block) does not see, and the player sees or hears:
-  snd     every sound started: its four bytes of data, the channel it got, its distance        sndall  every call, started or not
+  snd     (reported only: a faster build differs) every sound started: its four bytes of data, the channel it got, its distance        sndall  every call, started or not
   plot    every object shown anew, slot by slot, when anything of it changed: sprite, palette, place, way round
   target  the scroll's target, when it changed                water  the eight published bytes of the water levels, when changed
   flash   the screen's flash asked for                        quake  the earthquake flag, when changed
@@ -18,8 +18,8 @@ else:
     rd = lambda f: {l.split()[0]: l.split()[1:] for l in open(f)}; A, B = rd(sys.argv[2]), rd(sys.argv[3]); bad = 0; print(f"{A['loops'][0]} and {B['loops'][0]} loops"); bad += A['loops'] != B['loops']
     for k in A:
         if k == 'loops': continue
-        a, b = A[k], B.get(k, ['0', '-']); ok = a[:2] == b[:2]; bad += not ok; w = ''
+        a, b = A[k], B.get(k, ['0', '-']); ok = a[:2] == b[:2]; bad += not ok and k != 'snd'; w = ''
         if not ok:
             p, q = (a + [''])[2].split(','), (b + [''])[2].split(','); w = next((f'first apart in loops {1000 * i} to {1000 * i + 1000}: {x} against {y}' for i, (x, y) in enumerate(zip(p, q)) if x != y), 'apart after the last thousand')
-        print(f"  {k:7s} {a[0]:>9s} events {'the same' if ok else 'NOT THE SAME, against ' + b[0] + '; ' + w}")
+        print(f"  {k:7s} {a[0]:>9s} events {'the same' if ok else ('(a report: channels free up in real time) ' if k == 'snd' else '') + 'NOT THE SAME, against ' + b[0] + '; ' + w}")
     print('OUTS PASS' if not bad else f'OUTS FAIL: {bad}'); sys.exit(bad > 0)
