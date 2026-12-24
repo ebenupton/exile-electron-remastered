@@ -23,16 +23,15 @@
 \ the window and its step both hold (cl_x, cl_w) and, by class, to the rows the ring holds now and after the step
 \ prepared (LW_XD: its lines; 0 when the tail made no step).
 NSLOT = 16
-\ (s47) the tail's time before display end, 64-cycle units, by what the playfield's tail did (sp_field's Y, X): measured (E47: 2 less, what sp_exec's
-\ own start takes)
-XB_ID  = 160                    \ nothing: no step prepared
+\ (s47; E55: remade) the tail's time before display end, 64-cycle units, by what the playfield's tail did (sp_field's Y, X): the least real time in any of 133,000 tails of the
+\ windows, B2 and B4 (bench/tailset.sh, tailtime.py), from sp_exec to the stub's entry.  A square's lookup depends on the map: 118 was over it at times
+XB_ID  = 165                    \ nothing: no step prepared
 XB_ST  = 149                    \ a step prepared (sp_field's particles' work)
-XB_SQ  = 118                    \ two map squares made
-XB_SQ1 = 119                    \ one
+XB_SQ  = 113                    \ map squares made (two, nearly always)
 XB_LD  = 16                      \ an L job's draw: this + 8 a column + its record's cost (xr_ci), a record it drew (pm, plan section 65: a bound)
-XB_TV  = 34                     \ the tail's own vertical step
-ASSERT XB_NT = 185               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
-XB_HD  = 180                    \ (E53) the head of a clean tail: no step, no L job, nothing drawn yet (185, less nothing).  An op is begun only if the most it can take fits what
+XB_TV  = 43                     \ the tail's own vertical step
+ASSERT XB_NT = 192               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
+XB_HD  = 190                    \ (E53) the head of a clean tail: no step, no L job, nothing drawn yet (192).  An op is begun only if the most it can take fits what
                                 \ is left, or here, whatever it is: no tail has more
 XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping, the costing and the way to it from the one before (out/bound.md: 3.2 to 9; from the tail's start
                                 \ 11.6 at most, of which the constants above have 6 or more in hand)
