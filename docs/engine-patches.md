@@ -499,3 +499,52 @@ man's torn ops 7 -> 2; the mean +0.05%; lateness max 1.
 ## Not built: holding the scroll step for a big op's tail
 A tail is free of scroll work only if the slot before it did not step (the tail finishes that step) and it prepares none for the slot after: two steps a big op, not one. In the boulder's scenes a loop is about 2.3 fields with a
 boulder op in each, so scrolling would all but stop while one is on the screen. After E50 it would gain at most 2 of the boulder's 180 ops.
+
+# Round eight (2026-12-23 to 24): zero flicker, and the worst loops
+Commits on branch `r8`. Each step: 112 positions state-identical, the bank tests, the windows. Figures are one run a side on the 108 windows unless said.
+
+## E51 The drawing code's grind
+Plot logic, publishing, the first cell rows, `xe_img`'s set-up: 182 hot bytes and 43 spr bytes freed.
+
+## E52 Images standing still give their place in the pool back
+A pool image shown by an object that does not move is sent back to the sheet's when its place is wanted: every image too dear from the sheet has a ready-made one when its op waits.
+
+## E53, E54, E55 One start rule, with a proven bound
+An op is begun if the most it can take fits in what is left of the tail, or at the head of a clean tail; else it waits. No margins, no counted waits, no op without a cost (E46, E50 and the budgets are gone). The cost of an image is worked out by `hot/mksp.py`
+from its own pixels, with its true cell rows, and written with its record. The tails' times are the least seen over 133,000 tails and the least possible by the model. No wait is endless: while the game waits for an op nothing is published and the window's target
+stands still, so the steps end, every tail after is clean, and each draws one op at the least. `optest`, `cutest`: no op over its charge.
+
+## E56, E59 The playfield gives way
+An op that would fit in a tail with no map squares asks the playfield to leave its two for one field, never two running (E56). While the game stands still for an op that needs a clean tail, the playfield makes five squares, not two, so that the clean tail comes sooner (E59).
+
+## E57 The flash's fetch in line in the display-end stub
+23 cycles a field.
+
+## E58 "Can you reorder the queue rather than waiting?" Built twice, not merged
+The ring goes on past an op that does not fit. Before the render queue (branch `reorder`): publish waits 1,017 cycles a loop against 1,009, mean lateness 1.15 fields against 1.16. On top of it (`reorder2`): mean +0.23%, own worst 1% -0.80%, waits 1,038 cycles a loop. No gain either
+time, for 125 bytes: what waits are ops too long for the tail, and seldom a small one behind them that would have fitted.
+
+## E60 A teleport draws its picture by kinds of square
+25 fields to 13; interrupts are off for 9.6 fields, not 21.
+
+## E61 The render queue
+Whole images are jobs of the long slot below the window, 20 cycles a line and column, back to back at their own length, with a ledger of 290 quanta and one exact burn at the end, so that the slot is always as long. Nothing is padded to a particle's unit any more. What no image takes goes to
+the particles' units. Mean -1.0%, own worst 1% -1.6%, own worst 0.1% -4.1%. The code cost 19 of the 100 hot images. `docs/render-queue.md`; tests `rqtest`, `optest`, `cutest`.
+
+## E62 The keyboard slot's column copy by a loop
+Twelve of the fourteen columns, two a turn: 54 bytes for the 62 cycles of pad the slot had; its length is the same. (Moving the whole routine to the tile bank was looked at: that bank has under 100 free bytes, not the 1,241 its build prints.)
+
+## E63 Neighbouring squares with the same lines are one span
+An image that the window's bands cut was drawn in a run for each map square it touches. The boulder pair of scene 53000, one column past a square's edge, went in runs of 7 and 2 columns with the same lines in both: 213 units, and a clean tail has 192. One span: about 163. This was the
+last flicker of B2.
+
+## E64 The pool's places begin 7 bytes in, not 6
+An upside-down image can be queued only if its first byte and the lines of its last cell row come to 7 at the least; an image whose last row had one line missed it by one byte, and was drawn by the tail (87 units) with a sheet image after it. &5D at the odd alignment joins &17 in the
+first places only. One flicker field in the windows, gone.
+
+## E65 The publish, the pool's fill and the plot logic again
+Some 60 cycles an image published hot, 240 cold; a fill 7% shorter; 77 hot bytes. Mean -0.5%.
+
+## E66 The particles keep their share
+The faster the loops, the more particles are asked for a field, and making them comes before moving them: steps a field fell under fin13's in the fullest scenes (68541 -11%, 72209 -11%, 82206 -9%). While requests wait, or a pass has five steps or more, one unit's room of the long slot is kept
+from the images. Steps a field against fin13 after it (one run): 68541 +26%, 72209 +1%, 82206 level, 65549 -1%. Mean +0.4%.
