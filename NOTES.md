@@ -4,8 +4,9 @@
 **Goal: round eight, below ("THE GOAL"). The user, 2026-12-23 evening: "really beat the hell out of this overnight; tokens no object".** Read-only Opus helpers up to 10 at once; one implementation stream; emulators 6 at nice 10 until
 08:00 on the 24th, then 4 (bench/limit.sh does it); no command that raises an approval prompt; commit every kept step; helpers write to `build/stage/night/` as they go.
 
-**Running** (02:35): every gate on fin16 = commit b5c8260 (`build/stage/steps/gates.sh fin16`; ends with build/stage/log/fin16.allgates). It passed the 112 positions and the windows (0 flicker) before it was frozen. INSTALL IT when all.done and
-after say so (check each gate's own last line: fin14's looked done and its taint run had failed, for a list that had moved: each build has its own list now).
+**Running** (03:18): every gate on fin17 = commit 5014b4c (`build/stage/steps/gates.sh fin17`; ends with build/stage/log/fin17.allgates): the render queue (E61), the short teleport (E60), P60 to P91. The 112 positions passed before (t9).
+Read EACH gate's own last line before installing: fin14 and fin16 both had one bad (taint) among good ones. fin14, fin15, fin16: superseded, none installed (fin13: a save proof; fin14: its positions' taint run used a list that had moved; fin15, fin16: the
+taint run found &13 and &00 read: cured by P84, P91).
 **Branch r8 is the work**, ahead of fin16: P86 to P90 (bytes, kept plots, the scan). Always the 112 positions (`gate/posab.sh NAME`, some 8 minutes) after a merge: five scenes were not enough twice.
 **Builders in private copies**: the render queue (build/stage/gt-rq, merged onto b5c8260 there; out/rq-build.diff soon), faster teleports (build/stage/gt-jump, out/jump.diff soon, against f959a12). **Readers, round three** (buy speed with 310 free bytes): g3a, g3b. g2e
 (pool fill, publishing) still running. Brief: build/stage/night/GRIND5.md.
@@ -18,7 +19,8 @@ tail, not small ones behind them. To be tried again on top of the render queue).
 ### Progress table
 | time | commit | what | flicker fields W / B2 / B4 | own worst 1% in cycles (twins' mean) | lightest quarter | bytes free game / hot / tile / spr / main | gates |
 |---|---|---|---|---|---|---|---|
-| 12-24 01:57 | b5c8260 | **fin16**, in its gates | 0 / - / - | -9.7% own, -10.5% same loops (one run) | -3.4% | 7 / 2 / 71 / 94 / 7 | positions 0 of 112; the rest running |
+| 12-24 03:17 | 5014b4c | **fin17**, in its gates | 0 / 2 / 0 (the wall pair at the window's edge) | about -11%; with teleports -20% (one run) | -4% | 312 / 8 / - / - / 8 | 112 positions; the rest running |
+| 12-24 01:57 | b5c8260 | fin16, refused (&00 read) | 0 / - / - | -9.7% own, -10.5% same loops (one run) | -3.4% | 7 / 2 / 71 / 94 / 7 | positions 0 of 112; the rest running |
 | 12-24 00:55 | 895e707 | r5 (branch r8), not gated yet | 0 / 1 / 0 so far | -4.4% (one run) | -2.2% | 72 / 30 / 88 / 94 / 29 | state at five scenes, bank tests |
 | 12-23 09:02 | 582a587 | fin12, in dist/ | 71 / 202 / 1 | reference c1 | | 29 / 32 / 88 / 111 / 67 | all passed |
 
