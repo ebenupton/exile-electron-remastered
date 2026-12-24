@@ -427,7 +427,7 @@ ASSERT eu_e < uk + 110
     BPL P% + 4
     LDA #&30
 .eu_zp
-    CMP &24                     \ (a main-memory read: the two ways' one cycle is gone)
+    CMP &E8                     \ (a main-memory read: the two ways' one cycle is gone)
     KDS PGP
     JMP eu_p2
 \ #BLOCK slot

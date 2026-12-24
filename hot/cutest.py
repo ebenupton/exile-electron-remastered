@@ -16,7 +16,7 @@ for s in K.sprs:
         for p, odd in ((p, o) for p in (PAL[s] if big else [hot.get((s, ac), 0x35)]) for o in (0, 1)):
             r = K.hotrect(s, p, ac, odd); cols = len(r) // H_; off = 0 if big else rng.choice((0, 6, 256 - len(r))) if len(r) < 250 else 256 - len(r); at = POOL + 256 * odd if big else 0x9B00 + off; b[at - 0x8000:at - 0x8000 + len(r)] = r
             if big: c = C(m); c.y = 2 * odd; c.run(Y['ln_mk'])
-            for ud in (0, 1):
+            for ud in ((0,) if big else (0, 1)):      # (an upside-down giant wall is never shown: handle_giant_wall writes no flip; docs: night/out/refute1.md H4)
                 for ph in range(8):
                     for room, jn in ((0, 0), (13, 0), (16, 0), (24, 0), (32, 0), (48, 0), (72, 0), (145, 8), (145, 7), (145, 0)):
                         for z in range(N):
