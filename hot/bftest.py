@@ -86,4 +86,8 @@ for odd in (0, 1):
 clear(); ask(0x17, 0x01, 0, 1, x=0); hold(0); a = ask(0x17, 0x02, 0, 1, x=2)[0]; hold(2); chk(a is not None and a & 255 == 7 and ask(0x17, 0x03, 0, 1, x=4)[0] is None, 'the 133-byte explosion in a second place')
 clear(); a, _ = ask(B, P, 0, 1, x=0); H[h('bk_s') + 2] = 0xFF; H[h('jq_n')] = 1; H[h('jq_rd')] = 2; H[h('jq_wr')] = 3; H[h('jq_ih') + 2] = (POOL >> 8) + 2
 waits = 0; chk(ask(B, P, 0, 1, x=0)[0] is not None and waits == 1, 'the odd boulder filled over a job reading its last column, not waited for')
+# (E68) a medium image held in the first page (one of two ops waiting: it cannot be sent back): the even boulder goes to the second page, whole, marked as that page's; found again there; with both pages held: none
+clear(); H[h('bf_i')] = 2; m0 = ask(S[0], 0xD7, 0, 0, x=2)[0]; hold(2); H[h('W_own')] = 1; chk(m0 is not None and m0 >> 8 == POOL >> 8, 'a medium image in the first page')
+a, t = ask(B, P, 0, 0, x=0); r = b''.join(bytes(c) for c in [K.hotrect(B, P, 0, 0)]); chk(a == POOL + 256 and H[h('R_k')] == 0x86 and bytes(H[a - 0x8000:a - 0x8000 + len(r)]) == r, f'the even boulder in the second page {a}')
+hold(0); a2, t2 = ask(B, P, 0, 0, x=6); chk(a2 == a and t2 < 400, f'found again there {a2} {t2}'); hold(6); H[h('D_c') + 0] = 0; chk(ask(S[1], 0xD7, 0, 0, x=8)[0] is not None and bytes(H[a - 0x8000:a - 0x8000 + len(r)]) == r, 'a medium image after it leaves it whole')
 print(f'bftest: {n} fills, {bad} wrong; cycles a fill {min(cyc)[0]} to {max(cyc)[0]} ({sum(t for t, _ in cyc) / sum(b for _, b in cyc):.1f} a byte)'); sys.exit(bad > 0)

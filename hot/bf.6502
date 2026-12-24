@@ -100,7 +100,15 @@ BF_N = 4
     DEY
     JSR bg_fr
     BCC bf_fill
-.bg_no                          \ (pool A) no place free: again, sending back to the sheet what stands still (bf_m); then again after each op still waiting
+.bg_no
+    LDA bf_g                    \ (E68) a large one at the even alignment may go in the second page too, where it is as the odd one is: queued by rows, not whole (from the
+    AND #4                      \ sheet it takes 265 units, more than any tail has: piece 75000, the man teleporting in the first page)
+    BEQ bg_n0
+    CPY #2
+    BCS bg_n0
+    LDA #&10
+    BNE bg_lg                   \ (always)
+.bg_n0                          \ (pool A) no place free: again, sending back to the sheet what stands still (bf_m); then again after each op still waiting
     LDA bf_m
     BMI bg_w
     DEC bf_m
