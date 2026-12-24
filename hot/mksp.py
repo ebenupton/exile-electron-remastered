@@ -48,7 +48,7 @@ def cost(s):
             n = (W + odd + 1) // 2; q = [[0] * odd + (l[::-1] if ac else l) + [0] * (2 * n - W - odd) for l in px]; d = sum(1 for l in q for k in range(n) if l[2 * k] or l[2 * k + 1]); b = n * h - d; two = 0 if odd else (n + 1) // 2
             for k, v in enumerate((293 + 147 * r + 33 * n * r + 26.3 * d + 12.3 * b, 254 + 161 * r + 35 * n * r + 28.3 * d + 14.3 * b,
                                    516 + 178 * r + 79 * n * r + 35.7 * d + 15.8 * b + two * (38 * r + 20.5 * h), 538 + 178 * r + 83 * n * r + 41.5 * d + 17.9 * b + two * (39 * r + 21 * h))): m[k] = max(m[k], v + 120)
-    m = [-int(-v // 64) for v in m]; a = 110 if bflarge(s) else m[0]; u = a + (a >> 3); sh = lambda v: min(255, 2 * v + 2)
+    m = [-int(-v // 64) for v in m]; a = 114 if bflarge(s) else m[0]; u = a + (a >> 3); sh = lambda v: min(255, 2 * v + 2)
     assert bflarge(s) or u >= m[1] and sh(a) >= min(255, m[2]) and sh(u) >= min(255, m[3]), (hex(s), a, m); return a, m
 def spread(v): return sum(((v >> k) & 1) << (2 * k) for k in range(4))        # (four bits to the even places)
 def coldrect(s):
@@ -89,10 +89,10 @@ def _env(n, d): v = os.environ.get(n); return d if v is None or v == '' else int
 # once.  ROOMS: the bank's spare runs outside sp_data ([from, to), each within a page) hold rectangles too (image checks they are spare).
 # HOTCAP: the hot set is the best images, by rank, whose rectangles as placed (sp_data's length) and tables (6 bytes an image) fit in it:
 # what the bank really has (sp_data + the tables + the spare before the timed code); 0: by HOTBYTES, as before.
-DEDUP = _env('SP_DEDUP', 1); ROOMS = [(0x8067, 0x80F3), (0x82C0, 0x8300)] if _env('SP_ROOMS', 1) else []; HOTCAP = _env('SP_CAP', 7940); MANSEL = _env('SP_MANSEL', 0)
+DEDUP = _env('SP_DEDUP', 1); ROOMS = [(0x80CD, 0x80F3), (0x82C1, 0x8300)] if _env('SP_ROOMS', 1) else []; HOTCAP = _env('SP_CAP', 7030); MANSEL = _env('SP_MANSEL', 0)
 # (the set before the re-pick: SP_DEDUP=0 SP_ROOMS=0 SP_CAP=0 SP_LAM=0 with hot/hotuse.json.orig0: HOTBYTES 9100, 95 images)
 U = mxu(use()); hot = U[:int(os.environ.get('SP_NHOT') or NHOT)]
-DATA_AT = 0x8520                    # (fj, plan section 72) sp_data's address (hot/sp.6502): the hot rectangles are placed by page from it
+DATA_AT = 0x84B0                    # (fj, plan section 72) sp_data's address (hot/sp.6502): the hot rectangles are placed by page from it
 HOTB = int(os.environ.get('SP_HOTB') or HOTBYTES)   # (0: by NHOT.  Else the hot set is the best images, by rank, whose stored
 if HOTB:                                            # bytes and tables (s48: 6 bytes an image) fit in HOTB: greedy, so a small
     hot, used = [], 0                               # image further down may fill what a big one leaves)
@@ -145,6 +145,17 @@ def build(base, cbase=None):
             blob[p:p + n] = r; p += n
         mrs = [q for i, q in enumerate(mrs) if i not in pick]
         if mrs: p = ((base + p + 255) & ~255) - base
+    # (rq) in each page the smallest image first: one at a page's start cannot always go to the long slot's queue upside down (hot/plot.6502 dc_q), and the big ones are the dear ones to draw
+    sz = {}
+    for q, a in where.items():
+        if q != 'pool' and a >= base + pb: sz[a] = len(hotrect(*q[1:]))
+    for pg in sorted({a >> 8 for a in sz}):
+        at = [a for a in sorted(sz) if a >> 8 == pg and (a >= base + mlo) == (sorted(b for b in sz if b >> 8 == pg)[0] >= base + mlo)]
+        if at[0] & 255 or max(sz[a] for a in at) < 7 or any(a + sz[a] != b for a, b in zip(at, at[1:])): continue      # (a run from the page's start, all of the man's block or none)
+        m = min((a for a in at if sz[a] >= 7), key=lambda a: sz[a]); new = {}; p = at[0]; old = bytes(blob)
+        for a in [m] + [a for a in at if a != m]: new[a] = p; blob[p - base:p - base + sz[a]] = old[a - base:a - base + sz[a]]; p += sz[a]
+        for q, a in list(where.items()):
+            if a in new and q != 'pool': where[q] = new[a]
     for (_, *k), a in ((q, a) for q, a in where.items() if q != 'pool'): assert (a >> 8) == ((a + len(hotrect(*k)) - 1) >> 8)
     hs = len(blob); global MX; MX = (base + mlo, base + hs)
     assert all((a < MX[0]) == (k[0] >= 8 or k[1] != MXA) for (_, *k), a in ((q, a) for q, a in where.items() if q != 'pool'))
@@ -184,7 +195,7 @@ elif cmd == 'image':
     assert Y['sp_data'] == DATA_AT, f"sp_data is &{Y['sp_data']:04X}: DATA_AT (hot/mksp.py) must be it"
     assert Y['ax_data'] == AX_DATA, f"ax_data is &{Y['ax_data']:04X}: AX_DATA (hot/mksp.py) must be it"
     blob, where, hs, cb = build(Y['sp_data']); assert Y['ax_data'] + len(cb) <= Y['ax_dend'], 'the sheet does not fit in AUX'; assert Y['sp_data'] + len(blob) <= Y['sp_dend'], 'the data does not fit'; put(Y['sp_data'], blob)
-    if ROOMS: assert Y['sp_bank'] + 1 <= ROOMS[0][0] and ROOMS[0][1] <= 0x80F3 and Y['cu_3'] + 12 <= ROOMS[1][0] and ROOMS[1][1] <= Y['qh_cell'] & 0xFF00, 'ROOMS (hot/mksp.py) are not spare'
+    if ROOMS: assert Y['ln_e2'] <= ROOMS[0][0] and ROOMS[0][1] <= 0x80F3 and Y['cu_3'] + 12 <= ROOMS[1][0] and ROOMS[1][1] <= Y['qh_cell'] & 0xFF00, 'ROOMS (hot/mksp.py) are not spare'
     for a, data in EXTRA.items(): assert X[a - 0x8000:a - 0x8000 + len(data)] in (bytes(len(data)), data), 'a room is not empty'; put(a, data)
     put(Y['sp_hs'], bytes(s | ac << 7 for s, p, ac in imgs) + b'\xff'); put(Y['sp_hp'], bytes(p for s, p, ac in imgs))
     hx = bytearray(b'\xff' * NSPR)
@@ -197,10 +208,11 @@ elif cmd == 'image':
     for s in range(NSPR):
         X[Y['sprite_width_lookup'] - 0x8000 + s] = D.tab('sprite_width_lookup', s); X[Y['sprite_height_lookup'] - 0x8000 + s] = D.tab('sprite_height_lookup', s)
     for s in sprs: w = where[('cold', s)]; X[Y['sp_sl'] - 0x8000 + s] = w & 255; assert not (w >> 8) & 0x40; X[Y['sp_sh'] - 0x8000 + s] = w >> 8 | (0x40 if bfok(s) or bflarge(s) else 0)
-    p = where['pool']; assert p & 255 == 0 and X[Y['ln_nx'] - 0x8000] == 0xB9 and X[Y['ln_nx'] - 0x7FFF] | X[Y['ln_nx'] - 0x7FFE] << 8 == p + 544, 'hot/ln.6502 ln_t is not in the pool'; put(Y['bk_l'], bytes((0, 133, 0, 133))); put(Y['bk_h'], bytes(p + d >> 8 for d in (0, 0, 256, 256)))
+    p = where['pool']; assert p & 255 == 0 and X[Y['ln_nx'] - 0x8000] == 0xB9 and X[Y['ln_nx'] - 0x7FFF] | X[Y['ln_nx'] - 0x7FFE] << 8 == p + 544, 'hot/ln.6502 ln_t is not in the pool'; put(Y['bk_l'], bytes((6, 139, 6, 139))); put(Y['bk_h'], bytes(p + d >> 8 for d in (0, 0, 256, 256)))
+    assert all((len(full(s)[0]) + 2) // 2 <= 9 for s in sprs), 'an image of more than nine columns'      # (rq, hot/plot.6502 sj_put: at most one page's end inside a row in four cell rows)
     for s in sprs:                                    # (E43: what hot/bf.6502 takes for granted)
         W, H = len(full(s)[0]), len(full(s)); z = [((W + o + 1) // 2) * H for o in (0, 1)]
-        if bfok(s): assert z[0] <= 123 and (z[1] <= 123 or s == 0x17) and not (H == 32 and W > 8)
+        if bfok(s): assert z[0] <= 117 and (z[1] <= 117 or s == 0x17) and not (H == 32 and W > 8)
         if bflarge(s): assert z == [256, 288] and H == 32 and W - 1 >= 8
     for f, lo, ws in (('AXC', Y['ax_lo'], ((Y['ax_data'], cb),)), ('AXB', Y['axb_lo'], ((Y['a_ptv'], D.ptv), (Y['a_pvv'], D.pvv)))):
         A = bytearray(open(f'{B}/{f}.bin', 'rb').read())                     # (o5: AUX's cold area, the sheet; its tables' palettes)

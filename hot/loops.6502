@@ -103,9 +103,6 @@ ENDIF
     SBC x_m
     BEQ qh_rt
     STA x_cnt
-    LDX x_ud
-    BNE P% + 5
-    JMP qu_nx                   \ (upright: hot/plot.6502's qu_nx, outside the page)
     LDA x_a
     AND #&F8
     CLC
@@ -113,12 +110,13 @@ ENDIF
     STA x_a
     LDA x_a + 1
     ADC #2
-    CMP #&80
-    BCC P% + 4
-    SBC #&50
+    BPL P% + 4
+    SBC #&4F                    \ (C = 0)
     STA x_a + 1
     LDA #0
-    BEQ qh_cell                 \ (always)
+    DEC x_kr                    \ (rq) the rows to be drawn before the rest is queued (hot/plot.6502 sj_put)
+    BNE qh_cell
+    JMP sj_q
 .qh_rt
     RTS
 \ (o5) the sheet's loop is AUX's now (spr/ax.6502), with the sheet
@@ -151,35 +149,11 @@ ENDIF
     LDA x_cp + 1
     ADC #0
     STA qd_ld + 2
-    CPY jq_m0
-    BCC qd_dr
-    LDA jq_g
-    SBC x_nc
-    BCC qd_dr
-    CPY #JQ_M
-    BCS P% + 6
-    CMP #JQ_R
-    BCC qd_dr
-    STA jq_g
-    TYA
-    ORA #&80
-    LDY jq_wr
-    STA jq_m,Y
-    LDA x_a
-    STA jq_sl,Y
-    LDA x_a + 1
-    STA jq_sh,Y
-    LDA qd_ld + 1
-    STA jq_il,Y
-    LDA qd_ld + 2
-    STA jq_ih,Y
-    LDA qd_h + 1
-    JMP qg_c
-.qd_dr
     STY qd_y + 1
     LDA x_a
     STA qd_eor + 1
     STA qd_st + 1
+    CLC
     ADC x_n8
     STA qd_end + 1
     LDA x_a + 1

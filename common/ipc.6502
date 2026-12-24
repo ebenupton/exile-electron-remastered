@@ -78,7 +78,7 @@ TH_PA_END   = TH_SQ + 8
 SK_IT       = &B25A             \ (TK) AUX's entry for the sound tick's items (spr/sndk.6502 sk_item; left by TH_PO)
 SQ_N        = &2F03             \ (TK) the sound tick's items owed to the next long slot's units (0: none; 5: the four channels and the divider; 1: the divider): the
                                 \ tail's end or the stub writes it (main/sndl.6502 sq_end, main/sndc.6502 sq_del), the long slot's units count it down (hot/part.6502 sl_0)
-SQ_ROOM     = 5                 \ (TK) the tick is left to the units only if the tail left this many of their columns free (jq_g: under it when the long slot steps)
+SQ_ROOM     = 70                \ (TK) the tick is left to the long slot only if the tail left this much of its room (jq_g, two quanta each: rq): five items of 28 quanta
 SQ_END      = &04F8             \ (TK) the tail's end, in main memory (main/sndl.6502 sq_end): the tick handed to the units or run, then LW_EP
 PA_IQ       = &0124             \ (pa) main memory (the stack page's foot, after x_ct): kp_forget's inputs: iq, iq + 1 (the step), w_x, w_y (2);
 PA_WX       = &0126             \ the clip's: cl_x, cl_w, cl_r, cl_n, w_pa (2)

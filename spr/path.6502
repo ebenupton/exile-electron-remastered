@@ -24,11 +24,10 @@ ASSERT th_pfg = TH_PFG
     RTS
 ASSERT th_pcl = TH_PCL
 .kj_t
-    JMP kj_go
+    JMP pa_in
 ASSERT kj_t = TH_KJ
-\ (fj, plan section 72) kj_first: every unit: a line-loop job queued by the tail (hot/dx.6502 qg_u, qg_d) is done in it (kj_go, this bank:
-\ it reads the hot images), else the particles' unit (pa: AUX's kp_unit, spr/pa.6502); as long either way (the job's way padded to a unit
-\ and this test: KJ_P; the particles' ways padded to the same, the paging included: KP_*)
+\ (rq) kj_first: a particles' unit (pa: AUX's kp_unit, spr/pa.6502) after a test of the queue that finds it empty: the long slot has drawn every image queued before any
+\ unit runs (hot/part.6502 sr_1); its six cycles are in every unit's length (KP_*).  kj_t: never
 .kj_first
     LDA jq_n
     BNE kj_t

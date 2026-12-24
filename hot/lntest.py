@@ -26,10 +26,10 @@ def call(pc, x=0, y=0):
 random.seed(7); w = lambda n, v: m.__setitem__(Y[n], v & 255); bad = n = 0; ring = lambda a: a - 0x5000 if a >= 0x8000 else a
 def scene(bg, jg, cbb, asb=0, ae=200):
     m[0x3000:0x8000] = bg
-    for k, v in dict(cl_x=0, cl_w=60, x_ol=0, x_oh=0, x_as=asb, x_ae=ae + 2, xl_m=0, jq_m0=2, jq_n=0, jq_rd=0, jq_wr=0, jq_g=jg, x_lb1=asb, x_ph1=0, x_lb2=asb, x_ph2=0).items(): w(k, v)
+    for k, v in dict(cl_x=0, cl_w=60, x_ol=0, x_oh=0, x_as=asb, x_ae=ae + 2, xl_m=0, jq_n=0, jq_rd=0, jq_wr=0, jq_g=jg, x_lb1=asb, x_ph1=0, x_lb2=asb, x_ph2=0).items(): w(k, v)
     m[Y['x_cbb']] = cbb & 255; m[Y['x_cbb'] + 1] = cbb >> 8
 def rec(x, col, line, o):
-    for a, v in (('R_cl', col), ('R_wl', line), ('R_wh', 0), ('R_hc', 32), ('R_r0', 0), ('R_n', 8 + o), ('R_cpl', 0), ('R_cph', (P >> 8) + o), ('R_h', 32), ('R_f', 0x80), ('R_k', 0x84 + 2 * o)): m[Y[a] + x] = v & 255
+    for a, v in (('R_cl', col), ('R_wl', line), ('R_wh', 0), ('R_hc', 32), ('R_r0', 0), ('R_n', 8 + o), ('R_cpl', 0), ('R_cph', (P >> 8) + o), ('R_h', 32), ('R_f', 0x80), ('R_k', 0x84 + 2 * o), ('R_q', 0)): m[Y[a] + x] = v & 255
 def cell(cbb, l, k): return ring(ring(((cbb + 576 * ((l >> 3) - 6)) - 0x3000) % 0x5000 + 0x3000) + 8 * k) + (l & 7)
 def want(bg, I, o, cbb, col, l0):
     s = bytearray(bg)
@@ -38,15 +38,16 @@ def want(bg, I, o, cbb, col, l0):
             a = cell(cbb, l0 + r, col + k) - 0x3000
             if s[a] & 0x80: s[a] ^= I[k * 32 + r]
     return bytes(s)
-def unqueue():
-    q = m[Y['jq_rd']]
+def unqueue():      # (rq) the queue's images drawn as the long slot's engine draws them (hot/part.6502; hot/rqtest.py has the engine itself): bit 7 of jq_l upright; up-down operands are 7 less
+    q = m[Y['jq_rd']]; tot = 0
     for _ in range(m[Y['jq_n']]):
-        g = lambda a: m[Y[a] + q]
-        for k in range(g('jq_c')):
-            a = ring((g('jq_sl') | g('jq_sh') << 8) + 8 * k); i = (g('jq_il') | g('jq_ih') << 8) + g('jq_h') * k; assert not g('jq_m') & 0x80
-            for l in range(g('jq_m') + 1):
-                if m[a + l] & 0x80: m[a + l] ^= m[i + l]
-        q = (q + 1) % 16
+        g = lambda a: m[Y[a] + q]; a0 = (g('jq_sl') | g('jq_sh') << 8) & ~7; ph = g('jq_sl') & 7; nl = (g('jq_l') & 31) + 1; up = g('jq_l') >> 7; R = (ph + nl + 7) >> 3; w = g('jq_w') // 8; assert g('jq_q') == w * (nl + R) + 9 * R + 9 and R <= 4; tot += g('jq_q')
+        for k in range(w):
+            for l in range(nl):
+                a = ring(ring(((a0 + 576 * (ph + l >> 3)) - 0x3000) % 0x5000 + 0x3000) + 8 * k) + (ph + l & 7); r = l if up else 7 - l; i = (g('jq_il') + r + g('jq_h') * k); assert 0 <= i < 256, 'out of the image\'s page'
+                if m[a] & 0x80: m[a] ^= m[(g('jq_ih') << 8) + i]
+        q = (q + 1) % 8
+    return tot
 cost = {}; full = 0
 for s, p in ((0x39, 0x0C), (0x39, 0x35), (0x23, 0x0C), (0x47, 0x3E)):
     for ac in (0, 1):
@@ -58,11 +59,11 @@ for s, p in ((0x39, 0x0C), (0x39, 0x35), (0x23, 0x0C), (0x47, 0x3E)):
             call(Y['ln_mk'], y=2 * o)
             for ph in range(8):
                 for t in range(10):
-                    for jg in (0, 16, 4):
+                    for jg in (0, 145, 60):
                         cbb = 0x3000 + 8 * random.randrange(2560) if t else 0x7E00 + 8 * random.randrange(64); col = random.randrange(20); l0 = 64 + ph + 8 * random.randrange(6); bg = bytes(random.choice((0x80 | random.randrange(64), random.randrange(128))) for _ in range(0x5000)); n += 1
-                        scene(bg, jg, cbb); rec(4, col, l0, o); b0 = byline; call(Y['xe_img'], 4); full += byline > b0; q = 16 - m[Y['jq_g']] if jg == 16 else 0; unqueue()
+                        scene(bg, jg, cbb); rec(4, col, l0, o); b0 = byline; call(Y['xe_img'], 4); full += byline > b0; q = 145 - m[Y['jq_g']] if jg == 145 else 0; tot = unqueue(); q = m[Y['jq_n']] if jg == 145 else 0; assert jg - m[Y['jq_g']] >= tot / 2
                         if bytes(m[0x3000:0x8000]) != want(bg, I[o], o, cbb, col, l0): bad += 1; print('ANOTHER PICTURE', hex(s), hex(p), ac, o, ph, jg, hex(cbb)) if bad < 12 else None
-                        if jg == 16 and q != (16 if not o else 9): bad += 1; print('QUEUED', q, 'at', o, ph) if bad < 12 else None
+                        if jg == 145 and q < 2: bad += 1; print('QUEUED', q, 'at', o, ph) if bad < 12 else None
         if (s, p, ac) == (0x39, 0x0C, 0):       # cut: the window's left edge, right edge; the bands
             for t in range(200):
                 o = t & 1; bg = bytes([0x80]) * 0x5000; ph = random.randrange(8); scene(bg, 0, 0x4000); m[Y['cl_x']] = 3; k = random.randrange(4); m[Y['cl_w']] = 60; rec(4, k, 64 + ph, o); call(Y['xe_img'], 4); W = bytearray(want(bg, I[o], o, 0x4000 - 24, k, 64 + ph))
@@ -84,7 +85,7 @@ for s, p in ((0x39, 0x0C), (0x39, 0x35), (0x23, 0x0C), (0x47, 0x3E)):
                 if bytes(m[0x3000:0x8000]) != bytes(W): bad += 1; print('CUT BY THE BANDS', o, cl, l0, bs) if bad < 12 else None
             pal = K.hotrect(s, p, 0, 0)
             for a, b in ((0, 0), (0, 1), (1, 0), (1, 1)):
-                for jg in (0, 16):
+                for jg in (0, 145):
                     v = []
                     for ph in range(8):
                         for dy in (0, 1, 2):

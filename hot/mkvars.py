@@ -46,6 +46,8 @@ ln_n 1      its columns (0: no span yet)
 ln_j 1      the block a JMP stands in
 ct_n 1      colour tables: the next to be made anew
 sl_n 1      (pt) the long slot's units still to run
+lq_r 1      (rq) ... with images queued: its quanta of 20 cycles left (hot/part.6502 sr_1): low, high
+lq_h 1
 kb_p 1      (slot 7's keyboard way, kp_kbd: scratch)
 q_wr 1      (s48: hot/dx.6502's single variables, here from its area) the queue: the foreground's end, the executor's
 q_rd 1
@@ -95,8 +97,9 @@ xz_ud @&011C
 xz_cp @&011D
 xz_nc @&011F
 x_n8 1
-jq_t 1      (E12: qg_u's, qg_d's scratch)
-jq_m0 1     (E12) the lines less one from which a cell row of the op under way is queued (xr_g0)
+x_q 1       (rq, sj_put) the cost of what is to be queued (0: to be looked at again); the cell rows to draw first (0: none is queued)
+x_kr 1
+q_rm 1      (rq) the queue's room not yet promised to the op whose bound is worked out (xr_ci)
 x_cc 1
 x_kw 1
 x_cw 2
@@ -115,7 +118,6 @@ xl_w2 1
 xl_px 1
 xl_i 1
 xl_hn 1
-kj_u 1      (fj) the job's way up: &FF upright, 0 up-down (hot/part.6502 kj_go)
 q_puts =q_t   (s48: no longer counted; the name for the harnesses)
 q_cl =q_t   (s48: gone; the name for the harnesses)
 q_lb =q_t   (s48: gone; the name for the harnesses)

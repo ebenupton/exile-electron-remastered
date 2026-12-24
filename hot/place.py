@@ -21,7 +21,7 @@ v = ','.join(f"'{m.group(1)}':{int(m.group(2), 16)}L" for m in re.finditer(r'^(\
 open(f'{T}/symbols.txt', 'w').write(sym.rstrip()[:-2] + ',' + v + '}]\n')
 os.environ['TCHECK'] = f'{T}/SP.bin {T}/symbols.txt'; sys.path.insert(0, here); tc = importlib.import_module('tcheck'); Y = tc.Y
 start = {n: Y['kb_' + n] for n in blocks}; order0 = names + [LAST]; end = {n: (start[order0[i + 1]] if i + 1 < len(order0) else Y['kp_tend']) for i, n in enumerate(order0)}
-size = {n: end[n] - start[n] for n in blocks}; total = sum(size.values()); lo = Y['sp_end']; hi = int(re.search(r'^TH_AX\s*=\s*&(\w+)', open(f'{R}/common/ipc.6502').read(), re.M).group(1), 16) - total   # (o5: below the AUX thunks)
+size = {n: end[n] - start[n] for n in blocks}; total = sum(size.values()); lo = int(os.environ.get('LO', '0'), 0) or Y['sp_end']; hi = int(re.search(r'^TH_AX\s*=\s*&(\w+)', open(f'{R}/common/ipc.6502').read(), re.M).group(1), 16) - total   # (o5: below the AUX thunks)
 which = lambda a: next(n for n in blocks if start[n] <= a < end[n])
 cons = []       # (block, offset a, offset b): the two must be in one page
 for a, t in tc.branches:
@@ -29,6 +29,9 @@ for a, t in tc.branches:
     n = which(a); assert start[n] <= t < end[n], f'a branch from block {n} to another: &{a:04X}'
     cons.append((n, a + 2 - start[n], t - start[n]))
 if 'kb_tke' in Y: n = which(Y['kb_tk']); cons.append((n, Y['kb_tk'] - start[n], Y['kb_tke'] - 1 - start[n]))   # (kp_kbd's tables, read indexed: in one page)
+for a, b in (('uk', 'eu_ste'), ('eu_en', 'eu_ene')):         # (rq: the engine, whose entry branch is written by the code, and its table: each in one page)
+    if a in Y: n = which(Y[a]); cons.append((n, Y[a] - start[n], Y[b] - 1 - start[n]))
+if 'eu_b' in Y: n = which(Y['eu_b']); cons.append((n, Y['eu_b'] + 2 - start[n], Y['uk'] - start[n]))
 print(f'place: the timed code is {total} bytes, {len(cons)} branches; it may start from &{lo:04X} to &{hi:04X}')
 for tb in range(hi, lo - 1, -1):
     for order in itertools.permutations(names):

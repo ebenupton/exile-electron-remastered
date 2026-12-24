@@ -1,8 +1,8 @@
 \ bf.6502 (E42, E43) -- the pool: a sheet image is made a hot one when it is published: coloured, at the alignment and way round it is wanted, in the
 \ pool among the hot images, by the game (2,900 to 16,000 cycles); from then on it is a hot image to the executor: its rows go to the units.  Found again
 \ while nothing else has taken its place.
-\ The pool (hot/mksp.py): 544 bytes from a page's start.  Each of its two pages holds two medium images (40 to 133 bytes: the first place 133,
-\ the second 123), or one large one (16 x 32 pixels: the boulder): at the even alignment (256 bytes) in the first page, at the odd one (288) in the second
+\ The pool (hot/mksp.py): 544 bytes from a page's start.  Each of its two pages holds two medium images (40 to 133 bytes: the first place, 6 bytes in, 133,
+\ the second 117), or one large one (16 x 32 pixels: the boulder): at the even alignment (256 bytes) in the first page, at the odd one (288) in the second
 \ and the 32 bytes after it.  Only a column must not cross a page (the units' indexed read, hot/part.6502 kj_go): a large image's are 32 bytes.
 \ mksp marks the sprites (sp_sh's bit 6).  A place is taken when no record shows what is in it and no queued job reads its page; first come, first
 \ served; none to be had: the sheet's image, as before.
@@ -24,12 +24,21 @@ BF_N = 4
     STA R_k,X
     LDA q_ctv                   \ (pool A) its colour table stays its own (ct_used): it may have to be drawn from the sheet yet
     STA R_ct,X
-    LDA bk_l,Y
+    JSR bf_lo
     STA q_b + 4
     LDA bk_h,Y
     STA q_b + 5
     LDY #4
     CLC
+    RTS
+.bf_lo                          \ (rq) A = the place Y's low address: a large image's is its page's start, a medium one's 6 on (up-down images: hot/plot.6502 dc_q)
+    LDA bf_g
+    LSR A
+    LSR A
+    LSR A
+    LDA bk_l,Y
+    BCC P% + 4
+    LDA #0
     RTS
 .dw_cs                          \ (E54) A = an image's cost ready-made: from the sheet: twice that and 2 (hot/mksp.py sees that it covers every sprite), &FF at the most
     ASL A
@@ -161,7 +170,7 @@ BF_N = 4
     ASL A
     ASL A
     STA bk_g,Y                  \ (bit 7: a large one)
-    LDA bk_l,Y
+    JSR bf_lo
     STA bf_s + 1
     LDA bk_h,Y
     STA bf_s + 2
@@ -310,6 +319,8 @@ BF_N = 4
     LDA R_cs,X                  \ (E54) its cost from the sheet
     JSR dw_cs
     STA R_cs,Y
+    LDA #0                      \ (rq: and never queued)
+    STA R_q,Y
     LDA R_f,X
     AND #&40
     LDX bf_y                    \ ... and the sheet's own: across, pair, column

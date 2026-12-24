@@ -4,20 +4,8 @@
 \ lines goes to the units while there is room for its columns (qu_cell queues it, as any hot image's); one that meets the ring's end is qu_cell's too.
 \ A block: Y the image's line; the image's operand its column, the screen's the cell row's address there less the cell row's first line.  An interrupt between a screen byte's read
 \ and its store goes back to the block's start (sp_iq).  After the last column's block a JMP stands in the next one's place.
-LN_MIN = 4
+LN_MIN = 4                      \ (the blocks, ln_b, are in the bank's first page: hot/sp.6502)
 ln_t = ((sp_data + &FF) AND &FF00) + &220      \ (66 bytes; hot/mksp.py BF_POOL)
-LN_B = 11
-IF (P% AND &FF) > &100 - 9 * LN_B
-            SKIP (-P%) AND &FF
-ENDIF
-.ln_b
-FOR k, 0, 8
-    LDA &8000 + 32 * (k AND 7),Y
-    EOR &3000,Y
-    BPL P% + 5
-    STA &3000,Y
-NEXT
-.ln_e
 ASSERT ln_e = ln_b + 9 * LN_B AND HI(ln_b) = HI(ln_e - 1)
 .ln_nx                          \ the next line that has anything (by the image: ln_t, or 33 on)
     LDA ln_t,Y
@@ -50,14 +38,81 @@ ln_en = ln_c + 1
 .ln_c1
     CPY ln_l
     BCS ln_c0
-    LDA jq_g                    \ a whole cell row of eight lines goes to the units while there is room for its columns
-    CMP x_nc
-    BCC ln_p
+    LDA jq_g                    \ (rq) a whole cell row of eight lines goes to the long slot's queue while there is room for one: eight columns (90 quanta) and a page's end
+    SEC
+    SBC #48
+    BCC ln_pj
+    STA ln_g + 1
+    LDA jq_n
+    CMP #JQN
+    BCS ln_pj
     LDA ln_en
     CMP ln_l
-    BCC ln_p
+    BCC ln_pj
     JSR ln_f1
-    BCS ln_o
+    BCC ln_pj
+    STX x_r
+.ln_g
+    LDA #0
+    STA jq_g
+    LDA #8
+    STA x_cnt
+    LDA x_cp                    \ the ninth column of the odd image among them?  It is in the next page, which the queue's engine does not go to: drawn here
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    CLC
+    ADC x_nc
+    CMP #9
+    BCS ln_9
+    JSR ln_w
+    JMP ln_o2
+.ln_pj
+    JMP ln_p
+.ln_9
+    DEC x_nc
+    LDA x_n8
+    SBC #8                      \ (C = 1)
+    STA x_n8
+    JSR ln_w
+    LDA x_a
+    PHA
+    CLC
+    ADC x_n8
+    STA x_a
+    LDA x_a + 1
+    PHA
+    ADC #0                      \ (round the ring's end)
+    BPL P% + 4
+    LDA #&30
+    STA x_a + 1
+    LDA x_cp
+    PHA
+    LDA #0
+    STA x_cp
+    INC x_cp + 1
+    LDY x_n8
+    LDA #8
+    STA x_n8
+    TYA
+    PHA
+    LDA #0
+    JSR qh_cell
+    PLA
+    CLC
+    ADC #8
+    STA x_n8
+    INC x_nc
+    DEC x_cp + 1
+    PLA
+    STA x_cp
+    PLA
+    STA x_a + 1
+    PLA
+    STA x_a
+    JMP ln_o2
 .ln_p
     LDA x_a + 1
     CMP #&7F                    \ (the ring's end may be in it)
@@ -76,7 +131,8 @@ ln_en = ln_c + 1
     SEC
     SBC ln_l
     AND #7
-    JSR qh_cell
+    JSR sj_put
+.ln_o2
     LDY ln_l
     DEY
     CPY #31
@@ -85,6 +141,13 @@ ln_en = ln_c + 1
     JMP ln_nx
 .ln_x
     RTS
+.ln_w                           \ a cell row of eight lines, x_nc columns, into the queue: its cost
+    LDX xe_i
+    LDA x_n8
+    CLC
+    ADC x_nc
+    ADC #18
+    JMP sj_w
 .ln_f1                          \ X = the first line of the cell row that is drawn: ln_l - 8 (C = 1: it is whole above), or the first of all (C = 0)
     LDA ln_l
     SEC
@@ -145,7 +208,7 @@ NEXT
 .ln_no
     LDA x_l0
     AND #7
-    JMP qh_cell
+    JMP sj_put
 .ln_g0
     LDA #LO(ln_t)               \ the image's table
     LDY R_k,X

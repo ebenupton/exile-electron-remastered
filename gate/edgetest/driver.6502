@@ -208,7 +208,7 @@ GUARD cold_end
     INC d_k
     JMP dr_obj
 .dr_end
-    JSR pq_tick
+    INC &2F72                   \ (pq_tick: in line in the game since P75)
     JMP dr_top
 \ delay: X (low), Y (high) times round a loop of about 8 cycles
 .delay

@@ -119,7 +119,7 @@ PW_NORM9 = &DF : PW_CYAN9 = &CF                    \ &FE09: as it is; colour 0 g
 ENDIF
 PF_WANTAT = &A4BA               \ (jump: pf_want's place, and pf_hb's: fixed)
 PF_HBAT = &A4F3
-PJ_ALL = 1                      \ (jump) 1: the whole ring as it always was after pf_init; 0: only what can be shown
+PJ_ALL = 0                      \ (jump) 1: the whole ring as it always was after pf_init; 0: only what can be shown
 PF_TV = 8                       \ (the tail's double vertical step: more than PF_TV lines from the target)
 ORG PF_G1
 GUARD PF_G1E

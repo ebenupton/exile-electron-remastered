@@ -35,6 +35,9 @@ XB_TV  = 28                     \ the tail's own vertical step
 ASSERT XB_NT = 192               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
 XB_HD  = 190                    \ (E53) the head of a clean tail: no step, no L job, nothing drawn yet (192).  An op is begun only if the most it can take fits what
                                 \ is left, or here, whatever it is: no tail has more
+XB_QU  = 7                      \ (rq, hot/cutest.py) an image certain to be queued; cut by the window's side; one that looks at the queue in vain
+XB_QC  = 14
+XB_LK  = 5
 XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping, the costing and the way to it from the one before (out/bound.md: 3.2 to 9; from the tail's start
                                 \ 11.6 at most, of which the constants above have 6 or more in hand)
 \ ---- the records (2k + b)
@@ -57,6 +60,7 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
 .D_l        SKIP NSLOT          \ the drawn records (entries) that are not empty, D_ln of them
 .xl_h       SKIP NSLOT
 .R_cs       SKIP 32             \ an op's record's cost (xr_ci), 0 until worked out
+.R_q        SKIP 32             \ (rq) its cost in the queue, whole, quanta of 20 cycles; 0: it is never queued whole (hot/plot.6502 dc_q)
 
 \ ---- sp_exec (&8006): low's stub (main/low2.6502), interrupts off, this bank paged (st: in every field with a tail).  The foreground's A, X, Y and bank
 \ are kept on the stack (a display end that comes now saves and restores its own: low2's immediates, &FC), interrupts are
@@ -236,6 +240,8 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
     LDA xl_f                    \ (s47) the L job first: what the steps since the last tail made new, in the drawn records
     BEQ xr_0
     JSR xl_run
+    LDA #0                      \ (rq: column by column: its bound is as if drawn)
+    STA q_rm
     LDY xl_hn                   \ (pm, plan section 65) its time charged: for each record it drew, XB_LD + 8 a column + the record's whole
 .xr_lj                          \ cost (xr_ci): a bound on the L job's time in the recording and the bed (plan 65), xb at least 0.  (A display
     STY xl_i                    \ end during it zeroed xb already: main/snd.6502 pm_nst)
@@ -278,17 +284,18 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
 .xr_g0
     CPX W_own
     BEQ xr_w
-    LDA #JQ_M                   \ (E12) the man's op: long rows only (they fill the units' room); the others': short rows too, while room
-    CPX #0                      \ is left (JQ_S + 1 lines or more, JQ_R columns left after it)
-    BEQ P% + 4
-    LDA #JQ_S
-    STA jq_m0
     STX xe_k                    \ (s47) the op's cost (xr_cost) against the time left before display end: worked out only when
     TXA                         \ the time is short or another op follows
     ASL A
     ORA D_b,X
     STA xe_d                    \ (plan section 80: no op waits for the jobs' room: what does not fit is drawn by the tail)
                                 \ (worst-ten 18: X is still xe_k)
+    LDA jq_n                    \ (rq) the queue's room, if it has two entries free
+    CMP #JQN - 1
+    LDA #0
+    BCS P% + 5
+    LDA jq_g
+    STA q_rm
     LDX xe_d                    \ (s48: xr_cost in line) the most the op can take, in 64-cycle units: its drawn record's and its pending one's, and its own way
     JSR xr_ci
     STA xe_t
@@ -395,22 +402,6 @@ ENDIF
     STA q_rd
     TAY
     JMP xr_1
-\ qg_u, qg_d (fj, plan section 72): a cell row of a hot image, its line loop's operands set (hot/loops.6502 qu_cell, qd_cell; hot/plot.6502
-\ qu_nx): queued as a job for the next long slot's units (hot/part.6502 kj_go: a byte column a unit) if it has at least JQ_M + 1 lines and
-\ this tail may still queue its columns (jq_g); else drawn now.  Either way the image's next cell row after it (qh_nc).  A job is only ever
-\ queued for a long slot that does not step (jq_g is 0 otherwise), whose units take jobs before anything else, so every job is drawn
-\ before the next window is shown and before any step: the screen's bytes are where they were, and exclusive-or with the image (which
-\ never has bits 6 and 7: the background test is the byte's own) leaves the same picture in any order
-.qg_c
-    STA jq_h,Y
-    LDA x_nc
-    STA jq_c,Y
-    INY
-    TYA
-    AND #JQN - 1
-    STA jq_wr
-    INC jq_n                    \ (the entry whole before it is counted: a display end now may take it)
-    JMP qh_nc
 \ xr_ci (E53, E54): X = a record: A = the most its image can take, 64-cycle units, &FF at the most; 0: none.  A bound, not a mean: the whole image's is worked out when the
 \ record is published (hot/plot.6502 dw_dn, from hot/mksp.py's sp_cu: by sprite, over both alignments and ways round, every place in a cell, the ring's end, nothing in front,
 \ no row left to the units); 38 more if the bands cut it (two runs, each with its own set-up).  build/stage/night/out/bound.md
@@ -433,7 +424,40 @@ ENDIF
     BCS ci_c
     CMP x_ae
     BCS ci_c
+    LDA R_q,X                   \ (rq) whole, and room for it in the queue after what the op has already been promised (q_rm): it is certain to be queued, not drawn
+    BEQ ci_w
+    LSR A                       \ (in twos, a page's end inside a row with it, rounded up)
+    ADC #PGQ / 2
+    STA ci_r + 1
+    LDA q_rm
+    SEC
+.ci_r
+    SBC #0
+    BCC ci_w
+    STA q_rm
+    SEC                         \ (whole across: the direct way, xi_f; else sj_put's)
+    LDA R_cl,X
+    SBC cl_x
+    CLC
+    ADC R_n,X
+    BCS ci_q
+    SBC cl_w
+    BCS ci_q
+    LDA #XB_QU
+    RTS
+.ci_q
+    LDA #XB_QC
+    RTS
+.ci_w
     LDA R_cs,X
+    LDY R_f,X                   \ a hot one that may look at the queue and find too little room: that look
+    BPL ci_x
+    LDY jq_g
+    CPY #JQ_L
+    BCC ci_x
+    LDY #0                      \ ... and it may take room for some of its rows: none is promised to the op's other image
+    STY q_rm
+    ADC #XB_LK - 1              \ (C = 1; under 256)
 .ci_x
     RTS
 .ci_c
@@ -447,10 +471,10 @@ ENDIF
 \ xe_slot: X = the slot: the drawn record off (if it is to be), the pending one on; it is the drawn one from now
 \ xe_img: X = the record's entry: drawn, cut to the columns cl_x, cl_w and to the rows the ring holds (whole when every
 \ class holds them all; else column by column, xe_cut)
-.xi_p                           \ (A lost: x_wc)
+.xi_p                           \ an image the window cuts across (an edge object: common).  x_wc = its first column from cl_x
     LDA x_wc
     BPL xi_r
-    EOR #&FF
+    EOR #&FF                    \ (before cl_x: that many columns passed over; all of them: nothing to draw)
     CLC
     ADC #1
     CMP R_n,X
@@ -459,7 +483,7 @@ ENDIF
     TAY
     LDA R_f,X
     BPL xi_s1
-.xi_sl
+.xi_sl                          \ (a hot image's stored column that many on)
     CLC
     LDA x_cp
     ADC R_h,X
@@ -477,7 +501,7 @@ ENDIF
     LDA #0
     STA x_wc
     BEQ xi_c
-.xi_r
+.xi_r                           \ (it reaches past cl's end, or begins there)
     CMP cl_w
     BCS xi_no
     LDA #0
@@ -489,7 +513,7 @@ ENDIF
     BNE xi_c
 .xi_no
     RTS
-.xe_img
+.xe_img                         \ (0: an empty record)
     LDA R_n,X
     BEQ xi_no
     STA x_nc
@@ -509,7 +533,7 @@ ENDIF
     BCS xi_p
     LDA #0
     STA x_sk
-.xi_c
+.xi_c                           \ down: its first line from the origin (none held unless it is 0-255 from it)
     SEC
     LDA R_wl,X
     SBC x_ol
@@ -522,7 +546,7 @@ ENDIF
     STA x_r
     LDA R_hc,X
     STA x_cnt
-.xi_ld
+.xi_ld                          \ a hot image, every row held (nearly always): straight into its first cell
     LDA R_f,X
     BPL xi_gj
     LDA x_l0
@@ -534,7 +558,7 @@ ENDIF
     BCC xi_f
 .xi_gj
     JMP xi_g
-.xi_ab
+.xi_ab                          \ (clip: a whole image may begin above the origin, less than 256 lines, and reach into the bands: its lines above passed over; else none held)
     CMP #&1F
     BNE xi_rts
     LDA x_l0
@@ -600,6 +624,31 @@ ENDIF
     LDA R_f,X
     AND #&40
     STA x_ud
+    LDA R_q,X                   \ (rq) whole across too, its cost known (hot/plot.6502 dc_q), room for it (in twos, a page's end inside a row with it) and a free entry: into the
+    BEQ xi_fs                   \ long slot's queue
+    LSR A
+    ADC #PGQ / 2
+    STA xi_q + 1
+    LDA x_nc
+    CMP R_n,X
+    BNE xi_fs
+    LDA jq_n
+    CMP #JQN
+    BCS xi_fs
+    LDA jq_g
+    SEC
+.xi_q
+    SBC #0
+    BCC xi_fs
+    STA jq_g
+    LDA x_l0
+    AND #7
+    ORA x_a
+    STA x_a
+    LDA R_q,X
+    JMP sj_w
+.xi_fs
+    LDA x_ud
     BNE xi_fd
     LDA R_h,X
     STA qu_h + 1
@@ -609,7 +658,7 @@ ENDIF
     STA qd_h + 1
     LDA x_l0
     AND #7
-    JMP qh_cell
+    JMP sj_put
 .xi_g
     LDY #0                      \ cl_x's byte, + 8 x x_wc
     LDA x_wc

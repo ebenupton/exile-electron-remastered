@@ -128,18 +128,13 @@ MACRO KBOXJ n                   \ a slot's end: its pad, and back to the playfie
     JMP ipc_back
 ENDMACRO
 
-\ (fj, plan section 72) the line-loop jobs' constants: the queue's length; the operands' first values (a cell and an image: tcheck's bases); a
-\ row's pad: KJ_N turns of KJLOOP and DEY / BNE, KJ_R cycles (measured: a row of the job's loop)
+\ (rq) the queued images' engine: its operands' first values (a cell, an image's page: tcheck's bases)
 KJ_SCR = &3000
-KJ_IMG = sp_data
-KJ_N = 4
-KS_N = 6                        \ (fpl, plan section 75) a sheet job's missing row: KS_N turns of NOP / DEY / BNE (7 cycles)
+KJ_IMG = sp_data AND &FF00
+UKL = 11                        \ (rq) a line of the engine, bytes; the ledger's constants, in quanta of 20 cycles (the slot's: hot/costs.6502 RQ0's pads) and cycles
 KMV_N = 45                      \ (fpl, plan section 73) a particles' unit in a stepped long slot's burn: 12 x KMV_N cycles of it
 KMV_F = 8                       \ ... the first unit's pad (sets the parity of its main-memory read)
 KMV_P = 9                       \ ... each unit's pad
-MACRO KJLOOP
-    JMP P% + 3
-ENDMACRO
 \ ==== fixed time ===========================================================================================
 .kp_tbeg                        \ (hot/tcheck.py: from here to kp_tend no branch may cross a page; the blocks, marked #BLOCK, are in the
                                 \ order hot/place.py found to make that so: any order is right)
@@ -216,112 +211,225 @@ ENDMACRO
     ORA kb_p
     STA KB_SO
     KBOXJ KP_S7K
-\ #BLOCK job
-.kb_job
-\ ---- (fj, plan section 72) a line-loop job: one byte column of one cell row of a hot image, the queue's head (jq_*: the tail's qg_u, qg_d
-\ put it there with the line loop's own operands): every row the screen's byte exclusive-or the image's, stored if the result is the
-\ sprites' (BG8: bit 7 set) else stored back as it was (both ways store at the same cycle: the same 1 MHz accesses); the rows the
-\ cell row does not have padded (KJ_R a row); then the entry's next column (8 bytes on, round the ring's end; the image's rows on),
-\ and the entry taken off the queue after its last.  No branch on the data is unbalanced; no indexed access crosses a page (the
-\ screen's: within a cell; the image's: hot/mksp.py keeps no hot column across a page)
-.kj_go
-    LDX jq_rd                   \ (o5: the sheet jobs gone with the sheet to AUX: 9 cycles less here, KJ_P 9 more)
-.kj_h
-    LDA jq_il,X
-    STA kj_l1 + 1
-    STA kj_l2 + 1
-    LDA jq_ih,X
-    STA kj_l1 + 2
-    STA kj_l2 + 2
+\ #BLOCK span
+.kb_span
+.rq_go                          \ the slot's way in when images are queued
+    BIT TH_HOME                 \ (a main-memory read: from here on the slot is at one phase of the 1 MHz clock, a unit's and an image's end's, so that a slot with room for no unit is as long)
+    LDA #LO(RQ0)
+    STA lq_r
+    LDA #HI(RQ0)
+    STA lq_h
+.sj_go
+    LDX jq_rd
+    LDA lq_r
+    SEC
+    SBC jq_q,X
+    STA lq_r
+    LDA lq_h
+    SBC #0
+    STA lq_h
     LDA jq_sl,X
-    STA kj_e + 1
-    STA kj_s + 1
+    STA eu_x + 1
     LDA jq_sh,X
-    STA kj_e + 2
-    STA kj_s + 2
-    LDA jq_m,X                  \ (the cell row's lines less one; bit 7: up-down)
-    AND #7
-    TAY
-    LDA jq_m,X
+    STA eu_p + 1
+    LDA jq_il,X
+    STA eu_y + 1
+    LDA jq_h,X
+    STA eu_h + 1
+    LDA jq_w,X
+    STA eu_w + 1
+    LDA jq_l,X                  \ (the lines less one; bit 7: upright)
+    AND #&1F
+    STA eu_l
+    LDA jq_l,X                  \ up-down: each line's image operand one less than the last's (7 - i); upright: i
     ASL A
     LDA #0
-    SBC #0                      \ (&FF upright, 0 up-down)
-    STA kj_u
-    AND #&CA EOR &E8            \ (DEX upright, INX up-down)
-    EOR #&E8
-    STA kj_d
-    TYA                         \ (X: the image's row: Y's upright, from 0 up-down)
-    AND kj_u
-    TAX
-.kj_r
-.kj_l1
-    LDA KJ_IMG,X
-.kj_e
-    EOR KJ_SCR,Y
-IF BG8
-    BMI kj_b
-ELSE
-    BPL kj_b
-ENDIF
-.kj_l2
-    EOR KJ_IMG,X                \ (the background's: the byte as it was)
-    JMP kj_s
-.kj_b
-    NOP
-    NOP
-    NOP
-.kj_s
-    STA KJ_SCR,Y
-.kj_d
-    DEX
-    DEY
-    BPL kj_r
-    LDX jq_rd                   \ the rows it does not have: KJ_R cycles each
-    LDA jq_m,X
+    SBC #0                      \ (0 upright, &FF up-down)
+    STA eu_u + 1
+    AND #&20                    \ (SEC &38 upright, CLC &18 up-down)
+    EOR #&38
+    STA eu_c
+    LDA eu_u + 1
     AND #7
-    TAY
-    LDA kj_pt,Y
-    TAY
-.kj_pd
-    KJLOOP
-    DEY
-    BNE kj_pd
-    CLC                         \ the next column: 8 bytes on, round the ring's end
-    LDA jq_sl,X
-    ADC #8
-    STA jq_sl,X
-    LDA jq_sh,X
-    ADC #0
-    CMP #&80
-    BCC kj_w
-    LDA #&30
-    BCS kj_w2
-.kj_w
-    NOP
-    NOP
-.kj_w2
-    STA jq_sh,X
-    CLC                         \ the image's next stored column
-    LDA jq_il,X
-    ADC jq_h,X
-    STA jq_il,X
+    STA uk + 7 * UKL + 1
+FOR i, 1, 7
+    EOR #i EOR (i - 1)
+    STA uk + (7 - i) * UKL + 1
+NEXT
     LDA jq_ih,X
-    ADC #0
-    STA jq_ih,X
-    DEC jq_c,X                  \ the entry's last column: off the queue
-    BNE kj_more
-    KD KJ_P
-.kj_dq
-    INX
+FOR i, 0, 7
+    STA uk + i * UKL + 2
+NEXT
+\ ---- a row
+.eu_row
+.eu_x
+    LDA #0                      \ (SMC) the row's first byte's low address
+    TAX
+    AND #7
+    EOR #7
+    CMP eu_l
+    BCC eu_m1                    \ (3 + 3, or 2 + 4)
+    LDA eu_l
+.eu_m
+    STA eu_n                     \ its lines less one
+    TAY
+    LDA eu_en,Y
+    STA eu_b + 1
     TXA
+    CLC
+.eu_w
+    ADC #0                      \ (SMC)
+    STA eu_e + 1
+.eu_y
+    LDY #0                      \ (SMC)
+.eu_p
+    LDA #0                      \ (SMC) its high address
+.eu_p2
+FOR i, 0, 7
+    STA uk + i * UKL + 5
+    STA uk + i * UKL + 10
+NEXT
+    CLC
+    KDS RWP
+    JMP eu_b
+.eu_m1
+    JMP eu_m
+.eu_en
+FOR i, 0, 7
+    EQUB (uk + (7 - i) * UKL - eu_b - 2) AND &FF
+NEXT
+.eu_ene
+.eu_rn                           \ the row done: the next, 576 on
+    LDA eu_l
+    CLC
+    SBC eu_n
+    BCC eu_sx                    \ (the image's last)
+    STA eu_l
+    LDA eu_n
+.eu_u
+    EOR #0                      \ (SMC)
+.eu_c
+    SEC                         \ (SMC: SEC, CLC)
+    ADC eu_y + 1
+    STA eu_y + 1
+    LDA eu_x + 1
+    AND #&F8
+    CLC
+    ADC #&40
+    STA eu_x + 1
+    LDA eu_p + 1
+    ADC #2
+    BPL P% + 4
+    SBC #&4F                    \ (C = 0)
+    STA eu_p + 1
+    JMP eu_row
+.eu_sx
+    KD SXP                      \ (Y is not wanted)
+    LDA jq_rd
+    CLC
+    ADC #1
     AND #JQN - 1
     STA jq_rd
     DEC jq_n
-    RTS
-.kj_more
-    KBOX KJ_P + 15
-.kj_pt
-    FOR m, 0, 7 : EQUB KJ_N * (7 - m) + 1 : NEXT
+\ ---- the ledger: the images, then the sound tick's items and the particles' units while UQ quanta are left, then the rest burnt, 20 cycles a quantum
+.sr_1
+    LDA jq_n
+    BEQ P% + 5
+    JMP sj_go
+.sr_u
+    LDA lq_r
+    SEC
+    SBC #UQ
+    TAX
+    LDA lq_h
+    SBC #0
+    BCC sr_b
+    STA lq_h
+    STX lq_r
+    KDS UP
+    LDX SQ_N
+    BNE sr_it
+    KDS 6
+    JSR pa_in
+    JMP sr_u
+.sr_it
+    DEC SQ_N
+    NOP
+    JSR sq_in
+    JMP sr_u
+.sr_b
+    LDX lq_r
+.sr_b1
+    DEX
+    BMI sr_f
+    LDY #2
+    DEY
+    BNE P% - 1
+    NOP
+    BEQ sr_b1                   \ (always)
+.sr_f
+    KD SEP
+    JMP sl_e
+.eu_l    EQUB 0
+.eu_n    EQUB 0
+\ #BLOCK eng
+.kb_eng
+\ ---- (rq, docs/render-queue.md) the queued images' engine: a hot image, or what is left of one, drawn in the long slot at 20 cycles a line and 20 a column, stored or not, whatever its bytes.
+\ The queue's entries (jq_*) are the tail's (hot/plot.6502 sj_put): its first cell (with the first line), its image's operand and rows, 8 x its columns, its lines, its cost in quanta of 20 cycles,
+\ columns x (lines + cell rows) + 9 a cell row + 9 (and PGQ for each page's end inside a row, charged here): the slot's ledger (lq_r, lq_h: RQ0 quanta) is exact by it.
+\ Eight lines, unrolled, last first: X the screen's low byte (the cell's + the row's first line), Y the image's; an image never has bits 6 and 7, so the order of images does not matter.
+\ No access crosses a page: the screen's operand is its page + the line, an image lies in one page (hot/mksp.py); a row over a page's end goes on in the next (eu_pg)
+.uk
+FOR i, 7, 0, -1
+    LDA KJ_IMG + i,Y            \ 4
+    EOR KJ_SCR + i,X            \ 5 (6 out of phase)
+    BPL eu_st + (7 - i) * 5      \ 2; 3 to its stub (the background's: left alone)
+    STA KJ_SCR + i,X            \ 8
+NEXT
+    TXA                         \ the column's end (C = 0): 8 bytes on, the image's rows on
+    ADC #8
+    TAX
+.eu_e
+    EOR #0                      \ (SMC: the row's end, low byte)
+    BEQ eu_r
+    BCS eu_pg
+    TYA
+.eu_h
+    ADC #0                      \ (SMC: the image's rows; C = 0 after: the column is in the image's page)
+    TAY
+.eu_b
+    BCC uk                      \ (SMC: to the row's first line)
+.eu_st
+FOR i, 7, 0, -1
+    NOP                         \ (as long as the store)
+    NOP
+    JMP uk + (8 - i) * UKL
+NEXT
+.eu_ste
+ASSERT eu_e < uk + 110
+.eu_r
+    JMP eu_rn
+\ a page's end inside the row: the row's second page (round the ring), PGQ quanta charged
+.eu_pg
+    TYA                         \ (C = 1)
+    CLC
+    KDS PGO
+    ADC eu_h + 1
+    TAY
+    LDA lq_r                    \ (C = 0)
+    SBC #PGQ - 1
+    STA lq_r
+    LDA lq_h
+    SBC #0
+    STA lq_h                    \ (C = 1: never under 0)
+    LDA eu_p + 1
+    ADC #0
+    BPL P% + 4
+    LDA #&30
+.eu_zp
+    CMP &24                     \ (a main-memory read: the two ways' one cycle is gone)
+    KDS PGP
+    JMP eu_p2
 \ #BLOCK slot
 .kb_slot
 \ The playfield's fixed-time slots (section 32: each has its own gate in the inter-bank area, common/ipc.6502, which pages this bank
@@ -361,22 +469,26 @@ ENDIF
 .ss_lq
     KD KP_LQ
 .ss_lf                          \ (pt: the burn is KP_LN particle units: with every particle given its life, the five or six units of
-    LDA #KP_LN                  \ the slots above the window could not step them all once a loop)
+    LDA jq_n                    \ the slots above the window could not step them all once a loop)
+    BNE sl_rq                   \ (rq: images queued: the ledger's way, as long.  Six cycles here, an even number: the units keep their phase)
+    LDA #KP_LN
     STA sl_n
 .sl_0
     LDX SQ_N                    \ (TK) the sound tick's items first, when the tail or the stub left the tick to this slot (main/sndl.6502 sq_end): a unit each,
     BNE sl_it                   \ in the spr bank (spr/sndk.6502); they are done before snd_w1 below writes the divider they work out
 .sl_1
-    JSR kj_first                \ (fj, plan section 72: the tail's queued line-loop jobs first, here only: the next long slot is the one the tail
-                                \ counted on, hot/dx.6502 jq_g; the particles' unit when none is queued)
+    JSR kj_first                \ (its test finds nothing: the slot was entered with no image queued)
 .sl_r
     KD KP_LI
     DEC sl_n
     BNE sl_0
+.sl_e
     JSR SND_W1                  \ (st, plan section 58: the sound driver's divider written, a field whose window has not moved: here, at the
                                 \ slot's end, out of its burn; slot 7 when it has)
 \ ---- the pads (hot/costs.6502), last: what comes before them is where it is whatever they are
     KBOXJ KP_LP
+.sl_rq
+    JMP rq_go
 .sm_2
     JMP ipc_back                \ (fpl, plan section 73: KP_MV's pad is in the compare's time)
 .sl_it                          \ (TK) a unit that is one of the sound tick's items: as long as any other (the items' end pads: spr/sndk.6502 SK_PC, SK_PD)

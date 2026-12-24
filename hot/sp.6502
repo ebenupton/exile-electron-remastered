@@ -41,15 +41,12 @@ xb = &FB                        \ (pm, plan section 65) the tail's time left, 64
 snd_n = &E2                     \ (pm) the sound driver's charge of its tick (main/sndz.6502: the same address and SND_C0)
 SND_C0 = 8
 TELEPORT = 1                    \ 1: teleporting objects are drawn (hot/plot.6502)
-KP_TB   = &BC97                 \ the timed code's first address
-JQN     = 16                    \ (fj, plan section 72) the line-loop jobs' queue: entries (hot/dx.6502 qg_u; hot/part.6502 kj_go), a power of 2,
-                                \ at least JQ_G (an entry is a byte column or more: never more queued than that)
-JQ_G    = 16                    \ the jobs a tail may queue when the next long slot does not step: its units (KP_LN) and slots 6-8's (two, at least
-JQ_GS   = 4                     \ one, two); when it steps, slots 6 and 8's (hot/part.6502: every unit takes a job first)
-JQ_S    = 2                     \ (E12) a short cell row of the other objects' ops is queued too if it has JQ_S + 1 lines or more and
-JQ_R    = 4                     \ JQ_R columns of the units' room are left after it
-JQ_M    = 5                     \ a cell row of fewer lines than this + 1 is drawn, not queued (its loop is cheaper than the queuing)
-JS_M    = 3                     \ (fpl, plan section 75) a sheet column of fewer lines than this + 1 is drawn, not queued
+KP_TB   = &BAD7                 \ the timed code's first address
+JQN     = 8                     \ (rq) the queue of images for the long slot: entries (hot/plot.6502 sj_w; hot/part.6502 sj_go), a power of 2
+JQ_G    = RQ0 / 2               \ what a tail may queue when the next long slot does not step: its ledger, two quanta of 20 cycles each; when it does: nothing
+JQ_GS   = 0
+JQ_L    = 13                    \ the least room worth looking at
+JQ_T    = 30                    \ an image of one or two lines is queued only behind something larger (this much of the room taken)
 ORG &8000
 GUARD IPC
 .sp_start
@@ -72,6 +69,18 @@ ASSERT bk_s = ct_a + 16         \ game restored and one that was saved and goes 
 \ units (a square and its 256ths), by the plotter's own index: 0 across, the new image; 1 across, the old; 2 down, the
 \ new; 3 down, the old
 \ (port4: the views P_V*, P_A*, P_L* and the plotter's sixteen bytes pz are the spr bank's, with the plot logic: spr/pl.6502)
+\ the large images' line loop, a block a column (hot/ln.6502): here, where the page's end is known
+LN_B = 11
+.ln_b
+FOR k, 0, 8
+    LDA &8000 + 32 * (k AND 7),Y
+    EOR &3000,Y
+    BPL P% + 5
+    STA &3000,Y
+NEXT
+.ln_e
+    JMP ln_nx
+.ln_e2
             SKIP &80F3 - P%     \ (spare)
     ASSERT W_w = LW_WW
     JMP sp_exec2                \ (T1: SP_EXEC2, the stub's entry in a tail-less field: hot/dx.6502)
@@ -134,7 +143,7 @@ INCLUDE "hot/loops.6502"
 .D_c        SKIP 16             \ not 0: queued, the executor's to draw
 .D_b        SKIP 16             \ the drawn record: 2k + D_b
 .D_lp       SKIP 16             \ each slot's place in D_l, + 1 (0: not in it)
-.jq_n       SKIP 1              \ (fj, plan section 72) the line-loop jobs queued (the tail's qg_u adds, the long slot's units take: kj_go); the
+.jq_n       SKIP 1              \ (rq) the images queued (the tail's sj_w adds, the long slot takes: hot/part.6502 sj_go); the
 .jq_rd      SKIP 1              \ units' end of the queue, the tail's; what this tail may still queue (sp_field, and every tail's end: JQ_G if
 .jq_wr      SKIP 1              \ the next long slot does not step, else 0).  All four just after D_lp: sp_init's si_d clears them
 .jq_g       SKIP 1
@@ -149,15 +158,16 @@ INCLUDE "hot/loops.6502"
 .pm_n       SKIP 1              \ (pm, plan section 65) the tails the player's op has waited (hot/dx.6502 XB_PWN)
             SKIP (-P%) AND 15   \ (pa: x8, kx, ky are AUX's)
 ASSERT jq_n = D_lp + NSLOT AND D_b = D_c + NSLOT AND D_lp = D_b + NSLOT
-.jq_sl      SKIP JQN            \ (fj, plan section 72) the line-loop jobs, an entry each a cell row of a hot image (the line loop's operands,
-.jq_sh      SKIP JQN            \ hot/loops.6502): its screen operand (the cell + its first line), image operand, lines less one (bit 7: up-down),
-.jq_il      SKIP JQN            \ the image's rows, its byte columns still to do
+.jq_sl      SKIP JQN            \ (rq) the images queued: the first cell's address + its first line; the image's operand (up-down: 7 less: hot/part.6502
+.jq_sh      SKIP JQN            \ uk), its rows, 8 x its columns, its lines less one (bit 7: upright), its cost in quanta of 20 cycles
+.jq_il      SKIP JQN
 .jq_ih      SKIP JQN
-.jq_m       SKIP JQN
 .jq_h       SKIP JQN
-.jq_c       SKIP JQN
-FOR a, jq_sl, jq_c, JQN : ASSERT HI(a) = HI(a + JQN - 1) : NEXT
-ASSERT JQN >= JQ_G AND (JQN AND (JQN - 1)) = 0
+.jq_w       SKIP JQN
+.jq_l       SKIP JQN
+.jq_q       SKIP JQN
+FOR a, jq_sl, jq_q, JQN : ASSERT HI(a) = HI(a + JQN - 1) : NEXT
+ASSERT (JQN AND (JQN - 1)) = 0
 .sp_data    SKIP SP_DATA        \ the images: every one a plain rectangle (hot/mksp.py): the hot ones, then the sheet's
 .sp_dend
 .sp_sl      SKIP &7D            \ each sprite's sheet rectangle (one, for both alignments: section 34)
@@ -301,7 +311,7 @@ INCLUDE "hot/dx.6502"
     PHP
     LDA #1
     STA xr_nw
-    LDA #JQ_G                   \ (fj, plan section 72: the line-loop jobs this tail may queue: slots 6 and 8's only if the next long slot steps)
+    LDA #JQ_G                   \ (rq: the room of the next long slot's ledger: none if it steps)
     LDX iq_x
     BEQ P% + 4
     LDA #JQ_GS

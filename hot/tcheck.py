@@ -38,9 +38,10 @@ if 'kb_tk' in Y: OKBASE[Y['kb_tk']] = 6; OKBASE[Y['kb_tk'] + 1] = 6; OKBASE[Y['k
 PQ_Q = 0x2F80
 for k in range(16): OKBASE[PQ_Q + k] = 0x70   # (pt: sixteen bytes a request: the kind's flags last)
 OKBASE[0x2F74] = 1; OKBASE[0x2F76] = 1
-if 'kj_go' in Y:                                # (fj, plan section 72: the line-loop jobs' queue, by entry; the job's operands' first values: a cell, an
-    for k in ('jq_sl', 'jq_sh', 'jq_il', 'jq_ih', 'jq_m', 'jq_h', 'jq_c'): OKBASE[Y[k]] = 15     # image (the data: a cell's 8 bytes, a hot column
-    OKBASE[0x3000] = 7; OKBASE[Y['sp_data']] = 7; OKBASE[Y['kj_pt']] = 7; (OKBASE.__setitem__(Y['ks_pt'], 7) if 'ks_pt' in Y else None); (OKBASE.__setitem__(Y['sp_ct'], 255) if 'sp_ct' in Y else None)   # (o5: no sheet jobs)                          # in a page, hot/mksp.py); the pad's table by lines)
+if 'sj_go' in Y:                                # (rq: the queue of images, by entry; the engine's operands: a page + the line, by X the screen's low byte less the line's, by Y the image's (an image lies in one page:
+    for k in ('jq_sl', 'jq_sh', 'jq_il', 'jq_ih', 'jq_h', 'jq_w', 'jq_l', 'jq_q'): OKBASE[Y[k]] = 7     # hot/mksp.py): 248 at the most; the entry's table by lines less one)
+    for i in range(8): OKBASE[0x3000 + i] = 248; OKBASE[(Y['sp_data'] & 0xFF00) + i] = 248
+    OKBASE[Y['eu_en']] = 7
 branches = []; seen = set(); todo = [Y[k] for k in ('ss_6', 'ss_7', 'ss_7s', 'ss_8', 'ss_lq', 'ss_lf', 'ss_mv') + (() if 'pa_tbeg' in Y else ('kp_unit',)) if k in Y]; bad = []; nbr = 0; nidx = 0
 while todo:
     a = todo.pop()
@@ -51,7 +52,7 @@ while todo:
         seen.add(a); c = img[a - 0x8000]
         if c not in LEN: bad.append(f'&{a:04X}: opcode &{c:02X}'); break
         n = LEN[c]; w = img[a - 0x7FFF] | (img[a - 0x7FFE] << 8 if n == 3 else 0)
-        if n == 2 and c not in BR and (c & 0x1F) != 0x09 and c not in (0xA0, 0xA2, 0xC0, 0xE0): bad.append(f'&{a:04X}: a zero-page access (opcode &{c:02X})')
+        if n == 2 and a != Y.get('eu_zp') and c not in BR and (c & 0x1F) != 0x09 and c not in (0xA0, 0xA2, 0xC0, 0xE0): bad.append(f'&{a:04X}: a zero-page access (opcode &{c:02X})')
         if c in BR:
             t = a + 2 + (w - 256 if w >= 128 else w); nbr += 1; branches.append((a, t))
             if (t >> 8) != ((a + 2) >> 8): bad.append(f'&{a:04X}: branch to &{t:04X} ({N.get(t, "")}) crosses a page')
