@@ -25,7 +25,7 @@ ASSERT scroll_square_offset_x = scroll_square_offset_x_low + 2 AND scroll_square
     STA rd_flag
     TAX
     LDY rd_y
-    JMP L375B
+    JMP L375B_0
 .mv
     LDY #0                      \ the handlers if the low byte was 0 before (now, less the motion)
     LDA screen_offset_x_low,X

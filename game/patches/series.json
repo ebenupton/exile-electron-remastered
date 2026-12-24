@@ -1489,5 +1489,14 @@
   "desc": "P87's test of the square to the left uses X; P81's shortest way out trusted it untouched. Found by the 112 positions (4 differed).",
   "worth": "0; 2 cycles on that way",
   "hunks": 2
+ },
+ {
+  "id": "P91",
+  "name": "no-motion-pass",
+  "group": "P",
+  "title": "The redraw's pass with no motion counts up its own axis byte",
+  "desc": "It read &00, which P68 made dead scratch: found by the taint run over the whole recording.",
+  "worth": "0",
+  "hunks": 1
  }
 ]

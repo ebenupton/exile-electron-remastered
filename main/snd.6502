@@ -159,7 +159,7 @@ ASSERT P% = VM_ML AND VM_ML + 19 = vm_s AND VM_ML + 21 = vm_ec      \ (E6)
     BPL rb_x
     STA rd_flag
     TAX
-    JMP L375B
+    JMP L375B_0
 .rb_mv
     JMP rd_go
 .rb_x
