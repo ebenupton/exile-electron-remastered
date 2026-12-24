@@ -5,7 +5,7 @@ ROOT = '/Users/ebenupton/exile/port4'; E = os.environ.get('ET_E', f'{ROOT}/build
 SY = json.load(open(os.environ.get('ET_SYMS', f'{O}/syms.json')))   # (ET_E, ET_SYMS: another build's images and its mkdrv.py syms.json, e.g. the build before a change)
 G, S, D, ZP = SY['G'], SY['S'], SY['D'], SY['ZP']
 PFB, SPB, GMB = 6, 5, 4
-MBOX = 0x0300; NOBJ = 16; RECLEN = 8 + 12 * NOBJ
+MBOX = 0x2D00; NOBJ = 16; RECLEN = 8 + 12 * NOBJ
 LEAK = 0x7E07
 _pfs = os.environ.get('ET_PFSYM', f'{ROOT}/build/pf/symbols.txt')
 BG8 = os.path.exists(_pfs) and "'pf_bg8'" in open(_pfs).read()   # (section 50: the background colour 8: the window's bytes are the map's EOR &C0)

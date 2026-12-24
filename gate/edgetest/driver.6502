@@ -14,7 +14,7 @@
 \ private copy of LOWIMG (mkdrv.py: LOWIMG-et), so that the loader's copy down puts it there.  It was at &2D20-&2F1F, which
 \ are the product's now (the cold area).
 INCLUDE "build/min/edgetest/gsyms.6502"
-MBOX = &0300                    \ the mailbox: 8 + 16 x 12 bytes (section 28: page 3, which nothing uses once the game has started; it was &2E00)
+MBOX = &2D00                    \ the mailbox: 8 + 16 x 12 bytes (in the memo's tables, above the driver.  Page 3 until E86: main/page3.6502 is there)
 NOBJ = 16
 ORG mm_x
 GUARD cold_end
@@ -81,6 +81,23 @@ GUARD cold_end
 .dr_mv
     INC E_GEN
     INC vm_ec                   \ (win: and for the visibility view: game/gfx.6502 vw_make)
+    LDA MBOX + 1                \ (E85) two squares and more at once: a jump (the game's own test is of its aim, which follows the man: here there is none)
+    SEC
+    SBC target_square_x
+    CLC
+    ADC #1
+    CMP #3
+    BCS dr_far
+    LDA MBOX + 3
+    SEC
+    SBC target_square_y
+    CLC
+    ADC #1
+    CMP #3
+    BCC dr_st
+.dr_far
+    LDA #0
+    STA gf_up
 .dr_st
     LDA MBOX + 0
     STA target_square_x_low
@@ -96,6 +113,18 @@ GUARD cold_end
     STA KB_REQ
 .dt_1
     JSR gfx_sync
+    LDA target_square_x_low     \ (E85) a man for the camera: three squares and two in, so that the aim stays the camera's
+    STA this_object_x_low
+    LDA target_square_x
+    CLC
+    ADC #3
+    STA this_object_x
+    LDA target_square_y_low
+    STA this_object_y_low
+    LDA target_square_y
+    CLC
+    ADC #2
+    STA this_object_y
     JSR vw_make                 \ (win: the game's visibility view, as the game's refocus makes it: game/gfx.6502)
 .dr_synced
     LDX MBOX + 6
@@ -233,3 +262,4 @@ GUARD cold_end
 .dr_loop    SKIP 2
 .dr_end_code
 SAVE "build/min/edgetest/DRIVER.bin", dr_init, dr_end_code
+ASSERT dr_end_code <= MBOX AND MBOX + 8 + 16 * 12 <= &2F00

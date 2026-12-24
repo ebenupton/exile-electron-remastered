@@ -4,7 +4,7 @@
 R=/Users/ebenupton/exile/port4; G=$R/build/stage/gate/$1; A=${2:-301}; B=${3:-360}; . /Users/ebenupton/exile/port4/bench/limit.sh; J=${4:-$EMU}; [ $J -gt $EMU ] && J=$EMU; mkdir -p $G/et; cd $R; O=$G/edge.txt; : > $O
 python3 gate/edgetest/mkdrv.py > $G/et/mkdrv.log 2>&1 || { echo "mkdrv failed"; tail -3 $G/et/mkdrv.log; exit 1; }
 one() { sd=$1; python3 gate/edgetest/etrun.py --seed $sd --particles 0.5 --fields 6000 --tag g-$sd > $G/et/et-$sd.log 2>&1
-  l=$(grep "g-.*: @ok" $G/et/et-$sd.log | tail -1)
+  l=$(grep "g-.*: @ok" $G/et/et-$sd.log | tail -1); grep -qE '"plots": [0-9]{4}' $G/et/et-$sd.log && grep -qE '"disp_checked": [0-9]{4}' $G/et/et-$sd.log || l="an empty run"      # (2026-12-24: a driver that hung had passed)
   echo "$sd $(echo "$l" | grep -o "border lit fields [0-9]*" | grep -o "[0-9]*$") $(echo "$l" | grep -o "display mismatched fields [0-9]*" | grep -o "[0-9]*$") $(echo "$l" | grep -o "'G': [0-9]*, 'g': [0-9]*")" >> $O
   rm -rf $R/build/min/edgetest/runs/g-$sd; }
 for sd in $(seq $A $B); do while [ $(jobs -rp | wc -l) -ge $(emu $J) ]; do sleep 0.5; done; one $sd & done; wait
