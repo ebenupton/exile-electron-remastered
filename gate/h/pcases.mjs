@@ -13,7 +13,7 @@ const part = (C, w, fate) => { const vx = Rn(17) - 8, vy = Rn(15) - 7; let dc = 
   const p = C.at(w, dc, rr); return C.rec(fate === "fast" ? R8() : vx, fate === "fast" ? R8() : vy, p.x, p.y, ttl, R8()); };
 const table = (C, w, n) => { const parts = {}, cache = {}; for (let k = 0; k < 32; k++) { parts[k] = part(C, w, "main"); cache[k] = k <= n ? anyaddr() : [R8(), 0x30 + Rn(0x50), 0]; } return { parts, cache }; };
 const STEP = { step: "main", dead: "dead", xout: "xout", yout: "yout" };
-export const WAYS = ["none", "new", "new0", "step", "dead", "xout", "yout", "o1", "o2", "make", "makefull"];
+export const WAYS = ["none", "new", "new0", "step", "dead", "xout", "yout", "o1", "o2", "o2p", "make", "makefull"];
 export const PAIRS = ["none+none", "new+step", "new0+none", "step+step", "step+dead", "step+xout", "step+yout", "dead+step", "xout+step", "yout+step", "dead+dead", "step+none", "step+new", "step+make", "step+o1", "step+o2",
   "dead+make", "yout+o1", "xout+none", "o1+o2", "o2+make", "o2+none", "make+make", "make+o1", "make+none", "makefull+makefull", "make+new", "make+step", "o1+o2b"];
 export function gen(name, C, w, L) {
@@ -27,7 +27,8 @@ export function gen(name, C, w, L) {
     st.parts[i] = part(C, w, STEP[a]);
     if (b in STEP) st.parts[i - 1] = part(C, w, STEP[b]); else if (b) pending(b); }
   else if (a === "new" || a === "new0") { st.seen = (L - 1 - Rn(3)) & 255; if (b === "step") st.parts[st.n] = part(C, w, "main"); }
-  else if (a === "o1") { st.head = 16; } else if (a === "o2") { st.head = 16; st.crph = 1; if (b === "make") st.q[1] = 1 + Rn(3); if (b === "none") st.q[1] = 0; }
+  else if (a === "o1") { st.head = 16; } else if (a === "o2p") { st.head = 16; st.crph = 1; st.seen = (L - 2 - Rn(200)) & 255; }   // (E67: a pass begun with it)
+  else if (a === "o2") { st.head = 16; st.crph = 1; if (b === "make") st.q[1] = 1 + Rn(3); if (b === "none") st.q[1] = 0; }
   else if (a === "make" || a === "makefull") { st.crn = b === "make" || b === "makefull" ? 2 + Rn(2) : 1; if (b === "o1") st.head = 16; if (b === "new") st.seen = (L - 1) & 255; if (b === "step") { st.left = 0; } }
   if (a === "make" && b === "step") { st.left = 1; st.idx = 0; st.crn = 0; st.parts[0] = part(C, w, "main"); st.name2 = "step+make"; st.crn = 1; }   // (a step comes before a making: the same two units, the other way round)
   return st;

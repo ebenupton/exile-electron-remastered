@@ -242,6 +242,21 @@ NEXT
     JMP pa_clpa
 \ ==== fixed time (spr/patcheck.py: from pa_tbeg to pa_tend no branch may cross a page; spr/paplace.py's pads before the blocks make it so)
 .pa_tbeg
+\ #PBLOCK new
+    SKIP PAD_new
+.kb_new
+.ku_new                         \ a new loop: every particle is due a step, from the last (loops gone by meanwhile
+    STA kp_seen                 \ have no pass of their own)
+    LDY PQ_WSEL                 \ the waterline, as the game last gave it
+    LDA PQ_WL,Y
+    STA kp_wl
+    LDA PQ_WL+2,Y
+    STA kp_wl+1
+    LDX kp_n
+    INX
+    STX kp_left
+    JMP kt_new
+
 \ #PBLOCK unit
     SKIP PAD_unit
 .kb_unit
@@ -437,22 +452,6 @@ ENDIF
     JSR st_rm
 .kt_yout
     KBOXA KP_YOUT
-\ #PBLOCK new
-    SKIP PAD_new
-.kb_new
-.ku_new                         \ a new loop: every particle is due a step, from the last (loops gone by meanwhile
-    STA kp_seen                 \ have no pass of their own)
-    LDY PQ_WSEL                 \ the waterline, as the game last gave it
-    LDA PQ_WL,Y
-    STA kp_wl
-    LDA PQ_WL+2,Y
-    STA kp_wl+1
-    LDX kp_n
-    INX
-    STX kp_left
-    STX PQ_DUE                  \ (E66)
-    JMP kt_new
-
 \ #PBLOCK open2
     SKIP PAD_open2
 .kb_open2
@@ -560,6 +559,19 @@ ENDIF
     STA PQ_TAIL
     LDA #0
     STA cr_ph
+    LDX PQ_LOOP                 \ (E67) KP_FZ loops or more without a pass: one now, before this request's particles (ku_idle begins one only when no request is
+    TXA                         \ there, and in fast loops there always is one: the particles stood still for five loops and more).  The waterline as it was
+    SEC
+    SBC kp_seen
+    CMP #KP_FZ
+    BCC ko_nf
+    STX kp_seen
+    LDX kp_n
+    INX
+    STX kp_left
+    JMP kt_o2
+.ko_nf
+    KD 13
     JMP kt_o2
 
 \ #PBLOCK make

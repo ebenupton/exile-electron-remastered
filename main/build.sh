@@ -9,7 +9,7 @@ if [ "${ORACLE:-0}" = 1 ]; then
   D="$D -D MIN=0 -D SUBSQ=1"                  # (section 77: the oracle keeps the sub-square term: it is the original)
   B=build/min/o
   mkdir -p $B
-  SRAM=0 KERN=0 python3 game/streams.py gate/oracle/exile.6502 $B gate/oracle/glue.6502 gate/oracle/glue-common.6502 gate/oracle/kernels.6502 gate/oracle/fused.6502 main/low.6502 game/gfx.6502 game/part.6502 main/memo.6502 main/losmemo.6502 common/ipc.6502 main/uilow.6502 main/uilow2.6502 main/redraw.6502 main/snd.6502 main/gfxc.6502 main/vwe.6502
+  SRAM=0 KERN=0 python3 game/streams.py gate/oracle/exile.6502 $B gate/oracle/glue.6502 gate/oracle/glue-common.6502 gate/oracle/kernels.6502 gate/oracle/fused.6502 gate/oracle/names/*.6502   # (names: the live files the placer reads names from, as at commit 64cd6dd: what they refer to moves the oracle's own blocks)
   sed -e "s#build/EXMC#$B/EXMC#" gate/oracle/loader.6502 > $B/loader.6502
   sed -e "s#build/exile-#$B/exile-#g" -e "s#\"build/EX#\"$B/EX#g" -e "s#gate/oracle/loader.6502#$B/loader.6502#" gate/oracle/layout.6502 > $B/layout.6502
   $BEEBASM $D -D ELK=0 -i $B/layout.6502 -v > $B/compile.txt 2>&1 || { grep -B3 -A6 -i "error" $B/compile.txt | head -30; exit 1; }

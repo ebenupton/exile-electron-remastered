@@ -270,19 +270,6 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
     LDA #0
     STA xb
 .xr_0
-    LDA PQ_HEAD                 \ (E66) particles asked for that no unit has opened yet: the units are behind: one unit's room of the long slot is left to them (its ledger
-    EOR PQ_TAIL                 \ gives a unit whatever no image has).  The faster the loops, the more is asked a field: without it the steps of the scenes with
-    BNE xr_01                   \ most particles fell under fin13's, 11% in 68541.  Or a pass so long that the three slots above the window
-    LDA PQ_DUE                  \ cannot end it in a loop of two or three fields
-    CMP #PQ_MANY
-    BCC xr_00
-.xr_01
-    LDA jq_g
-    SEC
-    SBC #JQ_P
-    BCC xr_00                   \ (0: the slot steps)
-    STA jq_g
-.xr_00
     LDX #0                      \ (ret: the player first)
     LDA D_c
     BEQ xr_pw
@@ -328,7 +315,7 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
 .xr_hd
     LDA xb                      \ ... at the head of a clean tail, all of it; else it waits.  No wait is for ever: while the game waits for an op (po.6502 sd_wt) nothing is
     CMP #XB_HD                  \ published and the window's target stands still, so the steps end within the window's lag, every tail after is clean, and each draws one op at least
-    BCS xr_hc
+    BCS xr_4
     LDA dw_wf                   \ (E59) the game stands still for an op and this one needs a clean tail: the playfield asked for five squares next time, not two (&80)
     BEQ xr_wt
     STA PF_YF
@@ -354,13 +341,6 @@ XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping,
     LDY #JQ_G                   \ X = the room): left to the next long slot's units if SQ_ROOM of their columns are free, else run there; then LW_EP
     STY jq_g                    \ (fj, plan section 72: a tail with no sp_field has a long slot before it that does not step: sp_field says otherwise when there is one)
     JMP SQ_END
-.xr_hc                          \ (E66) an op that needs a tail to itself has the whole slot's room too
-    LDY jq_n
-    BNE xr_4
-    LDY jq_g
-    BEQ xr_4
-    LDY #JQ_G
-    STY jq_g
 .xr_4
     EOR #&FF
     SEC

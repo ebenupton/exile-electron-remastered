@@ -545,6 +545,10 @@ first places only. One flicker field in the windows, gone.
 ## E65 The publish, the pool's fill and the plot logic again
 Some 60 cycles an image published hot, 240 cold; a fill 7% shorter; 77 hot bytes. Mean -0.5%.
 
-## E66 The particles keep their share
-The faster the loops, the more particles are asked for a field, and making them comes before moving them: steps a field fell under fin13's in the fullest scenes (68541 -11%, 72209 -11%, 82206 -9%). While requests wait, or a pass has five steps or more, one unit's room of the long slot is kept
-from the images. Steps a field against fin13 after it (one run): 68541 +26%, 72209 +1%, 82206 level, 65549 -1%. Mean +0.4%.
+## E66 A unit's room of the long slot kept from the images: NOT kept
+Steps a field fell under fin13's in the fullest scenes as the loops got faster (68541 -11%, 72209 -11%, 82206 -9%, and by windows not looked at first 85404 -15%). One particles' unit's room held back while requests waited put the averages right in some, for 0.4% of the mean, but not the cause: E67.
+
+## E67 A pass of steps after three loops without one
+A unit's order was: the pass in hand, the open request's particles, a request to open, and only then a new pass. In fast loops a request is always waiting, so no pass began: in 85404 every particle stood still for seven loops running (fin13: one; the build before the queue: four). Now the unit
+that opens a request's second half, which had 56 cycles of pad, begins a pass first if three loops have gone by without one (`KP_FZ`; with two, too few were made). It costs no time and no hot byte. Against fin13 (its two twins' mean): steps a field at the least +0.1% (78181), +20% over
+the windows; made a field -6% in one window (53906), else more; still for eight fields or more: 85404 0% of the time (6%), 68541 12% (23%), 72209 30% (41%), 82206 13% (18%), as measured on the build before the refit.
