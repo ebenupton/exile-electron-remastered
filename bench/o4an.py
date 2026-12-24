@@ -9,7 +9,7 @@ import sys, os, re, numpy as np
 S0 = '/Users/ebenupton/exile/port4/build/stage/bench'; H = '/Users/ebenupton/exile/port4/bench'
 SETS = sys.argv[1:]; KIND = os.environ.get('KIND', 'w')   # (w: the 108 windows; b2, b4: those positions, lateness only: LATE=1)
 def sy(p): return {m.group(1): int(m.group(2)) for m in re.finditer(r"'(\w+)':(\d+)L?", open(p).read())}
-SZ = dict(m=5, p=17, s=3, e=2, g=1, i=1, w=1, v=1, d=1, x=1)
+SZ = dict(j=1, m=5, p=17, s=3, e=2, g=1, i=1, w=1, v=1, d=1, x=1)
 def bl(d, n):
     f = f'{d}/{n}.bin'
     if not os.path.exists(f): return None
@@ -18,6 +18,10 @@ def bl(d, n):
     I = r[:, 12:20].copy().view('<u8')[:, 0].astype(np.int64); B = r[:, 20:]
     k = np.ones(len(G), bool); k[1:] = G[1:] != G[:-1]   # (a breakpoint's repeat)
     return F[k], G[k], I[k], B[k]
+def bnd(d, G, X):
+    """the loops' starts: gs_mx (j) if the set has it: the point every loop passes with its drain done or skipped.  A tail that comes between gfx_sync and the
+    drain's own test draws what the drain would have waited for, and the drain is then rightly skipped: by gfx_sync such an op read a loop late (2026-12-24)"""
+    r = bl(d, 'j'); return r[1] if r is not None and len(r[1]) else bounds(G, X)
 def bounds(G, X):
     """the loop boundaries for lateness, one rule for every build: a loop starts for the player's eye when its start's drain (sp_dr) has
     ended, if it had one (X), else at gfx_sync (G).  (Until 2026-12-22 the drain's end was used only for a build that drains every loop, as
@@ -80,7 +84,7 @@ def disp(st):
             assert (sk == ek).all(), (st, L)
             torn = s[3][:m, 1] != e[3][:m, 1]
             A['ops'] += m; A['ops0'] += (sk == 0).sum(); A['torn'] += torn.sum(); A['torn0'] += (torn & (sk == 0)).sum()
-            xx = bl(d, 'x'); gg = bounds(g[1], xx[1] if xx is not None else np.zeros(0, np.int64)); ig = ii[1] if ii is not None else np.zeros(0, np.int64)
+            xx = bl(d, 'x'); gg = bnd(d, g[1], xx[1] if xx is not None else np.zeros(0, np.int64)); ig = ii[1] if ii is not None else np.zeros(0, np.int64)
             for k in range(16):
                 P = np.nonzero((ps == k))[0]; O = np.nonzero(sk == k)[0]
                 if not len(P): continue

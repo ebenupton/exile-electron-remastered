@@ -1516,5 +1516,14 @@
   "desc": "night/out/g3a.md and g3a-scratch/body.md; all steps but BJ (its sixteen blocks need one page: at the final placement) and DV (P92 has it). P91's pass has gone with the look-ups. New dead scratch: gate/dead-scratch.txt, P93; taint 0 faults at 142 positions.",
   "worth": "about 1,300 cycles a loop in the harness, 121 bytes",
   "hunks": 45
+ },
+ {
+  "id": "P94",
+  "name": "intro-one",
+  "group": "P",
+  "title": "The wall pass zeroes intro_one again",
+  "desc": "P93 (g3a's FP) left the store out as always 0; the plotting uses the byte too: 4 of 112 positions differed (found by posab after P93 was committed). With it: 0 of 112. Also: lateness counts a loop from the point its drain is done or skipped (bench/mkblog.py j).",
+  "worth": "0",
+  "hunks": 1
  }
 ]

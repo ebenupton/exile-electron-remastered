@@ -17,6 +17,7 @@ B = []
 if 'bx_go' in S:      # (E41) an op done in parts does not pass xe_slot: its start (t, as s; mkblog's user bench/posrun.sh merges t into s, u into q), its waits for a display (y to z)
     B = [("t", 5, S['bx_go'], L[1][3]), ("y", 5, S['bx_w'], "r:2f02:1"), ("z", 5, S['bx_w2'], "r:2f02:1")]
 if 'df_tk' in S and not os.environ.get('RP') and not os.environ.get('BT'): L.append(("h", 5, S['df_tk'], "r:2f02:1"))      # (E45) an op that is a difference image: bench/flick.py counts a display in it as a shear
+if 'gs_mx' in G and not os.environ.get('RP') and not os.environ.get('BT'): L.append(("j", 4, G['gs_mx'], "r:2f02:1"))      # every loop's start, its drain done or skipped: lateness's boundary (o4an.py bounds)
 for k, (n, sl, pc, it) in enumerate(L): print(f"blog {k} {O}/{n}.bin {sl} {h(pc)} {it}")
 # (repick: RP=1) the hot set's study: every op with its two records (q: at xe_slot), its end with the jobs' room (f: at xr_7), every
 # record built (b: at dw_bs, a show's start; c: at q_all, the image found) -> bench/rpan.py

@@ -7376,7 +7376,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     ; JSR/RTS, no X to keep, plain zero-page stores; the same stores in the same order as the routine's hit, and A =
     ; HI(wall_base_y_lookup) at the end as it leaves it.  Anything else (another square in the place, a background
     ; object's square) goes to the routine, which makes the place and the compares again)
-    ; (intro_one is 0 here: only water's handler sets it, in this pass, and the ASL after the look-up clears it; p_dws_first makes the first 0)
+    STX intro_one               ; (0: the plotting uses the byte too, so not left out: g3a's FP did, and 4 of 112 positions differed)
     LDA this_object_y
     STA square_y
     ASL A
