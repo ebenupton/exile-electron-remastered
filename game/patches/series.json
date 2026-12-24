@@ -1363,5 +1363,14 @@
   "desc": "An object's column level is below the endgame's by the high byte in every case but the flood.",
   "worth": "44 cycles a loop",
   "hunks": 1
+ },
+ {
+  "id": "P77",
+  "name": "background-squares-kept",
+  "group": "P",
+  "title": "Background objects' squares kept in the square memo",
+  "desc": "The wall lookups' quick ways take a square that holds a background object too: its three wall bytes are kept once its handler has nothing to do with them (never a door's), and a handler that must run in this pass is run from the kept index, without the search. P56's one kept square and the first square's own copy of the slow way go.",
+  "worth": "340 to 395 cycles a loop in the worst windows",
+  "hunks": 8
  }
 ]
