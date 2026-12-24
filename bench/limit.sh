@@ -3,5 +3,7 @@
 EMU=4; [ $(date +%s) -lt $(date -j -f "%Y-%m-%d %H:%M" "2026-12-24 08:00" +%s) ] && EMU=6
 NICE=10
 renice $NICE -p $$ > /dev/null 2>&1
-emu() { local l=$(sysctl -n vm.loadavg | awk '{print int($2)}'); if [ $l -ge 30 ]; then echo 2; else echo ${1:-$EMU}; fi; }
-lim() { while [ $(jobs -rp | wc -l) -ge $(emu) ]; do sleep 0.5; done; }
+# (counted over every script of this project that runs, paused ones not: a bench started beside the gates takes what they leave)
+emu() { local l=$(sysctl -n vm.loadavg | awk '{print int($2)}') m=$EMU t; [ $l -ge 30 ] && m=2; t=$(ps -Ao state=,command= | awk '$1 !~ /^T/ && $2 ~ /\/elkx/ { n++ } END { print n + 0 }')
+  if [ $t -ge $m ]; then echo 0; else echo ${1:-$m}; fi; }
+lim() { while [ $(jobs -rp | wc -l) -ge $(emu) ]; do sleep 0.5; done; sleep 0.2; }
