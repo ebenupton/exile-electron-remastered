@@ -1408,5 +1408,14 @@
   "desc": "The rare ways stand in front of the body; one subtraction of 0 less; X = 0 once.",
   "worth": "about 40 cycles a loop",
   "hunks": 4
+ },
+ {
+  "id": "P82",
+  "name": "one-square-walls",
+  "group": "P",
+  "title": "The wall routine for an object one square high",
+  "desc": "Its own way through, the table read once a column; the left and right sides share their code.",
+  "worth": "about 330 cycles a loop in the worst windows (estimated), 28 bytes",
+  "hunks": 6
  }
 ]

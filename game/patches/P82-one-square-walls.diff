@@ -1,0 +1,445 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -7561,7 +7561,7 @@
+     STA support_overlap_x_OR_wall_y_start_lookup_pointer_4
+     LDA #HI(wall_base_y_lookup)
+     STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4
+-    BNE p_w2_got                ; (always: the table's page is not 0)
++    BNE L2F39                   ; (always: the table's page is not 0; no handler ran, intro_one is 0: the first square's is shifted out)
+ .p_wl_dex2                      ; (section 20's rare ways of the two tests below, here within their branches' reach; C = 1, C = 0 on entry)
+     DEX
+     BCS L2F19                   ; (always)
+\ No newline at end of file
+@@ -7693,14 +7693,10 @@
+     SEC
+     JMP dws_ret
+ .p_osq_x                        ; open, and an x edge crossed: would the width loop reach the squares to the right (column + width / 32 >= 8)?
+-    LDA this_object_x_low
+-    AND #$E0
+-    STA osq_t+1
+     LDA this_object_width
+     AND #$E0
+     CLC
+-.osq_t
+-    ADC #$00                    ; SMC
++    ADC this_object_x_low       ; (its low five bits make no carry, and are shifted out)
+     BCC p_osq_z
+     LSR A
+     LSR A
+\ No newline at end of file
+@@ -7716,8 +7712,15 @@
+     TYA
+     BEQ p_osq_go
+     LDY #$00                    ; the squares to the right are not open: the loop goes on in them
+-    JMP collision_width_loop_with_recalc
++    JMP wl_calc
+ .p_osq_go
++    LDA this_object_width                           ; X = the chunks of width &20 (less one): not negative
++    LSR A
++    LSR A
++    LSR A
++    LSR A
++    LSR A
++    TAX
+     LDA this_object_x_low
+     LSR A
+     LSR A
+\ No newline at end of file
+@@ -7725,103 +7728,155 @@
+     LSR A
+     LSR A
+     TAY
+-    LDA #$00                                        ; (inline copy of consider_side_collisions for the left-hand call)
+-    STA zp_various_a2
+-    STA zp_various_a3
++    LDA #$00
++    STA wall_collision_count_top
++    STA wall_collision_count_bottom
++.cwld_join                      ; A = 0.  A side at column Y: the left one (X not negative), then the right one (X = &FF, when the width is done)
++    STA zp_various_a3           ; (here: a handler may have used it since the left side)
+     LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y
+-    CLC
++    SEC
+     ADC support_delta_y_OR_wall_y_start_base
+-    BCS p_csl1_ff               ; (section 20, branch sense: the saturation out of line)
+-.csl1_99
+-    SEC
+-    SBC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
+-    BCC csl1_a6
++    BCS sd_sat
++.sd_99
++    SBC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; C = 0: the wall's edge is above the object
++    BIT object_spans_two_squares_y
++    BMI sd_two
++    BIT support_overlap_x_low_OR_wall_sprite        ; one square down: all of the object (sd_full), some, or none (0) is in the wall
++    BPL sd_s0
++    BCC sd_zero
+     CMP this_object_height
+-    BCC csl1_a4
++    BCC sd_part
++.sd_full
+     LDA this_object_height
+-    STA zp_various_a2
+-    BIT object_spans_two_squares_y                  ; A = this_object_height already: skip the reload
+-    BPL csl1_nosecond
+-    BCS csl1_sec2
+-.p_csl1_ff
++    CLC
++.sd_part
++    ADC #$06
++.sd_tail
++    ROR A
++    AND #$FC
++    LSR A
++    EOR #$FF
++    ADC #$01
++.sd_put
++    CPX #$00
++    BPL sd_left
++    JMP csr_done
++.sd_sat
+     LDA #$FF
+-    BCS csl1_99                 ; (always: C = 1)
+-.csl1_a4
+-    STA zp_various_a2
+-.csl1_a6
++    BCS sd_99                   ; (always)
++.sd_s0                          ; the wall is above its edge
++    BCC sd_full
++    SBC this_object_height
++    BCS sd_zero
++    EOR #$FF
++    ADC #$07                    ; (the height less what is clear, + 6)
++    JMP sd_tail
++.sd_zero
++    LDA #$00
++    BEQ sd_put                  ; (always)
++.sd_two                         ; two squares down: the upper one's part and the lower one's
++    BCS sd_in
++    LDA #$00
++.sd_in
++    CMP this_object_height
++    BCC sd_a4
+     LDA this_object_height
+-    BIT object_spans_two_squares_y
+-    BPL csl1_nosecond
+-.csl1_sec2
++.sd_a4
++    STA zp_various_a2
+     LDA (support_overlap_x_OR_wall_y_start_lookup_pointer_4),Y
+     CLC
+     ADC support_overlap_y_OR_wall_y_start_base_4
+-    BCC csl1_b6
++    BCC sd_b6
+     LDA #$FF
+-.csl1_b6
++.sd_b6
+     CMP this_object_y_max_low_bumped
+-    BCC csl1_bc
++    BCC sd_bc
+     LDA this_object_y_max_low_bumped
+-.csl1_bc
+-    STA zp_various_a3
++.sd_bc
+     BIT distance_OR_wall_sprite_4
+-    BMI csl1_c9
+-    LDA this_object_y_max_low_bumped
++    BMI sd_c9
++    EOR #$FF
+     SEC
+-    SBC zp_various_a3
++    ADC this_object_y_max_low_bumped
++.sd_c9
+     STA zp_various_a3
+-.csl1_c9
+-    LDA #$00
+-    SEC
+-    SBC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
+-.csl1_nosecond
+-    BIT support_overlap_x_low_OR_wall_sprite
+-    BPL csl1_nd7                ; (the subtract path falls into csl1_dc: it is the more frequent, 3.42 against 2.54 a loop)
+     LDA zp_various_a2
+-    JMP csl1_dc
+-.csl1_nd7
+-    SEC
+-    SBC zp_various_a2
+-                                ; (P53) (&A2 is not read again before the right-hand side sets it)
+-.csl1_dc
++    BIT support_overlap_x_low_OR_wall_sprite
++    BMI sd_dc
++    CLC                         ; -(y_low + a2)
++    ADC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
++    EOR #$FF
+     CLC
++    ADC #$01
++.sd_dc
++    CLC
+     ADC zp_various_a3
+     ADC #$06
+-    ROR A
+-    AND #$FC
+-    LSR A
+-    EOR #$FF
+-    ADC #$01
+-.csl1_done                                          ; get result for left hand side (A), Y preserved, as the JSR version left them
++    JMP sd_tail
++.sd_left
+     STA wall_collision_count_left
+-    LDA #$00
+-    STA wall_collision_count_top
+-    STA wall_collision_count_bottom
+-    LDA this_object_width                             ; next, consider the top and bottom edges
+-    LSR A
+-    LSR A
+-    LSR A
+-    LSR A
+-    LSR A
+-    ; (P03: X is not kept over the loop: nothing after it reads the caller's X)
+-    ; (X is the loop counter below, as the hot-bank copy of &AB's counter; the caller's X is parked here and restored by cwl_exit; &AB is synced before each JSR below and set to &FF at the end) dividing the object up into chunks of width &20
+-    TAX                            ; X = this_object_width/32: chunks of width &20 still to consider
+-.collision_width_loop_with_recalc
+-    LDA this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; this_object_y_low_bumped
+-    SEC
+-    SBC support_delta_y_OR_wall_y_start_base
+-    BCS L2FC1
+-    LDA #$00
+-.L2FC1
+-                                ; (P53) (the operand below is the only reader)
+-    STA smc_cmp_a0+1 ; SMC: patch the CMP operand below
++.wl_calc                        ; Y = the column, X = the chunks (less one) from here on
+     LDA this_object_y_max_low_bumped
+     SEC
+     SBC support_overlap_y_OR_wall_y_start_base_4
+-    BCS L2FCC
++    BCS P%+4
+     LDA #$00
+-.L2FCC
+     STA find_carry ; y_max_minus_wall_base
++    LDA this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
++    SEC
++    SBC support_delta_y_OR_wall_y_start_base
++    BCS P%+4
++    LDA #$00
++    BIT object_spans_two_squares_y
++    BMI cw2_set
++    BIT support_overlap_x_low_OR_wall_sprite        ; one square down: one look at the wall a column for both edges, a loop for each way up
++    BPL cw3_set
++    STA cw1_a+1
++    LDA find_carry
++    STA cw1_b+1
++.cw1_l
++    LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y
++.cw1_a
++    CMP #$00                    ; SMC: y_low less the wall's base
++.cw1_c
++    BCC P%+4
++    DEC wall_collision_count_top
++.cw1_b
++    CMP #$00                    ; SMC: y_max less the wall's base
++.cw1_d
++    BCC P%+4
++    DEC wall_collision_count_bottom
++    DEX
++    BMI collision_width_loop_done                   ; leave when we've considered our entire width (X = &FF)
++    INY
++    CPY #$08 ; does the object span a x square boundary?
++    BCC cw1_l
++    BCS p_lg_cwo_next           ; (always)
++.cw3_set
++    STA cw3_a+1
++    LDA find_carry
++    STA cw3_b+1
++.cw3_l
++    LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y
++.cw3_a
++    CMP #$00                    ; SMC: y_low less the wall's base
++.cw3_c
++    BCS P%+4
++    DEC wall_collision_count_top
++.cw3_b
++    CMP #$00                    ; SMC: y_max less the wall's base
++.cw3_d
++    BCS P%+4
++    DEC wall_collision_count_bottom
++    DEX
++    BMI collision_width_loop_done                   ; leave when we've considered our entire width (X = &FF)
++    INY
++    CPY #$08 ; does the object span a x square boundary?
++    BCC cw3_l
++    BCS p_lg_cwo_next           ; (always)
++.cw2_set
++    STA smc_cmp_a0+1 ; SMC: patch the CMP operand below
++    LDA find_carry
+     STA smc_cmp_fc+1 ; SMC: patch the CMP operand below
+ .collision_width_loop
+     LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y ; wall_y_start_lookup_pointer               ; for each chunk, consider:
+\ No newline at end of file
+@@ -7844,44 +7899,10 @@
+     INY
+     CPY #$08 ; does the object span a x square boundary?
+     BCC collision_width_loop
+-.p_lg_cwo_next                  ; (CWO: the count-only loop's way to the next square)
+-    INC square_x                                      ; if so, recalculate the square
+-    JSR get_wall_start_80_83
+-    BIT object_spans_two_squares_y                  ; does the object span a y square boundary?
+-    BPL L2FFF
+-    DEC square_y
+-    JSR get_wall_start_7c_7f                        ; if so, calculate top most square
+-    JMP L300B
++    BCS p_lg_cwo_next           ; (always)
+ .cwl_top_wall
+     DEC wall_collision_count_top                      ; note in wall_collision_count_top
+     JMP L2FD9
+-.L2FFF
+-    LDA support_overlap_y_OR_wall_y_start_base_4                           ; otherwise use same square results
+-    STA support_delta_y_OR_wall_y_start_base
+-    LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4
+-    STA support_delta_x_OR_wall_y_start_lookup_pointer
+-    LDA distance_OR_wall_sprite_4
+-    STA support_overlap_x_low_OR_wall_sprite
+-.L300B
+-    LDA wall_collision_count_left
+-    ORA wall_collision_count_top
+-    ORA wall_collision_count_bottom
+-    BEQ L300C                   ; nothing touched so far: perhaps these squares are open
+-    LDY #$00
+-    BEQ collision_width_loop_with_recalc ; (always)
+-.L300C
+-    LSR object_spans_two_squares_x ; (only bit 7 is read, and only at p_osq_1: clear for these squares, the last there can be)
+-    LDY #$01
+-    JMP p_osq
+-.cwld_open                      ; (P04) both counts 0 (A = 0): what the block below leaves for 0 and 0
+-    STA velocity_x
+-    STA wall_collision_top_minus_bottom
+-    STA wall_collision_bottom_minus_top
+-    LSR wall_collision_top_or_bottom    ; (the ROR with C = 0)
+-    BPL cwld_join               ; (BY: always: the LSR leaves N = 0)
+-.p_csr_ff
+-    LDA #$FF
+-    BCS csr_99                  ; (always: C = 1)
+ .collision_width_loop_done
+                                 ; (P53) &AB no longer follows X: nothing reads it after
+     LDA wall_collision_count_bottom
+\ No newline at end of file
+@@ -7907,88 +7928,40 @@
+     STA wall_collision_bottom_minus_top
+     SEC
+     ROR wall_collision_top_or_bottom
+-    LDA #$00                                        ; (inline copy of consider_side_collisions for the right-hand call)
+-.cwld_join
+-    STA zp_various_a2
+-    STA zp_various_a3
+-    LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y
+-    SEC
+-    ADC support_delta_y_OR_wall_y_start_base
+-    BCS p_csr_ff
+-.csr_99
+-    SBC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
+-    BCC csr_a6
+-    CMP this_object_height
+-    BCC csr_a4
+-    LDA this_object_height
+-.csr_a4
+-    STA zp_various_a2
+-.csr_a6
+-    LDA this_object_height
+-    BIT object_spans_two_squares_y
+-    BPL csr_nosecond
+-.csr_sec
+-    LDA (support_overlap_x_OR_wall_y_start_lookup_pointer_4),Y
+-    CLC
+-    ADC support_overlap_y_OR_wall_y_start_base_4
+-    BCC csr_b6
+-    LDA #$FF
+-.csr_b6
+-    CMP this_object_y_max_low_bumped
+-    BCC csr_bc
+-    LDA this_object_y_max_low_bumped
+-.csr_bc
+-    STA zp_various_a3
+-    BIT distance_OR_wall_sprite_4
+-    BMI csr_c9
+-    LDA this_object_y_max_low_bumped
+-    SEC
+-    SBC zp_various_a3
+-    STA zp_various_a3
+-.csr_c9
+-    LDA #$00
+-    SEC
+-    SBC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
+-.csr_nosecond
+-    BIT support_overlap_x_low_OR_wall_sprite
+-    BMI csr_d7
+-.csr_sub
+-    SEC
+-    SBC zp_various_a2
+-                                ; (P53) (nor here)
+-    CLC                                 ; (copy of csr_dc..csr_done and the tail, so this path needs no JMP)
+-    ADC zp_various_a3
+-    ADC #$06
+-    ROR A
+-    AND #$FC
+-    LSR A
+-    EOR #$FF
+-    ADC #$01
+-    STA wall_collision_count_right
+-    SEC
+-    SBC wall_collision_count_left
+-    STA velocity_y
+-    ORA velocity_x
+-    BNE csr_dwj
++    LDA #$00                                        ; (cwld_join wants it)
++    JMP cwld_join
++.p_lg_cwo_next                  ; (CWO: the count-only loop's way to the next square)
++    INC square_x                                      ; if so, recalculate the square
++    JSR get_wall_start_80_83
++    BIT object_spans_two_squares_y                  ; does the object span a y square boundary?
++    BPL L2FFF
++    DEC square_y
++    JSR get_wall_start_7c_7f                        ; if so, calculate top most square
++    JMP L300B
++.L2FFF
++    LDA support_overlap_y_OR_wall_y_start_base_4                           ; otherwise use same square results
++    STA support_delta_y_OR_wall_y_start_base
++    LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4
++    STA support_delta_x_OR_wall_y_start_lookup_pointer
++    LDA distance_OR_wall_sprite_4
++    STA support_overlap_x_low_OR_wall_sprite
++.L300B
+     LDA wall_collision_count_left
+     ORA wall_collision_count_top
+-    BNE csr_fdw
+-    JMP dws_ret                 ; (item 33: determine_what_supporting's one caller's return)
+-.csr_fdw
+-    BNE from_do_wall_collision
+-.csr_dwj
+-    BNE do_wall_collision
+-.csr_d7
+-    LDA zp_various_a2
+-.csr_dc
+-    CLC
+-    ADC zp_various_a3
+-    ADC #$06
+-    ROR A
+-    AND #$FC
+-    LSR A
+-    EOR #$FF
+-    ADC #$01
++    ORA wall_collision_count_bottom
++    BEQ L300C                   ; nothing touched so far: perhaps these squares are open
++    LDY #$00
++    JMP wl_calc
++.L300C
++    LSR object_spans_two_squares_x ; (only bit 7 is read, and only at p_osq_1: clear for these squares, the last there can be)
++    LDY #$01
++    JMP p_osq
++.cwld_open                      ; (P04) both counts 0 (A = 0): what the block below leaves for 0 and 0
++    STA velocity_x
++    STA wall_collision_top_minus_bottom
++    STA wall_collision_bottom_minus_top
++    LSR wall_collision_top_or_bottom    ; (the ROR with C = 0)
++    JMP cwld_join
+ .csr_done                                           ; get result for right hand side (A), Y preserved, as the JSR version left them
+     STA wall_collision_count_right
+     SEC
+\ No newline at end of file
