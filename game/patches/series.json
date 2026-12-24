@@ -1480,5 +1480,14 @@
   "desc": "night/out/bytes.md, second part (but the suck's sign, which heavy scenes run).",
   "worth": "223 game-bank bytes",
   "hunks": 35
+ },
+ {
+  "id": "P90",
+  "name": "scan-x-reloaded",
+  "group": "P",
+  "title": "The support scan's early rejects load X again",
+  "desc": "P87's test of the square to the left uses X; P81's shortest way out trusted it untouched. Found by the 112 positions (4 differed).",
+  "worth": "0; 2 cycles on that way",
+  "hunks": 2
  }
 ]

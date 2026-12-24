@@ -176,3 +176,4 @@
 - **P87 kept-plots-and-scans** — A kept plot compared only with what was kept; the support scan's left square; the rest of the held-back edits. g2b.md s4b, s5, s8, sA; the angle's halving in the bank (g2d.md); P82 in its full form. *Worth: about 350 cycles a loop in the worst windows.*
 - **P88 bounce-and-table** — The wall bounce works out one axis's edge; 7/8 of its speed by table. struct.md S-E, g2c.md W3. *Worth: about 65 cycles a loop.*
 - **P89 rare-code-out** — Rare code to main memory, shared tails, loops for what hardly runs. night/out/bytes.md, second part (but the suck's sign, which heavy scenes run). *Worth: 223 game-bank bytes.*
+- **P90 scan-x-reloaded** — The support scan's early rejects load X again. P87's test of the square to the left uses X; P81's shortest way out trusted it untouched. Found by the 112 positions (4 differed). *Worth: 0; 2 cycles on that way.*
