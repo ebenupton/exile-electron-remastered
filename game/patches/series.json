@@ -1462,5 +1462,14 @@
   "desc": "g2b.md s4b, s5, s8, sA; the angle's halving in the bank (g2d.md); P82 in its full form.",
   "worth": "about 350 cycles a loop in the worst windows",
   "hunks": 18
+ },
+ {
+  "id": "P88",
+  "name": "bounce-and-table",
+  "group": "P",
+  "title": "The wall bounce works out one axis's edge; 7/8 of its speed by table",
+  "desc": "struct.md S-E, g2c.md W3.",
+  "worth": "about 65 cycles a loop",
+  "hunks": 4
  }
 ]
