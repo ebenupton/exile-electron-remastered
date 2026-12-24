@@ -86,6 +86,30 @@ Each committed on its own, state-identical on the 112 positions (P52 and P53: bu
 | the window's catch-up at 12 lines, not 8 (gt-wk 04) | the ten loops 93 -> 95 fields, own worst 0.1% +1.01%, and more scroll lag (mean -0.12%) |
 | gt-h2's step 04 (five handler groups back in the bank) | superseded by the climb: the bytes earn more elsewhere |
 
+## The eighth round: no flicker, the worst loops, nothing given for them
+
+The goal, in the user's words: "zero flickers anywhere, performance up by another 5% on the worst loops without sacrificing more than 5% on the fastest loops ... no other sacrificing (including audio) to get there". The reference is the last round's build, fin13.
+
+| the long loops, by set | fin13: longest / of 10 fields or more / own worst 1% | now | own worst 1% |
+|---|---|---|---|
+| 108 windows | 14 / 95 / 9.94 | 12 / 14 / 8.44 | -15.0% |
+| B2, 112 underground positions | 14 / 101 / 9.34 | 12 / 16 / 7.79 | -16.6% |
+| B4, 30 endgame positions | 14 / 105 / 11.27 | 12 / 20 / 9.59 | -14.9% |
+| the playthrough in 45 pieces | 36 / 69 / 8.06 | 36 / 11 / 6.94 | -13.9% |
+| B1, the whole recording | 9 / 0 / 5.91 | 9 / 0 / 5.39 | -8.8% |
+
+(The two loops of 36 fields in the pieces are the game's own, the same in fin12 and fin13.) B1's mean is 12.5% down. The lightest quarter of the windows' loops: @LIGHT@.
+
+- **Flicker: none.** Fields that show a sprite with a part missing: windows 71 -> 0, B2 202 -> 0, B4 1 -> 0 (fin12, the build in `dist/` until now), and none in the 45 pieces of the playthrough (124,303 updates). It is a standing gate now.
+- **How.** An update is begun only in a gap of the display that is proven to hold it; else it waits. That needed three things: a true bound of what each image costs; whole images drawn by a queue in the fixed-time slot below the window at 20 cycles a line, with nothing padded; and ready-made copies of every image too dear to draw from the sheet.
+- **What that nearly cost.** The wait was at first as long as the scrolling took to catch up. The windows were 15% better and hid it; the whole recording had 45 loops of 11 to 30 fields that fin13 does not have, and its worst 1% was 12% WORSE. Two builds that had passed nearly everything were refused for it. Now a wait ends within four fields by
+  construction, and the long loops of all five sets are a gate.
+- **"Can you reorder the queue rather than waiting?"** Built twice, before the render queue and on top of it: no gain either time (mean +0.2%, waits the same within 2%). What waits is an update too long for the gap, and there is seldom a shorter one behind it that would have fitted. Branches `reorder`, `reorder2`.
+- **The game's own logic** gave most of the speed: 36 patches (P60 to P95), above all work whose result nobody used (the largest: the original's look-ups of the squares that enter the screen, which here the display bank draws by itself).
+- **A teleport** takes 13 fields, not 25.
+
+**Not given for it**, each against fin13: @SACRIFICE@
+
 ## The sixth round: the boulder's space
 
 The user, on the four buffers: could they not be one contiguous pool; then "Do the space then we'll worry about the time".

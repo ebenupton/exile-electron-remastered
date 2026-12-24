@@ -3,6 +3,17 @@
 The user: "really work the fixed-time sprite render queue concept to completion; grow the queue, stop padding to particle sizes which waste a lot of the long slot etc". Figures marked (c) are counted from the source, (m) measured,
 (e) estimated.
 
+## What was built (E61, with E62 to E68), where it differs from the design below
+- **The item is a whole image, not a row**: columns x (lines + cell rows) + 9 a cell row + 9, in quanta of 20 cycles; 6 more where a page of the screen ends inside a row. The cost is worked out once, when the image is published (`hot/plot.6502` dc_q, `R_q`), and used by the start rule: an image certain to be queued counts 7 units, not its drawing.
+- **The ledger is 290 quanta** (`RQ0`), the queue eight entries. What the images leave goes to the sound's items and the particles' units at 28 quanta each, and the rest is one exact burn (`hot/part.6502` rq_go, sr_1).
+- **All or a part**: an image that does not fit whole is queued from the first cell row on that lets the rest fit; the tail draws the rows before it. A giant image goes by whole rows.
+- **An upside-down image** needs its first byte and the lines of its last cell row to come to 7 or more, else the engine's operand would be under its page: hence the pool's places from 7 bytes in (E64).
+- **The particles' share is not reserved.** Holding one unit's room back was built (E66) and taken out: what starved them was their own order of work (E67).
+- Measured when it went in: mean -1.0%, own worst 1% -1.6%, own worst 0.1% -4.1%; an update's drawing 5,606 -> 4,521 cycles a loop. It took 19 of the 100 ready-made images' room, which costs about 0.3%.
+- Tests: `hot/rqtest.py` (every number of quanta left, every shape, random slots, on the bus-exact model), `hot/optest.py` (whole updates against their charge), `hot/cutest.py`, `hot/cuttest.py` (the bound, whole and cut), `gate/h/jcal.mjs` (12,000 slots on the emulator).
+
+# The design, as it was written
+
 ## Today
 The long slot below the window is 6,821 cycles (m) in a field that does not step: 11 units of 506 (m), each a particle's step, make or opening, a sound item, or ONE byte column of a queued cell row, whatever that needs. Slots 6, 7 and
 8 have five units more. A tail may queue 16 columns.
