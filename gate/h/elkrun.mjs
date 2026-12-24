@@ -82,6 +82,7 @@ const IGN = new Map([
   ...[0x4c, 0x4d, 0x4e, 0x57, 0x5e, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5f, 0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66].map((a) => [a, "plot_sprite's variable: written before read in every plot; a skipped plot leaves the last plot's"]),
 ]);
 // (P52, the user's ruling: docs/audits/dead-scratch.md: gate/taint/taint.sh proves each unread before its next write)
+const DBITS = new Map(); for (const l of fs.readFileSync(new URL("../dead-scratch.txt", import.meta.url), "utf8").split("\n")) if (/^[0-9a-f]{2}:[0-9a-f]{2} /.test(l)) DBITS.set(parseInt(l, 16), 255 - parseInt(l.slice(3), 16));   // (dead bits of a byte)
 for (const l of fs.readFileSync(new URL("../dead-scratch.txt", import.meta.url), "utf8").split("\n")) if (/^[0-9a-f]{2} /.test(l)) IGN.set(parseInt(l, 16), "dead scratch: gate/dead-scratch.txt");
 // pointers' high bytes: equal, or the oracle's page moved by where the table is here
 const DELTA = new Map([
@@ -400,7 +401,7 @@ for (; loop < N; loop++) {
     await cmd(`bp ${h(P.process_keys)} ${GMB}`); await cmd("type 0"); contjust = true; continue; }
   fs.readSync(T, rec, 0, REC, (loop + KEYOFF) * REC); const d = [];
   if (loop >= FROM) {
-    for (let k = 0; k < 0xe0; k++) if (rec[k] !== z[k]) { if (IGN.has(k)) { ignseen.set(k, (ignseen.get(k) || 0) + 1); continue; } if (DELTA.has(k) && ((z[k] - rec[k]) & 255) === (DELTA.get(k)[0] & 255)) { ignseen.set(k, (ignseen.get(k) || 0) + 1); continue; } d.push(`z${h2(k)}:${h2(rec[k])}/${h2(z[k])}`); }
+    for (let k = 0; k < 0xe0; k++) if (rec[k] !== z[k]) { if (DBITS.has(k) && !((rec[k] ^ z[k]) & DBITS.get(k))) continue; if (IGN.has(k)) { ignseen.set(k, (ignseen.get(k) || 0) + 1); continue; } if (DELTA.has(k) && ((z[k] - rec[k]) & 255) === (DELTA.get(k)[0] & 255)) { ignseen.set(k, (ignseen.get(k) || 0) + 1); continue; } d.push(`z${h2(k)}:${h2(rec[k])}/${h2(z[k])}`); }
     for (let k = 3; k < 0x379; k++) if (rec[0xe0 + k] !== t[k]) d.push(`${h(0x800 + k)}:${h2(rec[0xe0 + k])}/${h2(t[k])}`);
   }
   // (the game is no longer the oracle's: what it reads back of a plot is worked out against the real window.  Reported: the first loop

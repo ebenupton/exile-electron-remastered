@@ -74,3 +74,21 @@ listed byte. The 20 there are, and why none reaches one:
   &35 (engine fire) 3,801 calls, 1,493 rejected; hover ball 699 / 189; the man 541 / 193; the rest under 160 each. A guard for &35 alone nets about 6 cycles a loop and
   needs 30 to 50 game-bank bytes, which are worth 5 to 9 at the margin. Dropped: it does not pay for itself.
 - `square_orientation` in the wall lookups' quick ways, `wall_collision_angle` in `process_object`: live, as above.
+
+## Round eight's (2026-12-24)
+Found by the window grind's readers, each with its search of all five banks (build/stage/night/out/, the report named); every one is in the taint run, whole recording and positions. The state compare at once refused one claim (P61's first form took
+&7B to &7E for unread: L2B51's loop runs X = 6, 4, 2 AND 0) and one byte never listed.
+
+| byte | patch | why it differs | who reads it, and the write before |
+|---|---|---|---|
+| &7B `support_delta_x_low` | P61 (g1d) | made only for a pair that collides | L2B51's loop, after p_dws_dl's store just before it; the angle's halving, after its own |
+| &9A `zp_various_9a` | P63 (g1d) | the height's quarter only in water | the water's loop, after its store; `play_sound_out2` and the switches after their own |
+| &9D `zp_various_9d` | P67 (g1b) | the object's speed worked out for one in four | everyone after a store of his own; the wall routine writes it on every way |
+| &9F | P67 | the gravity flags fetched once | each reader after its own store |
+| &2C `object_affected_by_gravity` | P67 | gone: the type's weight is tested | nothing |
+| &44, &46 the old velocities | P67 | read from the object's slot instead | nothing (their two readers take the slot's) |
+| &13 the old timer | P67 | stored only for a teleporting object | the teleport shrink (Y = 1), for such an object alone: P57 |
+| &72 the old flipping flags | P67 | stored only for an object that may be plotted | the plot logic, after p_po_sp's store |
+| &00 `square_is_mapped_data` | P68 (g1a) | the wall lookups do not store it | the stars and dbg_post, after determine_background's store |
+| &AF `strip_length` | P70 (g1a) | gone | nothing |
+| **&31 bits 0-6** `player_crawling` | P67 | they held other objects' collisions, shifted down | shifted and OR-ed, never tested: every test is of bit 7 (BIT / BMI, BPL). Listed as `31:7f`: **bit 7 is still compared.** Proof run: a build that puts random bits there (timer EOR loop) differs from the reference in &31 alone, 112 positions |
