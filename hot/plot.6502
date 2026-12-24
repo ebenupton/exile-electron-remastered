@@ -237,8 +237,33 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
     ADC q_t
 .dc_1
     LDY R_f,X
-    BMI P% + 5
+    BMI dc_2
     JSR dw_cs
+    BNE dc_3                    \ (always)
+.dc_2
+    STA q_t                     \ one cell row fewer than the most, by its place in the first: 2 and half its columns less
+    LDA q_h
+    CLC
+    ADC #7
+    AND #7
+    BEQ dc_4
+    STA q_t + 1
+    LDA R_wl,X
+    AND #7
+    ADC q_t + 1                 \ (C = 0)
+    CMP #8
+    BCS dc_4
+    LDA R_n,X
+    LSR A
+    SEC
+    ADC #1
+    EOR #&FF
+    SEC
+    ADC q_t
+    BCS dc_3                    \ (always: it costs more than that)
+.dc_4
+    LDA q_t
+.dc_3
     STA R_cs,X
 .dw_mark
     LDX current_object

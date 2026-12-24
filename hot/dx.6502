@@ -27,7 +27,8 @@ NSLOT = 16
 \ own start takes)
 XB_ID  = 160                    \ nothing: no step prepared
 XB_ST  = 149                    \ a step prepared (sp_field's particles' work)
-XB_SQ  = 118                    \ a map square made
+XB_SQ  = 118                    \ two map squares made
+XB_SQ1 = 119                    \ one
 XB_LD  = 16                      \ an L job's draw: this + 8 a column + its record's cost (xr_ci), a record it drew (pm, plan section 65: a bound)
 XB_TV  = 34                     \ the tail's own vertical step
 ASSERT XB_NT = 185               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
