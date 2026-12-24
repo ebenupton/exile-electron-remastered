@@ -12,8 +12,9 @@ const symf = (f) => Object.fromEntries([...fs.readFileSync(f, "utf8").matchAll(/
 const A = sa ? symf(sa) : null, B = sb ? symf(sb) : null;
 const IGN = new Set([0x26, 0x6a, 0x6b, 0x67, 0x68, 0x8f, 0x90, 0x9b, 0x9c, 0x4c, 0x4d, 0x4e, 0x57, 0x5e, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5f, 0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66]);
 const DBITS = [];
+const DSF = String(process.argv[4] || "").replace(/build\/min\/e\/symbols\.txt$/, "dead-scratch.txt"), DSL = DSF.endsWith("dead-scratch.txt") && fs.existsSync(DSF) ? DSF : new URL("../dead-scratch.txt", import.meta.url);   // (the list frozen with build A: bench/snap.sh)
 // dead scratch (the user's ruling, docs/audits/dead-scratch.md): the bytes of gate/dead-scratch.txt, each proven unread before its next write
-for (const l of fs.readFileSync(new URL("../dead-scratch.txt", import.meta.url), "utf8").split("\n")) if (/^[0-9a-f]{2} /.test(l)) IGN.add(parseInt(l, 16)); else if (/^[0-9a-f]{2}:[0-9a-f]{2} /.test(l)) DBITS.push([parseInt(l, 16), 255 - parseInt(l.slice(3), 16)]);   // ("31:7f": the bits &7F of &31 are dead: only the rest compared)
+for (const l of fs.readFileSync(DSL, "utf8").split("\n")) if (/^[0-9a-f]{2} /.test(l)) IGN.add(parseInt(l, 16)); else if (/^[0-9a-f]{2}:[0-9a-f]{2} /.test(l)) DBITS.push([parseInt(l, 16), 255 - parseInt(l.slice(3), 16)]);   // ("31:7f": the bits &7F of &31 are dead: only the rest compared)
 for (const q of (process.env.EXTRA || "").split(",").filter(Boolean)) IGN.add(parseInt(q, 16));   // (EXTRA=hex,hex: more zero-page bytes left out: say why wherever it is used)
 const BITS = new Map((process.env.BITS || "").split(",").filter(Boolean).map((q) => q.split(":").map((v) => parseInt(v, 16))));   // (BITS=zp:mask,...: only those bits of a zero-page byte compared)
 for (const [k, m] of DBITS) BITS.set(k, m);
