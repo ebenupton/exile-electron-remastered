@@ -1,0 +1,112 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -6822,17 +6822,6 @@
+     RTS
+ ASSERT dws_n16 = dws_chain + 15 * 16
+ ; (P61) each axis: the other object's near edge less this one's far edge, one 16-bit subtraction (on if not above 0), then the two sizes added (on if above 0)
+-.consider_next_support
+-.dws_rx
+-    LDX #$00
+-.dws_ra
+-    LDA #$00
+-    RTS
+-.p_lg_lo_y
+-    BNE consider_next_support
+-    LDA sup_lo+1
+-    BEQ sup_in
+-    BNE consider_next_support
+ .sup_c0                         ; the sizes add to 256 or more (sup_hi's operand is wanted as it is, at p_dws_dl)
+     CLC
+     ADC sup_lo+1
+\ No newline at end of file
+@@ -6841,6 +6830,29 @@
+     ADC #$01
+     BCC sup_j                   ; (C is dead)
+     BCS sup_j
++.p_lg_lo_y
++    BNE dws_ra
++    LDA sup_lo+1
++    BEQ sup_in
++    BNE dws_ra
++.p_lg_lo_x
++    BNE consider_next_support
++    LDA sux_lo+1
++    BEQ sux_in
++    BNE consider_next_support
++.sux_c0
++    CLC
++    ADC sux_lo+1
++    STA support_overlap_x_low_OR_wall_sprite+0
++    LDA sux_hi+1
++    ADC #$01
++    JMP sux_j
++.consider_next_support
++.dws_rx
++    LDX #$00
++.dws_ra
++    LDA #$00
++    RTS
+ .dws_body
+ .p_ws_body
+     LDA object_stack_y,Y
+\ No newline at end of file
+@@ -6902,29 +6914,14 @@
+     LDA #$00
+     ADC #$00
+ .sux_j
+-    BMI p_cns2
++    BMI consider_next_support
+     STA support_overlap_x_OR_wall_y_start_lookup_pointer_4+0
+     ORA support_overlap_x_low_OR_wall_sprite+0
+-    BNE p_sup_found
+-.p_cns2
+-    JMP consider_next_support
+-.p_lg_lo_x
+-    BNE p_cns2
+-    LDA sux_lo+1
+-    BEQ sux_in
+-    BNE p_cns2
+-.sux_c0
+-    CLC
+-    ADC sux_lo+1
+-    STA support_overlap_x_low_OR_wall_sprite+0
+-    LDA sux_hi+1
+-    ADC #$01
+-    JMP sux_j
++    BEQ consider_next_support
+ .p_sup_found
+     LDX current_object                          ; we've found two objects which overlap
+     TYA                                         ; (02: Y is the slot)
+-    SEC                                         ; A = supporting_object, with Z, N, C = 1 and V = 0 as the ADC #$10 of &F0 + slot left them
+-    SBC #$00
++    SEC                                         ; A = supporting_object, with Z and C = 1 as the ADC #$10 of &F0 + slot left them
+     BNE L2B03 ; is the player being supported
+     CPX object_held                                     ; by the object they're holding?
+     BEQ L2B2F ; if so, ignore this and continue loop
+\ No newline at end of file
+@@ -7434,17 +7431,21 @@
+     TAX
+     LDA this_object_y_max
+     SBC water_level
+-    BEQ L2F01
++    BEQ p_wl_d
+     LDX #$00
+     BCC L2F01
+     DEX
+-.L2F01
++.p_wl_d
++    STX this_object_water_level
++    LDX #$00
++    BEQ p_wl_0                  ; (always)
++.L2F01                          ; X = 0
+     STX this_object_water_level                       ; and store in this_object_water_level
++.p_wl_0
+     ; (section 28, worklist item 32: get_wall_start_7c_7f's memo hit (5.0 of this call's 5.4 a loop) in line, for X = 0: no
+     ; JSR/RTS, no X to keep, plain zero-page stores; the same stores in the same order as the routine's hit, and A =
+     ; HI(wall_base_y_lookup) at the end as it leaves it.  Anything else (another square in the place, a background
+     ; object's square) goes to the routine, which makes the place and the compares again)
+-    LDX #$00
+     STX intro_one
+     LDA this_object_y
+     STA square_y
+\ No newline at end of file

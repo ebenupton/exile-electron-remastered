@@ -1399,5 +1399,14 @@
   "desc": "tx and ty stay in the object stack (dead scratch &14, &16); the third read of the gravity flags gone; static_object's tests reordered and its rare blocks out of line; the handler's address patched at the load; static objects marked there. (Refused: whistle 2 tested for the man alone: the red bird plays it under its own slot.)",
   "worth": "about 480 cycles a loop in the worst windows",
   "hunks": 37
+ },
+ {
+  "id": "P81",
+  "name": "support-and-water-branches",
+  "group": "P",
+  "title": "The support body's rejects by one branch; the water level's first load",
+  "desc": "The rare ways stand in front of the body; one subtraction of 0 less; X = 0 once.",
+  "worth": "about 40 cycles a loop",
+  "hunks": 4
  }
 ]
