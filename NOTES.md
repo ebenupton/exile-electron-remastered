@@ -4,8 +4,10 @@
 **Goal: round eight, below ("THE GOAL"). The user, 2026-12-23 evening: "really beat the hell out of this overnight; tokens no object".** Read-only Opus helpers up to 10 at once; one implementation stream; emulators 6 at nice 10 until
 08:00 on the 24th, then 4 (bench/limit.sh does it); no command that raises an approval prompt; commit every kept step; helpers write to `build/stage/night/` as they go.
 
-**Now** (09:20): **fin23 = commit fd4491d** in every gate (`GOV=4 build/stage/steps/gates.sh fin23`; build/stage/log/fin23.allgates, .flick, .long; then build/stage/night/me/rest22.sh: fin23.lag, fin23.parts). If ALL pass: install in dist/, tag, merge r8 -> master, fill REPORT's two places, the summary.
-Measured on tree-i6a, the same binary: 112 positions 0 different, taint 0, 0 flicker fields of 234,721 updates (windows, B2, B4, pieces), none over one loop late; own worst 1%: windows -15.3%, B2 -15.6%, B4 -13.9%, pieces -14.0%, B1 -7.9% (longest loop 9, none of 10 or more).
+**Now** (11:15, 24 Dec): **fin24 = commit 50ec5b5** in every gate since 10:57 (`GOV=4 build/stage/steps/gates.sh fin24`; build/stage/log/fin24.allgates, .flick, .long; then rest22.sh: fin24.lag, .parts; partwin/partseeds: build/stage/log/pw.done; later.sh: the outputs' checksums whole, build/stage/outs, and the stars, build/stage/log/later.done).
+The machine's load is over 100 from other projects: the gates go at two emulators. Then: `bench/sacrifice.sh fin24`, `python3 bench/partseeds.py fin12 fin13 fin24`, `gate/outs/outs.py cmp build/stage/outs/fin13-115570.txt build/stage/outs/fin24-115570.txt`; if all holds install in dist/, tag, merge r8 -> master, REPORT.
+**fin23 (fd4491d) REFUSED at 10:55**: P96's part H changed the hash of the kept squares in five places and missed the sixth, the stars' "no stars inside the spaceships" (o_st): it read other squares' flags: 1,115 particle requests too many over the recording, every loop's state identical. gate/partreq.sh (requests + dropped = 68,123) and gate/outs (checksums of
+everything the game sends out, timing-neutral: sounds asked for, plots, the scroll's target, water, flash, quake, particle requests) are for that. The older hash: 30,743 stars' tests, each its own square (bench/starlog.py, starchk.py).
 **fin22 (0238023) REFUSED at 08:38**: the save proof at 20,000 (bf_i and PF_YF not reset at a start: E69's paragraph), and the scroll's lag 1.20 lines against fin13's 0.70 (E71).
 **fin18 and fin21 were refused** for stalls on B1 (45 loops of 11 to 30 fields; own worst 1% 14% over fin12's), which the windows did not show. Cause and cure: docs/engine-patches.md E69, E70. Two forms of the cure stopped the game on B1 (13,361; 4,233): **a change to the wait or the start rule is not tested until B1 has run WHOLE**
 (`build/stage/night/me/whole1.sh NAME`, 10 minutes; it says if the game stopped).
@@ -30,7 +32,8 @@ tail, not small ones behind them. Tried again on top of the render queue (branch
 ### Progress table
 | time | commit | what | flicker fields W / B2 / B4 | own worst 1% in cycles (twins' mean) | lightest quarter | bytes free game / hot / tile / spr / main | gates |
 |---|---|---|---|---|---|---|---|
-| 12-24 09:18 | fd4491d | **fin23**, in its gates | 0 / 0 / 0; pieces 0 | windows -15.3%, **B1 -7.9%** | about -10% by the average | 95 / 0 / - / 9 / 5 | running |
+| 12-24 10:57 | 50ec5b5 | **fin24**, in its gates | as fin23 | as fin23 | as fin23 | 90 / 0 / - / 9 / 11 | running |
+| 12-24 09:18 | fd4491d | fin23, REFUSED (particles asked for) | 0 / 0 / 0; pieces 0 | windows -15.3%, **B1 -7.9%** | about -10% by the average | 95 / 0 / - / 9 / 5 | running |
 | 12-24 08:06 | 0238023 | fin22, REFUSED (a save proof; the scroll's lag) | 0 (W; the rest running) | windows about -15%; **B1 -8.8%** | about -10% | 65 / 0 / - / 9 / 11 | running |
 | 12-24 06:50 | 51b202f | fin21, REFUSED (stalls on B1; its gates stopped) | 0 / 0 / 0 (s1, before E68); piece 75000: 0 | -14.9% (one run, s1) | -6.3%; -10.2% by the average | 78 / 0 / - / 13 / 13 | running |
 | 12-24 04:54 | b259a3a | fin18, REFUSED (stalls on B1: 14% worse there) | 0 / 0 / 0; B1 0; pieces 2 (MISSES the zero gate by 2 fields) | (tree-g3: windows 1, cured by E64) | -15.0% (one run, tree-g3) | -9.8% by the average | 78 / 13 / - / - / 13 | running |
