@@ -12,9 +12,8 @@ CM = &0330                      \ (the MOS's page 3, which nothing uses while th
 cm_e = CM : cm_p = CM + 4       \ (E85) from the man to the aim; the window's aim: x low, x, y low, y, in the game's units
 cm_n = CM + 8                   \ (at 0 across, at 2 down) loops that the aim still follows him
 cm_t = CM + 11 : cm_m = CM + 13 \ not 0: the aim has moved this loop
-cm_f = CM + 14                  \ 1: the camera is far from the aim (a jump, at the loop after the next one's top)
 TQ_X = cm_p + 1 : TQ_XL = cm_p : TQ_Y = cm_p + 3 : TQ_YL = cm_p + 2
-.gf_up      EQUB 0              \ 0: no window yet, or the last loop's target was far (gs_far): this loop jumps
+.gf_up      EQUB 0              \ 1 as usual; 0 no window yet: this loop jumps, to the game's camera; 2 the aim has gone far in this loop; &80 it had in the last: this loop jumps to it
 .gf_t       EQUB 0
 gf_loops = gf_t                 \ (the harness prints it: no count any more)
 .gf_jumps   EQUW 0
@@ -47,22 +46,20 @@ gf_loops = gf_t                 \ (the harness prints it: no count any more)
     \ (cam, plan section 76: the target moves only at a refocus, by its velocities, or at a jump: gf_up 0, or VW_F set by the view
     \ re-centred; so velocities of 0 at the last refocus are the target as it was.  The drivers, world/bed and gate/edgetest, which set
     \ the target themselves, say so by vm_ec)
-    LDA gf_up                   \ a start, a jump, a restored game: now, and the aim is the camera
+    LDA gf_up                   \ 0 a start, a restored game: a jump, the aim the camera; &80 the aim went far in the loop before the last: a jump to where it is now
+    BMI gs_k
     BEQ gs_j
-    LSR cm_f                    \ the camera went far in the last loop: a jump in the next (gs_far_c)
-    BCS gs_fr
+    LSR A                       \ (2) it went far in the last loop: a jump in the next (gs_far_c)
+    BNE gs_fr
     LDA vm_ec                   \ (the drivers, world/bed and gate/edgetest, which set the camera themselves, say so by vm_ec)
     BEQ gs_er
 .gs_j
-    LDX #3
-.gs_p
-    LDA target_square_x_low,X
-    STA cm_p,X
-    DEX
-    BPL gs_p
-    JSR gs_tg
+    JSR gs_c                    \ (the cold area: rare)
     LDA gf_up
     BNE gs_s
+.gs_k
+    JSR gs_tg
+    JMP gs_jump                 \ (fpl: page 2)
 .gs_fr
     JMP gs_far_c
 \ ---- gs_e (P97): the window's new target given to the playfield as soon as the man is plotted, not at the top of the next loop, one to three fields later: his new place and the window's step that goes with it are then shown in
@@ -70,12 +67,11 @@ gf_loops = gf_t                 \ (the harness prints it: no count any more)
 .gs_e
     LDA cm_m
     BEQ gs_er
-    LDA cm_f
-    EOR #1
-    AND gf_up
-    BEQ gs_er
-    JSR gs_tg
+    LDA gf_up
+    LSR A
+    BNE gs_er
 .gs_s
+    JSR gs_tg
     JMP TH_PFTARGET             \ (pf_target, by its thunk: the target is lw_tg)
 .gs_er
     RTS
@@ -148,7 +144,7 @@ VS_MY = VWSY * 8
 \ cam (E85): the window's aim, cm_p, is not the game's camera T: that moves by nothing, eight or sixteen lines a loop, and so hunts: in a steady fall it stands, creeps, runs, and stands again, two seconds a turn, the man sliding
 \ down the view and back.  While T moves (and CMN loops more) the aim moves as the man does, cm_e from him, and cm_e goes an eighth of the way to T's each loop.  When T stands the aim stands, wherever it is: it does not drift
 \ back by itself.  Always the man is wholly in the window: cm_e from cm_l to 0.  T itself if that is two squares off or more (a teleport, a redraw: gs_far).  Both axes alike
-CMN = 12
+CMN = 7
 .vw_still
     LDA #0
     STA cm_m
@@ -173,6 +169,8 @@ CMN = 12
     BEQ P% + 7
     LDA #CMN
     STA cm_n,X
+    LDY cm_n,X
+    BEQ cm_5
     SEC                         \ from him to T ...
     LDA target_square_x_low,X
     SBC this_object_x_low,X
@@ -186,13 +184,6 @@ CMN = 12
     STA cm_t
     LDA cm_t+1
     SBC cm_e+1,X
-    CLC
-    ADC #2
-    CMP #4
-    BCS cm_s
-    LDY cm_n,X
-    BEQ cm_5
-    SBC #1                      \ (C = 0: 2 off again)
     LDY #3
 .cm_2
     CMP #&80
@@ -211,7 +202,11 @@ CMN = 12
 .cm_5
     LDA cm_e+1,X                \ within the view?
     CMP cm_l,X
-    BCS cm_6
+    BCC cm_9
+    LDY cm_n,X
+    BEQ cm_8                    \ (standing, and he is in it: as it was)
+    BNE cm_6                    \ (always)
+.cm_9
     LDY #0
     ASL A
     LDA cm_l,X
@@ -229,17 +224,22 @@ CMN = 12
     STA cm_p,X
     LDA cm_e+1,X
     ADC this_object_x,X
+    STA cm_t
+    SEC                         \ a square or two in one loop, and more: a teleport: a jump
+    SBC cm_p+1,X
+    ADC #1                      \ (C = 1 if it is not less: 0 or 1 of it is 2 or 3 here, -1 is 0)
+    CMP #4
+    LDA cm_t
     STA cm_p+1,X
+    BCC cm_8
+    LDA #2
+    STA gf_up
+.cm_8
     DEX
     DEX
     BMI cm_7
     JMP cm_1
 .cm_l       EQUB &FA, &DB, &FD  \ (six squares of seven, three of four: the man is a square high at the most)
-.cm_s                           \ far: the jump puts the aim onto T (gs_j)
-    LDA #1
-    STA cm_f
-    STA cm_m
-    BNE cm_5                    \ (always)
 .cm_7
 IF VWM = 0
     LDA cm_m
