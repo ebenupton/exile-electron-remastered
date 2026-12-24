@@ -4,19 +4,21 @@
 **Goal: round eight, below ("THE GOAL"). The user, 2026-12-23 evening: "really beat the hell out of this overnight; tokens no object".** Read-only Opus helpers up to 10 at once; one implementation stream; emulators 6 at nice 10 until
 08:00 on the 24th, then 4 (bench/limit.sh does it); no command that raises an approval prompt; commit every kept step; helpers write to `build/stage/night/` as they go.
 
-**Running** (01:55): every gate on fin15 (`build/stage/steps/gates.sh fin15`; ends with build/stage/log/fin15.allgates; the live tree is free again: build/stage/gate/fin15/live.done). fin14 has passed everything but its last benches
-(B1, ten loops) and is superseded: fin15 is what to install first.
-**Branch r8 is the work.** fin15 = commit dee29db: P60 to P83, E51 to E59, the races closed; windows 0 flicker, about -9.5% on the mean and -5% on the worst 1% against fin13 (one run a side; twins tree-fin15j1, j2 made: bench/cmp.py m4 fin15 j1 j2 needs m4's own twins j2 j5).
-**Builders in private copies** (each its own git; hand over a diff): the render queue (build/stage/gt-rq, out/rq-build.md, against 1e9b535: at 0 flicker, -1.1% so far), faster teleports (build/stage/gt-jump, out/jump.md, against f959a12).
-**Readers, round two**: g2a, g2c merged (P80 to P83; WH and XS of g2a REFUSED: the red bird plays whistle 2 under its own slot); g2b (scans over slots), g2d (the worst 1%'s own scenes), g2e (pool fill, publishing, dead code) running. Brief: build/stage/night/GRIND2.md.
+**Running** (02:35): every gate on fin16 = commit b5c8260 (`build/stage/steps/gates.sh fin16`; ends with build/stage/log/fin16.allgates). It passed the 112 positions and the windows (0 flicker) before it was frozen. INSTALL IT when all.done and
+after say so (check each gate's own last line: fin14's looked done and its taint run had failed, for a list that had moved: each build has its own list now).
+**Branch r8 is the work**, ahead of fin16: P86 to P90 (bytes, kept plots, the scan). Always the 112 positions (`gate/posab.sh NAME`, some 8 minutes) after a merge: five scenes were not enough twice.
+**Builders in private copies**: the render queue (build/stage/gt-rq, merged onto b5c8260 there; out/rq-build.diff soon), faster teleports (build/stage/gt-jump, out/jump.diff soon, against f959a12). **Readers, round three** (buy speed with 310 free bytes): g3a, g3b. g2e
+(pool fill, publishing) still running. Brief: build/stage/night/GRIND5.md.
+**Refused, with the reason**: whistle 2 tested for the man alone (the red bird plays it); W1's first form (a handler can write &A3); the pool's list rewritten without a check (refute1.md).
 **Parked**: branch `reorder` (E58, the user's question "can you reorder the queue rather than waiting?": built: publish waits 1,017 cycles a loop against 1,009, mean lateness 1.15 fields against 1.16, 125 bytes: no gain; the waits are ops that fit no such
 tail, not small ones behind them. To be tried again on top of the render queue).
-**Next**: install fin15 when it passes; merge the queue, then the jump; fin16 with everything; REPORT, explainer, notes.
+**To tell the user**: the teleport builder once ran tile/build.sh without ELKGAME and so rebuilt generated, git-ignored files in ~/exile/elkgame/build/pfw (no source touched).
 **Flicker left, known**: a boulder pair cut by the window's edge (B2 53000 loop 251: the queue should hold it); the maggot machine and its explosion (two different 16 x 32 images in one place: out/refute1.md H4; never in the recording).
 
 ### Progress table
 | time | commit | what | flicker fields W / B2 / B4 | own worst 1% in cycles (twins' mean) | lightest quarter | bytes free game / hot / tile / spr / main | gates |
 |---|---|---|---|---|---|---|---|
+| 12-24 01:57 | b5c8260 | **fin16**, in its gates | 0 / - / - | -9.7% own, -10.5% same loops (one run) | -3.4% | 7 / 2 / 71 / 94 / 7 | positions 0 of 112; the rest running |
 | 12-24 00:55 | 895e707 | r5 (branch r8), not gated yet | 0 / 1 / 0 so far | -4.4% (one run) | -2.2% | 72 / 30 / 88 / 94 / 29 | state at five scenes, bank tests |
 | 12-23 09:02 | 582a587 | fin12, in dist/ | 71 / 202 / 1 | reference c1 | | 29 / 32 / 88 / 111 / 67 | all passed |
 
