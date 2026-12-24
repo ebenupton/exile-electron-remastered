@@ -1,0 +1,405 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -3727,21 +3727,38 @@
+     STA this_object_x_low_old
+     LDA object_stack_vel_y,X
+     STA this_object_vel_y
+-    STA this_object_vel_y_old
+     LDA object_stack_vel_x,X
+     STA this_object_vel_x
+-    STA this_object_vel_x_old
+     LDA object_stack_y_low,X
+     STA this_object_y_low
+     STA this_object_y_low_old
+     LDA object_stack_sprite,X
+     STA this_object_sprite
+     STA this_object_sprite_old
++    TAY
++    LDA sprite_width_lookup,Y
++    AND #$F0
++    STA this_object_width
++    LDA sprite_height_lookup,Y
++    AND #$F8
++    STA this_object_height
+     LDA object_stack_palette,X
+     STA this_object_palette
+     STA this_object_palette_old
+     LDA object_stack_type,X
+     STA this_object_type
++    TAY
++    LDA object_gravity_flags,Y
++    AND #$7F
++    STA this_object_offscreen
++    AND #$07
++    STA this_object_weight
++    CMP #$07
++    BNE p_ld_ns
++    LDA #$00
++    STA this_object_vel_x
++    STA this_object_vel_y
++.p_ld_ns
+     LDA object_stack_data_pointer,X
+     STA this_object_data_pointer
+     LDA object_stack_target,X
+\ No newline at end of file
+@@ -3761,7 +3778,6 @@
+     STA this_object_extra
+     LDA object_stack_timer,X
+     STA this_object_timer
+-    STA this_object_timer_old   ; (read by the teleport shrink as this_object_timer,Y: spr/pl.6502 tpr_loop)
+     TXA                         ; (X = current_object here, as the object_times_17 lookup above relies on)
+     TAY
+     LDA object_stack_x,X        ; (P05: loaded last, X still the slot: the range test below needs no reload)
+\ No newline at end of file
+@@ -3808,44 +3824,14 @@
+     CPY whistle2_played
+     BEQ p_pwl_wh                ; (rare: the common path falls through at 2 cycles, not 3)
+ .not_being_used
+-    LDA #$07                    ; get_object_gravity_flags inlined (hot caller, 7.8 a loop)
+-    LDX object_stack_type,Y
+-    AND object_gravity_flags,X
+-    STA this_object_weight
+-    CMP #$07 ; is the object affected by gravity?
+-    ROR object_affected_by_gravity
+-    BPL no_anti_gravity
+-    LDA #$00
+-    STA this_object_vel_x
+-    STA this_object_vel_y
+ .no_anti_gravity
+-    LDX this_object_sprite
+-    LDA sprite_width_lookup,X
+-    AND #$F0
+-    STA this_object_width       ; calculate sprite sizes for object
+-    LDA sprite_height_lookup,X
+-    AND #$F8
+-    STA this_object_height
+     LDX #$00
+     STX acceleration_x          ; reset object accelerations to 0
+     STX acceleration_y
+-    STX gun_aim_acceleration    ; reset gun_aim_acceleration to 0
+     STX object_collision_with_other_object_top_bottom
+-    STX object_collision_with_other_object_sides
+     STX wall_collision_frict_y_vel
+-    STX child_created           ; reset child_created to 0
+     STX wall_collision_angle
+     DEX
+-    STX something_about_player_angle
+-    STX object_is_invisible     ; objects are not invisible by default
+-    LDA this_object_vel_y       ; move_object inlined (hot caller, 7.8 a loop; X=$FE exit not needed here)
+-    BPL *+4
+-    DEC this_object_y
+-    CLC
+-    ADC this_object_y_low
+-    STA this_object_y_low
+-    BCC *+4
+-    INC this_object_y
+     LDA this_object_vel_x
+     BEQ no_move_static          ; (R3-01) no x velocity (seven objects in eight): nothing below changes anything; C and A are dead at no_move_static
+     BPL *+4
+\ No newline at end of file
+@@ -3858,6 +3844,11 @@
+ .no_move_static
+     TYA                         ; (Y = current_object, set by LDY above and untouched since) is this the player?
+     BNE not_player
++    STX object_is_invisible
++    STX something_about_player_angle
++    STY gun_aim_acceleration
++    STY child_created
++    STY collided_in_last_cycle
+     LDX object_held             ; if so, are we holding something?  (Y stays 0 = current_object)
+     BMI not_player
+     TXA
+\ No newline at end of file
+@@ -3869,7 +3860,7 @@
+     LDY #$00                    ; Y = current_object again (the player: Y was 0 at the BNE)
+ .not_player
+     CPY object_held             ; (Y = current_object on every path here; X is dead from here)
+-    BNE not_held_object ; is this object being held? if so, put next to us
++    BNE not_held_object
+     LDX object_stack_sprite     ; player sprite
+     LDA sprite_height_lookup,X
+     SBC this_object_height    ; half player height minus object height
+\ No newline at end of file
+@@ -3909,10 +3900,20 @@
+     LDA object_stack_flags      ; get player flags
+     STA this_object_angle       ; set object flags_copy2 to match
+     LDY current_object          ; (P64: Y is the slot at determine_what_supporting)
++    LDA this_object_y_low
++    JMP p_nhj
+ .not_held_object
+-    LDA this_object_height      ; calculate_object_maxes inlined (hot caller, 7.5 a loop); the second call site keeps the routine
++    LDA this_object_vel_y       ; move_object down (P67: here, for the objects not held: a held one's place is written whole above)
++    BPL *+4
++    DEC this_object_y
+     CLC
+     ADC this_object_y_low
++    STA this_object_y_low
++    BCC *+4
++    INC this_object_y
++.p_nhj
++    CLC                         ; calculate_object_maxes inlined (hot caller, 7.5 a loop); the second call site keeps the routine
++    ADC this_object_height
+     STA this_object_y_max_low
+     LDA this_object_y
+     BCS p_nhy_c                     ; carry (rare, 0.5 a loop): fixed up out of line, so the common path falls through at 2 cycles, not 3
+\ No newline at end of file
+@@ -3928,8 +3929,10 @@
+ .p_nhx_b
+     STA this_object_x_max
+     ROR object_spans_two_squares_x
+-    BIT object_affected_by_gravity ; is the object static?
+-    BMI static_object
++    LDA this_object_offscreen   ; (P67: the type's flags still) is the object static?  By its type's weight, not by the weight in hand: the man's is
++    AND #$07                    ; weight_when_held's while he holds something, and could be 7
++    CMP #$07
++    BEQ static_object
+     JMP determine_what_supporting       ; returns (after csr's tail, L306B, L30FB) are JMP dws_ret; flags pass as they did)
+ .dws_ret
+     LDY current_object
+\ No newline at end of file
+@@ -3953,7 +3956,6 @@
+     JSR damage_object        ; take damage from colliding with scenery
+     STA this_object_energy
+ .not_player2
+-    LSR collided_in_last_cycle
+     LDA this_object_flags
+     AND #$FD
+     STA this_object_flags
+\ No newline at end of file
+@@ -3995,17 +3997,26 @@
+     BEQ static_object
+     JMP o_b11                   ; (g84: outlined, rare: o_b11)
+ .static_object
+-    LDY this_object_type
+-    LDA object_gravity_flags,Y      ; (section 92: no copies by type, so a stray type reads past it as the original)
+-    STA number_particles_OR_this_object_gravity_flags
+-    AND #$7F                        ; offscreen byte = flags with bit 7 clear (what ASL A / ROR with C=0 left); the JSR path ORs its carry in below
+-    STA this_object_offscreen
+-    AND #$30                        ; (section 92) X = 4 * ((flags >> 4) AND 3): 0, 4, 8, 12; C = 0 (the bits shifted out are 0)
++    LDA this_object_offscreen
++    AND #$30
++    BEQ p_so_f9
++    LDA this_object_flags
++    AND #$14
++    BNE p_so_f9
++    LDA current_object_rotator_low
++    AND #$03
++    CMP #$03
++    BCS p_so_v
++    JMP not_teleporting
++.p_so_f9
++    JMP L1BF9
++.p_so_v
++    LDA this_object_offscreen
++    AND #$30
+     LSR A
+     LSR A
+     TAX
+-    BEQ p_so_f9                     ; (R4-04: L1BF9 is out of reach now: by a JMP below)
+-    CPX #$08                        ; (section 92: X = 4 * the original's)
++    CPX #$08
+     BNE L1BDB
+     LDA this_object_vel_y           ; get_biggest_velocity inlined (Y is reloaded below by LDY L19A6,X)
+     BPL gbi2_py
+\ No newline at end of file
+@@ -4032,8 +4043,6 @@
+     BPL L1BDB
+     LDX #$0C                        ; (section 92: X = 4 * 3, for the original's INX from 2)
+     BCC L1BDB
+-.p_so_f9
+-    JMP L1BF9
+ .gbi2_out
+     STY zp_various_9d               ; the smaller (Y) goes to zp_various_9d (the compare no longer stores it)
+     CMP #$05
+\ No newline at end of file
+@@ -4042,14 +4051,7 @@
+     BPL L1BDB
+     LDX #$0C                        ; (section 92: X = 4 * 3, for the original's INX from 2)
+ .L1BDB
+-    LDA this_object_flags           ; (05: the three tests' order is free; the flags' first, so that the others know bit 4 is clear)
+-    AND #$14
+-    BNE p_l1bdb_t                   ; teleporting or bit 2: by L1BF9 with Y from the table, as before
+-    LDA current_object_rotator_low
+-    AND #$03
+-    CMP #$03
+-    BCC not_teleporting             ; (bit 4 clear: L1BF9's test would fall through; Y is dead there)
+-    LDA number_particles_OR_this_object_gravity_flags
++    LDA this_object_offscreen
+     AND #$08
+     AND player_teleporting_flag
+     BNE not_teleporting
+\ No newline at end of file
+@@ -4114,8 +4116,6 @@
+     ORA #$80                        ; offscreen: set bit 7 (the old ROR with C=1)
+     STA this_object_offscreen
+     BNE not_teleporting             ; (always: bit 7 is set)
+-.p_l1bdb_t
+-    LDY p_gfh4t-4,X                 ; (Y as it was on this way: the teleport block's play_sound keeps it in zero page)
+ .L1BF9
+     LDA this_object_flags
+     AND #$10 ; is the object teleporting?
+\ No newline at end of file
+@@ -4127,6 +4127,7 @@
+     JMP no_wind                                     ; if so, there's no wind
+ .p_tele
+     LDA this_object_timer
++    STA this_object_timer_old
+     BEQ L1C3E
+     CMP #$11
+     BNE not_player3
+\ No newline at end of file
+@@ -4347,14 +4348,7 @@
+     STA timer_2
+     ADC timer_4
+     STA timer_4
+-    LSR A
+-    LSR A
+-    ORA #$01
+-    CMP red_mushroom_daze
+-    ROR A
+-    EOR #$FF
+-    ORA object_is_invisible
+-    STA object_is_invisible                           ; invisible objects are visible when dazed
++    SEC
+     LDY this_object_type
+     LDA object_gravity_flags,Y          ; (section 92: no copy by type)
+     AND #$18
+\ No newline at end of file
+@@ -4486,8 +4480,15 @@
+     STY this_object_vel_x+0
+     JMP p_acx_endi
+ .p_inv_sec                      ; (is_player: invisible: C set; section 20)
+-    SEC
+-    BCS L1D61                   ; (always)
++    LDA #$FF
++    STA object_is_invisible
++    BCS L1D61
++    LDA timer_4
++    LSR A
++    LSR A
++    ORA #$01
++    CMP red_mushroom_daze
++    JMP L1D61
+ .p_acx_ovfi                             ; Port: prevent_overflow moved off the hot path (CMP keeps V from the ADC below)
+     BVC p_acx_pbigi                     ; no overflow: A is &40..&FF, the rare tail as before
+     LDA #$7F                            ; positive overflow (carry out is 0): saturate; &7F >= &40 so the tail is taken as before
+\ No newline at end of file
+@@ -4551,6 +4552,7 @@
+     ORA #$50
+ .p_sk_s
+     STA skip_sprite_calculation_flags
++    TAY
+     LDA this_object_angle
+     ASL A
+     LDA this_object_flags_lefted
+\ No newline at end of file
+@@ -4558,11 +4560,8 @@
+     AND #$C0
+     STA this_object_flipping_flags
+     LDA this_object_flags
+-    AND #$C0
+-    STA this_object_flipping_flags_old
+-    EOR this_object_flags
+-    EOR this_object_flipping_flags
+-    AND #$F3
++    AND #$33
++    ORA this_object_flipping_flags
+     STA this_object_flags
+     STA object_stack_flags,X                          ; A already holds the new flags (was reloaded below)
+ ;;  Push the object's details back into the object stack
+\ No newline at end of file
+@@ -4616,7 +4615,10 @@
+     JSR rd_b                    ; (cam: redraw_screen's: min/gfx.6502, min/redraw.6502)
+     LDX #$00
+     STX can_we_scroll_screen
+-    LDX current_object          ; (plot_object's own, for this path only)
++    DEX
++    STX something_about_player_angle
++    LDX current_object
++    LDY skip_sprite_calculation_flags
+ .L1DFA
+ .plot_object
+     ; (MIN, docs/minimal-port-plan.md section 17: no plotting is worked out here.  The sprite bank's plot_object
+\ No newline at end of file
+@@ -4636,10 +4638,9 @@
+     ; screen's (VW_X, VW_Y: plan section 76; the original's plotter clips to its view).  The skip flags &F0
+     ; (neither image to be worked out) need no view: plot_sprite only rotates them to &0F.  (The slot has no image drawn:
+     ; its last plot left the new image off, and the sprite bank emptied its record then.)  Anything else: the real plotter
+-    LDA skip_sprite_calculation_flags
+-    CMP #$A0
++    CPY #$A0
+     BEQ p_rj_a0
+-    CMP #$F0
++    CPY #$F0
+     BNE p_po_sp
+     LDA #$0F
+     STA skip_sprite_calculation_flags
+\ No newline at end of file
+@@ -4696,7 +4697,10 @@
+     ; own count of its view's changes, clip section) is given what that plot left (the skip flags, this_sprite_width), and its on-screen flag
+     ; is left as it is.  Forgotten (p_es_st 0) at the slot's off-screen dry plot, at a jump (gfx.6502 gs_jump) and at
+     ; a redraw (narrow_clear_screen), where the sprite bank used to forget it
+-.p_po_sp                        ; on the screen, or maybe
++.p_po_sp
++    LDA this_object_flags_old
++    AND #$C0
++    STA this_object_flipping_flags_old
+     LDA E_GEN                   ; port: ok (MIN only: main memory, pf/ipc.6502)
+     CMP p_es_g,X
+     BNE p_po_ng
+\ No newline at end of file
+@@ -6579,9 +6583,11 @@
+     equb $23,$E3,$82,$12; sound data
+ .L2A1E
+     DEC acceleration_y
++    LDY current_object
++    JSR get_object_velocities
+     LDX #$02
+ .L2A22
+-    LDA this_object_vel_x_old,X
++    LDA this_object_vel_x,X
+     JSR return_sign_as_01_or_ff
+     ASL A
+     STA this_object_vel_x,X
+\ No newline at end of file
+@@ -7039,13 +7045,8 @@
+     LDA collision_velocity_flags_x,X ; collision_velocity_flags_xy              ; &0c (x direction) or &03 (y direction)
+     STA number_particles_OR_this_object_gravity_flags ; collision_velocity_flags
+     LDA object_collision_with_other_object_sides+1,Y ; &10 (x direction) or &40 (y direction)
+-    PHA
+     AND #$C0
+     STA object_collision_with_other_object_top_bottom
+-    PLA
+-    ASL A
+-    ASL A
+-    STA object_collision_with_other_object_sides
+     LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4-4,Y ; Y = 4, &80 support_overlap_x; Y = 6, &82 support_overlap_y 
+     PHP
+     JSR return_sign_as_01_or_ff
+\ No newline at end of file
+@@ -11339,11 +11340,8 @@
+     ROR this_object_angle
+     DEC acceleration_y
+ .L414C
+-    LDA this_object_vel_x_old
+-    STA this_object_vel_x
+-    LDA this_object_vel_y_old
+-    STA this_object_vel_y
+-    RTS
++    LDY current_object
++    JMP get_object_velocities
+ .L4155
+     JMP mark_this_object_for_removal
+ ; Area: hot
+\ No newline at end of file
+@@ -12407,9 +12405,6 @@
+     JSR gain_one_energy_point_if_not_immortal
+     LDA #$07
+     JSR flip_object_in_direction_of_travel_on_random_a
+-    BIT child_created                       ; as change_palettes_for_player_like_objects, specialised for A=$C0 (the crew member's call)
+-    BPL crew_pal_go
+-    JMP L38D9
+ .crew_pal_go
+     STA zp_various_9e
+     BIT zp_various_9e
+\ No newline at end of file

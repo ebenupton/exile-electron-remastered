@@ -11,5 +11,12 @@ ab P53 other_object_minus_10_OR_this_object_width_divided_32
 98 P53 temp_a_OR_supporting_object_xy
 a2 P53 zp_various_a2
 bd P53 new_object_data_pointer
-7b P61 support_delta_x_low
 9a P62 zp_various_9a
+9f P67 number_particles_OR_this_object_gravity_flags
+2c P67 object_affected_by_gravity
+9d P67 zp_various_9d
+44 P67 this_object_vel_x_old
+46 P67 this_object_vel_y_old
+13 P67 this_object_timer_old
+72 P67 this_object_flipping_flags_old
+7b P61 support_delta_x_low

@@ -1273,5 +1273,14 @@
   "desc": "The angle's deltas, the off-screen test across by one subtraction, the damage flag, the usual answer of absorb_object; calculate_angle's quotient is 0 when the smaller speed is.",
   "worth": "about 170 cycles a loop",
   "hunks": 6
+ },
+ {
+  "id": "P67",
+  "name": "per-object-loop",
+  "group": "P",
+  "title": "The per-object loop: work done only for the objects that use it",
+  "desc": "Gravity flags fetched once; the biggest speed worked out only for the one object in four whose off-screen test wants it; the daze sum only for an invisible object; four resets for the man only (the state is sampled in his handler); the old velocities read from the stack; the old timer and flipping flags stored where they are used; a byte nothing reads dropped; the y move run on into the y maximum. State identical but for dead scratch &13 &2C &44 &46 &72 &9D &9F.",
+  "worth": "about 1,100 cycles a loop in the worst windows",
+  "hunks": 24
  }
 ]
