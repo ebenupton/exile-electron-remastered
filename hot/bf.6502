@@ -1,8 +1,8 @@
 \ bf.6502 (E42, E43) -- the pool: a sheet image is made a hot one when it is published: coloured, at the alignment and way round it is wanted, in the
 \ pool among the hot images, by the game (2,900 to 16,000 cycles); from then on it is a hot image to the executor: its rows go to the units.  Found again
 \ while nothing else has taken its place.
-\ The pool (hot/mksp.py): 544 bytes from a page's start.  Each of its two pages holds two medium images (40 to 133 bytes: the first place, 6 bytes in, 133,
-\ the second 117), or one large one (16 x 32 pixels: the boulder): at the even alignment (256 bytes) in the first page, at the odd one (288) in the second
+\ The pool (hot/mksp.py): 544 bytes from a page's start.  Each of its two pages holds two medium images (40 to 133 bytes: the first place, 7 bytes in, 133,
+\ the second 116), or one large one (16 x 32 pixels: the boulder): at the even alignment (256 bytes) in the first page, at the odd one (288) in the second
 \ and the 32 bytes after it.  Only a column must not cross a page (the units' indexed read, hot/part.6502 kj_go): a large image's are 32 bytes.
 \ mksp marks the sprites (sp_sh's bit 6).  A place is taken when no record shows what is in it and no queued job reads its page; first come, first
 \ served; none to be had: the sheet's image, as before.
@@ -31,7 +31,7 @@ BF_N = 4
     LDY #4
     CLC
     RTS
-.bf_lo                          \ (rq) A = the place Y's low address: a large image's is its page's start, a medium one's 6 on (up-down images: hot/plot.6502 dc_q)
+.bf_lo                          \ (rq) A = the place Y's low address: a large image's is its page's start, a medium one's 7 on (up-down images: hot/plot.6502 dc_q)
     LDA bf_g
     LSR A
     LSR A
@@ -132,11 +132,13 @@ BF_N = 4
     DEY
     BPL P% + 4
     LDY #BF_N - 1
-    TYA                         \ (133 bytes, &17 at the odd alignment: not in a second place)
+    TYA                         \ (133 bytes, &17 at the odd alignment, and 117, &5D at it: not in a second place)
     LSR A
     BCC bg_4a
     LDA q_ks
-    EOR #&17
+    CMP #&17
+    BEQ P% + 6
+    CMP #&5D
     BNE bg_4a
     LDA q_odd
     BNE bg_8

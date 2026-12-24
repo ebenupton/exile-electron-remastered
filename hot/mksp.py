@@ -208,11 +208,11 @@ elif cmd == 'image':
     for s in range(NSPR):
         X[Y['sprite_width_lookup'] - 0x8000 + s] = D.tab('sprite_width_lookup', s); X[Y['sprite_height_lookup'] - 0x8000 + s] = D.tab('sprite_height_lookup', s)
     for s in sprs: w = where[('cold', s)]; X[Y['sp_sl'] - 0x8000 + s] = w & 255; assert not (w >> 8) & 0x40; X[Y['sp_sh'] - 0x8000 + s] = w >> 8 | (0x40 if bfok(s) or bflarge(s) else 0)
-    p = where['pool']; assert p & 255 == 0 and X[Y['ln_nx'] - 0x8000] == 0xB9 and X[Y['ln_nx'] - 0x7FFF] | X[Y['ln_nx'] - 0x7FFE] << 8 == p + 544, 'hot/ln.6502 ln_t is not in the pool'; put(Y['bk_l'], bytes((6, 139, 6, 139))); put(Y['bk_h'], bytes(p + d >> 8 for d in (0, 0, 256, 256)))
+    p = where['pool']; assert p & 255 == 0 and X[Y['ln_nx'] - 0x8000] == 0xB9 and X[Y['ln_nx'] - 0x7FFF] | X[Y['ln_nx'] - 0x7FFE] << 8 == p + 544, 'hot/ln.6502 ln_t is not in the pool'; put(Y['bk_l'], bytes((7, 140, 7, 140))); put(Y['bk_h'], bytes(p + d >> 8 for d in (0, 0, 256, 256)))
     assert all((len(full(s)[0]) + 2) // 2 <= 9 for s in sprs), 'an image of more than nine columns'      # (rq, hot/plot.6502 sj_put: at most one page's end inside a row in four cell rows)
     for s in sprs:                                    # (E43: what hot/bf.6502 takes for granted)
         W, H = len(full(s)[0]), len(full(s)); z = [((W + o + 1) // 2) * H for o in (0, 1)]
-        if bfok(s): assert z[0] <= 117 and (z[1] <= 117 or s == 0x17) and not (H == 32 and W > 8)
+        if bfok(s): assert z[0] <= 116 and (z[1] <= 116 or s in (0x17, 0x5D)) and z[1] <= 133 and not (H == 32 and W > 8)
         if bflarge(s): assert z == [256, 288] and H == 32 and W - 1 >= 8
     for f, lo, ws in (('AXC', Y['ax_lo'], ((Y['ax_data'], cb),)), ('AXB', Y['axb_lo'], ((Y['a_ptv'], D.ptv), (Y['a_pvv'], D.pvv)))):
         A = bytearray(open(f'{B}/{f}.bin', 'rb').read())                     # (o5: AUX's cold area, the sheet; its tables' palettes)

@@ -83,7 +83,7 @@ for odd in (0, 1):
     chk(ask(B, P, 0, 1 - odd, x=30)[0] is None, 'the boulder over held medium images'); hold(0, 0)
     g = [ask(S[i], 0xD7, 0, 0, x=2 * i + 2)[0] for i in range(3, 5) if hold(2 * i + 2, 0) is None]; hold(8); hold(10)
     a2, t2 = ask(B, P, 0, odd, x=0); chk(a2 is None or t2 > 5000, 'the boulder found though its page was used'); 
-clear(); ask(0x17, 0x01, 0, 1, x=0); hold(0); a = ask(0x17, 0x02, 0, 1, x=2)[0]; hold(2); chk(a is not None and a & 255 == 6 and ask(0x17, 0x03, 0, 1, x=4)[0] is None, 'the 133-byte explosion in a second place')
+clear(); ask(0x17, 0x01, 0, 1, x=0); hold(0); a = ask(0x17, 0x02, 0, 1, x=2)[0]; hold(2); chk(a is not None and a & 255 == 7 and ask(0x17, 0x03, 0, 1, x=4)[0] is None, 'the 133-byte explosion in a second place')
 clear(); a, _ = ask(B, P, 0, 1, x=0); H[h('bk_s') + 2] = 0xFF; H[h('jq_n')] = 1; H[h('jq_rd')] = 2; H[h('jq_wr')] = 3; H[h('jq_ih') + 2] = (POOL >> 8) + 2
 waits = 0; chk(ask(B, P, 0, 1, x=0)[0] is not None and waits == 1, 'the odd boulder filled over a job reading its last column, not waited for')
 print(f'bftest: {n} fills, {bad} wrong; cycles a fill {min(cyc)[0]} to {max(cyc)[0]} ({sum(t for t, _ in cyc) / sum(b for _, b in cyc):.1f} a byte)'); sys.exit(bad > 0)
