@@ -31,21 +31,10 @@ XB_SQ  = 118                    \ a map square made
 XB_LD  = 16                      \ an L job's draw: this + 8 a column + its record's cost (xr_ci), a record it drew (pm, plan section 65: a bound)
 XB_TV  = 34                     \ the tail's own vertical step
 ASSERT XB_NT = 185               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
-XB_BIG = 165                    \ an op this big never waits: no tail would hold it
-XB_HD  = 180                    \ (E46) ... it waits for a tail with this much (the most is 187, after the least tick)
-FW_N   = 25                     \ (E50, round eight) the tails an op the foreground waits for may wait for one that holds it: a safety stop, half a second, not a limit: the target
-                                \ stands still while the game waits, so the view arrives (at most ten lines and six columns behind) and a tail without a step comes
-XB_SAFE = 173                   \ an op is not costed when this much is left and it is the only one queued (E49: over a large pair's 172, hot/bf.6502 BF_LC: it was 150,
-                                \ and pairs were begun, uncosted, in tails of 152 and 166)
-\ (pm, plan section 65) the player first, never shown half drawn: its op (slot 0's) starts only if its cost with a margin fits the time
-\ left; else it waits for the next tail, whole, and this tail goes on with the ring.  The margin covers the cost model's error for the
-\ player's ops and the budget's own error (both measured: plan 65)
-XB_PM  = 28                     \ the player's margin (units), both its images drawn whole (hot, every row held: xe_img's fast path)
-XB_PMC = 66                     \ ... either drawn column by column (a sheet image, or rows the bands cut: xe_img's xi_g, xe_rn)
-XB_PMX = 182                    \ a player's op of this cost (with its margin) or more fits no tail (XB_NT less the tick's least charge, + 1):
-XB_PMW = 181                    \ drawn at the head of a tail with this much time (the most a tail has: no step, no tick, no L job), or ...
-XB_PWN = 2                      \ the tails a player's op waits (pm_n counts them) before he goes without his margin (the margins are maxima:
-XB_PWX = 25                     \ ... after which it is drawn at the head of the next tail whatever its time (half a second: the waits bounded)
+XB_HD  = 180                    \ (E53) the head of a clean tail: no step, no L job, nothing drawn yet (185, less nothing).  An op is begun only if the most it can take fits what
+                                \ is left, or here, whatever it is: no tail has more
+XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping, the costing and the way to it from the one before (out/bound.md: 3.2 to 9; from the tail's start
+                                \ 11.6 at most, of which the constants above have 6 or more in hand)
 \ ---- the records (2k + b)
 .R_cl       SKIP 32             \ its first byte column in the world (low byte; bits 3-5 the class).  (pool A: the first eight arrays in one run: hot/bf.6502 bd_1 copies them)
 .R_wl       SKIP 32             \ its first line in the world (13 bits)
@@ -234,6 +223,15 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
 .xr_0c
     LDA xl_f                    \ (s47) the L job first: what the steps since the last tail made new, in the drawn records
     BEQ xr_0
+    LDA D_ln                    \ (E53) its scan's time, met or not: two units a drawn record and two
+    ASL A
+    ADC #2
+    EOR #&FF
+    SEC
+    ADC xb
+    BCS P% + 4
+    LDA #0
+    STA xb
     JSR xl_run
     LDY xl_hn                   \ (pm, plan section 65) its time charged: for each record it drew, XB_LD + 8 a column + the record's whole
 .xr_lj                          \ cost (xr_ci): a bound on the L job's time in the recording and the bed (plan 65), xb at least 0.  (A display
@@ -263,8 +261,6 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     LDA #0
     STA xb
 .xr_0
-    LDA LW_PRE                  \ (a display end during the drawing: counted by the stub)
-    STA xr_pre
     LDX #0                      \ (ret: the player first)
     LDA D_c
     BEQ xr_pw
@@ -290,21 +286,7 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     ORA D_b,X
     STA xe_d                    \ (plan section 80: no op waits for the jobs' room: what does not fit is drawn by the tail)
                                 \ (worst-ten 18: X is still xe_k)
-    LDA xb
-    CMP #XB_SAFE
-    BCC xr_5
-    CPX #1                      \ (pm: the player's op is always costed.  ret: the others' alone when the ring holds only them)
-    BCC xr_5
-    LDA q_rd
-    ADC #0                      \ (C = 1: + 1)
-    AND #31
-    CMP q_wr
-    BNE xr_5
-    LDA #XB_BIG                 \ (not costed: taken as big)
-    STA xr_lc
-    BNE xr_6
-.xr_5
-    LDX xe_d                    \ (s48: xr_cost in line) the op's cost in 64-cycle units: its drawn record's and its pending one's
+    LDX xe_d                    \ (s48: xr_cost in line) the most the op can take, in 64-cycle units: its drawn record's and its pending one's, and its own way
     JSR xr_ci
     STA xe_t
     LDA xe_d
@@ -313,14 +295,17 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     JSR xr_ci
     CLC
     ADC xe_t
-    BCC P% + 4
-    LDA #&FF
-    LDX xe_k                    \ (pm) the player's op: its cost with the margin; drawn only if it fits the time left, else it waits for the
-    BNE xr_o                    \ next tail and the ring goes on (pm_dc: the op that fits no tail, and the waits' bound)
-    JSR pm_mg                   \ (the margin by how xe_img will draw its two images)
-    JSR pm_dc                   \ (drawn now, C = 1, A what it takes of xb; or it waits)
+    BCS xr_hd
+    ADC #XB_OP
+    BCS xr_hd
+    CMP xb                      \ (E53) begun if it fits, or ...
+    BCC xr_4
+.xr_hd
+    LDA xb                      \ ... at the head of a clean tail, all of it; else it waits.  No wait is for ever: while the game waits for an op (po.6502 sd_wt) nothing is
+    CMP #XB_HD                  \ published and the window's target stands still, so the steps end within the window's lag, every tail after is clean, and each draws one op at least
     BCS xr_4
-    BCC xr_pw                   \ (always)
+    LDX xe_k
+    BEQ xr_pw                   \ (the man's: the ring goes on; the others: those after it wait too, in their order)
 .xr_w                           \ (the next tail goes on from there: W_w stays)
     LDA #XB_NT
     BNE xr_xk                   \ (always)
@@ -335,24 +320,6 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     LDY #JQ_G                   \ X = the room): left to the next long slot's units if SQ_ROOM of their columns are free, else run there; then LW_EP
     STY jq_g                    \ (fj, plan section 72: a tail with no sp_field has a long slot before it that does not step: sp_field says otherwise when there is one)
     JMP SQ_END
-.xr_o
-    STA xr_lc
-    CMP xb
-    BCC xr_4
-    CMP #XB_HD                  \ (E46, the user's: the man first in one field, the big op first in another) an op too big for any tail is not begun
-    BCC xr_hd                   \ behind the man, or behind anything: it waits for the head of a tail with XB_HD, unless the foreground waits
-    LDA xb
-    CMP #XB_HD
-    BCS xr_bg
-.xr_hd
-    BIT dw_wf                   \ (o4: the foreground waits for this op or one after it)
-    BPL xr_w                    \ (else left, with those after it, for the next tail)
-    INC fw_n                    \ (E50) it waits already: FW_N tails more, for one that holds the op: the window's target stands still meanwhile, so that
-    LDA fw_n                    \ one without a step comes.  Then drawn whatever the time
-    CMP #FW_N + 1
-    BCC xr_w
-.xr_bg
-    LDA xb
 .xr_4
     EOR #&FF
     SEC
@@ -402,25 +369,11 @@ IF BEDC
     STA bd_q,X
 ENDIF
     STA D_c,X                   \ (out of the queue)
-    STA fw_n
-    CPX dw_ws                   \ (o4: the op the foreground waits for: drawn; the tail no longer draws whatever the time)
-    BNE P% + 5
-    STA dw_wf
-    LDA LW_PRE                  \ (a display end came during it: the window has been shown, and the drawing goes on in the next
-    CMP xr_pre                  \ field's time, from its window's exit: that field's time less this op's)
-    BEQ xr_7
-    STA xr_pre
-    LDA #XB_NT
-    SEC
-    SBC xr_lc
-    BCS P% + 4
-    LDA #0
-    STA xb
+                                \ (a display end during it, which the rule above allows only a pair no tail holds: xb is 0 then, main/snd.6502 pm_nst)
 .xr_7
     LDY q_rd                    \ (ret: the player's op was not in the ring)
     LDA xe_k
-    BNE P% + 8
-    STA pm_n                    \ (pm: the player's op drawn: its waits counted from 0 again)
+    BNE P% + 5
     JMP xr_1
     INY
     TYA
@@ -444,78 +397,48 @@ ENDIF
     STA jq_wr
     INC jq_n                    \ (the entry whole before it is counted: a display end now may take it)
     JMP qh_nc
-\ pm_mg: A = the player's op's cost by the model: with its margin (XB_PMC if either image is drawn column by column, else XB_PM), at most &FF;
-\ the model + XB_PMC if that fits the time left (then how the images are drawn does not matter)
-.pm_mg
-    STA xr_lc
-    CLC                         \ (with the larger margin it fits: no need to know how its images will be drawn)
-    ADC #XB_PMC
-    BCS pg_s
-    CMP xb
-    BCC pg_r
-.pg_s
-    LDX xe_d
-    JSR pm_ct
-    BCS pg_c
-    LDA xe_d
-    EOR #1
-    TAX
-    JSR pm_ct
-.pg_c
-    LDA #XB_PM
-    BCC P% + 4
-    LDA #XB_PMC
-    CLC
-    ADC xr_lc
-    BCC P% + 4
-    LDA #&FF
-.pg_r
-    RTS
-\ pm_dc: A = the player's op's cost with its margin (in xr_lc too): C = 1 if it is drawn now, A what it takes of xb (all of it if it does
-\ not fit); C = 0 if it waits.  Drawn if it fits; if it fits no tail (XB_PMX or more), at the head of a tail with the most time (XB_PMW);
-\ else it waits, after XB_PWN tails with its margin XB_PMR less, after XB_PWX drawn whatever the time (pm_n counts its waits)
-.pm_dc
-    CMP xb
-    BCC pd_y
-    CMP #XB_PMX                 \ (o4: an op that fits no tail is shown half drawn whenever it starts: drawn now, not held for a tail
-    BCS pd_b                    \ with the most time, so that the foreground seldom waits for it)
-.pd_n
-    BIT dw_wf                   \ (o4: the foreground waits for this op)
-    BPL pd_f
-    LDX dw_ws
-    BNE pd_f
-    INC fw_n                    \ (E50: as xr_hd)
-    LDX fw_n
-    CPX #FW_N + 1
-    BCS pd_b
-    CLC
-    RTS
-.pd_f
-    INC pm_n
-    LDX pm_n
-    CPX #XB_PWX
-    BCS pd_b
-    CPX #XB_PWN
-    BCC pd_w
-    LDA xr_lc                   \ (E47: his cost as modelled.  It was the margin less XB_PMR (66): right for the larger margin, but 38 under his cost for the usual one)
-    CMP xb
-    BCC pd_b
-.pd_w
-    CLC
-    RTS
-.pd_b
-    LDA xb
-.pd_y
-    SEC
-    RTS
-\ pm_ct (pm, plan section 65): X = a record: C = 1 if xe_img will draw it column by column (xi_g: a sheet image, or a hot one whose
-\ rows the bands cut, or that begins outside the 256 lines from the origin), whose time the cost model under-estimates the most; C = 0
-\ if it is empty or drawn whole (xi_f).  As xe_img's own test (x_ol, x_oh, x_as, x_ae: the bands, worked out at the tail's start)
-.pm_ct
+\ xr_ci (E53): X = a record: A = the most its image can take, 64-cycle units, &FF at the most; 0: none.  A bound, not a mean: hot 12 + h / 4 + n ((h + 1) / 2 + 1), the
+\ sheet's 19 + h / 4 + h / 8 + n (h + 3), for n columns of h lines; 38 more if the bands cut it (two runs, each with its own set-up).  Never under the truth in any shape,
+\ place, alignment or way (build/stage/night/out/bound.md section 2; hot/citest.py).  The whole image's is kept in R_cs (0: not yet worked out; a large one's is BF_LC)
+.xr_ci
     LDA R_n,X
-    BEQ pc_0
-    LDA R_f,X
-    BPL pc_1
+    BEQ ci_x
+    LDA R_cs,X
+    BNE ci_k
+    LDA R_hc,X
+    LDY R_f,X
+    BMI ci_h
+    CLC                         \ the sheet's
+    ADC #3
+    STA ci_1 + 1
+    LDA R_hc,X
+    LSR A
+    LSR A
+    STA xe_t + 1
+    LSR A
+    ADC xe_t + 1
+    CLC
+    ADC #20
+    BNE ci_m                    \ (always)
+.ci_h
+    LSR A                       \ a hot one's
+    ADC #1
+    STA ci_1 + 1
+    LDA R_hc,X
+    LSR A
+    LSR A
+    CLC
+    ADC #12
+.ci_m
+    LDY R_n,X
+    CLC
+.ci_1
+    ADC #0                      \ (its operand: a column's)
+    BCS ci_f
+    DEY
+    BNE ci_1
+    STA R_cs,X
+.ci_k                           \ cut by the bands?  (every row in what every class holds: no: as xe_img's own test)
     SEC
     LDA R_wl,X
     SBC x_ol
@@ -523,73 +446,24 @@ ENDIF
     LDA R_wh,X
     SBC x_oh
     AND #&1F
-    BNE pc_1
+    BNE ci_c
     TYA
     CMP x_as
-    BCC pc_1
+    BCC ci_c
     ADC R_hc,X
-    BCS pc_1
+    BCS ci_c
     CMP x_ae
-    BCC pc_0
-.pc_1
-    SEC
-    RTS
-.pc_0
-    CLC
-    RTS
-\ xr_ci: X = a record: its cost (measured on the bed: an image 500 cycles and 26.5 a byte hot; 600, 62 a column and 52.5 a
-\ byte from the sheet): hot 8 + columns x (lines / 2 - lines / 16); sheet 10 + columns x (lines - lines / 8 - lines / 16 + 1); 0 if
-\ it is empty.  Kept in R_cs (0: not yet worked out)
-.xr_ci
-    LDY R_n,X
-    BEQ ci_0
+    BCS ci_c
     LDA R_cs,X
-    BNE ci_x
-    LDA R_hc,X
-    LSR A
-    LSR A
-    LSR A
-    LSR A
-    STA xe_t + 1
-    LDA R_f,X
-    BMI ci_h
-    LDA R_hc,X
-    LSR A
-    LSR A
-    LSR A
-    CLC
-    ADC xe_t + 1
-    STA xe_t + 1
-    LDA R_hc,X
-    SEC
-    SBC xe_t + 1
-    ADC #0
-    STA xe_t + 1
-    LDA #10
-    BNE ci_m
-.ci_h
-    LDA R_hc,X
-    LSR A
-    SEC
-    SBC xe_t + 1
-    STA xe_t + 1
-    LDA #8
-.ci_m
-    CLC
-.ci_1
-    ADC xe_t + 1
-    BCS ci_f
-    DEY
-    BNE ci_1
-    STA R_cs,X
 .ci_x
     RTS
+.ci_c
+    LDA R_cs,X
+    CLC
+    ADC #38
+    BCC ci_x
 .ci_f
     LDA #&FF
-    STA R_cs,X
-    RTS
-.ci_0
-    TYA
     RTS
 \ xe_slot: X = the slot: the drawn record off (if it is to be), the pending one on; it is the drawn one from now
 \ xe_img: X = the record's entry: drawn, cut to the columns cl_x, cl_w and to the rows the ring holds (whole when every

@@ -41,23 +41,15 @@
     BPL P% + 5
     JMP mx_go
     RTS
-\ sd_wt (o4): wait, with interrupts on, until the tail has drawn slot X's op (D_c,X 0); meanwhile dw_wf is &FF and dw_ws X: the tail draws
-\ the ring's ops up to it, or the player's op if it is X, whatever their time (hot/dx.6502), and clears dw_wf when X's is drawn.  Z = 1
-\ after a wait; with interrupts off (no tail can come) at once, Z = 0.  sd_w: the timing-neutral harness's stall mark
-.dw_wf      EQUB 0
-.dw_ws      EQUB 0
+\ sd_wt (o4): wait, with interrupts on, until a tail has drawn slot X's op (D_c,X 0): it does, hot/dx.6502 xr_hd.  Z = 1, or 0 at once with interrupts off (no tail can come)
 .sd_wt
     PHP
     PLA
     AND #4
     BNE sw_x
-    STX dw_ws
-    LDA #&FF
-    STA dw_wf
 .sd_w
     LDA D_c,X
     BNE sd_w
-    STA dw_wf
 .sw_x
     RTS
 \ ---- sp_act (TH_ACT, from the spr bank's plot logic, spr/pl.6502): X = 0 show (dw_show), 1 ensure (dw_ensure), >= &80 a loop's start (sp_dr, Y = the man's palette)

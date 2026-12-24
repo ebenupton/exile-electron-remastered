@@ -9,7 +9,7 @@ L = [("p", 5, S['dw_mark'], f"r:aa:1,5:{h(S['D_c'])}:10" if not os.environ.get("
      ("s", 5, S['xe_slot'], f"5:{h(S['xe_k'])}:1,r:2f02:1,r:fb:1"),
      ("e", 5, S['xr_7'], f"5:{h(S['xe_k'])}:1,r:2f02:1"),
      ("g", 4, G['gfx_sync'], "r:2f02:1"),
-     ("m", 5, S['pm_dc'], f"r:fb:1,5:{h(S['xr_lc'])}:1,5:{h(S['pm_n'])}:1,r:e2:1,r:2f02:1"),
+     ("m", 5, S['pm_dc'] if 'pm_dc' in S else S['xr_hd'], f"r:fb:1,5:{h(S['xr_lc'])}:1,5:{h(S['pm_n'])}:1,r:e2:1,r:2f02:1"),
      ("i", 5, S['sp_init'] if S['sp_init'] >= 0x8000 else S['si_d'], "r:2f02:1")]
 if 'dw_bw' in S and 'sd_wt' not in S: L += [("w", 5, S['dw_bw'], "r:aa:1"), ("v", 5, S['dw_bx'], "r:aa:1"), ("d", 5, S['sp_dr'], "r:2f02:1"), ("x", 5, S['sd_x'], "r:2f02:1")]
 if 'sd_wt' in S: L += [("w", 5, S['sd_wt'], "r:aa:1"), ("v", 5, S['sw_x'], "r:aa:1"), ("d", 5, S['sp_dr'], "r:2f02:1"), ("x", 5, S['sd_x'], "r:2f02:1")]

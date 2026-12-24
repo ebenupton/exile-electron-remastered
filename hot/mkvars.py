@@ -42,7 +42,6 @@ bf_y 1
 ln_l 1      (E49, hot/ln.6502) the cell row's end, in the image's lines; a line kept
 ln_y 1
 ln_s 1      its first line drawn
-fw_n 1      (E50, hot/dx.6502) the tails an op the foreground waits for has waited for a fit
 ln_n 1      its columns (0: no span yet)
 ln_j 1      the block a JMP stands in
 ct_n 1      colour tables: the next to be made anew
