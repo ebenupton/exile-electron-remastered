@@ -37,6 +37,19 @@ def hotrect(s, pal, across, odd):
         r = row[::-1] if across else row; line = [0] * odd + r + [0] * (2 * wb - W - odd)
         for k in range(wb): cols[k].append((c[line[2 * k]] << 1) | c[line[2 * k + 1]])
     return b''.join(bytes(c) for c in cols)
+@functools.lru_cache(None)
+def cost(s):
+    """(E54) The most cycles a sprite's image takes to draw, 64-cycle units (hot/plot.6502 dw_dn): ready-made, upright; and what covers the other ways.  The fit is to runs of the built loops on a
+    bus-exact 6502 over every shape (build/stage/night/out/bound.md section 1, residual within 30 cycles): cell rows (the most: 7 lines into the first), bytes drawn, blank bytes; + 90 for the
+    ring's end and the page's; nothing in front of it; no row left to the units.  Over both alignments and ways round across.  A large one goes by lines (hot/ln.6502): 110"""
+    px = full(s); W, h = len(px[0]), len(px); r = (h + 14) // 8; m = [0, 0, 0, 0]
+    for ac in (0, 1):
+        for odd in (0, 1):
+            n = (W + odd + 1) // 2; q = [[0] * odd + (l[::-1] if ac else l) + [0] * (2 * n - W - odd) for l in px]; d = sum(1 for l in q for k in range(n) if l[2 * k] or l[2 * k + 1]); b = n * h - d; two = 0 if odd else (n + 1) // 2
+            for k, v in enumerate((293 + 147 * r + 33 * n * r + 26.3 * d + 12.3 * b, 254 + 161 * r + 35 * n * r + 28.3 * d + 14.3 * b,
+                                   516 + 178 * r + 79 * n * r + 35.7 * d + 15.8 * b + two * (38 * r + 20.5 * h), 538 + 178 * r + 83 * n * r + 41.5 * d + 17.9 * b + two * (39 * r + 21 * h))): m[k] = max(m[k], v + 120)
+    m = [-int(-v // 64) for v in m]; a = 110 if bflarge(s) else m[0]; u = a + (a >> 3); sh = lambda v: min(255, 2 * v + 14)
+    assert bflarge(s) or u >= m[1] and sh(a) >= min(255, m[2]) and sh(u) >= min(255, m[3]), (hex(s), a, m); return a, m
 def spread(v): return sum(((v >> k) & 1) << (2 * k) for k in range(4))        # (four bits to the even places)
 def coldrect(s):
     """The sheet's image, kept once (section 34): an empty pixel, then the row's; four to a stored byte: pixel k of the four has
@@ -76,7 +89,7 @@ def _env(n, d): v = os.environ.get(n); return d if v is None or v == '' else int
 # once.  ROOMS: the bank's spare runs outside sp_data ([from, to), each within a page) hold rectangles too (image checks they are spare).
 # HOTCAP: the hot set is the best images, by rank, whose rectangles as placed (sp_data's length) and tables (6 bytes an image) fit in it:
 # what the bank really has (sp_data + the tables + the spare before the timed code); 0: by HOTBYTES, as before.
-DEDUP = _env('SP_DEDUP', 1); ROOMS = [(0x8067, 0x80F3), (0x82C0, 0x8300)] if _env('SP_ROOMS', 1) else []; HOTCAP = _env('SP_CAP', 8150); MANSEL = _env('SP_MANSEL', 0)
+DEDUP = _env('SP_DEDUP', 1); ROOMS = [(0x8067, 0x80F3), (0x82C0, 0x8300)] if _env('SP_ROOMS', 1) else []; HOTCAP = _env('SP_CAP', 8070); MANSEL = _env('SP_MANSEL', 0)
 # (the set before the re-pick: SP_DEDUP=0 SP_ROOMS=0 SP_CAP=0 SP_LAM=0 with hot/hotuse.json.orig0: HOTBYTES 9100, 95 images)
 U = mxu(use()); hot = U[:int(os.environ.get('SP_NHOT') or NHOT)]
 DATA_AT = 0x8520                    # (fj, plan section 72) sp_data's address (hot/sp.6502): the hot rectangles are placed by page from it
@@ -180,6 +193,7 @@ elif cmd == 'image':
     for n, (s, p, ac) in enumerate(imgs):
         for v in range(2):                         # (s48: by image: each alignment)
             a = where[('hot', s, p, ac, v)]; X[Y['sp_hl'] - 0x8000 + 2 * n + v] = a & 255; X[Y['sp_hh'] - 0x8000 + 2 * n + v] = a >> 8
+    put(Y['sp_cu'], bytes(cost(s)[0] if s in sprs else 255 for s in range(NSPR)))
     for s in range(NSPR):
         X[Y['sprite_width_lookup'] - 0x8000 + s] = D.tab('sprite_width_lookup', s); X[Y['sprite_height_lookup'] - 0x8000 + s] = D.tab('sprite_height_lookup', s)
     for s in sprs: w = where[('cold', s)]; X[Y['sp_sl'] - 0x8000 + s] = w & 255; assert not (w >> 8) & 0x40; X[Y['sp_sh'] - 0x8000 + s] = w >> 8 | (0x40 if bfok(s) or bflarge(s) else 0)

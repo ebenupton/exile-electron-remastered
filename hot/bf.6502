@@ -8,7 +8,6 @@
 \ served; none to be had: the sheet's image, as before.
 \ R_k of a record: &80 + its place, 0 to 3; a large one's &84 + its page's first place, 0 or 2; &FF a hot image not in the pool.
 BF_N = 4
-BF_LC = 110                     \ a large hot image's cost, 64-cycle units: the most, whole, at the odd alignment, no room in the units (E53, out/bound.md; E49: by lines: hot/lntest.py)
                                 \ pair begins only in a tail with 172 or more, which is one with nothing in it before
 .bk_p       SKIP BF_N
 .bk_a       SKIP BF_N
@@ -29,13 +28,15 @@ BF_LC = 110                     \ a large hot image's cost, 64-cycle units: the 
     STA q_b + 4
     LDA bk_h,Y
     STA q_b + 5
-    LDA bf_g                    \ (a large one's cost is written here, for good: hot/dx.6502 xr_ci keeps what it finds)
-    AND #4
-    BEQ P% + 7
-    LDA #BF_LC
-    STA R_cs,X
     LDY #4
     CLC
+    RTS
+.dw_cs                          \ (E54) A = an image's cost ready-made: from the sheet: twice that and 14 (hot/mksp.py sees that it covers every sprite), &FF at the most
+    ASL A
+    BCS P% + 6
+    ADC #14
+    BCC P% + 4
+    LDA #&FF
     RTS
 .bf_get
     LDY #0
@@ -304,6 +305,9 @@ BF_LC = 110                     \ a large hot image's cost, 64-cycle units: the 
     BCC bd_1
     EOR #1                      \ (X = the record again)
     TAY
+    LDA R_cs,X                  \ (E54) its cost from the sheet
+    JSR dw_cs
+    STA R_cs,Y
     LDA R_f,X
     AND #&40
     LDX bf_y                    \ ... and the sheet's own: across, pair, column
@@ -318,8 +322,6 @@ BF_LC = 110                     \ a large hot image's cost, 64-cycle units: the 
     STA R_cpl,Y
     LDA bk_ch,X
     STA R_cph,Y
-    LDA #0
-    STA R_cs,Y
     TYA                         \ the drawn list's entry, one store: a tail before it reads the pool's record, one after it the sheet's
     LSR A
     TAX

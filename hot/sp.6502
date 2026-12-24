@@ -163,6 +163,7 @@ ASSERT JQN >= JQ_G AND (JQN AND (JQN - 1)) = 0
 .sp_sl      SKIP &7D            \ each sprite's sheet rectangle (one, for both alignments: section 34)
 .sp_sh      SKIP &7D
 .sp_xt      EQUB &00, &01, &08, &09, &10, &11, &18, &19, &80, &81, &88, &89, &90, &91, &98, &99   \ a colour table's number at bits 7, 4, 3, 0
+.sp_cu      SKIP &7D            \ (E54) each sprite's image, ready-made: the most it can take to draw, 64-cycle units (hot/mksp.py)
 .sp_hx      SKIP &7D            \ each sprite's first hot image in the list (&FF: none); a sprite's images are together
 .sp_hs      SKIP SP_NHOT + 1    \ (s48) the hot images: sprite + &80 across (&FF after the last), palette; each one's two rectangles
 .sp_hp      SKIP SP_NHOT        \ (by alignment)

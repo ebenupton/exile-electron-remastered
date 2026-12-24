@@ -397,47 +397,12 @@ ENDIF
     STA jq_wr
     INC jq_n                    \ (the entry whole before it is counted: a display end now may take it)
     JMP qh_nc
-\ xr_ci (E53): X = a record: A = the most its image can take, 64-cycle units, &FF at the most; 0: none.  A bound, not a mean: hot 12 + h / 4 + n ((h + 1) / 2 + 1), the
-\ sheet's 19 + h / 4 + h / 8 + n (h + 3), for n columns of h lines; 38 more if the bands cut it (two runs, each with its own set-up).  Never under the truth in any shape,
-\ place, alignment or way (build/stage/night/out/bound.md section 2; hot/citest.py).  The whole image's is kept in R_cs (0: not yet worked out; a large one's is BF_LC)
+\ xr_ci (E53, E54): X = a record: A = the most its image can take, 64-cycle units, &FF at the most; 0: none.  A bound, not a mean: the whole image's is worked out when the
+\ record is published (hot/plot.6502 dw_dn, from hot/mksp.py's sp_cu: by sprite, over both alignments and ways round, every place in a cell, the ring's end, nothing in front,
+\ no row left to the units); 38 more if the bands cut it (two runs, each with its own set-up).  build/stage/night/out/bound.md
 .xr_ci
     LDA R_n,X
     BEQ ci_x
-    LDA R_cs,X
-    BNE ci_k
-    LDA R_hc,X
-    LDY R_f,X
-    BMI ci_h
-    CLC                         \ the sheet's
-    ADC #3
-    STA ci_1 + 1
-    LDA R_hc,X
-    LSR A
-    LSR A
-    STA xe_t + 1
-    LSR A
-    ADC xe_t + 1
-    CLC
-    ADC #20
-    BNE ci_m                    \ (always)
-.ci_h
-    LSR A                       \ a hot one's
-    ADC #1
-    STA ci_1 + 1
-    LDA R_hc,X
-    LSR A
-    LSR A
-    CLC
-    ADC #12
-.ci_m
-    LDY R_n,X
-    CLC
-.ci_1
-    ADC #0                      \ (its operand: a column's)
-    BCS ci_f
-    DEY
-    BNE ci_1
-    STA R_cs,X
 .ci_k                           \ cut by the bands?  (every row in what every class holds: no: as xe_img's own test)
     SEC
     LDA R_wl,X

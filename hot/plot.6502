@@ -64,8 +64,6 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
 \ bits), its lines, its image row, its byte columns, its stored column.  Nothing of the window is read: the executor cuts
 \ the record to the window as it is when it draws it
 .dp_new
-    LDA #0                      \ (s47: its cost not yet worked out: hot/dx.6502 xr_ci)
-    STA R_cs,X
     \ ---- the image: its sprite, palette and way round across: the last one's again, or found
     LDA SH_FLIP
     ASL A
@@ -228,6 +226,20 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
 .qm_x
     RTS
 .dw_dn
+    LDY q_ks                    \ (E54) the most it can cost to draw (hot/dx.6502 xr_ci): by sprite; up-down an eighth more
+    LDA sp_cu,Y
+    LDY q_ud
+    BEQ dc_1
+    STA q_t
+    LSR A
+    LSR A
+    LSR A
+    ADC q_t
+.dc_1
+    LDY R_f,X
+    BMI P% + 5
+    JSR dw_cs
+    STA R_cs,X
 .dw_mark
     LDX current_object
     LDA D_c,X
