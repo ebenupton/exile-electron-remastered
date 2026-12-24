@@ -229,6 +229,9 @@ CMN = 7
     JMP cm_out                  \ (rare: page 3)
 .cm_7
 IF VWM = 0
+IF SUBSQ                        \ (the particles' measuring build, gate/pfid.sh, is 27 bytes short: always the long way)
+    JMP vm_go
+ELSE
     LDA cm_m
     ORA vm_ec                   \ (a driver's, a jump's: worked out again)
     ORA VW_F
@@ -242,6 +245,7 @@ IF VWM = 0
     BNE vm_go
 .vm_q
     LDA vm_pb                   \ (S_s is T if it was)
+ENDIF
 ELSE                            \ (the measuring build: the game's views are its own camera, as they were; only the window has the aim)
     LDA scroll_square_x_velocity_low
     ORA scroll_square_x_velocity_high
