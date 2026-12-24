@@ -790,6 +790,13 @@ Synertek, and each finding says which it was seen on.
   - how many of the leaked byte's pixels show;
   - whether Ferranti and Synertek ULAs behave alike here.
 
+### 15.6 When the screen start is taken (24 December 2026)
+- **What was seen.** Exile's Electron port wrote &FE02 and &FE03 on the field's last line, &FE03 at h 640 to 808. On a real Electron (its ULA's maker not recorded) the picture now and then
+  jumped 8 characters left and 8 lines down for a field: the new &FE02 with the old &FE03. With the pair written some 60 us before, the user no longer sees it.
+- **So** the start is taken at about the last line's sync (h 768), not at h 1023 of that line as section 4 has it from the FPGA. To the microsecond it is not known: an inference from where the
+  writes fell and which displacement was seen. A program should have both bytes written before h 640 of the last line of a 312-line field.
+- **The emulators**: the CLK fork takes it at h 1023, as the FPGA. port4's test emulator (gate/glitch/mk.sh) takes it at 768.
+
 ### 15.5 The emulator against each real ULA
 
 | | FPGA HDL | CLK fork | Ferranti ULA | Synertek ULA |

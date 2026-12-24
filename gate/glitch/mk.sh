@@ -1,6 +1,7 @@
 #!/bin/bash
 # mk.sh: build/stage/glitch/elkx-g: the real-time emulator (as gate/outs/mkouts.sh's) with the ElkSD128's own paging latch, its 6522 at &FCB0 (timers 1 and 2, IFR, IER, ACR: enough for a program that only times), faults to order,
 # and a log of where every field's display registers were written and what start the ULA then took.  Commands, beside elkx's:
+# ELKVIA: empty: no 6522; nt: one without timers, as the user's ElkSD128 has (T1 reads one value: the recorder's photograph, 2026-12-24); else a whole one
 #   glog FILE IRQPC        a line a field: field parity | &FE02 v h value | &FE03 v h value | the last &FE07 before line 0 v h value | the lock's marker v h | the interrupt's entry v h | the first address fetched, the first on line 60 | FE07 writes on lines 0-40
 #   slog FILE              every write of &FE02, &FE03 (W field parity v h reg value), and of each field with one, or following one, how many of its pixels were lit (F field parity lit)
 #   rhist FILE             every access to a ULA register, by register, value, part of the field and the field's length: how many, and the least and the most h (written again every 100 fields)
@@ -27,8 +28,10 @@ x = rep(x, "	forceinline Cycles perform_bus_operation(const CPU::MOS6502::BusOpe
 	int g_stall = 0, g_lock = -1; uint64_t g_now = 0;			// cycles lost before the next access; the lock's read: this many, whatever the ULA
 	struct Via { uint16_t l1 = 0xffff; uint64_t t1 = 0, t2 = 0; uint16_t c1 = 0xffff, c2 = 0xffff; uint8_t l2 = 0xff, acr = 0, ier = 0, ifr = 0, pcr = 0, ddrb = 0, ddra = 0, orb = 0, ora = 0; } via_;
 	uint16_t via_count(uint16_t c, uint64_t t) const { return uint16_t(c - uint16_t((g_now - t) / 2)); }
+	const bool g_nt = std::getenv("ELKVIA") && !std::strcmp(std::getenv("ELKVIA"), "nt");
 	uint8_t via_rd(int r) {
 		const uint64_t e1 = (g_now - via_.t1) / 2, e2 = (g_now - via_.t2) / 2; if(e1 > via_.c1) via_.ifr |= 0x40; if(e2 > via_.c2) via_.ifr |= 0x20;
+		if(g_nt && (r == 4 || r == 5 || r == 8 || r == 9)) return r & 1 ? uint8_t(via_.l1 >> 8) : uint8_t(via_.l1);	// (no timers: the last value written, for ever)
 		switch(r) { case 0: return via_.orb; case 1: case 15: return via_.ora; case 2: return via_.ddrb; case 3: return via_.ddra;
 			case 4: via_.ifr &= ~0x40; return uint8_t(via_count(via_.c1, via_.t1)); case 5: return uint8_t(via_count(via_.c1, via_.t1) >> 8); case 6: return uint8_t(via_.l1); case 7: return uint8_t(via_.l1 >> 8);
 			case 8: via_.ifr &= ~0x20; return uint8_t(via_count(via_.c2, via_.t2)); case 9: return uint8_t(via_count(via_.c2, via_.t2) >> 8); case 11: return via_.acr; case 12: return via_.pcr; case 13: return uint8_t(via_.ifr | ((via_.ifr & via_.ier & 0x7f) ? 0x80 : 0)); case 14: return via_.ier | 0x80; }
@@ -37,7 +40,7 @@ x = rep(x, "	forceinline Cycles perform_bus_operation(const CPU::MOS6502::BusOpe
 		switch(r) { case 0: via_.orb = v; break; case 1: case 15: via_.ora = v; break; case 2: via_.ddrb = v; break; case 3: via_.ddra = v; break; case 4: case 6: via_.l1 = uint16_t((via_.l1 & 0xff00) | v); break; case 7: via_.l1 = uint16_t((via_.l1 & 0xff) | v << 8); break;
 			case 5: via_.l1 = uint16_t((via_.l1 & 0xff) | v << 8); via_.c1 = via_.l1; via_.t1 = g_now; via_.ifr &= ~0x40; break; case 8: via_.l2 = v; break; case 9: via_.c2 = uint16_t(v << 8 | via_.l2); via_.t2 = g_now; via_.ifr &= ~0x20; break;
 			case 11: via_.acr = v; break; case 12: via_.pcr = v; break; case 13: via_.ifr &= ~v; break; case 14: if(v & 0x80) via_.ier |= v & 0x7f; else via_.ier &= ~v; break; } }
-	const int g_latch = std::getenv("ELKLATCH") ? std::atoi(std::getenv("ELKLATCH")) : 0; std::vector<std::pair<int, uint8_t>> g_held; uint8_t *g_used = nullptr;
+	const int g_latch = std::getenv("ELKLATCH") ? std::atoi(std::getenv("ELKLATCH")) : 768; std::vector<std::pair<int, uint8_t>> g_held; uint8_t *g_used = nullptr;
 	const bool g_ferr = std::getenv("ELKFERR") && *std::getenv("ELKFERR"); bool g_m7 = false;
 	const bool g_via = std::getenv("ELKVIA") && *std::getenv("ELKVIA");
 	forceinline Cycles perform_bus_operation(const CPU::MOS6502::BusOperation operation, const uint16_t address, uint8_t *const value) {
@@ -94,7 +97,7 @@ x = rep(x, C, """		else if(cmd == "glog") { std::string f, a; in >> f >> a; if(g
 		else if(cmd == "used") { static uint8_t u[0x8000]; if(!m.g_used) { m.g_used = u; std::printf("@ok\\n"); } else { std::string s; int q = 0; while(q < 0x3000) { int e = q; while(e < 0x3000 && !u[e]) e++; if(e - q >= 6) { char b[32]; std::snprintf(b, sizeof b, " %04x-%04x(%d)", q, e - 1, e - q); s += b; } q = e + 1; } std::fprintf(stderr, "UNUSED%s\\n", s.c_str()); std::printf("@ok\\n"); } }
 		else if(cmd == "faultoff") { gf.clear(); std::printf("@ok\\n"); }
 """ + C)
-open(O + '/elkx-g.cpp', 'w').write('#include <map>\n#include <array>\n' + x)
+open(O + '/elkx-g.cpp', 'w').write('#include <cstring>\n#include <map>\n#include <array>\n' + x)
 P
 c++ -O3 -DNDEBUG -arch arm64 -std=c++20 -DCLK_HEADLESS -Wno-everything -I$O -I$E/emu/clk/Machines/Acorn/Electron -I$E/emu -I$E/emu/clk -I$R/gate/elkemu $O/elkx-g.cpp -o $O/$BIN.new $E/build-emu/libclkcore.a -lz -framework Accelerate
 mv $O/$BIN.new $O/$BIN; echo built $O/$BIN

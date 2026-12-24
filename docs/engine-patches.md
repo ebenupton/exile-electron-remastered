@@ -649,6 +649,8 @@ One fault at a time, on a short field whose high byte changes, fin24 (`W=469 LOO
 | an &FE07 write of the lead-in 1 to 4 us late | 4 to 16 left, no lines |
 | line 0's mode lost; the field's length taken for the other's | 132 left, 6 down (the second: every other field from then on) |
 
+**Confirmed on hardware, by eye (24 Dec 2026)**: the user's Electron with an ElkSD128, the recorder's disc with the cure switched on by its key: "Cure works". (The recorder's own counts said nothing there: that card's 6522 has no timers.) So a real ULA takes the start at about the last line's sync, before the line's end: `gate/glitch`'s emulator now does so by itself (ELKLATCH 768 unless told otherwise), with 1023 and 832 as the other cases.
+
 ### E81: every writer of the start, and its margins (2026-12-24; `gate/glitch/start.sh NAME`: "START PASS")
 A ULA may take the start at the last line's sync (h 768), at the sync's end (832), or at the line's end (1023: the FPGA, the emulator). Margins from the pair's second write to the earliest of these, and from the last taking before to the first write:
 
