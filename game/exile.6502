@@ -2043,57 +2043,56 @@ num_keys=39
     equb $24; BIT &xx            BIT &18 ; wall_collision_bottom_minus_top
 .play_sound
     CLC
-    ; store registers
-    STA temp_a_OR_supporting_object_xy ; temp_a
+        ; store registers.  (P91: A, Y, the carry and the return address in the operands and the byte below: no stack, no zero page but &99
+        ; (velocity_signs' byte, which lives on) and the data's address.  N, Z and C at the exit are as they were; V is not the caller's any
+        ; more: no call of any routine is followed by a use of V before it is set)
+    STA ps_a+1                  ; SMC
     STX velocity_signs_OR_pixel_colour ; temp_x
-    STY zp_various_9a                  ; temp_y
-    PHP                                ; push processor status
-    PLA                                ; and pull it back again
-    TAX                                ; X is processor status
-    PLA                                ; get old PCL
+    STY ps_y+1                  ; SMC
+    ROR ps_c                    ; bit 7: the entry was play_sound2
+    PLA                         ; get old PCL
     STA zp_various_9b ; sound_data_l          ; &9b is lsb of sound data
     CLC
-    ADC #$04                    ; PCL+4
-    TAY                         ; Y is lsb of new return address
+    ADC #$05
+    STA ps_ret+1                ; SMC: the way back, past the four bytes
     PLA                         ; get old PCH
     STA zp_various_9c ; sound_data_h          ; &9c is msb of sound data
-    ADC #$00          ; carry
-    PHA               ; push msb of new return address
-    TYA               ; get new PCL
-    PHA               ; push lsb of new return address
-    TXA               ; get old status
-    PHA               ; push processor status
+    ADC #$00                    ; carry
+    STA ps_ret+2                ; SMC
     JSR get_object_distance_from_screen_centre
     CMP #$10                    ; is it too far away?
-    BCS play_sound_far          ; if so, it makes no noise (WT18: its PLP out of line)
+    BCS play_sound_out2         ; if so, it makes no noise
     ASL A
     ASL A
     ASL A
     ASL A
     TAY                         ; Y = distance * 16
-    PLP                         ; pull processor status
-    BCC L142D                   ; taken if entry point was play_sound
+    BIT ps_c
+    BPL L142D                   ; taken if entry point was play_sound
     LDX #$00                    ; channel 0
     LDA sound_duration_low      ; sound_duration_low for channel 0
     BEQ sound_slot_found        ; use channel 0
-    BCS find_sound_slot_loop    ; JMP, in effect
+    BNE find_sound_slot_loop    ; JMP, in effect
 .L142D
-    LDX sound_max_channels      ; start from max channel
-.L1430
-    LDA sound_duration_low,X    ; get channel's entry
+    LDX #$03                    ; start from max channel (sound_max_channels: 3, which nothing writes: samples are not in this build)
+    LDA sound_duration_low+3    ; get channel's entry
     BEQ sound_slot_found        ; taken if this channel isn't in use
     DEX                         ; next channel
-    BNE L1430                   ; loop until channel 1 inclusive some
+    LDA sound_duration_low+2
+    BEQ sound_slot_found
+    DEX                         ; until channel 1 inclusive
+    LDA sound_duration_low+1
+    BEQ sound_slot_found
     LDA sound_channel_data_ls+1 ; wat
     EOR sound_channel_data_ls+2 ; wat
     EOR sound_channel_data_ls+3 ; wat
-    LDX sound_max_channels      ; start from max channel
+    LDX #$03                    ; start from max channel
 .L1444
-    CMP sound_channel_data_ls,X ; 
+    CMP sound_channel_data_ls,X ;
     BEQ L145E
     DEX
     BNE L1444
-    LDX sound_max_channels
+    LDX #$03
 .find_sound_slot_loop
     TYA                         ; A = distance * 16
     CMP sound_channel_distances+1,X
@@ -2102,51 +2101,55 @@ num_keys=39
     DEX                         ; next channel
     BEQ play_sound_out2         ; taken if couldn't find a slot
     BPL find_sound_slot_loop    ; taken if more slots left
-    BMI play_sound_out2         ; JMP, in effect
+.play_sound_out2
+.ps_a
+    LDA #$00                    ; SMC                          ; restore registers
+    LDX velocity_signs_OR_pixel_colour ; temp_x
+.ps_y
+    LDY #$00                    ; SMC
+    SEC
+.ps_ret
+    JMP play_sound              ; SMC: past the data
+.ps_c
+    equb $00
 .L145E
     DEX                         ; next channel
     BNE sound_slot_found        ; taken if more channels left
-    LDX sound_max_channels      ; max channel
+    LDX #$03                    ; max channel
 .sound_slot_found
     TYA                           ; A = distance * 16
     STA sound_channel_distances,X ; store distance
     LDA zp_various_9b             ; sound_data_l
     STA sound_channel_data_ls,X   ; store sound_data_l
-
+    
     LDY #$01                      ; offset=1 - JSR pushes PC-1...
     STY snd_act                 ; port: ok (P10: set before the writes too, so that a tick that comes among them scans)
-.L1471
-    LDA (zp_various_9b),Y ; sound_data+0, sound_data+2 - pitch
-                          ; increase?
-    STA sound_channel_table_indexes,X ; 
+    LDA (zp_various_9b),Y ; sound_data+0, sound_data+2 - pitch increase?
+    STA sound_channel_table_indexes,X ;
     INY                   ;
     LDA (zp_various_9b),Y ; sound_data+1, sound_data+3
     AND #$F0              ; top 4 bits
     STA sound_duration,X  ; store it
     EOR (zp_various_9b),Y ; bottom 4 bits
     STA sound_duration_low,X    ; store it
-    INY                         ; 
-    LDA #$00                    ; 
-    STA sound_channel_counters,X       ; 
-    STA sound_data_11c4,X       ; 
-    INX
-    INX
-    INX
-    INX
-    CPX #$08                    ; 
-    BCC L1471                   ; taken if X<8
+    INY                         ;
+    LDA #$00                    ;
+    STA sound_channel_counters,X       ;
+    STA sound_data_11c4,X       ;
+    LDA (zp_various_9b),Y ; sound_data+0, sound_data+2 - pitch increase?
+    STA sound_channel_table_indexes+4,X ;
+    INY                   ;
+    LDA (zp_various_9b),Y ; sound_data+1, sound_data+3
+    AND #$F0              ; top 4 bits
+    STA sound_duration+4,X  ; store it
+    EOR (zp_various_9b),Y ; bottom 4 bits
+    STA sound_duration_low+4,X    ; store it
+    INY                         ;
+    LDA #$00                    ;
+    STA sound_channel_counters+4,X       ;
+    STA sound_data_11c4+4,X       ;
     STY snd_act                 ; port: ok (P10: a channel written (Y = 5): the sound driver's tick scans the channels again: min/sndg.6502)
-                                ; (WT18: the PHP / PLP that stood round these writes were the removed SEI's: P at the exit is the same without them: nothing here writes V, D or I)
-    EQUB &C9                    ; (CMP #: over the PLP)
-.play_sound_far                 ; (WT18) too far: the status pushed at the entry pulled, as below
-    PLP
-.play_sound_out2
-    LDA temp_a_OR_supporting_object_xy ; temp_a                ; restore registers
-    LDX velocity_signs_OR_pixel_colour ; temp_x
-    LDY zp_various_9a ; temp_y
-    SEC
-.just_rts
-    RTS
+    BEQ play_sound_out2         ; port: ok (always taken: A = 0)
 ; Area: cold
 .play_high_beep
     JSR play_sound
@@ -5148,7 +5151,6 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
 
 ; (MIN: add_particle, add_particles: game/part.6502: a request to the sprite bank, which makes and moves the particles in the interrupt's slots; everything of the game's is kept)
 .get_object_centre
-    STX zp_various_9d ; temp (kept: zero page &9D is gated state)
     LDA this_object_width+2
     LSR A
     ADC this_object_x_low+2
@@ -5175,24 +5177,25 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     LDA sprite_width_lookup,Y
     LSR A ; add half the width
     ADC object_stack_x_low,X
-    STA stack_object_x_centre_low
+    STA gab_xl+1                ; SMC (its four bytes in zero page, &88, &8A, &8C, &8E, had no reader but the lines below)
     LDA object_stack_x,X
     ADC #$00
-    STA stack_object_x_centre
+    STA gab_xh+1                ; SMC
     LDA sprite_height_lookup,Y
     LSR A ; add half the height
     ADC object_stack_y_low,X
-    STA stack_object_y_centre_low
+    TAY
     LDA object_stack_y,X
     ADC #$00
-    STA stack_object_y_centre
+    STA gab_yh+1                ; SMC
 ; (P66: calculate_object_centre_deltas, in line at its only caller) &b7 = support_delta_y_low, &b8 = delta_magnitude
                                 ; abs,Y on zero page; make_positive in line; the entry STA some_kind_of_velocity dropped:
                                 ; pass 2 overwrites it before any read; Y = 0 after, as the loop leaves it)
-    LDA stack_object_y_centre_low                       ; &8a (C from the caller, as before)
+    TYA                                                 ; (C from the high byte's sum, as before)
     SBC this_object_y_centre_low_OR_particle_y_low      ; &89
     STA ha_yl ; &7d
-    LDA stack_object_y_centre                           ; &8e
+.gab_yh
+    LDA #$00                                            ; SMC
     SBC this_object_y_centre_OR_particle_y              ; &8d
     STA ha_yh            ; &7e
     SEC
@@ -5201,10 +5204,12 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     ADC #$00
     ROL velocity_signs_OR_pixel_colour ; velocity-signs (C into the x pass's SBC, as the loop gave it)
     STA some_kind_of_velocity ; tmp
-    LDA stack_object_x_centre_low                       ; &88
+.gab_xl
+    LDA #$00                                            ; SMC
     SBC this_object_x_centre_low_OR_particle_x_low      ; &87
     STA ha_xl                             ; &7b
-    LDA stack_object_x_centre                           ; &8c
+.gab_xh
+    LDA #$00                                            ; SMC
     SBC this_object_x_centre_OR_particle_x              ; &8b
     STA ha_xh  ; &7c
     SEC
@@ -5354,8 +5359,6 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     CLC
     ADC velocity_x
     ROR A
-    LDY #$00
-    STY zp_various_9d ; Y = 0: what eight LSRs leave in &9D (zero page &9D is gated state)
     LSR dva_tmp
     BCC L237A
     LDY velocity_x
@@ -8613,11 +8616,10 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     BIT sucking_damage
     BMI p_sq_full
 .p_sq_far
-    JSR wg_sq_far               ; (velocity_signs' three bits, then the reject's exit, leave_with_carry_set: C = 1.  &99 takes
+    JMP wg_sq_far               ; (velocity_signs' three bits, then the reject's exit, leave_with_carry_set: C = 1.  &99 takes
                                 ; three bits a call and its bit 7, the x delta's sign of three calls back, is the borrow into a call's
                                 ; x delta: the reject shifts in three bits with that sign made as the routine makes it; the other
                                 ; two are shifted out unread before the suck ends)
-    BCS suck_loop_next          ; (always)
 .p_sq_full
     ; (P52, worst-ten finding 1: STATE IDENTICAL BUT FOR DEAD SCRATCH, docs/audits/dead-scratch.md) the angle, the weight and "fixed and
     ; not damaged" are known before the line of sight is walked: they are tested first, and the line is walked only for an object
@@ -8753,7 +8755,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LDA sucking_angle_modifier
     BEQ p_sk_rj
     LDA distance_OR_wall_sprite_4 ; distance
-    JSR line_of_sight_without_obstructions
+    JSR los_c
     BCC p_sk_rn
 .p_sk_blc
     LDA angle
@@ -8796,8 +8798,8 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .p_sq_st
     ASL A
     STA velocity_signs_OR_pixel_colour
-    SEC                         ; (the exit's two bytes are &FF already or are written by the lowest live slots, which come after)
-    RTS
+                                ; (the exit's two bytes are &FF already or are written by the lowest live slots, which come after)
+    JMP suck_loop_next
 ; Area: cold
 .o_c30c                         ; (g84: outlined from lines 12068-12073 of the installed source: rare on every profile; a block of its own for the placement)
     BIT this_object_angle                             ; alter x velocity to match orientation
@@ -9005,24 +9007,58 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LDA object_stack_y,X
     SEC
     BEQ L35CE ; is it an object? branch if not
-    LDA object_stack_type,X
-    SBC #$3C ; &3c - &3f various doors
-    CMP #$04
-    BCS not_door                                    ; if so, is it a door?
-    LDA object_stack_data_pointer,X
-    STA door_data_pointer_store                     ; if so, store data pointer for door
 .not_door
-    LDA #$20 ; magnitude
-    JSR get_object_centre_and_determine_velocities_from_angle
-    LDA this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; (the byte shifted left delta_magnitude + 3 times into A: eight of them move it whole;
+    JSR get_angle_between_objects           ; A = angle, C = 1
+    ; (determine_velocities_from_angle for the magnitude &20: a = the angle's low five bits comes out of its five steps unrounded, so the
+    ; velocities are &20 and 0 .. &20 of either sign: vx = &20, &40 - angle, -&20, angle - &C0 and vy = angle, &20, &80 - angle, -&20
+    ; for the angles from -&20, &20, &60 and &A0 on.  &84, zp_various_a2 and &9D, which it wrote, are read by nobody before their next write)
+    TAY
+    ADC #$1F                    ; (C = 1) angle + &20: its top two bits say which
+    ASL A
+    BCS v20_hi
+    BMI v20_12
+    STY velocity_y
+    LDA #$20
+    STA velocity_x
+    BNE v20_d                   ; (always)
+.v20_12
+    TYA
+    EOR #$FF
+    ADC #$41                    ; (C = 0) &40 - angle
+    STA velocity_x
+    LDA #$20
+    STA velocity_y
+    BNE v20_d                   ; (always)
+.v20_hi
+    BMI v20_56
+    TYA
+    EOR #$FF
+    ADC #$80                    ; (C = 1) &80 - angle
+    STA velocity_y
+    LDA #$E0
+    STA velocity_x
+    BNE v20_d                   ; (always)
+.v20_56
+    TYA
+    SBC #$C0                    ; (C = 1)
+    STA velocity_x
+    LDA #$E0
+    STA velocity_y
+.v20_d
+    LDA some_kind_of_velocity   ; (the byte shifted left delta_magnitude + 3 times through two bytes:
     LDY delta_magnitude         ; so right 5 - delta_magnitude times, or left delta_magnitude - 5)
     CPY #$05
     BCS cl_far
-.closeness_loop
+    LSR A                       ; 5 - delta_magnitude times (1 to 4)
+    CPY #$04
+    BEQ cl_ok
     LSR A
-    INY
-    CPY #$05
-    BNE closeness_loop
+    CPY #$03
+    BEQ cl_ok
+    LSR A
+    DEY                         ; (delta_magnitude is 1 at least)
+    BNE cl_ok
+    LSR A
 .cl_ok
     CLC
 .cl_j
@@ -9049,29 +9085,40 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     BCS cl_j                    ; (always)
 ;;  distance to consider
 .line_of_sight_without_obstructions                     ; the callers that have not just had the centre made
-    STA this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
-    STX p_lg_los_ob+1           ; SMC: the object, for the exits
+    STA p_lg_los_l0+1           ; SMC: the distance.  (P90: &7C-&82, &84, square_sprite and square_orientation, which the line used to
+    STX p_lg_los_ob+1           ; leave as its last step made them, are read by nobody before their next write: not made any more)
     LDX #$02 ; first y direction (X = 2), then x direction (X = 0)
 .los_dir
     LDA this_object_width,X ; X = 2, &3c this_object_height; X = 0, &3a this_object_width
     LSR A
     ADC this_object_x_low,X ; X = 2, &51 this_object_y_low; X = 0, &4f this_object_x_low
-    STA support_overlap_x_OR_wall_y_start_lookup_pointer_4,X ; X = 2, &82 square_y_low; X = 0, &80 square_x_low
+    TAY
     LDA this_object_x,X ; X = 2, &55 this_object_y
     ADC #$00
     STA square_x,X ; X = 2, &97 square_y                   ; get centre of object into square, square_low
-    DEX
-    DEX
-    BPL los_dir
-    BMI los_w                   ; (always)
+    TXA
+    BEQ los_dx
+    STY los_yl+1                ; SMC: square_y_low
+    LDX #$00
+    BEQ los_dir                 ; (always)
+.los_dx
+    STY los_xl+1                ; SMC: square_x_low
+    BEQ los_w                   ; (always)
 .p_sk_los1                      ; is_object_close_enough's way in, and the suck's (los_c): get_object_centre has just made the centre
 .los_c
-    STA this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
+    STA p_lg_los_l0+1           ; SMC: the distance
+    LDA object_stack_type,X     ; (moved here from is_object_close_enough: only a line that is walked reads it, and every way out resets it)
+    EOR #$3C ; &3c - &3f various doors
+    CMP #$04
+    BCS los_nd                                      ; if so, is it a door?
+    LDA object_stack_data_pointer,X
+    STA door_data_pointer_store                     ; if so, store data pointer for door
+.los_nd
     STX p_lg_los_ob+1           ; SMC: the object, for the exits
     LDA this_object_x_centre_low_OR_particle_x_low
-    STA support_overlap_x_OR_wall_y_start_lookup_pointer_4 ; square_x_low
+    STA los_xl+1                ; SMC: square_x_low
     LDA this_object_y_centre_low_OR_particle_y_low
-    STA support_overlap_y_OR_wall_y_start_base_4 ; square_y_low
+    STA los_yl+1                ; SMC: square_y_low
     LDA this_object_y_centre_OR_particle_y
     STA square_y
     LDA this_object_x_centre_OR_particle_x
@@ -9083,69 +9130,74 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STA background_processing_flag                    ; doors
     LDA square_x
     JSR get_water_level_for_x
-    LDA support_overlap_y_OR_wall_y_start_base_4 ; square_y_low
+    LDA los_yl+1 ; square_y_low
     CMP water_level_low
     LDA square_y
     SBC water_level
-    STA p_los_wr+1              ; SMC (WG-b) the rows between the line's start and the water, kept for the test below
+    TAY                         ; (WG-b) the rows between the line's start and the water
     ROR A
     ROR A
     ROR A
     AND #$20 ; are we underwater or not?
     EOR #$B0
     STA L3670 ; A = &b0 (BCS) or &90 (BCC)            ; self modifying code
+    ; (WG-b, worst-ten finding 4) the line is at most 255 steps of at most &20 (every caller's velocities are
+    ; determine_velocities_from_angle's of magnitude &20): 8,160 of a row's 256ths, under 32 rows.  The water test's carry can
+    ; change only where the line crosses the level or the map's top/bottom wrap: with the start 33 rows or more from the level
+    ; (Y = square_y - water_level less the borrow: 33 or more, or -35 or less) and square_y in 32 .. 223 it cannot, so the test would
+    ; pass at every step: it is skipped by the game's own switch, which every exit sets back to &FF
+    ; (WG-b2) by the line's own length: m = the whole rows between (Y, or its complement below the level); the line moves at most
+    ; distance_left / 8 rows; 8m >= distance_left and it cannot reach the level (at exactly the level from below-side the carry
+    ; is as at the start).  32 rows or more: always.  Kept for the start's lines: the longest that cannot (0: none, the start near the wrap)
+    TYA
+    BPL P%+4
+    EOR #$FF
+    CMP #32
+    BCS los_wa                  ; (Y = the rows, &20 to &DD, or &FF)
+    ASL A
+    ASL A
+    ASL A
+    EQUB &2C
+.los_wa
+    LDA #$FF
+    TAY
+    LDA square_y
+    SEC
+    SBC #32
+    CMP #192
+    BCC P%+4
+    LDY #$00
+    STY p_los_wr+1              ; SMC
 .los_v
     LDA velocity_y
     STA p_lg_los_vy+1           ; SMC
     LSR A
     AND #$20
-    EOR #$90 ; A = &B0 (BCS) or &90 (BCC)            ; is the velocity positive or negative?
+    EOR #$B0 ; A = &B0 (BCS) or &90 (BCC)            ; is the velocity positive or negative?
     STA L3634 ; self modifying code
-    EOR #$76
-    STA L3636 ; A = &c6 (DEC) or &e6 (INC)            ; self modifying code
-    LDA velocity_x
+    CMP #$A0                    ; C = 0 if it is negative: then every x step comes with C = 1, and adds one less.  (An x velocity of 0
+    LDA velocity_x              ; becomes &FF: with C = 1 it changes nothing and carries always, which for a negative velocity, as its
+    SBC #$00                    ; bit 6 says it is, is no new column)
     STA p_lg_los_vx+1           ; SMC
     LSR A
     AND #$20
     EOR #$90
     STA L3642 ; A = &b0 (BCS) or &90 (BCC)            ; self modifying code
-    EOR #$76
-    STA L3644 ; A = &c6 (DEC) or &e6 (INC)            ; self modifying code
-    ; (WG-b, worst-ten finding 4) the line is at most 255 steps of at most &20 (every caller's velocities are
-    ; determine_velocities_from_angle's of magnitude &20): 8,160 of a row's 256ths, under 32 rows.  The water test's carry can
-    ; change only where the line crosses the level or the map's top/bottom wrap: with the start 33 rows or more from the level
-    ; (X = square_y - water_level less the borrow: 33 or more, or -35 or less) and square_y in 32 .. 223 it cannot, so the test would
-    ; pass at every step: it is skipped by the game's own switch, which every exit sets back to &FF
-    ; (WG-b2) by the line's own length: m = the whole rows between (X, or its complement below the level); the line moves at most
-    ; distance_left / 8 rows; 8m >= distance_left and it cannot reach the level (at exactly the level from below-side the carry
-    ; is as at the start).  32 rows or more: always
 .p_los_wr
-    LDA #$00                    ; SMC: the rows
-    BPL P%+4
-    EOR #$FF
-    CMP #32
-    BCS p_lg_los_wf
-    ASL A
-    ASL A
-    ASL A
-    CMP this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
+    LDA #$00                    ; SMC: the longest line that cannot meet the water's level (los_w)
+    CMP p_lg_los_l0+1
     BCC p_lg_los_wk
-.p_lg_los_wf
-    LDA square_y
-    SBC #32                     ; (C = 1)
-    CMP #192
-    BCS p_lg_los_wk
     LSR los_consider_water
-    LDA #LO(los_ignore_water - (L3642+2))
+    LDY #LO(los_ignore_water - (L3642+2))
     EQUB &2C
 .p_lg_los_wk
-    LDA #LO(p_lg_los_w - (L3642+2))
-    STA p_lg_los_ow
+    LDY #LO(p_lg_los_w - (L3642+2))
+    STY p_lg_los_ow
     ; (P56, worst-ten findings 17 and 24) every line from the same object starts with the same square, and if that square holds a background
     ; object with no handler to run here its lookup goes the slow way (some 275 cycles) to the same answer each time.  The last such
-    ; square's answer is kept in the operands below, every byte the lookup leaves.  It is a function of the square alone: the flag is &40
-    ; here, so only the doors' handlers (types 3 and 4) could run; a door leaves &17 or more in square_sprite (door_square_sprite_lookup),
-    ; or 3 or 4 itself when it is the door to be ignored: main/losmemo.6502 keeps neither.  (The key starts as row 0, where no object is)
+    ; square that is open (as below) is kept: it is open.  It is a function of the square alone: the flag is &40
+    ; here, so only the doors' handlers (types 3 and 4) could run; a door leaves &17 or more in square_sprite (door_square_sprite_and_orientations)
+    ; or 3 or 4 itself when it is the door to be ignored: main/losmemo.6502 keeps neither.  (The key starts as row 0, where no object is.)
     LDA square_x
 .p_ls_x
     CMP #$00                    ; SMC: the kept square
@@ -9153,72 +9205,75 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LDA square_y
 .p_ls_y
     CMP #$00                    ; SMC
-    BNE p_ls_m
-.p_ls_0
-    LDA #$00                    ; SMC, and the four below
-    STA support_delta_x_OR_wall_y_start_lookup_pointer
-    LDA #$00
-    STA support_delta_y_OR_wall_y_start_base
-    LDA #$00
-    STA support_overlap_x_low_OR_wall_sprite
-    LDA #$00
-    STA square_sprite
-    LDA #$00
-    STA square_orientation
-    LDA #HI(wall_base_y_lookup)
-    STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4
-    BNE p_ls_n                  ; (always)
+    BEQ p_ls_n
 .p_ls_m
     JSR get_wall_start_7c_7f
+    LDA #$7F
+    CMP support_overlap_x_low_OR_wall_sprite
+    LDA support_delta_y_OR_wall_y_start_base
+    ADC #$00
+    ORA support_delta_x_OR_wall_y_start_lookup_pointer
+    BNE p_ls_t
+    LDY p_lg_los_ow
     LDA square_sprite
     CMP #$10
     BCS p_ls_n                  ; (a plain square: the memo has it)
     JMP p_ls_st                 ; (main memory: kept, unless it is a door)
-.p_ls_n
-    ; (LOS: v3's patch 0019, the line-of-sight loop, for this build: an/LOS.md.  X counts distance_left down (the object is
-    ; kept in p_lg_los_ob/ob2; get_wall_start keeps X); distance = the count at the start - X, and both are written at the
-    ; exits only (with background_processing_flag = &40 the only handlers get_wall_start can run are the doors', which read
-    ; and write neither &83 nor &84 and leave at their BVS).  The velocities are ADC # immediates.  A square is open when
-    ; get_wall_start leaves the pointer's low byte 0 and wall_y_start_base = (wall_sprite bit 7 ? 0 : &FF): the original's
-    ; test then finds N = 1 at every column and every square_y_low_max, so it is skipped (JMP at p_lg_los_op).  Exact for
-    ; any bytes get_wall_start leaves (the test reads only those).  square_y_low_max (&81) and the column (Y) are made only
-    ; when the test runs, and made at the exits that need them (the normal exit, the water's), so every exit leaves A, X, Y,
-    ; C, V, &81, &83, &84 as the original's.  Out of line: p_lg_los_wet, p_lg_los_wall, p_lg_los_yo after L3683)
-    LDA this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; distance_left at the start
-    STA p_lg_los_l0+1           ; SMC
-    TAX                         ; X = distance_left from here on
+.p_lg_los_yo                    ; (LOS) a new row: C is the velocity's sign turned round
+    BCC p_lg_los_yi
+    INC square_y
+    EQUB &2C
+.p_lg_los_yi
+    DEC square_y
+    JSR get_wall_start_7c_7f    ; and the new square's open flag, then the x step
     LDY p_lg_los_ow
     LDA #$7F
     CMP support_overlap_x_low_OR_wall_sprite
     LDA support_delta_y_OR_wall_y_start_base
     ADC #$00
     ORA support_delta_x_OR_wall_y_start_lookup_pointer
-    BEQ p_lg_los_s0
+    BEQ p_lg_los_s2
     LDY #LO(p_lg_los_tst - (L3642+2))
-.p_lg_los_s0
+.p_lg_los_s2
     STY L3642+1
+    LDA p_lg_los_vy+1
+    ASL A                       ; C = the y velocity's sign, as a step that stays in its row leaves it
+    JMP p_lg_los_x
+.p_ls_t
+    LDY #LO(p_lg_los_tst - (L3642+2))
+.p_ls_n
+    ; (LOS: v3's patch 0019, the line-of-sight loop, for this build: an/LOS.md.  X counts distance_left down (the object is
+    ; kept in p_lg_los_ob; get_wall_start keeps X); distance = the count at the start - X, written at the
+    ; exits only (with background_processing_flag = &40 the only handlers get_wall_start can run are the doors', which read
+    ; and write neither &83 nor &84 and leave at their BVS).  The velocities are ADC # immediates, the place's low bytes
+    ; LDA # ones.  A square is open when
+    ; get_wall_start leaves the pointer's low byte 0 and wall_y_start_base = (wall_sprite bit 7 ? 0 : &FF): the original's
+    ; test then finds N = 1 at every column and every square_y_low_max, so it is skipped (Y = the offset of the branch at L3642).  Exact for
+    ; any bytes get_wall_start leaves (the test reads only those).  Out of line: p_lg_los_wall, p_lg_los_yo after L3683)
+    STY L3642+1
+    LDX p_lg_los_l0+1           ; X = distance_left from here on
 .los_loop
-    LDA support_overlap_y_OR_wall_y_start_base_4 ; square_y_low                                  ; consider the next point on our route
+.los_yl
+    LDA #$00                    ; SMC: square_y_low                              ; consider the next point on our line of sight
     CLC
 .p_lg_los_vy
     ADC #$00                    ; SMC: velocity_y
-    STA support_overlap_y_OR_wall_y_start_base_4 ; square_y_low
+    STA los_yl+1
 .L3634
-    BCS p_lg_los_x              ; SMC: BCS or BCC (los_dir)
-.L3636
-    INC square_y                ; SMC: INC or DEC (los_dir)
-    JSR get_wall_start_7c_7f
-    JMP p_lg_los_yo             ; (the new square's open flag, out of line; back at p_lg_los_x)
+    BCS p_lg_los_yo             ; SMC: BCS or BCC (los_v): the new row and its square's open flag, out of line; back at p_lg_los_x
 .p_lg_los_x
-    LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4 ; square_x_low
-    CLC
+.los_xl
+    LDA #$00                    ; SMC: square_x_low
 .p_lg_los_vx
-    ADC #$00                    ; SMC: velocity_x
-    STA support_overlap_x_OR_wall_y_start_lookup_pointer_4 ; square_x_low
+    ADC #$00                    ; SMC: velocity_x, less one if C = 1 here: it is the y velocity's sign
+    STA los_xl+1
 .L3642
-    BCS p_lg_los_w
-.L3644
-    INC square_x                ; SMC: INC or DEC (los_dir)
+    BCS p_lg_los_w              ; SMC: BCS or BCC, and the offset: p_lg_los_tst, p_lg_los_w or los_ignore_water
+    BCC p_lg_los_xi             ; (a new column: C is the velocity's sign turned round)
+    INC square_x
+    EQUB &2C
+.p_lg_los_xi
+    DEC square_x
     JSR get_wall_start_7c_7f
     LDY p_lg_los_ow
     LDA #$7F
@@ -9229,7 +9284,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     BEQ p_lg_los_s1
     LDY #LO(p_lg_los_tst - (L3642+2))
     STY L3642+1
-    LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4 ; square_x_low
+    LDA los_xl+1 ; square_x_low
 .p_lg_los_tst
     AND #$E0                    ; check whether there's a wall there
     ASL A
@@ -9237,36 +9292,35 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     ROL A
     ROL A
     TAY                         ; (C = 0, as the original's)
-    LDA support_overlap_y_OR_wall_y_start_base_4 ; square_y_low_max, as the original's step made it
+    LDA los_yl+1 ; square_y_low_max, as the original's step made it
     AND #$F8
     ORA #$04
-    STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4 ; square_y_low_max
+    STA p_lg_los_mx+1           ; SMC: square_y_low_max
     LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y ; wall_y_start_lookup_pointer
     ADC support_delta_y_OR_wall_y_start_base
     BCC p_lg_los_n
     LDA #$FF
 .p_lg_los_n
-    CMP support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4 ; square_y_low_max
+.p_lg_los_mx
+    CMP #$00                    ; SMC: square_y_low_max
     ROR A
     EOR support_overlap_x_low_OR_wall_sprite
     BPL p_lg_los_wall           ; if so, there's an obstruction
 .p_lg_los_w
     BIT los_consider_water
     BPL los_ignore_water ; is water considered a barrier?
-    LDA support_overlap_y_OR_wall_y_start_base_4 ; square_y_low
+    LDA los_yl+1 ; square_y_low
     CMP water_level_low                             ; if so, have we passed through the water?
     LDA square_y
     SBC water_level                                 ; if so, there's an obstruction
 .L3670
-    BCC p_lg_los_wet            ; SMC: BCC or BCS (los_dir)
+    BCC p_lg_los_wall           ; SMC: BCC or BCS (los_w)
 .los_ignore_water
     DEX
     BNE los_loop
-    STX this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; distance_left = 0
 .p_lg_los_l0
     LDA #$00                    ; SMC: distance_left at the start
     STA distance_OR_wall_sprite_4 ; distance
-    JSR p_lg_los_col            ; (WG-b: the two exits' one copy, eight bytes back) square_y_low_max and the column, as the last step left them
 .p_lg_los_ob
     LDX #$00                    ; SMC: the object
     CLC ; no obstructions found; return carry clear
@@ -9278,49 +9332,18 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STA los_consider_water                          ; consider water unless otherwise ignored
 .L3683
     RTS
-.p_lg_los_wet                   ; (LOS) the water stops the line: the column and square_y_low_max as the original's step left them
-    JSR p_lg_los_col            ; (V from the SBC is kept through it: no ADC, SBC or BIT there; the PHP below takes it)
-.p_lg_los_wall                  ; (LOS) a wall: Y and &81 are the original's already
-.p_lg_los_ob1
-    STX this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; distance_left
+.p_lg_los_s1
+    STY L3642+1
+    BEQ p_lg_los_w              ; (always: STY keeps Z)
+.p_lg_los_ow EQUB 0
+.p_lg_los_wall                  ; (LOS) a wall, or the water
     TXA
     EOR #$FF
     SEC
-.p_lg_los_l0b
-    ADC p_lg_los_l0+1                    ; SMC: distance_left at the start; distance = start - X
+    ADC p_lg_los_l0+1           ; distance = start - X
     STA distance_OR_wall_sprite_4 ; distance
-.p_lg_los_ob2
-    LDX p_lg_los_ob+1                    ; SMC: the object
+    LDX p_lg_los_ob+1           ; the object
     JMP leave_with_carry_set
-.p_lg_los_col
-    LDA support_overlap_y_OR_wall_y_start_base_4
-    AND #$F8
-    ORA #$04
-    STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4
-    LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4
-    AND #$E0
-    ASL A
-    ROL A
-    ROL A
-    ROL A
-    TAY
-    RTS
-.p_lg_los_s1
-    STY L3642+1
-    BEQ p_lg_los_w
-.p_lg_los_ow EQUB 0
-.p_lg_los_yo                    ; (LOS) after the y step's get_wall_start: the new square's open flag, then the x ste
-    LDY p_lg_los_ow
-    LDA #$7F
-    CMP support_overlap_x_low_OR_wall_sprite
-    LDA support_delta_y_OR_wall_y_start_base
-    ADC #$00
-    ORA support_delta_x_OR_wall_y_start_lookup_pointer
-    BEQ p_lg_los_s2
-    LDY #LO(p_lg_los_tst - (L3642+2))
-.p_lg_los_s2
-    STY L3642+1
-    JMP p_lg_los_x
 
 ; Area: cold
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -10192,8 +10215,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 ; Area: hot
 .nearest_object
     equb $00
-.find_first_7f
-    equb $00
 .find_second
     equb $00
 ; Area: low
@@ -10220,7 +10241,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     ROR find_carry                                    ; note whether we're finding or counting
     STA find_first
     AND #$7F
-    STA find_first_7f
+    STA fo_f+1                  ; SMC: the first type
     STY find_second
     LDX #$FF
     STX nearest_object                              ; initially &ff
@@ -10231,43 +10252,65 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     JSR increment_timers
     AND #$0F
     STA zp_various_a3 ; rnd_0f                                        ; get a random number &00 - &0f
+    ; (P94: what find_second asks for as a range of types: from fo_l + 1, fo_w + 1 of them)
+    TYA
+    BMI fo_rg                   ; an object range
+    STA fo_l+1                  ; SMC: one type
+    LDA #$01
+    BNE fo_go                   ; (always)
+.fo_rg
+    AND #$7F
+    TAY
+    LDA object_type_ranges,Y
+    STA fo_l+1                  ; SMC
+    LDA object_type_ranges+1,Y  ; (nobody asks for the last range, 9)
+    SEC
+    SBC fo_l+1
+.fo_go
+    STA fo_w+1                  ; SMC
     LDX #$0F
 .find_object_object_loop
-    TXA                                             ; Port: loop counter kept in X; zp_various_9e (y_store) written only for slots that exist
-    EOR zp_various_a3 ; rnd_0f
+    TXA                                             ; Port: loop counter kept in X; zp_various_9e (y_store) written only for slots that match
+    EOR zp_various_a3 ; rnd_0f                      ; (not an operand: a door's handler in a line of sight below may change it)
     TAY
     LDA object_stack_y,Y                           ; consider the objects in turn
     BEQ find_object_skip                            ; does it exist? if not, move to next
-    STX zp_various_9e ; y_store                                       ; starting at that random place
-    CPY current_object
-    BEQ find_object_next_object                     ; don't consider the npc
     LDA object_stack_type,Y
-    BNE find_object_object_not_player               ; is the object the player?
+    BEQ fo_pl                                       ; is the object the player?
+.fo_f
+    CMP #$00                                        ; SMC: is it the type we're interested in?
+    BEQ L3C71
+    SEC
+.fo_l
+    SBC #$00                                        ; SMC
+.fo_w
+    CMP #$00                                        ; SMC: or one of the second's?
+    BCC fo_2
+.fo_nx
+    DEX
+    BPL find_object_object_loop
+    BMI fo_fix                                      ; (always) the last slot was passed over: A as its tests left it
+.fo_pl
     BIT find_first
-    BMI L3C71 ; if find_first & &80, then note that in result
-.find_object_object_not_player
-    CMP find_first_7f                               ; is it the type we're interested in?
-    BNE find_object_not_special
+    BPL fo_f ; if find_first & &80, then note that in result
+    CPY current_object                              ; (C as this leaves it goes into the random numbers below; the other ways' is 1)
+    BEQ fo_nx
+    LDA zp_various_a0 ; result
+    ORA #$01
+    BNE find_object_found_one
 .L3C71
     LDA zp_various_a0 ; result
     ORA #$01 ; if so, note it in the result
-    BNE find_object_found_one
-.find_object_not_special
-    BIT find_second
-    BPL find_object_y_positive
-    LDX #$0A                                        ; Port: convert_object_to_range_a inlined (loop of 4 insns)
-.find_object_rng
-    DEX
-    CMP object_type_ranges,X
-    BCC find_object_rng                             ; returns object range in X
-    TXA
-    ORA #$80 ; A = range | &80
-.find_object_y_positive
-    CMP find_second                                 ; in other words, if in_Y & &80
-    BNE find_object_next_object                     ; only count results not in our range
+    BNE fo_m
+.fo_2
     LDA zp_various_a0 ; result                                        ; (the range set by find_second &7f)
     AND #$02 ; clear bottom bit of result
+.fo_m
+    CPY current_object
+    BEQ fo_nx                                       ; don't consider the npc
+    SEC
 .find_object_found_one
+    STX zp_various_9e ; y_store
     AND #$03
     STA zp_various_a0 ; result
     TAX
@@ -10298,6 +10341,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .find_object_skip
     DEX
     BPL find_object_object_loop                     ; until we've done all sixteen
+.fo_end
     INX                                             ; X = 0: the original left zp_various_9e = 0 (last y_store) and Y = $FF here
     STX zp_various_9e
     LDY #$FF
@@ -10305,6 +10349,24 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LSR zp_various_a0 ; result                                        ; carry set to be result & &02
     LDX nearest_object
     RTS
+    ; (P94) the last slot (Y) matched nothing or was the object itself: A as it was left (random numbers are made of it): the object's own y,
+    ; or the type, or for a range the type's range and &80
+.fo_fix
+    LDA object_stack_y,Y
+    CPY current_object
+    BEQ fo_end
+    LDA object_stack_type,Y
+    BIT find_second
+    BPL fo_end
+    LDX #$0A
+.fo_fr
+    DEX
+    CMP object_type_ranges,X
+    BCC fo_fr
+    TXA
+    ORA #$80
+    LDX #$FF
+    BMI fo_end                                      ; port: ok (always)
 ; Area: cold
 .o_b23                         ; (g84: outlined from lines 13773-13778 of the installed source: rare on every profile; a block of its own for the placement)
     LDA #$00
@@ -10899,16 +10961,9 @@ ENDIF
     BVC L3FD9
     INX ; or blue if &09 & &80.
 .L3FD9
-    JSR reserve_object_for_background_type_X
-    BEQ L3FEA
-    BCS L3FE9
-    BIT square_orientation
-    BVC L3FE6
-    LDA #$00
-.L3FE6
-    STA object_stack_y_low,Y
-.L3FE9
-    RTS
+    LDA #$10                    ; (P95: reserve_object_for_background_type_X's own first test: in most passes no object is to be made)
+    BIT background_processing_flag
+    BNE mush_mk
 .L3FEA
     LDA square_orientation
     ASL A
@@ -10930,6 +10985,17 @@ ENDIF
 .handle_lightning
     LDY #$4D
     BNE add_wind_like_particles
+.mush_mk
+    JSR reserve_object_for_background_type_X
+    BEQ L3FEA
+    BCS L3FE9
+    BIT square_orientation
+    BVC L3FE6
+    LDA #$00
+.L3FE6
+    STA object_stack_y_low,Y
+.L3FE9
+    RTS
 ;;  X = mushroom flavour - 0 = red, 1 = blue
 .add_to_mushroom_daze
     LDA #$3F

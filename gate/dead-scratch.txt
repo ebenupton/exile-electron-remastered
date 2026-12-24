@@ -24,3 +24,7 @@ af P70 strip_length
 31:7f P67 player_crawling (bits 0-6: other objects' collisions, shifted down; only bit 7 is ever tested)
 14 P80 this_object_tx
 16 P80 this_object_ty
+88 P92 stack_object_x_centre_low
+8a P92 stack_object_y_centre_low
+8c P92 stack_object_x_centre
+8e P92 stack_object_y_centre
