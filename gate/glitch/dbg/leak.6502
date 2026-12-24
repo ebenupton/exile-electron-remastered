@@ -1,0 +1,260 @@
+\ leak.6502 -- the leak test's disc (gate/glitch/dbg/mkleak.sh): is &FEn7 the mode register too, and whose byte does a write to it show?  A write to a ULA register while a 20K mode's display is fetched takes that byte's place on
+\ the screen: RAM[&7E00 + the address's low byte], as it is thought (tile/ek/docs/ULA-NOTES.md 15.4).  MODE 2.  &7En7 of the address tried is green, &7E07 red, the other fourteen blue.
+\ Band A (lines 112-167): seven writes a line of the mode that is on already.  Band B (lines 176-231, cyan): MODE 4 written by the address tried, MODE 2 back by &FE07 11 us later: dashes if the address is the mode register
+OSWRCH = &FFEE : ROMC = &F4 : zp = &70
+ORG &1D00
+.go
+    LDA #0
+    STA n
+    SEI                         \ (the OS's interrupt would page its own bank back)
+    LDX #0                      \ a bank of sideways RAM: the first that holds what is written to it
+.fb
+    LDA banks,X
+    BMI none
+    JSR page
+    LDA &8000
+    STA zp
+    EOR #&FF
+    STA &8000
+    CMP &8000
+    PHP
+    LDA zp
+    STA &8000
+    PLP
+    BEQ got
+    INX
+    BNE fb
+.none
+    LDA ROMC
+    JSR page
+    CLI
+    LDX #m_no - txt
+    JSR print
+    RTS
+.got
+    STX bk
+    LDY #0
+.cp
+    LDA code,Y
+    STA &8000,Y
+    LDA code + 256,Y
+    STA &8100,Y
+    INY
+    BNE cp
+    LDA ROMC
+    JSR page
+    CLI
+.next
+    LDX #m_t - txt              \ the page, by the OS
+    JSR print
+    LDA n
+    JSR hex1
+    LDX #m_u - txt
+    JSR print
+    LDX #0                      \ band B: rows 22 to 28 cyan
+    LDA #&3C
+.cy
+    STA &3000 + 640 * 22,X
+    STA &3000 + 640 * 22 + 256 * 1,X
+    STA &3000 + 640 * 22 + 256 * 2,X
+    STA &3000 + 640 * 22 + 256 * 3,X
+    STA &3000 + 640 * 22 + 256 * 4,X
+    STA &3000 + 640 * 22 + 256 * 5,X
+    STA &3000 + 640 * 22 + 256 * 6,X
+    STA &3000 + 640 * 22 + 256 * 7,X
+    STA &3000 + 640 * 22 + 256 * 8,X
+    STA &3000 + 640 * 22 + 256 * 9,X
+    STA &3000 + 640 * 22 + 256 * 10,X
+    STA &3000 + 640 * 22 + 256 * 11,X
+    STA &3000 + 640 * 22 + 256 * 12,X
+    STA &3000 + 640 * 22 + 256 * 13,X
+    STA &3000 + 640 * 22 + 256 * 14,X
+    STA &3000 + 640 * 22 + 256 * 15,X
+    STA &3000 + 640 * 22 + 256 * 16,X
+    STA &3000 + 640 * 29 - 256,X
+    INX
+    BNE cy
+    LDX #7                      \ the sixteen bytes: blue; &7E07 red; the one tried green
+    LDA #&30
+.by
+    STA &7E00,X
+    PHA
+    TXA
+    CLC
+    ADC #16
+    TAX
+    PLA
+    BCC by
+    LDA #&03
+    STA &7E07
+    LDA n
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    ORA #7
+    TAX
+    LDA #&0C
+    STA &7E00,X
+    SEI
+    LDY bk
+    LDA banks,Y
+    TAY                         \ (Y = the bank)
+    JSR page
+    JSR &8000                   \ X = the address's low byte.  Back when SPACE is pressed
+    LDA ROMC
+    JSR page
+    CLI
+    LDX n
+    INX
+    TXA
+    AND #15
+    STA n
+    JMP next
+.page                           \ by way of 12, as the game's loader
+    PHA
+    LDA #12
+    STA &FE05
+    PLA
+    STA &FE05
+    RTS
+.hex1
+    CMP #10
+    BCC P% + 4
+    ADC #6
+    ADC #48
+    JMP OSWRCH
+.print
+    LDA txt,X
+    CMP #&FF
+    BEQ pr_x
+    JSR OSWRCH
+    INX
+    BNE print
+.pr_x
+    RTS
+.n      EQUB 0
+.bk     EQUB 0
+.banks  EQUB 4, 5, 6, 7, 0, 1, 2, 3, 13, 14, 15, &FF
+.txt
+.m_t    EQUB 22, 2, 23, 1, 0, 0, 0, 0, 0, 0, 0, 0, 17, 7
+        EQUS 10, "ULA LEAK TEST", 31, 0, 3, "ADDRESS ", 17, 3, "&FE", &FF
+.m_u    EQUS "7", 17, 7, 31, 0, 5, "SPACE: THE NEXT ONE", 31, 0, 7, "A: WHICH COLOUR?", 31, 0, 9, 17, 2, "GREEN: ITS OWN", 31, 0, 10, 17, 1, "RED: &7E07", 31, 0, 11, 17, 4, "BLUE: ANOTHER"
+        EQUS 31, 0, 14, 17, 7, "A", 31, 0, 21, "B: DASHES OR PLAIN?", &FF
+.m_no   EQUS "No sideways RAM found", 13, 10, &FF
+ASSERT P% - txt < 256
+\ ---- in the sideways bank (2 MHz, not held up by the display)
+.code
+ORG &8000
+.t0
+    STY t_bk
+    LDY #OPS - 1                \ the address's low byte into the eight writes
+.t1
+    LDA ops_l,Y
+    STA t2 + 1
+    TXA
+.t2
+    STA &8000                   \ (SMC: the operands are all in this page)
+    DEY
+    BPL t1
+    LDX #mre - mrs - 1          \ the key's reading, in main memory
+.t3
+    LDA mrs,X
+    STA &0900,X
+    DEX
+    BPL t3
+    LDA t_bk
+    STA &0900 + m_b + 1 - mrs
+    ORA #&30
+    STA t_c + 1
+.t4                             \ no key of the last press down
+    JSR &0900
+    BNE t4
+.field
+.t_c
+    LDA #0
+    STA &FE05
+.t5
+    LDA &FE00                   \ line 99
+    AND #8
+    BEQ t5
+    LDX #13                     \ on to line 112: a read that waits for each line's end
+.t6
+    LDA &3000
+    LDY #11
+.t7
+    DEY
+    BNE t7
+    DEX
+    BNE t6
+    LDX #56
+.la
+    LDA &3000                   \ S: h 648
+    LDY #12                     \ to h 160 or so of the next line
+.la1
+    DEY
+    BNE la1
+    LDA #&12                    \ MODE 2: no change
+.w0 STA &FE07
+.w1 STA &FE07
+.w2 STA &FE07
+.w3 STA &FE07
+.w4 STA &FE07
+.w5 STA &FE07
+.w6 STA &FE07
+    DEX
+    BNE la
+    LDX #8                      \ on to line 176
+.t8
+    LDA &3000
+    LDY #11
+.t9
+    DEY
+    BNE t9
+    DEX
+    BNE t8
+    LDX #56
+.lb
+    LDA &3000
+    LDY #12
+.lb1
+    DEY
+    BNE lb1
+    LDA #&22                    \ MODE 4, by the address tried
+.wa STA &FE07
+    LDY #3
+    DEY
+    BNE P% - 1
+    LDA #&12
+    STA &FE07
+    DEX
+    BNE lb
+    JSR &0900
+    BEQ field
+    RTS
+OPS = 8
+.ops_l  EQUB LO(w0 + 1), LO(w1 + 1), LO(w2 + 1), LO(w3 + 1), LO(w4 + 1), LO(w5 + 1), LO(w6 + 1), LO(wa + 1)
+.t_bk   EQUB 0
+.mrs                            \ A = SPACE or RETURN down
+    LDA #8
+    STA &FE05
+    LDA &BFFE
+    AND #8
+    STA zp
+    LDA &BFFD
+    AND #4
+    ORA zp
+    PHA
+    LDA #12
+    STA &FE05
+.m_b
+    LDA #0
+    STA &FE05
+    PLA
+    RTS
+.mre
+.te
+ASSERT HI(wa) = &80 AND HI(la) = HI(w6) AND HI(lb) = HI(lb1) AND te <= &8200
+COPYBLOCK &8000, &8200, code
+SAVE "build/stage/leak/LEAK", go, code + &200, go
+PRINT "leak test", ~go, ~(code + &200)

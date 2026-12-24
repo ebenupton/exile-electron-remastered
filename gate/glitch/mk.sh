@@ -1,6 +1,7 @@
 #!/bin/bash
 # mk.sh: build/stage/glitch/elkx-g: the real-time emulator (as gate/outs/mkouts.sh's) with the ElkSD128's own paging latch, its 6522 at &FCB0 (timers 1 and 2, IFR, IER, ACR: enough for a program that only times), faults to order,
 # and a log of where every field's display registers were written and what start the ULA then took.  Commands, beside elkx's:
+# ELKLEAK (for looking at the leak test's disc under each guess, dbg/mkleak.py; a gate never sets it): own: a write to &FExx in a MODE 2 line's fetches shows RAM[&7Exx]; base: RAM[&7E0x].  ELKNOALIAS: a write to &FE10-&FEFF does nothing
 # ELKVIA: empty: no 6522; nt: one without timers, as the user's ElkSD128 has (T1 reads one value: the recorder's photograph, 2026-12-24); else a whole one
 #   glog FILE IRQPC        a line a field: field parity | &FE02 v h value | &FE03 v h value | the last &FE07 before line 0 v h value | the lock's marker v h | the interrupt's entry v h | the first address fetched, the first on line 60 | FE07 writes on lines 0-40
 #   slog FILE              every write of &FE02, &FE03 (W field parity v h reg value), and of each field with one, or following one, how many of its pixels were lit (F field parity lit)
@@ -41,6 +42,7 @@ x = rep(x, "	forceinline Cycles perform_bus_operation(const CPU::MOS6502::BusOpe
 			case 5: via_.l1 = uint16_t((via_.l1 & 0xff) | v << 8); via_.c1 = via_.l1; via_.t1 = g_now; via_.ifr &= ~0x40; break; case 8: via_.l2 = v; break; case 9: via_.c2 = uint16_t(v << 8 | via_.l2); via_.t2 = g_now; via_.ifr &= ~0x20; break;
 			case 11: via_.acr = v; break; case 12: via_.pcr = v; break; case 13: via_.ifr &= ~v; break; case 14: if(v & 0x80) via_.ier |= v & 0x7f; else via_.ier &= ~v; break; } }
 	const int g_latch = std::getenv("ELKLATCH") ? std::atoi(std::getenv("ELKLATCH")) : 768; std::vector<std::pair<int, uint8_t>> g_held; uint8_t *g_used = nullptr;
+	struct LK { uint16_t v, h, a; }; std::vector<LK> g_leaks; const int g_leak = !std::getenv("ELKLEAK") ? 0 : std::getenv("ELKLEAK")[0] == 'o' ? 1 : 2; const bool g_noal = std::getenv("ELKNOALIAS") != nullptr;
 	const bool g_ferr = std::getenv("ELKFERR") && *std::getenv("ELKFERR"); bool g_m7 = false;
 	const bool g_via = std::getenv("ELKVIA") && *std::getenv("ELKVIA");
 	forceinline Cycles perform_bus_operation(const CPU::MOS6502::BusOperation operation, const uint16_t address, uint8_t *const value) {
@@ -51,6 +53,8 @@ x = rep(x, "	forceinline Cycles perform_bus_operation(const CPU::MOS6502::BusOpe
 		const auto [g_c, g_v] = g_r; const Cycles cycles = g_c + Cycles(g_ex); const uint8_t video_interrupts = g_v | g_vi; g_now += cycles.template as<int>();
 		signal_interrupt(video_interrupts);
 		if(g_drop) return cycles;
+		if(g_leak && !is_read(operation) && (address & 0xff00) == 0xfe00 && video_.v_count_ < 256 && video_.h_count_ < 640) g_leaks.push_back({uint16_t(video_.v_count_), uint16_t(video_.h_count_), g_leak == 1 ? uint16_t(address & 0x7fff) : uint16_t(address & 0x7f0f)});
+		if(g_noal && !is_read(operation) && (address & 0xff00) == 0xfe00 && (address & 0xf0)) return cycles;
 		if(g_latch) { if(!g_held.empty() && video_.v_count_ < 200) { for(auto &w : g_held) video_.write(w.first, w.second); g_held.clear(); }	// (ELKLATCH=H: a ULA that takes the start at tick H of the field's last line: what is written after that waits for the next)
 			if(!is_read(operation) && (address == 0xfe02 || address == 0xfe03) && video_.v_count_ == video_.v_total() && video_.h_count_ >= g_latch) { g_held.push_back({address, *value}); if(video_.capture) video_.capture->io.push_back({uint16_t(video_.v_count_), uint16_t(video_.h_count_), uint8_t(address), *value, true}); return cycles; } }
 		if(g_used && address < 0x8000) g_used[address] |= operation == CPU::MOS6502::BusOperation::ReadOpcode ? 4 : is_read(operation) ? 1 : 2;
@@ -76,6 +80,7 @@ x = rep(x, H, """	// (glitch)
 			if(m.video_.v_count_ == 120) { if(GF *f = g_on("parity")) { m.video_.field_ = !m.video_.field_; f->done = true; } if(GF *f = g_on("spurious")) { m.video_.write(0xfe00 + f->a, uint8_t(f->b)); f->done = true; } } }
 """)
 x = rep(x, "		const auto *c = m.video_.completed; if(!c) return;\n", """		const auto *c = m.video_.completed; if(!c) return;
+		if(m.g_leak) { auto *cw = const_cast<std::remove_const_t<std::remove_pointer_t<decltype(c)>> *>(c); for(const auto &k : m.g_leaks) { const uint8_t b = m.ram_[k.a]; const int x = k.h & ~7; for(int q = 0; q < 8; q++) { const uint8_t t = q < 4 ? b >> 1 : b; cw->pix[k.v][x + q] = uint8_t((t & 1) << 2 | (t >> 1 & 2) | (t >> 4 & 1)); } } m.g_leaks.clear(); }
 		if(g_f) { int e[6] = {-1, -1, -1, -1, -1, -1}, d[3] = {-1, -1, -1}, mk = -1, mh = -1, n7 = 0; bool f7 = false; for(const auto &a : c->io) { if(a.write && a.v >= 300) for(int q = 0; q < 3; q++) if(a.reg == (q == 2 ? 7 : 2 + q)) { e[2 * q] = a.v; e[2 * q + 1] = a.h; d[q] = a.value; } if(a.write && a.reg == 7 && a.v < 40) { f7 = true; n7++; } if(!a.write && a.reg == 0 && !f7) { mk = a.v; mh = a.h; } }
 			int a0 = 0xffff, a1 = 0xffff; for(int q = 0; q < 128 && a0 == 0xffff; q++) a0 = c->addr[0][q]; for(int q = 0; q < 128 && a1 == 0xffff; q++) a1 = c->addr[60][q];
 			std::fprintf(g_f, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\\n", oldfield, int(c->field), e[0], e[1], d[0], e[2], e[3], d[1], e[4], e[5], d[2], mk, mh, g_iv, g_ih, a0, a1, n7); std::fflush(g_f); }
