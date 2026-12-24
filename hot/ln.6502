@@ -300,6 +300,8 @@ NEXT
     CLC
     ADC x_nc                    \ after its last a JMP to the next line stands in a block's place
     TAY
+    CPY #9                      \ (E82) C = 1: its last column is the odd image's ninth, which the queue does not get (ln_9): not in the queue's cost either.  It was, for eight columns and fewer: the
+    PHP                         \ slot, whose ledger is exact by the cost, ended up to four lines short, and the next field's lock was early
     LDA ln_18,Y
     CLC
     ADC #LO(ln_r0)
@@ -323,6 +325,9 @@ NEXT
     LDA #HI(ln_nx)
     STA ln_b + 2,X
     LDY x_nc
+    PLP
+    BCC P% + 3
+    DEY
     LDA ln_qc - 1,Y
     STA ln_q + 1
 .ln_g2
@@ -346,7 +351,7 @@ NEXT
     JMP ln_nx
 .ln_11      FOR k, 0, 9 : EQUB LO(ln_b + k * LN_B) : NEXT
 .ln_18      FOR k, 0, 9 : EQUB (9 - k) * 18 AND &FF : NEXT
-.ln_qc      EQUB 18, 27, 36, 45, 54, 63, 72, 81, 81             \ a cell row's cost in the queue (nine columns: eight)
+.ln_qc      EQUB 18, 27, 36, 45, 54, 63, 72, 81                 \ a cell row's cost in the queue, by its columns
 \ (ln_t: each line's next that has anything (64: none), and last the first one: the even image's, the odd one's (ln_mk): in the pool's third page, after the odd image's last column)
 \ ln_mk: Y = a large image's place (0, 2), just filled (hot/bf.6502): its table.  Y kept (the foreground's scratch, BF_*: the tail may be drawing by lines meanwhile)
 .ln_mk
