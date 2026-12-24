@@ -1,6 +1,13 @@
 # Report: the tidy build (port4) against the baseline (`port` @ `5968c52`)
 
-Date: 2026-12-24 (the eighth round's section added; the rest is as of 2026-12-23, the sixth round). Disc image: `dist/exile-electron.ssd` is fin24, interim.
+Date: 2026-12-24 (the eighth round's section added; the rest is as of 2026-12-23, the sixth round). Disc image: `dist/exile-electron.ssd` is **fin24s**, interim (tag `fin24s`; fin24 beside it as `exile-electron-fin24.ssd`).
+
+## fin24s: the glitch of the real machine cured (24 December, night)
+
+fin24 with one change (docs/engine-patches.md E81): the display start's two bytes are written 60 us earlier, clear of the point at which a real ULA takes them. The user, with the cure on: "Cure works". Through every gate on its own tree: the whole recording's state and pictures,
+the four save proofs, taint, lateness, 60 edge seeds, the tools, sound, the long loops, the start's own gate (at three places a ULA may take it). Loops, lag and pauses are fin24's to the digit (B1 mean 2.330, worst 1% 5.452, longest 9).
+**What it does not pass is what fin24 did not**: FLICK, one field (B2 53000, loop 249; seen again in the pieces). Known besides: 1.5% fewer particles at 53906; 91 still fields while behind.
+Not in it: the scroll's bursts and the leak at &7E07, both next.
 
 ## The short of it
 
