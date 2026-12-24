@@ -151,39 +151,16 @@ CMN = 7
     LDX #2
 .cm_1
     LDA cm_n,X
-    BEQ cm_st
+    BEQ cm_3
     DEC cm_n,X
     STA cm_m
-    BNE cm_3                    \ (always)
-.cm_st                          \ the aim stands: he moves in it
-    SEC
-    LDA cm_p,X
-    SBC this_object_x_low,X
-    STA cm_e,X
-    LDA cm_p+1,X
-    SBC this_object_x,X
-    STA cm_e+1,X
-.cm_3
-    LDA scroll_square_x_velocity_low,X      \ (after cm_e is known: it is nothing after a jump)
-    ORA scroll_square_x_velocity_high,X
-    BEQ P% + 7
-    LDA #CMN
-    STA cm_n,X
-    LDY cm_n,X
-    BEQ cm_5
-    SEC                         \ from him to T ...
+    JSR cm_pe                   \ with him ...
+    SEC                         \ ... and an eighth of what is left to T
     LDA target_square_x_low,X
-    SBC this_object_x_low,X
-    TAY
-    LDA target_square_x,X
-    SBC this_object_x,X
-    STA cm_t+1
-    TYA                         \ ... less from him to the aim
-    SEC
-    SBC cm_e,X
+    SBC cm_p,X
     STA cm_t
-    LDA cm_t+1
-    SBC cm_e+1,X
+    LDA target_square_x,X
+    SBC cm_p+1,X
     LDY #3
 .cm_2
     CMP #&80
@@ -194,30 +171,52 @@ CMN = 7
     TAY
     CLC
     LDA cm_t
-    ADC cm_e,X
-    STA cm_e,X
+    ADC cm_p,X
+    STA cm_p,X
     TYA
-    ADC cm_e+1,X
+    ADC cm_p+1,X
+    STA cm_p+1,X
+.cm_3
+    LDA scroll_square_x_velocity_low,X
+    ORA scroll_square_x_velocity_high,X
+    BEQ P% + 7
+    LDA #CMN
+    STA cm_n,X
+    SEC                         \ from him to the aim
+    LDA cm_p,X
+    SBC this_object_x_low,X
+    STA cm_e,X
+    LDA cm_p+1,X
+    SBC this_object_x,X
     STA cm_e+1,X
-.cm_5
-    LDA cm_e+1,X                \ within the view?
+    LDY #0                      \ is he a square or more from the window's top and left, and a square of his own from the others?
     CMP cm_l,X
-    BCC cm_9
-    LDY cm_n,X
-    BEQ cm_8                    \ (standing, and he is in it: as it was)
-    BNE cm_6                    \ (always)
-.cm_9
-    LDY #0
+    BCC cm_4
+    CMP #&FF
+    BNE cm_8
+.cm_4                           \ no: put there
     ASL A
+    BCC cm_5                    \ (below 0: too far down, or across: &FA, &FD; the others: &FE.FF)
+    CMP #&FE
+    BEQ cm_5
     LDA cm_l,X
-    BCS P% + 5
-    LDA #&FF
-    TAY
+    BCC cm_6                    \ (always: less than &FE)
+.cm_5
+    LDA #&FE
+    DEY
+.cm_6
     STA cm_e+1,X
     TYA
     STA cm_e,X
     INC cm_m
-.cm_6
+    JSR cm_pe
+.cm_8
+    DEX
+    DEX
+    BPL cm_1
+    BMI cm_7
+.cm_l       EQUB &FA, &DB, &FD
+.cm_pe                          \ the aim = him + cm_e; a jump if that is a square or two from where it was, and more
     CLC
     LDA cm_e,X
     ADC this_object_x_low,X
@@ -225,21 +224,17 @@ CMN = 7
     LDA cm_e+1,X
     ADC this_object_x,X
     STA cm_t
-    SEC                         \ a square or two in one loop, and more: a teleport: a jump
+    SEC
     SBC cm_p+1,X
     ADC #1                      \ (C = 1 if it is not less: 0 or 1 of it is 2 or 3 here, -1 is 0)
     CMP #4
     LDA cm_t
     STA cm_p+1,X
-    BCC cm_8
+    BCC cm_9
     LDA #2
     STA gf_up
-.cm_8
-    DEX
-    DEX
-    BMI cm_7
-    JMP cm_1
-.cm_l       EQUB &FA, &DB, &FD  \ (six squares of seven, three of four: the man is a square high at the most)
+.cm_9
+    RTS
 .cm_7
 IF VWM = 0
     LDA cm_m
