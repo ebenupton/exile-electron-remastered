@@ -11,4 +11,5 @@ for e in $(tr ' ' '\n' < bench/gate-list.txt | grep :); do L=${e%%:*}
   echo "$L ($na / $nb loops): $o" >> $O; nl=$((nl + nb))
   { echo "$o" | grep -q "IDENTICAL at every loop" && [ $na = $nb ]; } || bad=$((bad + 1))
 done
+[ $nl = 34382 ] || bad=$((bad + 1))      # (the reference itself whole)
 echo "posab $A $B: 112 positions, $nl loops; $bad not identical (or of another length)" | tee -a $O

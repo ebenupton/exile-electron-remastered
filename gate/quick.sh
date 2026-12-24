@@ -16,3 +16,8 @@ wait
 for m in rt tn; do echo "eqstick $m: $(tail -1 $G/eqstick-$m.out | cut -c1-200)"; done
 for x in A B C; do echo "fxt $x: $(grep -o '^elkrun: [0-9]* loops' $G/fxt$x/fx.log) $(grep -oE 'picture: [0-9]+ checked against the map[^,]*, [0-9]+ with something wrong' $G/fxt$x/fx.log) $(grep -oE 'water[^:]*: [0-9]+ pictures[^;]*, [0-9]+ wrong' $G/fxt$x/fx.log | tail -1 | cut -c1-120)"; done
 for m in def 45 p3 sd; do echo "uiflow $m: $(grep -c '^ok' $G/uf-$m.log) ok, $(grep -c '^FAIL' $G/uf-$m.log) FAIL; $(tail -1 $G/uf-$m.log | cut -c1-120)"; done
+# (the verdict: 2026-12-24: it had none: a run that hung or was not there was only a line without a number) fxt: each its loops and pictures, none wrong; uiflow: 28 checks each; eqstick its own two
+q=0; for x in A B C; do f=$G/fxt$x/fx.log; l=$(grep -oE '^elkrun: [0-9]+ loops' $f | grep -oE '[0-9]+'); p=$(grep -oE 'picture: [0-9]+ checked' $f | grep -oE '[0-9]+'); w=$(grep -oE '[0-9]+ with something wrong' $f | head -1 | grep -oE '^[0-9]+'); [ "${l:-0}" -ge 100 ] && ! grep -q "GAME STOPPED" $f && [ "${p:-0}" -ge 10 ] && [ "${w:-1}" = 0 ] || { q=$((q + 1)); echo "  fxt $x: ${l:-no} loops, ${p:-no} pictures, ${w:-?} wrong"; }; done
+for m in def 45 p3 sd; do [ "$(grep -c '^ok' $G/uf-$m.log)" -ge 28 ] && [ "$(grep -c '^FAIL' $G/uf-$m.log)" = 0 ] || { q=$((q + 1)); echo "  uiflow $m not whole or not right"; }; done
+for m in rt tn; do grep -q "EQSTICK PASS: 608 loops" $G/eqstick-$m.out || { q=$((q + 1)); echo "  eqstick $m"; }; done
+[ $q = 0 ] && echo "QUICK PASS: 3 fxt, 4 uiflow, 2 eqstick, all whole" || echo "QUICK FAIL: $q"
