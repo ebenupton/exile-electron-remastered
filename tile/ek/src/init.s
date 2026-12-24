@@ -179,6 +179,10 @@ ffc:	jsr	ndraw
 ; enter frame_top; this first lock read lands at about h 312 of line 0.  From then on
 ; the field parity (fpar) simply alternates, and frame_tail does the counting.
 	.segment "TAILS"		; (the delay loops of TAILS must not cross a page)
+	.if	PF .and HOSTED
+boot_sync:				; (the playfield bank: its own, tile/pf.6502 pj_sync, does this and more; these bytes are the bank's,
+	.res	PF_BOOTN		; as many as it was: nothing after them moves)
+	.else
 boot_sync:
 	lda	#PALA			; the six palette registers only MODE 2 reads: set once
 	sta	ULA_PAL8+2		; (here, in TAILS, so as not to move CODE: DESIGN.md, "The MODE 2 window")
@@ -239,4 +243,5 @@ bootd:	DELAY	59
 	DELAY	CAL_BREM
 	lda	ULA_STAT		; marker: the last status read before the lock read
 	jmp	frame_top
+	.endif
 

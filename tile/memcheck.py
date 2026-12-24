@@ -16,7 +16,8 @@ TH = int(re.search(r'TH_MAP\s*=\s*&(\w+)', open(f'{here}/../common/ipc.6502').re
 for i, b in enumerate(open(f'{B}/AUXT.bin', 'rb').read()): omem[0xC000 + i] = b
 omem[TH + 6] = 0x00; omem[TH + 7] = 0xC0
 AUXE = 0xC000 + len(open(f'{B}/AUXT.bin', 'rb').read())
-for n in ('ENG_BUILD', 'ENG_SETUP_FRAME', 'ENG_BOOT_SYNC'): omem[E[n]] = 0x60
+for n in ('ENG_BUILD', 'ENG_SETUP_FRAME', 'ENG_FRAME_TOP'): omem[E[n]] = 0x60
+omem.subscribe_to_read([0xFE00], lambda a: 0x0C)   # (jump: the ULA's status: the RTC and display end, always: pj_sync)
 STOP = 0xFFF0; phase = ['?']
 def note(kind):
     def f(addr, *v):

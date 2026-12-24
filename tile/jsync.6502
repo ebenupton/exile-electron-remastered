@@ -1,0 +1,306 @@
+\ jsync.6502 (jump) -- the rest of pf_init's own work, in the pieces of room there are: a square made (pj_type, here, after pf_init), the first
+\ lock (pj_sync) and the ring's clearing (pj_c*) in the engine's odd bytes, never run by it (elkgame's line blocks are shorter than their
+\ 64-byte places), and a square's copies (pj_put) where the engine's boot_sync was
+\ pj_type: the kind of square cj_gi names (bit 7: the gap's zeros) drawn at the pf_t places listed.  A square all of one byte is copied from
+\ the strip buffer, filled with it.  Any other: each of its four cell rows is made at the first place that shows it (pj_mk), and copied from
+\ there to the rest.  Here a tile's set-up: the kernel's palette table, and its sheet columns, four a cell row
+PJ_IDS  = HB + 64
+.pj_type
+    LDA #0
+    LDX cj_gi
+    BMI pj_f0
+    LDA gr_ph,X
+    BNE pj_tl
+    LDA #PF_BGB
+.pj_f0
+    JMP pj_fl
+.pj_tl
+    STA pj_ph+1                 \ the palette table
+    LDA gr_t,X
+    STA pj_eo+1
+    LDA gr_pl,X
+    TAY
+    AND #&F0
+    STA pj_pl+1
+    TYA
+    AND #3
+    TAY
+    LDA pf_ud7,Y                \ the first line's page of columns (bit 3: which half; set before a row's first)
+    ORA #HI(es_ca) OR 8
+    STA pj_pg+1
+    LDA pf_lrm,Y                \ mirrored across: the sheet's columns and halves the other way
+    AND #3
+    STA pj_e3+1
+    ASL A
+    ASL A
+    STA pj_mx+1
+    JSR pj_pt
+    LDY #12
+.pj_id
+    TYA
+    LSR A
+    LSR A
+.pj_eo
+    EOR #0                      \ (4 x the tile, EOR 3 mirrored up-down)
+    TAX
+    LDA eng_tb,X
+    TAX
+    LDA eng_bs0,X
+    STA PJ_IDS,Y
+    LDA eng_bs1,X
+    STA PJ_IDS + 1,Y
+    LDA eng_bs2,X
+    STA PJ_IDS + 2,Y
+    LDA eng_bs3,X
+    STA PJ_IDS + 3,Y
+    DEY
+    DEY
+    DEY
+    DEY
+    BPL pj_id
+    LDA #19                     \ (a row's first gathering: one place)
+    JMP pj_put
+PJ_BACK = P%
+ORG &86C7                       \ (70 bytes after the engine's last variant)
+\ pj_sync: the raster found and the engine's frame entered, as elkgame's boot_sync did it: the RTC (line 99); the count from it to
+\ display end (line 255), half a line shorter in the 313-line field, gives the field's parity; a fixed time from there to line 0.  But
+\ the times counted are work, of a fixed length: the ring's first twelve pages cleared, nine and three
+.pj_sync
+    JSR pj_pal                  \ (Y = the bank, OR &30: the RTC and display end cleared)
+.pj_w1
+    LDA &FE00
+    AND #8
+    BEQ pj_w1
+    STY &FE05
+    JSR pj_c9                   \ (X = 0 after)
+.pj_w2
+    LDA &FE00
+    INX
+    AND #4
+    BEQ pj_w2
+    CPX #PJ_THR                 \ fpar: 1 in the 313-line field, the shorter count
+    LDA #0
+    ROL A
+    EOR #1
+    STA ENG_FPAR
+    JSR pj_c3
+    LDA ENG_TOPMODE             \ line 0's mode, before it, in which the lock's read stalls
+    STA &FE07
+    LDX ENG_FPAR                \ (a line more in the 313-line field: 128 cycles)
+    BEQ pj_s1
+    LDX #25
+.pj_s0
+    DEX
+    BNE pj_s0
+.pj_s1
+    LDX #PJ_REM
+.pj_s2
+    DEX
+    BNE pj_s2
+    LDA &FE00                   \ (the marker the harnesses look for, as before every other lock)
+    JMP ENG_FRAME_TOP           \ (back at the first window's exit)
+ASSERT P% <= &870D
+\ the ring's clearing (section 29, worklist item 42: stores at fixed places, eleven a turn: 8.4 cycles a byte).  pj_ca, pj_cb, pj_cc: the
+\ twenty-three and a half pages from &3C00 to the window's first cell (A = X = 0 before and after the first two).  pj_c9, pj_c3: pj_sync's
+MACRO PJ_CLR base, step, n
+FOR k, 0, n - 1
+    STA base + step * k,X
+NEXT
+    INX
+ENDMACRO
+ORG &815B                       \ (37 bytes) pf_init's end
+.pj_go
+    JSR ENG_SETUP_FRAME
+    LDA ENG_FE02V               \ (the screen start, as the engine's ula_apply)
+    STA &FE02
+    LDA ENG_FE03V
+    STA &FE03
+    JSR pj_sync                 \ (to the first window's exit)
+    LDX #5
+.pi_p
+    LDA pf_palfix,X
+    STA &FE0A,X
+    DEX
+    BPL pi_p
+    RTS
+ASSERT P% <= &8180
+ORG &839B                       \ (37 bytes)
+.pj_ca
+    PJ_CLR &3C00, 256, 11
+    BNE pj_ca
+    RTS
+ASSERT P% <= &83C0
+ORG &845B                       \ (37)
+.pj_cb
+    PJ_CLR &4700, 256, 11
+    BNE pj_cb
+    RTS
+ASSERT P% <= &8480
+ORG &836B                       \ (21)
+.pj_cc
+    PJ_CLR &5200, 128, 3
+    BPL pj_cc
+    RTS
+ASSERT P% <= &8380
+ORG &849B                       \ (37)
+.pj_c9
+    LDA #0
+    TAX
+.pj_c9l
+    PJ_CLR &3000, 256, 9
+    BNE pj_c9l
+    RTS
+ASSERT P% <= &84C0
+ORG &83DD                       \ (35)
+.pj_c3
+    LDA #0
+    TAX
+.pj_c3l
+    PJ_CLR &3900, 128, 6
+    BPL pj_c3l
+    RTS
+ASSERT P% <= &8400
+ORG ENG_BOOT_SYNC               \ (131 bytes: PF_BOOTN)
+\ pj_put: a cell row at a time: up to seven of the places listed gathered (from the last store back), and the row copied to them; a tile's
+\ first time, one, and the row made there
+.pj_put
+    STA pj_fr+1
+    LDA #0
+.pj_r
+    STA pj_rw+1                 \ (4 x the row)
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    STA pj_rl+1                 \ (576 bytes a row)
+    LDA pj_rw+1
+    LSR A
+    STA pj_rh+1
+    LDX pf_t
+    DEX
+.pj_fr
+    LDA #0
+.pj_p
+    STA pj_l+1
+    LDY #21
+.pj_q
+    CLC
+    LDA PJ_LL,X
+.pj_rl
+    ADC #0
+    STA pj_d-2,Y
+    LDA PJ_LH,X
+.pj_rh
+    ADC #0
+    BMI pj_n                    \ (past the ring's end, or before the window's first row: not one of the twenty)
+    CMP #&53
+    BCC pj_n
+    STA pj_d-1,Y
+    DEY
+    DEY
+    DEY
+.pj_n
+    DEX
+    BMI pj_g
+.pj_l
+    CPY #1
+    BCS pj_q
+.pj_g
+    CPY #21
+    BEQ pj_e                    \ (none, and none left)
+    STX pj_v+3
+    LDA pj_l+1
+    CMP #2
+    BCC P% + 5
+    JMP pj_1st
+    STY pj_b+1                  \ (C = 0)
+    LDX #63
+.pj_s
+    LDA HB,X
+.pj_b
+    BCC pj_d                    \ (always: into the stores)
+.pj_d
+FOR n, 0, 6
+    STA &FFFF,X
+NEXT
+    DEX
+    BPL pj_s
+.pj_v
+    LDA #1
+    LDX #0
+    BPL pj_p
+.pj_e
+    JMP pj_nx
+ASSERT P% <= ENG_FRAME_TAIL
+ORG &8329                       \ (23 bytes) the next row
+.pj_nx
+    LDA pj_rw+1
+    CLC
+    ADC #4
+    CMP #16
+    BEQ P% + 5
+    JMP pj_r
+    LDA #0
+    STA pf_t
+    RTS
+ASSERT P% <= &8340
+ORG &8128                       \ (24) a tile's row, at the first place that shows it: where it is copied from after
+.pj_1st
+    LDA pj_d+20
+    STA pj_s+2
+    JSR pj_hi
+    LDA pj_d+19
+    STA pj_s+1
+    JMP pj_mk
+ASSERT P% <= &8140
+\ the kernel: eight lines, two in each of four of the engine's line blocks' odd bytes (21 each); for each, the sheet column's byte (its column,
+\ and its page by the half and the mirrors, written here), the tile's palette table, and the target's page
+PJ_K    = &81AB
+FOR l, 0, 3
+ORG PJ_K + 64 * l
+    LDY es_ca
+    LDA es_pt,Y
+    STA &FF00 + 2 * l,X
+    LDY es_ca
+    LDA es_pt,Y
+    STA &FF01 + 2 * l,X
+IF l < 3
+    JMP PJ_K + 64 * l + 64
+ELSE
+    JMP pj_m2
+ENDIF
+ASSERT P% <= &81C0 + 64 * l
+NEXT
+ORG &841D                       \ (35) A: the target's page
+.pj_hi
+FOR l, 0, 3
+    STA PJ_K + 64 * l + 8
+    STA PJ_K + 64 * l + 17
+NEXT
+    RTS
+ASSERT P% <= &8440
+ORG &82A9                       \ (23, and 20) A: the first line's page of sheet columns (as KHE); C = 0 after
+.pj_kh
+    STA PJ_K + 2
+    EOR #1
+    STA PJ_K + 9 + 2
+    EOR #3
+    STA PJ_K + 64 + 2
+    EOR #1
+    STA PJ_K + 64 + 9 + 2
+    EOR #7
+    JMP pj_kh2
+ASSERT P% <= &82C0
+ORG &82EC
+.pj_kh2
+    STA PJ_K + 128 + 2
+    EOR #1
+    STA PJ_K + 128 + 9 + 2
+    EOR #3
+    STA PJ_K + 192 + 2
+    EOR #1
+    STA PJ_K + 192 + 9 + 2
+    CLC
+    RTS
+ASSERT P% <= &8300
+ORG PJ_BACK

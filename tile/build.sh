@@ -2,7 +2,7 @@
 # tile/build.sh: the playfield bank -> build/pf/PF.bin (16,384 bytes), and the demo disc build/pf/pf.ssd
 set -e
 cd "$(dirname "$0")/.."
-BEEBASM=${BEEBASM:-tools/beebasm}; EK=${ELKGAME:-$HOME/exile/elkgame}; B=build/pf
+BEEBASM=${BEEBASM:-tools/beebasm}; EK=${ELKGAME:-$PWD/tile/ek}; B=build/pf
 export BG8=${BG8:-1}            # (section 50: the background colour 8, colour 0 black always; BG8=0: the images as before)
 mkdir -p $B
 make -s -C "$EK" BUILD=build/pfw SCRMODE=2 HOSTED=1 WINH=128 Y0=30 HOSTBUF=1 HBUF_LIN=1 WIN_W=56 PF=1 SNDBIT=1 WATER=1 WPAGE=0xBD00 WBG8=$BG8 WTAILB=$([ "$BG8" = 1 ] && echo 0xBC00 || echo 0) WCYAN=$BG8 CFG=cfg/pf.cfg build/pfw/elk.bin   # (wa: the water's split: WATER=1, its page at &BD00; its own build directory; cy, section 61: WCYAN, the surface's cyan at every lead-in)

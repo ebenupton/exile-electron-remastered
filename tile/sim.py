@@ -16,12 +16,16 @@ bank = open(f'{B}/PF.bin', 'rb').read()
 W = open('/Users/ebenupton/exile/map/world.bin', 'rb').read(); MW, MH = 4096, 8192
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 2000; rng = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 1)
 KMASK = int(os.environ.get('KMASK', '15')); DET = os.environ.get('DET')
-mpu = MPU(); mem = mpu.memory; mpu.cycletime = list(mpu.cycletime); mpu.cycletime[0xCE] = 6   # (py65 has DEC abs at 3 cycles)
+class Mem(list):   # (jump: the ULA's status reads as the RTC and display end, always: pj_sync)
+    def __setitem__(s, a, v):
+        if type(a) is int and 0xFE00 <= a < 0xFF00: return
+        list.__setitem__(s, a, v)
+mpu = MPU(); mpu.memory = Mem(mpu.memory); mem = mpu.memory; list.__setitem__(mem, 0xFE00, 0x0C); mpu.cycletime = list(mpu.cycletime); mpu.cycletime[0xCE] = 6   # (py65 has DEC abs at 3 cycles)
 for i, b in enumerate(bank): mem[0x8000 + i] = b
 TH = int(re.search(r'TH_MAP\s*=\s*&(\w+)', open(f'{here}/../common/ipc.6502').read()).group(1), 16)   # (wa) the map lookup is the fourth bank's: its tools' copy at &C000 (AUXT.bin), the thunk's JSR pointed at it
 for i, b in enumerate(open(f'{B}/AUXT.bin', 'rb').read()): mem[0xC000 + i] = b
 mem[TH + 6] = 0x00; mem[TH + 7] = 0xC0
-for n in ('ENG_BUILD', 'ENG_SETUP_FRAME', 'ENG_BOOT_SYNC'): mem[E[n]] = 0x60
+for n in ('ENG_BUILD', 'ENG_SETUP_FRAME', 'ENG_FRAME_TOP'): mem[E[n]] = 0x60
 STOP = 0xFFF0
 def call(addr, a=0, x=0, y=0, limit=4000000):
     mpu.a, mpu.x, mpu.y = a, x, y; mpu.sp = 0xFD; mem[0x1FF] = (STOP - 1) >> 8; mem[0x1FE] = (STOP - 1) & 255

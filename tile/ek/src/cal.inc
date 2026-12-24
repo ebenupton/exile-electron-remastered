@@ -36,6 +36,7 @@ CAL_N64   = 1
 CAL_REM   = 10
 
 ; ---- the bootstrap (init.s, boot_sync) ----
+PF_BOOTN  = 131     ; (PF=1: boot_sync's bytes, the bank's to use)
 CAL_BTHR  = $594    ; polls from the RTC flag to display end: fewer means the 313-line field
 CAL_BN64  = 109     ; from display end to the first lock read: passes of 64 cycles ...
 CAL_BREM  = 0       ; ... and the rest

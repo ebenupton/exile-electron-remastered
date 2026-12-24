@@ -117,6 +117,9 @@ ELSE
 PW_NORM8 = &F7 : PW_BLUE8 = &E7 : PW_SURF8 = &E6   \ &FE08: as it is; colour 0 blue; blue, and bit 0 (unused) clear: the surface's tag
 PW_NORM9 = &DF : PW_CYAN9 = &CF                    \ &FE09: as it is; colour 0 green as well (cyan)
 ENDIF
+PF_WANTAT = &A4BA               \ (jump: pf_want's place, and pf_hb's: fixed)
+PF_HBAT = &A4F3
+PJ_ALL = 1                      \ (jump) 1: the whole ring as it always was after pf_init; 0: only what can be shown
 PF_TV = 8                       \ (the tail's double vertical step: more than PF_TV lines from the target)
 ORG PF_G1
 GUARD PF_G1E
@@ -505,38 +508,34 @@ FOR dc, -7, 56
     EQUB ((dc + 0 < 0) OR (dc + 0 >= PF_W)) AND 1 OR ((dc + 1 < 0) OR (dc + 1 >= PF_W)) AND 2 OR ((dc + 2 < 0) OR (dc + 2 >= PF_W)) AND 4 OR ((dc + 3 < 0) OR (dc + 3 >= PF_W)) AND 8 OR ((dc + 4 < 0) OR (dc + 4 >= PF_W)) AND 16 OR ((dc + 5 < 0) OR (dc + 5 >= PF_W)) AND 32 OR ((dc + 6 < 0) OR (dc + 6 >= PF_W)) AND 64 OR ((dc + 7 < 0) OR (dc + 7 >= PF_W)) AND 128
 NEXT
 \ (in the room before the next page-aligned table: routines that are not timed)
-\ pf_cprows (start-up only): cp_n rows of the strip buffer, from its byte X, to the cells from (cp_l, cp_h) down the ring
-.pf_cprows
-    STX pc_ld+1
-    LDA cp_l
-    STA pc_st+1
-    LDA cp_h
-    STA pc_st+2
-    LDY #7
-.pc_ld
-    LDA HB,Y
-.pc_st
-    STA &FFFF,Y
-    DEY
-    BPL pc_ld
-    TXA
-    CLC
-    ADC #8
-    TAX
-    CLC
-    LDA cp_l
-    ADC #&40
-    STA cp_l
-    LDA cp_h
-    ADC #2
-    TAY
-    LDA ENG_WRAPHI,Y
-    STA cp_h
-    DEC cp_n
-    BNE pf_cprows
+\ (jump) pj_add: position X of the window's squares joins the list (Y long) of those that show the square being drawn
+PJ_G    = &3000                 \ (the lists, on the ring's first pages, cleared after: by position: its square of the grid (bit 7: done, or a
+PJ_DL   = &3040                 \ gap's) and its first cell's address ...
+PJ_DH   = &3080
+PJ_LL   = &30C0                 \ ... and the addresses of those listed)
+PJ_LH   = &3100
+.pj_add
+    LDA PJ_DL,X
+    STA PJ_LL,Y
+    LDA PJ_DH,X
+    STA PJ_LH,Y
+    LDA #&FF
+    STA PJ_G,X
+    INC pf_t
     RTS
-
+.pj_pp      EQUB &CB, &D3, &CB, &DC, &3B, &DC
+.pj_k                           \ a cell: A its sheet column, X its place in the target's page: written into the kernel's lines, and made
+FOR l, 0, 3
+    STA PJ_K + 64 * l + 1
+    STA PJ_K + 64 * l + 10
+NEXT
+    JMP PJ_K
+PJ_THR = 47
+PJ_REM = 86
+ASSERT P% <= PF_WANTAT
+    SKIP PF_WANTAT - P%         \ (the timed code after it where it was)
 \ pf_want: the rectangle of squares wanted about the window where it is: (pf_tx, pf_ty), PF_TW by PF_TH
+ASSERT P% = PF_WANTAT
 .pf_want                        \ (eq, plan section 63: the window less the earthquake's offset, so that a shake move never moves the
     LDX eq_m                    \ rectangle wanted (nor makes the grid's squares again after it): pf_try's position, X = the offset's
     BEQ P% + 6                  \ reverse (0 with none); pf_try's tests after pf_sqs keep X and Y.  As long as before, to the byte)
@@ -559,15 +558,22 @@ NEXT
 ASSERT P% <= pf_want + 36
     SKIP pf_want + 36 - P%
 \ ---- a map square into the grid: the game's own code (square_x, square_y), then its tile, mirrors and table
-\ (pf_init's end)
-.pi_u
-    LDA ENG_FE02V               \ (the engine's ula_apply, which in this build goes on to the lock: the screen
-    STA &FE02                   \ start and line 0's mode)
-    LDA ENG_FE03V
-    STA &FE03
-    LDA ENG_TOPMODE
-    STA &FE07
-    JMP pi_w
+\ (jump: pf_init's end was here) pj_pal: the first window's palette as elkgame's boot_sync set it (pf_init puts the port's after that window);
+\ and the RTC and display end cleared
+.pj_pal
+    LDX #5
+.pj_p1
+    LDA pj_pp,X
+    STA &FE0A,X
+    DEX
+    BPL pj_p1
+    LDA ENG_BANK
+    ORA #&30
+    TAY
+    STY &FE05
+    RTS
+ASSERT P% <= PF_HBAT
+    SKIP PF_HBAT - P%
 .pf_hb                          \ the three slots above the window (the engine's CAL_TA, CAL_TB + CAL_PFB + the strip build, CAL_TC), with
     JSR ENG_BUILD               \ no sprite bank linked (pf_link points the engine's three JSRs at the sprite bank's gates instead; pf_ha,
     LDX #LO(PF_US_B)            \ pf_hc are where there was room).  The strip build is this slot's to call (section 32: the engine's own
@@ -1913,29 +1919,13 @@ NEXT
     STA &FE09
     LDA #&22                    \ (sfx: and comms mode 01, sound: elkgame SNDBIT) MODE 4's value: a 40-column mode, in which the display does not hold the processor up
     STA &FE07                   \ (the picture is made nearly three times as fast as in a 20K mode; boot_sync sets MODE 1)
-    LDA #0                      \ the ring cleared (section 29, worklist item 42: four pages a turn, 6.25 cycles a byte for 12)
-    TAY
-    LDX #&30
-.pi_c
-    STX pi_s+2
-    INX
-    STX pi_s+5
-    INX
-    STX pi_s+8
-    INX
-    STX pi_s+11
-    INX
-.pi_s
-    STA &3000,Y
-    STA &3100,Y
-    STA &3200,Y
-    STA &3300,Y
-    INY
-    BNE pi_s
-    TXA                         \ (A = &34 ... &80: N set after the last four pages; A is to be 0 again)
-    ASL A
     LDA #0
-    BCC pi_c
+IF PJ_ALL                       \ the ring cleared, but for its first twelve pages (pj_sync's) and what the window's cells and gaps cover.  (PJ_ALL = 0:
+    TAX                         \ not: nothing shows these pages before a step has drawn them, as after any scrolling: 1.3 fields less)
+    JSR pj_ca
+    JSR pj_cb
+    JSR pj_cc
+ENDIF
     LDX #pf_x_end - pf_x - 1    \ (the variables)
 .pi_v
     STA pf_x,X
@@ -1944,9 +1934,6 @@ NEXT
     LDX #&FF                    \ (no sprite bank until pf_link says: the slots' unlinked ways written back)
     JSR pf_unl
     JSR pw_reset                \ (wa) the water's patched tail put back: the engine as built (slot 8's unlinked way: its burn)
-    STA ENG_FPAR
-    LDA #8                      \ (5 bytes, 6 cycles where the lead-in schedule's store was: start-up's length and the bank's
-    BIT ENG_WX                  \ layout as before, so that the first lock after a start or a jump lands where it did)
     LDA #&F7                    \ colour 0 black
     STA ENG_PAL8V+1
     LDA #&DF
@@ -1972,85 +1959,52 @@ NEXT
     STA pf_y                    \ 32 x the square row
     STA ENG_WY                  \ (the engine's line and column: the same in their low bits)
     JSR pf_wt                   \ every square of the rectangle about it (W23: with the make's keys)
-    NOP
-    NOP
-    NOP
-.pi_f
-    JSR pf_fill
+.pi_f                           \ (jump: here, one after the other: pf_fill's making of strips, a square a call, was a sixth of it)
+    CLC                         \ (pf_wt's pf_trim has left pf_vw 0, the rest of the rectangle as it is to be)
+    LDA pf_tx
+    ADC pf_vw
+    STA square_x
+    LDA #PF_TH - 1
+    STA pf_fi
+.pi_g
+    CLC
+    LDA pf_ty
+    ADC pf_fi
+    STA square_y
+    JSR pf_sq
+    DEC pf_fi
+    BPL pi_g
+    INC pf_vw
     LDA pf_vw
     CMP #PF_TW
     BNE pi_f
-    LDA pf_vh
-    CMP #PF_TH
-    BNE pi_f
-    LDA pf_fm
-    BNE pi_f
-    SEC                         \ back 56 columns (the ring's cells with it)
-    LDA pf_x
-    SBC #PF_W
-    STA pf_x
-    STA ENG_WX                  \ (eq: here, not after: three bytes for QK_EQ's clear below)
-    LDA pf_x+1
-    SBC #0
-    AND #7
-    STA pf_x+1
-    LDA #LO(&5800 - 8 * PF_W)   \ (the window's first cell will be at &5800)
-    STA ENG_PA0
-    LDA #HI(&5800 - 8 * PF_W)
-    STA ENG_PA0+1
-    LDA #PF_W
-    STA pf_t+3
-    LDA #&60                    \ (the slots' leftover not burnt: pgu_none)
-    STA pgu_none
-.pi_d
-    LDA #1                      \ a column step right ...
-    STA pf_job
-    JSR pf_slot
-    LDA cj_t8                   \ ... and what the engine's strip would write (all twenty rows, from row 0's cell)
-    LSR A
-    LSR A
-    LSR A
-    TAX
-    CLC
-    LDA ENG_CIN0
-    ADC cj_n576l,X
-    STA cp_l
-    LDA ENG_CIN0+1
-    ADC cj_n576h,X
-    TAY
-    LDA ENG_WRAPHI,Y
-    STA cp_h
-    LDA #20
-    STA cp_n
-    LDX #8
-    JSR pf_cprows
-    DEC pf_t+3
-    BNE pi_d
-    LDA #&EA
-    STA pgu_none
+    LDA #&80
+    STA pf_busy
+    LDA pf_x                    \ (jump: the window drawn whole, tile/jump.6502: it was fifty-six column steps and pf_cprows's copies)
+    STA ENG_WX
+    JSR pj_draw
     LDX #3                      \ the target: here
 .pi_t
     LDA pf_x,X
     STA pf_tgx,X
     DEX
     BPL pi_t
-    LDA #0
-    STA pf_last
-    STA QK_EQ                   \ (eq: no earthquake flag until the game writes one: whatever main memory held there)
-    JSR pf_slot                 \ (an idle slot: the strip's cells)
+    INX                         \ (0)
+    STX ENG_PA0                 \ (the window's first cell is at &5800)
+    LDA #&58
+    STA ENG_PA0+1
+    STX QK_EQ                   \ (eq: no earthquake flag until the game writes one: whatever main memory held there)
+    LDA #LO(pf_jidle)           \ (an idle slot: the strip's cells; its burn, pf_give, left out)
+    STA pf_jl
+    LDA #&60
+    STA pf_give
+    JSR pf_slot
+    LDA #&4C
+    STA pf_give
     JSR pf_water                \ (wa) and the water as the first field shows it (slots 6 and 8 then apply it, as in every field)
     JSR ENG_BUILD
-    JSR ENG_SETUP_FRAME
-    JMP pi_u                    \ (the rest is where there was room)
-.pi_w
-    JSR ENG_BOOT_SYNC           \ (to the first window's exit)
-    LDX #5
-.pi_p
-    LDA pf_palfix,X
-    STA &FE0A,X
-    DEX
-    BPL pi_p
-    RTS
+    JMP pj_go                   \ (the rest is where there was room: tile/jsync.6502)
+INCLUDE "tile/jsync.6502"
 pf_x_end = pfm_v + 1            \ (eq: and eq_m)
 ASSERT pf_target = PF_TARGET
 ASSERT square_y = square_x + 1  \ (pf_fill)
@@ -2217,7 +2171,10 @@ ENDIF
 IF BG8
 ASSERT P% <= PF_TAILB
 ORG PF_TAILB - &100             \ (W2) the page below the tails: a palette byte's place in pf_kp (tile/mkpf.py); PF_AFT's half page is below it
-.pf_ki      SKIP 256
+.pf_ki
+INCLUDE "tile/jki.6502"         \ (jump: code in the entries of bytes that are no palette of any square: mkpf.py checks them)
+ASSERT P% <= pf_ki + 256
+    SKIP pf_ki + 256 - P%
 ASSERT pf_end <= PF_AFT AND PF_AFT + &93 <= pf_ki
 ORG PF_TAILB                    \ (section 50) the engine's tails, as its build would have made them in its line blocks (each block
 .pf_tails                       \ jumps to its own: elkgame WTAILB), the host's to patch two of: tail i, i = 8 x the row's parity + k,
@@ -2272,7 +2229,10 @@ ELSE
 ASSERT P% <= PF_WPAGE
 ENDIF
 ORG PF_WPAGE                    \ (wa) the water's page: the step tables, T9X; T9X5 in the next (mkpf.py fills them)
-.pf_wpage   SKIP 512
+.pf_wpage   SKIP 278            \ (its tables end there)
+INCLUDE "tile/jump.6502"
+ASSERT P% <= PF_WPAGE + 512
+    SKIP PF_WPAGE + 512 - P%
 \ (eq) eq_rnd: a move at random (1-4) one time in two, else 0: the engine's own generator (eq_r, an 8-bit LFSR), never the game's
 .eq_rnd
     LDA eq_r
