@@ -592,11 +592,39 @@ The whole cell rows of a large image went to the long slot's queue one at a time
 
 | pair | most before (cut / whole) | now |
 |---|---|---|
-| giant wall, moving | 277 / 231 | @WALL@ |
-| maggot machine, one colour to the other | 312 / 301 | @MACHINE@ |
+| giant wall, moving | 277 / 231 | 183 |
+| maggot machine, one colour to the other | 312 / 301 | 191 |
 | maggot machine to its explosion | 247 | @BLAST@ |
 | any other image from the sheet to its ready-made one | 213 | @SHEET@ |
 
 The tool also adds the longest any old image took to the longest any new one took after it, whatever the pair: @ANY@. A clean tail holds 192 (the least seen 193.0).
 **What is not covered.** With two large images standing on one screen both of the pool's pages are held (a large one is never sent back to the sheet), and a third object's image comes from the sheet every time: sheet to sheet is up to 290 units. The game has three such objects, two giant walls (&2E,&C8 and &E7,&80) and the maggot machine
 (&61,&D8), dozens of squares apart. One-pass drawing (both images into each screen byte at once) was built and measured too: the machine 181 to 198, the wall worse than before (its 13 black lines are no longer skipped, and each leftover strip is a set-up), 650 bytes. Not kept.
+
+## E76 A tail's time by what it did
+The time left to the drawing (`xb`) was one worst case a kind of tail, over earthquakes, 31 particles and the costliest squares together: a tail with a step prepared was credited 147 units and had 161 at the least in the recording. `bench/tailmodel.py` runs the real tile, hot and particles' banks on from the machine's own states (`bench/fieldmem.py`),
+field after field, on the C model: the target wandering, resting and jumping, earthquakes or not, any request: half a million fields a minute. What varies most is `pf_sqs`, the working out of a window's squares, at a square's edge: 4 to 8 units a time, up to four times. The tail counts them (`PF_CT`), and the credit is a table by kind less that:
+
+| the tail made | credit before | now, no step prepared / one |
+|---|---|---|
+| nothing | 165 / 147 | 168 / 155 |
+| squares left for an op (E56) | 136 | 161 / 146 |
+| two squares | 101 | 129 / 109 |
+| four squares (E71) | 56 | 113 / 76 |
+| a step of its own | 28 | 46 |
+
+`bench/fieldset.sh NAME`: the least left over what is given, 1.6 wanted: the way from `sp_exec` to the first op is 3.8, and every op's charge has 2.3 in hand at the least (`hot/charge.py`). `hot/charge.py` also found the charge of an image cut by the bands short of the look at the queue, 5 units: a flicker field in the playthrough (piece 79000).
+
+## E77 A large image is charged what it takes
+114 units for any; so a pair of them always waited for a held window. The giant wall takes 88 (odd: 97) with no room in the queue and 49 (71) with all of it (`hot/largecost.py`): charged so, an even pair is 150, and an ordinary tail with a step prepared holds it. An even image in the pool's second page (E68) had its table of painted lines made from an odd one's ninth column, stale bytes: right,
+but slower: mended.
+
+## E78 The L job by runs of columns
+The lines or column a step has just brought in are drawn into for every sprite there. That went column by column, a set-up each, up to 71 units over the image's own charge; after a step of the tail's own it often ran past the display end, and the next field then had no step: a third of the fields the window stood still in. A strip is one map square wide: one span
+(`xe_cut`); the column alone. Now 6.6 over the charge at the most; `hot/ljtest.py`: the pictures the old loop's, 40,000 records. So the tail's own step costs less and is made from two lines behind on (`PF_TV` 2, was 4; the four squares still over four, `PF_FR`).
+
+## E79 A held tail works out no moves
+None is made while the window is held for an op, but they were worked out, up to 13 units, and the op waited a field more for them.
+
+## E80 The owed pass of steps leaves the making its share
+E67 begins a pass of steps after three loops without one. With loops a quarter shorter that came too often in the fullest scene (53906): 7% fewer particles made a field than in fin13, whatever the seed. Now 52 particles must have been asked for since the last such pass as well (`KP_MK`): +4%, and still 2.4 times fin13's steps. The unit's pad paid for it: every length the same.
