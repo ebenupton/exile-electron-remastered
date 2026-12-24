@@ -1,0 +1,222 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -5571,6 +5571,9 @@
+     STA square_orientation
+     EOR mm_wv,Y
+     STA square_sprite
++    CMP #$10
++    BCC gw_ht
++.gw_pl
+                                 ; (section 20: an ASL A here was dead: A and every flag are dead to the exit)
+                                 ; (P53) new_object_data_pointer: determine_background sets it before any reader
+     LDA mm_d,Y
+\ No newline at end of file
+@@ -5584,6 +5587,16 @@
+     LDA #HI(wall_base_y_lookup)
+     STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4,X
+     JMP L248F
++.gw_ht                          ; a background object's square, kept: C = 0, A = the type
++    STX gw_hx+1
++    TAX
++    LDA object_handler_table_h,X
++.gw_hx
++    LDX #$00                    ; SMC: 0 or 4
++    BIT background_processing_flag
++    BEQ gw_pl                   ; its handler does not run in this pass: as a plain square
++    SEC
++    BCS gw_slow                 ; (always)
+ .gw_i       EQUB 0
+ .p_gwb_m                        ; (GWMB) the probe failed on x or y: C = 0 (a miss); a known square comes in below with C = 1
+     CLC
+\ No newline at end of file
+@@ -5624,31 +5637,49 @@
+     STA support_delta_x_OR_wall_y_start_lookup_pointer,X ; X = 0, &7c wall_y_start_lookup_pointer; X = 4, &80 wall_y_start_lookup_pointer_4
+     LDA #HI(wall_base_y_lookup) ; Port: was LDA #$01 (the table was at &0100)
+     STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4,X ; X = 0, &7d wall_y_start_lookup_pointer_h; X = 4, &81 wall_y_start_lookup_pointer_h_4
+-    LDA new_object_data_pointer ; (o3-memo) the outcome a function of the square alone?  No hash entry found (a found entry's
+-    BNE gw_x                    ; pointer is never 0) and a sprite of &10 or more (no handler ran): a plain square, or a
+-    LDA square_sprite           ; background object's with no entry (lookup_for_unmatched_hash's sprite)
++    LDY gw_i                    ; (the square's place: determine_background has just put it there, or found it there)
++    LDA square_sprite           ; (o3-memo) keep the outcome, if it is the square's alone
+     CMP #$10
+-    BCC gw_x
+-    JSR p_gw_keep               ; (R4-02: the memo's store, shared with the copy in do_object_wall_collisions)
+-.gw_x
+-    LDA #HI(wall_base_y_lookup)
+-.L248F
+-    LDX #$00 ; modified by &2456; actually LDX #X
+-    RTS
+-.p_gw_keep                      ; (R4-02) X = 0 or 4: the square's three wall bytes kept with it (o3-memo); A, Y lost
+-    LDA zp_various_9d           ; (f_xy for a plain square, as kept; the type for a background object's)
+-    LDY gw_i                    ; (the square's place: determine_background has just put it there, or found it there)
++    BCC gw_kh                   ; a background object's: its handler has run, or has none for this pass
++    LDA new_object_data_pointer ; a plain sprite's is, but for a door's (its handler puts it there)
++    BEQ gw_kp                   ; no hash entry (a found one's pointer is never 0)
++    LDA mm_h,Y                  ; the entry's index + 1
++    TAY
++    LDA background_objects_handler_lookup-1,Y
++    LDY gw_i
++    AND #$3F
++    CMP #$10
++    BCC gw_x                    ; a door
++.gw_kp
++    LDA zp_various_9d
+     STA mm_d,Y
++.gw_k2
+     LDA square_sprite
+     ORA square_orientation
+-    STA mm_wv,Y                 ; the final square byte: not 0
++    STA mm_wv,Y                 ; the final square byte (0, type 0 unturned: not kept)
+     LDA support_delta_y_OR_wall_y_start_base,X
+     STA mm_w0,Y
+     LDA support_overlap_x_low_OR_wall_sprite,X
+     STA mm_w1,Y
+     LDA support_delta_x_OR_wall_y_start_lookup_pointer,X
+     STA mm_w2,Y
++.gw_x
++    LDA #HI(wall_base_y_lookup)
++.L248F
++    LDX #$00 ; modified by &2456; actually LDX #X
+     RTS
++.gw_kh                          ; C = 0, A = the type, Y = the place
++    SBC #2
++    CMP #2
++    BCC gw_x                    ; 3, 4: doors (to be ignored): what they leave varies
++    LDA mm_wv,Y
++    BNE gw_x                    ; kept already
++    LDA mm_h,Y
++    BEQ gw_k2                   ; straight from the map: no object number is wanted
++    LDA mm_r,Y
++    AND #$3F
++    STA mm_d,Y                  ; the object number
++    BPL gw_k2                   ; port: ok (always taken)
+ ; Area: cold
+ .scream_if_damaged
+     JSR is_this_object_damaged                      ; is the object damaged?
+\ No newline at end of file
+@@ -7437,9 +7468,12 @@
+     STA square_orientation
+     EOR mm_wv,Y
+     STA square_sprite
++    CMP #$10
++    BCC p_wl_hs                 ; a background object's square, kept: its handler, then the three bytes
+                                 ; (P53) new_object_data_pointer: as in get_wall_start_7c_7f
+     LDA mm_d,Y
+     STA zp_various_9d
++.p_wl_wb
+     LDA mm_w0,Y
+     STA support_delta_y_OR_wall_y_start_base
+     STA support_overlap_y_OR_wall_y_start_base_4   ; (R4-03: L2F2D's copy, made here: the second square's way overwrites it)
+\ No newline at end of file
+@@ -7455,53 +7489,39 @@
+     BIT object_spans_two_squares_y                  ; (R4-03) L2F19's test, here: one square: the copies are made
+     BMI p_wl_two                                    ; (R4-06: L2F39 is out of a branch's reach now)
+     JMP L2F39
+-.p_wl_dex2                      ; (section 20's rare ways of the two tests below, here within their branches' reach; C = 1, C = 0 on entry)
++.p_wl_hs                        ; X = 0, Y = the place, A = the type, C = 0 (background_processing_flag is &20)
++    STY gw_i
++    TAX
++    LDA object_handler_table_h,X
++    AND #$20
++    BEQ p_wl_hn                 ; no handler in this pass
++    LDX mm_d,Y                  ; the object number
++    LDA mm_h,Y                  ; its entry's index + 1; 0: a type straight from the map: no data
++    BEQ p_wl_h0
++    SBC #0                      ; (C = 0) the index
++    CLC
++    ADC background_objects_data_offset,X
++    TAY
++    ADC background_objects_type_offset,X ; (C as bg_have's)
++    STA new_object_type_pointer
++    TYA
++.p_wl_h0
++    STA new_object_data_pointer
++    TAY
++    LDX square_sprite
++    JSR handle_background_object
++.p_wl_hn
++    LDY gw_i
++    LDX #$00
++    ASL intro_one               ; (water's handler sets it)
++    BCC p_wl_wb
+     DEX
+-    BCS L2F19                   ; (always)
++    BNE p_wl_wb                 ; (always)
+ .p_wl_m                         ; (GWMB) the probe failed on x or y: C = 0 for gw_slow
+     CLC
+-.p_wl_slow                      ; (GWM-lite) X = 0, Y = the place: get_wall_start_7c_7f's own STX, then its slow way, the place not made again
+-    STY gw_i                    ; (R4-02) gw_slow in line for X = 0 (this call's only value): no JSR / RTS, no X to keep, plain zero-page stores
+-    STX new_object_data_pointer
+-    JSR p_gwb_e                 ; (GWMB) determine_background past its place and its compares
+-    TAY ; Y = background
+-    LDA background_wall_y_start_base_lookup,Y
+-    BIT square_orientation
+-    BVC p_ws_a ; is the square flipped vertically? (&40)
+-    ASL A ; if so, consider lowest nibble
+-    ASL A
+-    ASL A
+-    ASL A
+-.p_ws_a
+-    AND #$F0 ; otherwise use highest nibble
+-    BEQ p_ws_b
+-    ORA #$0F
+-.p_ws_b
+-    STA support_delta_y_OR_wall_y_start_base ; X = 0, &7e wall_y_start_base; X = 4, &82 wall_y_start_base_4
+-    LDA square_orientation
+-    ASL A ; carry set if horizontally flipped
+-    TAX ; v_flipped (P63: in X, not &9C)
+-    EOR background_sprite_lookup,Y                 ; sprite_lookup ^ &80 if vertically flipped
+-    STA support_overlap_x_low_OR_wall_sprite
+-    LDA background_y_offset_lookup,Y               ; offset_lookup * 4
+-    ROL A ; + h_flipped * 2
+-    CPX #$80 ; v_flipped
+-    ROL A ; + v_flipped
+-    LDX #$00                    ; (X = 0 again: this call's value)
+-    AND #$3F
+-    TAY
+-    LDA background_wall_y_start_lookup,Y
+-    STA support_delta_x_OR_wall_y_start_lookup_pointer ; X = 0, &7c wall_y_start_lookup_pointer; X = 4, &80 wall_y_start_lookup_pointer_4
+-    LDA #HI(wall_base_y_lookup) ; Port: was LDA #$01 (the table was at &0100)
+-    STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4 ; X = 0, &7d wall_y_start_lookup_pointer_h; X = 4, &81 wall_y_start_lookup_pointer_h_4
+-    LDA new_object_data_pointer ; (o3-memo) the outcome a function of the square alone?  No hash entry found (a found entry's
+-    BNE p_ws_x                    ; pointer is never 0) and a sprite of &10 or more (no handler ran): a plain square, or a
+-    LDA square_sprite           ; background object's with no entry (lookup_for_unmatched_hash's sprite)
+-    CMP #$10
+-    BCC p_ws_x
+-    JSR p_gw_keep               ; (X = 0)
+-.p_ws_x
+-    LDA #HI(wall_base_y_lookup) ; (A as gw_slow returns it; X is 0 still)
++.p_wl_slow                      ; X = 0, Y = the place
++    STX L248F+1                 ; (get_wall_start_7c_7f's own store)
++    JSR gw_slow
+ .p_wl_got
+     STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4
+     ASL intro_one
+\ No newline at end of file
+@@ -7531,6 +7551,8 @@
+     STA square_orientation
+     EOR mm_wv,Y
+     STA square_sprite
++    CMP #$10
++    BCC p_w2_h
+                                 ; (P53) new_object_data_pointer: as in get_wall_start_7c_7f
+     LDA mm_d,Y
+     STA zp_various_9d
+\ No newline at end of file
+@@ -7543,9 +7565,15 @@
+     LDA #HI(wall_base_y_lookup)
+     STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4
+     BNE p_w2_got                ; (always: the table's page is not 0)
++.p_wl_dex2                      ; (section 20's rare ways of the two tests below, here within their branches' reach; C = 1, C = 0 on entry)
++    DEX
++    BCS L2F19                   ; (always)
+ .p_wl_ldx                       ; (moved here from before p_wl_m, to stay within its two branches' reach)
+     LDX this_object_water_level
+     BCC L2F3F                   ; (always)
++.p_w2_h                         ; a background object's square, kept: C = 1 for gw_slow
++    SEC
++    BCS p_w2_s                  ; (always)
+ .p_w2_m                         ; the probe failed on x or y: C = 0 for gw_slow
+     CLC
+ .p_w2_s                         ; the routine's slow way: its own STX and TAX, then gw_slow with the place in Y
+\ No newline at end of file

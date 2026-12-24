@@ -1,0 +1,1394 @@
+[
+ {
+  "id": "000",
+  "name": "standard-model-b",
+  "group": "A",
+  "title": "The standard Model B game",
+  "desc": "The original's `IF SRAM` conditionals resolved for the standard (no sideways RAM) Model B: SRAM=0. The enhanced version's code is not assembled."
+ },
+ {
+  "id": "010",
+  "name": "remove-loader-intro",
+  "group": "A",
+  "title": "The original's loader, intro and relocation removed",
+  "desc": "Everything after the game proper (intro1/intro, the zero-page restore, the CRTC table, the relocation and the SAVE lines), intro2's screen clear and zero_memory_and_loop_endlessly's wipe are deleted: the port is started by its own loader with the banks already in place.",
+  "hunks": 3
+ },
+ {
+  "id": "020",
+  "name": "remove-irq-and-sound-chip",
+  "group": "A",
+  "title": "The BBC interrupt handler, keyboard scan and sound-chip writes removed",
+  "desc": "irq_routine with its VIA handling, palette push, key scan, process_sound and push_sound_to_chip is deleted, with the unused stack filler and the IRQ1V vector word, and sound_slot_found's SEI; the engine owns the interrupt and the sound driver.",
+  "hunks": 3
+ },
+ {
+  "id": "030",
+  "name": "remove-video-hardware",
+  "group": "A",
+  "title": "CRTC, palette and screen-address code removed",
+  "desc": "refocus_on_player's screen-offset and waterline-raster arithmetic, scroll_screen's wait for the palette update, set_screen_start_address's CRTC R12/R13 writes and push_palette_register_data's video ULA loop are deleted; nothing in the game writes BBC video hardware.",
+  "hunks": 3
+ },
+ {
+  "id": "040",
+  "name": "remove-plotter-and-sheet",
+  "group": "A",
+  "title": "The original's sprite plotter and sprite sheet removed",
+  "desc": "plot_sprite, plot_sprite_resize_if_teleporting, consider_whether_object_has_changed, the line plotter and the screen_size tables are deleted, and sprite_data's 82 rows of pixels go (the label stays for the dry plot); drawing is the engine's.",
+  "sections": [
+   14,
+   17
+  ],
+  "hunks": 2
+ },
+ {
+  "id": "050",
+  "name": "remove-particle-system",
+  "group": "A",
+  "title": "The original's particle system removed",
+  "desc": "plot_pixel, plot_particle_in, particle_evolution, add_particle_to_stack, the body of add_particles and the particle_stack table are deleted; particles are made and moved by the engine from requests (patch 160).",
+  "sections": [
+   10
+  ],
+  "hunks": 3
+ },
+ {
+  "id": "060",
+  "name": "remove-scroll-redraw",
+  "group": "A",
+  "title": "redraw_screen's scrolling and edge clearing removed",
+  "desc": "redraw_screen's two scrolling halves (the screen-memory edge clears and the strip set-up for x and for y) are deleted, leaving only the entry labels; the engine scrolls the window and the port's own redraw (rd_b/rd_go) runs the entering squares' handlers.",
+  "sections": [
+   14,
+   76
+  ],
+  "hunks": 1
+ },
+ {
+  "id": "100",
+  "name": "view-7x4",
+  "group": "B",
+  "title": "The 7 x 4 square view (VW, VH) and the pan limits",
+  "desc": "VW and VH are defined and replace the literal 8 and 4 in plot_sprite_screen_address_offsets, something_scrolly_x/y and scroll_square_offset_x/y, so the logic's view is the Electron window; maximum_scroll_x_offset drops from +2 to +1 so the man is never nearer the edge than on the Model B.",
+  "sections": [
+   15,
+   16
+  ],
+  "hunks": 6
+ },
+ {
+  "id": "110",
+  "name": "plot-object-engine",
+  "group": "B",
+  "title": "plot_object calls the engine: off-screen reject, unchanged-object skip, thunk",
+  "desc": "plot_object no longer calls plot_sprite: an object known to be off the screen is rejected with the flags and width plot_sprite would have left (tp_dry makes a teleporting object's shrink), an object unchanged since its last plot in an unchanged view takes the kept result (the p_es_* tables), and anything else goes to the sprite bank through TH_SPDRAW.",
+  "sections": [
+   14,
+   17,
+   20,
+   27,
+   36,
+   40
+  ],
+  "hunks": 2
+ },
+ {
+  "id": "120",
+  "name": "background-dry",
+  "group": "B",
+  "title": "Background squares dry: no drawing, side effects kept",
+  "desc": "plot_background_strip_from_cache only leaves the count and X it used to leave, setup_background_sprite_values and the strip cache stores are deleted, and the strip loop that runs the entering squares' handlers steps its axis through strip_axis (zero page) in place of code patched into the plotter.",
+  "sections": [
+   14
+  ],
+  "hunks": 6
+ },
+ {
+  "id": "125",
+  "name": "gfx-sync-hook",
+  "group": "B",
+  "title": "The main loop brings the picture up to the logic (gfx_sync)",
+  "desc": "main_loop calls gfx_sync at the top of every loop, and mx_sync (the call of the sprite bank's sp_dr, with the suit colour the man wears) is added for it.",
+  "sections": [
+   8,
+   91
+  ],
+  "hunks": 2
+ },
+ {
+  "id": "130",
+  "name": "camera-target",
+  "group": "B",
+  "title": "The camera publishes a target; the views come from the true screen",
+  "desc": "screen_start_square_* becomes target_square_* (only the scroll maths writes it); refocus_on_player ends in vw_make, which makes the visibility view VW_* and the spawning view screen_offset_* from the window the engine published; the redraw calls go to rd_b, the strip and get_object_distance_from_screen_centre read the spawning view, and narrow_clear_screen forgets the kept plots on a re-centre.",
+  "sections": [
+   67,
+   76
+  ],
+  "hunks": 8
+ },
+ {
+  "id": "140",
+  "name": "keyboard-columns",
+  "group": "B",
+  "title": "The keyboard by matrix columns (process_keys, KB_BUF)",
+  "desc": "process_keys reads the fourteen columns the interrupt's slot left in KB_BUF/KB_PREV (a few-keys way for the movement keys, a table-driven loop over all 38 otherwise) and calls each key's function with X and C as the original; Shift, Ctrl, the booster key, fire (kb_fire) and pause's wait read the columns directly where the original read keys_pressed.",
+  "worth": "the every-key way rolled into a loop: estimated about 480 bank bytes back for +290 cycles a pk_all, +26 (random) to +52 (worst) cycles a loop (section 84.1's estimate; built in section 85)",
+  "sections": [
+   12,
+   14,
+   24,
+   84,
+   85
+  ],
+  "hunks": 6
+ },
+ {
+  "id": "150",
+  "name": "key-function-stubs",
+  "group": "B",
+  "title": "Key functions called by a patched JMP through in-bank stubs",
+  "desc": "call_function's push-and-RTS becomes a JMP whose operand is patched (cf_jmp), function_table/_h hold addresses (not address-1) with the bank's top bit dropped, and each function that may live outside the bank gets a three-byte p_kf_* stub.",
+  "sections": [
+   84
+  ],
+  "hunks": 2
+ },
+ {
+  "id": "160",
+  "name": "particle-requests",
+  "group": "B",
+  "title": "Particles as requests to the engine (pq_push, pq_tick)",
+  "desc": "add_particles becomes JMP pq_push (the request keeps every register and flag of the game's), the man's turn in process_objects calls pq_tick once a loop in place of particle_evolution, and the particles' own random numbers and wrappers are named where the sheet used to be.",
+  "sections": [
+   10,
+   66
+  ],
+  "hunks": 2
+ },
+ {
+  "id": "180",
+  "name": "water-levels-published",
+  "group": "B",
+  "title": "Water levels copied to main memory for the engine's water split",
+  "desc": "process_events' water_level_loop writes each range's level to WL_L/WL_H (bracketed by WL_SEQ so an interrupt never reads a torn pair) whenever it changes it.",
+  "sections": [
+   48,
+   62
+  ],
+  "hunks": 1
+ },
+ {
+  "id": "185",
+  "name": "flash-and-earthquake-flags",
+  "group": "B",
+  "title": "The background flash and the earthquake as flags for the engine",
+  "desc": "process_screen_background_flash sets FL_W for the window's white field, and the earthquake's CRTC R2 shudder (and the random number it drew) is replaced by the flag QK_EQ and a request for the playfield's tail (lw_nq).",
+  "sections": [
+   51,
+   61,
+   63
+  ],
+  "hunks": 3
+ },
+ {
+  "id": "190",
+  "name": "save-hook",
+  "group": "B",
+  "title": "SHIFT+f9 arms the engine's save",
+  "desc": "f9_pressed tests Shift in its matrix column and jumps to f9_arm; the original's copy of the position to high memory and its wipe are deleted.",
+  "sections": [
+   52
+  ],
+  "hunks": 1
+ },
+ {
+  "id": "198",
+  "name": "bank-layout-fixups",
+  "group": "B",
+  "title": "Fix-ups for code and tables living in banks",
+  "desc": "Consequences of the game being split between a sideways bank and main memory: the object stack's hole, the low copies of the background-object tables kept so the layout does not move, wall_base_y_lookup's page by name, restore_stack_pointer reached by JMP, branches turned round where their targets went out of reach (p_lb*, p_restore_sp), and the 'actually &08xx' comments dropped from lines whose tables moved.",
+  "hunks": 12
+ },
+ {
+  "id": "310",
+  "name": "handler-index-as-original",
+  "group": "C",
+  "title": "Every handler index dispatched as the original would",
+  "desc": "object_handler_table and _h hold the original's bytes again (they are read as data past object_gravity_flags), and p_sx_* labels mark the places inside handlers where a stray object type's index landed in the original, so the 256-entry dispatch tables can name them.",
+  "sections": [
+   92
+  ],
+  "hunks": 22
+ },
+ {
+  "id": "320",
+  "name": "code-read-as-data",
+  "group": "C",
+  "title": "Reads past table ends find the original's bytes",
+  "desc": "Where the game indexes past a table's end the bytes it finds no longer depend on the layout: sprite_offset_a_lookup and six bytes of _b stay after sprite_height_lookup, compare_wall_collision_angle_with_3962 reads a copy of the original's code (port_orig_3962_code), the sucker's tables follow the gargoyle's with the original's bytes after them (p_nfz_lit), and static_object indexes funny_table_19a7's bytes at stride 4 with no copies by type.",
+  "sections": [
+   14,
+   88,
+   92
+  ],
+  "hunks": 9
+ },
+ {
+  "id": "330",
+  "name": "small-fidelity-fixes",
+  "group": "C",
+  "title": "Bullet colour past its table, npc_speed, and the PHP/PLP note",
+  "desc": "create_bullet_particle_trail makes the byte an exploded bullet (type &44) read past the four-byte colour table explicit (&40) without disturbing C and V; comments record that L3A8F leaves npc_speed = &1F on every way out and that give_minimum_energy_and_flash_if_damaged must keep the original's PHP/PLP round the palette flash.",
+  "sections": [
+   87
+  ],
+  "hunks": 3
+ },
+ {
+  "id": "350",
+  "name": "removal-test-whole-squares",
+  "group": "C",
+  "title": "The off-screen removal test in whole squares (SUBSQ)",
+  "desc": "is_object_offscreen's far-edge test drops the carry from the view's sub-square position, as the 1988 Electron original does; SUBSQ=1 keeps the BBC's term for the measuring build.",
+  "worth": "8 cycles and 6 bytes less an axis (section 77)",
+  "sections": [
+   77
+  ],
+  "hunks": 1
+ },
+ {
+  "id": "400",
+  "name": "handler-dispatch-absolute",
+  "group": "D",
+  "title": "Object handlers dispatched through absolute address tables",
+  "desc": "handle_current_object patches a JMP from object_handler_lo/_hi (256 entries by type) in place of adding handlers_start and returning through the stack, and process_object's own call is the same dispatch in line as a patched JSR.",
+  "sections": [
+   78,
+   92
+  ],
+  "hunks": 2
+ },
+ {
+  "id": "410",
+  "name": "slot-scans-unrolled",
+  "group": "D",
+  "title": "The slot scans unrolled",
+  "desc": "process_objects' search for the next live object and reserve_objects' search for free slots test four slots a group, the secondary stack's free-slot search four at a time, and stop_supporting_objects two objects a pass with its invariant A kept in patched operands.",
+  "hunks": 4
+ },
+ {
+  "id": "420",
+  "name": "main-loop-unrolled",
+  "group": "D",
+  "title": "main_loop's counters and timers written out",
+  "desc": "The six loop_counter_every_* stores are unrolled, process_objects chains to process_events by JMP, and the daze/door/explosion timers are skipped with one ORA when all are zero.",
+  "hunks": 1
+ },
+ {
+  "id": "430",
+  "name": "single-caller-returns",
+  "group": "D",
+  "title": "Single-caller routines entered and left by JMP",
+  "desc": "plot_object and determine_what_supporting each have one caller, so they are entered by JMP and every return is a JMP back (pon_cpx, dws_ret); the man's once-a-loop tail (strip count, scroll guard, particles, secondary stack) is in line at p_plot_player with the player test's operand patched.",
+  "sections": [
+   27
+  ],
+  "hunks": 4
+ },
+ {
+  "id": "440",
+  "name": "increment-timers-inline",
+  "group": "D",
+  "title": "increment_timers in line at its hot callers",
+  "desc": "The random-number step's eight instructions are written out at process_object, get_random_square_near_player, something_motion_related and handle_background_object_emerging.",
+  "sections": [
+   78
+  ],
+  "hunks": 4
+ },
+ {
+  "id": "442",
+  "name": "sign-helpers-inline",
+  "group": "D",
+  "title": "make_positive, make_negative and the sign-keeping shifts in line",
+  "desc": "Calls of make_positive, make_positive_cmp_0, make_negative, prevent_overflow and shift_right_two/three_while_keeping_sign are replaced by their two to six instructions, with the CLC moved into the negating path or dropped where the carry is known.",
+  "sections": [
+   78
+  ],
+  "hunks": 11
+ },
+ {
+  "id": "444",
+  "name": "process-object-leaves-inline",
+  "group": "D",
+  "title": "process_object's leaf calls in line",
+  "desc": "get_object_gravity_flags, zero_velocities, move_object, calculate_object_maxes (its rare carry out of line) and is_this_object_marked_for_removal are in line in process_object, current_object*17 comes from a table, and Y is kept as current_object across the block.",
+  "sections": [
+   27,
+   78
+  ],
+  "hunks": 8
+ },
+ {
+  "id": "446",
+  "name": "accelerate-object-unrolled",
+  "group": "D",
+  "title": "accelerate_object unrolled per axis and in line in process_object",
+  "desc": "The two-pass loop becomes a y block and an x block on zero-page operands with prevent_overflow and make_positive in line and the no-decay case first; process_object has its own copy with the overflow off the hot path.",
+  "sections": [
+   78
+  ],
+  "hunks": 3
+ },
+ {
+  "id": "448",
+  "name": "inl-inlx",
+  "group": "D",
+  "title": "INL and INLX: the v3 logic track's remaining inlines",
+  "desc": "make_positive in calculate_object_centre_deltas' tail and the overlap test, the two increment_timers in the support scan, three prevent_overflows in process_collision_velocities (INL), and the two make_positive calls in get_object_distance_from_screen_centre (INLX).",
+  "worth": "INL +47 bytes at 9 sites, INLX +8 bytes; with ANG, LOS, CWO, GWM and GWMB the logic is 1,670 (worst windows) / 829 (random) cycles a loop shorter (section 88)",
+  "sections": [
+   88
+  ],
+  "hunks": 6
+ },
+ {
+  "id": "450",
+  "name": "get-biggest-velocity-inline",
+  "group": "D",
+  "title": "get_biggest_velocity in line at its two hot callers",
+  "desc": "consider_objects_on_secondary_stack and static_object work the larger of |vel_x| and |vel_y| out in line (the second with the compare's operand patched), with the registers around them rearranged to suit.",
+  "hunks": 2
+ },
+ {
+  "id": "452",
+  "name": "small-routines-inline",
+  "group": "D",
+  "title": "Small routines in line at their one or hot caller",
+  "desc": "get_object_centre, convert_object_to_range_a, compare_extra_with_a_and_f, double_acceleration, create_jetpack_thrust, or_extra_with_0f, L3B77, possibly_get_speed_to_y..., keep_object_floating_until_disturbed, has_object_been_fired, retrieve_object_if_marked, give_minimum_energy, flash_palette, change_object_size and copy_object_values_from_old are written out where they were called.",
+  "sections": [
+   78
+  ],
+  "hunks": 20
+ },
+ {
+  "id": "454",
+  "name": "speed-limit-seven-eights",
+  "group": "D",
+  "title": "speed_limit, seven_eights and keep_within_range without their helper calls",
+  "desc": "speed_limit and seven_eights split into a positive and a negative path with prevent_overflow and make_positive in line (speed_up, do_wall_collision and the damping tail get specialised copies), keep_within_range's clamp is in line in process_gun_aim, and two unused damping entries go.",
+  "hunks": 6
+ },
+ {
+  "id": "456",
+  "name": "specialised-call-sites",
+  "group": "D",
+  "title": "Call sites specialised for the arguments they pass",
+  "desc": "npc_targetting's common absorb path (npc_fast_absorb), handle_crew_member's change_palettes_for_player_like_objects for A=&C0, set_targetting_flags' once-in-sixteen test hoisted into target_processing, and change_palettes_for_player_like_objects without its PHP/PLP and with make_firing_erratic_at_low_energy in line.",
+  "hunks": 5
+ },
+ {
+  "id": "460",
+  "name": "is-object-offscreen-unrolled",
+  "group": "D",
+  "title": "is_object_offscreen unrolled with immediate sizes",
+  "desc": "The y and x passes are written out on zero-page operands with VW/VH immediates in place of the screen_size tables and the radius adjusted once.",
+  "sections": [
+   77
+  ],
+  "hunks": 2
+ },
+ {
+  "id": "462",
+  "name": "refocus-unrolled",
+  "group": "D",
+  "title": "refocus_on_player's two axes written out",
+  "desc": "The scroll velocity and new target position are computed for y then x without the X-indexed loop, and the pass that noted whether a new square is exposed is dropped (the engine's redraw decides).",
+  "hunks": 1
+ },
+ {
+  "id": "464",
+  "name": "axis-loops-unrolled",
+  "group": "D",
+  "title": "Two-pass X=2,0 loops written out",
+  "desc": "move_object, calculate_object_maxes, add_wind_like_particles, do_player_stuff's velocity copy and get_sprite_from_velocity's shift loop are unrolled to plain zero-page operands, each leaving X, N and Z as the loop did.",
+  "hunks": 5
+ },
+ {
+  "id": "466",
+  "name": "angle-maths-unrolled",
+  "group": "D",
+  "title": "calculate_angle and determine_velocities_from_angle unrolled",
+  "desc": "calculate_angle_from_velocities takes get_opposite_velocities in line and its five-step divide written out with the quotient in a bank byte (ca_tmp); determine_velocities_from_angle's multiply is five written-out steps on dva_tmp.",
+  "sections": [
+   77
+  ],
+  "hunks": 6
+ },
+ {
+  "id": "468",
+  "name": "ang-centre-deltas",
+  "group": "D",
+  "title": "ANG: calculate_object_centre_deltas written out",
+  "desc": "The two passes are on zero-page operands with make_positive as EOR #$FF : ADC #$00 after the SEC, and the first pass's dead store is dropped.",
+  "worth": "+12 bytes (section 88)",
+  "sections": [
+   88
+  ],
+  "hunks": 1
+ },
+ {
+  "id": "470",
+  "name": "square-memo",
+  "group": "D",
+  "title": "The square memo (calculate_background and get_wall_start kept per square)",
+  "desc": "determine_background looks the square up in a 128-place memo (mm_*) and every exit of calculate_background goes through dbg_post, which keeps the result; get_wall_start_7c_7f keeps its three wall bytes with the square too, also for a background object's square that has no hash entry.",
+  "worth": "the wider memo and the hash index off the sentinel left the game bank 25 -> 28 bytes free (section 89)",
+  "sections": [
+   14,
+   89
+  ],
+  "hunks": 11
+ },
+ {
+  "id": "472",
+  "name": "hash-memo",
+  "group": "D",
+  "title": "The background-object hash search's result kept with the square",
+  "desc": "determine_background's search of background_objects_x_lookup is unrolled four compares a pass, its saved byte is carried in a patched operand, and the index it ends on is kept in mm_h so a known square skips the search, the sentinel and its undo.",
+  "sections": [
+   28,
+   89
+  ],
+  "hunks": 4
+ },
+ {
+  "id": "474",
+  "name": "wall-memo-inline",
+  "group": "D",
+  "title": "The wall lookup's memo hit in line in do_object_wall_collisions",
+  "desc": "The first get_wall_start_7c_7f call's memo hit is written out for X=0 (same stores, same order); a miss or a background object's square calls the routine's slow way.",
+  "worth": "+76 bytes; the hit is 5.0 of this call's 5.4 a loop (section 28)",
+  "sections": [
+   28
+  ],
+  "hunks": 1
+ },
+ {
+  "id": "476",
+  "name": "gwm-gwmb",
+  "group": "D",
+  "title": "GWM and GWMB: the memo's place and compares made once",
+  "desc": "get_wall_start's slow way enters determine_background past its place calculation (GWM) and hands it the probe's x/y result in the carry (GWMB, p_gwb_e), so neither is done twice.",
+  "worth": "GWM +7 bytes, GWMB +4 bytes; GWMB about -170 (worst) / -84 (random) cycles a loop (section 88)",
+  "sections": [
+   88
+  ],
+  "hunks": 1
+ },
+ {
+  "id": "480",
+  "name": "calculate-background-fast-paths",
+  "group": "D",
+  "title": "calculate_background's common cases fall through",
+  "desc": "The mapped-row and below-surface tests are turned so the common case takes no branch (cb_hi, cb_lo, p_bs_* out of line), a temporary rides in a patched operand, a PHA/PLA becomes a zero-page reload, and some_background_calc_thing's self-modified opcode is replaced by two straight paths.",
+  "sections": [
+   20
+  ],
+  "hunks": 14
+ },
+ {
+  "id": "485",
+  "name": "rare-paths-out-of-line",
+  "group": "D",
+  "title": "Branch sense: rare paths out of line",
+  "desc": "Tests whose rare side used to be skipped by a taken branch are turned round so the common case falls through: the explosion block, the invisible test in is_player, do_player_stuff's daze tests and handle_collectable's collect block.",
+  "sections": [
+   20
+  ],
+  "hunks": 5
+ },
+ {
+  "id": "490",
+  "name": "wind-fast-path",
+  "group": "D",
+  "title": "The wind: early outs and the angle code in line",
+  "desc": "process_object's wind block tests y then x with early exits for no wind, takes a constant result when both wind velocities are zero, has calculate_angle_from_velocities in line, and calls a copy of the particle part (do_wind_motion_hot); the teleporting block moves out of the way.",
+  "sections": [
+   78
+  ],
+  "hunks": 4
+ },
+ {
+  "id": "492",
+  "name": "water-level-fast-path",
+  "group": "D",
+  "title": "get_water_level_for_x tests the commonest range first",
+  "desc": "The routine tries x in &74..&9F before the others, and process_object has the whole lookup in line with the whistle reset out of line.",
+  "hunks": 2
+ },
+ {
+  "id": "494",
+  "name": "process-events-tightened",
+  "group": "D",
+  "title": "process_events' door and water-level arithmetic tightened",
+  "desc": "The desired water level by door state comes from a three-byte table, the store is skipped when nothing changed, and water_level_loop keeps its change in a patched operand with keep_within_range's clamp in line and no PHP/PLP.",
+  "hunks": 4
+ },
+ {
+  "id": "500",
+  "name": "support-scan-unrolled",
+  "group": "D",
+  "title": "determine_what_supporting's overlap test unrolled",
+  "desc": "consider_next_support's y and x passes are written out with immediate granularities, the carries the original saved with PHP/PLP are kept in branches or re-made with CPX, the common 'self' case is one taken branch and the rare carry is out of line.",
+  "sections": [
+   20
+  ],
+  "hunks": 2
+ },
+ {
+  "id": "510",
+  "name": "side-collisions-inline",
+  "group": "D",
+  "title": "consider_side_collisions in line at both calls",
+  "desc": "The routine's body is written out for the left-hand and right-hand calls (csl1_*, csr_*), each with the saturation out of line and the commoner arm falling through; the right-hand copy runs straight into the caller's tail.",
+  "worth": "about 325 cycles a loop less than the original on the Electron (section 88.1)",
+  "sections": [
+   20,
+   27
+  ],
+  "hunks": 3
+ },
+ {
+  "id": "512",
+  "name": "collision-width-loop",
+  "group": "D",
+  "title": "collision_width_loop: count in X, patched compares",
+  "desc": "The chunk loop counts in X (zero page &AB written only where a call can unwind), compares against patched immediates in place of two zero-page bytes, and has the wall-found cases out of line.",
+  "worth": "about 340 cycles a loop less than the original on the Electron (section 88.1)",
+  "hunks": 4
+ },
+ {
+  "id": "514",
+  "name": "cwo",
+  "group": "D",
+  "title": "CWO: both squares open runs only the loop's counting",
+  "desc": "A six-byte test at collision_width_loop's entry and an out-of-line check of both squares (p_lg_cwo_t): when both are open no chunk can find a wall, so only the loop's count and exits run.",
+  "worth": "+56 bytes (section 88)",
+  "sections": [
+   88
+  ],
+  "hunks": 3
+ },
+ {
+  "id": "516",
+  "name": "wall-collision-details",
+  "group": "D",
+  "title": "do_object_wall_collisions and do_wall_collision details",
+  "desc": "The three rare ways of do_object_wall_collisions are out of line (p_wl_dex, p_wl_dex2, p_wl_ldx), the underwater set-up is reordered to use X, and do_wall_collision takes its axis from a table with make_negative, the move and the sign-keeping shift in line.",
+  "sections": [
+   20,
+   28
+  ],
+  "hunks": 6
+ },
+ {
+  "id": "520",
+  "name": "los",
+  "group": "D",
+  "title": "LOS: the line-of-sight loop",
+  "desc": "los_loop counts distance_left in X with the velocities as patched immediates, writes distance and distance_left only at its exits, and skips the wall test while the square is open (an opcode patched between JMP and BIT at p_lg_los_op); every exit leaves A, X, Y, C, V and the zero-page bytes as the original.",
+  "worth": "+161 bytes (section 88)",
+  "sections": [
+   88
+  ],
+  "hunks": 3
+ },
+ {
+  "id": "540",
+  "name": "stack-free-temporaries",
+  "group": "D",
+  "title": "Temporaries kept off the stack",
+  "desc": "PHA/PLA and PHP/PLP pairs become a register, a reload or a patched operand (the stack is main memory, which is slow on the Electron): move_secondary_object_into_primary_stack, ship_not_moving's borrow, is_this_object_damaged and something_from_player.",
+  "hunks": 6
+ },
+ {
+  "id": "545",
+  "name": "handle-door-reworked",
+  "group": "D",
+  "title": "handle_door without the stack",
+  "desc": "The door's data byte rides in a patched operand (dd_data) instead of PHA/PLA, the bit-3 flag is kept in Y instead of PHP/PLP, the remote-control test is skipped when nothing was fired, and prevent_overflow is in line.",
+  "hunks": 6
+ },
+ {
+  "id": "550",
+  "name": "rare-code-outlined",
+  "group": "D",
+  "title": "Rare code outlined (o_* blocks)",
+  "desc": "Runs that execute at most 0.05 times a loop on every profile are moved out of warm routines into blocks of their own (o_b*, o_c*), each reached by a JMP and returning by JMP, so the placement can put them in the cold area.",
+  "sections": [
+   84
+  ],
+  "hunks": 59
+ },
+ {
+  "id": "560",
+  "name": "find-object-loop-in-x",
+  "group": "D",
+  "title": "find_nearest_object's loop counter in X",
+  "desc": "The object loop counts in X and writes zp_various_9e only for slots that exist, restoring the original's exit values at the end.",
+  "hunks": 2
+ },
+ {
+  "id": "570",
+  "name": "byte-grind-dead-code",
+  "group": "D",
+  "title": "Byte grind: dead instructions removed, JMPs shortened",
+  "desc": "Loads and flag settings nothing reads, an odd null_function call, unreachable RTSs and unused bytes are removed, and JMPs whose flags are known become two-byte branches.",
+  "sections": [
+   82,
+   83
+  ],
+  "hunks": 19
+ },
+ {
+  "id": "572",
+  "name": "register-and-flag-reuse",
+  "group": "D",
+  "title": "Cycle grind: registers and flags reused",
+  "desc": "Small rewrites that reuse a value already in a register or a flag already set: the collision bytes combined without BIT, the offscreen bit set without ROR, stores made while A still holds the value, compares folded and loops entered at the right iteration.",
+  "sections": [
+   82,
+   83
+  ],
+  "hunks": 17
+ },
+ {
+  "id": "900",
+  "name": "miscellaneous",
+  "group": "E",
+  "title": "Lint annotations",
+  "desc": "Comment-only hunks: 'port: ok' marks the analyser asks for on lines it would otherwise flag.",
+  "hunks": 3
+ },
+ {
+  "id": "990",
+  "name": "areas",
+  "group": "F",
+  "title": "The Area tags",
+  "desc": "Each block's place: `; Area: hot` (the game bank), `cold` (main memory, 1 MHz), `low` (the original's tables and state, in the game bank in the original's order), `common` (page-aligned tables at the bank's start). A tag holds until the next one. tools/streams.py emits the source once for each area."
+ },
+ {
+  "id": "P01",
+  "name": "map-in-spr",
+  "group": "P",
+  "title": "The map's bytes read from the spr bank",
+  "desc": "calculate_background's one read of map_data goes through rd_map (cold), which pages the spr bank and reads the copy the playfield's map lookup already holds; the 1,024 bytes leave main memory (map_data_bytes stays in the source, unassembled, for the build's check). map_data keeps its old address as a constant so that the pointer's page in zero page, which the trace compares, is unchanged.",
+  "worth": "frees 1,024 bytes of main memory (985 free after rd_map); +0.10% mean random (3.426 -> 3.429), 0.48 reads a loop",
+  "hunks": 4
+ },
+ {
+  "id": "P02",
+  "name": "loop-start-direct",
+  "group": "P",
+  "title": "The loop's start pages the hot bank itself",
+  "desc": "mx_sync (gfx_sync's call of the hot bank's sp_dr, cold) pages the hot bank from main memory and calls its entry, instead of going through TH_SPDRAW, which since E2 is the spr bank's plot logic's thunk.",
+  "worth": "-0.03% mean random (3.437 -> 3.436) after E2's +0.24%",
+  "hunks": 1
+ },
+ {
+  "id": "P03",
+  "name": "width-loop-x",
+  "group": "P",
+  "title": "The collision width loop does not keep the caller's X",
+  "desc": "cwl_xsave and cwl_exit are gone: nothing after the loop reads the X it restored, and X is &FF at both of the loop's exits, which is the value zero page &AB is given there (STX instead of LDA #&FF : STA).",
+  "worth": "13 cycles an object (77 / 115 a loop by the profile); -12 bank bytes",
+  "hunks": 5
+ },
+ {
+  "id": "P04",
+  "name": "open-walls-constant",
+  "group": "P",
+  "title": "The wall counts' sums skipped when both are zero",
+  "desc": "collision_width_loop_done tests the two wall counts first: with both 0 (about 4 of 6 objects a loop) the block's results are constants (0, 0, 0, and the ROR is an LSR), stored by cwld_open; p_csr_ff moves next to it to stay in its branch's reach.",
+  "worth": "-0.34% mean random (3.430 -> 3.419), -0.38% worst windows; posab 0 of 112; +17 bank bytes",
+  "hunks": 3
+ },
+ {
+  "id": "P05",
+  "name": "x-loaded-last",
+  "group": "P",
+  "title": "process_object loads this_object_x last",
+  "desc": "The copy of object_stack_x into this_object_x and _old moves to just before the water-range test, which then needs no reload (X is still the slot; nothing between reads the byte).",
+  "worth": "-0.06% (3.419 -> 3.416); posab 0 of 112; -2 bank bytes",
+  "hunks": 2
+ },
+ {
+  "id": "P06",
+  "name": "memo-hit-skips-intro-test",
+  "group": "P",
+  "title": "The wall memo's hit goes straight to L2F19",
+  "desc": "do_object_wall_collisions' in-line memo hit stores p_wl_got's pointer byte itself and skips its ASL intro_one : BCS, which can do nothing there (intro_one was stored 0 nine instructions before).",
+  "worth": "-0.11% (3.416 -> 3.413); posab 0 of 112; +2 bank bytes",
+  "hunks": 1
+ },
+ {
+  "id": "P07",
+  "name": "wall-probe-reorder",
+  "group": "P",
+  "title": "The wall probe reads this_object_x twice, not three times",
+  "desc": "The memo probe's hash takes this_object_x directly and stores square_x on the way to the compare.",
+  "worth": "-0.06% (3.413 -> 3.410); posab 0 of 112; -2 bank bytes",
+  "hunks": 2
+ },
+ {
+  "id": "P08",
+  "name": "plot-object-fallen-into",
+  "group": "P",
+  "title": "plot_object fallen into, X already the slot",
+  "desc": "plot_object's code sits between L1DFA and pon_cpx (its one caller's JMP is gone) and no longer reloads X: the write-back before it left the slot in X, and the man's path, which zeroes X, reloads it.",
+  "worth": "-0.14% (3.410 -> 3.405); posab 0 of 112; -3 bank bytes",
+  "hunks": 2
+ },
+ {
+  "id": "P09",
+  "name": "side-collision-constant",
+  "group": "P",
+  "title": "The side collisions' commonest way gives its constant",
+  "desc": "In both in-line copies of consider_side_collisions, when the bumped y's subtraction borrows, there is no second square and the wall sprite's bit 7 is set, the sums work on 0 and give 0: csl1_a6z and csr_a6z test that and load 0 (the other ways unchanged: two labels added on the right side).",
+  "worth": "-0.31% mean random (3.336 -> 3.326), -0.29% worst windows; posab 0 of 112; +30 bank bytes",
+  "hunks": 6
+ },
+ {
+  "id": "P10",
+  "name": "sound-scan-flag",
+  "group": "P",
+  "title": "play_sound tells the sound driver a channel was written",
+  "desc": "play_sound stores Y (1, then 5: not 0) in snd_act before and after its loop that writes a channel's two halves, so that the driver's tick, which skips its channel scan while every channel is at rest (E8), scans again.",
+  "worth": "with E8: -0.25% mean random (3.311 -> 3.302); +4 bank bytes",
+  "hunks": 2
+ },
+ {
+  "id": "P11",
+  "name": "support-scan-unrolled",
+  "group": "P",
+  "title": "The support search's x test unrolled over the sixteen slots",
+  "desc": "determine_what_supporting's loop looked at each slot's x through an indexed, page-crossing read and two self-modified compares (95 iterations a loop). Now X = this x - 2 and A = this x + 1 are compared against each slot's x by absolute CPX and CMP, sixteen in a chain; a slot in range calls the unchanged body (dws_body), whose every 'next slot' exit reloads the two registers and returns into the chain. The object's own slot is passed over by making its CMP a BIT (patched on entry, undone at the next). this_object_x of 0, 1, &FE or &FF, where the original's 8-bit sums wrap, takes the original loop, kept as dws_wrap. Checked on a bare 6502 against the old scan (build/stage/an-scan/test.py: 89,985 random scans and two exhaustive sweeps, 0 differ).",
+  "worth": "-1.08% mean random (3.308 -> 3.272), -0.67% worst windows; posab 0 of 112; +307 bank bytes",
+  "hunks": 2
+ },
+ {
+  "id": "P12",
+  "name": "skip-flags-by-branches",
+  "group": "P",
+  "title": "The skip flags made by two branches",
+  "desc": "L1D61 made the skip flags by two rotates, a mask and an OR through zero page &9C (26 cycles); two tests and loads give the same byte (&A0 for the old flags' bit 0, &50 for the carry). &9C is no longer written there (nothing read that value).",
+  "worth": "-0.15% mean random (3.251 -> 3.247); posab 0 of 112",
+  "hunks": 1
+ },
+ {
+  "id": "P13",
+  "name": "memo-hit-keeps-a",
+  "group": "P",
+  "title": "The wall memo's hits keep the byte in A",
+  "desc": "At the square memo's two hits the kept byte is still in A when it is needed again: one main-memory read less at each, five independent stores reordered.",
+  "worth": "-0.06% (3.247 -> 3.245), -0.43% own worst 1%; posab 0 of 112; -6 bank bytes",
+  "hunks": 3
+ },
+ {
+  "id": "P14",
+  "name": "offscreen-test-order",
+  "group": "P",
+  "title": "L1BDB's tests reordered",
+  "desc": "The flags test goes first, the main-memory LDY moves to just before the call that needs it, and the ways with bit 4 clear skip L1BF9's test: 5 cycles on every way.",
+  "worth": "-0.06% (3.245 -> 3.242); posab 0 of 112; +5 bank bytes",
+  "hunks": 1
+ },
+ {
+  "id": "P15",
+  "name": "plot-chain-teleport-third",
+  "group": "P",
+  "title": "plot_object's skip chain tests teleporting third",
+  "desc": "Of the three tests that send a plot to the real plotter, the rarest (either image teleporting) ran first; third, it runs 2.4 times a loop instead of 4.3.",
+  "worth": "-0.09% (3.242 -> 3.240); posab 0 of 112",
+  "hunks": 1
+ },
+ {
+  "id": "P16",
+  "name": "rotator-before-carry",
+  "group": "P",
+  "title": "The object's rotator summed while C is known clear",
+  "desc": "C is 0 at p_found on every way in but the loop's first, so the rotator's sum moves to the top of the load: one CLC a loop instead of one an object.",
+  "worth": "-0.01% (3.240 -> 3.239); posab 0 of 112",
+  "hunks": 3
+ },
+ {
+  "id": "P17",
+  "name": "support-body-by-slot",
+  "group": "P",
+  "title": "The support search's body indexed by the slot",
+  "desc": "Since P11 the chain loads Y for each slot that passes, so it loads the slot itself and the body reads table,Y instead of table-&F0,Y (ten reads that always crossed a page). Zero page &AB still gets &F0 + slot.",
+  "worth": "-0.11% (3.239 -> 3.236), -0.16% worst windows; posab 0 of 112; +6 bank bytes",
+  "hunks": 8
+ },
+ {
+  "id": "P18",
+  "name": "loop-start-only-when-needed",
+  "group": "P",
+  "title": "mx_sync enters the hot bank only when it must",
+  "desc": "The loop's start called the hot bank every loop (the loop's tag, the ops two loops old, the man's hot block's palette). When no slot is dirty (LW_WW 0) no op is outstanding, so none is two loops old and the tag need not turn; and the block needs turning only when MX_ST (the hot bank's copy of its state) differs from the palette he wears. mx_sync tests both and returns.",
+  "worth": "-0.02% (3.236 -> 3.235), -0.06% worst windows; posab 0 of 112",
+  "hunks": 1
+ },
+ {
+  "id": "P19",
+  "name": "write-back-group",
+  "group": "P",
+  "title": "Five fields written back only when something wrote them",
+  "desc": "Of the eighteen fields an object's write-back stores, five (sprite, type, data pointer, tx, ty) are changed in under one object in ten. Their stores move to the end of the write-back behind a branch whose offset is patched: every instruction that writes one of the five zero-page bytes, or the current object's row of their tables, makes the offset 0 (a mark: p_wb_mark, 21 sites, 8 of them cold, 7 through stubs), and the group's code, after storing them as before, puts it back. A mark too many only takes the original's way. The sites are from an audit of the assembled listing (docs/audits/P19-write-back-group.md): every store to the five bytes and tables is the load, the group, a marked site or outside the game's loop.",
+  "worth": "-0.60% mean random (3.235 -> 3.216), -0.46% worst windows, -0.88% own worst 0.1%; posab 0 of 112; +30 bank bytes, +81 cold",
+  "hunks": 22
+ },
+ {
+  "id": "P20",
+  "name": "sound-tables-in-main-memory",
+  "group": "P",
+  "title": "The sound driver's tables at fixed places in main memory",
+  "desc": "The channels' state, the envelope table and the volume move to the head of the cold area (&0518-&061C, each table within a page), so that the tick's fixed-time items, which run in the spr bank's units (E16), can read them. A reorder of the source: no instruction changed.",
+  "worth": "on its own +0.48% (the tick left in the tail reads its tables at 1 MHz); with E16 -1.64% mean random; +53 bank bytes free, -88 cold",
+  "hunks": 4
+ },
+ {
+  "id": "P21",
+  "name": "move-x-skipped-at-rest",
+  "group": "P",
+  "title": "move_object's x half skipped when the x velocity is 0",
+  "desc": "88% of live objects have x velocity 0 (9% y): the x half of the move adds nothing then and is branched over.",
+  "worth": "-0.26% mean random (3.174 -> 3.166), -0.15% worst windows; posab 0 of 112; +2 bank bytes",
+  "hunks": 1
+ },
+ {
+  "id": "P22",
+  "name": "x-acceleration-at-rest",
+  "group": "P",
+  "title": "The x acceleration's sum skipped when acceleration and velocity are both 0",
+  "desc": "Nothing to add and nothing to clamp: the result is the 0 already there.",
+  "worth": "-0.11% (3.166 -> 3.162); posab 0 of 112; +6 bank bytes",
+  "hunks": 1
+ },
+ {
+  "id": "P23",
+  "name": "wall-slow-x-in-operand",
+  "group": "P",
+  "title": "gw_slow's X kept in a patched operand",
+  "desc": "The slow way of the wall lookup saved and restored X through main memory; the value goes into the operand of the LDX that restores it. Safe because the counting search never reaches the background handlers' way back (find_carry's bit 7 is set throughout: an-logic3's reach.py).",
+  "worth": "-0.06% (3.162 -> 3.161), -0.08% worst windows; posab 0 of 112; +1 bank byte",
+  "hunks": 1
+ },
+ {
+  "id": "P24",
+  "name": "biggest-velocity-at-rest",
+  "group": "P",
+  "title": "static_object's biggest velocity when the x velocity is 0",
+  "desc": "The bigger of |vx| and |vy| is |vy| when vx is 0: the comparison is skipped.",
+  "worth": "-0.05% (3.161 -> 3.159); posab 0 of 112; +2 bank bytes",
+  "hunks": 2
+ },
+ {
+  "id": "P25",
+  "name": "no-object-hit",
+  "group": "P",
+  "title": "not_player2 when no object was hit",
+  "desc": "The commonest way through the object collision's tail (nothing hit) goes straight to its end.",
+  "worth": "-0.05% (3.159 -> 3.157), -0.07% worst windows; posab 0 of 112; +11 bank bytes",
+  "hunks": 1
+ },
+ {
+  "id": "P26",
+  "name": "support-scan-skips-empty",
+  "group": "P",
+  "title": "The support search jumps over empty slots",
+  "desc": "About half of the sixteen slots are empty; each cost the unrolled chain (P11) 7 cycles, 5.9 times a loop. An empty slot's block now begins with a JMP to the next block (the block's first bytes patched when the slot is reserved or removed; a one-shot at process_objects' head brings the sixteen into step with the state after a start or a restore).",
+  "worth": "-0.48% mean random (3.157 -> 3.142), -0.27% worst windows; posab 0 of 112; +34 bank bytes, +177 cold",
+  "hunks": 5
+ },
+ {
+  "id": "P27",
+  "name": "sprite-tables-off-page-edge",
+  "group": "P",
+  "title": "Five pad bytes: the sprite tables and object_stack_sprite off the page edges",
+  "desc": "Indexed reads of the two sprite size tables and of object_stack_sprite crossed a page for some indices; five bytes of padding move them clear.",
+  "worth": "-0.07% (3.142 -> 3.140), -0.45% own worst 1%; posab 0 of 112; +5 bank bytes",
+  "hunks": 1
+ },
+ {
+  "id": "P28",
+  "name": "dead-cold-data",
+  "group": "P",
+  "title": "Unread data out of the cold area",
+  "desc": "Data nothing reads any more (283 bytes of it the low copies that patch 198 kept) leaves main memory.",
+  "worth": "+407 cold bytes; state identical",
+  "hunks": 7
+ },
+ {
+  "id": "P29",
+  "name": "dead-bank-data",
+  "group": "P",
+  "title": "Unread data and four dead stores out of the bank's low area",
+  "desc": "keys_pressed, palette_register_data, plotter and sound-chip tables the port does not read.",
+  "worth": "116 bank bytes freed",
+  "hunks": 10
+ },
+ {
+  "id": "P30",
+  "name": "rare-code-outlined",
+  "group": "P",
+  "title": "Twelve rare runs to the cold area",
+  "desc": "Runs executed at most 0.03 times a loop in every profile (the whole recording, the windows, B2, B4) are outlined to main memory as patch 550 did; handle_chatter_active whole.",
+  "worth": "330 bank bytes freed, 387 cold used",
+  "hunks": 21
+ },
+ {
+  "id": "P31",
+  "name": "dead-code",
+  "group": "P",
+  "title": "Unreachable code removed",
+  "desc": "The four shift_right_* routines, scroll_screen's test, retrieve_object_if_marked's entry.",
+  "worth": "24 bank bytes freed",
+  "hunks": 5
+ },
+ {
+  "id": "P32",
+  "name": "rare-code-outlined-2",
+  "group": "P",
+  "title": "Six more rare runs to the cold area",
+  "desc": "With pk_age and gs_far of the glue (min/gfx.6502 to min/gfxc.6502).",
+  "worth": "81 bank bytes freed, 103 cold used",
+  "hunks": 8
+ },
+ {
+  "id": "P33",
+  "name": "handler-table-cold",
+  "group": "P",
+  "title": "background_objects_handler_lookup to the cold area",
+  "desc": "A 255-byte table read 1.0 to 4.7 times a loop.",
+  "worth": "256 bank bytes freed, 255 cold used",
+  "hunks": 3
+ },
+ {
+  "id": "P34",
+  "name": "remnants-and-table-pages",
+  "group": "P",
+  "title": "The two 255-byte cold tables each within a page; remnants",
+  "desc": "Two JMPs to branches; 5 dead cold bytes.",
+  "worth": "2 bank bytes freed",
+  "hunks": 9
+ },
+ {
+  "id": "P35",
+  "name": "placement-repick",
+  "group": "P",
+  "title": "The placement re-pick: eleven cold groups back in the bank",
+  "desc": "On the final code's profile (docs/repick.md): compare_extra_with_a_and_f with get_biggest_velocity and get_biggest_of_a_and_y, the move_up / booster / whistle group, and nine small groups, four of them handler groups (coronium, cannon, worm, explosion_type_00). Tags only.",
+  "worth": "the game's cold code 483 / 755 -> about 350 / 540 cycles a loop; windows +0.01% / -0.05%; 341 bank bytes",
+  "hunks": 31
+ },
+ {
+  "id": "P36",
+  "name": "support-width-late",
+  "group": "P",
+  "title": "The support search's body loads the other's width at its one use",
+  "desc": "",
+  "worth": "-0.06% (3.095 -> 3.093), -0.14% worst windows; posab 0 of 112; -1 bank byte",
+  "hunks": 2
+ },
+ {
+  "id": "P37",
+  "name": "wall-slow-inline",
+  "group": "P",
+  "title": "gw_slow in line for the first square",
+  "desc": "The wall lookup's slow way for the first square without the call.",
+  "worth": "-0.19% (3.093 -> 3.087), -0.25% worst windows, -0.52% own worst 1%; posab 0 of 112; +72 bank bytes",
+  "hunks": 3
+ },
+ {
+  "id": "P38",
+  "name": "memo-hit-second-square",
+  "group": "P",
+  "title": "The memo hit makes L2F2D's three copies itself",
+  "desc": "",
+  "worth": "-0.08% (3.087 -> 3.084); posab 0 of 112; +11 bank bytes",
+  "hunks": 2
+ },
+ {
+  "id": "P39",
+  "name": "mx-sync-test-hot",
+  "group": "P",
+  "title": "mx_sync's test in the bank; only the call stays cold",
+  "desc": "The loop's start decides in the game bank whether the hot bank must be entered (P18's test); main memory is entered only for the call.",
+  "worth": "-0.23% (3.084 -> 3.077), -0.17% worst windows; posab 0 of 112; +24 bank bytes",
+  "hunks": 1
+ },
+ {
+  "id": "P40",
+  "name": "offscreen-inline",
+  "group": "P",
+  "title": "is_object_offscreen in line in process_object",
+  "desc": "",
+  "worth": "-0.08% (3.073 -> 3.071), -0.10% worst windows, -0.53% own worst 1%; posab 0 of 112; +57 bank bytes",
+  "hunks": 3
+ },
+ {
+  "id": "P41",
+  "name": "second-square-inline",
+  "group": "P",
+  "title": "get_wall_start_80_83's memo hit in line at L2F19",
+  "desc": "",
+  "worth": "-0.10% (3.071 -> 3.068), -0.06% worst windows; posab 0 of 112; +81 bank bytes",
+  "hunks": 2
+ },
+ {
+  "id": "P42",
+  "name": "key-stubs",
+  "group": "P",
+  "title": "The key functions' stubs gone",
+  "desc": "function_table and its high bytes hold each key function's own address: the 23 stubs are gone; the 'not while held' flag is a 39-byte cold table (function_table_f) that pk_down reads.",
+  "worth": "68 game-bank bytes",
+  "hunks": 2
+ },
+ {
+  "id": "P43",
+  "name": "hash-memo-cold",
+  "group": "P",
+  "title": "The square memo's hash table in main memory",
+  "desc": "mm_h (128 bytes, 3 to 8 accesses a loop) moves to the cold area, within a page.",
+  "worth": "128 game-bank bytes",
+  "hunks": 2
+ },
+ {
+  "id": "P44",
+  "name": "square-helper-cold",
+  "group": "P",
+  "title": "set_object_x_y_tx_ty_to_square_x_y in main memory",
+  "desc": "A 19-byte helper that runs when an object is pulled in from the map: cold.",
+  "worth": "19 game-bank bytes",
+  "hunks": 4
+ },
+ {
+  "id": "P45",
+  "name": "far-reject",
+  "group": "P",
+  "title": "Far objects rejected before the angle and distance (suck / blow)",
+  "desc": "suck_loop_over_objects: an object T..124 squares away on either axis cannot be in range (tools/suckdist.py runs the original's arithmetic over every pair of deltas); it takes the reject's exit, with velocity_signs' three bits shifted in as the full call would. The lowest three live slots always go the full way. State identical (posab).",
+  "worth": "W08 -5,244 cycles, W03 -681",
+  "hunks": 2
+ },
+ {
+  "id": "P46",
+  "name": "los-water-test",
+  "group": "P",
+  "title": "The line of sight's water test skipped when the line cannot reach the water",
+  "desc": "At los_dir, a start 33 or more rows from the water's level clears los_consider_water (the game's own switch, which every exit sets back).",
+  "worth": "ten loops -0.20% of the logic",
+  "hunks": 7
+ },
+ {
+  "id": "P47",
+  "name": "los-water-by-length",
+  "group": "P",
+  "title": "... bounded by the line's own length",
+  "desc": "The water test is skipped when 8 x the rows between is at least distance_left.",
+  "worth": "ten loops -0.42% of the logic",
+  "hunks": 4
+ },
+ {
+  "id": "P48",
+  "name": "play-sound-php-plp",
+  "group": "P",
+  "title": "play_sound's PHP / PLP off the common way",
+  "desc": "They stood round a removed SEI: only the too-far exit needs its PLP.",
+  "worth": "ten loops -0.03%",
+  "hunks": 4
+ },
+ {
+  "id": "P49",
+  "name": "pwl-e1-direct",
+  "group": "P",
+  "title": "The endgame's water level loaded directly",
+  "desc": "pwl_e1 ran the range body a second time to choose the endgame level: it loads its two bytes.",
+  "worth": "ten loops -0.14% of the logic",
+  "hunks": 1
+ },
+ {
+  "id": "P50",
+  "name": "rare-runs-out",
+  "group": "P",
+  "title": "Rare runs to main memory: the whistles, the scream, the misfire test, the tertiary pull-in",
+  "desc": "Four routines that cost under 10 cycles a loop together in every profile leave the game bank, for code that heavy loops run (vw_make's long way whole: engine E29).",
+  "worth": "about 150 game-bank bytes",
+  "hunks": 8
+ },
+ {
+  "id": "P51",
+  "name": "l1761-explosion-mark",
+  "group": "P",
+  "title": "L1761's reload and the explosion's mark in line",
+  "desc": "A load of a value already in A removed; the explosion's write mark in line.",
+  "worth": "ten loops -0.10% of the logic",
+  "hunks": 2
+ },
+ {
+  "id": "P52",
+  "name": "suck-tests-before-los",
+  "group": "P",
+  "title": "The suck's tests before the line of sight (state identical but for dead scratch)",
+  "desc": "In a suck or a blow the angle, the weight and 'fixed and not to be damaged' are tested before the line of sight is walked, and the line is walked only for an object they accept. The angle byte is kept exact. The bytes left different, each with its proof: docs/audits/dead-scratch.md; checked by gate/taint.",
+  "worth": "ten loops' logic -2.06%; W08 and W03 most",
+  "hunks": 8
+ },
+ {
+  "id": "P53",
+  "name": "unread-stores",
+  "group": "P",
+  "title": "Stores nothing reads (state identical but for dead scratch)",
+  "desc": "Thirteen stores, most of them once an object, whose byte is always written again before it is read: found by tools/deadstores.py, each with its proof in docs/audits/dead-scratch.md.",
+  "worth": "34 game-bank bytes",
+  "hunks": 13
+ },
+ {
+  "id": "P54",
+  "name": "fire-key-fast-path",
+  "group": "P",
+  "title": "The fire key alone keeps the few-keys way",
+  "desc": "process_keys: fire held no longer sends every loop through the 38-key scan: kp_kbd leaves it out of the summary byte, and it is taken at pk_none, in its place in the original's order (after key 20). With the engine's half, E38.",
+  "worth": "ten loops' logic -0.17%",
+  "hunks": 2
+ },
+ {
+  "id": "P55",
+  "name": "placement-climb",
+  "group": "P",
+  "title": "The placement climb: the game bank and main memory re-picked",
+  "desc": "Blocks moved between the game bank and main memory by tools/climb.py: an exact solution of the model fitted on per-window profiles, weighted to the heaviest windows, checked on held-out windows (docs/byte-budget.md).",
+  "worth": "about 39 cycles a loop in the heavy windows",
+  "hunks": 29
+ },
+ {
+  "id": "P56",
+  "name": "los-start-kept",
+  "group": "P",
+  "title": "The line of sight's start square kept",
+  "desc": "Every line of sight from an object starts by looking up the square it stands in; when that square holds a background object whose handler does not run here, the lookup went the slow way (some 275 cycles) to the same answer each time. The last such square's answer is kept in the code's operands, every byte the lookup leaves; doors, whose answer varies, are not kept. The bytes come from the door handlers, now in main memory (9 cycles a loop in the worst windows).",
+  "worth": "own worst 1% -1.49%",
+  "hunks": 4
+ },
+ {
+  "id": "P57",
+  "name": "timer-old-kept",
+  "group": "P",
+  "title": "this_object_timer_old stored again (a fault of P53)",
+  "desc": "The plot logic's teleport shrink reads it for the old image as this_object_timer,Y with Y = 1: no instruction names it, and P53 took it for write-only. Found by the taint run over the whole recording (the 142 positions have no such case).",
+  "worth": "2 game-bank bytes, 3 cycles an object",
+  "hunks": 1
+ },
+ {
+  "id": "P58",
+  "name": "climb-two",
+  "group": "P",
+  "title": "The climb's second swap, for the glue (engine E40)",
+  "desc": "The knapsack re-solved with 56 bytes less: the fireball's, the plasma ball's, the placeholder's, the collectable's and the bush's handlers to main memory, the bird's and the background doors' back in the bank.",
+  "worth": "the bytes for E40",
+  "hunks": 16
+ },
+ {
+  "id": "P59",
+  "name": "two-field-minimum",
+  "group": "P",
+  "title": "The original's two-vsync minimum a loop restored",
+  "desc": "The original held every loop to two vsyncs at least: scroll_screen, once a loop after the viewpoint object is plotted, waited at .L1F60 for palette_register_updating (counted by the vsync interrupt) to reach 2 and zeroed it, so a loop that had taken longer did not wait. Patch 030 deleted the wait with the video code. vs_wait puts it back in the same place, on the display ends the stub counts (LW_VS, main/lwaft.6502). A restored behaviour, not an optimisation: the light scenes ran faster than the original could.",
+  "worth": "none: it slows the loops that took under two fields, to the original's pace",
+  "hunks": 2
+ },
+ {
+  "id": "P60",
+  "name": "analyser-bytes",
+  "group": "P",
+  "title": "Bytes the static analyser found",
+  "desc": "A dead reload, a dead compare, a jump nothing reaches, three branches over a jump turned round, eight jumps whose condition is known made branches, one tail call. tools/grind's findings, each read by hand; its 'dead' stores to TH_CUR refused (the interrupt reads it).",
+  "worth": "27 bytes (6 game bank, 21 main memory)",
+  "hunks": 13
+ },
+ {
+  "id": "P61",
+  "name": "support-one-subtraction",
+  "group": "P",
+  "title": "The support scan's overlap tests by one subtraction an axis",
+  "desc": "The other object's near edge less this one's far edge, 16 bits, once: no two arms, no sizes looked up for a rejected pair. The distances to the far sides, which the collision's loop also reads (X = 2 and 0), are made only for the pairs that collide. State identical but for dead scratch &98 (already listed).",
+  "worth": "about 310 cycles a loop in the worst windows",
+  "hunks": 3
+ },
+ {
+  "id": "P62",
+  "name": "open-squares-out",
+  "group": "P",
+  "title": "An object wholly in open squares leaves the wall routine at once",
+  "desc": "Both squares open and no edge beside them: all nine results are 0, so they are stored and the sides, the widths and the counting loop are not gone through. The old test for the same (CWO) and two constants made for it go.",
+  "worth": "about 1,000 cycles a loop in the worst windows (estimated)",
+  "hunks": 7
+ },
+ {
+  "id": "P63",
+  "name": "water-and-flip",
+  "group": "P",
+  "title": "Water level by the high bytes first; the height sum only in water; the flip bit in X",
+  "desc": "Nineteen objects in twenty are above the water: one compare. The quarter of the height is worked out only for an object in water (dead scratch &9A). The slow wall lookup keeps the flip in X.",
+  "worth": "about 300 cycles a loop in the worst windows",
+  "hunks": 5
+ },
+ {
+  "id": "P64",
+  "name": "own-slot-by-x",
+  "group": "P",
+  "title": "The support scan passes the object's own slot over by its x",
+  "desc": "Its x is 0 in the table while the chain of compares runs, and put back after, in place of an opcode patched in and out.",
+  "worth": "127 cycles a loop, 22 bytes",
+  "hunks": 4
+ },
+ {
+  "id": "P65",
+  "name": "plot-object-falls",
+  "group": "P",
+  "title": "plot_object falls into its caller's next step",
+  "desc": "The generation stored only when it differs; the skip flag's bit added by the carry; the rare block out of line.",
+  "worth": "65 cycles a loop, 14 bytes",
+  "hunks": 4
+ },
+ {
+  "id": "P66",
+  "name": "inlines-and-angle",
+  "group": "P",
+  "title": "Four single-use routines in line; no division by a speed of 0",
+  "desc": "The angle's deltas, the off-screen test across by one subtraction, the damage flag, the usual answer of absorb_object; calculate_angle's quotient is 0 when the smaller speed is.",
+  "worth": "about 170 cycles a loop",
+  "hunks": 6
+ },
+ {
+  "id": "P67",
+  "name": "per-object-loop",
+  "group": "P",
+  "title": "The per-object loop: work done only for the objects that use it",
+  "desc": "Gravity flags fetched once; the biggest speed worked out only for the one object in four whose off-screen test wants it; the daze sum only for an invisible object; four resets for the man only (the state is sampled in his handler); the old velocities read from the stack; the old timer and flipping flags stored where they are used; a byte nothing reads dropped; the y move run on into the y maximum. State identical but for dead scratch &13 &2C &44 &46 &72 &9D &9F.",
+  "worth": "about 1,100 cycles a loop in the worst windows",
+  "hunks": 24
+ },
+ {
+  "id": "P68",
+  "name": "mapped-data-once",
+  "group": "P",
+  "title": "square_is_mapped_data kept for the one routine that reads it",
+  "desc": "The stars read it straight after determine_background; the wall lookups' quick ways no longer store it. State identical but for dead scratch &00.",
+  "worth": "about 130 cycles a loop in the worst windows, 23 bytes",
+  "hunks": 5
+ },
+ {
+  "id": "P69",
+  "name": "background-path",
+  "group": "P",
+  "title": "The background object's path",
+  "desc": "The search's place kept only for a search; the kept index as index + 1; the type offsets for C = 1; the common way falls through; the sprite stored once; the handler index passed in X.",
+  "worth": "about 90 cycles a loop, 10 bytes",
+  "hunks": 8
+ },
+ {
+  "id": "P70",
+  "name": "loop-level",
+  "group": "P",
+  "title": "Once a loop: the flash test in line, strip_length gone, the scroll's borrow made where it is used",
+  "desc": "State identical but for dead scratch &AF.",
+  "worth": "39 cycles a loop, 14 bytes",
+  "hunks": 8
+ },
+ {
+  "id": "P71",
+  "name": "wall-right-side",
+  "group": "P",
+  "title": "The walls' right-hand side and the push out",
+  "desc": "Sums made with the carry set; the bottom wall's count in line; one change of the high byte, not two.",
+  "worth": "about 65 cycles a loop, 13 bytes",
+  "hunks": 5
+ },
+ {
+  "id": "P72",
+  "name": "particle-requests",
+  "group": "P",
+  "title": "Particle requests: only what the kind uses",
+  "desc": "With game/part.6502: the acceleration, angle and size are copied only for the kinds that read them; add_particle falls into the request; A, X and the head kept in operands.",
+  "worth": "94 cycles a loop, 16 bytes",
+  "hunks": 1
+ },
+ {
+  "id": "P73",
+  "name": "walk-in-line",
+  "group": "P",
+  "title": "The walk's two single-use routines in line; the dampers without scratch",
+  "desc": "L3A46 and L3A6D (a copy stays for the crew); L3225 and seven_eights add to the velocity itself.",
+  "worth": "87 cycles a loop",
+  "hunks": 7
+ },
+ {
+  "id": "P74",
+  "name": "line-of-sight-step",
+  "group": "P",
+  "title": "The line of sight's step",
+  "desc": "The loop's branch is patched to go where the step ends, past the tests that cannot apply; one copy of the object and the distance for both exits.",
+  "worth": "85 cycles a loop in the worst windows",
+  "hunks": 7
+ },
+ {
+  "id": "P75",
+  "name": "small-ones",
+  "group": "P",
+  "title": "Single-use routines in line and stores of what is there",
+  "desc": "process_gun_aim, pq_tick, mx_sync, the target test, the man's sprite, the imp's damage test; vw_make entered and left by jumps; energy not stored back unchanged; the bob's one-in-four test before the call; the sound tick's mark (game/gfx.6502, sndg.6502, main/vwe.6502 with it).",
+  "worth": "about 180 cycles a loop, 35 bytes",
+  "hunks": 15
+ },
+ {
+  "id": "P76",
+  "name": "water-range-high-first",
+  "group": "P",
+  "title": "The water level's range by the high bytes first",
+  "desc": "An object's column level is below the endgame's by the high byte in every case but the flood.",
+  "worth": "44 cycles a loop",
+  "hunks": 1
+ },
+ {
+  "id": "P77",
+  "name": "background-squares-kept",
+  "group": "P",
+  "title": "Background objects' squares kept in the square memo",
+  "desc": "The wall lookups' quick ways take a square that holds a background object too: its three wall bytes are kept once its handler has nothing to do with them (never a door's), and a handler that must run in this pass is run from the kept index, without the search. The first square's own copy of the slow way goes; P56's kept start square stays (the scene with the worst loops of all wants it).",
+  "worth": "about 300 cycles a loop in the worst windows",
+  "hunks": 7
+ },
+ {
+  "id": "P78",
+  "name": "memo-type-not-left",
+  "group": "P",
+  "title": "The memo's hits do not leave &9D",
+  "desc": "Every reader writes it first; the wind's one shift of it is a store. State identical but for dead scratch.",
+  "worth": "about 220 cycles a loop, 27 bytes",
+  "hunks": 11
+ },
+ {
+  "id": "P79",
+  "name": "open-across-an-edge",
+  "group": "P",
+  "title": "Open squares: the early way out for an object across an x edge too",
+  "desc": "P62 carried on: the squares beside are looked up and, if open too, the object leaves the wall routine at once.",
+  "worth": "about 350 cycles a loop in the worst windows",
+  "hunks": 2
+ }
+]
