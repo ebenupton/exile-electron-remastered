@@ -1282,5 +1282,32 @@
   "desc": "Gravity flags fetched once; the biggest speed worked out only for the one object in four whose off-screen test wants it; the daze sum only for an invisible object; four resets for the man only (the state is sampled in his handler); the old velocities read from the stack; the old timer and flipping flags stored where they are used; a byte nothing reads dropped; the y move run on into the y maximum. State identical but for dead scratch &13 &2C &44 &46 &72 &9D &9F.",
   "worth": "about 1,100 cycles a loop in the worst windows",
   "hunks": 24
+ },
+ {
+  "id": "P68",
+  "name": "mapped-data-once",
+  "group": "P",
+  "title": "square_is_mapped_data kept for the one routine that reads it",
+  "desc": "The stars read it straight after determine_background; the wall lookups' quick ways no longer store it. State identical but for dead scratch &00.",
+  "worth": "about 130 cycles a loop in the worst windows, 23 bytes",
+  "hunks": 5
+ },
+ {
+  "id": "P69",
+  "name": "background-path",
+  "group": "P",
+  "title": "The background object's path",
+  "desc": "The search's place kept only for a search; the kept index as index + 1; the type offsets for C = 1; the common way falls through; the sprite stored once; the handler index passed in X.",
+  "worth": "about 90 cycles a loop, 10 bytes",
+  "hunks": 8
+ },
+ {
+  "id": "P70",
+  "name": "loop-level",
+  "group": "P",
+  "title": "Once a loop: the flash test in line, strip_length gone, the scroll's borrow made where it is used",
+  "desc": "State identical but for dead scratch &AF.",
+  "worth": "39 cycles a loop, 14 bytes",
+  "hunks": 8
  }
 ]

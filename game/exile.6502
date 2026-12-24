@@ -898,7 +898,7 @@ particles_unused=10*11
 ;        +1  -2  -5  -6  -8  -11 -11 -13 -13
     equb $01,$FE,$FB,$FA,$F8,$F5,$F5,$F3,$F3
 .background_objects_type_offset
-    equb $00,$F5,$E9,$DE,$CE,$BE,$B1,$A1,$98
+    equb $00,$F4,$E8,$DD,$CD,$BD,$B0,$A0,$97    ; (P69: one less than the original's but the first: added with C = 1)
     equb 0,0,0                  ; (BY: three pad bytes: the table below starts a page)
 .background_objects_x_lookup
 ;        0   1   2   3   4   5   6   7   8   9   a   b   c   d   e   f   10  11  12  13  14  15  16  17  18  19  1a  1b  1c
@@ -1866,7 +1866,6 @@ RTS
 ; left it, and X as change_display_mode left it)
 .plot_background_strip_from_cache
     LDX #&FF
-    STX strip_length
     RTS
 
 ; Area: hot
@@ -2367,11 +2366,6 @@ num_keys=39
                                 ; Port: (&3B) the narrow view shows the top of the original's here
     STA this_object_y_centre_OR_particle_y ; this_object_y_centre
 .ship_not_moving
-    LDA this_object_x_centre_low_OR_particle_x_low,X ; this_object_centre_x_low
-    CMP target_square_x_low,X
-    LDA #$00                    ; Port: the borrow in Y, not on the stack: C -> 0/1 (A is dead here)
-    ROL A
-    TAY
     LDA this_object_vel_x,X
     CPX #$00
     BEQ L15EE
@@ -2402,7 +2396,10 @@ num_keys=39
     ADC scroll_offset_x,X
     CLC
     ADC this_object_x_centre_OR_particle_x,X ; this_object_centre_x
-    CPY #$01                    ; Port: C = the compare's carry (Y = 0/1)
+    TAY                         ; (P70: the low bytes' borrow, here where it is used)
+    LDA this_object_x_centre_low_OR_particle_x_low,X ; this_object_centre_x_low
+    CMP target_square_x_low,X
+    TYA
     SBC target_square_x,X
     SEC
     SBC something_scrolly_x,X
@@ -2499,6 +2496,7 @@ num_keys=39
 .dbg_post
     LDY mm_i
     STA mm_r,Y
+    TAX                         ; (P69: the result, for dbg_hit)
     LDA square_x
     STA mm_x,Y
     LDA square_y
@@ -2510,7 +2508,7 @@ num_keys=39
     LDA #0                      ; (get_wall_start's bytes for the place were another square's)
     STA mm_wv,Y
     STA mm_h,Y                  ; (and the hash search's index: bg_lt16)
-    LDA mm_r,Y
+    TXA
 .dbg_hit
     STA dbg_eor+1               ; SMC: calculate_background's result, carried in the EOR # operand below (square_sprite is rewritten on every path before the RTS, see the other stores)
     AND #$C0
@@ -2530,21 +2528,16 @@ num_keys=39
     STA zp_various_9d ; background_object_number
     ; (section 28, worklist item 30: the search below is a function of the square alone -- its object number and x, against
     ; two tables nothing writes but the sentinel -- so the index it ends on (the entry, or the sentinel's place: none) is
-    ; kept with the square's memo place (mm_h: the index EOR &FF; 0: not searched since the place was given this square,
-    ; dbg_post), and a square whose index is kept goes straight to L173D_found's test with it.  Y = the place here on both
-    ; ways in (dbg_post's LDY mm_i, determine_background's hit).  The sentinel's old byte is still fetched, so the undo below
-    ; rewrites what is there)
-    ; (o3-memo: no longer so: the sentinel, its fetch and its undo are the search's alone, the undo made as the search ends,
-    ; and the kept way goes to bg_have with none of them)
-    STY bg_pl+1                 ; SMC: the place
+    ; kept with the square's memo place (mm_h: the index + 1 (P69: it was EOR &FF; the highest index is &FE); 0: not searched
+    ; since the place was given this square, dbg_post).  Y = the place here on both ways in (dbg_post's LDY mm_i, determine_background's hit))
     LDX mm_h,Y
-    TAY
-    TXA
     BEQ bg_search               ; (nothing kept)
-    EOR #$FF
-    TAX
+    TAY
+    DEX
     BCC bg_have                 ; (always: C = 0 from the CMP #$09 above)
 .bg_search
+    STY bg_pl+1                 ; SMC: the place
+    TAY
     LDX background_objects_range,Y ; use background_objects_range to
                                    ; determine where to look
     LDA background_objects_x_lookup,X ; in background_objects_x_lookup
@@ -2585,9 +2578,10 @@ num_keys=39
     LDX #$00                    ; SMC: the index
 .bg_pl
     LDY #$00                    ; SMC: the place: the index kept
+    INX
     TXA
-    EOR #$FF
     STA mm_h,Y
+    DEX
     LDY zp_various_9d
 .bg_have
     TXA                               ;A = index of entry
@@ -2599,32 +2593,18 @@ num_keys=39
     ADC background_objects_data_offset,Y 
     STA new_object_data_pointer
 
-; type_pointer = X + background_objects_data_offset + background_objects_type_offset
-    CLC
+; type_pointer = X + background_objects_data_offset + background_objects_type_offset (P69: C is 1 here but for range 0: the table is one less there)
     ADC background_objects_type_offset,Y 
     STA new_object_type_pointer
     
     LDA background_objects_handler_lookup,X
-    JMP L1761 ; use_background_object_from_hash
-    
-.no_background_object_in_hash
-    LDX zp_various_9d ; background_object_number
-    LDA lookup_for_unmatched_hash,X
-    EOR square_orientation
-;;  use_background_object_from_hash                                               ; A = handler_lookup if in hash, square_sprite if not
+;;  use_background_object_from_hash                                               ; A = handler_lookup if in hash, square_sprite otherwise
 .L1761
-    STA square_sprite
-
-; Undo sentinel.
-
-
-; Separate out orientation and sprite.
-
-                                ; (worst-ten 18: A is still square_sprite: no reload)
+    TAX                         ; (P69: the sprite alone is stored, below)
     AND #$C0
     STA square_orientation
-    EOR square_sprite
-    
+    TXA
+    AND #$3F
 .no_background_object
     STA square_sprite
     CMP #$10
@@ -2636,14 +2616,18 @@ num_keys=39
     BIT background_processing_flag ; does background_processing_flag
                                    ; match the background object?
     BEQ L178A                ; if set, call background object handlers
-    AND #$0F
     LDY new_object_data_pointer
     JSR handle_background_object
 .L178A
     LDA square_sprite
 .no_objects_to_create
     RTS
-    
+.no_background_object_in_hash
+    LDX zp_various_9d ; background_object_number
+    LDA lookup_for_unmatched_hash,X
+    EOR square_orientation
+    BCS L1761                   ; (always: C = 1 from the BCS that came here)    ; port: ok (always taken)
+
 .determine_background
     LDX #$00
     STX new_object_data_pointer
@@ -2662,9 +2646,9 @@ num_keys=39
     LDA square_y
     CMP mm_y,Y
     BNE mm_miss
-.p_gwb_h                        ; (GWMB) gw_slow's known square comes here (via p_gwb_e)
     LDA mm_m,Y                  ; the hit: what calculate_background would leave, and its result to dbg_post
-    STA square_is_mapped_data
+    STA square_is_mapped_data   ; (P68: for determine_background alone: the stars read it; the wall lookups come in below)
+.p_gwb_h                        ; (GWMB) gw_slow's known square comes here (via p_gwb_e)
     LDA mm_d,Y
     STA zp_various_9d
     LDA mm_r,Y
@@ -3097,7 +3081,9 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     INY
 .p_lce6
     STY loop_counter_every_40
-    JSR process_screen_background_flash
+    LDY screen_background_flash_counter         ; (P70: process_screen_background_flash) is the background flashing?
+    BEQ P%+5                    ; if not, leave
+    JSR o_y08                   ; (BY: rare, outlined to the cold area)
     JSR process_objects         ; Port: process_objects' two exits JMP process_events, whose RTS returns here
     LDA red_mushroom_daze+1     ; Port: all four timers zero (the common case): straight back to the loop (A = 0, Z = 1 as the L19E7 path leaves them)
     ORA red_mushroom_daze
@@ -3138,10 +3124,9 @@ IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: spr
     JMP add_particle
 ; Area: hot
 .handle_background_object
+    TXA                         ; (P69: X = square_sprite, the handler index, from the one caller's TAX)
     TSX
     STX copy_of_stack_pointer
-    LDX square_sprite
-    BPL L19F5    ; X = square_sprite is the handler index (the caller's TAX index)
 .handle_current_object
     TAX
 .L19F5
@@ -4787,9 +4772,7 @@ ENDIF
     JMP L1A0D ; loop for next one
 .L1E18
     JMP process_events          ; was RTS (the main loop's next call, tail-chained)
-.p_plot_player
-    LDX #&FF                    ; hottest site (a loop each): the JSR/RTS pairs gone; A, X, flags left as the calls left them)
-    STX strip_length
+.p_plot_player                  ; hottest site (a loop each): the JSR/RTS pairs gone; A and the flags as the calls left them
     LDA can_we_scroll_screen
     BNE pp_nss                  ; (scroll_screen's guard: A and the flags as its early RTS left them)
     DEC can_we_scroll_screen    ; don't scroll again until we've redrawn objects (set_screen_start_address: nothing in MIN)
@@ -5275,10 +5258,6 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
     STY screen_background_flash_counter
     RTS
 ; Area: hot
-.process_screen_background_flash
-    LDY screen_background_flash_counter         ; is the background flashing?
-    BEQ p_rts_flash ; if not, leave
-    JMP o_y08                   ; (BY: rare, outlined to the cold area)
 ; Area: cold
 .o_y08
     DEC screen_background_flash_counter
@@ -5294,9 +5273,6 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
     STA FL_W
     RTS                         ; (BY: the bank's next instruction is an RTS)
 ; Area: hot
-.r_y08                          ; (BY: a named label, so that the tag above starts a block)
-.p_rts_flash
-    RTS
 .is_it_supporting_anything_collidable
     LDY this_object_supporting                        ; are we touching anything?
     BMI L1FC7 ; if not, leave
@@ -5616,8 +5592,6 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
     STA square_sprite
                                 ; (section 20: an ASL A here was dead: A and every flag are dead to the exit)
                                 ; (P53) new_object_data_pointer: determine_background sets it before any reader
-    LDA mm_m,Y
-    STA square_is_mapped_data
     LDA mm_d,Y
     STA zp_various_9d
     LDA mm_w0,Y
@@ -7483,8 +7457,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     EOR mm_wv,Y
     STA square_sprite
                                 ; (P53) new_object_data_pointer: as in get_wall_start_7c_7f
-    LDA mm_m,Y
-    STA square_is_mapped_data
     LDA mm_d,Y
     STA zp_various_9d
     LDA mm_w0,Y
@@ -7579,8 +7551,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     EOR mm_wv,Y
     STA square_sprite
                                 ; (P53) new_object_data_pointer: as in get_wall_start_7c_7f
-    LDA mm_m,Y
-    STA square_is_mapped_data
     LDA mm_d,Y
     STA zp_various_9d
     LDA mm_w0,Y
@@ -9339,8 +9309,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LDA #$00
     STA square_orientation
     LDA #$00
-    STA square_is_mapped_data
-    LDA #$00
     STA zp_various_9d
     LDA #HI(wall_base_y_lookup)
     STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4
@@ -9539,7 +9507,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     BEQ L3767
     INY ; add one extra square to strip if needed
 .L3767
-    STY strip_length
     LDX strip_axis              ; Port: the value PHA/PLA/TAX carried (A was just stored there at .L375B)
     LDA $00,X ; actually LDA &95|&97 square_[x|y]     ; preserve square_[x|y]
     PHA

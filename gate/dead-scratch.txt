@@ -20,3 +20,5 @@ bd P53 new_object_data_pointer
 13 P67 this_object_timer_old
 72 P67 this_object_flipping_flags_old
 7b P61 support_delta_x_low
+00 P68 square_is_mapped_data
+af P70 strip_length

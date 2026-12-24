@@ -1,0 +1,55 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2662,9 +2662,9 @@
+     LDA square_y
+     CMP mm_y,Y
+     BNE mm_miss
+-.p_gwb_h                        ; (GWMB) gw_slow's known square comes here (via p_gwb_e)
+     LDA mm_m,Y                  ; the hit: what calculate_background would leave, and its result to dbg_post
+-    STA square_is_mapped_data
++    STA square_is_mapped_data   ; (P68: for determine_background alone: the stars read it; the wall lookups come in below)
++.p_gwb_h                        ; (GWMB) gw_slow's known square comes here (via p_gwb_e)
+     LDA mm_d,Y
+     STA zp_various_9d
+     LDA mm_r,Y
+\ No newline at end of file
+@@ -5616,8 +5616,6 @@
+     STA square_sprite
+                                 ; (section 20: an ASL A here was dead: A and every flag are dead to the exit)
+                                 ; (P53) new_object_data_pointer: determine_background sets it before any reader
+-    LDA mm_m,Y
+-    STA square_is_mapped_data
+     LDA mm_d,Y
+     STA zp_various_9d
+     LDA mm_w0,Y
+\ No newline at end of file
+@@ -7483,8 +7481,6 @@
+     EOR mm_wv,Y
+     STA square_sprite
+                                 ; (P53) new_object_data_pointer: as in get_wall_start_7c_7f
+-    LDA mm_m,Y
+-    STA square_is_mapped_data
+     LDA mm_d,Y
+     STA zp_various_9d
+     LDA mm_w0,Y
+\ No newline at end of file
+@@ -7579,8 +7575,6 @@
+     EOR mm_wv,Y
+     STA square_sprite
+                                 ; (P53) new_object_data_pointer: as in get_wall_start_7c_7f
+-    LDA mm_m,Y
+-    STA square_is_mapped_data
+     LDA mm_d,Y
+     STA zp_various_9d
+     LDA mm_w0,Y
+\ No newline at end of file
+@@ -9338,8 +9332,6 @@
+     STA square_sprite
+     LDA #$00
+     STA square_orientation
+-    LDA #$00
+-    STA square_is_mapped_data
+     LDA #$00
+     STA zp_various_9d
+     LDA #HI(wall_base_y_lookup)
+\ No newline at end of file

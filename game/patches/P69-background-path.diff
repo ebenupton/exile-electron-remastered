@@ -1,0 +1,147 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -898,7 +898,7 @@
+ ;        +1  -2  -5  -6  -8  -11 -11 -13 -13
+     equb $01,$FE,$FB,$FA,$F8,$F5,$F5,$F3,$F3
+ .background_objects_type_offset
+-    equb $00,$F5,$E9,$DE,$CE,$BE,$B1,$A1,$98
++    equb $00,$F4,$E8,$DD,$CD,$BD,$B0,$A0,$97    ; (P69: one less than the original's but the first: added with C = 1)
+     equb 0,0,0                  ; (BY: three pad bytes: the table below starts a page)
+ .background_objects_x_lookup
+ ;        0   1   2   3   4   5   6   7   8   9   a   b   c   d   e   f   10  11  12  13  14  15  16  17  18  19  1a  1b  1c
+\ No newline at end of file
+@@ -2499,6 +2499,7 @@
+ .dbg_post
+     LDY mm_i
+     STA mm_r,Y
++    TAX                         ; (P69: the result, for dbg_hit)
+     LDA square_x
+     STA mm_x,Y
+     LDA square_y
+\ No newline at end of file
+@@ -2510,7 +2511,7 @@
+     LDA #0                      ; (get_wall_start's bytes for the place were another square's)
+     STA mm_wv,Y
+     STA mm_h,Y                  ; (and the hash search's index: bg_lt16)
+-    LDA mm_r,Y
++    TXA
+ .dbg_hit
+     STA dbg_eor+1               ; SMC: calculate_background's result, carried in the EOR # operand below (square_sprite is rewritten on every path before the RTS, see the other stores)
+     AND #$C0
+\ No newline at end of file
+@@ -2530,21 +2531,16 @@
+     STA zp_various_9d ; background_object_number
+     ; (section 28, worklist item 30: the search below is a function of the square alone -- its object number and x, against
+     ; two tables nothing writes but the sentinel -- so the index it ends on (the entry, or the sentinel's place: none) is
+-    ; kept with the square's memo place (mm_h: the index EOR &FF; 0: not searched since the place was given this square,
+-    ; dbg_post), and a square whose index is kept goes straight to L173D_found's test with it.  Y = the place here on both
+-    ; ways in (dbg_post's LDY mm_i, determine_background's hit).  The sentinel's old byte is still fetched, so the undo below
+-    ; rewrites what is there)
+-    ; (o3-memo: no longer so: the sentinel, its fetch and its undo are the search's alone, the undo made as the search ends,
+-    ; and the kept way goes to bg_have with none of them)
+-    STY bg_pl+1                 ; SMC: the place
++    ; kept with the square's memo place (mm_h: the index + 1 (P69: it was EOR &FF; the highest index is &FE); 0: not searched
++    ; since the place was given this square, dbg_post).  Y = the place here on both ways in (dbg_post's LDY mm_i, determine_background's hit))
+     LDX mm_h,Y
+-    TAY
+-    TXA
+     BEQ bg_search               ; (nothing kept)
+-    EOR #$FF
+-    TAX
++    TAY
++    DEX
+     BCC bg_have                 ; (always: C = 0 from the CMP #$09 above)
+ .bg_search
++    STY bg_pl+1                 ; SMC: the place
++    TAY
+     LDX background_objects_range,Y ; use background_objects_range to
+                                    ; determine where to look
+     LDA background_objects_x_lookup,X ; in background_objects_x_lookup
+\ No newline at end of file
+@@ -2585,9 +2581,10 @@
+     LDX #$00                    ; SMC: the index
+ .bg_pl
+     LDY #$00                    ; SMC: the place: the index kept
++    INX
+     TXA
+-    EOR #$FF
+     STA mm_h,Y
++    DEX
+     LDY zp_various_9d
+ .bg_have
+     TXA                               ;A = index of entry
+\ No newline at end of file
+@@ -2599,32 +2596,18 @@
+     ADC background_objects_data_offset,Y 
+     STA new_object_data_pointer
+ 
+-; type_pointer = X + background_objects_data_offset + background_objects_type_offset
+-    CLC
++; type_pointer = X + background_objects_data_offset + background_objects_type_offset (P69: C is 1 here but for range 0: the table is one less there)
+     ADC background_objects_type_offset,Y 
+     STA new_object_type_pointer
+     
+     LDA background_objects_handler_lookup,X
+-    JMP L1761 ; use_background_object_from_hash
+-    
+-.no_background_object_in_hash
+-    LDX zp_various_9d ; background_object_number
+-    LDA lookup_for_unmatched_hash,X
+-    EOR square_orientation
+-;;  use_background_object_from_hash                                               ; A = handler_lookup if in hash, square_sprite if not
++;;  use_background_object_from_hash                                               ; A = handler_lookup if in hash, square_sprite otherwise
+ .L1761
+-    STA square_sprite
+-
+-; Undo sentinel.
+-
+-
+-; Separate out orientation and sprite.
+-
+-                                ; (worst-ten 18: A is still square_sprite: no reload)
++    TAX                         ; (P69: the sprite alone is stored, below)
+     AND #$C0
+     STA square_orientation
+-    EOR square_sprite
+-    
++    TXA
++    AND #$3F
+ .no_background_object
+     STA square_sprite
+     CMP #$10
+\ No newline at end of file
+@@ -2636,14 +2619,18 @@
+     BIT background_processing_flag ; does background_processing_flag
+                                    ; match the background object?
+     BEQ L178A                ; if set, call background object handlers
+-    AND #$0F
+     LDY new_object_data_pointer
+     JSR handle_background_object
+ .L178A
+     LDA square_sprite
+ .no_objects_to_create
+     RTS
+-    
++.no_background_object_in_hash
++    LDX zp_various_9d ; background_object_number
++    LDA lookup_for_unmatched_hash,X
++    EOR square_orientation
++    BCS L1761                   ; (always: C = 1 from the BCS that came here)    ; port: ok (always taken)
++
+ .determine_background
+     LDX #$00
+     STX new_object_data_pointer
+\ No newline at end of file
+@@ -3138,10 +3125,9 @@
+     JMP add_particle
+ ; Area: hot
+ .handle_background_object
++    TXA                         ; (P69: X = square_sprite, the handler index, from the one caller's TAX)
+     TSX
+     STX copy_of_stack_pointer
+-    LDX square_sprite
+-    BPL L19F5    ; X = square_sprite is the handler index (the caller's TAX index)
+ .handle_current_object
+     TAX
+ .L19F5
+\ No newline at end of file
