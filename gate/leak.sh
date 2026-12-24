@@ -1,0 +1,3 @@
+#!/bin/bash
+# leak.sh SETDIR...: a standing gate (E86; the user, 2026-12-24: "Keep 0x7e07 zero (known ULA band issue)"): in every run of the sets (any of the benches' or gates': elkrun's log), no write to &FE07 in the fetches of the window's lines with RAM[&7E07] not zero.  "LEAK PASS"
+cd "$(dirname "$0")/.."; for S in "$@"; do find "$S" -name log -o -name 'a.log' -o -name '*.log' | while read f; do grep -hoE "fe07 [0-9]+/[0-9]+" "$f" | sed "s#^#$f #"; done; done | awk '{split($3, q, "/"); n++; a += q[1]; b += q[2]; if(q[1] > 0 && m++ < 6) print "  leaks: " $1, $3} END {printf "leak: %d runs, %d writes in the fetches, %d with the byte not zero\nLEAK %s\n", n, b, a, (n > 0 && b > 100000 && a == 0) ? "PASS" : "FAIL"; exit !(n > 0 && a == 0)}'
