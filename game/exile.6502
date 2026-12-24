@@ -5306,15 +5306,7 @@ IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a st
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-.plot_pixel
-.plot_particle_in
-.plot_particle_in_2
-.particle_evolution
-.add_particle_to_stack
-.add_particle
-    LDA #$01
-.add_particles
-    JMP pq_push                 ; (MIN: a request to the sprite bank, which makes and moves the particles in the interrupt's slots: min/part.6502; everything of the game's is kept)
+; (MIN: add_particle, add_particles: game/part.6502: a request to the sprite bank, which makes and moves the particles in the interrupt's slots; everything of the game's is kept)
 .get_object_centre
     STX zp_various_9d ; temp (kept: zero page &9D is gated state)
     LDA this_object_width+2
@@ -7809,7 +7801,8 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     CMP #$00 ; = find_carry, SMC: y_max_minus_wall_base
     ROR A
     EOR distance_OR_wall_sprite_4
-    BPL cwl_bottom_wall ; is there a wall on our bottom? (rare: out of line)
+    BMI L2FE4
+    DEC wall_collision_count_bottom
 .L2FE4
     DEX
     BMI collision_width_loop_done                   ; leave when we've considered our entire width (X = &FF)
@@ -7827,9 +7820,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .cwl_top_wall
     DEC wall_collision_count_top                      ; note in wall_collision_count_top
     JMP L2FD9
-.cwl_bottom_wall
-    DEC wall_collision_count_bottom                   ; note in wall_collision_count_bottom
-    JMP L2FE4
 .L2FFF
     LDA support_overlap_y_OR_wall_y_start_base_4                           ; otherwise use same square results
     STA support_delta_y_OR_wall_y_start_base
@@ -7872,20 +7862,17 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     CLC
     ADC #$01
     STA wall_collision_bottom_minus_top
-    LDA wall_collision_count_bottom
-    ORA wall_collision_count_top
-    CMP #$01
+    SEC
     ROR wall_collision_top_or_bottom
     LDA #$00                                        ; (inline copy of consider_side_collisions for the right-hand call)
 .cwld_join
     STA zp_various_a2
     STA zp_various_a3
     LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y
-    CLC
-    ADC support_delta_y_OR_wall_y_start_base
-    BCS p_csr_ff                ; (section 20, branch sense: the saturation out of line)
-.csr_99
     SEC
+    ADC support_delta_y_OR_wall_y_start_base
+    BCS p_csr_ff
+.csr_99
     SBC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
     BCC csr_a6
     CMP this_object_height
@@ -8026,23 +8013,22 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     BCC L30A5
     INY
 .L30A5
-    BMI mn_s1                   ; make_negative, inlined; N (from CPY/INY) is passed on to the callee
+    BMI mn_s1
     CLC
     EOR #$FF
     ADC #$01
-    LDY #$00                    ; N=0 for the callee (Y is dead until LDY some_kind_of_velocity)
-    BEQ mn_j
-.mn_s1
-    LDY #$FF                    ; N=1 for the callee, A unchanged
-.mn_j
-    BPL mn_ip                   ; (N as passed: Y's load above)
-    DEC this_object_x,X
-.mn_ip
     CLC
     ADC this_object_x_low,X
     STA this_object_x_low,X
     BCC mn_ic
     INC this_object_x,X
+    BCS mn_ic
+.mn_s1
+    CLC
+    ADC this_object_x_low,X
+    STA this_object_x_low,X
+    BCS mn_ic
+    DEC this_object_x,X
 .mn_ic
     JSR calculate_object_maxes
     JSR calculate_angle_from_this_object_velocities
@@ -8091,7 +8077,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LSR A
     LSR A
     LSR A ; velocity / 8, rounded up
-    STA zp_various_9b ; velocity/8
     EOR #$FF
     SEC
     ADC zp_various_9c ; velocity
@@ -8358,17 +8343,15 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 ;;  dampen_this_object_vel_y                                                    ; this_object_vel_y *= 7/8
 .L3225
     LDA this_object_vel_y
-    STA zp_various_9c ; velocity (specialised copy of seven_eights: no JSR/RTS, LDA's N replaces CMP #0)
     BMI L3225_neg
     CLC
     ADC #$07
     LSR A
     LSR A
     LSR A
-    STA zp_various_9b ; velocity/8
-    EOR #$FF                    ; v - q = ~q + v + 1 (same sum as SBC, same flags)
+    EOR #$FF
     SEC
-    ADC zp_various_9c
+    ADC this_object_vel_y
 .L3225_st
     STA this_object_vel_y
     RTS
@@ -8377,11 +8360,8 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LSR A
     LSR A
     LSR A    ; (|v| - 1) >> 3 = q - 1, where q = (|v| + 7) >> 3
-    EOR #$FF ; ~(q - 1) = -q
-    STA zp_various_9b ; velocity/8 (se_tail inlined)
-    EOR #$FF
     SEC
-    ADC zp_various_9c ; velocity
+    ADC this_object_vel_y
     STA this_object_vel_y
     RTS
 ;;  dampen_this_object_vel_x                                                    ; this_object_vel_x *= 7/8
@@ -8399,7 +8379,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LSR A
     LSR A ; velocity / 8, rounded up
 .se_tail
-    STA zp_various_9b ; velocity/8
     EOR #$FF                    ; v - q = ~q + v + 1: the same sum as SBC, so N Z C V come out identical
     SEC
     ADC zp_various_9c ; velocity
@@ -8410,10 +8389,9 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LSR A
     LSR A
     LSR A
-    EOR #$FF
     CLC
-    ADC #$01 ; -(velocity / 8)
-    JMP se_tail
+    ADC zp_various_9c
+    RTS
 ; Area: common
 .make_negative
     CLC
@@ -9222,10 +9200,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STX zp_various_9d ; tmp_x                                         ; preserve X
     LDX #$02 ; first y direction (X = 2), then x direction (X = 0)
 .los_dir
-    STA L3634 ; A = &b0 (BCS) or &90 (BCC)            ; self modifying code
-    EOR #$76
-    STA L3636 ; A = &c6 (DEC) or &e6 (INC)            ; self modifying code
-    STX distance_OR_wall_sprite_4 ; distance
     LDA this_object_width,X ; X = 2, &3c this_object_height; X = 0, &3a this_object_width
     LSR A
     ADC this_object_x_low,X ; X = 2, &51 this_object_y_low; X = 0, &4f this_object_x_low
@@ -9239,7 +9213,12 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     EOR #$90 ; A = &B0 (BCS) or &90 (BCC)            ; is the velocity positive or negative?
     DEX
     DEX
-    BEQ los_dir      ; do it again for x direction
+    BMI los_dx
+    STA L3634 ; A = &b0 (BCS) or &90 (BCC)            ; self modifying code
+    EOR #$76
+    STA L3636 ; A = &c6 (DEC) or &e6 (INC)            ; self modifying code
+    BMI los_dir      ; (always: &C6 or &E6) do it again for x direction
+.los_dx
     STA L3642 ; A = &b0 (BCS) or &90 (BCC)            ; self modifying code
     EOR #$76
     STA L3644 ; A = &c6 (DEC) or &e6 (INC)            ; self modifying code
@@ -9282,7 +9261,11 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     CMP #192
     BCS p_lg_los_wk
     LSR los_consider_water
+    LDA #LO(los_ignore_water - (L3642+2))
+    EQUB &2C
 .p_lg_los_wk
+    LDA #LO(p_lg_los_w - (L3642+2))
+    STA p_lg_los_ow
     LDX zp_various_9d ; tmp_x
     ; (P56, worst-ten findings 17 and 24) every line from the same object starts with the same square, and if that square holds a background
     ; object with no handler to run here its lookup goes the slow way (some 275 cycles) to the same answer each time.  The last such
@@ -9330,26 +9313,23 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     ; when the test runs, and made at the exits that need them (the normal exit, the water's), so every exit leaves A, X, Y,
     ; C, V, &81, &83, &84 as the original's.  Out of line: p_lg_los_wet, p_lg_los_wall, p_lg_los_yo after L3683)
     STX p_lg_los_ob+1           ; SMC: the object, for the normal exit
-    STX p_lg_los_ob2+1          ; SMC: and the obstruction exits
     LDA velocity_y
     STA p_lg_los_vy+1           ; SMC
     LDA velocity_x
     STA p_lg_los_vx+1           ; SMC
     LDA this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; distance_left at the start
     STA p_lg_los_l0+1           ; SMC
-    STA p_lg_los_l0b+1          ; SMC
     TAX                         ; X = distance_left from here on
-    LDA support_overlap_x_low_OR_wall_sprite ; (LOS) open square?  wall_sprite's bit 7 to C
-    ASL A
-    LDA #$00
-    SBC #$00                    ; &00 if wall_sprite's bit 7 is set, &FF if not
-    EOR support_delta_y_OR_wall_y_start_base ; 0 if wall_y_start_base is that
-    ORA support_delta_x_OR_wall_y_start_lookup_pointer ; and the pointer's low byte is 0 (the table's first eight bytes: all 0)
+    LDY p_lg_los_ow
+    LDA #$7F
+    CMP support_overlap_x_low_OR_wall_sprite
+    LDA support_delta_y_OR_wall_y_start_base
+    ADC #$00
+    ORA support_delta_x_OR_wall_y_start_lookup_pointer
     BEQ p_lg_los_s0
-    LDA #$60                    ; (WG-b: two bytes less) &60 EOR &4C = &2C, BIT: the wall test runs
+    LDY #LO(p_lg_los_tst - (L3642+2))
 .p_lg_los_s0
-    EOR #$4C                    ; 0 -> &4C, JMP: open, the wall test is skipped
-    STA p_lg_los_op             ; SMC: the opcode at p_lg_los_op
+    STY L3642+1
 .los_loop
     LDA support_overlap_y_OR_wall_y_start_base_4 ; square_y_low                                  ; consider the next point on our route
     CLC
@@ -9369,24 +9349,21 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     ADC #$00                    ; SMC: velocity_x
     STA support_overlap_x_OR_wall_y_start_lookup_pointer_4 ; square_x_low
 .L3642
-    BCS p_lg_los_op             ; SMC: BCS or BCC (los_dir)
+    BCS p_lg_los_w
 .L3644
     INC square_x                ; SMC: INC or DEC (los_dir)
     JSR get_wall_start_7c_7f
-    LDA support_overlap_x_low_OR_wall_sprite ; (LOS) open square?  wall_sprite's bit 7 to C
-    ASL A
-    LDA #$00
-    SBC #$00                    ; &00 if wall_sprite's bit 7 is set, &FF if not
-    EOR support_delta_y_OR_wall_y_start_base ; 0 if wall_y_start_base is that
-    ORA support_delta_x_OR_wall_y_start_lookup_pointer ; and the pointer's low byte is 0 (the table's first eight bytes: all 0)
+    LDY p_lg_los_ow
+    LDA #$7F
+    CMP support_overlap_x_low_OR_wall_sprite
+    LDA support_delta_y_OR_wall_y_start_base
+    ADC #$00
+    ORA support_delta_x_OR_wall_y_start_lookup_pointer
     BEQ p_lg_los_s1
-    LDA #$60                    ; (WG-b: two bytes less) &60 EOR &4C = &2C, BIT: the wall test runs
-.p_lg_los_s1
-    EOR #$4C                    ; 0 -> &4C, JMP: open, the wall test is skipped
-    STA p_lg_los_op             ; SMC: the opcode at p_lg_los_op
+    LDY #LO(p_lg_los_tst - (L3642+2))
+    STY L3642+1
     LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4 ; square_x_low
-.p_lg_los_op
-    JMP p_lg_los_w              ; SMC: opcode JMP (open square) or BIT (the wall test below runs); A = square_x_low here
+.p_lg_los_tst
     AND #$E0                    ; check whether there's a wall there
     ASL A
     ROL A
@@ -9437,18 +9414,16 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .p_lg_los_wet                   ; (LOS) the water stops the line: the column and square_y_low_max as the original's step left them
     JSR p_lg_los_col            ; (V from the SBC is kept through it: no ADC, SBC or BIT there; the PHP below takes it)
 .p_lg_los_wall                  ; (LOS) a wall: Y and &81 are the original's already
-    PHP                         ; (V from the wall test's ADC)
 .p_lg_los_ob1
     STX this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; distance_left
     TXA
     EOR #$FF
     SEC
 .p_lg_los_l0b
-    ADC #$00                    ; SMC: distance_left at the start; distance = start - X
+    ADC p_lg_los_l0+1                    ; SMC: distance_left at the start; distance = start - X
     STA distance_OR_wall_sprite_4 ; distance
-    PLP
 .p_lg_los_ob2
-    LDX #$00                    ; SMC: the object
+    LDX p_lg_los_ob+1                    ; SMC: the object
     JMP leave_with_carry_set
 .p_lg_los_col
     LDA support_overlap_y_OR_wall_y_start_base_4
@@ -9463,18 +9438,21 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     ROL A
     TAY
     RTS
-.p_lg_los_yo                    ; (LOS) after the y step's get_wall_start: the new square's open flag, then the x step
-    LDA support_overlap_x_low_OR_wall_sprite ; (LOS) open square?  wall_sprite's bit 7 to C
-    ASL A
-    LDA #$00
-    SBC #$00                    ; &00 if wall_sprite's bit 7 is set, &FF if not
-    EOR support_delta_y_OR_wall_y_start_base ; 0 if wall_y_start_base is that
-    ORA support_delta_x_OR_wall_y_start_lookup_pointer ; and the pointer's low byte is 0 (the table's first eight bytes: all 0)
+.p_lg_los_s1
+    STY L3642+1
+    BEQ p_lg_los_w
+.p_lg_los_ow EQUB 0
+.p_lg_los_yo                    ; (LOS) after the y step's get_wall_start: the new square's open flag, then the x ste
+    LDY p_lg_los_ow
+    LDA #$7F
+    CMP support_overlap_x_low_OR_wall_sprite
+    LDA support_delta_y_OR_wall_y_start_base
+    ADC #$00
+    ORA support_delta_x_OR_wall_y_start_lookup_pointer
     BEQ p_lg_los_s2
-    LDA #$60                    ; (WG-b: two bytes less) &60 EOR &4C = &2C, BIT: the wall test runs
+    LDY #LO(p_lg_los_tst - (L3642+2))
 .p_lg_los_s2
-    EOR #$4C                    ; 0 -> &4C, JMP: open, the wall test is skipped
-    STA p_lg_los_op             ; SMC: the opcode at p_lg_los_op
+    STY L3642+1
     JMP p_lg_los_x
 
 ; Area: cold
@@ -9978,14 +9956,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .no_wall_underneath
     DEC acceleration_y                                ; and float somewhat
     JMP L3225 ; dampen_this_object_vel_y
-.L3A46
-    BIT loop_counter_every_04
-    CLC
-    BPL L3A53 ; once every four cycles
-    JSR recalc_called_from_bob_up_and_down
-    SEC
-    BEQ L3A53
-    CMP #$FF
 .L3A53
     RTS
 .L3A54
@@ -10087,8 +10057,15 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STA npc_speed
 .L3AE1
     JSR some_other_npc_stuff
-    JSR L3A46
+    BIT loop_counter_every_04
+    CLC
+    BPL L3AFC
+    JSR recalc_called_from_bob_up_and_down
+    SEC
+    BEQ L3AE1_i
+    CMP #$FF
     BCC L3AFC
+.L3AE1_i
     JSR increment_timers
     CMP unknown_lookup_3969+14,X ; unknown_lookup_3977
     BCC L3B04
@@ -10123,9 +10100,32 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     SBC this_object_x
     STA something_x_acc
 .L3B0B
-    JSR L3A6D
+    BIT something_about_player_angle
+    BPL L3B0B_a
+    LDA wall_collision_top_or_bottom
+    ORA object_collision_with_other_object_top_bottom
+    SEC
+    BPL L3B0B_c
+    JSR compare_wall_collision_angle_with_3962
+.L3B0B_c
+    LDA this_object_extra
+    AND #$F0
+    BCC L3B0B_s
+    EOR this_object_extra
+    CMP #$0F
+    BCS L3B0B_a
+    LDA this_object_extra
+    ADC #$01
+.L3B0B_s
+    STA this_object_extra
     AND #$0F
     BEQ snp_go                  ; (the common case returns here: L3B85 is only an RTS, and out of a BNE's reach)
+    RTS
+.L3B0B_a
+    LDA this_object_extra
+    ORA #$0F
+    STA this_object_extra
+    LDA #$0F
     RTS
 ; Area: cold
 .o_b20                         ; (g84: outlined from lines 13323-13332 of the installed source: rare on every profile; a block of its own for the placement)

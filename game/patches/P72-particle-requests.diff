@@ -1,0 +1,20 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -5306,15 +5306,7 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-.plot_pixel
+-.plot_particle_in
+-.plot_particle_in_2
+-.particle_evolution
+-.add_particle_to_stack
+-.add_particle
+-    LDA #$01
+-.add_particles
+-    JMP pq_push                 ; (MIN: a request to the sprite bank, which makes and moves the particles in the interrupt's slots: min/part.6502; everything of the game's is kept)
++; (MIN: add_particle, add_particles: game/part.6502: a request to the sprite bank, which makes and moves the particles in the interrupt's slots; everything of the game's is kept)
+ .get_object_centre
+     STX zp_various_9d ; temp (kept: zero page &9D is gated state)
+     LDA this_object_width+2
+\ No newline at end of file

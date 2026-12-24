@@ -1309,5 +1309,41 @@
   "desc": "State identical but for dead scratch &AF.",
   "worth": "39 cycles a loop, 14 bytes",
   "hunks": 8
+ },
+ {
+  "id": "P71",
+  "name": "wall-right-side",
+  "group": "P",
+  "title": "The walls' right-hand side and the push out",
+  "desc": "Sums made with the carry set; the bottom wall's count in line; one change of the high byte, not two.",
+  "worth": "about 65 cycles a loop, 13 bytes",
+  "hunks": 5
+ },
+ {
+  "id": "P72",
+  "name": "particle-requests",
+  "group": "P",
+  "title": "Particle requests: only what the kind uses",
+  "desc": "With game/part.6502: the acceleration, angle and size are copied only for the kinds that read them; add_particle falls into the request; A, X and the head kept in operands.",
+  "worth": "94 cycles a loop, 16 bytes",
+  "hunks": 1
+ },
+ {
+  "id": "P73",
+  "name": "walk-in-line",
+  "group": "P",
+  "title": "The walk's two single-use routines in line; the dampers without scratch",
+  "desc": "L3A46 and L3A6D (a copy stays for the crew); L3225 and seven_eights add to the velocity itself.",
+  "worth": "87 cycles a loop",
+  "hunks": 7
+ },
+ {
+  "id": "P74",
+  "name": "line-of-sight-step",
+  "group": "P",
+  "title": "The line of sight's step",
+  "desc": "The loop's branch is patched to go where the step ends, past the tests that cannot apply; one copy of the object and the distance for both exits.",
+  "worth": "85 cycles a loop in the worst windows",
+  "hunks": 7
  }
 ]

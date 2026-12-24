@@ -4,16 +4,16 @@
 \ (the oracle has no particles at all: add_particles returns at once).  The requests and the two things the
 \ sprite bank needs to know of the game are in main memory at common/ipc.6502's PQ_* (each byte has one writer).
 \ pq_tick, once a loop, is in the bank (game/gfx.6502): it is run every loop.
-.pq_a       EQUB 0
-.pq_x       EQUB 0
-.pq_nh      EQUB 0
 \ pq_push: add_particles: A = how many, Y = the kind; all kept.  What the original's code is given (the place, the
 \ angle, the object's motion and size), into the ring at its head, if the place is on the screen or within a
 \ square of it (the original's test) and the ring is not full (PQ_DROP counts those)
+.add_particle                   \ (P72) fallen into, not jumped to
+    LDA #1
+.add_particles
 .pq_push
     PHP
-    STA pq_a
-    STX pq_x
+    STA pqp_a+1
+    STX pqp_x+1
     LDA particle_tables+6,Y     \ where: the object's place, or the caller's
     AND #&20
     BEQ pqp_own
@@ -39,7 +39,19 @@
     STA PQ_Q+4,X
     LDA this_object_y
     STA PQ_Q+5,X
-    JMP pqp_pos                 \ (C = 0)
+    LDA acceleration_x
+    STA PQ_Q+7,X
+    LDA acceleration_y
+    STA PQ_Q+8,X
+    LDA this_object_angle
+    STA PQ_Q+11,X
+    LDA this_object_flags_lefted
+    STA PQ_Q+12,X
+    LDA this_object_width
+    STA PQ_Q+13,X
+    LDA this_object_height
+    STA PQ_Q+14,X
+    BCC pqp_pos
 .pqp_rj
     JMP pqp_out                 \ (off the screen: nothing stored)
 .pqp_own
@@ -73,38 +85,26 @@
     AND #&7F
     CMP PQ_TAIL
     BEQ pqp_full                \ (the ring is full: this one is not made)
-    STA pq_nh
+    STA pqp_nh+1
     TYA
     STA PQ_Q+0,X
-    LDA pq_a
-    CMP #33
-    BCC pqp_n
-    LDA #32
+    LDA pqp_a+1
 .pqp_n
     STA PQ_Q+1,X
     LDA angle
     STA PQ_Q+6,X
-    LDA acceleration_x
-    STA PQ_Q+7,X
-    LDA acceleration_y
-    STA PQ_Q+8,X
     LDA this_object_vel_x
     STA PQ_Q+9,X
     LDA this_object_vel_y
     STA PQ_Q+10,X
-    LDA this_object_angle
-    STA PQ_Q+11,X
-    LDA this_object_flags_lefted
-    STA PQ_Q+12,X
-    LDA this_object_width
-    STA PQ_Q+13,X
-    LDA this_object_height
-    STA PQ_Q+14,X
-    LDA pq_nh
+.pqp_nh
+    LDA #0
     STA PQ_HEAD
 .pqp_out
-    LDX pq_x
-    LDA pq_a
+.pqp_x
+    LDX #0
+.pqp_a
+    LDA #0
     PLP
     RTS
 .pqp_full
