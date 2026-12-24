@@ -4,13 +4,15 @@
 **Goal: round eight, below ("THE GOAL"). The user, 2026-12-23 evening: "really beat the hell out of this overnight; tokens no object".** Read-only Opus helpers up to 10 at once; one implementation stream; emulators 6 at nice 10 until
 08:00 on the 24th, then 4 (bench/limit.sh does it); no command that raises an approval prompt; commit every kept step; helpers write to `build/stage/night/` as they go.
 
-**Running** (01:00): fin14's last gates (build/stage/steps/gates.sh fin14: whole, sound, B1, ten loops; ends with build/stage/log/fin14.allgates): proofs, TN whole recording, taint, positions, tools, edge sweep all PASSED. r5's flicker sets
-(build/stage/log/r5.sets), then a profile of r5 for the grind's second round. A helper BUILDS the render queue in build/stage/gt-rq (its own git; report out/rq-build.md, patch out/rq-build.diff, against commit 1e9b535: do not change hot/part, loops,
-plot's qu_n1, dx's executor much meanwhile). An adversary: out/refute1.md. The structure helper: out/struct.md.
-**Branch r8 is the work** (P60-P76, E51-E57). Newest measured build r5 = commit 895e707: windows 0 flicker fields, mean -7.5%, own worst 1% -4.4% in cycles against fin13 (one run a side; the twins at the end), latency as before, lag as before.
-**Next**: when fin14's gates end: install it (merge `whole` into master, dist/, REPORT by fill.py). Then freeze r8 as fin15 with every gate, once struct.md's S-A and the flicker leftovers are in. Then the queue.
-**Flicker left, known**: a boulder pair cut by the window's edge (B2 53000 loop 251, 221 units); two different 16 x 32 images in one place (the maggot machine, never in the recording: refute1.md H4). Both wait for the render queue's room.
-**Races fixed tonight** (refute1.md): two in the new pool code, one in mx_go that fin12 has too.
+**Running** (01:55): every gate on fin15 (`build/stage/steps/gates.sh fin15`; ends with build/stage/log/fin15.allgates; the live tree is free again: build/stage/gate/fin15/live.done). fin14 has passed everything but its last benches
+(B1, ten loops) and is superseded: fin15 is what to install first.
+**Branch r8 is the work.** fin15 = commit dee29db: P60 to P83, E51 to E59, the races closed; windows 0 flicker, about -9.5% on the mean and -5% on the worst 1% against fin13 (one run a side; twins tree-fin15j1, j2 made: bench/cmp.py m4 fin15 j1 j2 needs m4's own twins j2 j5).
+**Builders in private copies** (each its own git; hand over a diff): the render queue (build/stage/gt-rq, out/rq-build.md, against 1e9b535: at 0 flicker, -1.1% so far), faster teleports (build/stage/gt-jump, out/jump.md, against f959a12).
+**Readers, round two**: g2a, g2c merged (P80 to P83; WH and XS of g2a REFUSED: the red bird plays whistle 2 under its own slot); g2b (scans over slots), g2d (the worst 1%'s own scenes), g2e (pool fill, publishing, dead code) running. Brief: build/stage/night/GRIND2.md.
+**Parked**: branch `reorder` (E58, the user's question "can you reorder the queue rather than waiting?": built: publish waits 1,017 cycles a loop against 1,009, mean lateness 1.15 fields against 1.16, 125 bytes: no gain; the waits are ops that fit no such
+tail, not small ones behind them. To be tried again on top of the render queue).
+**Next**: install fin15 when it passes; merge the queue, then the jump; fin16 with everything; REPORT, explainer, notes.
+**Flicker left, known**: a boulder pair cut by the window's edge (B2 53000 loop 251: the queue should hold it); the maggot machine and its explosion (two different 16 x 32 images in one place: out/refute1.md H4; never in the recording).
 
 ### Progress table
 | time | commit | what | flicker fields W / B2 / B4 | own worst 1% in cycles (twins' mean) | lightest quarter | bytes free game / hot / tile / spr / main | gates |
