@@ -138,79 +138,64 @@ KMV_P = 9                       \ ... each unit's pad
 \ ==== fixed time ===========================================================================================
 .kp_tbeg                        \ (hot/tcheck.py: from here to kp_tend no branch may cross a page; the blocks, marked #BLOCK, are in the
                                 \ order hot/place.py found to make that so: any order is right)
-\ #BLOCK keys
-.kb_keys
-\ kp_kbd: slot 7's keyboard way, after low's lw_kbd has read the columns (docs/minimal-port-plan.md section 24): what the game's
-\ process_keys tests first, worked out here, once a read, in main memory for the game (common/ipc.6502): KB_SO, the summary (high
-\ four bits: the OR of the columns that hold no movement key, 0-2 and 5-10, and column 13's bits 1 and 2 -- Shift, its bit 3, has
-\ no function; low four: the OR of the movement columns 3, 4, 11 and 12, AND 9: their keys that are not among the eight below);
-\ KB_PK, the eight keys the game's few-keys way tests, down, one bit each in its order (37 L, 36 P, 35 P, 34 W, 33 Q, 31 S,
-\ 21 ;, 20 O: bit 7 to 0; P is two of the game's keys); KB_PKH, those held: down in this read and the one before (KB_PK as it
-\ was).  One way through, no branch: the slot stays one length (832 from the inter-bank area's JSR: gate/h/pslot_t.mjs)
-.ss_7su
-    JSR kj_first
-    JSR kj_first
-    KBOXJ KP_S7S
-.ss_7s                          \ (section 32: slot 7 of a field whose window has not moved: the strip was built in the slot below the
-    LDA KB_REQ                  \ window, and its 399 cycles are this slot's: a second unit; or a unit and the keyboard's read, which
-    BEQ ss_7su                  \ fits with four cycles over: so here, and falling into kp_kbd)
-    JSR kj_first
-.kp_kbc                         \ (the keyboard's way of both kinds of field from here: ss_7k jumps in)
-    LDA #0                      \ the game's request answered
-    STA KB_REQ
-    FOR c, 0, 13                \ the columns as they were read before, for the keys' history (section 38: here, 12 cycles a column; it was
-        LDA KB_BUF + c          \ low's lw_kbd's, in main memory, at 16)
-        STA KB_PREV + c
-    NEXT
-    JSR LW_KBD
-.kp_kbd
-    LDA KB_BUF+3                \ the eight keys: columns 3 and 4 (bits 1 and 2 each), by kb_tk's interleaved tables
-    AND #6
+\ #BLOCK eng
+.kb_eng
+\ ---- (rq, docs/render-queue.md) the queued images' engine: a hot image, or what is left of one, drawn in the long slot at 20 cycles a line and 20 a column, stored or not, whatever its bytes.
+\ The queue's entries (jq_*) are the tail's (hot/plot.6502 sj_put): its first cell (with the first line), its image's operand and rows, 8 x its columns, its lines, its cost in quanta of 20 cycles,
+\ columns x (lines + cell rows) + 9 a cell row + 9 (and PGQ for each page's end inside a row, charged here): the slot's ledger (lq_r, lq_h: RQ0 quanta) is exact by it.
+\ Eight lines, unrolled, last first: X the screen's low byte (the cell's + the row's first line), Y the image's; an image never has bits 6 and 7, so the order of images does not matter.
+\ No access crosses a page: the screen's operand is its page + the line, an image lies in one page (hot/mksp.py); a row over a page's end goes on in the next (eu_pg)
+.uk
+FOR i, 7, 0, -1
+    LDA KJ_IMG + i,Y            \ 4
+    EOR KJ_SCR + i,X            \ 5 (6 out of phase)
+    BPL eu_st + (7 - i) * 5      \ 2; 3 to its stub (the background's: left alone)
+    STA KJ_SCR + i,X            \ 8
+NEXT
+    TXA                         \ the column's end (C = 0): 8 bytes on, the image's rows on
+    ADC #8
     TAX
-    LDA KB_BUF+4
-    AND #6
+.eu_e
+    EOR #0                      \ (SMC: the row's end, low byte)
+    BEQ eu_r
+    BCS eu_pg
+    TYA
+.eu_h
+    ADC #0                      \ (SMC: the image's rows; C = 0 after: the column is in the image's page)
     TAY
-    LDA kb_tk,X
-    ORA kb_tk+1,Y
-    STA kb_p
-    LDA KB_BUF+11               \ ... columns 11 (bits 1, 2) and 12 (bit 1)
-    AND #6
-    TAX
-    LDA KB_BUF+12
-    AND #2
+.eu_b
+    BCC uk                      \ (SMC: to the row's first line)
+.eu_st
+FOR i, 7, 0, -1
+    NOP                         \ (as long as the store)
+    NOP
+    JMP uk + (8 - i) * UKL
+NEXT
+.eu_ste
+ASSERT eu_e < uk + 110
+.eu_r
+    JMP eu_rn
+\ a page's end inside the row: the row's second page (round the ring), PGQ quanta charged
+.eu_pg
+    TYA                         \ (C = 1)
+    CLC
+    KDS PGO
+    ADC eu_h + 1
     TAY
-    LDA kb_t2,X
-    ORA kb_t2+1,Y
-    ORA kb_p
-    TAX
-    AND KB_PK                   \ held: down now and at the read before
-    STA KB_PKH
-    STX KB_PK
-    LDA KB_BUF+13               \ the summary: the columns with no movement key, into the high four bits
-    AND #6
-    ORA KB_BUF+0
-    ASL A                       \ (WT10: column 0's bit 3, the fire key, to bit 4: lost by the four shifts below; its other keys and column 13's
-    ORA KB_BUF+1                \ two stay in bits 1-3.  Only "the high four bits are 0" is read: process_keys' CMP #&10)
-    ORA KB_BUF+2
-    ORA KB_BUF+5
-    ORA KB_BUF+6
-    ORA KB_BUF+7
-    ORA KB_BUF+8
-    ORA KB_BUF+9
-    ORA KB_BUF+10
-    ASL A
-    ASL A
-    ASL A
-    ASL A
-    STA kb_p
-    LDA KB_BUF+3                \ ... the movement columns' other keys (bits 0 and 3), the low four
-    ORA KB_BUF+4
-    ORA KB_BUF+11
-    ORA KB_BUF+12
-    AND #9
-    ORA kb_p
-    STA KB_SO
-    KBOXJ KP_S7K
+    LDA lq_r                    \ (C = 0)
+    SBC #PGQ - 1
+    STA lq_r
+    LDA lq_h
+    SBC #0
+    STA lq_h                    \ (C = 1: never under 0)
+    LDA eu_p + 1
+    ADC #0
+    BPL P% + 4
+    LDA #&30
+.eu_zp
+    CMP &E8                     \ (a main-memory read: the two ways' one cycle is gone)
+    KDS PGP
+    JMP eu_p2
 \ #BLOCK span
 .kb_span
 .rq_go                          \ the slot's way in when images are queued
@@ -372,64 +357,88 @@ NEXT
     JMP sl_e
 .eu_l    EQUB 0
 .eu_n    EQUB 0
-\ #BLOCK eng
-.kb_eng
-\ ---- (rq, docs/render-queue.md) the queued images' engine: a hot image, or what is left of one, drawn in the long slot at 20 cycles a line and 20 a column, stored or not, whatever its bytes.
-\ The queue's entries (jq_*) are the tail's (hot/plot.6502 sj_put): its first cell (with the first line), its image's operand and rows, 8 x its columns, its lines, its cost in quanta of 20 cycles,
-\ columns x (lines + cell rows) + 9 a cell row + 9 (and PGQ for each page's end inside a row, charged here): the slot's ledger (lq_r, lq_h: RQ0 quanta) is exact by it.
-\ Eight lines, unrolled, last first: X the screen's low byte (the cell's + the row's first line), Y the image's; an image never has bits 6 and 7, so the order of images does not matter.
-\ No access crosses a page: the screen's operand is its page + the line, an image lies in one page (hot/mksp.py); a row over a page's end goes on in the next (eu_pg)
-.uk
-FOR i, 7, 0, -1
-    LDA KJ_IMG + i,Y            \ 4
-    EOR KJ_SCR + i,X            \ 5 (6 out of phase)
-    BPL eu_st + (7 - i) * 5      \ 2; 3 to its stub (the background's: left alone)
-    STA KJ_SCR + i,X            \ 8
-NEXT
-    TXA                         \ the column's end (C = 0): 8 bytes on, the image's rows on
-    ADC #8
+\ #BLOCK keys
+.kb_keys
+\ kp_kbd: slot 7's keyboard way, after low's lw_kbd has read the columns (docs/minimal-port-plan.md section 24): what the game's
+\ process_keys tests first, worked out here, once a read, in main memory for the game (common/ipc.6502): KB_SO, the summary (high
+\ four bits: the OR of the columns that hold no movement key, 0-2 and 5-10, and column 13's bits 1 and 2 -- Shift, its bit 3, has
+\ no function; low four: the OR of the movement columns 3, 4, 11 and 12, AND 9: their keys that are not among the eight below);
+\ KB_PK, the eight keys the game's few-keys way tests, down, one bit each in its order (37 L, 36 P, 35 P, 34 W, 33 Q, 31 S,
+\ 21 ;, 20 O: bit 7 to 0; P is two of the game's keys); KB_PKH, those held: down in this read and the one before (KB_PK as it
+\ was).  One way through, no branch: the slot stays one length (832 from the inter-bank area's JSR: gate/h/pslot_t.mjs)
+.ss_7su
+    JSR kj_first
+    JSR kj_first
+    KBOXJ KP_S7S
+.ss_7s                          \ (section 32: slot 7 of a field whose window has not moved: the strip was built in the slot below the
+    LDA KB_REQ                  \ window, and its 399 cycles are this slot's: a second unit; or a unit and the keyboard's read, which
+    BEQ ss_7su                  \ fits with four cycles over: so here, and falling into kp_kbd)
+    JSR kj_first
+.kp_kbc                         \ (the keyboard's way of both kinds of field from here: ss_7k jumps in)
+    LDA #0                      \ the game's request answered
+    STA KB_REQ
+    LDA KB_BUF+13               \ the columns as they were read before, for the keys' history (section 38: here): two in line, twelve by a loop of two:
+    STA KB_PREV+13              \ 54 bytes less than all in line, for the 62 cycles KP_S7K's pad had (all by the loop would be ten more)
+    LDA KB_BUF+12
+    STA KB_PREV+12
+    LDX #11
+.kb_cp
+    LDA KB_BUF,X
+    STA KB_PREV,X
+    LDA KB_BUF-1,X
+    STA KB_PREV-1,X
+    DEX
+    DEX
+    BPL kb_cp
+    JSR LW_KBD
+.kp_kbd
+    LDA KB_BUF+3                \ the eight keys: columns 3 and 4 (bits 1 and 2 each), by kb_tk's interleaved tables
+    AND #6
     TAX
-.eu_e
-    EOR #0                      \ (SMC: the row's end, low byte)
-    BEQ eu_r
-    BCS eu_pg
-    TYA
-.eu_h
-    ADC #0                      \ (SMC: the image's rows; C = 0 after: the column is in the image's page)
+    LDA KB_BUF+4
+    AND #6
     TAY
-.eu_b
-    BCC uk                      \ (SMC: to the row's first line)
-.eu_st
-FOR i, 7, 0, -1
-    NOP                         \ (as long as the store)
-    NOP
-    JMP uk + (8 - i) * UKL
-NEXT
-.eu_ste
-ASSERT eu_e < uk + 110
-.eu_r
-    JMP eu_rn
-\ a page's end inside the row: the row's second page (round the ring), PGQ quanta charged
-.eu_pg
-    TYA                         \ (C = 1)
-    CLC
-    KDS PGO
-    ADC eu_h + 1
+    LDA kb_tk,X
+    ORA kb_tk+1,Y
+    STA kb_p
+    LDA KB_BUF+11               \ ... columns 11 (bits 1, 2) and 12 (bit 1)
+    AND #6
+    TAX
+    LDA KB_BUF+12
+    AND #2
     TAY
-    LDA lq_r                    \ (C = 0)
-    SBC #PGQ - 1
-    STA lq_r
-    LDA lq_h
-    SBC #0
-    STA lq_h                    \ (C = 1: never under 0)
-    LDA eu_p + 1
-    ADC #0
-    BPL P% + 4
-    LDA #&30
-.eu_zp
-    CMP &E8                     \ (a main-memory read: the two ways' one cycle is gone)
-    KDS PGP
-    JMP eu_p2
+    LDA kb_t2,X
+    ORA kb_t2+1,Y
+    ORA kb_p
+    TAX
+    AND KB_PK                   \ held: down now and at the read before
+    STA KB_PKH
+    STX KB_PK
+    LDA KB_BUF+13               \ the summary: the columns with no movement key, into the high four bits
+    AND #6
+    ORA KB_BUF+0
+    ASL A                       \ (WT10: column 0's bit 3, the fire key, to bit 4: lost by the four shifts below; its other keys and column 13's
+    ORA KB_BUF+1                \ two stay in bits 1-3.  Only "the high four bits are 0" is read: process_keys' CMP #&10)
+    ORA KB_BUF+2
+    ORA KB_BUF+5
+    ORA KB_BUF+6
+    ORA KB_BUF+7
+    ORA KB_BUF+8
+    ORA KB_BUF+9
+    ORA KB_BUF+10
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    STA kb_p
+    LDA KB_BUF+3                \ ... the movement columns' other keys (bits 0 and 3), the low four
+    ORA KB_BUF+4
+    ORA KB_BUF+11
+    ORA KB_BUF+12
+    AND #9
+    ORA kb_p
+    STA KB_SO
+    KBOXJ KP_S7K
 \ #BLOCK slot
 .kb_slot
 \ The playfield's fixed-time slots (section 32: each has its own gate in the inter-bank area, common/ipc.6502, which pages this bank

@@ -34,6 +34,7 @@ OKBASE[Y['kp_gadd']] = 25; OKBASE[Y['kp_gadd'] + 2] = 25; OKBASE[Y['kp_gadd'] + 
 for k in ('x8', 'kx', 'ky'):
     if k in Y: OKBASE[Y[k]] = 31
 OKBASE[Y['r576l'] + 6] = 16; OKBASE[Y['r576h'] + 6] = 16
+if 'kb_cp' in Y: OKBASE[0x2F50] = 13; OKBASE[0x2F20] = 13; OKBASE[0x2F4F] = 13; OKBASE[0x2F1F] = 13   # (kp_kbc's copy of the fourteen columns: KB_BUF, KB_PREV, X = 13 to 0)
 if 'kb_tk' in Y: OKBASE[Y['kb_tk']] = 6; OKBASE[Y['kb_tk'] + 1] = 6; OKBASE[Y['kb_t2']] = 6; OKBASE[Y['kb_t2'] + 1] = 2   # (kp_kbd's tables: by column AND 6, AND 2)
 PQ_Q = 0x2F80
 for k in range(16): OKBASE[PQ_Q + k] = 0x70   # (pt: sixteen bytes a request: the kind's flags last)
