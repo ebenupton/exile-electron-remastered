@@ -15,7 +15,7 @@ ORG LOW2_ORG
 \ stack there) and back.  A display end that comes after the store is a whole one: it keeps its own context, and pages
 \ cur_bank when it is done
 .lw_ep
-    LDA lw_pf
+    LDA #6                      \ (the playfield's number, as lw_pf: the loader writes both)
     STA cur_bank
     STA ROMSEL
     LDA #0
@@ -43,8 +43,7 @@ ASSERT lw_rx + 1 = LW_RXI AND lw_ry + 1 = LW_RYI AND lw_ep = LW_EP
                                 \ field); it comes back to one of: lw_nst, lw_nxi and lw_nxw (main/lowsd.6502), lw_dx
 .lw_dr                          \ (the name kept for the harnesses: gate/h/plib.mjs)
 .lw_dx                          \ a field with a tail: the hot bank's committed ops drawn (hot/dx.6502 sp_exec: it leaves by lw_ep); pf_hold is raised
-    LDA lw_sp
-    STA ROMSEL
+    STA ROMSEL                  \ (A = its number: main/lwaft.6502)
     JMP SP_EXEC
 .lw_nst
     JSR snd_run                 \ (st) a field that is only its frame: its sound tick here, I set (owed to the one under way if this

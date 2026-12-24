@@ -4,10 +4,6 @@
 \ in the same cycles (main/low2.6502 lw_de: LDA lw_pf), and the interrupts are cleared here, after the window (interrupts still off:
 \ nothing enables them before this), by lw_b30 (on any machine the playfield's number again, already paged), then pf_fl
 .lw_nxi                         \ (AF: from the tile bank's part of the stub, main/lwaft.6502, which has cleared the interrupts, written the second
-    LDA lw_gm                   \ divider and found no slot dirty) (TK) nothing to draw, no step coming, every unit's room free: the tick is left to
+                                \ divider and found no slot dirty, A = the game's bank) (TK) nothing to draw, no step coming, every unit's room free: the tick is left to
     STA ROMSEL                  \ the coming long slot's units (sq_del: the game's bank paged for its clock; I set: cur_bank is not written)
     JMP nx_g                    \ (E40: the rest is in the game's bank, now paged: game/sndg.6502)
-.lw_nxw                         \ (AF: no tail, a slot dirty: pf_hold is raised) the hot bank's tail, which does not run the tick again
-    LDA lw_sp
-    STA ROMSEL
-    JMP SP_EXEC2

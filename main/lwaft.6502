@@ -48,6 +48,7 @@
 .pfa_dw
     LDA #&FF                    \ pf_hold raised for the drawing; lw_ep lowers it
     STA PF_HOLD
+    LDA lw_sp                   \ (for lw_dx's STA ROMSEL)
     JMP lw_dx
 .pfa_nt                         \ no playfield tail (main/lowsd.6502's lw_ntx)
     STA LW_XD                   \ (A = 0)
@@ -61,10 +62,7 @@
     STA &FE06
 .pfa_n1
     LDA LW_WW                   \ a slot dirty?
-    BNE pfa_nw
+    BNE pfa_dw                  \ (then as after a tail)
+    LDA lw_gm                   \ (for lw_nxi's STA ROMSEL)
     JMP lw_nxi
-.pfa_nw
-    LDA #&FF                    \ (pf_hold raised for the drawing; lw_ep lowers it)
-    STA PF_HOLD
-    JMP lw_nxw
 .pfa_end

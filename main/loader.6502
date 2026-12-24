@@ -268,6 +268,7 @@ GUARD &6000
     BPL ld_sn
     LDA ld_bank
     STA lw_pf
+    STA lw_ep + 1
     LDA ld_bank+1
     STA lw_sp
     STA lw_ks + 1               \ (low's lw_kbd pages the sprite bank again by an immediate: section 33)

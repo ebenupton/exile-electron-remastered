@@ -24,7 +24,7 @@ for i in range(16): H[h('ct_a') + i] = 0xFF      # (as sp_init leaves them)
 def call(pc, x=0, y=0, a=0):
     c.sp = 0xF0; M[0x1F1] = 0xFF; M[0x1F2] = 0x5F; c.sp = 0xF0; c.pc = pc; c.x, c.y, c.a = x, y, a; n = c.processorCycles
     global waits
-    while c.pc != 0x6000:
+    while c.pc != 0x6000 and c.pc != Y['q_fd']:
         if c.pc == Y['sd_wt']:      # (pool A) the wait for a tail: what one would do: the op of slot X drawn, the jobs done; Z = 1, and back
             waits += 1; H[h('D_c') + c.x] = 0; H[h('jq_n')] = 0; H[h('q_rd')] = H[h('q_wr')]; c.p |= 2; lo, hi = M[0x100 + ((c.sp + 1) & 255)], M[0x100 + ((c.sp + 2) & 255)]; c.sp = (c.sp + 2) & 255; c.pc = (lo | hi << 8) + 1; continue
         c.step(); assert c.processorCycles - n < 200000
@@ -32,7 +32,7 @@ def call(pc, x=0, y=0, a=0):
 bad = n = waits = 0; cyc = []
 def ask(s, p, ac, odd, x=4):
     M[Y['this_object_palette']] = p; H[h('q_c0')] = 0; H[h('q_ri')] = x; H[h('q_odd')] = 16 * odd; H[h('q_ud')] = 0
-    call(Y['q_locate'], y=s, a=ac); assert not H[h('q_hot')]; t = call(Y['bf_get'], x=x); return None if c.p & 1 else H[h('q_b') + 4] | H[h('q_b') + 5] << 8, t
+    call(Y['q_locate'], y=s, a=ac); assert not H[h('q_hot')]; t = call(Y['bf_get'], x=x); a = None if c.p & 1 else H[h('R_cpl') + x] | H[h('R_cph') + x] << 8; H[h('R_cpl') + x] ^= 255; return a, t      # (the record's address spoilt: a held place is then not one to be sent back; four() puts it right)
 inh = {(s, p, ac) for s, p, ac, _ in K.hot}
 POOL = H[h('bk_h')] << 8; assert not POOL & 255
 for s in [s for s in K.sprs if K.bfok(s) or K.bflarge(s)]:

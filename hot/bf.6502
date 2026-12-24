@@ -17,7 +17,7 @@ BF_N = 4
 .bk_k       SKIP BF_N                   \ (pool A) its image as the sheet has it: the first pair, the stored column (qc_s, at the fill)
 .bk_cl      SKIP BF_N
 .bk_ch      SKIP BF_N
-\ bf_get: X = the record: C = 0: the image is in a buffer, its address at q_b + 4 (Y = 4), R_k the buffer's mark; C = 1: none.  X kept
+\ bf_get: X = the record: C = 0: the image is in a buffer, its address in R_cpl, R_cph, R_k the buffer's mark; C = 1: none.  X kept
 .bg_hit
     TYA
     ORA bf_g
@@ -25,10 +25,9 @@ BF_N = 4
     LDA q_ctv                   \ (pool A) its colour table stays its own (ct_used): it may have to be drawn from the sheet yet
     STA R_ct,X
     JSR bf_lo
-    STA q_b + 4
+    STA R_cpl,X
     LDA bk_h,Y
-    STA q_b + 5
-    LDY #4
+    STA R_cph,X
     CLC
     RTS
 .bf_lo                          \ (rq) A = the place Y's low address: a large image's is its page's start, a medium one's 7 on (up-down images: hot/plot.6502 dc_q)
@@ -166,16 +165,9 @@ BF_N = 4
     LDA bf_t
     STA bk_a,Y
     LDA bf_g
-    ASL A
-    ASL A
-    ASL A
-    ASL A
-    ASL A
+    CMP #&84
+    ROR A
     STA bk_g,Y                  \ (bit 7: a large one)
-    JSR bf_lo
-    STA bf_s + 1
-    LDA bk_h,Y
-    STA bf_s + 2
     LDX q_ri                    \ the sheet's first pair and stored column for the whole image (the record's own fields: made again after)
     LDA q_c0
     PHA
@@ -184,55 +176,58 @@ BF_N = 4
     JSR qc_s
     PLA
     STA q_c0
-    LDY bf_i
-    LDA R_k,X
-    STA BF_K
-    STA bk_k,Y
+    LDY bf_i                    \ what ax_bf wants, on the stack: the place, ...
+    JSR bf_lo
+    PHA
+    LDA bk_h,Y
+    PHA
     LDA R_cpl,X
-    STA BF_CP
     STA bk_cl,Y
     LDA R_cph,X
-    STA BF_CP + 1
     STA bk_ch,Y
-    LDA q_ctv
-    STA BF_CT
+    LDA R_k,X
+    STA bk_k,Y
+    PHA                         \ ... the first pair (odd, even), the sheet's image, its rows, the colour table, across, (pixels + alignment - 1) / 2
+    LDA q_b
+    PHA
+    LDA q_b + 1
+    PHA
     LDA q_h
-    STA BF_H
-    LDY #2
+    PHA
+    LDA q_ctv
+    PHA
     LDA q_ka
-    BEQ P% + 4
-    LDY #&FE
-    STY BF_KD
-    LDA q_w                     \ its byte columns: (pixels + alignment + 1) / 2
+    PHA
+    LDA q_w
     CLC
     ADC q_odd
     ROR A
-    LSR A
-    LSR A
-    LSR A
-    LSR A
-    TAX
-    INX
-    STX bf_c
+    PHA
+    LDY #2                      \ (2: the first time; then 1)
 .bf_1
-    LDY #2
-    JSR TH_CT
+    JMP TH_CT
+.bf_rt                           \ two byte columns come back on the stack, line by line from the first, under their two addresses; X = the byte columns still to do (0, &FF: none)
+    PLA
+    STA bf_a + 1
+    PLA
+    STA bf_a + 2
+    PLA
+    STA bf_b + 1
+    PLA
+    STA bf_b + 2
     LDY q_h
     DEY
-.bf_2l
-    LDA BF_ST,Y
-.bf_s
+.bf_2
+    PLA
+.bf_a
+    STA &FFFF,Y
+    PLA
+.bf_b
     STA &FFFF,Y
     DEY
-    BPL bf_2l
-    CLC
-    LDA bf_s + 1
-    ADC q_h
-    STA bf_s + 1
-    BCC P% + 5
-    INC bf_s + 2
-    DEC bf_c
-    BNE bf_1
+    BPL bf_2
+    DEX                         \ (0, or &FF after an odd one out: done)
+    BPL bf_1                    \ (Y = &FF)
     LDY bf_i
     LDA bf_g
     AND #4
@@ -251,7 +246,8 @@ BF_N = 4
     STA bf_z + 1
     LDX #31
 .bg_4
-    LDA R_k,X
+    LDA R_k,X                   \ (a sheet image's pair, or &7F: bit 7 clear)
+    BPL bg_6
 .bf_x
     CMP #0
     BEQ bg_5

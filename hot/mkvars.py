@@ -19,7 +19,7 @@ q_kp 1
 q_ka 1
 q_kz 1      (s48: q_locate's key: the sprite + &80 across)
 q_hot 1     ... a hot image (1) or the sheet's (0); its rectangle at each pixel alignment; its width (pixels less one, top
-q_b 6       four bits), its rows
+q_b 2       four bits), its rows
 q_w 1
 q_h 1
 q_t 2       (scratch)
@@ -27,10 +27,6 @@ q_ud 1      below the phase, the phase; 1: every line is in rows that every clas
 q_odd 1     the image's alignment (&10: odd); the image's byte column for the rectangle's first; byte columns to go; the
 q_c0 1      sheet's byte column
 q_m 1       a cell's lines less one
-d_w 1       (clip) the whole image's width, height, first pixel, first row (dp_new); a teleporting object's, as its resize
-d_h 1       leaves them (d_t*)
-d_a 1
-d_b 1
 bf_i 1      (E42, hot/bf.6502) the buffer last filled; scratch: a count, the image's across + alignment
 bf_c 1
 bf_t 1
@@ -100,9 +96,6 @@ x_n8 1
 x_q 1       (rq, sj_put) the cost of what is to be queued (0: to be looked at again); the cell rows to draw first (0: none is queued)
 x_kr 1
 q_rm 1      (rq) the queue's room not yet promised to the op whose bound is worked out (xr_ci)
-x_cc 1
-x_kw 1
-x_cw 2
 x_ct @&0123  (o5) the sheet record's colour table (main memory: AUX's sheet loop reads it)
 D_ln 1      (s47) the drawn list's length; the L job
 xl_f 1

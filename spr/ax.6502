@@ -9,7 +9,7 @@ AX_HI = &9800
 AXB_LO = &B900                  \ (the tables and ax_ct: AUX's &B900-&B9FF, between the position AUX_P (its five pages) and AUX_D;
 AXB_HI = &BA00                  \ the Supervisor's overlay leaves it, so it is not loaded again)
 ORG AXB_LO
-GUARD AXB_HI
+GUARD &B9CD                     \ (the sound items' piece: spr/sndk.6502 SK4_LO)
 .axb_lo
 \ ax_iq: (low2's lw_iq, at the end of a display end that came while cur_bank was AUX; AUX paged) if it came between the sheet loop's
 \ read of a screen byte and its store (its return address the BMI or the STA), the return address goes back to a_cd, so that the
@@ -21,23 +21,24 @@ GUARD AXB_HI
     JMP aq_2                    \ (spr/ax2.6502: in the room the Supervisor's overlay leaves, as this is)
 ASSERT ax_iq = AX_IQ
 .a_pal      EQUB 0, 0, 0, 0     \ (ax_ct's: colour 0's is never written: 0)
+a_pll = P% - 1                  \ (the left pixel's colours 1 to 3)
 .a_t        EQUB 0
+            SKIP 2
 .a_kp       EQUB 0
 .a_ka       EQUB 0
 .a_m        EQUB 0              \ (the loop's: a cell's lines less one; the stored column; the byte columns to go; the pair's place)
 .a_x0       EQUB 0              \ (the X/Y loop's X at a column's start)
-            EQUB 0
 .a_cc       EQUB 0
 .a_kw       EQUB 0
 .a_op       EQUB &4A, &EA, &0A  \ (a_hf by the pair's place in its stored byte, 1 to 3: LSR A, NOP, ASL A)
-.a_x        EQUB &00, &02, &20, &22, &04, &06, &24, &26, &40, &42, &60, &62, &44, &46, &64, &66   \ two pixels at bits 6 2, 5 1
+.a_x        EQUB &00, &02, &20, &22   \ the right one of two pixels at bits 6 2, 5 1
 .a_xt       EQUB &00, &01, &08, &09, &10, &11, &18, &19, &80, &81, &88, &89, &90, &91, &98, &99   \ a table's number at bits 7, 4, 3, 0
 .a_ptv      SKIP 16             \ (hot/mksp.py: as the sprite bank's sp_ptv, sp_pvv)
 .a_pvv      SKIP 16
 \ ax_ct: A = the palette, X = the table, Y = across (0, 1): the table made (as ct_get's was, hot/plot.6502).  Foreground, cur_bank AUX
 .ax_ct
-    CPY #2                      \ (E42) Y = 2: a buffer's column (the thunk is this one's)
-    BEQ ax_bfj
+    CPY #2                      \ (E42) Y = 2, &FF: a buffer's two columns (the thunk is this one's)
+    BCS ax_bfj
     STY a_ka
     STA a_kp
     AND #15                     \ the palette's four colours, each as a right-hand pixel
@@ -62,32 +63,37 @@ ASSERT ax_iq = AX_IQ
     STA a_pal + 3
     LDA a_xt,X                  \ its sixteen: the four bits' two pixels: the left one's colour moved left, and the right one's
     STA a_cs + 1                \ (across: the other way about)
-    LDY #15
+    LDX #3                      \ a_pal: the right one's colours, a_pll the left one's
 .a_c3
-    TYA
-    AND #3
-    TAX
     LDA a_pal,X
-    STA a_t
+    ASL A                       \ (C = 0)
+    LDY a_ka
+    BEQ a_c4
+    LDY a_pal,X
+    STA a_pal,X
     TYA
-    LSR A
-    LSR A
-    TAX
-    LDA a_pal,X
-    LDX a_ka
-    BNE a_c4
-    ASL A
-    ORA a_t
-    BCC a_c5
 .a_c4
-    ASL a_t
-    ORA a_t
+    STA a_pll,X
+    DEX
+    BNE a_c3
+    LDY #3                      \ a pass: a right one, with each left one
 .a_c5
-    LDX a_x,Y
+    LDA a_x,Y
 .a_cs
+    ORA #0
+    TAX
+    LDA a_pal,Y
     STA a_ctp,X
+    ORA a_pll + 1
+    STA a_ctp + &04,X
+    LDA a_pal,Y
+    ORA a_pll + 2
+    STA a_ctp + &40,X
+    LDA a_pal,Y
+    ORA a_pll + 3
+    STA a_ctp + &44,X
     DEY
-    BPL a_c3
+    BPL a_c5
     RTS
 .ax_bfj
     JMP ax_bf
@@ -295,15 +301,29 @@ ASSERT u_two - (u_bk + 2) < 128 AND (u_bk + 2) - u_cd <= 128
     LDY a_m
     JMP u_two
 ENDIF
-\ (E42: ax_bf's way back, spr/ax2.6502)
-.ab_b
+.ab_ac                          \ (ax_bf's, spr/ax2.6502: across: from its last column back)
+    LDX ab_n
+.ab_i1
+    DEX
+    BEQ ab_i2
+    CLC
+    ADC ab_h
+    BCC ab_i1
+    INC ab_dh
+    BNE ab_i1                   \ (always)
+.ab_i2
+    STA ab_dl
+    TXA                         \ (0)
     SEC
-    LDA BF_CP
-    SBC BF_H
-    STA BF_CP
-    BCS P% + 5
-    DEC BF_CP + 1
-    RTS
+    SBC ab_h
+    LDX #&FF
+    JMP ab_i3
+.ab_n       EQUB 0
+.ab_f       EQUB 0
+.ab_h       EQUB 0
+.ab_t       EQUB 0
+.ab_dl      EQUB 0
+.ab_dh      EQUB 0
 .ax_c1
 ASSERT P% <= AX_LO + &199
 ORG AX_LO + &199            \ (&8C00: AX_DATA, hot/mksp.py, is a page on)

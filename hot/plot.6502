@@ -27,9 +27,7 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
     TAY
     LDA R_n,Y
     BNE dw_hm
-    LDA #&FF
-    STA W_own
-    RTS
+    JMP de_x
 .dw_hm
     JMP dw_mark
 .sa_1
@@ -78,8 +76,51 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
     CMP q_kp
     BEQ q_have
     LDA q_ka
-.q_find
-    JSR q_locate
+.q_find                         \ ---- in line here (its one call)
+.q_locate
+    STY q_ks
+    STA q_ka
+    LDA this_object_palette
+    STA q_kp
+    LDA sprite_width_lookup,Y
+    AND #&F0
+    STA q_w
+    LDA sprite_height_lookup,Y
+    LSR A
+    LSR A
+    LSR A                       \ (C = 0: a height's bits 1 and 2 are 0: hot/mksp.py)
+    ADC #1
+    STA q_h
+    LDX sp_hx,Y                 \ the sprite's hot images, one after another in the list (s48: by image: the sprite + &80 across,
+    BMI ql_c                    \ and the palette)
+    LDA q_ka
+    LSR A
+    TYA
+    BCC P% + 4
+    ORA #&80
+    STA q_kz
+.ql_1
+    LDA sp_hs,X
+    CMP q_kz
+    BNE ql_m
+    LDA sp_hp,X
+    CMP q_kp
+    BEQ ql_hit
+.ql_n
+    INX
+    BNE ql_1                    \ (always)
+.ql_m                           \ the sprite's other way round, or the next sprite's (&FF: the list's end)?
+    EOR q_ks
+    ASL A
+    BEQ ql_n
+.ql_c
+    JMP ql_cold
+.ql_hit
+    INX
+    TXA
+    ASL A
+    STA q_hot
+.q_fd                           \ (the image found)
     LDX q_ri
 .q_have
     \ ---- (clip) the whole image: the sprite's size and its own corner; its place is the object's.  Nothing of a view is read.  (A teleporting object's shrunk
@@ -96,28 +137,26 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
     ASL A
     ADC #0
     STA R_cl,X
-    LDA this_object_y_low       \ ---- down: its first line in the world: (y, y low) / 8
-    STA q_t
+    LDA this_object_y_low
+    STA R_wl,X
     LDA this_object_y
     LSR A
-    ROR q_t
+    ROR R_wl,X
     LSR A
-    ROR q_t
+    ROR R_wl,X
     LSR A
-    ROR q_t
+    ROR R_wl,X
     STA R_wh,X
-    LDA q_t
-    STA R_wl,X
+    LDA q_h
+    STA R_h,X
+    STA R_hc,X
     LDA SH_FLIP
     AND #&40
     STA q_ud
     LDA this_object_flags
     AND #&10
-    BEQ P% + 5
-    JMP q_tp
+    BNE q_tpj
     STA q_c0
-    LDA q_h
-    STA R_hc,X
     LDA q_ud
     BEQ q_r0
     LDY q_h
@@ -138,23 +177,20 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
     ADC #2
     LSR A
     STA R_n,X
-    LDA q_h
-    STA R_h,X
 .q_all                          \ (o1-jobs: a label for elkrun's PLOG; no bytes)
-    LDA q_hot
+    LDY q_hot
     BEQ q_cold
     \ ---- hot: the image this way round at this alignment; a stored column is a byte column
-    LDY #0
     LDA q_odd
-    BEQ P% + 4
-    LDY #2
-    LDA #&FF                    \ (E42: in no buffer)
-    STA R_k,X
-.qh_a
-    LDA q_b,Y
+    BEQ P% + 3
+    INY
+    LDA sp_hl - 2,Y             \ (q_hot: twice its place in the list + 1)
     STA R_cpl,X
-    LDA q_b + 1,Y
+    LDA sp_hh - 2,Y
     STA R_cph,X
+    LDA #&7F                    \ (E42: in no buffer; bit 7 clear: hot/bf.6502 bg_4)
+    STA R_k,X
+.qh_b
     LDA q_ud
     ORA #&80
     STA R_f,X
@@ -162,6 +198,8 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
     BEQ dw_dn
     JSR qm_1
     JMP dw_dn
+.q_tpj
+    JMP q_tp
     \ ---- cold: the sheet's image is kept once, from the second pixel of its first stored byte (section 34).  The
     \ rectangle's first byte column is the pair of stored pixels whose higher one is q_k: upright 2 x the byte column
     \ + 2 - the alignment, and 2 on a column; across, pixels + the alignment - 2 x the byte column, and 2 back
@@ -171,63 +209,9 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
     ASL A
     BPL q_c0s
     JSR bf_get
-    BCC qh_a
+    BCC qh_b
 .q_c0s
     JSR qc_s
-    JMP dw_dn
-.qc_s
-    LDA q_ud
-    ORA q_ka
-    STA R_f,X
-    LDA q_ctv
-    STA R_ct,X
-    LDA q_odd
-    LSR A
-    LSR A
-    LSR A
-    LSR A
-    STA q_t
-    LDA q_c0
-    ASL A                       \ (C = 0)
-    LDY q_ka
-    BNE q_c2
-    ADC #3                      \ (C = 0 after it: + 2 - q_t, q_t 0 or 1; no borrow)
-    SBC q_t
-    BCS q_c1                    \ (always)
-.q_c2
-    STA q_t + 1
-    LDA q_w
-    LSR A
-    LSR A
-    LSR A
-    LSR A
-    SEC
-    ADC q_t
-    SEC
-    SBC q_t + 1
-.q_c1
-    STA R_k,X
-\ R_cp = the sheet's stored column for the pair: R_k / 4 columns on from the image's first
-    LSR A
-    LSR A
-    TAY
-    LDA q_b
-    STA R_cpl,X
-    LDA q_b + 1
-    STA R_cph,X
-    TYA
-    BEQ qm_x
-.qm_1
-    CLC
-    LDA R_cpl,X
-    ADC q_h
-    STA R_cpl,X
-    BCC P% + 5
-    INC R_cph,X
-    DEY
-    BNE qm_1
-.qm_x
-    RTS
 .dw_dn
     LDY q_ks                    \ (E54) the most it can cost to draw (hot/dx.6502 xr_ci): by sprite; up-down an eighth more
     LDA sp_cu,Y
@@ -257,9 +241,8 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
     CMP #8
     BCS dc_4
     LDA R_n,X
+    ADC #4                      \ (C = 0)
     LSR A
-    SEC
-    ADC #1
     EOR #&FF
     SEC
     ADC q_t
@@ -349,6 +332,59 @@ ENDIF
     RTS
 \ dw_ensure (clip): an unchanged object whose image is on: the slot shows it already, unless a jump has emptied the records since
 \ (sp_init): then it is drawn (Exile's plotter, whose logic is the original's, has nothing to do for it)
+.qc_s
+    LDA q_ud
+    ORA q_ka
+    STA R_f,X
+    LDA q_ctv
+    STA R_ct,X
+    LDA q_odd
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    STA q_t
+    LDA q_c0
+    ASL A                       \ (C = 0)
+    LDY q_ka
+    BNE q_c2
+    ADC #3                      \ (C = 0 after it: + 2 - q_t, q_t 0 or 1; no borrow)
+    SBC q_t
+    BCS q_c1                    \ (always)
+.q_c2
+    STA q_t + 1
+    LDA q_w
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    SEC
+    ADC q_t
+    SEC
+    SBC q_t + 1
+.q_c1
+    STA R_k,X
+\ R_cp = the sheet's stored column for the pair: R_k / 4 columns on from the image's first
+    LSR A
+    LSR A
+    TAY
+    LDA q_b
+    STA R_cpl,X
+    LDA q_b + 1
+    STA R_cph,X
+    TYA
+    BEQ qm_x
+.qm_1
+    CLC
+    LDA R_cpl,X
+    ADC q_h
+    STA R_cpl,X
+    BCC P% + 5
+    INC R_cph,X
+    DEY
+    BNE qm_1
+.qm_x
+    RTS
 .q_tp                           \ a teleporting object: the rectangle the plotter's resize has left (SH_T*): its rows, its first row, the first pixel counted from the image's left
     LDA SH_TH                   \ as it is on the screen (mirrored: what is left of the image beyond its far end), the stored column that falls on
     LSR A
@@ -661,62 +697,10 @@ FOR r, 1, 4 : EQUB 9 * r + 9 : NEXT
 \ rectangles are: a hot image's at each pixel alignment (q_hot = 1), if it is kept; else the sheet's (q_hot = 0),
 \ and the colour table for the palette this way round.  The image's key (q_ks, q_kp, q_ka), its width (q_w:
 \ pixels less one, in the top four bits) and rows (q_h)
-.q_locate
-    STY q_ks
-    STA q_ka
-    LDA this_object_palette
-    STA q_kp
-    LDA sprite_width_lookup,Y
-    AND #&F0
-    STA q_w
-    LDA sprite_height_lookup,Y
-    LSR A
-    LSR A
-    LSR A
-    CLC
-    ADC #1
-    STA q_h
-    LDX sp_hx,Y                 \ the sprite's hot images, one after another in the list (s48: by image: the sprite + &80 across,
-    BMI ql_cold                 \ and the palette)
-    LDA q_ka
-    LSR A
-    TYA
-    BCC P% + 4
-    ORA #&80
-    STA q_kz
-.ql_1
-    LDA sp_hs,X
-    CMP q_kz
-    BNE ql_n
-    LDA sp_hp,X
-    CMP q_kp
-    BEQ ql_hit
-.ql_n
-    INX
-    LDA sp_hs,X
-    AND #&7F
-    CMP q_ks
-    BEQ ql_1
-    BNE ql_cold
-.ql_hit
-    TXA
-    ASL A
-    TAX
-    LDA sp_hl,X
-    STA q_b
-    LDA sp_hh,X
-    STA q_b + 1
-    LDA sp_hl + 1,X
-    STA q_b + 2
-    LDA sp_hh + 1,X
-    STA q_b + 3
-    LDA #&80                    \ (s46: the record's kind)
-    STA q_hot
-    RTS
 .cg_hit                         \ (s48: ct_get's hit, here within its loop's reach)
     LDA sp_xt,X
     STA q_ctv
-    RTS
+    JMP q_fd
 .ql_cold
     LDX q_ks
     LDA sp_sl,X
@@ -764,4 +748,5 @@ FOR r, 1, 4 : EQUB 9 * r + 9 : NEXT
     STA q_ctv
     LDY q_ka                    \ (o5) the table made in AUX's sp_ct (spr/ax.6502 ax_ct, through the thunk: A the palette, X the table,
     LDA q_kp                    \ Y across)
-    JMP TH_CT
+    JSR TH_CT
+    JMP q_fd

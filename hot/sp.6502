@@ -81,9 +81,8 @@ NEXT
 .ln_e
     JMP ln_nx
 .ln_e2
-            SKIP &80F3 - P%     \ (spare)
+            SKIP &80F6 - P%     \ (spare)
     ASSERT W_w = LW_WW
-    JMP sp_exec2                \ (T1: SP_EXEC2, the stub's entry in a tail-less field: hot/dx.6502)
 .sp_rw      EQUW qd_ld, qu_ld, a_eor + 3, a_st, a_cd            \ for low's lw_iq (main/mkbanks.py reads them here): the
                                 \ hot loops' restarts, up-down and upright (each one's BMI and STA 8 and 10 on); the
                                 \ sheet loop's BMI, STA, restart
@@ -132,8 +131,8 @@ ASSERT P% = &8100
     LDA R_n,Y
     BEQ cu_2
     LDA R_k,Y                   \ (pool A) a hot image's record (&FF) uses none; a pool image's keeps its own: it may be sent back to the sheet
-    CMP #&90
-    BCS cu_2
+    CMP #&7F
+    BEQ cu_2
     SEC
     RTS
             SKIP (-P%) AND 255  \ (the line loops: from a page's start, hot/loops.6502's one-page rule)
@@ -279,12 +278,12 @@ INCLUDE "hot/dx.6502"
     ASL A
     CLC
     ADC w_pa
-    STA w_pa
+    TAX
     LDA iq + 5
     ADC w_pa + 1
     STA w_pa + 1
     CLC
-    LDA w_pa
+    TXA
     ADC r576l,Y
     STA w_pa
     LDA w_pa + 1
@@ -311,15 +310,17 @@ INCLUDE "hot/dx.6502"
     PHP
     LDA #1
     STA xr_nw
-    LDA #JQ_G                   \ (rq: the room of the next long slot's ledger: none if it steps)
-    LDX iq_x
-    BEQ P% + 4
+    LDX iq_x                    \ (rq: the room of the next long slot's ledger: none if it steps;
+    BEQ xm_id                   \ and the time: by what the tail did)
     LDA #JQ_GS
+    LDY #XB_ST
+    BNE xm_st0                  \ (always)
+.xm_id
+    LDA #JQ_G
+    LDY #XB_ID
+.xm_st0
     STA jq_g
-    LDA #XB_ID                  \ the time: by what the tail did
-    LDX iq_x
-    BEQ P% + 4
-    LDA #XB_ST
+    TYA
     BIT xm_y
     BMI sq_0
     BVC sq_1

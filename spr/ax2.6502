@@ -142,77 +142,111 @@ ASSERT HI(d_re) = HI(a_eor + 3) AND HI(d_re) = HI(a_st) AND LO(d_re) <> 0
 IF AX_U
 ASSERT HI(u_re) = HI(u_eor + 3) AND HI(u_re) = HI(u_st) AND LO(u_re) <> 0
 ENDIF
-\ ax_bf (E42, hot/bf.6502): one byte column of a sheet image, coloured, in the screen's bytes, to BF_ST (its rows from the first), from the pair
-\ BF_K (a_hf's cases, as the loops above: place 0 is the last pixel of the stored column before and the first of this one); then
-\ BF_K, BF_CP on to the next.  Foreground, cur_bank this bank's; the tail may draw from the sheet meanwhile: nothing here is its
+\ ax_bf (E42, hot/bf.6502): two byte columns of a sheet image, coloured, in the screen's bytes, for the hot bank, on the stack (64 bytes at the most), line by
+\ line from the first to the last, and above them their two addresses and bf_rt.  Y = 2: the first: what the image is is on the stack.  The columns go by pairs
+\ from the end where the image's first pixels are; a pair is made in one pass from one stored column: its places 1 and 3, or its place 2 and the place 0 after
+\ it (the last pixel of this column and the first of the next).  An odd one out, the last, is a pair whose other one is written under it.
+\ Foreground, cur_bank this bank's; the tail may draw from the sheet meanwhile: nothing here is its
 .ax_bf
-    LDA BF_CT
-    STA ab_c + 1
-    STA ab_d + 1
-    LDA BF_K
-    AND #3
+    PLA                         \ (the thunk's return)
+    PLA
+    CPY #2
+    BNE ab_go
+    PLA
+    LSR A
+    LSR A
+    LSR A
+    LSR A
     TAX
-    LDA BF_CP
-    LDY BF_CP + 1
-    CPX #0
-    BEQ ab_2
-    STA ab_a + 1
-    STY ab_a + 2
-    LDA a_op - 1,X
-    STA ab_hf
-    LDY BF_H
-    DEY
-.ab_a
+    INX
+    STX ab_n                    \ the byte columns
+    PLA
+    STA ab_f                    \ across
+    PLA
+    STA ab_c1 + 1               \ the colour table
+    STA ab_c2 + 1
+    STA ab_c3 + 1
+    STA ab_c4 + 1
+    PLA
+    STA ab_h                    \ the rows
+    PLA
+    STA ab_1 + 2                \ the sheet's image
+    STA ab_2 + 2
+    STA ab_3 + 2
+    STA ab_5 + 2
+    TAY
+    PLA
+    STA ab_1 + 1
+    STA ab_2 + 1
+    STA ab_3 + 1
+    STA ab_5 + 1
+    CLC
+    ADC ab_h
+    STA ab_4 + 1
+    BCC P% + 3
+    INY
+    STY ab_4 + 2
+    PLA
+    AND #1
+    STA ab_t                    \ 1: places 1 and 3
+    PLA
+    STA ab_dh
+    PLA
+    LDX ab_f                    \ the address of the image's first pixels: across, its last column
+    BEQ P% + 5
+    JMP ab_ac
+    STA ab_dl
+    LDA ab_h
+.ab_i3
+    STA ab_sl + 1               \ a column on, in the hot image
+    STX ab_sh + 1
+    LDA #0
+    STA ab_go + 1
+.ab_go
+    LDY #0                      \ (SMC: the stored column)
+    CLC
+    TYA
+    ADC ab_h
+    STA ab_e1 + 1
+    STA ab_e2 + 1
+    STA ab_go + 1
+    LDA ab_t
+    BEQ ab_3
+.ab_1
     LDA &FFFF,Y
-.ab_hf
-    NOP
+    LSR A
     AND #&66
     TAX
-.ab_c
+.ab_c1
     LDA a_ctp,X
-    STA BF_ST,Y
-    DEY
-    BPL ab_a
-.ab_n
-    LDA BF_K                    \ the next pair: its place carries into, or out of, another stored column
-    TAX
-    CLC
-    ADC BF_KD
-    STA BF_K
-    STX ab_o + 1
-.ab_o
-    EOR #0
-    AND #4
-    BEQ ab_x
-    LDA BF_KD
-    BPL P% + 5
-    JMP ab_b                    \ (spr/ax.6502)
-    CLC
-    LDA BF_CP
-    ADC BF_H
-    STA BF_CP
-    BCC ab_x
-    INC BF_CP + 1
-.ab_x
-    RTS
+    PHA
 .ab_2
-    STA ab_e + 1
-    STY ab_e + 2
-    SEC
-    SBC BF_H
-    STA ab_p + 1
-    TYA
-    SBC #0
-    STA ab_p + 2
-    LDY BF_H
-    DEY
-.ab_e
+    LDA &FFFF,Y
+    ASL A
+    AND #&66
+    TAX
+.ab_c2
+    LDA a_ctp,X
+    PHA
+    INY
+.ab_e1
+    CPY #0
+    BNE ab_1
+    BEQ ab_o                    \ (always)
+.ab_3
+    LDA &FFFF,Y
+    AND #&66
+    TAX
+.ab_c3
+    LDA a_ctp,X
+    PHA
+.ab_4
     LDA &FFFF,Y
     LSR A
     LSR A
     AND #&22
     STA ab_r + 1
-.ab_p
+.ab_5
     LDA &FFFF,Y
     ASL A
     ASL A
@@ -220,10 +254,37 @@ ENDIF
 .ab_r
     ORA #0
     TAX
-.ab_d
+.ab_c4
     LDA a_ctp,X
-    STA BF_ST,Y
-    DEY
-    BPL ab_e
-    BMI ab_n                    \ (always)
+    PHA
+    INY
+.ab_e2
+    CPY #0
+    BNE ab_3
+.ab_o
+    LDX #2                      \ the address of the pass's first bytes, then of its second ones (the same if there is one column)
+.ab_o1
+    LDA ab_dh
+    PHA
+    LDA ab_dl
+    PHA
+    DEC ab_n
+    BEQ ab_o2
+    CLC
+.ab_sl
+    ADC #0
+    STA ab_dl
+    LDA ab_dh
+.ab_sh
+    ADC #0
+    STA ab_dh
+.ab_o2
+    DEX
+    BNE ab_o1
+    LDA #HI(bf_rt - 1)
+    PHA
+    LDA #LO(bf_rt - 1)
+    PHA
+    LDX ab_n
+    JMP TH_CT + 14              \ (the thunk's way back)
 .ax2_end

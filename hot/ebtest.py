@@ -23,7 +23,7 @@ class M:
             if a is not None and os.path.exists(f'{R}/build/sp/{n}.bin'): b = open(f'{R}/build/sp/{n}.bin', 'rb').read(); s.mem[a:a + len(b)] = b
         if real:
             a = S['spr_po']
-            assert s.mem[a] == 0xA6 and s.mem[a + 2] == 0xE0 and s.mem[a + 3] == 0xA0 and s.mem[a + 4] == 0xF0, 'sp_po is not LDX zp : CPX #&A0 : BEQ'
+            a = S['plot_sprite'] - 6; assert s.mem[a] == 0xA6 and s.mem[a + 2] == 0xE0 and s.mem[a + 3] == 0xA0 and s.mem[a + 4] == 0xF0, 'spr_po has no LDX zp : CPX #&A0 : BEQ before plot_sprite'
             s.mem[a + 5] = 0
     def call(s, pc, x):
         STOP = 0x0300; s.mem[STOP] = 0; m = s.mpu; m.sp = 0xFD; s.mem[0x1FF] = (STOP - 1) >> 8; s.mem[0x1FE] = (STOP - 1) & 255

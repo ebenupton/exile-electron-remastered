@@ -21,7 +21,6 @@
 .P_LL       SKIP 4              \ the old view's first column / line from the new one's (0 for the new)
 .P_LH       SKIP 4
 .pz         SKIP 16             \ the plotter's own sixteen bytes (the original's zero page &57-&66)
-.eb_s       EQUB 0
 .pl_lim     EQUB 0, 0, 0, 0     \ (C2) each view's whole squares less two (ev_m): 0 until the views are first worked out
 .pl_uir     EQUB &F0, &F0, &F8, &F8     \ (the game's used_in_redraw_0ba1)
 .pl_ebb     EQUB &0E, 0, &0B    \ (sp_eb: the skip flags with this axis on the screen: across (far down), -, down (far across); what it
@@ -30,13 +29,13 @@ INCLUDE "build/sp/swl.6502"     \ (pl_swl, pl_shl: the game's sprite_width_looku
 ASSERT P% <= SPR_PO
 ORG SPR_PO
 .spr_po
-    LDX skip_sprite_calculation_flags
-    CPX #&A0
-    BEQ sp_eb
-    LDA E_GEN
+    LDA E_GEN                   \ the views, if the game's has moved
     CMP ev_g
     BEQ P% + 5
     JSR e_view
+    LDX skip_sprite_calculation_flags
+    CPX #&A0
+    BEQ sp_eb
 .plot_sprite
     TXA
     BNE P% + 5
@@ -97,7 +96,6 @@ ORG SPR_PO
     DEX
     DEX
     BPL ev_l
-    LDX skip_sprite_calculation_flags
     RTS
 \ ---- sp_eb (section 38, worklist item 31 (b)): the dry plot of an object whose old image is not to be worked out (the
 \ skip flags &A0: it was off the screen at its last plot) and whose new image is off the screen for certain along one
@@ -116,11 +114,6 @@ ORG SPR_PO
 \ (pl_ebb, pl_ebd: the skip flags with this axis on the screen: across (far down), -, down (far across); what it adds, with the
 \ carry, off it (1, 4): in the inter-bank area's spare bytes, hot/sp.6502)
 .sp_eb
-    LDA E_GEN
-    CMP ev_g
-    BEQ eb_v
-    JSR e_view
-.eb_v
     LDX #0                      \ far down: the axis to work out is across
     LDA this_object_y
     SEC
@@ -164,36 +157,38 @@ ORG SPR_PO
     AND pl_uir,X
     SEC
     SBC P_VL,X
-    STA eb_s
+    TAY
     LDA this_object_y-2,X
     SBC P_VH,X
-    TAY
-    LDA eb_s
+    STA eb_h + 1
+    TYA
     CLC
     ADC this_sprite_height-2,X
-    STA eb_s                    \ (the plotter's screen_address)
-    TYA
+    TAY
+.eb_h
+    LDA #0                      \ (SMC)
     ADC #&00
     BMI eb_offs                 \ (L0E06: before the view)
     BCS eb_cut                  \ (L0DF0: the view's first edge cuts it)
-    TAY
-    LDA eb_s
-    SEC
-    SBC P_AL,X
-    STA eb_s
+    STA eb_g + 1
     TYA
+    SEC
+    SBC P_AL,X                  \ (its size)
+    TAY
+.eb_g
+    LDA #0                      \ (SMC)
     SBC P_AH,X
     BEQ eb_d3
     BCS eb_fl                   \ (BPL plot_sprite_skip_calculations: beyond the view; a positive difference borrowed nothing: C = 1)
     BCC eb_on                   \ (L0DBC: inside)
 .eb_d3                          \ (L0DD3; C = 1)
-    LDA eb_s
+    TYA
     SBC this_sprite_height-2,X
     BCS eb_fl                   \ (it begins at the view's far edge or after)
     EOR pl_uir,X   \ (the far edge cuts it)
     BCC eb_w                    \ (always)
 .eb_cut
-    LDA eb_s
+    TYA
 .eb_w
     STA this_sprite_height-2,X
 .eb_on
@@ -289,14 +284,6 @@ this_sprite_vertflip_old = pz + 15
 \ ps_size: X = 3 or 2 (down): the image's size and way round (out of the loop's line, so that its branches reach)
 .ps_size
     LDY this_object_sprite-2,X
-    LDA pl_shl,Y
-    LSR A
-    LDA pl_swl,Y
-    ROR A
-    AND #&80
-    ROR A
-    EOR this_object_flipping_flags-2,X
-    STA this_sprite_flipping_flags-2,X
     LDA pl_swl,Y
     AND #%11110000
     STA this_sprite_width-2,X
@@ -350,21 +337,23 @@ this_sprite_vertflip_old = pz + 15
     TAY
     LDA this_object_y-2,X
     SBC P_VH,X
-    STA screen_address+1
+    STA psc_h + 1
     TYA
     CLC
     ADC this_sprite_height-2,X
-    STA screen_address
-    LDA screen_address+1
+    TAY
+.psc_h
+    LDA #0                      \ (SMC)
     ADC #&00
     BMI L0E06
     BCS L0DF0
-    TAY
-    LDA screen_address
+    STA psc_g + 1
+    TYA
     SEC
     SBC P_AL,X                  \ (its size)
-    STA screen_address
-    TYA
+    TAY
+.psc_g
+    LDA #0                      \ (SMC)
     SBC P_AH,X
     BEQ L0DD3
     BPL plot_sprite_skip_calculations
@@ -388,7 +377,7 @@ this_sprite_vertflip_old = pz + 15
     BCS psf_x
     JMP pl_show                 \ (clip: Exile has nothing to do; the slot's image, if it has one, is taken off: dw_show)
 .L0DD3
-    LDA screen_address
+    TYA
     SBC this_sprite_height-2,X
     BCS plot_sprite_skip_calculations
     EOR pl_uir,X
@@ -396,7 +385,7 @@ this_sprite_vertflip_old = pz + 15
     CLC
     BCC plot_sprite_skip_calculations
 .L0DF0
-    LDA screen_address
+    TYA
     STA this_sprite_height-2,X
     CLC
     BCC plot_sprite_skip_calculations
@@ -463,10 +452,20 @@ this_sprite_vertflip_old = pz + 15
     STA plotter_x
 .pl_show                        \ the hot bank's dw_show: the slot shows the new image whole if the plot left it on the view, else nothing
     LDX #0
+.pl_act                         \ the new image's way round (SH_FLIP), for the drawing
+    LDY this_object_sprite
+    LDA pl_shl,Y
+    LSR A
+    LDA pl_swl,Y
+    ROR A
+    AND #&80
+    ROR A
+    EOR this_object_flipping_flags
+    STA this_sprite_flipping_flags
     JMP TH_ACT
 .pl_ens                         \ the hot bank's dw_ensure (which goes on to dw_show if the slot's image is not there: the way round as it is)
     LDX #1
-    JMP TH_ACT
+    BNE pl_act                  \ (always)
 .ps_fast
     LDA this_object_flags
     ORA this_object_flags_old
@@ -493,14 +492,6 @@ this_sprite_vertflip_old = pz + 15
     DEX
 .ps_xf
     LDY this_object_sprite
-    LDA pl_shl,Y
-    LSR A
-    LDA pl_swl,Y
-    ROR A
-    AND #&80
-    ROR A
-    EOR this_object_flipping_flags
-    STA this_sprite_flipping_flags
     LDA pl_swl,Y
     AND #%11110000
     STA this_sprite_width
@@ -546,21 +537,23 @@ this_sprite_vertflip_old = pz + 15
     TAY
     LDA this_object_y-2,X
     SBC P_VH,X
-    STA screen_address+1
+    STA psy_h + 1
     TYA
     CLC
     ADC this_sprite_height-2,X
-    STA screen_address
-    LDA screen_address+1
+    TAY
+.psy_h
+    LDA #0                      \ (SMC)
     ADC #&00
     BMI psy_e06
     BCS psy_df0
-    TAY
-    LDA screen_address
-    SEC
-    SBC P_AL,X
-    STA screen_address
+    STA psy_g + 1
     TYA
+    SEC
+    SBC P_AL,X                  \ (its size)
+    TAY
+.psy_g
+    LDA #0                      \ (SMC)
     SBC P_AH,X
     BEQ psy_dd3
     BPL psy_r
@@ -571,27 +564,18 @@ this_sprite_vertflip_old = pz + 15
     DEX
     CPX #2
     BCS psy_l
-    LDY this_object_sprite
-    LDA pl_shl,Y
-    LSR A
-    LDA pl_swl,Y
-    ROR A
-    AND #&80
-    ROR A
-    EOR this_object_flipping_flags
-    STA this_sprite_flipping_flags
     ASL skip_sprite_calculation_flags
     ASL skip_sprite_calculation_flags
     JMP plot_sprite_after_calculations
 .psy_dd3
-    LDA screen_address
+    TYA
     SBC this_sprite_height-2,X
     BCS psy_r
     EOR pl_uir,X
     STA this_sprite_height-2,X
     BCC psy_r                   \ (always: C = 0)
 .psy_df0
-    LDA screen_address
+    TYA
     STA this_sprite_height-2,X
     BCS psy_c                   \ (always: C = 1 from the BCS to here)
 .psy_e06

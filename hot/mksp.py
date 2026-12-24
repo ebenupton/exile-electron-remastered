@@ -89,7 +89,7 @@ def _env(n, d): v = os.environ.get(n); return d if v is None or v == '' else int
 # once.  ROOMS: the bank's spare runs outside sp_data ([from, to), each within a page) hold rectangles too (image checks they are spare).
 # HOTCAP: the hot set is the best images, by rank, whose rectangles as placed (sp_data's length) and tables (6 bytes an image) fit in it:
 # what the bank really has (sp_data + the tables + the spare before the timed code); 0: by HOTBYTES, as before.
-DEDUP = _env('SP_DEDUP', 1); ROOMS = [(0x80CD, 0x80F3), (0x82C1, 0x8300)] if _env('SP_ROOMS', 1) else []; HOTCAP = _env('SP_CAP', 7070); MANSEL = _env('SP_MANSEL', 0)
+DEDUP = _env('SP_DEDUP', 1); ROOMS = [(0x80CD, 0x80F3), (0x82C1, 0x8300)] if _env('SP_ROOMS', 1) else []; HOTCAP = _env('SP_CAP', 7160); MANSEL = _env('SP_MANSEL', 0)
 # (the set before the re-pick: SP_DEDUP=0 SP_ROOMS=0 SP_CAP=0 SP_LAM=0 with hot/hotuse.json.orig0: HOTBYTES 9100, 95 images)
 U = mxu(use()); hot = U[:int(os.environ.get('SP_NHOT') or NHOT)]
 DATA_AT = 0x84B0                    # (fj, plan section 72) sp_data's address (hot/sp.6502): the hot rectangles are placed by page from it
@@ -195,7 +195,7 @@ elif cmd == 'image':
     assert Y['sp_data'] == DATA_AT, f"sp_data is &{Y['sp_data']:04X}: DATA_AT (hot/mksp.py) must be it"
     assert Y['ax_data'] == AX_DATA, f"ax_data is &{Y['ax_data']:04X}: AX_DATA (hot/mksp.py) must be it"
     blob, where, hs, cb = build(Y['sp_data']); assert Y['ax_data'] + len(cb) <= Y['ax_dend'], 'the sheet does not fit in AUX'; assert Y['sp_data'] + len(blob) <= Y['sp_dend'], 'the data does not fit'; put(Y['sp_data'], blob)
-    if ROOMS: assert Y['ln_e2'] <= ROOMS[0][0] and ROOMS[0][1] <= 0x80F3 and Y['cu_3'] + 12 <= ROOMS[1][0] and ROOMS[1][1] <= Y['qh_cell'] & 0xFF00, 'ROOMS (hot/mksp.py) are not spare'
+    if ROOMS: assert Y['ln_e2'] <= ROOMS[0][0] and ROOMS[0][1] <= 0x80F6 and Y['cu_3'] + 14 <= ROOMS[1][0] and ROOMS[1][1] <= Y['qh_cell'] & 0xFF00, 'ROOMS (hot/mksp.py) are not spare'
     for a, data in EXTRA.items(): assert X[a - 0x8000:a - 0x8000 + len(data)] in (bytes(len(data)), data), 'a room is not empty'; put(a, data)
     put(Y['sp_hs'], bytes(s | ac << 7 for s, p, ac in imgs) + b'\xff'); put(Y['sp_hp'], bytes(p for s, p, ac in imgs))
     hx = bytearray(b'\xff' * NSPR)
