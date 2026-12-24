@@ -6976,19 +6976,46 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     SEC
     SBC other_object_weight_OR_support_weight_delta ; other_object_weight                               ; consider the difference in weights
     ROR zp_various_9e ; support_weight_direction
-    JSR make_negative
+    BMI p_wd_ok                 ; (make_negative in line: N is the ROR's)
+    EOR #$FF
+    CLC
+    ADC #$01
+.p_wd_ok
     STA other_object_weight_OR_support_weight_delta
-    TYA                                         ; (02: zero page &AB keeps the original's &F0 + slot; A is dead: LDA #$FF below)
-    ORA #$F0
-    STA other_object_minus_10_OR_this_object_width_divided_32 ; other_object_minus_10
-.p_dws_dl                       ; (P61) the loop below runs over four distances: the two overlaps and, for X = 2 and 0, how far the other's near edge is
-    SEC                         ; inside this one's far edge, less a line or a column: worked out here, for the few that collide
+    STY other_object_minus_10_OR_this_object_width_divided_32 ; (the slot itself; dead scratch)
+.p_dws_dl                       ; the least of four distances: the two overlaps (above 0: Y = 6, 4), and how far this one's far edge is past the other's
+    LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4+2 ; near edge, and a line or a column (Y = 2, 0: kept negated, always below 0).  Each halved: all are even
+    LSR A
+    LDA support_overlap_x_low_OR_wall_sprite+2
+    ROR A
+    STA zp_various_9c ; biggest_overlap
+    LDY #$06
+    LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4+0
+    LSR A
+    LDA support_overlap_x_low_OR_wall_sprite+0
+    ROR A
+    CMP zp_various_9c
+    BCS p_ds_1
+    STA zp_various_9c
+    LDY #$04
+.p_ds_1
+    SEC
     LDA sup_lo+1
     SBC #$08
     STA support_delta_x_low+2
     LDA sup_hi+1
     SBC #$00
     STA support_delta_x_OR_wall_y_start_lookup_pointer+2
+    LSR A
+    LDA support_delta_x_low+2
+    ROR A                       ; (C = 0: a whole number of lines)
+    EOR #$FF
+    ADC #$01
+    CMP zp_various_9c
+    BCS p_ds_2
+    STA zp_various_9c
+    LDY #$02
+.p_ds_2
     SEC
     LDA sux_lo+1
     SBC #$10
@@ -6996,33 +7023,16 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LDA sux_hi+1
     SBC #$00
     STA support_delta_x_OR_wall_y_start_lookup_pointer+0
-    LDX #$06 ; over the four: y, x (X = 6, 4: the overlaps), y, x (X = 2, 0: from the other side)
-    LDA #$FF
-    STA zp_various_9c ; biggest_overlap
-.L2B51
-    LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4-4,X ; X = 6, &82 support_overlap_y; X = 4, &80 support_overlap_x 
-    PHP
-    LSR A ; take lowest bit of support_overlap_xy
-    LDA support_overlap_x_low_OR_wall_sprite-4,X ; X = 6, &81 support_overlap_y_low; X = 4, &7f support_overlap_x_low 
-    ROR A ; and seven highest bits of support_overlap_xy_low
-    PLP
-    {                               ; (INL) make_positive in line, CLC moved into the negating path (C is dead: CMP follows)
-    BPL lg_inl_ov
+    LSR A
+    LDA support_delta_x_low+0
+    ROR A
     EOR #$FF
-    CLC
     ADC #$01
-.lg_inl_ov
-    }
-    CMP zp_various_9c ; biggest_overlap
-    BCS no_bigger                                       ; is this bigger than biggest_overlap?
-    STA zp_various_9c ; biggest_overlap                         ; if so, store it
-    TXA
-    TAY ; and make a note of which dimension in Y
-.no_bigger
-    DEX
-    DEX
-    BPL L2B51 ; now do it again for the x direction (X = 4)
-    TYA ; Y = 4 (x direction) or Y = 6 (y direction)
+    CMP zp_various_9c
+    BCS p_ds_3
+    LDY #$00
+.p_ds_3
+    TYA ; Y = 4 or 0 (x direction), 6 or 2 (y direction)
     AND #$02
     TAX ; X = 0 (x direction) or X = 2 (y direction)
     LDA collision_velocity_flags_x,X ; collision_velocity_flags_xy              ; &0c (x direction) or &03 (y direction)
@@ -7030,83 +7040,37 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LDA object_collision_with_other_object_sides+1,Y ; &10 (x direction) or &40 (y direction)
     AND #$C0
     STA object_collision_with_other_object_top_bottom
-    LDA support_overlap_x_OR_wall_y_start_lookup_pointer_4-4,Y ; Y = 4, &80 support_overlap_x; Y = 6, &82 support_overlap_y 
-    PHP
-    JSR return_sign_as_01_or_ff
-    ASL A
-    CLC ; alter velocity to discourage overlap
+    LDA #$02                    ; alter velocity to discourage overlap: up for a distance above 0 (Y = 4, 6), down for one below
+    CPY #$04
+    BCS p_ds_4
+    LDA #$FE
+.p_ds_4
+    CLC
     ADC this_object_vel_x,X ; X = 0, &43 this_object_vel_x; X = 2, &45 this_object_vel_y
     STA this_object_vel_x,X ; X = 0, &43 this_object_vel_x; X = 2, &45 this_object_vel_y
     LDA support_overlap_x_low_OR_wall_sprite-4,Y ; Y = 4, &7f support_overlap_x_low; Y = 6, &81 support_overlap_y_low 
-    PLP
+    CPY #$04                    ; N = the distance's sign
     JSR move_object_in_one_direction_with_given_velocity ; move objects to reflect collision
     JSR calculate_object_maxes
-    LDY other_object_minus_10_OR_this_object_width_divided_32 ; other_object_minus_10
+    LDY other_object_minus_10_OR_this_object_width_divided_32
     LDX this_object_vel_x
-    LDA background_strip_cache_sprite,Y
+    LDA object_stack_vel_x,Y
     JSR alter_velocity_in_collision
-    STX this_object_vel_x
-    STA background_strip_cache_sprite,Y
+    LDY other_object_minus_10_OR_this_object_width_divided_32
+    LDA zp_various_a0
+    STA this_object_vel_x
+    LDA find_carry
+    STA object_stack_vel_x,Y
     LDX this_object_vel_y
-    LDA keys_collected,Y
+    LDA object_stack_vel_y,Y
     JSR alter_velocity_in_collision
-    STX this_object_vel_y
-    STA keys_collected,Y
+    LDY other_object_minus_10_OR_this_object_width_divided_32
+    LDA zp_various_a0
+    STA this_object_vel_y
+    LDA find_carry
+    STA object_stack_vel_y,Y
     JMP consider_next_support
-.alter_velocity_in_collision
-    JSR do_momentum_exchange
-    JSR process_collision_velocities
-    LDX #$01
-    JSR process_collision_velocities
-    LDA find_carry ; collision_velocity_other
-    LDX zp_various_a0 ; collision_velocity_this
-    RTS
-.process_collision_velocities
-    LDA zp_various_a2,X ; X = 0, &a2 collision_velocity_out_this; X = 2, &a3 collision_velocity_out_other
-    CMP #$80
-    ROR A
-    LSR number_particles_OR_this_object_gravity_flags ; collision_velocity_flags                        ; &0c (x direction) or &03 (y direction)
-    BCS L2BD4 ; only add if it's the right direction
-    ADC zp_various_a2,X ; X = 0, &a2 collision_velocity_out_this; X = 2, &a3 collision_velocity_out_other
-    {                               ; (INL) prevent_overflow in line: the same instructions, the RTS gone
-    BVC lg_inl_po1
-    LDA #$7F
-    ADC #$00
-.lg_inl_po1
-    }
-.L2BD4
-    BIT zp_various_9e ; support_weight_direction
-    BMI L2BE0
-    EOR #$FF                    ; make_negative, inlined (N = 0 here: the BMI above was not taken)
-    CLC
-    ADC #$01
-    DEX
-    BEQ L2BE0
-    LDX #$01
-.L2BE0
-    PHA
-    CLC
-    ADC zp_various_a0,X ; inlined first pass of the shared tail (was JSR L2BE5)
-    {                               ; (INL) prevent_overflow in line: the same instructions, the RTS gone
-    BVC lg_inl_po2
-    LDA #$7F
-    ADC #$00
-.lg_inl_po2
-    }
-    STA zp_various_a0,X
-    PLA
-.L2BE5
-    CLC
-    ADC zp_various_a0,X ; X = 0, &a0 collision_velocity_this; X = 2, &a1 collision_velocity_other
-    {                               ; (INL) prevent_overflow in line: the same instructions, the RTS gone
-    BVC lg_inl_po3
-    LDA #$7F
-    ADC #$00
-.lg_inl_po3
-    }
-    STA zp_various_a0,X ; X = 0, &a0 collision_velocity_this; X = 2, &a1 collision_velocity_other
-    RTS
-.do_momentum_exchange
+.alter_velocity_in_collision    ; A = the other's velocity, X = this one's; out: &A1, &A0.  Y is lost
     STA find_carry ; collision_velocity_other
     STX zp_various_a0 ; collision_velocity_this
     SEC
@@ -7118,7 +7082,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .L2BFC
     STA zp_various_a3 ; collision_velocity_delta
     LDX other_object_weight_OR_support_weight_delta
-.L2C00
     BNE L2C03
     INX
 .L2C03
@@ -7132,6 +7095,45 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     SEC
     SBC zp_various_a3 ; collision_velocity_out_other
     STA zp_various_a3 ; collision_velocity_out_other
+    LDA zp_various_a2           ; (X = 0)
+    JSR process_collision_velocities
+    LDX #$01
+    LDA zp_various_a3
+.process_collision_velocities   ; A = &A2,X
+    CMP #$80
+    ROR A
+    LSR number_particles_OR_this_object_gravity_flags ; collision_velocity_flags                        ; &0c (x direction) or &03 (y direction)
+    BCS L2BD4 ; only add if it's the right direction
+    ADC zp_various_a2,X ; X = 0, &a2 collision_velocity_out_this; X = 2, &a3 collision_velocity_out_other
+    BVC L2BD4
+    LDA #$7F
+    ADC #$00
+.L2BD4
+    BIT zp_various_9e ; support_weight_direction
+    BMI L2BE0
+    EOR #$FF                    ; make_negative, inlined (N = 0 here: the BMI above was not taken)
+    CLC
+    ADC #$01
+    DEX
+    BEQ L2BE0
+    LDX #$01
+.L2BE0
+    TAY
+    CLC
+    ADC zp_various_a0,X ; inlined first pass of the shared tail (was JSR L2BE5)
+    BVC lg_inl_po2
+    LDA #$7F
+    ADC #$00
+.lg_inl_po2
+    STA zp_various_a0,X
+    TYA
+    CLC
+    ADC zp_various_a0,X ; X = 0, &a0 collision_velocity_this; X = 2, &a1 collision_velocity_other
+    BVC lg_inl_po3
+    LDA #$7F
+    ADC #$00
+.lg_inl_po3
+    STA zp_various_a0,X ; X = 0, &a0 collision_velocity_this; X = 2, &a1 collision_velocity_other
     RTS
 ; Area: cold
 .scroll_offset_deltas
@@ -9041,11 +9043,13 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     BCC gmf_swap
 .gmf_none
     ASL A
-    PHP                         ; (fix: the original's PHP ... PLP round flash_palette: the routine returns C = the
-    BCS L3554 ; is energy < &80 ?   ; energy's top bit, which handle_hovering_robot's BCC tests; not the CMP #$02's)
+    BCS L3554 ; is energy < &80 ?   (the routine returns C = the energy's top bit, which handle_hovering_robot's BCC tests)
     LDA current_object_rotator
     AND #$07
     CMP #$02
+    JSR L3554
+    CLC
+    RTS
 .L3554
     LDY this_object_type                            ; inlined flash_palette (C set: no EOR)
     LDA object_sprite_lookup+101,Y ; object_palette_lookup
@@ -9054,7 +9058,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     EOR #$30
 .gmf_pal
     STA this_object_palette
-    PLP
     RTS
 .gmf_swap
     STA zp_various_9d

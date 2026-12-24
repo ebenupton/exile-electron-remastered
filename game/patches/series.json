@@ -1417,5 +1417,14 @@
   "desc": "Its own way through, the table read once a column; the left and right sides share their code.",
   "worth": "about 330 cycles a loop in the worst windows (estimated), 28 bytes",
   "hunks": 6
+ },
+ {
+  "id": "P83",
+  "name": "momentum-in-line",
+  "group": "P",
+  "title": "The collision's four distances and the momentum exchange tightened",
+  "desc": "L2B51's loop unrolled, the exchange without its scratch; the flash without PHP / PLP.",
+  "worth": "about 110 cycles a loop in the worst windows",
+  "hunks": 6
  }
 ]
