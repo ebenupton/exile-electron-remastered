@@ -21,9 +21,6 @@ GF_FAR_Y = 33                   \ ... or this many lines
 \ (game/part.6502, hot/part.6502): the loop counted.  (wa: the waterline the particles read, PQ_WL with PQ_WSEL 0, is the playfield
 \ bank's now: its water split works the level at the window out every field, tile/water.6502.)  Everything of the game's kept but N
 \ and Z, which the caller's next instruction (a BIT) sets
-.pq_tick
-    INC PQ_LOOP
-    RTS
 
 \ ---- gfx_sync: the top of the main loop: the window's target given to the playfield (not waited for)
 .gfx_sync
@@ -31,7 +28,19 @@ GF_FAR_Y = 33                   \ ... or this many lines
     BNE gs_t
     INC gf_loops+1
 .gs_t
-    JSR mx_sync                 \ (o4, g91) the sprite bank's sp_dr: the ops published two loops ago drawn first (hot/po.6502)
+                                                  \ (R4-05: the test runs in the bank\ mx_go, which pages the hot bank itself, MUST stay in the cold area)
+    LDA weapon_energy_h+5                         \ suit's if he has it and its energy is &200 or more (he then wears &33 at least half the
+    CMP #2                                        \ time: change_palettes_for_player_like_objects)
+    ROR A
+    AND protection_suit_collected
+    TAY
+    EOR MX_ST                   \ port: ok (P12: the man's hot block is in the other palette (bit 7): the hot bank turns it over)
+    BMI p_mx_j
+    LDA LW_WW                   \ port: ok (P12: no slot dirty: no op is outstanding, so none is two loops old and the loop's tag need
+    BEQ gs_mx                   \ not turn: the hot bank is not entered)
+.p_mx_j
+    JSR mx_go
+.gs_mx
     \ (section 28, worklist item 38: the view's four bytes as they were at the last loop that came this far, and no jump put
     \ off (gf_up): the target would be the last one, and nothing below would be done but making it: 63% of loops)
     \ (cam, plan section 76: the target moves only at a refocus, by its velocities, or at a jump: gf_up 0, or VW_F set by the view
@@ -181,12 +190,12 @@ VS_MY = VWSY * 8
     ORA scroll_square_x_velocity_high
     ORA scroll_square_y_velocity_low
     ORA scroll_square_y_velocity_high
-    BNE vm_gj
+    BNE vm_go                   \ (E29: the long way, whole, is main/vwe.6502, in this bank)
     LDA vm_b                    \ (both views T at the last work and the target still: the window only nears T, so they stay T)
     BEQ vm_sl
     LDA WP_SEQ                  \ (the window moved)
     CMP vm_s
-    BNE vm_rj
+    BNE vm_rd
 .vm_sl
     LDA E_VL                    \ nothing moved: S_v and S_s as they were, their motion 0 (already, if it was at the last refocus)
     ORA vm_sm
@@ -203,18 +212,13 @@ VS_MY = VWSY * 8
     INC E_GEN                   \ (the old view is the whole view again)
 .vm_q
     LDA vm_pb                   \ (S_s is T if it was)
-    JMP vm_s2
-.vm_gj                          \ (E29: the long way, whole, is main/vwe.6502, in this bank, out of a branch's reach)
-    JMP vm_go
-.vm_rj
-    JMP vm_rd
 .vm_s2
     CMP #1                      \ vm_fz: S_s is T now and was at the last refocus (A = 0)
     LDA #0
     ROR A
     EOR #&80
     STA vm_fz
-    RTS
+    JMP vw_ret                  \ (vw_make has one caller, the refocus)
 vm_n = VM_N                     \ (E6: main memory, common/ipc.6502) (cam) S_v worked out (x low, x, y low, y)
 vm_m = VM_M                     \ (cam) S_s worked out (the same layout)
 vm_b = VM_B                     \ (cam) bit 7: S_v beyond its lead on an axis; bit 6: S_s (not T)

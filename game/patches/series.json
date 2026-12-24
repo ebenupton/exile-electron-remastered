@@ -1345,5 +1345,14 @@
   "desc": "The loop's branch is patched to go where the step ends, past the tests that cannot apply; one copy of the object and the distance for both exits.",
   "worth": "85 cycles a loop in the worst windows",
   "hunks": 7
+ },
+ {
+  "id": "P75",
+  "name": "small-ones",
+  "group": "P",
+  "title": "Single-use routines in line and stores of what is there",
+  "desc": "process_gun_aim, pq_tick, mx_sync, the target test, the man's sprite, the imp's damage test; vw_make entered and left by jumps; energy not stored back unchanged; the bob's one-in-four test before the call; the sound tick's mark (game/gfx.6502, sndg.6502, main/vwe.6502 with it).",
+  "worth": "about 180 cycles a loop, 35 bytes",
+  "hunks": 15
  }
 ]

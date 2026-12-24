@@ -21,18 +21,17 @@
     LDA WP_Y+1
     CPY WP_SEQ
     BNE vm_rd
+    ASL A                       \ y >> 5: its low byte is all that is kept
+    ASL A
+    ASL A
     STA vm_e+3
-    LDA vm_e+2                  \ y
-    LSR vm_e+3
-    ROR A
-    LSR vm_e+3
-    ROR A
-    LSR vm_e+3
-    ROR A
-    LSR vm_e+3
-    ROR A
-    LSR vm_e+3
-    ROR A
+    LDA vm_e+2
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    ORA vm_e+3
     STA vm_e+3
     LDA vm_e+2
     ASL A

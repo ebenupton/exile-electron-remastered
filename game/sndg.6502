@@ -98,10 +98,8 @@
 .so_x
     RTS
 .st_go                          \ (P10: a ticked channel, out of line; both halves' snd_proc in line)
-    LDA snd_n
-    ADC #SND_CC
-    STA snd_n
-    CLC                         \ ---- snd_proc for the amplitude half, in line
+    STX snd_n                   \ (a channel ticked: 0-3 is not SND_C0, which is all st_div asks)
+    CLC
     LDA sound_duration_low,X
     BEQ spa_out
     LDY sound_channel_table_indexes,X
@@ -135,9 +133,8 @@
     ADC sound_data_big_lookup_table,Y
     STA sound_duration,X
     DEC sound_channel_counters,X
-    SEC
+    JMP st_h2
 .spa_out
-    BCS st_h2
     LDA sound_duration,X
     SBC #1
     BCC st_lv

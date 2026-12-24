@@ -1816,20 +1816,6 @@ RTS
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-.mx_sync                                          ; (g91, plan section 91: main memory, the cold area) gfx_sync's call of the sprite bank's sp_dr
-                                                  ; (R4-05: the test runs in the bank; mx_go, which pages the hot bank itself, MUST stay in the cold area)
-    LDA weapon_energy_h+5                         ; suit's if he has it and its energy is &200 or more (he then wears &33 at least half the
-    CMP #2                                        ; time: change_palettes_for_player_like_objects)
-    ROR A
-    AND protection_suit_collected
-    TAY
-    EOR MX_ST                   ; port: ok (P12: the man's hot block is in the other palette (bit 7): the hot bank turns it over)
-    BMI p_mx_j
-    LDA LW_WW                   ; port: ok (P12: no slot dirty: no op is outstanding, so none is two loops old and the loop's tag need
-    BNE p_mx_j                  ; not turn: the hot bank is not entered)
-    RTS
-.p_mx_j
-    JMP mx_go
 ; Area: cold
 .mx_go                          ; (the hot bank's sp_dr: main memory: never tag it hot)
     LDX #&80
@@ -2468,7 +2454,8 @@ num_keys=39
     ADC target_square_x
     STA target_square_x
 .elk_soff_done
-    JSR vw_make                 ; (cam, plan section 76: the game has no view: the screen's two views, the visibility view VW_XL .. VW_Y
+    JMP vw_make                 ; (cam, plan section 76: the game has no view: the screen's two views, the visibility and object view VW_*
+.vw_ret
                                 ; and the spawning view screen_offset_*, from the window the playfield bank published and the target
                                 ; this refocus made (screen_start_square_*), their motion, E_GEN: min/gfx.6502)
     LDA screen_offset_x         ; (water_level, water_level_low for the spawning view's column, as the original leaves them for its view)
@@ -4780,7 +4767,7 @@ ENDIF
 .pp_nss
                                 ; Port (PISO, the reference): no particles at all: nothing of theirs can reach the game's
                                 ; logic.  The Electron's are its own affair (src/kq.6502), and are to leave no more trace.
-IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a step each: the loop counted, the waterline given; all kept: min/part.6502)
+IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a step each: the loop counted (P75: pq_tick, in line))    ; port: ok
     JSR consider_objects_on_secondary_stack
     LDX current_object
     JMP next_object
@@ -8086,40 +8073,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STA this_object_vel_x
 .L30FB
     JMP dws_ret                 ; (item 33: determine_what_supporting's one caller's return)
-.process_gun_aim
-    LDA gun_aim_acceleration
-    BEQ L3108 ; reset the gun aim speed if no acceleration
-    CLC
-    ADC gun_aim_velocity                              ; add the acceleration to the velocity
-    LDY #$10
-    JSR keep_within_range                           ; limit the velocity to +/- 10
-.L3108
-    STA gun_aim_velocity
-    LDY #$3F
-    STY zp_various_9c                               ; as keep_within_range leaves them
-    CLC
-    ADC gun_aim_value                                 ; add the velocity to the gun aim value
-    STA zp_various_9d
-    BPL gp_pos                                      ; inline keep_within_range(A, Y=$3F): clamp to +/- &3f, C=0
-    CMP #$C2
-    BCS gp_done
-    LDA #$C1
-    BMI gp_done
-.gp_pos
-    CMP #$3F
-    BCC gp_ok                                       ; C=0 from the CMP, so the CLC below is not needed
-    TYA
-.gp_done
-    CLC
-.gp_ok
-    STA gun_aim_value
-    BIT this_object_angle                             ; which way is the player facing?
-    BPL L311D
-    EOR #$7F
-    ADC #$01                                          ; (C is already clear from gp_done's CLC)
-.L311D
-    STA firing_angle                                  ; set the firing angle to match
-    RTS
 ; Area: cold
 .reset_gun_aim
     LDA #$00
@@ -9033,7 +8986,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     BEQ L3537 ; if the object has no energy, leave
     STY zp_various_9d                                 ; inlined get_biggest_of_a_and_y
     CMP zp_various_9d
-    BCS gme_store
+    BCS L3537                   ; (its own energy: nothing to store)
     TAY
     LDA zp_various_9d
     STY zp_various_9d
@@ -9058,8 +9011,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     STY zp_various_9d
     CMP zp_various_9d
     BCC gmf_swap
-.gmf_store
-    STA this_object_energy
 .gmf_none
     ASL A
     PHP                         ; (fix: the original's PHP ... PLP round flash_palette: the routine returns C = the
@@ -9080,7 +9031,8 @@ ASSERT dws_n16 = dws_chain + 15 * 16
 .gmf_swap
     STA zp_various_9d
     TYA
-    BCC gmf_store    ; port: ok (always taken)
+    STA this_object_energy
+    BCC gmf_none    ; port: ok (always taken)
 ; Area: low
 .get_object_distance_from_screen_centre
     LDY current_object
@@ -9710,41 +9662,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     BIT child_created                                 ; has a child object been created?
     BMI L38D9
     STY zp_various_9e
-    JSR something_from_player
-.L38D9
-    LDA current_object_rotator
-    AND #$1F
-    ASL A
-    CMP this_object_energy
-    LDY this_object_type                              ; (LDY leaves C; the BCS below leaves Z: BEQ tests the type)
-    BCS p_pal_dmg                                     ; damaged: the table/suit palette is discarded below, so skip it (was PHP ... PLP, BCC L3903)
-    BEQ suit_type0                                    ; Port: type 0 (the player) never uses the table value (A is reloaded with &33/&3E below)
-    LDA object_sprite_lookup+101,Y ; object_palette_lookup
-    AND #$7F
-    BPL L3903                                         ; always (N=0 after AND #$7F)
-.suit_type0
-    LDA weapon_energy_h+5                           ; 5 = protection suit; Port: make_firing_erratic_at_low_energy inlined (X is dead on return: the handler's only caller reloads X)
-    CMP #$04
-    BCS suit_erratic_done                           ; energy >= &400: C=1, A unchanged, as the routine
-    ROR A                                           ; C=0 here (BCS not taken), the routine's CPX #$FF also gives C=0
-    ROR A
-    ROR A
-    CMP timer_2                                     ; flashes at low energy
-.suit_erratic_done
-    ROR A
-    AND protection_suit_collected                   ; but not if we've not got it
-    ROL A
-    LDA #$33 ; palette with suit
-    BCS L3903
-    LDA #$3E ; palette without suit
-.L3903
-    STA this_object_palette
-    RTS
-.p_pal_dmg
-    LDA this_object_palette
-    EOR #$0B ; palette changes when damaged
-    BCS L3903                                         ; always (C = 1: the BCS to here; LDA and EOR leave C)
-.something_from_player
+; (P75: something_from_player, in line at its only caller)
     LSR A
     LSR A
     LSR A
@@ -9795,7 +9713,42 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     CLC
     ADC #$04
 .L394B
-    JMP convert_object_keeping_palette
+    CMP this_object_sprite
+    BEQ L38D9                   ; (the sprite it has)
+    JSR convert_object_keeping_palette
+.L38D9
+    LDA current_object_rotator
+    AND #$1F
+    ASL A
+    CMP this_object_energy
+    LDY this_object_type                              ; (LDY leaves C; the BCS below leaves Z: BEQ tests the type)
+    BCS p_pal_dmg                                     ; damaged: the table/suit palette is discarded below, so skip it (was PHP ... PLP, BCC L3903)
+    BEQ suit_type0                                    ; Port: type 0 (the player) never uses the table value (A is reloaded with &33/&3E below)
+    LDA object_sprite_lookup+101,Y ; object_palette_lookup
+    AND #$7F
+    BPL L3903                                         ; always (N=0 after AND #$7F)
+.suit_type0
+    LDA weapon_energy_h+5                           ; 5 = protection suit; Port: make_firing_erratic_at_low_energy inlined (X is dead on return: the handler's only caller reloads X)
+    CMP #$04
+    BCS suit_erratic_done                           ; energy >= &400: C=1, A unchanged, as the routine
+    ROR A                                           ; C=0 here (BCS not taken), the routine's CPX #$FF also gives C=0
+    ROR A
+    ROR A
+    CMP timer_2                                     ; flashes at low energy
+.suit_erratic_done
+    ROR A
+    AND protection_suit_collected                   ; but not if we've not got it
+    ROL A
+    LDA #$33 ; palette with suit
+    BCS L3903
+    LDA #$3E ; palette without suit
+.L3903
+    STA this_object_palette
+    RTS
+.p_pal_dmg
+    LDA this_object_palette
+    EOR #$0B ; palette changes when damaged
+    BCS L3903                                         ; always (C = 1: the BCS to here; LDA and EOR leave C)    ; port: ok (always taken)
 ; Area: cold
 .o_b7                         ; (g84: outlined from lines 12970-12988 of the installed source: rare on every profile; a block of its own for the placement)
     LDA something_player_collision_value
@@ -9935,8 +9888,6 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     LDA distance_OR_wall_sprite_4 ; bob_y_low
     RTS
 .bob_up_and_down
-    BIT loop_counter_every_04
-    BPL L3A53 ; once every four cycles
     LDA this_object_height
     EOR #$FF
     LSR A
@@ -10479,14 +10430,6 @@ ENDIF
 .p_ob23_t1
     JMP find_object_next_object
 ; Area: hot
-.compare_this_object_x_y_tx_ty
-    LDA this_object_ty
-    CMP this_object_y
-    BNE L3CE0
-    LDA this_object_tx
-    CMP this_object_x
-.L3CE0
-    RTS
 ; Area: cold
 .angle_randomness
     equb $00
@@ -10627,7 +10570,11 @@ ENDIF
 ;;  target_&c0 = &80
 .possibly_get_speed_to_y_based_on_same_square
     LDY #$3F
-    JSR compare_this_object_x_y_tx_ty           ; are we at our target?
+    LDA this_object_ty                          ; are we at our target?
+    CMP this_object_y
+    BNE L3DA1
+    LDA this_object_tx
+    CMP this_object_x
     BNE L3DA1
 .L3D9F
     LDY #$07
@@ -12146,7 +12093,9 @@ ENDIF
     PLA
 .L45ED
     JSR convert_object_keeping_palette
-    JSR is_this_object_damaged
+    LDA this_object_flags
+    AND #$08
+    CMP #$08
     LDA #$A5
     BCS L4609
     LDA current_object_rotator_low
@@ -12673,7 +12622,10 @@ ENDIF
 .L4880
     JSR move_towards_target_with_probability_x
     DEC acceleration_y
+    BIT loop_counter_every_04   ; once every four cycles
+    BPL bob_n
     JSR bob_up_and_down
+.bob_n
     JMP create_jetpack_thrust
 ; Area: cold
 .teleport_object_near_player
@@ -12950,7 +12902,37 @@ ENDIF
     BNE L4A38
     JSR do_player_stuff
 .L4A38
-    JSR process_gun_aim
+; (P75: process_gun_aim, in line at its only caller)
+    LDA gun_aim_acceleration
+    BEQ L3108 ; reset the gun aim speed if no acceleration
+    CLC
+    ADC gun_aim_velocity                              ; add the acceleration to the velocity
+    LDY #$10
+    JSR keep_within_range                           ; limit the velocity to +/- 10
+.L3108
+    STA gun_aim_velocity
+    CLC
+    ADC gun_aim_value                                 ; add the velocity to the gun aim value
+    STA zp_various_9d
+    BPL gp_pos                                      ; inline keep_within_range(A, Y=$3F): clamp to +/- &3f, C=0
+    CMP #$C2
+    BCS gp_done
+    LDA #$C1
+    BMI gp_done
+.gp_pos
+    CMP #$3F
+    BCC gp_ok                                       ; C=0 from the CMP, so the CLC below is not needed
+    LDA #$3F
+.gp_done
+    CLC
+.gp_ok
+    STA gun_aim_value
+    BIT this_object_angle                             ; which way is the player facing?
+    BPL L311D
+    EOR #$7F
+    ADC #$01                                          ; (C is already clear from gp_done's CLC)
+.L311D
+    STA firing_angle                                  ; set the firing angle to match
     PLA ; object_held
     TAY ; are we holding anything?
     BMI not_holding_anything
