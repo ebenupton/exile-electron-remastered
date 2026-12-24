@@ -1453,5 +1453,14 @@
   "desc": "The wind's in-line copy of a routine that is in the bank itself; the eight keys' tests in one loop, one way for all of them (night/out/bytes.md W, K, A).",
   "worth": "205 game-bank bytes, 23 of main memory; about 20 cycles a loop spent",
   "hunks": 6
+ },
+ {
+  "id": "P87",
+  "name": "kept-plots-and-scans",
+  "group": "P",
+  "title": "A kept plot compared only with what was kept; the support scan's left square; the rest of the held-back edits",
+  "desc": "g2b.md s4b, s5, s8, sA; the angle's halving in the bank (g2d.md); P82 in its full form.",
+  "worth": "about 350 cycles a loop in the worst windows",
+  "hunks": 18
  }
 ]
