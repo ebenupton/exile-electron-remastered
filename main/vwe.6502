@@ -39,10 +39,13 @@
     LDX #2
 .vm_l
     SEC                         \ d = T - W
-    LDA target_square_x_low,X
+    LDA TQ_XL,X
+IF VWM = 0
+    AND #&E0                    \ (whole columns, half rows: a view that moves by less has every object worked out again for nothing)
+ENDIF
     SBC vm_e,X
     STA vm_d
-    LDA target_square_x,X
+    LDA TQ_XL+1,X
     SBC vm_e+1,X
     STA vm_d+1
     TXA                         \ S_v (Y: its lead's place)

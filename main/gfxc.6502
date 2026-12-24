@@ -9,6 +9,10 @@
     STA p_es_st,X
     DEX
     BPL pef_1
+IF VWM = 0
+    STA cm_n                    \ (E85: the aim does not follow the man until T does)
+    STA cm_n+2
+ENDIF
     LDX #3                      \ (cam: a jump, a start, a restore, a re-centred view: until the next refocus the screen's motion is the
 .pef_2                          \ target's, from zero page, which a saved position carries: the plots before it see the same old view
     LDA scroll_square_x_velocity_low,X   \ whether the game was restored or went on from its save)

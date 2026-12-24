@@ -46,6 +46,7 @@ GF_FAR_Y = 33                   \ ... or this many lines
     \ (cam, plan section 76: the target moves only at a refocus, by its velocities, or at a jump: gf_up 0, or VW_F set by the view
     \ re-centred; so velocities of 0 at the last refocus are the target as it was.  The drivers, world/bed and gate/edgetest, which set
     \ the target themselves, say so by vm_ec)
+IF VWM
     LDA gf_up
     BEQ gs_go
     LDA scroll_square_x_velocity_low
@@ -56,10 +57,20 @@ GF_FAR_Y = 33                   \ ... or this many lines
     ORA vm_ec
     BNE gs_go
     RTS
+ELSE
+    LDA gf_up                   \ a start, a jump, a restored game: the aim is T
+    BNE gs_go
+    LDX #3
+.gs_p
+    LDA target_square_x_low,X
+    STA cm_p,X
+    DEX
+    BPL gs_p
+ENDIF
 .gs_go
     \ the target: column = target_square_x * 8 + target_square_x_low >> 5; line =
     \ target_square_y * 32 + target_square_y_low >> 3 (even)
-    LDA target_square_x
+    LDA TQ_X
     TAY
     LSR A
     LSR A
@@ -72,7 +83,7 @@ GF_FAR_Y = 33                   \ ... or this many lines
     ASL A
     ASL A
     STA gf_t
-    LDA target_square_x_low
+    LDA TQ_XL
     LSR A
     LSR A
     LSR A
@@ -80,7 +91,7 @@ GF_FAR_Y = 33                   \ ... or this many lines
     LSR A
     ORA gf_t
     STA lw_tg
-    LDA target_square_y
+    LDA TQ_Y
     TAY
     ASL A
     ASL A
@@ -93,7 +104,7 @@ GF_FAR_Y = 33                   \ ... or this many lines
     LSR A
     LSR A
     TAY
-    LDA target_square_y_low
+    LDA TQ_YL
     LSR A
     LSR A
     LSR A
@@ -169,17 +180,9 @@ GF_FAR_Y = 33                   \ ... or this many lines
 \ ---- gs_e (P97): the camera's new target given to the playfield as soon as the man is plotted, not at the top of the next loop, one to three fields later: his new place and the window's step that
 \ goes with it are then shown in the same field: the man stands still on the screen while the window follows him.  Only the ordinary target: a jump, a far one, are gfx_sync's, which finds this one given
 .gs_e
-    LDA gf_up
-    BEQ gs_er
-    LDA scroll_square_x_velocity_low
-    ORA scroll_square_x_velocity_high
-    ORA scroll_square_y_velocity_low
-    ORA scroll_square_y_velocity_high
-    BEQ gs_er
     DEC gf_e
     JSR gs_go
     INC gf_e
-.gs_er
     RTS
 .gf_e       EQUB 0
 \ ---- vw_make (cam, plan section 76; win, section 67): from elk_soff_done (min/exile.6502), every refocus.  The game has no view of its
@@ -202,6 +205,80 @@ VW_MY = VWMY * 8
 VS_MX = VWSX * 32
 VS_MY = VWSY * 8
 .vw_make
+IF VWM = 0
+\ cam (E85): the window's aim, cm_p, is not the game's camera T: that moves by nothing, eight or sixteen lines a loop, and so hunts: in a steady fall it stands, creeps, runs, and stands again, two seconds a turn, the man sliding
+\ down the view and back.  The aim moves as the man does (cm_e: from him to the aim, kept) and 1/2^CMK of the way to T each loop; T itself if that is two squares away or more (a teleport, a redraw).  Both axes alike
+CMK = 3
+CMN = 12
+.vw_still
+    LDX #2
+.cm_1
+    LDA cm_n,X                  \ (only while T follows him: it moved on this axis in the last CMN loops; else he is let move about in the view, as by T)
+    BEQ cm_4
+    DEC cm_n,X
+    CLC
+    LDA cm_e,X
+    ADC this_object_x_low,X
+    STA cm_p,X
+    LDA cm_e+1,X
+    ADC this_object_x,X
+    STA cm_p+1,X
+.cm_4
+    LDA scroll_square_x_velocity_low,X
+    ORA scroll_square_x_velocity_high,X
+    BEQ P% + 7
+    LDA #CMN
+    STA cm_n,X
+    SEC
+    LDA target_square_x_low,X
+    SBC cm_p,X
+    STA cm_t
+    LDA target_square_x,X
+    SBC cm_p+1,X
+    CLC
+    ADC #2
+    CMP #4
+    BCS cm_s
+    SBC #1                      \ (C = 0: 2 off again)
+    LDY #CMK
+.cm_2
+    CMP #&80
+    ROR A
+    ROR cm_t
+    DEY
+    BNE cm_2
+    TAY
+    CLC
+    LDA cm_t
+    ADC cm_p,X
+    STA cm_p,X
+    TYA
+    ADC cm_p+1,X
+.cm_3
+    STA cm_p+1,X
+    SEC
+    LDA cm_p,X
+    SBC this_object_x_low,X
+    STA cm_e,X
+    LDA cm_p+1,X
+    SBC this_object_x,X
+    STA cm_e+1,X
+    DEX
+    DEX
+    BPL cm_1
+    BMI vm_go                   \ (always)
+.cm_s
+    LDA target_square_x_low,X
+    STA cm_p,X
+    LDA target_square_x,X
+    BCS cm_3                    \ (always)
+.cm_e       EQUW 0, 0
+.cm_p       EQUW 0, 0
+.cm_t       EQUB 0
+.cm_n       SKIP 3
+TQ_X = cm_p + 1 : TQ_XL = cm_p : TQ_Y = cm_p + 3 : TQ_YL = cm_p + 2
+ELSE
+TQ_X = target_square_x : TQ_XL = target_square_x_low : TQ_Y = target_square_y : TQ_YL = target_square_y_low
     LDA scroll_square_x_velocity_low    \ (the target moved: the refocus's velocities)
     ORA scroll_square_x_velocity_high
     ORA scroll_square_y_velocity_low
@@ -232,6 +309,7 @@ VS_MY = VWSY * 8
     INC E_GEN                   \ (the old view is the whole view again)
 .vm_q
     LDA vm_pb                   \ (S_s is T if it was)
+ENDIF
 .vm_s2
     CMP #1                      \ vm_fz: S_s is T now and was at the last refocus (A = 0)
     LDA #0
