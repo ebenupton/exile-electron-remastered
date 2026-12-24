@@ -26,7 +26,7 @@ def call(pc, x=0, y=0):
 random.seed(7); w = lambda n, v: m.__setitem__(Y[n], v & 255); bad = n = 0; ring = lambda a: a - 0x5000 if a >= 0x8000 else a
 def scene(bg, jg, cbb, asb=0, ae=200):
     m[0x3000:0x8000] = bg
-    for k, v in dict(cl_x=0, cl_w=60, x_ol=0, x_oh=0, x_as=asb, x_ae=ae, xl_m=0, jq_m0=2, jq_n=0, jq_rd=0, jq_wr=0, jq_g=jg, x_lb1=asb, x_ph1=0, x_lb2=asb, x_ph2=0).items(): w(k, v)
+    for k, v in dict(cl_x=0, cl_w=60, x_ol=0, x_oh=0, x_as=asb, x_ae=ae + 2, xl_m=0, jq_m0=2, jq_n=0, jq_rd=0, jq_wr=0, jq_g=jg, x_lb1=asb, x_ph1=0, x_lb2=asb, x_ph2=0).items(): w(k, v)
     m[Y['x_cbb']] = cbb & 255; m[Y['x_cbb'] + 1] = cbb >> 8
 def rec(x, col, line, o):
     for a, v in (('R_cl', col), ('R_wl', line), ('R_wh', 0), ('R_hc', 32), ('R_r0', 0), ('R_n', 8 + o), ('R_cpl', 0), ('R_cph', (P >> 8) + o), ('R_h', 32), ('R_f', 0x80), ('R_k', 0x84 + 2 * o)): m[Y[a] + x] = v & 255

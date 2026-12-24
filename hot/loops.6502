@@ -106,8 +106,9 @@ ENDIF
     LDX x_ud
     BNE P% + 5
     JMP qu_nx                   \ (upright: hot/plot.6502's qu_nx, outside the page)
-    CLC
     LDA x_a
+    AND #&F8
+    CLC
     ADC #&40
     STA x_a
     LDA x_a + 1
@@ -117,74 +118,73 @@ ENDIF
     SBC #&50
     STA x_a + 1
     LDA #0
-    JMP qd_cell
+    BEQ qh_cell                 \ (always)
 .qh_rt
     RTS
 \ (o5) the sheet's loop is AUX's now (spr/ax.6502), with the sheet
 .qh_cell
-    LDX x_ud
-    BNE qd_cell
-.qu_cell
-    TAY                         \ (A = the first line's place in its cell)
-    ORA x_a
-    STA qu_eor + 1
-    STA qu_st + 1
-    CLC                         \ the screen's low byte after the last column
-    ADC x_n8
-    STA qu_end + 1
-    LDA x_a + 1
-    STA qu_eor + 2
-    STA qu_st + 2
-    TYA                         \ the cell's lines from there, or all that are left: less one
-    EOR #7
-    CMP x_cnt
-    BCC P% + 7
-    LDA x_cnt
-    SBC #1
-    STA x_m
-    STA qu_y + 1
-    SEC                         \ upright: the image's bytes from row x_r; the next cell's from x_r + lines
-    ADC x_r
-    LDY x_r
-    STA x_r
-    TYA
-    CLC
-    ADC x_cp
-    STA qu_ld + 1
-    LDA x_cp + 1
-    ADC #0
-    STA qu_ld + 2
-    JMP qg_u                    \ (fj, plan section 72: queued for the next long slot, or drawn)
-.qd_cell
-    TAY                         \ (A = the first line's place in its cell)
-    ORA x_a
-    STA qd_eor + 1
-    STA qd_st + 1
-    CLC                         \ the screen's low byte after the last column
-    ADC x_n8
-    STA qd_end + 1
-    LDA x_a + 1
-    STA qd_eor + 2
-    STA qd_st + 2
-    TYA                         \ the cell's lines from there, or all that are left: less one
-    EOR #7
-    CMP x_cnt
-    BCC P% + 7
-    LDA x_cnt
-    SBC #1
-    STA x_m
-    STA qd_y + 1
-    EOR #&FF                    \ up-down: the image's bytes from row x_r less the lines (X counts up from it);
-    SEC                         \ the next cell's from the row before that
-    ADC x_r
     TAY
-    DEY
-    STY x_r
+    ORA x_a
+    STA x_a
+    TYA
+    EOR #7
+    CMP x_cnt
+    BCC P% + 7
+    LDA x_cnt
+    SBC #1
+    TAY
+    LDX x_ud
+    BNE qd_n
+    JMP qu_n1
+.qd_n
+    STY x_m
+    TYA
+    EOR #&FF
+    SEC
+    ADC x_r
+    TAX
+    DEX
+    STX x_r
     CLC
     ADC x_cp
     STA qd_ld + 1
     LDA x_cp + 1
     ADC #0
     STA qd_ld + 2
-    JMP qg_d                    \ (fj)
+    CPY jq_m0
+    BCC qd_dr
+    LDA jq_g
+    SBC x_nc
+    BCC qd_dr
+    CPY #JQ_M
+    BCS P% + 6
+    CMP #JQ_R
+    BCC qd_dr
+    STA jq_g
+    TYA
+    ORA #&80
+    LDY jq_wr
+    STA jq_m,Y
+    LDA x_a
+    STA jq_sl,Y
+    LDA x_a + 1
+    STA jq_sh,Y
+    LDA qd_ld + 1
+    STA jq_il,Y
+    LDA qd_ld + 2
+    STA jq_ih,Y
+    LDA qd_h + 1
+    JMP qg_c
+.qd_dr
+    STY qd_y + 1
+    LDA x_a
+    STA qd_eor + 1
+    STA qd_st + 1
+    ADC x_n8
+    STA qd_end + 1
+    LDA x_a + 1
+    STA qd_eor + 2
+    STA qd_st + 2
+    CLC
+    JMP qd_y
 ASSERT HI(qu_ld) = HI(qu_st + 2) AND HI(qu_ld) = HI(qd_st + 2)  \ (low's lw_iq: one page)

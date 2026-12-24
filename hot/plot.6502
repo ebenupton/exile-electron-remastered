@@ -32,6 +32,14 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
     RTS
 .dw_hm
     JMP dw_mark
+.sa_1
+    BMI sa_2
+    JMP dw_ensure
+.sa_2
+    JMP sp_dr
+.sp_act
+    TXA
+    BNE sa_1
 .dw_show                        \ (clip: the drawing's: the slot shows the new image whole if it is on (in the game's view), else nothing)
     LDX current_object
     LDA D_c,X                   \ (o4) the slot's last op not drawn yet: wait for it (dw_bw), so that every published position is shown
@@ -76,34 +84,7 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
     JSR q_locate
     LDX q_ri
 .q_have
-    \ ---- (clip) the whole image: the sprite's size and its own corner, or a teleporting object's shrunk rectangle (kept by the
-    \ plotter's resize: d_t*); its place is the object's (moved by the resize when teleporting).  Nothing of a view is read
-    LDY this_object_sprite
-    LDA this_object_flags
-    AND #&10
-    BNE q_tp
-    LDA sprite_width_lookup,Y
-    AND #&F0
-    STA d_w
-    LDA sprite_height_lookup,Y
-    AND #&F8
-    STA d_h
-    LDA #0
-    STA d_a
-    STA d_b
-    BEQ q_wh                    \ (always)
-.q_tp
-    LDA SH_TW
-    STA d_w
-    LDA SH_TH
-    STA d_h
-    LDA SH_TA
-    STA d_a
-    LDA SH_TB
-    STA d_b
-.q_wh
-    \ ---- across: the image's first byte column in the world (its low byte): (x, x low) / 32, the pixel's eighth
-    LDA this_object_x           \ (worst-ten 18: x's low five bits and x low's top three in one byte, turned three places left: the same byte)
+    LDA this_object_x
     EOR this_object_x_low
     AND #&1F
     EOR this_object_x_low
@@ -114,9 +95,7 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
     ASL A
     ADC #0
     STA R_cl,X
-    \ ---- down: its first line in the world: (y, y low) / 8
     LDA this_object_y_low
-    AND #&F8
     STA q_t
     LDA this_object_y
     LSR A
@@ -128,56 +107,29 @@ INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/b
     STA R_wh,X
     LDA q_t
     STA R_wl,X
-    LDA d_h                     \ its rows
-    LSR A
-    LSR A
-    LSR A
-    STA q_m
-    CLC
-    ADC #1
-    STA R_hc,X
     LDA SH_FLIP
     AND #&40
     STA q_ud
-    LDA d_b                     \ the image's row for the rectangle's first line: its first row; up-down, its last
-    LSR A                       \ (and the rows are then taken in reverse)
-    LSR A
-    LSR A
-    LDY q_ud
-    BEQ q_up
-    CLC
-    ADC q_m
-.q_up
+    LDA this_object_flags
+    AND #&10
+    BEQ P% + 5
+    JMP q_tp
+    STA q_c0
+    LDA q_h
+    STA R_hc,X
+    LDA q_ud
+    BEQ q_r0
+    LDY q_h
+    DEY
+    TYA
+.q_r0
     STA R_r0,X
-    \ ---- the rectangle's first pixel, counted from the image's left as it is on the screen (16 a pixel): the
-    \ original's place in the image; mirrored across, what is left of the image beyond its far end
-    LDA d_a
-    AND #&F0
-    LDY q_ka
-    BEQ q_j1
-    STA q_t
-    SEC
-    LDA q_w
-    SBC q_t
-    SEC
-    SBC d_w
-.q_j1
-    STA q_t
-    EOR this_object_x_low       \ the image's alignment in the world: it begins at a byte's right-hand pixel
+    LDA this_object_x_low
     AND #&10
     STA q_odd
-    CLC                         \ the image's byte column for the rectangle's first: (pixel + alignment) / 2
-    ADC q_t
-    ROR A
-    LSR A
-    LSR A
-    LSR A
-    LSR A
-    STA q_c0
-    LDA this_object_x_low       \ its byte columns: (pixels + the odd one + 1) / 2
-    AND #&10
     CLC
-    ADC d_w
+    ADC q_w
+.q_rn
     ROR A
     LSR A
     LSR A
@@ -305,6 +257,53 @@ ENDIF
     RTS
 \ dw_ensure (clip): an unchanged object whose image is on: the slot shows it already, unless a jump has emptied the records since
 \ (sp_init): then it is drawn (Exile's plotter, whose logic is the original's, has nothing to do for it)
+.q_tp
+    LDA SH_TH
+    LSR A
+    LSR A
+    LSR A
+    STA q_m
+    CLC
+    ADC #1
+    STA R_hc,X
+    LDA SH_TB
+    LSR A
+    LSR A
+    LSR A
+    LDY q_ud
+    BEQ q_up
+    CLC
+    ADC q_m
+.q_up
+    STA R_r0,X
+    LDA SH_TA
+    AND #&F0
+    LDY q_ka
+    BEQ q_j1
+    STA q_t
+    SEC
+    LDA q_w
+    SBC q_t
+    SEC
+    SBC SH_TW
+.q_j1
+    STA q_t
+    EOR this_object_x_low
+    AND #&10
+    STA q_odd
+    CLC
+    ADC q_t
+    ROR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    STA q_c0
+    LDA this_object_x_low
+    AND #&10
+    CLC
+    ADC SH_TW
+    JMP q_rn
 .dw_ensure
     LDX current_object
     STX W_own
@@ -337,9 +336,9 @@ ENDIF
     LDA #8
     TAY
     DEY
-    STY x_m
     CLC                         \ the screen: 576 bytes on, the ring wrapped (only its end, down)
     LDA x_a
+    AND #&F8
     ADC #&40
     STA x_a
     LDA x_a + 1
@@ -348,6 +347,8 @@ ENDIF
     BCC P% + 4
     SBC #&50
     STA x_a + 1
+.qu_n1
+    STY x_m
     CPY jq_m0                   \ a job?  (jq_m0 + 1 lines or more: JQ_M for the man's op, JQ_S for the others': hot/dx.6502 xr_g0)
     BCC qn_d
     LDA jq_g                    \ ... and room for its columns
@@ -503,13 +504,14 @@ ENDIF
 \ already, or made now in the place of the oldest
 .ct_get
     LDX #15
+    LDA q_kp
 .cg_1
-    LDA ct_p,X
-    CMP q_kp
+    CMP ct_p,X
     BNE cg_2
     LDA ct_a,X
     CMP q_ka
     BEQ cg_hit
+    LDA q_kp
 .cg_2
     DEX
     BPL cg_1

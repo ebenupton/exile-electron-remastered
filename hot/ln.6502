@@ -34,6 +34,7 @@ ln_en = ln_c + 1
 .ln_c0
     CLC                         \ the next cell row: 576 on, round the ring
     LDA x_a
+    AND #&F8
     ADC #&40
     STA x_a
     LDA x_a + 1
@@ -75,7 +76,7 @@ ln_en = ln_c + 1
     SEC
     SBC ln_l
     AND #7
-    JSR qu_cell
+    JSR qh_cell
     LDY ln_l
     DEY
     CPY #31

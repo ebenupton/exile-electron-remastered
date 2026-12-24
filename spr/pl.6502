@@ -30,14 +30,18 @@ INCLUDE "build/sp/swl.6502"     \ (pl_swl, pl_shl: the game's sprite_width_looku
 ASSERT P% <= SPR_PO
 ORG SPR_PO
 .spr_po
-    LDA skip_sprite_calculation_flags       \ (section 38, worklist item 31 (b): an object with no old image that is off the
-    CMP #&A0                                \ screen for certain along one axis: sp_eb, below, makes its dry plot)
+    LDX skip_sprite_calculation_flags
+    CPX #&A0
     BEQ sp_eb
     LDA E_GEN
     CMP ev_g
     BEQ P% + 5
     JSR e_view
-    JMP plot_sprite             \ (Exile's plotter, its own RTS the plot's)
+.plot_sprite
+    TXA
+    BNE P% + 5
+    JMP ps_fast
+    JMP ps_slow
 \ e_view: the views from the game's zero page (above); A, X, Y used.  P_AL's 0 and 2 (0) and P_AH's 0 and 2 (7, 4), P_LL's
 \ and P_LH's 0 and 2 (0) are constants in the image
 .e_view
@@ -63,9 +67,15 @@ ORG SPR_PO
     LDA #0
     TAY
 .ev_1
-    STA P_LH+1,X
+    STA ev_h + 1
     TYA
-    STA P_LL+1,X
+    CLC
+    ADC P_VL,X
+    STA P_VL+1,X
+    LDA P_VH,X
+.ev_h
+    ADC #0
+    STA P_VH+1,X
     LDA VW_DV,X                 \ its size: the view's less the motion's size
     LDY VW_DV+1,X
     CLC
@@ -79,18 +89,15 @@ ORG SPR_PO
     TYA
     ADC P_AH,X
     STA P_AH+1,X
-    LDA P_VL,X                  \ its first: the new one's and that
-    CLC
-    ADC P_LL+1,X
-    STA P_VL+1,X
-    LDA P_VH,X
-    ADC P_LH+1,X
-    STA P_VH+1,X
+    SEC
+    SBC #2
+    BCS P% + 4
+    LDA #0
+    STA pl_lim+1,X
     DEX
     DEX
     BPL ev_l
-    JSR ev_m                    \ (C2: pl_lim from the views' sizes, below)
-    LDX current_object
+    LDX skip_sprite_calculation_flags
     RTS
 \ ---- sp_eb (section 38, worklist item 31 (b)): the dry plot of an object whose old image is not to be worked out (the
 \ skip flags &A0: it was off the screen at its last plot) and whose new image is off the screen for certain along one
@@ -130,7 +137,9 @@ ORG SPR_PO
     SBC #8
     CMP #&F7
     BCC eb_go
-    JMP plot_sprite             \ (neither axis far: the real plotter; the views are current)
+    LDA #&A1
+    STA skip_sprite_calculation_flags
+    JMP ps_size
 .eb_go
     LDY this_object_sprite      \ ps_size's width and height
     LDA pl_swl,Y
@@ -215,8 +224,8 @@ this_sprite_a = pz + 8
 this_sprite_a_old = pz + 9
 this_sprite_b = pz + 10
 this_sprite_b_old = pz + 11
-this_sprite_flipping_flags = pz + 12
-this_sprite_flipping_flags_old = pz + 13
+this_sprite_flipping_flags = SH_FLIP
+this_sprite_flipping_flags_old = SH_FLIP + 1
 this_sprite_partflip = pz + 14
 this_sprite_vertflip_old = pz + 15
 \ ---- if the object is teleporting, its rectangle is shrunk (the original's, as it is; section 38: the loop is a
@@ -294,13 +303,13 @@ this_sprite_vertflip_old = pz + 15
     LDA pl_shl,Y
     AND #%11111000
     STA this_sprite_height-2,X
-    LDA #0                      \ (the original: the sprite's place in the sheet.  Here: the image's own corner)
-    STA this_sprite_a-2,X
-    STA this_sprite_b-2,X
     LDA this_object_flags-2,X   \ (plot_sprite_resize_if_teleporting's test)
     AND #&10
     BEQ plot_sprite_continued
 .plot_sprite_resize_if_teleporting     \ (s48: here, after its test)
+    LDA #0
+    STA this_sprite_a-2,X
+    STA this_sprite_b-2,X
     JSR tpr_loop
     INX
     INX
@@ -326,10 +335,6 @@ this_sprite_vertflip_old = pz + 15
 \ view: ps_size's sizes for both images and the new one's way round are stored (what the game, consider_whether_object_has_changed and
 \ the hot bank's dw_show read: this_sprite_a and _b, the old image's way round and the sums' scratch are read by nothing then), the
 \ skip flags stay 0, and the plot goes on at consider_whether_object_has_changed, as plot_sprite_after_calculations sends flags of 0
-.plot_sprite
-    LDA skip_sprite_calculation_flags
-    BNE ps_slow
-    JMP ps_fast                 \ (the fast accept's tests, out of line: the loop's branches must reach)
 .ps_slow
     LDX #&03
     ASL skip_sprite_calculation_flags
@@ -371,6 +376,7 @@ this_sprite_vertflip_old = pz + 15
     BPL plot_sprite_calculation_loop
 .plot_sprite_after_calculations      \ (s48: one of 5 and &0A without the other: the op; both: nothing; neither: the test.  It
     LDA skip_sprite_calculation_flags   \ follows the loop; the loop's rare cuts after it)
+    BEQ consider_whether_object_has_changed
     AND #&0A
     BEQ psf_no0
     LDA skip_sprite_calculation_flags
@@ -379,6 +385,7 @@ this_sprite_vertflip_old = pz + 15
 .p_cw_rd0
     JMP object_needs_redrawing
 .psf_rts
+    BCS psf_x
     JMP pl_show                 \ (clip: Exile has nothing to do; the slot's image, if it has one, is taken off: dw_show)
 .L0DD3
     LDA screen_address
@@ -393,6 +400,8 @@ this_sprite_vertflip_old = pz + 15
     STA this_sprite_height-2,X
     CLC
     BCC plot_sprite_skip_calculations
+.psf_x
+    RTS
 .L0E06
     SEC
     BCS plot_sprite_skip_calculations
@@ -453,13 +462,9 @@ this_sprite_vertflip_old = pz + 15
     LDA #&FF                    \ (the original's loop leaves plotter_x &FF)
     STA plotter_x
 .pl_show                        \ the hot bank's dw_show: the slot shows the new image whole if the plot left it on the view, else nothing
-    LDA this_sprite_flipping_flags
-    STA SH_FLIP
     LDX #0
     JMP TH_ACT
 .pl_ens                         \ the hot bank's dw_ensure (which goes on to dw_show if the slot's image is not there: the way round as it is)
-    LDA this_sprite_flipping_flags
-    STA SH_FLIP
     LDX #1
     JMP TH_ACT
 .ps_fast
@@ -470,39 +475,25 @@ this_sprite_vertflip_old = pz + 15
     LDA this_object_y           \ (C2: each image against its own view, moved or not: its square's place in the view, less one,
     CLC                         \ under the view's whole squares less two (pl_lim, e_view's): then it is clear inside whatever
     SBC P_VH + 2                \ the low bytes and sizes are.  WT8: down first, and an image clear along one axis only takes the
-    CMP pl_lim + 2              \ loop's two passes of the other: ps_xf, ps_yf)
+    CMP #2              \ loop's two passes of the other: ps_xf, ps_yf)
     BCS ps_yf
     LDA this_object_y_old
     SBC P_VH + 3                \ (C = 0)
     CMP pl_lim + 3
     BCS ps_yf
     LDA this_object_x
+    LDX #1
     SBC P_VH
-    CMP pl_lim
+    CMP #5
     BCS ps_xf
     LDA this_object_x_old
     SBC P_VH + 1
     CMP pl_lim + 1
     BCS ps_xf
-    JSR ps_sz
-    JMP consider_whether_object_has_changed
-.ps_xf                          \ (WT8) clear down, not across: the accept's stores, then the loop's two passes across (X = 1, 0): the skip
-    JSR ps_sz                   \ flags are 0 here, so their two ROLs leave 0000 00xx: down on the view, as the loop's own passes would
-    LDX #1
-    CLC
-    JMP plot_sprite_continued
-.ps_sj
-    JMP ps_slow
-.ps_sz                          \ the fast accept's stores: both images' sizes and the new one's way round
-    LDY this_object_sprite_old
-    LDA pl_swl,Y
-    AND #%11110000
-    STA this_sprite_width_old
-    LDA pl_shl,Y
-    AND #%11111000
-    STA this_sprite_height_old
+    DEX
+.ps_xf
     LDY this_object_sprite
-    LDA pl_shl,Y                \ (ps_size's way round for the new image)
+    LDA pl_shl,Y
     LSR A
     LDA pl_swl,Y
     ROR A
@@ -513,40 +504,41 @@ this_sprite_vertflip_old = pz + 15
     LDA pl_swl,Y
     AND #%11110000
     STA this_sprite_width
-    LDA pl_shl,Y
-    AND #%11111000
+    STA this_sprite_width_old
+    LDA #0
     STA this_sprite_height
-    RTS
+    DEX
+    BEQ ps_x1
+    JMP consider_whether_object_has_changed
+.ps_x1
+    LDY this_object_sprite_old
+    LDA pl_swl,Y
+    AND #%11110000
+    STA this_sprite_width_old
+    INX
+    CLC
+    JMP plot_sprite_continued
+.ps_sj
+    JMP ps_slow
 .ps_yf                          \ (WT8) not clear down: across?  (the same two tests)
     LDA this_object_x
     CLC
     SBC P_VH
-    CMP pl_lim
+    CMP #5
     BCS ps_sj
     LDA this_object_x_old
     SBC P_VH + 1
     CMP pl_lim + 1
     BCS ps_sj
     LDX #3                      \ clear across: the loop's two passes down only (X = 3, 2: ps_size and plot_sprite_continued, instruction for
-.psy_l                          \ instruction, less the teleport test: neither image is), then the two across as 0: on the view, nothing cut
+.psy_l
     LDY this_object_sprite-2,X
-    LDA pl_shl,Y
-    LSR A
-    LDA pl_swl,Y
-    ROR A
-    AND #&80
-    ROR A
-    EOR this_object_flipping_flags-2,X
-    STA this_sprite_flipping_flags-2,X
     LDA pl_swl,Y
     AND #%11110000
     STA this_sprite_width-2,X
     LDA pl_shl,Y
     AND #%11111000
     STA this_sprite_height-2,X
-    LDA #0
-    STA this_sprite_a-2,X
-    STA this_sprite_b-2,X
     LDA this_object_y_low-2,X
     AND pl_uir,X
     SEC
@@ -579,6 +571,15 @@ this_sprite_vertflip_old = pz + 15
     DEX
     CPX #2
     BCS psy_l
+    LDY this_object_sprite
+    LDA pl_shl,Y
+    LSR A
+    LDA pl_swl,Y
+    ROR A
+    AND #&80
+    ROR A
+    EOR this_object_flipping_flags
+    STA this_sprite_flipping_flags
     ASL skip_sprite_calculation_flags
     ASL skip_sprite_calculation_flags
     JMP plot_sprite_after_calculations
@@ -596,16 +597,4 @@ this_sprite_vertflip_old = pz + 15
 .psy_e06
     SEC
     BCS psy_r
-.ev_m                           \ (C2) pl_lim: for each view (0 across new, 1 across old, 2 down new, 3 down old) its whole squares less
-    LDX #3                      \ two, 0 if that is under 0: an image whose square is 1 to pl_lim + ... squares in is clear inside it
-.ev_ml
-    LDA P_AH,X
-    SEC
-    SBC #2
-    BCS P% + 4
-    LDA #0
-    STA pl_lim,X
-    DEX
-    BPL ev_ml
-    RTS
 .pl_end

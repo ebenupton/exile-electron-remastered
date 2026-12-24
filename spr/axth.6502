@@ -28,5 +28,5 @@ ASSERT th_ct = TH_CT
     LDA TH_SPB                  \ X = the act; its RTS returns into TH_SPDRAW (the same bytes in every bank)
     STA TH_CUR
     STA &FE05
-    JMP SP_DRAW_E
+    JMP sp_act
 ASSERT th_act = TH_ACT

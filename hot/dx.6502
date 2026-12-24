@@ -82,7 +82,7 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     PHA
     LDA TH_CUR
     PHA
-    LDA TH_SPB                  \ this bank current before interrupts are enabled
+    LDA sp_bank                 \ this bank current before interrupts are enabled
     STA TH_CUR
 .sx_c                           \ (E47: the sound tick is no longer charged here.  It was the tail's first act once; since E16 it is its last, or the long slot's units'
     CLI                         \ (main/sndl.6502 sq_end), and the charge, up to 54 units, only kept ops waiting for time that was there: the clock has 1.2
@@ -182,7 +182,7 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     STA x_lb2
     STA x_as
     CLC
-    ADC #144
+    ADC #146
     STA x_ae
     LDA x_ph1
     STA x_ph2
@@ -216,7 +216,7 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     LDA x_lb1
 .xr_b
     CLC
-    ADC #144
+    ADC #146
     STA x_ae
 .xr_c
     SEC                         \ cl_x's byte in the window's first cell row: w_pa + 8 x (cl_x - w_x) (0 or 1)
@@ -379,15 +379,16 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
     TAY
     LDA R_n,Y
     BEQ xs_o
-    LDA D_lp,X
+    TYA
+    LDY D_lp,X
     BNE xs_u
     INC D_ln
     LDA D_ln
     STA D_lp,X
-.xs_u
-    STY xe_t                    \ (its entry in its place)
     TAY
-    LDA xe_t
+    LDA xe_d
+    EOR #1
+.xs_u
     STA D_l - 1,Y
     BPL xs_k                    \ (always: an entry)
 .xs_o
@@ -421,9 +422,8 @@ ENDIF
     BNE P% + 8
     STA pm_n                    \ (pm: the player's op drawn: its waits counted from 0 again)
     JMP xr_1
+    INY
     TYA
-    CLC
-    ADC #1
     AND #31
     STA q_rd
     TAY
@@ -434,33 +434,6 @@ ENDIF
 \ queued for a long slot that does not step (jq_g is 0 otherwise), whose units take jobs before anything else, so every job is drawn
 \ before the next window is shown and before any step: the screen's bytes are where they were, and exclusive-or with the image (which
 \ never has bits 6 and 7: the background test is the byte's own) leaves the same picture in any order
-.qg_u
-    LDA qu_y + 1
-    CMP jq_m0                   \ (E12: as qu_nx)
-    BCC qg_ud
-    LDA jq_g
-    SBC x_nc                    \ (C = 1)
-    BCC qg_ud
-    STA jq_t
-    LDA qu_y + 1
-    CMP #JQ_M
-    LDA jq_t
-    BCS P% + 6
-    CMP #JQ_R
-    BCC qg_ud
-    STA jq_g
-    LDY jq_wr
-    LDA qu_y + 1
-    STA jq_m,Y
-    LDA qu_eor + 1
-    STA jq_sl,Y
-    LDA qu_eor + 2
-    STA jq_sh,Y
-    LDA qu_ld + 1
-    STA jq_il,Y
-    LDA qu_ld + 2
-    STA jq_ih,Y
-    LDA qu_h + 1
 .qg_c
     STA jq_h,Y
     LDA x_nc
@@ -471,39 +444,6 @@ ENDIF
     STA jq_wr
     INC jq_n                    \ (the entry whole before it is counted: a display end now may take it)
     JMP qh_nc
-.qg_ud
-    JMP qu_y
-.qg_d
-    LDA qd_y + 1
-    CMP jq_m0                   \ (E12: as qu_nx)
-    BCC qg_dd
-    LDA jq_g
-    SBC x_nc                    \ (C = 1)
-    BCC qg_dd
-    STA jq_t
-    LDA qd_y + 1
-    CMP #JQ_M
-    LDA jq_t
-    BCS P% + 6
-    CMP #JQ_R
-    BCC qg_dd
-    STA jq_g
-    LDY jq_wr
-    LDA qd_y + 1
-    ORA #&80
-    STA jq_m,Y
-    LDA qd_eor + 1
-    STA jq_sl,Y
-    LDA qd_eor + 2
-    STA jq_sh,Y
-    LDA qd_ld + 1
-    STA jq_il,Y
-    LDA qd_ld + 2
-    STA jq_ih,Y
-    LDA qd_h + 1
-    JMP qg_c
-.qg_dd
-    JMP qd_y
 \ pm_mg: A = the player's op's cost by the model: with its margin (XB_PMC if either image is drawn column by column, else XB_PM), at most &FF;
 \ the model + XB_PMC if that fits the time left (then how the images are drawn does not matter)
 .pm_mg
@@ -587,11 +527,9 @@ ENDIF
     TYA
     CMP x_as
     BCC pc_1
-    CLC
     ADC R_hc,X
     BCS pc_1
     CMP x_ae
-    BEQ pc_0
     BCC pc_0
 .pc_1
     SEC
@@ -656,67 +594,96 @@ ENDIF
 \ xe_slot: X = the slot: the drawn record off (if it is to be), the pending one on; it is the drawn one from now
 \ xe_img: X = the record's entry: drawn, cut to the columns cl_x, cl_w and to the rows the ring holds (whole when every
 \ class holds them all; else column by column, xe_cut)
-.xe_img
-    LDA R_n,X
-    BNE xi_0
-.xi_no
-    RTS
-.xi_0
-    STX xe_i
-    SEC                         \ across: its first column from cl_x; all its columns in cl_w (nearly always)?
-    LDA cl_w
-    SBC R_n,X
-    STA xe_t
-    SEC
-    LDA R_cl,X
-    SBC cl_x
-    CMP xe_t
-    BEQ xi_w
-    BCS xi_p
-.xi_w
-    STA x_wc
-    LDA #0
-    STA x_sk
-    LDA R_n,X
-    STA x_nc
-    BNE xi_c                    \ (always: R_n is not 0)
-.xi_p                           \ (clip: an edge object's cut, common with whole images: in the bank again.  A = its first column from cl_x)
-    TAY
+.xi_p                           \ (A lost: x_wc)
+    LDA x_wc
     BPL xi_r
-    EOR #&FF                    \ (before cl_x: those passed over)
+    EOR #&FF
     CLC
     ADC #1
     CMP R_n,X
-    BCS xi_rts
+    BCS xi_no
     STA x_sk
+    TAY
+    LDA R_f,X
+    BPL xi_s1
+.xi_sl
+    CLC
+    LDA x_cp
+    ADC R_h,X
+    STA x_cp
+    BCC P% + 5
+    INC x_cp + 1
+    DEY
+    BNE xi_sl
+.xi_s1
+    LDA x_sk
     EOR #&FF
     SEC
     ADC R_n,X
     STA x_nc
     LDA #0
     STA x_wc
-    BEQ xi_c                    \ (always)
+    BEQ xi_c
 .xi_r
     CMP cl_w
-    BCS xi_rts
-    STA x_wc
+    BCS xi_no
     LDA #0
     STA x_sk
-    SEC                         \ (it reaches past cl's end)
+    SEC
     LDA cl_w
     SBC x_wc
     STA x_nc
+    BNE xi_c
+.xi_no
+    RTS
+.xe_img
+    LDA R_n,X
+    BEQ xi_no
+    STA x_nc
+    STX xe_i
+    LDA R_cpl,X
+    STA x_cp
+    LDA R_cph,X
+    STA x_cp + 1
+    SEC
+    LDA R_cl,X
+    SBC cl_x
+    STA x_wc
+    CLC
+    ADC x_nc
+    BCS xi_p
+    SBC cl_w
+    BCS xi_p
+    LDA #0
+    STA x_sk
 .xi_c
-    SEC                         \ down: its first line from the origin (none held unless it is 0-255 from it)
+    SEC
     LDA R_wl,X
     SBC x_ol
     STA x_l0
     LDA R_wh,X
     SBC x_oh
     AND #&1F
-    BEQ xi_in
-    CMP #&1F                    \ (clip: a whole image may begin above the origin, less than 256 lines, and reach into the bands: its
-    BNE xi_rts                  \ lines above the origin passed over (no class holds them); else none held)
+    BNE xi_ab
+    LDA R_r0,X
+    STA x_r
+    LDA R_hc,X
+    STA x_cnt
+.xi_ld
+    LDA R_f,X
+    BPL xi_gj
+    LDA x_l0
+    CMP x_as
+    BCC xi_gj
+    ADC R_hc,X
+    BCS xi_gj
+    CMP x_ae
+    BCC xi_f
+.xi_gj
+    JMP xi_g
+.xi_ab
+    CMP #&1F
+    BNE xi_rts
     LDA x_l0
     EOR #&FF
     CLC
@@ -734,7 +701,7 @@ ENDIF
     CLC
     LDA R_r0,X
     ADC xe_t + 1
-    BCC xi_a0                   \ (always)
+    BCC xi_a0
 .xi_au
     SEC
     LDA R_r0,X
@@ -743,59 +710,24 @@ ENDIF
     STA x_r
     LDA #0
     STA x_l0
-    BEQ xi_ld                   \ (always)
+    BEQ xi_ld
 .xi_rts
     RTS
-.xi_in
-    LDA R_r0,X                  \ (s48: both ways' copies of the record, once)
-    STA x_r
-    LDA R_hc,X
-    STA x_cnt
-.xi_ld
-    LDA R_cpl,X
-    STA x_cp
-    LDA R_cph,X
-    STA x_cp + 1
-    LDA R_f,X                   \ a hot image, every row held (nearly always): straight into its first cell
-    BPL xi_gj
-    LDY x_sk                    \ (clip: a hot image's columns passed over: its stored column that many on; none passed over then)
-    BEQ xi_s0
-.xi_sl
-    CLC
-    LDA x_cp
-    ADC R_h,X
-    STA x_cp
-    BCC P% + 5
-    INC x_cp + 1
-    DEY
-    BNE xi_sl
-.xi_s0
-    LDA x_l0
-    CMP x_as
-    BCC xi_gj
-    CLC
-    ADC R_hc,X
-    BCS xi_gj
-    CMP x_ae
-    BEQ xi_f
-    BCC xi_f
-.xi_gj
-    JMP xi_g
 .xi_f
     LDA x_l0                    \ the cell: cl_x's byte + 8 x x_wc + 576 x (its cell row - 6), the ring wrapped
     LSR A
     LSR A
     LSR A
     TAY
-    LDA x_wc                    \ (8 x x_wc: x_wc < 56, so the third shift's carry is its high bit)
-    ASL A
-    ASL A
-    ASL A
-    STA xe_t
+    LDA x_wc
+    CMP #32
     LDA x_cbb + 1
     ADC #0
     STA xe_t + 1
-    LDA xe_t
+    LDA x_wc
+    ASL A
+    ASL A
+    ASL A
     CLC
     ADC x_cbb
     BCC P% + 5
@@ -818,13 +750,13 @@ ENDIF
     BNE xi_fd
     LDA R_h,X
     STA qu_h + 1
-    JMP ln_go                   \ (E49: a large image by lines; any other by qu_cell.  s48: X is not kept: no caller wants it)
+    JMP ln_go + 3                   \ (E49: a large image by lines; any other by qu_cell.  s48: X is not kept: no caller wants it)
 .xi_fd
     LDA R_h,X
     STA qd_h + 1
     LDA x_l0
     AND #7
-    JMP qd_cell
+    JMP qh_cell
 .xi_g
     LDY #0                      \ cl_x's byte, + 8 x x_wc
     LDA x_wc
@@ -874,11 +806,9 @@ ENDIF
     LDA x_l0                    \ every row in what every class holds, before the step and after?
     CMP x_as
     BCC xi_rn
-    CLC
     ADC x_cnt
     BCS xi_rn
     CMP x_ae
-    BEQ P% + 4
     BCS xi_rn
     JMP x_span
 .xi_rn                          \ (clip) no: in the L job column by column (xe_cut); else by runs of one class's columns (xe_rn)
