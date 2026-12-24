@@ -1,6 +1,7 @@
 """fast.py: hot/bus6502.c in place of bus6502.C: the same registers and times (fast.py itself, run: checked against it, step by step)"""
 import ctypes, os, subprocess, sys
 H = os.path.dirname(os.path.abspath(__file__)); L = H + '/../build/stage/bus6502.dylib'
+os.makedirs(os.path.dirname(L), exist_ok=True)
 if not os.path.exists(L) or os.path.getmtime(L) < os.path.getmtime(H + '/bus6502.c'): subprocess.check_call(['cc', '-O2', '-shared', '-o', L, H + '/bus6502.c'])
 class S(ctypes.Structure): _fields_ = [('ram', ctypes.c_void_p), ('bank', ctypes.c_void_p * 16), ('cur', ctypes.c_int)] + [(n, ctypes.c_int) for n in 'a x y s n z c v pc'.split()] + [('t', ctypes.c_int64)]
 D = ctypes.CDLL(L); D.run.argtypes = [ctypes.POINTER(S), ctypes.POINTER(ctypes.c_int), ctypes.c_int, ctypes.c_int64]
