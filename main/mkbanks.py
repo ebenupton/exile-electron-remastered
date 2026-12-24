@@ -62,7 +62,7 @@ assert len(_mb) == 1024 and xa[mapd - 0x8000:mapd - 0x8000 + 1024] == _mb, 'the 
 # only the closing RTS is written into the game's copy now)
 dd = bytearray(d); dd[fr + 25 - 0x8000] = 0x60; firq = w(fr + 1)
 # (E86, the leak byte: main/page3.6502) the game's copy only: the tail's two choices of the next slot's move go by lk_t; the column job's end, three cycles that did nothing, goes by lk_c: the strip's buffer's byte that would be stored at &7E07
-# cleared, 24 cycles, two units off what the slot has left.  lk_c lies over pt_sl, which goes to main memory (LK_S, main/snd.6502).  (Not over pf_burn: the first field of a start is run before the banks are linked)
+# cleared, 24 cycles, two units off what the slot has left.  lk_c lies over pt_sl, which goes to main memory (LK_S, main/page3.6502).  (Not over pf_burn: the first field of a start is run before the banks are linked)
 Y = {m[1]: int(m[2]) for m in re.finditer(r"'([\w.]+)':(\d+)L?", open(sys.argv[4]).read())}; EN = {m[1]: int(m[2], 16) for m in re.finditer(r'^(ENG_\w+) = &(\w+)', open(os.path.join(os.path.dirname(sys.argv[4]), 'engine.6502')).read(), re.M)}
 LK_T = int(re.search(r'^LK_T\s*=\s*&(\w+)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'common', 'ipc.6502'), encoding='latin-1').read(), re.M)[1], 16)
 def put(at, was, now): o = at - 0x8000; assert was is None or bytes(dd[o:o + len(was)]) == bytes(was), (hex(at), dd[o:o + 8].hex()); dd[o:o + len(now)] = bytes(now)

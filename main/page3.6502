@@ -1,9 +1,20 @@
-\ page3.6502 -- code in the MOS's page 3 (&0380-&03FE: nothing uses it while the game runs; gate/glitch's `used` command), at 1 MHz: the loader brings it down with the sound driver (LOWIMG's tail)
+\ page3.6502 -- code in the MOS's page 3 (&0371-&03FF: nothing uses it while the game runs; gate/glitch/used.sh; the stack page is no place: some scenes push to &0150), at 1 MHz: the loader brings it down with the sound driver (LOWIMG's tail)
 \ ---- lk_t (E86): the leak byte.  On a real ULA a write to &FE07 while the display is fetched shows RAM[&7E07] (tile/ek/docs/ULA-NOTES.md 15.4), so that byte is kept zero: setup_frame clears it once a field, after everything that
 \ writes the map to the ring; a zero byte is nothing to any image (they look at bit 7 first).  Only the strip can put it back in the window's lines: an entering column one of whose cells is &7E00.  Its byte in the strip's buffer is
 \ then cleared, in the column's own slot (main/mkbanks.py lk_c), at a place worked out here, when the tail has chosen the next slot's move: A = the move (kept): 0 none, 1 right, 2 left, 3 down, 4 up.  The tile bank paged
-P3 = &0380
+P3 = &0371
 ORG P3
+.lk_s                           \ (E86) the tile bank's pt_sl, to the instruction (tile/pf.6502: the window's last lines at half pace), which the game's copy of that bank has here for the room (main/mkbanks.py); that bank paged, not timed
+    LDA TL_T2
+    ADC #4
+    CMP #10
+    LDA TL_T2 + 1
+    BCS lk_s1
+    CMP TL_LAST
+    BNE lk_s1
+    LDA #0
+.lk_s1
+    RTS
 .lk_t
     STA TL_JOB
     PHA
@@ -70,4 +81,4 @@ ORG P3
     RTS
 .lk_a       EQUW 0
 .p3_end
-ASSERT P3 = LK_T AND p3_end <= &03FF
+ASSERT P3 = LK_S AND lk_t = LK_T AND p3_end <= &0400
