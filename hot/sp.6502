@@ -45,6 +45,8 @@ KP_TB   = &BB38                 \ the timed code's first address
 JQN     = 8                     \ (rq) the queue of images for the long slot: entries (hot/plot.6502 sj_w; hot/part.6502 sj_go), a power of 2
 JQ_G    = RQ0 / 2               \ what a tail may queue when the next long slot does not step: its ledger, two quanta of 20 cycles each; when it does: nothing
 JQ_GS   = 0
+PQ_MANY = 5                     \ (E66) particles due that are too many for them (12: no help in 82206; 5: level with fin13)
+JQ_P    = UQ / 2              \ (E66) a particles' unit's part of it
 JQ_L    = 13                    \ the least room worth looking at
 JQ_T    = 30                    \ an image of one or two lines is queued only behind something larger (this much of the room taken)
 ORG &8000

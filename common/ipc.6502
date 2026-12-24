@@ -125,6 +125,7 @@ FL_W    = &2F11                 \ (fx) the game's flash for a window: 16 colour 
 QK_EQ   = &2F12                 \ (eq, plan section 61) the earthquake flag: bit 7 "shudder now" (the game, once a loop in its earthquake code; the playfield tail reads it: tile/pf.6502 pt_eq)
                                 \ (&2F13: the flash's copy, PF_PWFX, of a playfield bank without it (BG8=0): main/mkbanks.py)
 WL_H    = &2F0C                 \ game: min/exile.6502), and high bytes (water_level_by_x_range): the playfield's water split reads them
+PQ_DUE  = &2F14                 \ (E66) the particles that were due a step when the last pass began (the unit that begins one writes it; hot/dx.6502 xr_0 reads it)
 PQ_DROP = &2F78                 \ requests not taken because the ring was full (two bytes: the game's count)
 E_GEN   = &2F7A                 \ (clip) the game's view's count: the game (min/exile.6502, elk_soff_done) counts a refocus that moves its view
                                 \ or follows one that did; the sprite bank's plot works the views out again when it changes (hot/po.6502 e_view).

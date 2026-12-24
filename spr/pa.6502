@@ -450,6 +450,7 @@ ENDIF
     LDX kp_n
     INX
     STX kp_left
+    STX PQ_DUE                  \ (E66)
     JMP kt_new
 
 \ #PBLOCK open2
