@@ -36,20 +36,6 @@ setup_frame:
 	tay
 	lda	WRAPHI,y
 	sta	tmp+1
-	lda	#Y0
-	sec
-	sbc	wy
-	and	#7
-	lsr	a
-	tax
-	lda	TOPMODE,x
-	sta	topmode
-	lda	TOP2,x
-	sta	ftop+1
-	lda	W9TAB,x
-	sta	fw9+1
-	lda	W19TAB,x
-	sta	fw19+1
 	lda	tmp
 	ldy	tmp+1
 	.else
@@ -126,6 +112,31 @@ setup_frame:
 	ror	a
 	and	#$E0
 	sta	fe02v
+	.if	PF
+	; (E81) the pair written here, as soon as it is known, some 60 us before the field's end: the ULA takes the
+	; start once a field, and a real one does so at the last line's sync (h 768), not at the line's end (h 1023)
+	; as the FPGA has it.  Written last, &FE03 fell at h 650-810 of that line: now and then after the start had
+	; been taken, &FE02 before it: a field shown 8 characters left and 8 lines down (a row's 576 bytes
+	; are &200 in &FE03 and &40 in &FE02) while the man fell, the other way while he rose.  The same instructions
+	; in another order: the same length
+	sta	ULA_SA_L
+	lda	fe03v
+	sta	ULA_SA_H
+	lda	#Y0
+	sec
+	sbc	wy
+	and	#7
+	lsr	a
+	tax
+	lda	TOPMODE,x
+	sta	topmode
+	lda	TOP2,x
+	sta	ftop+1
+	lda	W9TAB,x
+	sta	fw9+1
+	lda	W19TAB,x
+	sta	fw19+1
+	.endif
 	; the lead-in, by wx & 7: the palette line's variant and the window's, the blip's
 	; mode value and the lead-in mode value
 	lda	wx
@@ -179,10 +190,14 @@ rowaddr:
 ; Its three writes fall on line 311, below the displayed lines, so they take no video
 ; slot and the new screen start applies from the next field's line 0.
 ula_apply:
+	.if	PF
+	lda	fe02v			; (the pair is written: setup_frame.  What is left of its time, and its bytes)
+	.else
 	lda	fe02v
 	sta	ULA_SA_L
 	lda	fe03v
 	sta	ULA_SA_H
+	.endif
 	.if	RTCSTART
 	lda	#M4			; (lines 0-103; frame_irq writes the top mode)
 	.else
