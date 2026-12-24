@@ -120,8 +120,8 @@ ENDIF
 PF_WANTAT = &A4BA               \ (jump: pf_want's place, and pf_hb's: fixed)
 PF_HBAT = &A4F3
 PJ_ALL = 0                      \ (jump) 1: the whole ring as it always was after pf_init; 0: only what can be shown
-PF_TV = 12                      \ (E84) the tail's double vertical step: only more than PF_TV lines from the target.  It was 4, then 2: the window ran to its target at four lines a field and stood there until the next one
-PF_FR = 4                       \ (E71: four squares a tail: more than PF_FR lines from it)
+PF_TV = 16                      \ (E84) the tail's double vertical step: only more than PF_TV lines from the target (16: the evenest falls short of standing further back).  It was 4, then 2: the window ran to its target at four lines a field and stood there until the next one
+PF_FR = 16                      \ (E71: four squares a tail: more than PF_FR lines from it.  4 until E84: the window is now some lines behind as a rule, and two squares leave the drawing its time)
 ORG PF_G1
 GUARD PF_G1E
 \ ---- the variables
