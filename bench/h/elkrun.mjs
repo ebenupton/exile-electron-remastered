@@ -195,6 +195,7 @@ if (process.env.POKES && BOOTDISC && process.env.KEYOFF) {   // (pan, an experim
   console.log(`pokes: at main_loop (${rp}): ${process.env.POKES}`); }
 await cmd(`bp ${h(P.process_keys)} ${GMB}`); for (const q of keysetup(P, GMB)) await cmd(q);
 // the oracle's trace starts some loops in (its harness's start): the game runs, keys untouched, to that loop
+const POKE = (process.env.POKE || "").split(";").filter(Boolean).map((x) => { const [l, a, v] = x.trim().split(" "), [n, o] = a.split("+"); if (P[n] === undefined) throw new Error(`POKE: no ${n}`); return [+l, P[n] + +(o || 0), v]; });   // (POKE="LOOP SYMBOL[+N] HEX;...": the game's own bytes set at that loop's process_keys)
 const KEYOFF = +(process.env.KEYOFF || 0); let contjust = false;   // (ui: a restored game: its first process_keys is the recording's loop KEYOFF: its keys from there, no run to the trace's first loop)
 if (!KEYOFF) { const r0 = Buffer.alloc(REC); fs.readSync(T, r0, 0, REC, 0); const want = r0[0xc0];
   for (let k = 0; ; k++) { const r = await cmd("run 600"); if (!r.startsWith("@hit") || k > 300) { console.log(`the game did not reach the trace's first process_keys (${r}, ${k} loops): ${JSON.stringify(await regs())}`); process.exit(2); }
@@ -374,7 +375,8 @@ for (; loop < N; loop++) {
   if (process.env.WW && loop === +process.env.WWAT) { ep.stdin.write("wwlog\n"); for (;;) { const l = await new Promise((r) => { if (lines.length) r(lines.shift()); else waiters.push(r); }); console.log(l); if (l.startsWith("@ok")) break; } break; }
   if (PLOG) { const q = await hex(`romm ${SPB} ${h(SPV.q_puts)} 3`); plcount.push(q[0] | q[1] << 8 | q[2] << 16); }
   { let kr = K.subarray(39 * (loop + KEYOFF), 39 * (loop + KEYOFF) + 39); if (FORCEPAN) { kr = Buffer.from(kr); kr.fill(0, 15, 19); await cmd(`rput ${GMB} ${h(P.scroll_offset_x)} ${h2(FORCEPAN[0] & 255)}`); await cmd(`rput ${GMB} ${h(P.scroll_offset_y)} ${h2(FORCEPAN[1] & 255)}`); }
-    for (const q of keycmds(P, GMB, kr)) await cmd(q); }   // (the loop's recorded keys, by the build's kind: gate/h/keys.mjs; FORCEPAN: the pan held, the cursor keys not given)
+    for (const q of keycmds(P, GMB, kr)) await cmd(q); }
+  for (const [l, a, v] of POKE) if (l === loop) await cmd(a < 0x8000 ? `put ${h(a)} ${v}` : `rput ${GMB} ${h(a)} ${v}`);   // (POKE: bench/h's own, gate/camera.sh)   // (the loop's recorded keys, by the build's kind: gate/h/keys.mjs; FORCEPAN: the pan held, the cursor keys not given)
   if (STORM) await storm();
   if (process.env.PCPROF0 && loop === +(process.env.PCPROF0AT || 3)) await cmd(`pcprof ${process.env.PCPROF0}`);   // (hot: the profile so far, to be taken off the end's: the start's redraw left out)
   const r = await cmd("run 3000");
