@@ -1399,6 +1399,11 @@ NEXT
 
 \ ---- the tail: what need not be timed ----------------------------------------------------------------
 .pf_tail
+    LDA pf_nf                   \ (first here: main/mkbanks.py reads pf_nf's address from it)  No step of the tail's own (pt_tvb: &40) in
+    ORA pf_tv                   \ the tail that has his new place to draw (J1: the target came with it (P97); a step leaves the tail 46 units, he
+    BEQ P% + 4                  \ needs some 97, and was passed over, a field or more), nor in the one after such a step (J2: four lines a field and
+    LDA #&40                    \ two by turns, not a run of fours and a run of twos)
+    STA pf_busy
     LDA pf_nf                   \ a target given since the last field (pf_target): taken, with its epoch
     BEQ pt_n
     LDX #4
@@ -1417,7 +1422,6 @@ NEXT
     LDA #0
     STA PF_CT
     STA pf_tv
-    STA pf_busy
     JSR pt_bnd
     LDA pf_fm                   \ (section 29, worklist item 36: with no strip under way and the rectangle whole where it is wanted,
     BNE pt_f                    \ pf_fill walks these same five tests to its RTS, twice: made here once)
