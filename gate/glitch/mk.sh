@@ -4,11 +4,13 @@
 # ELKLEAK (for looking at the leak test's disc under each guess, dbg/mkleak.py; a gate never sets it): own: a write to &FExx in a MODE 2 line's fetches shows RAM[&7Exx]; base: RAM[&7E0x].  ELKNOALIAS: a write to &FE10-&FEFF does nothing
 # ELKVIA: empty: no 6522; nt: one without timers, as the user's ElkSD128 has (T1 reads one value: the recorder's photograph, 2026-12-24); else a whole one
 #   glog FILE IRQPC        a line a field: field parity | &FE02 v h value | &FE03 v h value | the last &FE07 before line 0 v h value | the lock's marker v h | the interrupt's entry v h | the first address fetched, the first on line 60 | FE07 writes on lines 0-40
-#   slog FILE              every write of &FE02, &FE03 (W field parity v h reg value), and of each field with one, or following one, how many of its pixels were lit (F field parity lit)
+#   slog FILE              every write of &FE02, &FE03 (W field parity v h reg value instruction), and of each field with one, or following one, how many of its pixels were lit (F field parity lit)
+#   force F ADDR           the field that begins when F fields are complete + 1 (that is: what the end of field F finds as the start) shows from ADDR (hex), whatever was written; what the program wrote stands for the fields after
+#   inject F H A B         &FE02 = A, &FE03 = B written at tick H of line 0 of field F, by nobody (its instruction in the log: 65535): a start write beside the take in a field that may be lit: gate/glitch/start.sh prove
 #   rhist FILE             every access to a ULA register, by register, value, part of the field and the field's length: how many, and the least and the most h (written again every 100 fields)
 #   gaddr FILE N           the next N fields' fetched addresses (313 x 128 words each)
 #   fault AFTER KIND A B   AFTER fields from now, once (KIND in caps: every field from then on):
-#       stall PC N         N 2 MHz cycles lost at the first fetch from PC (hex)
+#       stall PC N         N 2 MHz cycles lost at the first fetch from PC (hex; 6815b: only in bank 6)
 #       drop R 0           the write to &FE0R at the field's end is lost
 #       wait R N           N cycles lost just before that write (stretching the CPU)
 #       nolock N 0         the lock's read does not wait: N cycles only
@@ -26,6 +28,7 @@ x = open(PS + '/rhw/clkov/Machines/Acorn/Electron/Electron.cpp').read()
 x = rep(x, "	forceinline Cycles perform_bus_operation(const CPU::MOS6502::BusOperation operation, const uint16_t address, uint8_t *const value) {\n		const auto [cycles, video_interrupts] = run_for_access(address);\n		signal_interrupt(video_interrupts);\n",
 """	std::function<int(uint16_t, bool, uint8_t, bool &)> g_pre;	// (glitch) before an access to &FExx: cycles lost, or the write lost
 	bool tn_on = false, tn_inirq = false; int tn_stall_pc = -1, tn_stall_slot = 0; long tn_free_cycles = 0;	// (the harness's: not used here: real time)
+	int g_ff = -1; uint16_t g_fv = 0; uint16_t g_op = 0; std::vector<uint16_t> g_wpc; int g_inj = -1, g_injh = 0; uint8_t g_injv[2] = {0, 0};	// (force; the instruction that wrote each start byte; inject)
 	int g_stall = 0, g_lock = -1; uint64_t g_now = 0;			// cycles lost before the next access; the lock's read: this many, whatever the ULA
 	struct Via { uint16_t l1 = 0xffff; uint64_t t1 = 0, t2 = 0; uint16_t c1 = 0xffff, c2 = 0xffff; uint8_t l2 = 0xff, acr = 0, ier = 0, ifr = 0, pcr = 0, ddrb = 0, ddra = 0, orb = 0, ora = 0; } via_;
 	uint16_t via_count(uint16_t c, uint64_t t) const { return uint16_t(c - uint16_t((g_now - t) / 2)); }
@@ -47,11 +50,16 @@ x = rep(x, "	forceinline Cycles perform_bus_operation(const CPU::MOS6502::BusOpe
 	const bool g_via = std::getenv("ELKVIA") && *std::getenv("ELKVIA");
 	forceinline Cycles perform_bus_operation(const CPU::MOS6502::BusOperation operation, const uint16_t address, uint8_t *const value) {
 		if(g_ferr) { if(g_m7) video_.mode_base_ = 0x5800; g_m7 = !is_read(operation) && (address & 0xff0f) == 0xfe07 && (*value & 0x38) == 0x38; }
+		const bool g_fo = g_ff >= 0 && video_.fields_completed == g_ff; const uint16_t g_rb = video_.screen_base_; if(g_fo) video_.screen_base_ = g_fv;	// (force: the start is read in one place, at the field's first line: what this field's end finds there)
+		if(operation == CPU::MOS6502::BusOperation::ReadOpcode) g_op = address;
 		bool g_drop = false; int g_ex = g_stall; g_stall = 0; if(g_pre && (address & 0xff00) == 0xfe00) g_ex += g_pre(address, is_read(operation), is_read(operation) ? 0 : *value, g_drop);
 		uint8_t g_vi = 0; if(g_ex > 0) g_vi = video_.run_for(Cycles(g_ex)); else g_ex = 0;
 		std::pair<Cycles, uint8_t> g_r; if(g_lock >= 0) { g_r = std::make_pair(Cycles(g_lock), video_.run_for(Cycles(g_lock))); g_lock = -1; } else g_r = run_for_access(address);
 		const auto [g_c, g_v] = g_r; const Cycles cycles = g_c + Cycles(g_ex); const uint8_t video_interrupts = g_v | g_vi; g_now += cycles.template as<int>();
+		if(g_fo) video_.screen_base_ = g_rb;
 		signal_interrupt(video_interrupts);
+		if(!is_read(operation) && (address == 0xfe02 || address == 0xfe03)) g_wpc.push_back(g_op);
+		if(g_inj >= 0 && video_.fields_completed == g_inj && video_.v_count_ == 0 && video_.h_count_ >= g_injh) { g_inj = -1; for(int q = 0; q < 2; q++) { video_.write(uint16_t(0xfe02 + q), g_injv[q]); if(video_.capture) video_.capture->io.push_back({uint16_t(video_.v_count_), uint16_t(video_.h_count_), uint8_t(2 + q), g_injv[q], true}); g_wpc.push_back(0xffff); } }
 		if(g_drop) return cycles;
 		if(g_leak && !is_read(operation) && (address & 0xff00) == 0xfe00 && video_.v_count_ < 256 && video_.h_count_ < 640) g_leaks.push_back({uint16_t(video_.v_count_), uint16_t(video_.h_count_), g_leak == 1 ? uint16_t(address & 0x7fff) : uint16_t(address & 0x7f0f)});
 		if(g_noal && !is_read(operation) && (address & 0xff00) == 0xfe00 && (address & 0xf0)) return cycles;
@@ -66,7 +74,7 @@ x = open(PS + '/ui/elkx/elkx-tnfs.cpp').read(); x = x.replace("\tElectron::Video
 import re; x = re.sub(r'#include "Electron[^"]*"', '', x)
 H = "\tm.opcode_hook = [&](uint16_t pc, uint8_t slot, uint8_t sp) {\n"; assert H in x
 x = rep(x, H, """	// (glitch)
-	struct GF { int at; std::string k; int a, b; bool every, done; }; static std::vector<GF> gf; static std::string g_h; static FILE *g_s = nullptr; static int g_sn = 0; static FILE *g_f = nullptr, *g_a = nullptr; static int g_an = 0, g_irq = -1, g_iv = -1, g_ih = -1, g_seven = 0, g_lockf = -1;
+	struct GF { int at; std::string k; int a, b; bool every, done; }; static std::vector<GF> gf; static std::string g_h; static FILE *g_s = nullptr; static int g_sn = 0; static FILE *g_f = nullptr, *g_a = nullptr; static std::set<int> g_fl; static int g_an = 0, g_irq = -1, g_iv = -1, g_ih = -1, g_seven = 0, g_lockf = -1;
 	auto g_on = [&](const char *k) -> GF * { for(auto &f : gf) if(!f.done && f.k == k && m.video_.fields_completed >= f.at) return &f; return nullptr; };
 	m.g_pre = [&](uint16_t ad, bool rd, uint8_t v, bool &drop) -> int {
 		const int r = ad & 15, lv = m.video_.v_count_; auto end = [&](GF *f) { if(!f->every) f->done = true; }; if(gf.empty()) return 0;
@@ -75,7 +83,7 @@ x = rep(x, H, """	// (glitch)
 		if(!rd && r == 7 && lv < 200) { static int ff = -1, n = 0; if(ff != m.video_.fields_completed) { ff = m.video_.fields_completed; n = 0; } n++; if(GF *f = g_on("fe07")) if(f->a == n) { end(f); return f->b; } }
 		return 0; };
 """ + H + """		if(int(pc) == g_irq) { g_iv = m.video_.v_count_; g_ih = m.video_.h_count_; }
-		if(!gf.empty()) { if(GF *f = g_on("stall")) if(f->a == int(pc)) { m.g_stall = f->b; if(!f->every) f->done = true; }
+		if(!gf.empty()) { if(GF *f = g_on("stall")) if((f->a & 0xffff) == int(pc) && (f->a < 0x10000 || f->a >> 16 == int(slot))) { m.g_stall = f->b; if(!f->every) f->done = true; }
 			if(GF *f = g_on("lockpc")) if(f->a == int(pc) && slot < 8) { m.g_lock = f->b; if(!f->every) f->done = true; }
 			if(m.video_.v_count_ == 120) { if(GF *f = g_on("parity")) { m.video_.field_ = !m.video_.field_; f->done = true; } if(GF *f = g_on("spurious")) { m.video_.write(0xfe00 + f->a, uint8_t(f->b)); f->done = true; } } }
 """)
@@ -89,20 +97,22 @@ x = rep(x, "		const auto *c = m.video_.completed; if(!c) return;\n", """		const 
 				char k[64]; std::snprintf(k, sizeof k, "%c %x %02x %s %d", a.write ? 'W' : 'R', a.reg, a.write ? a.value : 0, z, int(c->field)); auto &e = H.try_emplace(k, std::array<long, 3>{0, 99999, -1}).first->second; e[0]++; e[1] = std::min<long>(e[1], a.h); e[2] = std::max<long>(e[2], a.h); }
 			static int wf = 0, wl = 0, wm = 0; { int l = 0; for(int v = 30; v < 200; v++) { int last = -1; for(int q = 0; q < 128; q++) { const int d = c->addr[v][q]; if(d == 0xffff) continue; if(last >= 0x7f00 && d >= 0x5800 && d < 0x5a00) { l++; break; } last = d; } } if(l) { wf++; wl += l; wm = std::max(wm, l); } }
 			if(++n % 100 == 0) { FILE *q = std::fopen(g_h.c_str(), "w"); std::fprintf(q, "N %d\\nwrapped-to-5800 fields %d lines %d most %d\\n", n, wf, wl, wm); for(auto &e : H) std::fprintf(q, "%s %ld %ld %ld\\n", e.first.c_str(), e.second[0], e.second[1], e.second[2]); std::fclose(q); } }
-		if(g_s) { for(const auto &a : c->io) if(a.write && (a.reg == 2 || a.reg == 3)) { std::fprintf(g_s, "W %d %d %d %d %d %d\\n", oldfield, int(c->field), a.v, a.h, a.reg, a.value); if(a.v < 300) g_sn = 3; }
-			if(g_sn) { long lit = 0; for(int y = 0; y < 313; y++) for(int q = 0; q < 640; q += 4) lit += c->pix[y][q] != 0; std::fprintf(g_s, "F %d %d %ld\\n", oldfield, int(c->field), lit); g_sn--; } std::fflush(g_s); }
+		if(g_s) { size_t g_wn = 0; static bool g_wbad = false; for(const auto &a : c->io) if(a.write && (a.reg == 2 || a.reg == 3)) { std::fprintf(g_s, "W %d %d %d %d %d %d %d\\n", oldfield, int(c->field), a.v, a.h, a.reg, a.value, g_wn < m.g_wpc.size() ? int(m.g_wpc[g_wn]) : -1); g_wn++; if(a.v < 300) g_sn = 3; } if(g_wn != m.g_wpc.size() && !g_wbad) { g_wbad = true; std::fprintf(g_s, "X %d writes and instructions out of step\\n", oldfield); } m.g_wpc.clear(); if(g_fl.count(oldfield)) g_sn = std::max(g_sn, 1);
+			if(g_sn) { long lit = 0; for(int y = 0; y < 313; y++) for(int q = 0; q < 1024; q++) lit += c->pix[y][q] != 0;	/* (every pixel of the field, borders too) */ std::fprintf(g_s, "F %d %d %ld\\n", oldfield, int(c->field), lit); g_sn--; } std::fflush(g_s); }
 		if(g_a && g_an > 0) { std::fwrite(c->addr, 1, sizeof c->addr, g_a); if(!--g_an) { std::fclose(g_a); g_a = nullptr; } }
 """)
 C = '\t\telse if(cmd == "romm")'
 x = rep(x, C, """		else if(cmd == "glog") { std::string f, a; in >> f >> a; if(g_f) std::fclose(g_f); g_f = f == "-" ? nullptr : std::fopen(f.c_str(), "w"); if(!a.empty()) g_irq = int(std::stoul(a, nullptr, 16)); std::printf("@ok\\n"); }
 		else if(cmd == "slog") { std::string f; in >> f; g_s = std::fopen(f.c_str(), "w"); std::printf("@ok\\n"); }
+		else if(cmd == "force") { std::string v; in >> m.g_ff >> v; m.g_fv = uint16_t(std::stoul(v, nullptr, 16)); g_fl.insert(m.g_ff); g_fl.insert(m.g_ff + 1); std::printf("@ok\\n"); }
+		else if(cmd == "inject") { std::string a, b; in >> m.g_inj >> m.g_injh >> a >> b; m.g_injv[0] = uint8_t(std::stoul(a, nullptr, 16)); m.g_injv[1] = uint8_t(std::stoul(b, nullptr, 16)); std::printf("@ok\\n"); }
 		else if(cmd == "rhist") { in >> g_h; std::printf("@ok\\n"); }
 		else if(cmd == "gaddr") { std::string f; in >> f >> g_an; g_a = std::fopen(f.c_str(), "wb"); std::printf("@ok\\n"); }
 		else if(cmd == "fault") { GF f; std::string a, b; int n; in >> n >> f.k >> a >> b; f.at = m.video_.fields_completed + n; f.every = f.k[0] >= 'A' && f.k[0] <= 'Z'; for(auto &ch : f.k) ch = char(std::tolower(ch)); f.done = false; const bool hx = f.k == "stall" || f.k == "lockpc"; f.a = int(std::stoul(a, nullptr, hx ? 16 : 10)); f.b = int(std::stol(b, nullptr, f.k == "spurious" ? 16 : 10)); gf.push_back(f); std::printf("@ok\\n"); }
 		else if(cmd == "used") { static uint8_t u[0x8000]; if(!m.g_used) { m.g_used = u; std::printf("@ok\\n"); } else { std::string s; int q = 0; while(q < 0x3000) { int e = q; while(e < 0x3000 && !u[e]) e++; if(e - q >= 6) { char b[32]; std::snprintf(b, sizeof b, " %04x-%04x(%d)", q, e - 1, e - q); s += b; } q = e + 1; } std::fprintf(stderr, "UNUSED%s\\n", s.c_str()); std::printf("@ok\\n"); } }
 		else if(cmd == "faultoff") { gf.clear(); std::printf("@ok\\n"); }
 """ + C)
-open(O + '/elkx-g.cpp', 'w').write('#include <cstring>\n#include <map>\n#include <array>\n' + x)
+open(O + '/elkx-g.cpp', 'w').write('#include <cstring>\n#include <map>\n#include <array>\n#include <set>\n' + x)
 P
 c++ -O3 -DNDEBUG -arch arm64 -std=c++20 -DCLK_HEADLESS -Wno-everything -I$O -I$E/emu/clk/Machines/Acorn/Electron -I$E/emu -I$E/emu/clk -I$R/gate/elkemu $O/elkx-g.cpp -o $O/$BIN.new $E/build-emu/libclkcore.a -lz -framework Accelerate
 mv $O/$BIN.new $O/$BIN; echo built $O/$BIN

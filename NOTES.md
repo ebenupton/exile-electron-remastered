@@ -9,8 +9,10 @@ Every gate, and the audit. **For the card: dist/debug/FOR-THE-CARD-fin35.ssd** (
 
 **held5 (19:15)**: flicker, state, positions, sound pass; two failures:
 - *Particles*: 68,120 of the 68,123 on the screen taken. Which ones: gate/reqs.sh held5 (running).
-- *Start*: one jump's writes (scene 31000, field 1421) at line 0, 2.5 us after the latest moment a ULA takes the start: nearer than the 10 us allowed. A jump writes when it comes, on any line (fin31, fin34 and fin35 as well: lines 33 to 296): some 1 in 1,000 a jump. The field it could spoil is the one just begun, which is dark (the jump's own); start.py counts it because it also
-  asks whether the NEXT field is lit, and that one takes its start 20 ms later, right. FOR THE COORDINATOR: count, for a write just after the taking, only the field just begun? Not changed.
+- *Start*: one jump's writes (scene 31000, field 1421) 2.6 and 7.6 us after the latest moment a ULA takes the start. **The coordinator's ruling**, now in gate/glitch/start.py: in the band (10 us either side, or across) the ordinary write of a field always fails; any other is allowed only if, tried for that event, (1) the field that begins there is dark in every pixel with the start taken old, new and torn both ways (four runs, the start forced: elkx-s), and (2) no byte is written within 10 us of the next taking and the first lit field is shown from the start written.
+  The gate prints how many used it, and each. held5's event is allowed. fin35: PASS, none used. Proof (gate/glitch/startprove.py: real jumps held back into the band, and writes beside the taking in lit fields): build/stage/log/prove-fin35.out.
+- *Particles*, which: loop 68,126 a &6E and a star, 68,261 the jetpack's (&0B), all on the screen. Not from a saved position: only from the start (the ring's phase). Two builds tell the cause apart: h5off (the moves off) and h5ring (no move while a request waits).
+- **Pictures**: 56,016 against the map and the drawn records, 0 wrong; 1,535 with him moved, of them 53 overlapped by another object, 970 by a particle, 304 in water (fin35: 55,592, 0 wrong). **Time**, the same loops against fin35: mean +1.1%, worst 1% +1.0% (B2) and +0.6% (windows), longest 16 in both.
 
 **Next**: held5 and heldall3 (steps/trial.sh, running), then their figures (bench/jankset.sh).
 
