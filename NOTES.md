@@ -6,8 +6,16 @@
 but a tick in the tail looks for new sounds some hundred lines sooner: 18% of sounds begin a field later and 6% sooner, 0.12 of a field (2.3 ms) on the mean. From four waiting (B): 11% and 6%, 0.05. From six: 7.5% and 6%, 0.01 (936 refused).
 **E98**: the sound left alone; with four requests or more waiting and time left, the TAIL runs three of the particles' own units (main/sndl.6502 pu_tl), and E67's owed pass comes after 160 particles, not 52. e98c (two units): 7.4% later, 8.0% sooner, -0.009: the background between two builds.
 Refused on the screen (same game, 51,150 asked) / each particle still / time, mean and worst 1%: fin13 737 / 25.2%; fin35 1,636 / 16.4%; E97 754 / 15.4% / +0.22, +0.8; **e98p = fin36 655 / 16.5% / +0.42, +0.9**; e98c 722 / 20.6% / +0.34, +0.6; e98h (four units, 90) 678 / 14.0% / +0.49, +1.0.
-**TO BE RULED: the cost, 0.2 of a point on the mean over what was accepted for A.** Not installed before that. In the queue: gates.sh, more31.sh, post36.sh (the sound, the real-play gate, the 220 scenes, the audit). If refused: branch e97 has A; r8 has E98 merged.
+**RULED (23:40): accepted; install if the gates, the sound on the exact build, the real-play gate, the 220 scenes and the audit all pass; STOP and say so if the final same-game cost is over 0.5% on the mean or 1.0% on the worst 1%.** The cheaper variant's figures (e98c) into REPORT.md. In the queue: gates.sh, more31.sh, post36.sh (the sound, the real-play gate, the 220 scenes, the audit). If refused: branch e97 has A; r8 has E98 merged.
 Trials: to be rebuilt on whichever it is. **Their real-play gate's interval, fixed now, before any result**: whole scenes resampled 4,000 times (bench/pdrops.py), trial less installed, on-screen share: FAIL if the lower end of the 95% interval is above 0.
+
+## 2026-12-25, 23:45: the sound tick that slips a field (fin35: 11 in 113,000 frames; old; not in fin36)
+
+**What**: a frame whose divider is written with no new tick, the next with two. **Which drawings**: all eleven a giant image (the boulder, &39, in 53000: ten; one in 69594) cut in the ring's hidden margin: E73's way: begun in a clean tail, every VISIBLE line first (108 to 147 units of 192), the hidden lines after, past the end of the field; the field's tick is the tail's last act and waits.
+**The start rule's bound was not wrong**: it is applied to the visible lines and held; the hidden ones have none by design, and no window shows them: nothing for flicker (flick.py's "22 displays while lines the window does not show").
+**Heard**: 53000: nothing was sounding (no write of &FE06 there). 69594: a falling effect holds one value a field (20 ms) longer and goes on in step.
+**Others**: fin13 48 frames, and only 29 made up in the next: 19 ticks lost (fin35: none lost). The original: none can slip: its tick is in the vsync interrupt (game/orig.6502 3216).
+**A cure** (a later build): the tick run at xv_vis, between the visible lines and the hidden, and not again at sq_end: some 16 bytes of main memory to page the banks round it, a flag, 3 bytes of the hot bank (full: a hot image). Room in main: 6 + 8 bytes left by E98, 14 at &27F2, 79 at &2A31 (62 of them the trials').
 
 ## 2026-12-25, 22:10: the ring of particle requests (the coordinator's ruling: a fault; to be cured as fin36)
 

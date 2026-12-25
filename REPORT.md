@@ -14,6 +14,16 @@ The game asks for its particles (jetpack, explosions, plasma, stars ...) through
 | fin35, installed | 1,636, 3.2%: +1.8 points on fin13 (+0.9 to +2.7) | 2,042, 4.0%: +2.4 points (+1.3 to +3.6) |
 
 More than half are stars. Most are in some twenty busy scenes (72209, 68541, 53906). Two steps brought it: **fin15** (loops a tenth shorter: the same requests, less time: 789 -> 1,319) and **fin21** (E67: particles are moved every three loops even while requests wait: 930 -> 2,098). E67 was not for nothing: without it each particle stood still longer.
+**The cures, on the same game** (refused on the screen; time against fin35, mean and worst 1%; each particle standing still for 12 fields or more, share of its time in the eleven busiest scenes), for the user to overrule:
+
+| | refused | mean | worst 1% | still |
+|---|---|---|---|---|
+| fin13 | 737 | | | 25.2% |
+| fin35 | 1,636 | 0 | 0 | 16.4% |
+| E98, chosen for fin36 (three particle units in the tail from four waiting) | 655 | +0.42% | +0.9% | 16.5% |
+| E98, cheaper (two units) | 722 | +0.34% | +0.6% | 20.6% |
+| the sound's work in the tail instead (dropped: 18% of sounds begin a field later) | 754 | +0.22% | +0.8% | 15.4% |
+
 The figures first given (fin13 1.5%, fin35 4.7%) were not alike: since P92 the newer builds count requests off the screen as well. The gate that should have seen it runs in the measuring mode, whose queue has time to empty; bench/pdrops.sh and pdrops.py are the real-play gate now.
 
 ## For the user to try: the man redrawn between loops (a trial image, not installed)
