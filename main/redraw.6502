@@ -63,7 +63,7 @@ ASSERT scroll_square_offset_x = scroll_square_offset_x_low + 2 AND scroll_square
     BNE go
     RTS
 .go
-    INX
+    LDX #2                      \ (E93: it was INX, for an X of 1 from vw_make, which since P89 leaves &FE: the spans went to &3C0-&3C9, and S's squares were judged by old ones)
 .ax
     LDA screen_offset_x_low,X   \ now
     CMP #1
