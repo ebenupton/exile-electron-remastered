@@ -91,6 +91,7 @@ TH_FG                           \ the foreground's thunks (common/ipc.6502)
 SAVE "build/min/e/THUNKS.bin", TH_SPDRAW, &C000
 SAVE "build/min/e/LOW.bin", low_start, cold_end
 INCLUDE "main/loader.6502"
+INCLUDE "main/start.6502"         \ (LOWIMG's last tail: min_start)
 SAVE "build/min/e/GAME.bin", game_start, game_end
 CLEAR PF_AFT, PF_AFT + &97        \ (AF: the stub's work after the window, the tile bank's: main/lwaft.6502; main/mkgame.py lays it into PF.bin)
 ORG PF_AFT
