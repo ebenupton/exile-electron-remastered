@@ -7,7 +7,7 @@ and the old one below, nothing missing: SHEARED, counted apart (bench/mkblog.py 
 Prints ops, ops with a display in them, displayed fields with a flicker, sheared fields, and both as a share of all the fields shown."""
 import sys, os, numpy as np
 B = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/build/stage/bench/'
-HID = []
+HID = []; MOVES = []
 def bl(f, n):
     if not os.path.exists(f): return None
     rs = 20 + n; r = np.fromfile(f, np.uint8); r = r[:len(r) // rs * rs].reshape(-1, rs); G = r[:, 4:12].copy().view('<u8')[:, 0].astype(np.int64); k = np.ones(len(G), bool); k[1:] = G[1:] != G[:-1]; return G[k], r[k][:, 20:]
@@ -26,6 +26,9 @@ def one(d):
     H = bl(d + '/h.bin', 1); sh = np.zeros(m, bool)                                          # (E45: an op that is a difference image: a display in it shows the new picture above, the old below)
     if H is not None and len(H[0]): i = np.searchsorted(s[0][:m], H[0], 'right') - 1; sh[i[i >= 0]] = True
     per = np.where(sh, np.maximum(per, n), per)
+    ms, me = bl(d + '/ms.bin', 1), bl(d + '/me.bin', 1)      # (the trial's moves of the man, no ops: added at the end as ops of their own)
+    if ms is not None and me is not None and len(ms[0]):
+        q = min(len(ms[0]), len(me[0])); v = (me[1][:q, 0].astype(int) - ms[1][:q, 0]) & 255; n, per = np.r_[n, v], np.r_[per, np.zeros(q, int)]; m += q; MOVES.append((q, int(v.sum())))
     f = int(np.fromfile(d + '/fields.bin', '<u2').astype(int).clip(0, 60).sum()); return m, int((n > 0).sum()), int((n - per).clip(0).sum()), int(per.sum()), int(((n - per) > 0).sum()), f, len(np.fromfile(d + '/fields.bin', '<u2'))
 if __name__ == '__main__':
     print(f"{'set':18s} {'ops':>7s} {'with a display':>15s} {'still flickering':>17s} {'FLICKER fields':>15s} {'of fields shown':>16s} {'a minute':>9s} {'sheared fields':>15s}")

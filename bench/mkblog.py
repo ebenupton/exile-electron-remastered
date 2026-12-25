@@ -20,6 +20,7 @@ if 'xv_go' in S:      # (E73) an op whose visible lines are drawn first: its sta
     B = [("t", 5, S['xv_go'], L[1][3]), ("k", 5, S['xv_vis'], "r:2f02:1")]
 if 'df_tk' in S and not os.environ.get('RP') and not os.environ.get('BT'): L.append(("h", 5, S['df_tk'], "r:2f02:1"))      # (E45) an op that is a difference image: bench/flick.py counts a display in it as a shear
 if 'gs_mx' in G and not os.environ.get('RP') and not os.environ.get('BT'): L.append(("j", 4, G['gs_mx'], "r:2f02:1"))      # every loop's start, its drain done or skipped: lateness's boundary (o4an.py bounds)
+if 'rm_de' in S and not os.environ.get('RP') and not os.environ.get('BT'): L += [('ms', 5, S['rm_dd'], 'r:2f02:1'), ('me', 5, S['rm_de'], 'r:2f02:1')]      # (the trial, hot/rm.6502: the man moved between two places, which is no op: bench/flick.py counts a display in it)
 for k, (n, sl, pc, it) in enumerate(L): print(f"blog {k} {O}/{n}.bin {sl} {h(pc)} {it}")
 # (repick: RP=1) the hot set's study: every op with its two records (q: at xe_slot), its end with the jobs' room (f: at xr_7), every
 # record built (b: at dw_bs, a show's start; c: at q_all, the image found) -> bench/rpan.py

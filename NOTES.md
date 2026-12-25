@@ -9,7 +9,10 @@ Every gate passes, and gate/audit.sh. What was looked at by hand:
 
 **For the card: dist/debug/FOR-THE-CARD-fin34.ssd.** (FOR-THE-CARD-fin31.ssd is now for the user to delete with the others listed below.)
 
-**Next**: the trials held2 (falls and climbs) and heldall2 (all motion): build/stage/steps/trial.sh is at them (build/stage/log/held2.trial, heldall2.trial); then bench/jankset.sh for both. Neither goes in without the user's word.
+**held2 FAILED flicker** (1 field, scene 14703, in two sets): not a move of the man's: the explosion (sprite &17), which lives in the pool, found no place: the trial's 600 bytes had put 20 images out of the hot set (80 -> 60), and what is drawn of them asks for the pool too. **held4** takes its place: his own record borrowed for the one image, rm_op in main memory (&2A31, 62 bytes): 418 bytes and the 96: 70 images; hot/rmtest.py 10,240 cases, 0 wrong.
+bench/flick.py now counts the moves too (a display inside one is a flicker): they are no ops, and were not looked at.
+
+**Next**: the trials held4 (falls and climbs) and heldall2 (all motion): build/stage/steps/trial.sh is at them (build/stage/log/held4.trial, heldall2.trial); then bench/jankset.sh for both. Neither goes in without the user's word.
 
 ## 2026-12-25: the push on judder: fin33 FAILED its particle gate; jk11 takes its place, not gated yet (fin31 is installed)
 

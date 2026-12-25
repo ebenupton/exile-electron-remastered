@@ -35,7 +35,8 @@ for p, (h, n) in sorted(IMG.items()):
             W('x_cbb', cb >> 8, 1); W('w_y', 0, 1)
             for z in ('xb',): m[S.get('xb', 0xFB)] = 255
             scr = bytes(R.randrange(256) for _ in range(0x5000)); m[0x3000:0x8000] = scr; st = bytes(m[0x8000:0xC000])
-            t, d, k = call(S['rm_go']); out = set(m.o); got = bytes(m[0x3000:0x8000]); rec = m[S['R_wl'] + r] | m[S['R_wh'] + r] << 8; em = m[S['R_n'] + o]; cases += 1
+            FL = ('R_cl', 'R_h', 'R_hc', 'R_n', 'R_cpl', 'R_cph', 'R_f', 'R_r0', 'R_q', 'R_k', 'R_cs'); W('R_q', 77, r); f0 = [m[S[z] + r] for z in FL]
+            t, d, k = call(S['rm_go']); out = set(m.o); f1 = [m[S[z] + r] for z in FL]; got = bytes(m[0x3000:0x8000]); rec = m[S['R_wl'] + r] | m[S['R_wh'] + r] << 8; em = m[S['R_n'] + o]; cases += 1
             if d is None:       # left alone: right only if too big for rm_b, and then nothing may have changed
                 left += 1
                 if (h + abs(dy)) * n <= BUF or got != scr or out: bad += 1; print('not moved', hex(p), h, n, dy) if bad < 9 else 0
@@ -43,9 +44,10 @@ for p, (h, n) in sorted(IMG.items()):
             mk = k
             # again with the image there
             m[0x8000:0xC000] = st; rb = S['rm_b']; 
-            m[0x3000:0x8000] = scr; call(S['xe_img'], r); w2 = (wy + dy) & 0x1FFF; W('R_wl', w2 & 255, r); W('R_wh', w2 >> 8, r); call(S['xe_img'], r)
+            W('R_q', 0, r); m[0x3000:0x8000] = scr; call(S['xe_img'], r); w2 = (wy + dy) & 0x1FFF; W('R_wl', w2 & 255, r); W('R_wh', w2 >> 8, r); call(S['xe_img'], r)
             if bytes(m[0x3000:0x8000]) != got: bad += 1; print('screen differs', hex(p), h, n, dy, ph) if bad < 9 else 0
             if rec != w2 or em: bad += 1; print('record', hex(rec), hex(w2), em) if bad < 9 else 0
+            if f1 != f0: bad += 1; print('his record is not as it was', f0, f1) if bad < 9 else 0
             if out: bad += 1; print('writes outside', [hex(x) for x in out][:5]) if bad < 9 else 0
             mx = [max(mx[0], d), max(mx[1], mk), mx[2]]
 print(f"{cases} cases, {len(IMG)} images: {bad} wrong; {left} left alone (too big); the drawing {mx[0]} cycles at the most ({mx[0] / 64:.1f} units), the deciding and making {mx[1]} ({mx[1] / 64:.1f})"); sys.exit(bad > 0)
