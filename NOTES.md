@@ -1,6 +1,9 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
-## 2026-12-25: the push on judder: fin33 in its gates (NOT installed yet; fin31 is), a trial image beside it
+## 2026-12-25: the push on judder: fin33 FAILED its particle gate; jk11 takes its place, not gated yet (fin31 is installed)
+
+**fin33 is out**: state identical over 115,570 loops, but 68,121 of the 68,123 particle requests on the screen taken: two of the man's jetpack's (loops 5615, 5616) dropped at a full ring, climbing. J4 alone did it: a slot that makes lines instead of a column leaves the particles less time, and it did so after map squares were made too, for which it was not meant.
+**jk11**: J4 only where J1's or J2's bar stands. In 6,000 loops nothing on the screen dropped, two stars off it. The whole list first (gate/reqs.sh), then the gates as fin34. The trials are rebuilt on it: held2 (falls and climbs, one pass), heldall2 (all motion). The figures below for fin33, held1 and dp09 are of the builds before this change.
 
 The user's words: "One more hard push on judder/jank". Everything here is from the emulator.
 
