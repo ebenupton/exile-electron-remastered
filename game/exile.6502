@@ -4921,7 +4921,7 @@ IF MIN:INC PQ_LOOP:ENDIF          ; (MIN: the sprite bank's particles are due a 
     LDA #$F0
     STA skip_sprite_calculation_flags
     STA consider_secondary_stack_objects            ; do
-    JMP refocus_on_player
+    JMP cm_new                  ; (E91: refocus_on_player, and the window's aim: main/snd.6502)
 .accelerate_object                      ; (one caller, the moving fireball's o_c21: the axes in a loop, y (X = 2) then x (X = 0))
     LDX #$02
 .p_ac_l

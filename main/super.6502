@@ -184,6 +184,12 @@ GUARD &3000
     STA AUX_P + &400,Y
     INY
     BNE sv_d1
+    LDX #PX_N - 1               \ (2026-12-25) the bytes the original's save leaves out (main/ui.6502 PX_OFF) are 0 for the default position; AUX_D's own are code (the way out's sound): it ends at &BEDF.  Before this
+    TYA                         \ a new game after another took its view's offset, and what was in the pocket, from that code: the view keys dead, the camera re-centred in every loop
+.sv_dpx
+    STA AUX_P + PX_OFF,X
+    DEX
+    BPL sv_dpx
     LDA #1
     STA CT_KIND
     LDA #0

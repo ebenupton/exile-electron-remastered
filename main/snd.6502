@@ -46,9 +46,21 @@
 \ (st) the driver's constants and zero page: main/sndz.6502 (included first by main/layout.6502)
 SND_A = &0236
 SND_B = &0100
-ORG CM_PAN
+ORG CM_NEW
 GUARD &0300
 .snd_a_start
+\ ---- cm_new (E91): the end of the game's re-centring of its camera (o_b2, game/exile.6502: a teleport, a death, a new game's first loops): the window's aim is that camera, wherever he stood in the window before, and the window is
+\ put there in the next loop but one, as every far move is (gf_up 2).  (E85 put him a square inside the window's edge, and there it stayed: 26 columns and 54 lines off)
+.cm_new
+    JSR refocus_on_player
+    JSR gs_c
+    INX
+    STX cm_n
+    STX cm_n + 2
+    LDA #2
+    STA gf_up
+    RTS
+ASSERT P% = CM_PAN
 \ ---- cm_pan (E90): the player's view keys (scroll_viewpoint, game/exile.6502): Y the axis (0, 2), X the key's step, A the new offset.  The window's aim (game/gfx.6502, E85) is worked out from the man and this offset together, so
 \ it goes the key's square at once, and wholly; what smooths it is between the two
 .cm_pan
