@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """start.py SET SHOWN...: gate/glitch/start.sh's verdict.  Every pair of writes that changes the start: how far the nearest taking of it is before and after the pair (us), for the latest and the earliest place a ULA may take it; a pair with a taking between its two writes, or nearer than 10 us, is a fault if the field it shows in is lit.  The frame's own writes
-(lines 300 on) and the rest (a jump, a start, the MOS's mode changes) apart.  SHOWN: sets made by a ULA that takes it early: fields shown from another start than written"""
+(lines 300 on, &FE02 first) and the rest (a jump, a start, the MOS's mode changes) apart.  SHOWN: sets made by a ULA that takes it early: fields shown from another start than written"""
 import sys, os, collections; from margin import rows
 L = (768, 832, 1023); G = 160      # (ticks of 1/16 us: 10 us)
 S = sys.argv[1]; bad = 0; fr = {0: [1e9, 1e9, 0], 1: [1e9, 1e9, 0]}; ot = collections.Counter(); notes = []
@@ -13,7 +13,7 @@ for l in sorted(os.listdir(S)):
         for x in q: pre[x[4]] = x[5]
         if not ch: continue
         t = [x[2] * 1024 + x[3] + (0 if x[0] == a[0] else (312 + a[1]) * 1024) for x in q]; e = (311 + a[1]) * 1024; ends = [e + h for h in L]; prev = [h - 1024 for h in L]      # this field's end; the one before
-        torn = len(q) == 2 and any(t[0] < z <= t[1] for z in ends); after = min(z - max(t) for z in ends) if not torn else -1; since = min(t) - max(prev); frame = a[2] >= 300
+        torn = len(q) == 2 and any(t[0] < z <= t[1] for z in ends); after = min(z - max(t) for z in ends) if not torn else -1; since = min(t) - max(prev); frame = a[2] >= 300 and a[4] == 2      # (2026-12-25: the game writes &FE02 first, every time; the MOS, in a mode change, &FE03: two of those a session on the way into the Supervisor, at any line: fin30's fell on 311)
         near = torn or abs(after) < G or min(abs(z - y) for z in ends + prev for y in t) < G
         if frame: m = fr[a[1]]; m[0] = min(m[0], after); m[1] = min(m[1], since); m[2] += 1; k = near
         else: seen = max((lit.get(a[0] + d, 0) for d in (0, 1)), default=0); ot['pairs'] += 1; ot['in a dark field'] += seen == 0; k = near and seen > 0; ot['near a taking, lit'] += k
