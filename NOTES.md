@@ -1,6 +1,6 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
-## 2026-12-25, 22:30: the ring of particle requests (the coordinator's ruling: a fault; to be cured as fin36)
+## 2026-12-25, 22:10: the ring of particle requests (the coordinator's ruling: a fault; to be cured as fin36)
 
 **Established**: REPORT.md, "A loss not reported until now". **The real-play gate**: `bench/pdrops.sh NAME` (the product; `NAME v`: the measuring build, the same game in every build), then `python3 bench/pdrops.py gate NAME fin35`. held5: FAIL (2,072 on the screen for 2,042): no image. heldall3: PASS (1,790). bench/pdunits.sh, pdunits.py: what each unit does, how long particles stand still (each by its number); pdtime.py, pdsame.py: the time; pdqueue.py: a longer ring, by a model that gives the real figure for eight.
 **The cures costed** (measuring builds; fin13 737, fin35 1,636):
@@ -11,6 +11,7 @@
 - *Moving gives way* (a pass put by and taken up later): fewer refused, but each particle freezes: still 12 fields or more 31% of its time (fin35 16.4%, fin13 25.2%). A sacrifice.
 - *The sound tick run in the tail while requests wait*, and E67's owed pass after 250 particles, not 52: **the candidate, branch e97 in build/stage/jdw, tree-e97a** (E97: ten bytes, no timed code): 754; as played 862 for fin35's 2,042 and fin13's 819; each particle still 15.4%; time +0.22%, worst 1% +0.8% (as played +0.24%, +0.7%; longest 16; loops of ten or more 40 for 44).
 **The trade, for the coordinator** (tried in the emulator but for the first; mean / worst 1% / refused / each particle still): from two waiting +0.22 / +0.8 / 754 / 15.4%; from four +0.07 / +0.1 / 884 / 19.2%; from four and moving gives way at six +0.07 / +0.1 / 718 / 24.2%; from five +0.04 / +0.1 / 957 / 20.8%.
+Judder (220 scenes, e97a against fin34): the same in every kind of motion.
 Beware: tree names are reused silently (jb.sh says "NAME USED" and builds nothing): q1 here was a build of the 24th.
 bench/limit.sh: launchers ask one at a time now, a place given counts for three seconds: no more than four, whoever starts together.
 
