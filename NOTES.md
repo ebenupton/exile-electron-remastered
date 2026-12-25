@@ -1,5 +1,14 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
+## 2026-12-25, 10:00: fin31 INSTALLED (dist/exile-electron.ssd, d2f08cc3...; tag fin31); fin24s beside it
+
+The last check: placements (gate/outs/plotdiff.py fin25 fin31): 52 of 52,500 in one list only, all within 1.25 squares of the view's edge, where the windows differ (27% of ordinary ones lie further in): PASS.
+
+**For the card: dist/debug/FOR-THE-CARD-fin31.ssd** (the installed image). In dist/debug, not to be used and for the user to delete: exile-fin27-, fin28-, fin29-, fin30-ungated.ssd (faults: above), exile-fin31-ungated.ssd (the same file as the card's), exile-fin24-cured.ssd, exile-scroll-trial.ssd, 2, 3. exile-leaktest.ssd is still wanted for the
+question of &7E07's aliases, exile-recorder.ssd for the glitch.
+
+For the user: (1) evenness against wobble (REPORT.md); (2) does &7E07's glitch show on the real machine with fin31, and the leak test's answer, before anything is done about aliases.
+
 ## 2026-12-25, 09:30: fin31's gates: all run
 
 Everything passes (state over 115,570 loops, 112 positions, five save proofs with 49,100 where the view is moved, taint, 60 edge seeds, late, tools, quick, controls, audit, whole pictures, sound, B1 most 9, flicker: no field in any set, start, long, leak and page 3, all pairs) and what did not at first:

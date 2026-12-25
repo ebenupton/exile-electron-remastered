@@ -1,6 +1,29 @@
 # Report: the tidy build (port4) against the baseline (`port` @ `5968c52`)
 
-Date: 2026-12-24 (the eighth round's section added; the rest is as of 2026-12-23, the sixth round). Disc image: `dist/exile-electron.ssd` is **fin24s**, interim (tag `fin24s`; fin24 beside it as `exile-electron-fin24.ssd`).
+Date: 2026-12-25. Disc image: `dist/exile-electron.ssd` is **fin31** (md5 d2f08cc3fcaa71a14e14142babac6b12, tag `fin31`), and the same file for the card as `dist/debug/FOR-THE-CARD-fin31.ssd`; fin24s beside it as `dist/exile-electron-fin24s.ssd`. The sections from "The short of it" on are as of 2026-12-23, the sixth round.
+
+## fin31, installed (25 December)
+
+**What is new for the player, against fin24s:** long falls and climbs scroll evenly instead of in bursts; the man is followed as he moves and judders half as much against the picture in slow scrolls across; no displayed field in any of the test sets has a sprite with a part missing (fin24s: one); the black bars' byte, &7E07, is kept at zero (its price: that one
+byte, line 7 of one cell, is black where the window shows it); the two faults below are cured. The real machine's start glitch stays cured.
+
+**Speed, on the product builds, over the loops both play alike** (the windows 58%, B2 44%, B4 71% of the set):
+
+| fin31 against | mean | worst 1% of loops | longest loop | loops of 10 fields or more, same loops |
+|---|---|---|---|---|
+| fin13, B2 / windows | -15.3% / -16.5% | -13.7% / -16.8% | 10 (12) | 3 (13) / 3 (24) |
+| fin24, B2 / windows | +0.4% / +0.4% | -1.1% / -1.4% | 10 (11) | |
+
+The whole recording (the measuring build, loop for loop; it does not count what the window's place costs): mean 2.323 (fin24 2.330, fin13 2.654), worst 1% 5.26 (5.45, 5.91), most 9 (9, 9).
+
+**Every gate passes on this image.** Four gates had to be mended in the night, each with a build known bad still failing it: the particle requests, the long loops, the start, the pictures (&7E07). New ones: the player's controls, memory and paths (gate/audit.sh), the requests' and the placements' lists.
+
+**What a pass does not show:**
+- The long loops are held to fin13. Held to fin24, five of the sets are worse as they stand (the measuring build's scenes: 43 loops of 10 or more for 33): the games differ in the product's sets, and on the same loops the worst 1% is better, but fin24 is the better there by that count.
+- Two loops are allowed as exceptions, each measured from one state in three builds: a fall down a shaft (16 fields; the 26 loops in 258 fields, fin24 267, fin13 335) and a stop at 72,569 that every build has (38 fields in all three).
+- In a view the player has moved away the window may rest up to a square from where fin24's would: with the view moved two up he can be just out of sight where fin24 shows half of him.
+- One field alone without a step of the scroll while it is behind: 3.5% of fields (fin24 0.05%), by design: the last lines of a scroll go at half pace.
+- Not run on the real machine yet.
 
 ## Faults in fin24 and fin24s, the installed build (found 25 December, cured in fin31)
 
