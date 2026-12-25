@@ -7,6 +7,11 @@ Every gate, and the audit. **For the card: dist/debug/FOR-THE-CARD-fin35.ssd** (
 - after.sh's own bench/long.py fails always: it runs before `like` and the exceptions are there; more31.sh's is the one that counts.
 - steps/holdany.sh stop|go PATTERN pauses any script of ours and all it started.
 
+**held5 (19:15)**: flicker, state, positions, sound pass; two failures:
+- *Particles*: 68,120 of the 68,123 on the screen taken. Which ones: gate/reqs.sh held5 (running).
+- *Start*: one jump's writes (scene 31000, field 1421) at line 0, 2.5 us after the latest moment a ULA takes the start: nearer than the 10 us allowed. A jump writes when it comes, on any line (fin31, fin34 and fin35 as well: lines 33 to 296): some 1 in 1,000 a jump. The field it could spoil is the one just begun, which is dark (the jump's own); start.py counts it because it also
+  asks whether the NEXT field is lit, and that one takes its start 20 ms later, right. FOR THE COORDINATOR: count, for a write just after the taking, only the field just begun? Not changed.
+
 **Next**: held5 and heldall3 (steps/trial.sh, running), then their figures (bench/jankset.sh).
 
 ## 2026-12-25, 15:43: a fault in the installed build found (E96), cured in fin35, which is in its gates
