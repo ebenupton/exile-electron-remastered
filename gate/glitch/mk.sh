@@ -7,6 +7,7 @@
 #   slog FILE              every write of &FE02, &FE03 (W field parity v h reg value instruction), and of each field with one, or following one, how many of its pixels were lit (F field parity lit)
 #   force F ADDR           the field that begins when F fields are complete + 1 (that is: what the end of field F finds as the start) shows from ADDR (hex), whatever was written; what the program wrote stands for the fields after
 #   inject F H A B         &FE02 = A, &FE03 = B written at tick H of line 0 of field F, by nobody (its instruction in the log: 65535): a start write beside the take in a field that may be lit: gate/glitch/start.sh prove
+#   alog FILE SLOT:PC:N ... every write of &FE06, the sound divider (A field parity v h value), and every time PC is reached (K N field v h): bench/audio.sh
 #   rhist FILE             every access to a ULA register, by register, value, part of the field and the field's length: how many, and the least and the most h (written again every 100 fields)
 #   gaddr FILE N           the next N fields' fetched addresses (313 x 128 words each)
 #   fault AFTER KIND A B   AFTER fields from now, once (KIND in caps: every field from then on):
@@ -74,7 +75,7 @@ x = open(PS + '/ui/elkx/elkx-tnfs.cpp').read(); x = x.replace("\tElectron::Video
 import re; x = re.sub(r'#include "Electron[^"]*"', '', x)
 H = "\tm.opcode_hook = [&](uint16_t pc, uint8_t slot, uint8_t sp) {\n"; assert H in x
 x = rep(x, H, """	// (glitch)
-	struct GF { int at; std::string k; int a, b; bool every, done; }; static std::vector<GF> gf; static std::string g_h; static FILE *g_s = nullptr; static int g_sn = 0; static FILE *g_f = nullptr, *g_a = nullptr; static std::set<int> g_fl; static int g_an = 0, g_irq = -1, g_iv = -1, g_ih = -1, g_seven = 0, g_lockf = -1;
+	struct GF { int at; std::string k; int a, b; bool every, done; }; static std::vector<GF> gf; static std::string g_h; static FILE *g_s = nullptr; static int g_sn = 0; static FILE *g_f = nullptr, *g_a = nullptr; static FILE *g_al = nullptr; static std::vector<std::array<int, 3>> g_ap; static std::set<int> g_fl; static int g_an = 0, g_irq = -1, g_iv = -1, g_ih = -1, g_seven = 0, g_lockf = -1;
 	auto g_on = [&](const char *k) -> GF * { for(auto &f : gf) if(!f.done && f.k == k && m.video_.fields_completed >= f.at) return &f; return nullptr; };
 	m.g_pre = [&](uint16_t ad, bool rd, uint8_t v, bool &drop) -> int {
 		const int r = ad & 15, lv = m.video_.v_count_; auto end = [&](GF *f) { if(!f->every) f->done = true; }; if(gf.empty()) return 0;
@@ -83,6 +84,7 @@ x = rep(x, H, """	// (glitch)
 		if(!rd && r == 7 && lv < 200) { static int ff = -1, n = 0; if(ff != m.video_.fields_completed) { ff = m.video_.fields_completed; n = 0; } n++; if(GF *f = g_on("fe07")) if(f->a == n) { end(f); return f->b; } }
 		return 0; };
 """ + H + """		if(int(pc) == g_irq) { g_iv = m.video_.v_count_; g_ih = m.video_.h_count_; }
+		if(g_al) for(auto &q : g_ap) if(q[1] == int(pc) && (pc < 0x8000 || q[0] == int(slot))) std::fprintf(g_al, "K %d %d %d %d\\n", q[2], m.video_.fields_completed, int(m.video_.v_count_), int(m.video_.h_count_));	// (alog: a place of the sound driver's reached)
 		if(!gf.empty()) { if(GF *f = g_on("stall")) if((f->a & 0xffff) == int(pc) && (f->a < 0x10000 || f->a >> 16 == int(slot))) { m.g_stall = f->b; if(!f->every) f->done = true; }
 			if(GF *f = g_on("lockpc")) if(f->a == int(pc) && slot < 8) { m.g_lock = f->b; if(!f->every) f->done = true; }
 			if(m.video_.v_count_ == 120) { if(GF *f = g_on("parity")) { m.video_.field_ = !m.video_.field_; f->done = true; } if(GF *f = g_on("spurious")) { m.video_.write(0xfe00 + f->a, uint8_t(f->b)); f->done = true; } } }
@@ -99,11 +101,13 @@ x = rep(x, "		const auto *c = m.video_.completed; if(!c) return;\n", """		const 
 			if(++n % 100 == 0) { FILE *q = std::fopen(g_h.c_str(), "w"); std::fprintf(q, "N %d\\nwrapped-to-5800 fields %d lines %d most %d\\n", n, wf, wl, wm); for(auto &e : H) std::fprintf(q, "%s %ld %ld %ld\\n", e.first.c_str(), e.second[0], e.second[1], e.second[2]); std::fclose(q); } }
 		if(g_s) { size_t g_wn = 0; static bool g_wbad = false; for(const auto &a : c->io) if(a.write && (a.reg == 2 || a.reg == 3)) { std::fprintf(g_s, "W %d %d %d %d %d %d %d\\n", oldfield, int(c->field), a.v, a.h, a.reg, a.value, g_wn < m.g_wpc.size() ? int(m.g_wpc[g_wn]) : -1); g_wn++; if(a.v < 300) g_sn = 3; } if(g_wn != m.g_wpc.size() && !g_wbad) { g_wbad = true; std::fprintf(g_s, "X %d writes and instructions out of step\\n", oldfield); } m.g_wpc.clear(); if(g_fl.count(oldfield)) g_sn = std::max(g_sn, 1);
 			if(g_sn) { long lit = 0; for(int y = 0; y < 313; y++) for(int q = 0; q < 1024; q++) lit += c->pix[y][q] != 0;	/* (every pixel of the field, borders too) */ std::fprintf(g_s, "F %d %d %ld\\n", oldfield, int(c->field), lit); g_sn--; } std::fflush(g_s); }
+		if(g_al) { for(const auto &a : c->io) if(a.write && a.reg == 6) std::fprintf(g_al, "A %d %d %d %d %d\\n", oldfield, int(c->field), a.v, a.h, a.value); std::fflush(g_al); }
 		if(g_a && g_an > 0) { std::fwrite(c->addr, 1, sizeof c->addr, g_a); if(!--g_an) { std::fclose(g_a); g_a = nullptr; } }
 """)
 C = '\t\telse if(cmd == "romm")'
 x = rep(x, C, """		else if(cmd == "glog") { std::string f, a; in >> f >> a; if(g_f) std::fclose(g_f); g_f = f == "-" ? nullptr : std::fopen(f.c_str(), "w"); if(!a.empty()) g_irq = int(std::stoul(a, nullptr, 16)); std::printf("@ok\\n"); }
 		else if(cmd == "slog") { std::string f; in >> f; g_s = std::fopen(f.c_str(), "w"); std::printf("@ok\\n"); }
+		else if(cmd == "alog") { std::string f, z; in >> f; g_ap.clear(); while(in >> z) { const size_t c1 = z.find(':'), c2 = z.find(':', c1 + 1); g_ap.push_back({std::stoi(z.substr(0, c1)), int(std::stoul(z.substr(c1 + 1, c2 - c1 - 1), nullptr, 16)), std::stoi(z.substr(c2 + 1))}); } g_al = std::fopen(f.c_str(), "w"); std::setvbuf(g_al, nullptr, _IOFBF, 1 << 20); std::printf("@ok\\n"); }
 		else if(cmd == "force") { std::string v; in >> m.g_ff >> v; m.g_fv = uint16_t(std::stoul(v, nullptr, 16)); g_fl.insert(m.g_ff); g_fl.insert(m.g_ff + 1); std::printf("@ok\\n"); }
 		else if(cmd == "inject") { std::string a, b; in >> m.g_inj >> m.g_injh >> a >> b; m.g_injv[0] = uint8_t(std::stoul(a, nullptr, 16)); m.g_injv[1] = uint8_t(std::stoul(b, nullptr, 16)); std::printf("@ok\\n"); }
 		else if(cmd == "rhist") { in >> g_h; std::printf("@ok\\n"); }

@@ -1,5 +1,14 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
+## 2026-12-25, 23:20: fin36 = E98 in its gates; E97 (the coordinator's A) dropped for the sound
+
+**E97 changes what is heard.** The condition was: the sound unchanged in real play. bench/audio.sh, audio.py (every &FE06 write and every tick, with its place), audsounds.py (from the game's start of a sound to its first write), on the same game, 113,000 frames, 17,849 sounds: no tick missed or doubled more than in fin35 (the same 11 pairs in both: scenes 53000 and 69594, a drawing longer than its field: old, not touched);
+but a tick in the tail looks for new sounds some hundred lines sooner: 18% of sounds begin a field later and 6% sooner, 0.12 of a field (2.3 ms) on the mean. From four waiting (B): 11% and 6%, 0.05. From six: 7.5% and 6%, 0.01 (936 refused).
+**E98**: the sound left alone; with four requests or more waiting and time left, the TAIL runs three of the particles' own units (main/sndl.6502 pu_tl), and E67's owed pass comes after 160 particles, not 52. e98c (two units): 7.4% later, 8.0% sooner, -0.009: the background between two builds.
+Refused on the screen (same game, 51,150 asked) / each particle still / time, mean and worst 1%: fin13 737 / 25.2%; fin35 1,636 / 16.4%; E97 754 / 15.4% / +0.22, +0.8; **e98p = fin36 655 / 16.5% / +0.42, +0.9**; e98c 722 / 20.6% / +0.34, +0.6; e98h (four units, 90) 678 / 14.0% / +0.49, +1.0.
+**TO BE RULED: the cost, 0.2 of a point on the mean over what was accepted for A.** Not installed before that. In the queue: gates.sh, more31.sh, post36.sh (the sound, the real-play gate, the 220 scenes, the audit). If refused: branch e97 has A; r8 has E98 merged.
+Trials: to be rebuilt on whichever it is. **Their real-play gate's interval, fixed now, before any result**: whole scenes resampled 4,000 times (bench/pdrops.py), trial less installed, on-screen share: FAIL if the lower end of the 95% interval is above 0.
+
 ## 2026-12-25, 22:10: the ring of particle requests (the coordinator's ruling: a fault; to be cured as fin36)
 
 **Established**: REPORT.md, "A loss not reported until now". **The real-play gate**: `bench/pdrops.sh NAME` (the product; `NAME v`: the measuring build, the same game in every build), then `python3 bench/pdrops.py gate NAME fin35`. held5: FAIL (2,072 on the screen for 2,042): no image. heldall3: PASS (1,790). bench/pdunits.sh, pdunits.py: what each unit does, how long particles stand still (each by its number); pdtime.py, pdsame.py: the time; pdqueue.py: a longer ring, by a model that gives the real figure for eight.
