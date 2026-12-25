@@ -25,7 +25,7 @@ The whole recording (the measuring build, loop for loop; it does not count what 
 - One field alone without a step of the scroll while it is behind: 3.5% of fields (fin24 0.05%), by design: the last lines of a scroll go at half pace.
 - Not run on the real machine yet.
 
-## Faults in fin24 and fin24s, the installed build (found 25 December, cured in fin31)
+## Faults in fin24 and fin24s, installed until fin31 (found and cured 25 December)
 
 1. **What should appear as its square comes into view may not** (P89, the bytes' round of 24 December; fin24, fin24s and fin25 to fin30). When the window lags behind, main/redraw.6502 works out which squares have entered it, to run their handlers. Entered with X = 1 it is right; since P89 X came as &FE, and it judged every square by old
    spans and wrote its own over &3C0-&3C9. On the 6502 model, with the X that came, it misses all that entered in 2,032 of 2,032 moves; fin13's, and fin31's with any X, are right in every one (gate/entered.py). The stores were seen in the installed image itself. No scene was found in which something failed to appear.

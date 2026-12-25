@@ -1,1 +1,1 @@
-streams: 1015 blocks; low 117, hot 555, cold 0, common 14, none 1, kern 0, lowhot 328, hot0 0, elkhot 0, lowcold 0, kernlo 0; stubs: 0 into cold, 0 out of cold, 0 into kern, 0 out of kern
+streams: 1046 blocks; low 109, hot 588, cold 0, common 14, none 1, kern 0, lowhot 334, hot0 0, elkhot 0, lowcold 0, kernlo 0; stubs: 0 into cold, 0 out of cold, 0 into kern, 0 out of kern

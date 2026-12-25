@@ -1,20 +1,20 @@
-ok   game: 74 regions tile &8000-&BFFF with no gap or overlap
+ok   game: 69 regions tile &8000-&BFFF with no gap or overlap
 ok   game: every free row is zeros on the disc and no listing line assembles into it
 ok   tile: 59 regions tile &8000-&BFFF with no gap or overlap
 ok   tile: every free row is zeros on the disc and no listing line assembles into it
-ok   spr: 63 regions tile &8000-&BFFF with no gap or overlap
+ok   spr: 62 regions tile &8000-&BFFF with no gap or overlap
 ok   spr: every free row is zeros on the disc and no listing line assembles into it
-ok   hot: 55 regions tile &8000-&BFFF with no gap or overlap
+ok   hot: 60 regions tile &8000-&BFFF with no gap or overlap
 ok   hot: every free row is zeros on the disc and no listing line assembles into it
-ok   main: 44 regions tile &0000-&2FFF with no gap or overlap
+ok   main: 51 regions tile &0000-&2FFF with no gap or overlap
 ok   main: every free row is zeros on the disc and no listing line assembles into it
-ok   game: free rows of 4 bytes or more 30; tools/mapreport.py, by its own scan, 30; all free rows 30
-ok   tile: free rows of 4 bytes or more 85; tools/mapreport.py, by its own scan, 85; all free rows 91; unused but spoken for 12
-ok   spr: free rows of 4 bytes or more 111; tools/mapreport.py, by its own scan, 111; all free rows 112; unused but spoken for 524
-ok   hot: free rows of 4 bytes or more 7; tools/mapreport.py, by its own scan, 7; all free rows 7
-ok   main: free rows of 4 bytes or more 94; tools/mapreport.py, by its own scan, 94; all free rows 94
+ok   game: free rows of 4 bytes or more 8; tools/mapreport.py, by its own scan, 8; all free rows 8
+ok   tile: free rows of 4 bytes or more 0; tools/mapreport.py, by its own scan, 0; all free rows 10; unused but spoken for 12
+ok   spr: free rows of 4 bytes or more 92; tools/mapreport.py, by its own scan, 92; all free rows 93; unused but spoken for 363
+ok   hot: free rows of 4 bytes or more 4; tools/mapreport.py, by its own scan, 4; all free rows 4
+ok   main: free rows of 4 bytes or more 156; tools/mapreport.py, by its own scan, 156; all free rows 156
 ok   thunks &BFDB-&BFFF: the same 37 bytes in the game, tile and hot banks
 ok   TH_MAP: the first 14 bytes are the same in the tile and spr banks
 note the spr bank's copy of &BFDB-&BFFF on the disc is the other three banks' (the loader writes the bank numbers into every copy); TH_AX on the disc the same in hot and spr, TH_PA the same (their immediates are the banks' numbers, written at start-up)
-ok   hot images: 103 images, 185 distinct rectangles (two alignments each, equal ones shared), all inside the four image rows: 2 in room 1, 2 in room 2, 149 in pool, 32 in the man's block
-ALL CHECKS PASS (snapshot of commit 1d2682a)
+ok   hot images: 80 images, 141 distinct rectangles (two alignments each, equal ones shared), all inside the four image rows: 2 in room 1, 1 in room 2, 106 in pool, 32 in the man's block
+ALL CHECKS PASS (snapshot of commit 4591791)

@@ -1,11 +1,11 @@
-game bank: 16317 of 16347 bytes used, 30 free below the thunks (the SUBSQ=1 build needs 24 of them, the VWM=1 build fewer)
-tile bank: the engine &8000-&8CAC, the playfield &8CAD-&BA40; from there to its last page 1279 (mostly in use: the stub's half page, the palette index, the line tails, the tail's entry, the water's pages; the free rows are below) and 24 before pf_target
-hot bank: code and data to &BC90, 7 + 3 bytes free (and the gap before the loops' page: &82B8-&82FF); hot images 103 of 67 pairs, 7340 bytes; timed code &BC97-&BEE0
-spr bank: map lookup &8000-&8A66; sheet loop &8A67-, colour tables &8C00, sheet &8D00-&976B; particles &9800-&A978; plot logic and vw_make's part &A978-&AFF8; 8 bytes free to &AFFF; UI &B000-&BEDF
-main memory: low &0400-&04AD; cold area &0518-&266B and glue to &2800: 0 bytes free; the hot bank's start-up code &2800-; the stub &29C6-&2A22; the square memo &2A80-&2EFF; shared bytes &2F00-&2FFF
+game bank: 16339 of 16347 bytes used, 8 free below the thunks (the SUBSQ=1 build needs 24 of them, the VWM=1 build fewer)
+tile bank: the engine &8000-&8CAC, the playfield &8CAD-&BA69; from there to its last page 1238 (mostly in use: the stub's half page, the palette index, the line tails, the tail's entry, the water's pages; the free rows are below) and 3 before pf_target
+hot bank: code and data to &BB34, 4 + 3 bytes free (and the gap before the loops' page: &82BD-&82FF); hot images 80 of 54 pairs, 6070 bytes; timed code &BB38-&BEE0
+spr bank: map lookup &8000-&8A66; sheet loop &8A67-, colour tables &8C00, sheet &8D00-&976B; particles &9800-&A978; plot logic and vw_make's part &A978-&AFF7; 9 bytes free to &AFFF; UI &B000-&BEDF
+main memory: low &0400-&04AD; cold area &0518-&266F and glue to &2800: 14 bytes free; the hot bank's start-up code &2800-; the stub &29C6-&2A1E; the square memo &2A80-&2EFF; shared bytes &2F00-&2FFF
 free rows in all, from this build (no listing line assembles into them; zeros on the disc):
-  game: 30 = 30 at &BFBD (before the thunks)
-  tile: 85 = 24 at &8BDF (before pf_target), 61 at &BA40 (before the stub's half page)
-  spr: 111 = 27 at &8BE5 (before the colour tables), 4 at &97FC (before the particles), 8 at &AFF8 (before the UI), 8 at &B1F8 (before the way out's copier), 40 at &B3D8 (before the saved position), 10 at &B9F6 (before the default position), 6 at &BF1A (before TH_MAP), 8 at &BFD3 (before the thunks)
-  hot: 7 = 7 at &BC90 (before the timed code)
-  main: 94 = 35 at &04B9 (before snd_w1), 19 at &0505 (before the cold area), 40 at &2A58 (before the square memo)
+  game: 8 = 8 at &BFD3 (before the thunks)
+  tile: 0
+  spr: 92 = 7 at &8BF9 (before the colour tables), 4 at &97FC (before the particles), 9 at &AFF7 (before the UI), 8 at &B1F8 (before the way out's copier), 40 at &B3D8 (before the saved position), 10 at &B9F6 (before the default position), 6 at &BF1A (before TH_MAP), 8 at &BFD3 (before the thunks)
+  hot: 4 = 4 at &BB34 (before the timed code)
+  main: 156 = 35 at &04B9 (before snd_w1), 19 at &0505 (before the cold area), 14 at &27F2 (before the hot bank's start-up code), 9 at &29BD (before the stub), 79 at &2A31 (before the square memo)
