@@ -78,7 +78,12 @@ BF_N = 4
 .bg_2
     DEY
     BPL bg_1
-.bg_ag
+.bg_ag                          \ (E96) does an op wait or a job, before this look?  (After it is too late: the tail may have done them between the look, which found their pages
+    LDA q_rd                    \ read, and the question: then the sheet was taken with a place free: two explosions, 142 and 152 units: a field of flicker)
+    EOR q_wr
+    ORA D_c
+    ORA jq_n
+    STA bg_w + 1
     LDA bf_g
     AND #4
     BEQ bg_md
@@ -115,10 +120,7 @@ BF_N = 4
     BNE bg_lg                   \ (always)
 \ then again after each op still waiting
 .bg_w
-    LDA q_rd                    \ nothing waits, no job is queued: what holds the places keeps them: the sheet
-    EOR q_wr
-    ORA D_c
-    ORA jq_n
+    LDA #0                      \ nothing waited, no job was queued: what holds the places keeps them: the sheet
     BEQ bg_x
     LDX #0                      \ the man's op, else the ring's oldest (none, and only jobs to wait for: a slot with no op: back at once)
     LDA D_c
@@ -138,9 +140,9 @@ BF_N = 4
     LDY bf_i
 .bg_3
     DEY
-    BPL P% + 4
-    LDY #BF_N - 1
-    TYA                         \ (133 bytes, &17 at the odd alignment, and 117, &5D at it: not in a second place)
+    TYA
+    AND #BF_N - 1
+    TAY                         \ (133 bytes, &17 at the odd alignment, and 117, &5D at it: not in a second place)
     LSR A
     BCC bg_4a
     LDA q_ks
