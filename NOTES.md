@@ -1,5 +1,15 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
+## 2026-12-25, 09:30: fin31's gates: all run
+
+Everything passes (state over 115,570 loops, 112 positions, five save proofs with 49,100 where the view is moved, taint, 60 edge seeds, late, tools, quick, controls, audit, whole pictures, sound, B1 most 9, flicker: no field in any set, start, long, leak and page 3, all pairs) and what did not at first:
+- **outs**: `target` differs by design (the camera). `plot`: a few of 52,502 placements (from fin27 on): judged by gate/outs/plotdiff.py (below).
+- **even**: the ruling above.
+- **The dropped request, logged** (gate/reqs.sh): fin31 takes the same requests as fin25, record for record, loop for loop (sha256 abd5fd70...); the one dropped: loop 5,649, kind &4D, a star asked for by the background, at square 184, 62 with the view from 182, 56 and 4 squares high: off the screen. The control, fin27: its one was the
+  man's jetpack, on the screen: the check fails it and names it. (Its lists hold one more than the counter's 68,123: the first loop, before the counter is set.)
+- **Particles on the product** (three seeds): 17.9% more steps and 20.8% more made a field than fin13, 3.7% and 2.8% fewer a loop. In the scenes that are far lower (2172, 85059, 22489, 74664, 54960, 72209) everything asked for on the screen is made (bench/reqblog.py, reqsee.py: made of asked 1.0 and more, as in fin24): fewer are asked for, the window being
+  elsewhere, or an explosion falling after the scene's last loop.
+
 ## 2026-12-25, 05:30: the coordinator's ruling and the search for more like P89 (gate/audit.sh NAME: AUDIT PASS for fin31)
 
 **Evenness accepted** (slow scrolls across): on the same loops his wobble is half: 12.05 -> 6.18 reversals a second, 1.46 -> 1.37 pixels, 17.6 -> 8.5 pixels back a second (bench/wobpair.py fin24 fin30). In REPORT.md for the user to overrule.
