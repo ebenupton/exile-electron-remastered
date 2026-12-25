@@ -46,9 +46,22 @@
 \ (st) the driver's constants and zero page: main/sndz.6502 (included first by main/layout.6502)
 SND_A = &0236
 SND_B = &0100
-ORG SND_A
+ORG CM_PAN
 GUARD &0300
 .snd_a_start
+\ ---- cm_pan (E90): the player's view keys (scroll_viewpoint, game/exile.6502): Y the axis (0, 2), X the key's step, A the new offset.  The window's aim (game/gfx.6502, E85) is worked out from the man and this offset together, so
+\ it goes the key's square at once, and wholly; what smooths it is between the two
+.cm_pan
+    STA scroll_offset_x,Y
+    CLC
+    LDA cm_p + 1,Y
+    ADC scroll_offset_deltas,X
+    STA cm_p + 1,Y
+    INC vm_ec                   \ (the views worked out again)
+    RTS
+.cm_o       EQUB 0              \ (vw_make) the man's square and the player's offset, on the axis in hand
+ASSERT P% <= SND_A
+    SKIP SND_A - P%
 \ ---- snd_run: the field's tick (st): from the stub in a field that is only its frame (I set), or in a tail-less field that
 \ finds the last tick's items still owed (main/lowsd.6502).  If a tick is under way (this is a display end nested into it) it is owed: snd_q counts it and
 \ the tick under way runs it when it is done.  The game's bank is left paged; A, X, Y lost

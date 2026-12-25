@@ -132,7 +132,7 @@ VS_MX = VWSX * 32
 VS_MY = VWSY * 8
 \ cam (E85): the window's aim, cm_p, is not the game's camera T: that moves by nothing, eight or sixteen lines a loop, and so hunts: in a steady fall it stands, creeps, runs, and stands again, two seconds a turn, the man sliding
 \ down the view and back.  While T moves (and CMN loops more) the aim moves as the man does, cm_e from him, and cm_e goes an eighth of the way to T's each loop.  When T stands the aim stands, wherever it is: it does not drift
-\ back by itself.  Always the man is wholly in the window: cm_e from cm_l to 0.  T itself if that is two squares off or more (a teleport, a redraw: gs_far).  Both axes alike
+\ back by itself.  Always the man is wholly in the window, unless the player has moved his view away (E90): cm_e from cm_l to 0.  T itself if that is two squares off or more (a teleport, a redraw: gs_far).  Both axes alike
 CMN = 7
 .vw_still                       \ T stands ...
     LDA cm_n
@@ -147,6 +147,10 @@ CMN = 7
     STA cm_m
     LDX #2
 .cm_1
+    CLC                         \ (E90) he, and how far the player has moved his view from him (the view keys: up to four squares): all that follows is from there
+    LDA this_object_x,X
+    ADC scroll_offset_x,X
+    STA cm_o
     LDA cm_n,X
     BEQ cm_3
     DEC cm_n,X
@@ -193,7 +197,7 @@ CMN = 7
     SBC this_object_x_low,X
     STA cm_e,X
     LDA cm_p+1,X
-    SBC this_object_x,X
+    SBC cm_o
     STA cm_e+1,X
     LDY #0                      \ is he a square or more from the window's top and left, and a square of his own from the others?
     CMP cm_l,X
@@ -203,8 +207,8 @@ CMN = 7
 .cm_8
     DEX
     DEX
-    BPL cm_1
     BMI cm_7
+    JMP cm_1
 .cm_l       EQUB &FA, &DB, &FD
 .cm_pe                          \ the aim = him + cm_e; a jump if that is a square or two from where it was, and more
     CLC
@@ -212,7 +216,7 @@ CMN = 7
     ADC this_object_x_low,X
     STA cm_p,X
     LDA cm_e+1,X
-    ADC this_object_x,X
+    ADC cm_o
     STA cm_t
     SEC
     SBC cm_p+1,X
