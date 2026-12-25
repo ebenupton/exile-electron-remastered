@@ -9,6 +9,10 @@ The coordinator: do not wait for the user over the two loops of 10; find the byt
 - gate/controls.sh (the view keys, the 15 scenes, the disc by the real keys) is in gate/all.sh. fin30's image passes all three.
 - dist/debug/exile-fin30-ungated.ssd (96d53568...) is the one for the card till the gates are through.
 
+**The particle requests' gate (02:35 to 02:50).** fin30: 68,123 taken and 1 dropped, where the rule was "together 68,123". What is taken is counted after the test for the screen, what is dropped before it. The coordinator's terms: the dropped one
+logged and the list of the taken shown to be fin25's (gate/reqs.sh fin30 fin25, gate/reqs.py cmp; after the other gates, before any installing); 3 drops at the most; one dropped on the screen fails. As a rule: exactly 68,123 taken (one missing was on the
+screen), 3 others dropped at the most (gate/partreq.sh). By it fin12 (179), fin13 (4), fin24, **fin24s, installed**, and fin27 (1 each) fail: each lost requests that were on the screen; fin25 and fin30 none.
+
 ## 2026-12-25, 02:00: fin28 stopped too; fin29 in its gates
 
 **What the coordinator asked for (his message after fin27's withdrawal), and where it is:**
