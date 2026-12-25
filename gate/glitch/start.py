@@ -3,7 +3,7 @@
 the ordinary write of every field: a fault, always.  A jump's (its pair is written again a line later by tile/jsync.6502 pj_go: told by the instructions, not by the line), or anybody else's: allowed only if BOTH hold (the coordinator's ruling, 2026-12-25), each tried in the emulator for that very event:
   1. the field that begins at that taking is dark, every pixel of it as displayed (313 lines of 1,024), with the start taken as the old value, the new one, and both torn pairs (four runs, the start forced);
   2. no byte of the start is written within 10 us of the next taking, and the first field with anything lit after it is shown from the start the program wrote.
-How many used the exception, and each one, is printed.  The MOS's own mode changes (instructions from &C000 on, the disc's session alone) are listed, not judged, as before.  SHOWN: sets made by a ULA that takes it early: fields shown from another start than written"""
+How many used the exception, and each one, is printed.  The MOS's own mode changes (instructions from &C000 on, the disc's session alone) are listed, and fail if their field or the next is lit.  SHOWN: sets made by a ULA that takes it early: fields shown from another start than written"""
 import sys, os, re, time, subprocess, collections; from margin import rows
 R = os.path.dirname(os.path.abspath(__file__)) + '/../..'; L = (768, 832, 1023); G = 160      # (ticks of 1/16 us: 10 us)
 S = sys.argv[1].rstrip('/'); TREE = os.environ.get('TREE', ''); LOOPS = os.environ.get('LOOPS', '900'); bad = 0; fr = {0: [1e9, 1e9, 0], 1: [1e9, 1e9, 0]}; ot = collections.Counter(); notes = []; EV = []
@@ -46,7 +46,7 @@ for l in sorted(os.listdir(S)):
         ot['pairs'] += 1; ot["a jump's"] += jump
         if not near: continue
         ot['in the band'] += 1
-        if l == 'disc' and a[6] >= 0xC000 or l == 'disc' and a[6] < 0: ot["the MOS's, listed only"] += 1; notes.append((l, a[0], a[2:], b and b[2:], "the MOS's or unnamed, on the disc: listed only")); continue
+        if l == 'disc' and a[6] >= 0xC000 or l == 'disc' and a[6] < 0: ot["the MOS's"] += 1; n = max((lit.get(a[0] + d, 0) for d in (0, 1)), default=0); bad += n > 0; notes.append((l, a[0], a[2:], b and b[2:], f"the MOS's, on the disc, {'dark: its field and the next, as shown' if not n else 'FAULT: %d pixels lit' % n}")); continue
         at_end = min(abs(z - y) for z in ends for y in t) < G or torn; first = a[0] + 1 if at_end else a[0]; old = (was[2], was[3]); new = (pre[2], pre[3]); tz = 0 if at_end else -1      # the field that begins at that taking
         why = []; v = variants(l, first, old, new) if None not in old else {}
         for k, (n, ok) in v.items():
