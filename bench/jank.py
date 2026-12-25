@@ -51,7 +51,11 @@ def drawn(d, r):         # the place really drawn: every draw of slot 0 by its o
     if q is None: return r
     a = q[1].astype(int); m = a[:, 0] == 0; t = q[0].astype(np.int64)[m]; a = a[m]; n = 1 - (a[:, 1] & 1); i = np.arange(len(a)); cl, wl = a[i, 2 + n], a[i, 4 + n]; k = np.searchsorted(r['PT'], t) - 1; f = np.r_[True, np.diff(k) != 0]; b = np.maximum.accumulate(np.where(f, i, 0)); s8 = lambda x: (x + 128) % 256 - 128; dx, dy = 2 * s8(cl - cl[b]), s8(wl - wl[b])
     E_ = e[0].astype(np.int64)[e[1][:, 0] == 0]; T = r['T']; o = np.searchsorted(E_, T - int(.42 * J.F)) - 1; j = (np.searchsorted(t, E_[o.clip(0)]) - 1).clip(0); ok = o >= 0; dx, dy = np.where(ok, dx[j], 0), np.where(ok, dy[j], 0); ok2 = (np.abs(dx) < 40) & (np.abs(dy) < 40)
-    r = dict(r); r['ox'], r['oy'] = dx * ok2, dy * ok2; r['mx'] = r['mx'] + r['ox']; r['my'] = r['my'] + r['oy']; r['sx'] = r['sx'] + r['ox']; r['sy'] = r['sy'] + r['oy']; r['holds'] = int((~f).sum()); r['draws'] = len(a); return r
+    mv = bl(d + '/mv.bin', 2) if os.path.exists(d + '/mv.bin') else None; hm = 0; dx, dy = dx.copy(), dy.copy()
+    if mv is not None and len(mv[0]):       # (J7: he is moved, not drawn again: every move since the last true drawing shown)
+        M = mv[0].astype(np.int64); w = mv[1].astype(int); s9 = lambda x: (x + 128) % 256 - 128; cx, cy = np.r_[0, np.cumsum(2 * s9(w[:, 0]))], np.r_[0, np.cumsum(s9(w[:, 1]))]; a0 = np.searchsorted(M, t[j]); b0 = np.maximum(a0, np.searchsorted(M, T - int(.42 * J.F))); dx += np.where(ok, cx[b0] - cx[a0], 0); dy += np.where(ok, cy[b0] - cy[a0], 0); hm = len(M)
+    ok2 = (np.abs(dx) < 40) & (np.abs(dy) < 40)
+    r = dict(r); r['ox'], r['oy'] = dx * ok2, dy * ok2; r['mx'] = r['mx'] + r['ox']; r['my'] = r['my'] + r['oy']; r['sx'] = r['sx'] + r['ox']; r['sy'] = r['sy'] + r['oy']; r['holds'] = int((~f).sum()) + hm; r['draws'] = len(a); return r
 def one(d):
     r = J.load(d); tg = bl(d + '/tg.bin', 4)
     if r is not None: r = drawn(d, r)

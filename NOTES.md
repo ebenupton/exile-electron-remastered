@@ -12,14 +12,21 @@ bench/jankpair.py gives NAME against REF by kind of motion with the noise: the e
 | fin24 | 10.9 | 14.5 |
 | fin31 | 7.0 | 18.4 |
 | fin33 | 6.8 | 17.6 |
-| trial (dp09) | 6.2 | 14.7 |
+| trial dp09 (all motion) | 6.2 | 14.7 |
+| trial held1 (falls and climbs) | 6.8 | 15.7 |
 
 - **fin31 was worse than fin24 vertically**, which its report did not say.
 - **fin33** (E94): no kind of motion worse than fin31 beyond the noise; better in diagonals (across 22.3 -> 19.5, down 24.3 -> 22.0), starts and stops down. A small gain. Slow sideways evenness is as fin31's (0.135 of a column; fin24 0.113): not beaten.
 - **fin32** (J1 and J2 without J4) was never finished: down in diagonals 24.3 -> 28.3. Its gates were stopped.
-- **What is left** in falls, climbs and fast flight is once a loop: he is drawn once, the window steps every field. Only drawing him again between his places takes it away: the trial (branch `drawnplace` in build/stage/jdw, hot/rm.6502). Drawing only; the game does not know.
-- **The trial's price**: 2.1% more fields a loop, 1.9% on the worst 1% (set `jk`, loops paired by number, not checked to be the same game). 0.28% is nine hot images its code pushes out; the rest is the drawing: it is 0.18 of a field, but the game has only part of each field, so it takes about half a field of the game's time.
-  Kept to time the game would wait away (J5) it did next to nothing: in falls and climbs the game hardly waits. Kept out of loops after one of four fields or more, as it is now.
+- **What is left** in falls, climbs and fast flight is once a loop: he is drawn once, the window steps every field. Only moving him again between his places takes it away: two trials (branch `drawnplace` in build/stage/jdw, hot/rm.6502). Drawing only; the game does not know. Neither goes into the installed build without the user's word.
+  - **dp09** (all motion; his image taken off and put on again): down 14.7, across 6.2; 2.1% more fields a loop, 1.6% on the worst 1%.
+  - **held1** (falls and climbs only; one pass): down 15.7, across 6.8; 1.1% on the mean, 1.8% on the worst 1% (its twin dpv7 measured: the same but for a time allowance). Set `jk`, loops paired by number, not checked to be the same game; bench/same.py will say.
+  - Neither moves him after a loop of four fields or more. Kept to time the game would wait away it did next to nothing: in falls and climbs the game hardly waits.
+- **A redraw in 2 MHz cycles** (bench/dpcost.py): off 2,650, on 2,609, records and bound 947, deciding and the rest 501: 6,708. (His ordinary drawing costs 1,163 and 1,172 on the foreground's account, because the queue of a slot that does not step takes most of it: with a step there is no queue.)
+  In one pass: images are EORed and the background's test looks only at the screen's own bit, so off here and on there is one image, the two EORed. Kept while pose and move are the same, 3,224 (4,481 more to make it, one time in five): 0.33 of a field a move for 0.55 (scripted scenes).
+  Proof: hot/rmtest.py, 10,240 cases on a bare 6502, 0 wrong; the longest drawing 55.6 units against 62 allowed, the making 88.0 against 88.
+- **Pictures** (bench/recset.sh, recsum.py): every loop's window against the map and the hot bank's own drawn records, sheet images masked, with the times he is moved while overlapped. The queue behind fin33: build/stage/steps/trial.sh, results in build/stage/log/held1.trial and dp09.trial.
+- **Not so**: "13 KB free in the fourth bank", said while planning the one-pass move: on the finished disc it has about 900 bytes in five pieces.
 - **Withdrawn**: totals "9.6 -> 8.3 across, 21.8 -> 21.7 down" for fin31 -> fin32, sent on 25 December: jankcmp.py counted unclassified fields in the sum and not in the divisor. Mended; the figures by kind were right.
 - **Over the emulator limit** once more, a few minutes: `steps/hold.sh` run without `bash` ("permission denied"), so the gates had not paused. Run it as `bash build/stage/steps/hold.sh stop NAME` and look at its "stop: N processes".
 
