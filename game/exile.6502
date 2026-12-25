@@ -7015,7 +7015,7 @@ ASSERT dws_n16 = dws_chain + 15 * 16
     BEQ L2C69 ; if so, leave
     CLC
     ADC scroll_offset_deltas,X                     ; change the offset accordingly
-    STA scroll_offset_x,Y
+    JSR cm_pan                  ; (E90: the offset, and the window's aim with it: main/snd.6502)
     JSR play_sound
     equb $3D,$04,$11,$D4; sound data
     RTS
