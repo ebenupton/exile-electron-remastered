@@ -1462,7 +1462,7 @@ NEXT
     LDX #2                      \ (right)
     CPY #4
     BCC pt_wx
-    LDX #1
+    DEX
 .pt_wx
     STX pf_req
     SEC
@@ -1478,7 +1478,7 @@ NEXT
     LDA #8                      \ (down)
     CPY #&10
     BCC pt_wy1
-    LDA #4
+    LSR A
 .pt_wy1
     ORA pf_req
     STA pf_req
@@ -1513,7 +1513,7 @@ NEXT
     LDX pf_t+3
     BEQ pt_h5
     JSR pt_tvb                  \ (cam, plan section 76: not after a vertical step of its own, nor in a tail that made a map square)
-    BNE pt_h5
+    BNE pt_h4
     LDA pf_req
     AND #3
     BNE pt_h7
@@ -1537,6 +1537,10 @@ NEXT
     STA pf_done
     JSR pt_bnd
     JMP pt_re
+.pt_h4                          \ (J4) lines wanted, which this tail may not make: the slot makes them if its last step (or this tail's) was not of lines: with a column
+    LDA pf_done                 \ wanted too they waited two fields in three, and the window went down in bursts
+    AND #12
+    BEQ pt_vo
 .pt_h5
     LDA pf_req                  \ the column move, if the grid has the squares for it where the window now is
     AND #3
@@ -1551,10 +1555,9 @@ NEXT
     BNE pt_h2
 .pt_h1
     JSR pf_try
-    BCC pt_h2
     LDA #0
-    STA pf_t+2
-.pt_h2
+    BCS pt_jb
+.pt_h2                          \ (this LDA and JMP: main/mkbanks.py)
     LDA pf_t+2
     JMP pt_jb
 .pt_vo
