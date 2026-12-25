@@ -46,7 +46,7 @@ JQN     = 8                     \ (rq) the queue of images for the long slot: en
 JQ_G    = RQ0 / 2               \ what a tail may queue when the next long slot does not step: its ledger, two quanta of 20 cycles each; when it does: nothing
 JQ_GS   = 0
 KP_FZ   = 3                     \ (E67, spr/pa.6502 kp_open2)
-KP_MK   = 52                    \ (E80) ... and this many particles asked for since the last such pass
+KP_MK   = 160                   \ (E80; E98: 160, not 52) ... and this many particles asked for since the last such pass
 JQ_L    = 13                    \ the least room worth looking at
 JQ_T    = 30                    \ an image of one or two lines is queued only behind something larger (this much of the room taken)
 ORG &8000
