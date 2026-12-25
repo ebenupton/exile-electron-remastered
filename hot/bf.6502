@@ -100,19 +100,20 @@ BF_N = 4
     DEY
     JSR bg_fr
     BCC bf_fill
-.bg_no
-    LDA bf_g                    \ (E68) a large one at the even alignment may go in the second page too, where it is as the odd one is: queued by rows, not whole (from the
-    AND #4                      \ sheet it takes 265 units, more than any tail has: piece 75000, the man teleporting in the first page)
-    BEQ bg_n0
-    CPY #2
-    BCS bg_n0
-    LDA #&10
-    BNE bg_lg                   \ (always)
-.bg_n0                          \ (pool A) no place free: again, sending back to the sheet what stands still (bf_m); then again after each op still waiting
+.bg_no                          \ (pool A) no place free: again, sending back to the sheet what stands still (bf_m)
     LDA bf_m
-    BMI bg_w
+    BMI bg_n0
     DEC bf_m
     BMI bg_ag                   \ (always)
+.bg_n0                          \ (E68) still none.  A large one at the even alignment may go in the second page too, where it is as the odd one is: queued by rows, not whole (from the
+    LDA bf_g                    \ sheet it takes 265 units, more than any tail has: piece 75000, the man teleporting in the first page).  (E88) Only now, not before the first page was
+    AND #4                      \ asked for: there it is in its own odd image's way, which has no other place: then every step of a pixel is drawn from the sheet, and 84 and 198
+    BEQ bg_w                    \ units are more than a tail has (52718: six fields of flicker, once the window showed it)
+    CPY #2
+    BCS bg_w
+    LDA #&10
+    BNE bg_lg                   \ (always)
+\ then again after each op still waiting
 .bg_w
     LDA q_rd                    \ nothing waits, no job is queued: what holds the places keeps them: the sheet
     EOR q_wr
