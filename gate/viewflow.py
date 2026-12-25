@@ -24,4 +24,5 @@ f9(); keys('5', 3); keys('VIEW\\n', 3); keys('\\n', 10); keys('0', 20); d = look
 f9(); keys('7', 8); keys('0', 20); d = look('a new game (F7, F0)'); check(near(d['window'], a['window']) and d['offset'] == (0, 0), 'its own view, not the last one\'s')
 f9(); keys('4', 3); keys('VIEW\\n', 3); keys('\\n', 10); keys('0', 20); d = look('the saved one loaded (F4, F0)'); check(near(d['window'], b['window']) and d['offset'] == b['offset'], 'the view as it was saved')
 tap(0x12); tap(0x12); tap(0x12); e.cmd('boot 3'); d = look('the view key down, three times'); check((near(d['window'], a['window']) or near(d['window'], d['camera'])) and d['offset'] == (0, 0), 'back at the game\'s camera')
+os.makedirs(R + f'aud-disc-{N}/{N}', exist_ok=True); open(R + f'aud-disc-{N}/tree', 'w').write(os.path.abspath(R + f'tree-{N}')); open(R + f'aud-disc-{N}/{N}/mem.bin', 'wb').write(b''.join(e.mem(a, 0x1000) for a in range(0, 0x8000, 0x1000)) + b''.join(e.romm(b, a, 0x1000) for b in zb for a in range(0x8000, 0xC000, 0x1000)))      # (gate/memaudit.py)
 e.quit(); print('VIEWFLOW PASS' if not bad else f'VIEWFLOW FAIL: {len(bad)}'); sys.exit(bool(bad))

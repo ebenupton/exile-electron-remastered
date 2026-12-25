@@ -1,5 +1,18 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
+## 2026-12-25, 05:30: the coordinator's ruling and the search for more like P89 (gate/audit.sh NAME: AUDIT PASS for fin31)
+
+**Evenness accepted** (slow scrolls across): on the same loops his wobble is half: 12.05 -> 6.18 reversals a second, 1.46 -> 1.37 pixels, 17.6 -> 8.5 pixels back a second (bench/wobpair.py fin24 fin30). In REPORT.md for the user to overrule.
+
+1. **Memory** (gate/memaudit.py): main memory's code and all four banks after 250 scenes of the product and a session from the disc (F0, view keys, pause, save, F7, load), and after the measuring build's 250 scenes and whole recording. Every byte changed is given to the store that did it; code changed, and data reached only by a store
+   aimed at another table, must be in gate/memaudit.ok, each looked at. fin31: nothing else. fin30's scene 75000 fails it at once (lk_t, lk_1). **It cannot see**: a wrong store into a variable or a table of its own kind, into the zero page, the stack, the screen or bytes no image fills; one put right before the run ends; one that writes what
+   was there; anything in places no run goes.
+2. **Paths** (gate/paths.py): of some 18,500 instructions the product runs 196 that no run of the measuring build does: rd_gen (the squares that enter), vw_make's leads and motions, the off-screen test without the sub-square term, and a few rare branches. The first two have their own proofs now (3 below; gate/views.py: 6,000 cases); the third is
+   read, and is as in fin13. A routine new to that list fails the gate. 395 instructions of the game's and main memory's nothing ran at all; those the night's patches touched were read, or run on the model.
+3. **The squares that enter** (gate/entered.py): fin31 against the definition: 10,160 moves, up to 9 squares across and 6 down, any X: 0 wrong. fin13 with its X: 0 wrong. fin24, fin30 with theirs: all wrong.
+4. **The night's byte patches read again**: P75, P84, P86, P89, P90, P91, P94 whole; of P85, P87, P92, P93, P95, P96 the parts that nothing runs. No second mistake. Looked at: X out of vw_make (the fault), the branches called always taken (their flags at every caller), csr_done's lost SEC (CPX #0 sets it), spl_p1's carry, the store label
+   moved in L3225_st (one user), accelerate_object made a loop (18,688 cases against fin13's own code, 0 differ), dws_body's X. P90 and P91 were themselves cures of such mistakes of that night.
+
 ## 2026-12-25, 04:50: fin30 stopped by the leak's gate: an old fault under it; fin31 in its gates
 
 fin30 passed everything up to the measuring sets (flicker: **no field in any set**; state, positions, saves, taint, edge, late, tools, controls, quick, pictures, sound, B1's most 9, long, start, particles requested), and then two gates failed:

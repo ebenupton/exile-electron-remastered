@@ -2,6 +2,26 @@
 
 Date: 2026-12-24 (the eighth round's section added; the rest is as of 2026-12-23, the sixth round). Disc image: `dist/exile-electron.ssd` is **fin24s**, interim (tag `fin24s`; fin24 beside it as `exile-electron-fin24.ssd`).
 
+## Faults in fin24 and fin24s, the installed build (found 25 December, cured in fin31)
+
+1. **What should appear as its square comes into view may not** (P89, the bytes' round of 24 December; fin24, fin24s and fin25 to fin30). When the window lags behind, main/redraw.6502 works out which squares have entered it, to run their handlers. Entered with X = 1 it is right; since P89 X came as &FE, and it judged every square by old
+   spans and wrote its own over &3C0-&3C9. On the 6502 model, with the X that came, it misses all that entered in 2,032 of 2,032 moves; fin13's, and fin31's with any X, are right in every one (gate/entered.py). The stores were seen in the installed image itself. No scene was found in which something failed to appear.
+2. **A new game after another (F7, then F0) in one session has dead view keys, a camera that re-centres itself again and again, and wrong pocket state** (also in fin13; the same bytes are in fin12's image). The first game after the disc is loaded is right.
+3. One particle request of the 68,123 on the screen is lost in the whole recording (fin12 179, fin13 4; fin31 as fin25: none is allowed).
+
+## For the user to overrule: evenness against wobble in slow scrolls across
+
+The window now goes as the man does, not as the original's camera. On the same loops of the same game, scrolls across of 0.15 to 0.3 columns a field:
+
+| | fin24 | fin30 (fin31's camera) |
+|---|---|---|
+| the window's unevenness over five fields, columns (the best possible 0.07) | 0.12 | 0.13 to 0.15 |
+| the man's reversals on the screen, a second | 12.05 | 6.18 |
+| their size, pixels | 1.46 | 1.37 |
+| pixels gone back, a second | 17.6 | 8.5 |
+
+The coordinator has accepted it on the second to fourth lines. Falls, the same way: unevenness 1.29 -> 0.82 lines, the longest standstill 14 to 19 -> 5.5 fields.
+
 ## Withdrawn (25 December)
 
 These were given for fin26 and fin27 and are wrong. They came from the measuring build, in which the game keeps its own camera's views and draws by them, so that what a window that follows the man costs in objects drawn did not show:

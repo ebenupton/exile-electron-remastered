@@ -4,6 +4,7 @@
 #   outp NAME PC SLOT KEY ITEMS  an event at each fetch of PC: ITEMS A, X, Y, mADDR.LEN.MASK (memory), iZP.LEN (LEN bytes from the pointer at ZP, + 1), qOFF.LEN (the particle ring's place at its head).  KEY -: every one; 0: only when it is not the last one;
 #                                ADDR: only when it is not the last one with the same byte there (an object's slot)
 #   outr NAME FILE               (2026-12-25, gate/reqs.sh) channel NAME's events (an outp's) written out too, a line each: the loop (process_keys passed), the items' bytes
+#   outb SLOT LO HI FILE         (2026-12-25, gate/memaudit.py) every store by anyone into LO..HI (a bank: with SLOT paged; or main memory), the first 4,000: who, where, the registers
 #   outw NAME LO HI CHANGES      an event at each store by the game (I clear) into LO..HI (main memory): its value; CHANGES 1: only a value that is not the last at that address
 set -e
 R=/Users/ebenupton/exile/port4; O=$R/build/stage/outs; E=$HOME/elkgame; PS=/Users/ebenupton/exile/port/build/min/stage; mkdir -p $O
@@ -27,12 +28,14 @@ for c, m, a in ((0x24, 1, 1), (0x2C, 4, 1), (0x84, 1, 2), (0x94, 2, 2), (0x8C, 4
 STATE = r'''
 	// ---- outs (gate/outs/mkouts.sh)
 	struct OutP { std::string nm; int pc, slot, key; std::vector<std::string> it; long n = 0; FILE *raw = nullptr; uint64_t h = 1469598103934665603ull; std::map<int, std::string> last; std::string cp; };
-	static std::vector<OutP> o_p; static std::vector<OutP> o_w; static int o_spc = -1, o_ssl = 0; static long o_loops = 0; static std::string o_file; static const uint8_t t_mode[256] = {%s}, t_acc[256] = {%s};
+	static std::vector<OutP> o_p; static std::vector<OutP> o_w; static int o_spc = -1, o_ssl = 0; static long o_loops = 0; static std::string o_file; static int b_sl = -1, b_lo = 0, b_hi = -1; static FILE *b_f = nullptr; static long b_n = 0; static const uint8_t t_mode[256] = {%s}, t_acc[256] = {%s};
 	static auto o_dump = [&]() { if(o_file.empty()) return; FILE *f = std::fopen(o_file.c_str(), "w"); if(!f) return; std::fprintf(f, "loops %%ld\n", o_loops); for(auto *L : {&o_p, &o_w}) for(auto &q : *L) std::fprintf(f, "%%s %%ld %%016llx %%s\n", q.nm.c_str(), q.n, (unsigned long long)q.h, q.cp.c_str()); std::fclose(f); };
 	static auto o_add = [](OutP &q, int key, const std::string &b) { if(key >= 0) { auto &l = q.last[key]; if(l == b) return; l = b; } if(q.raw) { std::fprintf(q.raw, "%%ld ", o_loops); for(unsigned char c : b) std::fprintf(q.raw, "%%02x", c); std::fprintf(q.raw, "\n"); } q.n++; for(unsigned char c : b) { q.h ^= c; q.h *= 1099511628211ull; } if(key >= 0) { q.h ^= (unsigned)key & 255; q.h *= 1099511628211ull; } };
 ''' % (",".join(map(str, mode)), ",".join(map(str, acc)))
 HOOK = r'''
 		{ using RT = CPU::MOS6502::Register; auto rb = [&](unsigned a) -> uint8_t { a &= 0xffff; return a < 0x8000 ? m.ram_[a] : a < 0xc000 ? m.roms_[slot & 15][a & 0x3fff] : m.os_[a & 0x3fff]; };
+			if(b_f && b_n < 4000) { const uint8_t op = rb(pc), md = t_mode[op], ac = t_acc[op]; if(ac & 2) { const unsigned X = m.m6502_.value_of(RT::X) & 255, Y = m.m6502_.value_of(RT::Y) & 255, o1 = rb(pc + 1), o2 = rb(pc + 2); unsigned ea = md == 1 ? o1 : md == 2 ? (o1 + X) & 255 : md == 3 ? (o1 + Y) & 255 : md == 4 ? o1 | o2 << 8 : md == 5 ? (o1 | o2 << 8) + X : md == 6 ? (o1 | o2 << 8) + Y : md == 7 ? rb((o1 + X) & 255) | rb((o1 + X + 1) & 255) << 8 : md == 8 ? (rb(o1) | rb((o1 + 1) & 255) << 8) + Y : 0xffffff;
+				if(int(ea) >= b_lo && int(ea) <= b_hi && (ea < 0x8000 || (slot & 15) == b_sl)) { std::fprintf(b_f, "pc %04x slot %d ea %04x a %02x x %02x y %02x loop %ld\n", pc, slot & 15, ea, unsigned(m.m6502_.value_of(RT::A)) & 255, X, Y, o_loops); std::fflush(b_f); b_n++; } } }
 			if(int(pc) == o_spc && (pc < 0x8000 || slot == o_ssl)) { if(++o_loops % 1000 == 0) { for(auto *L : {&o_p, &o_w}) for(auto &q : *L) { char k[40]; std::snprintf(k, sizeof k, "%ld:%08x,", q.n, unsigned(q.h ^ (q.h >> 32))); q.cp += k; } o_dump(); } }
 			if(o_loops) { for(auto &q : o_p) if(int(pc) == q.pc && (pc < 0x8000 || slot == q.slot)) { std::string b; int key = q.key == -1 ? -1 : q.key < 0 ? 0 : rb(q.key);
 					for(auto &t : q.it) { if(t == "A") b += char(m.m6502_.value_of(RT::A)); else if(t == "X") b += char(m.m6502_.value_of(RT::X)); else if(t == "Y") b += char(m.m6502_.value_of(RT::Y));
@@ -46,6 +49,7 @@ CMD = r'''		else if(cmd == "outs") { std::string a; in >> o_file >> o_ssl >> a; 
 		else if(cmd == "outp") { OutP q; std::string a, k, l, z; in >> q.nm >> a >> q.slot >> k >> l; q.pc = int(std::stoul(a, nullptr, 16)); q.key = k == "-" ? -1 : k == "0" ? -2 : int(std::stoul(k, nullptr, 16)); std::stringstream ls(l); while(std::getline(ls, z, ',')) q.it.push_back(z); o_p.push_back(q); std::printf("@ok\n"); }
 		else if(cmd == "outw") { OutP q; std::string a, b; int d; in >> q.nm >> a >> b >> d; q.pc = int(std::stoul(a, nullptr, 16)); q.slot = int(std::stoul(b, nullptr, 16)); q.key = d; o_w.push_back(q); std::printf("@ok\n"); }
 		else if(cmd == "outr") { std::string n, f; in >> n >> f; for(auto &q : o_p) if(q.nm == n) { q.raw = std::fopen(f.c_str(), "w"); std::setvbuf(q.raw, nullptr, _IOLBF, 1 << 16); } std::printf("@ok\n"); }
+		else if(cmd == "outb") { std::string a, b, f; in >> b_sl >> a >> b >> f; b_lo = int(std::stoul(a, nullptr, 16)); b_hi = int(std::stoul(b, nullptr, 16)); b_f = std::fopen(f.c_str(), "w"); std::printf("@ok\n"); }
 		else if(cmd == "outq") { o_dump(); std::printf("@ok\n"); }
 '''
 x = open(PS + '/s43/tn/elkx.cpp').read()

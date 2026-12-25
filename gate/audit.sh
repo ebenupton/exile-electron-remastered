@@ -1,0 +1,9 @@
+#!/bin/bash
+# gate/audit.sh NAME [again]: what the state gates (tn, posab, the oracle: the measuring build) cannot see (the coordinator, 2026-12-25, after P89): 1 memory: every byte of code and constant data, in main memory and the four banks, as 250 scenes of the PRODUCT, the whole recording and a session from the disc leave it (gate/memaudit.py; the known changes:
+# gate/memaudit.ok); 2 paths: what the product runs and no run of the measuring build does (gate/paths.py: a list, for reading: a routine new in it needs a check of its own); 3 the squares that enter (gate/entered.py) and 4 the views (gate/views.py), the two product-only routines, on the 6502 model against their definitions.  "AUDIT PASS"
+cd "$(dirname "$0")/.."; . bench/env.sh; N=$1; q=0
+[ -n "$2" ] && [ -d $BS/aud-$N ] || { bench/audset.sh $N; bench/audset.sh $N v; bench/audrec.sh $N; python3 gate/viewflow.py $N | tail -1; python3 gate/memaudit.py take $BS/aud-disc-$N $N; }
+for s in "$BS/aud-$N $BS/aud-disc-$N" "$BS/aud-${N}v $BS/audrec-${N}v"; do python3 gate/memaudit.py see $s > $BS/aud-$N/verdict || q=$((q + 1)); grep -A20 MEMAUDIT $BS/aud-$N/verdict | cut -c1-160; done      # (the product, and the disc; the measuring build, and the whole recording: each by its own addresses)
+python3 gate/paths.py $BS/aud-$N $BS/aud-${N}v $BS/audrec-${N}v > $BS/aud-$N/paths; sed -n '1,2p;$p' $BS/aud-$N/paths; awk '/^   /{print $1, $2}' $BS/aud-$N/paths | sort > $BS/aud-$N/paths.names; comm -23 $BS/aud-$N/paths.names <(sort gate/paths.ok) > $BS/aud-$N/paths.new; if [ -s $BS/aud-$N/paths.new ]; then q=$((q + 1)); echo "PATHS FAIL: run by the product alone and not looked at (gate/paths.ok): $(tr '\n' ',' < $BS/aud-$N/paths.new)"; else echo "PATHS PASS"; fi
+python3 gate/entered.py $BS/tree-$N || q=$((q + 1)); python3 gate/views.py $BS/tree-$N || q=$((q + 1))
+[ $q = 0 ] && echo "AUDIT PASS ($N)" || echo "AUDIT FAIL: $q ($N)"; exit $q
