@@ -8,7 +8,8 @@ for n in N:
         for ax in (0, 1):
             if c[z] < 100 or (ax == 0 and z in (2, 3)) or (ax == 1 and z in (0, 1)): continue
             r[f'{K.K[z]} {"across" if ax == 0 else "down"}'] = (O[ax]['now'][1][z] / c[z] * 50, O[ax]['now'][0][z] / c[z] * 50, (sq[z][ax] / c[z]) ** .5)
-    m = sum(c.values()); r['ALL across'] = (sum(O[0]['now'][1].values()) / m * 50, sum(O[0]['now'][0].values()) / m * 50, (sum(v[0] for v in sq.values()) / m) ** .5); r['ALL down'] = (sum(O[1]['now'][1].values()) / m * 50, sum(O[1]['now'][0].values()) / m * 50, (sum(v[1] for v in sq.values()) / m) ** .5)
+    m = sum(c.values()); T = lambda ax, w: sum(v for z, v in O[ax]['now'][w].items() if z >= 0)      # (only the fields of the eight kinds, as they alone are divided by: with the unclassified ones (-1) in the sum too, the totals first given on 25 Dec were a third too high: 9.6 across for 7.0)
+    for ax, w in ((0, 'ALL across'), (1, 'ALL down')): r[w] = (T(ax, 1) / m * 50, T(ax, 0) / m * 50, (sum(v[ax] for z, v in sq.items() if z >= 0) / m) ** .5)
     e = {f"{ax} {cl[0]}-{cl[1]}": E.summ(F) for (ax, cl), F in ev.items()}; f = np.concatenate([x[3:][x[3:] <= 60] for x in (np.fromfile(f'{B}{kd}-{n}/{l}/fields.bin', '<u2').astype(int) for l in os.listdir(f'{B}{kd}-{n}') if os.path.exists(f'{B}{kd}-{n}/{l}/fields.bin'))]); s = np.sort(f)[::-1]
     R[n] = (r, e, (f.mean(), s[:len(s) // 100].mean(), s[0], 100 * beh['still'] / max(1, beh['n'])), {ax: (100 * ap[ax][0] / max(1, sum(ap[ax].values()))) for ax in (0, 1)})
 w = max(len(n) for n in N) + 20; print('gone back a second (reversals; jumps rms)'.ljust(24)); print(''.ljust(20) + ''.join(n.rjust(24) for n in N))
