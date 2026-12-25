@@ -46,9 +46,30 @@
 \ (st) the driver's constants and zero page: main/sndz.6502 (included first by main/layout.6502)
 SND_A = &0236
 SND_B = &0100
-ORG SND_A
+ORG LK_Q
 GUARD &0300
 .snd_a_start
+\ ---- lk_q (E87): in the game's copy of the tile bank the tail's first square comes by here (tile/pf.6502 pt_ff; main/mkbanks.py): if a drawing waits, and the window is not far behind, this tail makes none, and the next one does.
+\ The man's image is some thirty units more than what a tail with two squares has left: he was passed over, asked for a tail without (E56), and was shown a field after his step.  That bank paged, not timed
+.lk_q
+    LDA lq_f
+    BNE lq_1
+    LDA LW_WW
+    BEQ lq_2
+    JSR TL_FAR
+    BCS lq_2
+    INC lq_f
+    PLA
+    PLA
+    LDA #1
+    STA PF_YF
+    JMP TL_FY
+.lq_1
+    DEC lq_f
+.lq_2
+    JMP TL_FILL
+.lq_f       EQUB 0
+ASSERT P% = SND_A
 \ ---- snd_run: the field's tick (st): from the stub in a field that is only its frame (I set), or in a tail-less field that
 \ finds the last tick's items still owed (main/lowsd.6502).  If a tick is under way (this is a display end nested into it) it is owed: snd_q counts it and
 \ the tick under way runs it when it is done.  The game's bank is left paged; A, X, Y lost
