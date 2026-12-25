@@ -699,7 +699,7 @@ The bursts begin in the game: its camera moves 0, 8 or 16 lines a loop and hunts
 - When the camera stands the aim stands, wherever it is: no drift of its own.
 - He is kept a square from the window's top and left, and a square of his own from the others (`cm_l`, `cm_out`).
 - A jump is the aim itself moving a square or two and more in one loop (`gf_up` 2, then &80). A start, a restored game: the aim is the camera (`gf_up` 0).
-- The game reads the window only through the views it already took from the true screen. The measuring build (VWM=1) has the same window with the game's own views: its state is the original's at every loop, so there is no other way in.
+- The game reads the window through its views, taken from the true screen: so **a window that follows the man makes the product play another course** than the game's camera would (what enters, what is near). The measuring build (VWM=1) has the same window with the game's own views: its state is the original's at every loop, but it draws by those views, and does not show what the window's place costs (bench/same.py does).
 
 At rest it is looked at every other loop. Variables: &0330 to &033D. Its rare ways: main/page3.6502.
 
@@ -713,9 +713,28 @@ At rest it is looked at every other loop. Variables: &0330 to &033D. Its rare wa
 
 `bench/even.py`, `inview.py`; the same game in both: `bench/likeset.sh`, `like.py`, `likewhere.py`.
 
+### E90: the view keys (2026-12-25)
+
+E85 followed the man alone, and so pulled a view the player had moved away with his keys (`scroll_offset_*`, up to four squares) back to him. `cm_o`, worked out at the top of each axis's turn, is his square and the player's offset; all that E85 does is from there. A view key goes through `cm_pan` (main/snd.6502, page 2): the offset, the aim its square at once, and the target sent there and then (`gs_e`: he may be standing, and nothing else of his sends it). Gate: gate/viewkeys.sh.
+
+### E91: after the game re-centres its camera (2026-12-25)
+
+`o_b2` (a teleport, a death, a new game's first loops) puts the game's camera on him afresh; E85 then found him outside its limits and put him just inside the window's edge, where he stayed. `cm_new` (main/snd.6502, page 2) ends `o_b2`: the aim is the camera, nothing follows, the window jumps there in the next loop but one (`gf_up` 2), as for every far move. Gates: gate/camera.sh, gate/viewflow.py.
+
 ## E86 &7E07 is zero
 On a real ULA a write to &FE07 while the display is fetched shows RAM[&7E07] in that place (tile/ek/docs/ULA-NOTES.md 15.4): thin bars in the margins, two writes a line. The byte is now zero at every such write (`gate/leak.sh`: none of 28 million; fin24: 11.7 million of 27.3).
 - `setup_frame` clears it once a field, after everything that writes the map to the ring, before line 0. A zero byte is nothing to any image (they look at bit 7 first), so what is drawn over it and taken off again leaves no trace.
 - Only the strip could put it back in the window's lines. The idle strip writes a byte and then zero to the same cell, before any mode write. An entering column one of whose cells is &7E00 has its byte in the strip's buffer cleared in the column's own slot (`lk_c`: 24 cycles of what that slot has left; main/mkbanks.py puts it in the game's copy of the bank), at a place worked out in the tail when the step is chosen (`lk_t`: one column in eight can need it).
 - The price, accepted: a black byte, line 7 of the cell at &7E00, in the window at 35% of its places. The picture checks allow that address holding zero and nothing else, and count it.
 
+## E87 (tried, not kept)
+
+A tail with a drawing waiting left its squares at once, so that the man should be drawn in the field of his step: no difference in time, wobble or evenness.
+
+## E88 A large image asks for the first page twice (hot/bf.6502)
+
+Of the pool's two pages the first takes a large image at the even alignment, the second either. E68 sent one to the second as soon as the first was held: there it stood in the way of its own odd image, which has no other place, and every step of a pixel came from the sheet (84 and 198 units; a tail has 192 at the most): fin27's six fields of flicker at 52718. Now what stands still in the first page is sent back to the sheet before the second is tried.
+
+## E89 The hot set by hand at its margin (hot/mksp.py PLEFT, PFIRST)
+
+E72 to E75 took 390 bytes from the hot set. &20/4B (48 bytes, too small for the pool) had gone, and four scenes with it (40303 to 41000: 3 to 5%); &16/7B (140 bytes, which the pool takes) goes instead, and five small images fit. The same game: worst 1% 0.4% better.

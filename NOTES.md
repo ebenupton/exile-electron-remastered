@@ -1,5 +1,39 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
+## 2026-12-25, 02:00: fin28 stopped too; fin29 in its gates
+
+**What the coordinator asked for (his message after fin27's withdrawal), and where it is:**
+1. The long gate's terms: bench/long.py prints the plain figures and the matched ones, the share matched (under a third fails), the loops of 10 or more outside it against the reference's, and an exception only for one scene and loop range that bench/excset.sh has
+   shown to be no slower than fin24 from the same start.  B1 is not relaxed.
+2. Particles: the scripted scenes on the measuring build; the product by bench/partwin.py with three seeds (more29.sh).
+3. bench/same.py for every claim; the withdrawn figures are in REPORT.md as withdrawn.
+4. The player's controls, against the camera:
+
+| control or event | touches the camera | checked by |
+|---|---|---|
+| view keys | yes (fin27's fault) | gate/viewkeys.sh; gate/viewflow.py by the real keys |
+| teleport, near and far; the remembered places; with the view moved; view keys while between places | **yes: a second fault (E91)** | gate/camera.sh near, far, farback, farview, fardown, viewtele |
+| death (he comes back at a remembered place), with the view moved | **yes: the same fault** | camera.sh death, deathview |
+| a new game, first and after another | **yes: the same fault, and an old one (F7)** | viewflow.py |
+| save and go on, load, with the view moved | yes | viewflow.py; gate/proofs.sh 49100 (the view moved) |
+| pause | no | viewflow.py |
+| walking, turning, the view moved or not | yes | camera.sh walk, walkview, turn |
+| the earthquake, the view moved or not | its shudder is the engine's | camera.sh quake, quakeview; QUICK's fxt B, C |
+| pushed, lifted (wind, water, things that carry him), no key down | yes | camera.sh pushed, lifted |
+| the last flight in the ship, 61 teleports, 85 view keys | yes | bench/camrec.sh, gate/camera.py rec: the whole recording |
+| crawling, the booster, the gun's aim, weapons, pockets | not by themselves (he moves, that is all) | the recording has them |
+
+**Found by it:**
+- **E91**: after the game re-centres its camera (teleport, death, a new game's first loops) E85 left the window with him just inside its edge, up to 26 columns and 54 lines off, and it stayed so. The aim is now the game's camera.
+- **An old fault: seen in fin24s as installed (27fa7b0b...), fin24 and fin13; fin12's image has the same bytes**: F7 (default position) and F0 after a game. The last six bytes of the default position in AUX hold sound code (the default ends at &BEDF, the six are at
+  &BEF9): the new game took its view's offset (47, -115 squares) and what is in the pocket from it. The view keys were dead and the game re-centred its camera again and again. The first game after the disc is loaded was right, so no test saw it
+  (uiflow goes from F7 to F4). Cured in main/super.6502.
+
+**The whole recording is the same game in every build** (the objects' places identical in all 115,570 loops), so B1 is loop for loop. fin29's image: mean 2.320 (fin24 2.330), worst 1% 5.27 (5.45), **but two loops of 10 fields where fin13 and fin24 have at most 9**:
+- 92574 (fin27's 11) is 9 now.
+- 49033 and 49035: the player presses view left and view down together, four times in eight loops. The game's camera goes down first and across afterwards (fin24: 9, 7, 7); the window now goes both ways at once and is there some five loops sooner (10, 6, 10,
+  7, 9). Loops 49030 to 49060: 130 fields against 126 (fin24), 145 (fin13), 111 (fin27, which did not obey). Not cured: to do one direction after the other needs some 40 bytes where 14 are free. **For the user: fin29 is not to be installed before he has said.**
+
 ## 2026-12-25, 01:00: fin27 is withdrawn; fin28 is in its gates
 
 **fin27 had a fault that no gate looked for: the player's view keys (left, right, up, down) did next to nothing.** E85 kept the window on the man, and so pulled a view he had moved away back to him. fin24s, installed, does not have it.
@@ -25,7 +59,7 @@ Gates changed:
 - gate/pfid.sh and gate/whole's step 5: the particle check on the VWM=1 build. Its wind scene is loop 4,800 of the recording, and the SUBSQ=1 build is somewhere else by then (4 particles followed).
 - bench/like.py's figures (the measuring build) leave out what the window's place costs in objects drawn: bench/same.py beside it from now on.
 
-dist/debug: exile-fin28-ungated.ssd (6b90a9d9...) is the one for the card. exile-fin27-ungated.ssd has the view keys' fault: not to be used (for the user to delete).
+dist/debug: (superseded, see above: exile-fin29-ungated.ssd, 2bc5b7a5..., is the one for the card.) exile-fin28-ungated.ssd (6b90a9d9...) exile-fin27-ungated.ssd has the view keys' fault: not to be used (for the user to delete).
 
 ## NOW (kept current; read this first after any interruption)
 **Goal: round eight, below ("THE GOAL"). The user, 2026-12-23 evening: "really beat the hell out of this overnight; tokens no object".** Read-only Opus helpers up to 10 at once; one implementation stream; emulators 6 at nice 10 until

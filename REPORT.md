@@ -2,6 +2,18 @@
 
 Date: 2026-12-24 (the eighth round's section added; the rest is as of 2026-12-23, the sixth round). Disc image: `dist/exile-electron.ssd` is **fin24s**, interim (tag `fin24s`; fin24 beside it as `exile-electron-fin24.ssd`).
 
+## Withdrawn (25 December)
+
+These were given for fin26 and fin27 and are wrong. They came from the measuring build, in which the game keeps its own camera's views and draws by them, so that what a window that follows the man costs in objects drawn did not show:
+
+| said | withdrawn; the product builds, over the loops both play alike (bench/same.py) |
+|---|---|
+| fin27 against fin13: worst 1% of loops 10.1% better, mean 12.2% better | worst 1% 4.2% worse in B2, 2.2% worse in the windows; mean 12.2% and 13.2% better |
+| fin27 against fin24: mean +0.5%, worst 1% +0.5 to +0.9% | mean +4.4%, worst 1% +20% (B2); +4.6%, +22.5% (windows) |
+| "the window cannot alter the game's course" | it does: the screen decides what the game sees. In B2 fin24 stays on fin13's course for 33,896 loops of 34,008, fin27 for 13,772 |
+
+fin27 also did not obey the player's view keys, and left the window up to 26 columns and 54 lines off after a teleport, a death or a new game's start. It was never installed. **Every speed claim against fin24 or fin13 is from now on bench/same.py's, on the product builds.**
+
 ## fin24s: the glitch of the real machine cured (24 December, night)
 
 fin24 with one change (docs/engine-patches.md E81): the display start's two bytes are written 60 us earlier, clear of the point at which a real ULA takes them. The user, with the cure on: "Cure works". Through every gate on its own tree: the whole recording's state and pictures,
