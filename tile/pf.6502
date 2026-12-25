@@ -1400,6 +1400,10 @@ NEXT
 \ ---- the tail: what need not be timed ----------------------------------------------------------------
 .pf_tail
     LDA pf_nf                   \ a target given since the last field (pf_target): taken, with its epoch
+    LSR A                       \ (J1: it came with his new place (P97), whose drawing is this tail's: no step of the tail's own then (pt_tvb: &40), which leaves it 46 units, and he needs some 97: he was passed over, a field or more)
+    ROR A
+    LSR A
+    STA pf_busy
     BEQ pt_n
     LDX #4
 .pt_t
@@ -1417,7 +1421,6 @@ NEXT
     LDA #0
     STA PF_CT
     STA pf_tv
-    STA pf_busy
     JSR pt_bnd
     LDA pf_fm                   \ (section 29, worklist item 36: with no strip under way and the rectangle whole where it is wanted,
     BNE pt_f                    \ pf_fill walks these same five tests to its RTS, twice: made here once)
