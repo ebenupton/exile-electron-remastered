@@ -1,15 +1,15 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
-## 2026-12-25, 23:20: fin36 = E98 in its gates; E97 (the coordinator's A) dropped for the sound
+## 2026-12-25, 23:12: fin36 = E98 in its gates; E97 (the coordinator's A) dropped for the sound
 
 **E97 changes what is heard.** The condition was: the sound unchanged in real play. bench/audio.sh, audio.py (every &FE06 write and every tick, with its place), audsounds.py (from the game's start of a sound to its first write), on the same game, 113,000 frames, 17,849 sounds: no tick missed or doubled more than in fin35 (the same 11 pairs in both: scenes 53000 and 69594, a drawing longer than its field: old, not touched);
 but a tick in the tail looks for new sounds some hundred lines sooner: 18% of sounds begin a field later and 6% sooner, 0.12 of a field (2.3 ms) on the mean. From four waiting (B): 11% and 6%, 0.05. From six: 7.5% and 6%, 0.01 (936 refused).
 **E98**: the sound left alone; with four requests or more waiting and time left, the TAIL runs three of the particles' own units (main/sndl.6502 pu_tl), and E67's owed pass comes after 160 particles, not 52. e98c (two units): 7.4% later, 8.0% sooner, -0.009: the background between two builds.
 Refused on the screen (same game, 51,150 asked) / each particle still / time, mean and worst 1%: fin13 737 / 25.2%; fin35 1,636 / 16.4%; E97 754 / 15.4% / +0.22, +0.8; **e98p = fin36 655 / 16.5% / +0.42, +0.9**; e98c 722 / 20.6% / +0.34, +0.6; e98h (four units, 90) 678 / 14.0% / +0.49, +1.0.
-**RULED (23:40): accepted; install if the gates, the sound on the exact build, the real-play gate, the 220 scenes and the audit all pass; STOP and say so if the final same-game cost is over 0.5% on the mean or 1.0% on the worst 1%.** The cheaper variant's figures (e98c) into REPORT.md. In the queue: gates.sh, more31.sh, post36.sh (the sound, the real-play gate, the 220 scenes, the audit). If refused: branch e97 has A; r8 has E98 merged.
+**RULED (23:13): accepted; install if the gates, the sound on the exact build, the real-play gate, the 220 scenes and the audit all pass; STOP and say so if the final same-game cost is over 0.5% on the mean or 1.0% on the worst 1%.** The cheaper variant's figures (e98c) into REPORT.md. In the queue: gates.sh, more31.sh, post36.sh (the sound, the real-play gate, the 220 scenes, the audit). If refused: branch e97 has A; r8 has E98 merged.
 Trials: to be rebuilt on whichever it is. **Their real-play gate's interval, fixed now, before any result**: whole scenes resampled 4,000 times (bench/pdrops.py), trial less installed, on-screen share: FAIL if the lower end of the 95% interval is above 0.
 
-## 2026-12-25, 23:45: the sound tick that slips a field (fin35: 11 in 113,000 frames; old; not in fin36)
+## 2026-12-25, 23:14: the sound tick that slips a field (fin35: 11 in 113,000 frames; old; not in fin36)
 
 **What**: a frame whose divider is written with no new tick, the next with two. **Which drawings**: all eleven a giant image (the boulder, &39, in 53000: ten; one in 69594) cut in the ring's hidden margin: E73's way: begun in a clean tail, every VISIBLE line first (108 to 147 units of 192), the hidden lines after, past the end of the field; the field's tick is the tail's last act and waits.
 **The start rule's bound was not wrong**: it is applied to the visible lines and held; the hidden ones have none by design, and no window shows them: nothing for flicker (flick.py's "22 displays while lines the window does not show").
