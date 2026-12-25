@@ -3,6 +3,7 @@
 #   outs FILE SLOT PC            the loop's sampling point; FILE rewritten every 1,000 loops: a line a channel: name, events, checksum, then events:checksum at each 1,000 loops
 #   outp NAME PC SLOT KEY ITEMS  an event at each fetch of PC: ITEMS A, X, Y, mADDR.LEN.MASK (memory), iZP.LEN (LEN bytes from the pointer at ZP, + 1), qOFF.LEN (the particle ring's place at its head).  KEY -: every one; 0: only when it is not the last one;
 #                                ADDR: only when it is not the last one with the same byte there (an object's slot)
+#   outr NAME FILE               (2026-12-25, gate/reqs.sh) channel NAME's events (an outp's) written out too, a line each: the loop (process_keys passed), the items' bytes
 #   outw NAME LO HI CHANGES      an event at each store by the game (I clear) into LO..HI (main memory): its value; CHANGES 1: only a value that is not the last at that address
 set -e
 R=/Users/ebenupton/exile/port4; O=$R/build/stage/outs; E=$HOME/elkgame; PS=/Users/ebenupton/exile/port/build/min/stage; mkdir -p $O
@@ -25,10 +26,10 @@ for c, m, a in ((0x24, 1, 1), (0x2C, 4, 1), (0x84, 1, 2), (0x94, 2, 2), (0x8C, 4
                 (0xC4, 1, 1), (0xCC, 4, 1), (0xE4, 1, 1), (0xEC, 4, 1), (0x6C, 9, 1)): op(c, m, a)
 STATE = r'''
 	// ---- outs (gate/outs/mkouts.sh)
-	struct OutP { std::string nm; int pc, slot, key; std::vector<std::string> it; long n = 0; uint64_t h = 1469598103934665603ull; std::map<int, std::string> last; std::string cp; };
+	struct OutP { std::string nm; int pc, slot, key; std::vector<std::string> it; long n = 0; FILE *raw = nullptr; uint64_t h = 1469598103934665603ull; std::map<int, std::string> last; std::string cp; };
 	static std::vector<OutP> o_p; static std::vector<OutP> o_w; static int o_spc = -1, o_ssl = 0; static long o_loops = 0; static std::string o_file; static const uint8_t t_mode[256] = {%s}, t_acc[256] = {%s};
 	static auto o_dump = [&]() { if(o_file.empty()) return; FILE *f = std::fopen(o_file.c_str(), "w"); if(!f) return; std::fprintf(f, "loops %%ld\n", o_loops); for(auto *L : {&o_p, &o_w}) for(auto &q : *L) std::fprintf(f, "%%s %%ld %%016llx %%s\n", q.nm.c_str(), q.n, (unsigned long long)q.h, q.cp.c_str()); std::fclose(f); };
-	static auto o_add = [](OutP &q, int key, const std::string &b) { if(key >= 0) { auto &l = q.last[key]; if(l == b) return; l = b; } q.n++; for(unsigned char c : b) { q.h ^= c; q.h *= 1099511628211ull; } if(key >= 0) { q.h ^= (unsigned)key & 255; q.h *= 1099511628211ull; } };
+	static auto o_add = [](OutP &q, int key, const std::string &b) { if(key >= 0) { auto &l = q.last[key]; if(l == b) return; l = b; } if(q.raw) { std::fprintf(q.raw, "%%ld ", o_loops); for(unsigned char c : b) std::fprintf(q.raw, "%%02x", c); std::fprintf(q.raw, "\n"); } q.n++; for(unsigned char c : b) { q.h ^= c; q.h *= 1099511628211ull; } if(key >= 0) { q.h ^= (unsigned)key & 255; q.h *= 1099511628211ull; } };
 ''' % (",".join(map(str, mode)), ",".join(map(str, acc)))
 HOOK = r'''
 		{ using RT = CPU::MOS6502::Register; auto rb = [&](unsigned a) -> uint8_t { a &= 0xffff; return a < 0x8000 ? m.ram_[a] : a < 0xc000 ? m.roms_[slot & 15][a & 0x3fff] : m.os_[a & 0x3fff]; };
@@ -44,6 +45,7 @@ HOOK = r'''
 CMD = r'''		else if(cmd == "outs") { std::string a; in >> o_file >> o_ssl >> a; o_spc = int(std::stoul(a, nullptr, 16)); o_dump(); std::printf("@ok\n"); }
 		else if(cmd == "outp") { OutP q; std::string a, k, l, z; in >> q.nm >> a >> q.slot >> k >> l; q.pc = int(std::stoul(a, nullptr, 16)); q.key = k == "-" ? -1 : k == "0" ? -2 : int(std::stoul(k, nullptr, 16)); std::stringstream ls(l); while(std::getline(ls, z, ',')) q.it.push_back(z); o_p.push_back(q); std::printf("@ok\n"); }
 		else if(cmd == "outw") { OutP q; std::string a, b; int d; in >> q.nm >> a >> b >> d; q.pc = int(std::stoul(a, nullptr, 16)); q.slot = int(std::stoul(b, nullptr, 16)); q.key = d; o_w.push_back(q); std::printf("@ok\n"); }
+		else if(cmd == "outr") { std::string n, f; in >> n >> f; for(auto &q : o_p) if(q.nm == n) { q.raw = std::fopen(f.c_str(), "w"); std::setvbuf(q.raw, nullptr, _IOLBF, 1 << 16); } std::printf("@ok\n"); }
 		else if(cmd == "outq") { o_dump(); std::printf("@ok\n"); }
 '''
 x = open(PS + '/s43/tn/elkx.cpp').read()
