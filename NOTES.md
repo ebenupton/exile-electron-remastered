@@ -1,5 +1,19 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
+## 2026-12-25, 04:50: fin30 stopped by the leak's gate: an old fault under it; fin31 in its gates
+
+fin30 passed everything up to the measuring sets (flicker: **no field in any set**; state, positions, saves, taint, edge, late, tools, controls, quick, pictures, sound, B1's most 9, long, start, particles requested), and then two gates failed:
+
+**1. LEAK** (16,924 of 204 million writes with &7E07 not zero; fin27 had failed it too, 295 of 142 million: "0 of 28 million", said of fin27, was a smaller set). The leak was a symptom. **The redraw of the squares that enter the view (main/redraw.6502 rd_gen,
+only when the window lags) counted on X being 1 from vw_make; since P89 (24 December, the bytes' round) it is &FE.** Its spans went to &3C0-&3C9, and it judged the squares by old ones: what should be made as its square enters may not have been. Page 3 was empty
+until fin26, so nothing showed; from fin26 on it holds lk_t, which then missed the byte to clear. **fin24, fin24s (installed) and fin25 have it** (fin24 and fin25 seen storing there; fin13 not). Cure (E93): LDX #2. Every elkrun now compares page 3's code
+with the image at its end, and gate/leak.sh fails if a byte is wrong. The measuring build hardly comes by there, so that state, posab and the oracle could not see it.
+
+**2. EVEN**: slow scrolls across (0.15 to 0.3 columns a field). On the same loops of the same game (bench/evenpair.py) one figure of all is worse than fin24's: the unevenness over five fields, 0.12 -> 0.13 to 0.15 columns (the best possible 0.07). Falls: 1.29 -> 0.82, the longest
+standstill 14 to 19 -> 5.5 fields, bursts 20 -> 10.6. The window goes as the man does, and he judders less against it for that. Not relaxed: **for a ruling**.
+
+Gates mended on the way, each with a build known bad still failing: partreq, long (a second exception, the stop at 72569), start (the MOS's own mode change, &FE03 first, fell on line 311).
+
 ## 2026-12-25, 02:20: fin30 in its gates (fin29 stopped: superseded)
 
 The coordinator: do not wait for the user over the two loops of 10; find the bytes; first down, then across, only when both are asked for at once; if it goes in cleanly it is fin30, through every gate and into dist/ if all pass, B1's 9 included, fin24s kept.
@@ -7,7 +21,7 @@ The coordinator: do not wait for the user over the two loops of 10; find the byt
 - B1 before the gates' own run: **most 9 (twice; fin24 four times)**, mean 2.323 (fin24 2.330), worst 1% 5.26 (5.45), 0.1% 6.58 (7.21); 49030 to 49041 at most 8.
 - On the way: a first version set `vm_ec` and so sent the aim back to the camera; gate/viewkeys.sh found it.
 - gate/controls.sh (the view keys, the 15 scenes, the disc by the real keys) is in gate/all.sh. fin30's image passes all three.
-- dist/debug/exile-fin30-ungated.ssd (96d53568...) is the one for the card till the gates are through.
+- dist/debug/exile-fin31-ungated.ssd (d2f08cc3...) is the one for the card till the gates are through (fin30's has the fault above).
 
 **The particle requests' gate (02:35 to 02:50).** fin30: 68,123 taken and 1 dropped, where the rule was "together 68,123". What is taken is counted after the test for the screen, what is dropped before it. The coordinator's terms: the dropped one
 logged and the list of the taken shown to be fin25's (gate/reqs.sh fin30 fin25, gate/reqs.py cmp; after the other gates, before any installing); 3 drops at the most; one dropped on the screen fails. As a rule: exactly 68,123 taken (one missing was on the

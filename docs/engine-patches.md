@@ -744,3 +744,7 @@ Of the pool's two pages the first takes a large image at the even alignment, the
 ## E89 The hot set by hand at its margin (hot/mksp.py PLEFT, PFIRST)
 
 E72 to E75 took 390 bytes from the hot set. &20/4B (48 bytes, too small for the pool) had gone, and four scenes with it (40303 to 41000: 3 to 5%); &16/7B (140 bytes, which the pool takes) goes instead, and five small images fit. The same game: worst 1% 0.4% better.
+
+## E93 The squares that enter while the window lags (main/redraw.6502 rd_gen, 2026-12-25)
+
+`INX` made the axis from an X of 1 that vw_make left; P89 changed vw_make's loops, and X came as &FE. Now `LDX #2`. What it did: the spans of the view now and before went 255 bytes too high (&3C0-&3C9, page 3), so that every square was judged by the spans of the last good pass. gate/leak.sh found it by the leak at &7E07: one of the four bytes is an operand of lk_t.
