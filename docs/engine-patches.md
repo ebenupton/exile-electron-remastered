@@ -715,11 +715,17 @@ At rest it is looked at every other loop. Variables: &0330 to &033D. Its rare wa
 
 ### E90: the view keys (2026-12-25)
 
-E85 followed the man alone, and so pulled a view the player had moved away with his keys (`scroll_offset_*`, up to four squares) back to him. `cm_o`, worked out at the top of each axis's turn, is his square and the player's offset; all that E85 does is from there. A view key goes through `cm_pan` (main/snd.6502, page 2): the offset, the aim its square at once, and the target sent there and then (`gs_e`: he may be standing, and nothing else of his sends it). Gate: gate/viewkeys.sh.
+E85 followed the man alone, and so pulled a view the player had moved away with his keys (`scroll_offset_*`, up to four squares) back to him. `cm_o`, worked out at the top of each axis's turn, is his square and the player's offset; all that E85 does is from there. How a key's move reaches the aim: E92. Gate: gate/viewkeys.sh.
 
 ### E91: after the game re-centres its camera (2026-12-25)
 
 `o_b2` (a teleport, a death, a new game's first loops) puts the game's camera on him afresh; E85 then found him outside its limits and put him just inside the window's edge, where he stayed. `cm_new` (main/snd.6502, page 2) ends `o_b2`: the aim is the camera, nothing follows, the window jumps there in the next loop but one (`gf_up` 2), as for every far move. Gates: gate/camera.sh, gate/viewflow.py.
+
+### E92: the view keys at the original camera's pace (2026-12-25)
+
+A view key moved the aim its whole square at once. With down and left pressed together four times in eight loops (the recording's 49032) the window went both ways at once in double steps, the game had almost none of those fields, and loops of nine took ten (thirteen from the same state with another start of the field). Now the aim has an offset of its own, `cm_h`, in half squares, and once a loop, as the man is plotted, `cm_pw` (main/snd.6502) takes it half a square nearer the player's: down and up first, across when the window has 16 lines or less to go, as the original's camera moves. The same stretch: at most 8. Ordinary scrolling does not come by here: the offset is the player's keys' alone.
+
+The room: `min_start` (71 bytes, run once a start) no longer lies in page 2: it runs from LOWIMG's tail (main/start.6502), under the screen that is not drawn yet.
 
 ## E86 &7E07 is zero
 On a real ULA a write to &FE07 while the display is fetched shows RAM[&7E07] in that place (tile/ek/docs/ULA-NOTES.md 15.4): thin bars in the margins, two writes a line. The byte is now zero at every such write (`gate/leak.sh`: none of 28 million; fin24: 11.7 million of 27.3).

@@ -1,5 +1,14 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
+## 2026-12-25, 02:20: fin30 in its gates (fin29 stopped: superseded)
+
+The coordinator: do not wait for the user over the two loops of 10; find the bytes; first down, then across, only when both are asked for at once; if it goes in cleanly it is fin30, through every gate and into dist/ if all pass, B1's 9 included, fin24s kept.
+- **E92** (docs/engine-patches.md): the view keys at the original camera's pace, half a square a loop, down first and then across. The bytes: min_start out of page 2 (71). The game bank has 8 free, the cold area 15.
+- B1 before the gates' own run: **most 9 (twice; fin24 four times)**, mean 2.323 (fin24 2.330), worst 1% 5.26 (5.45), 0.1% 6.58 (7.21); 49030 to 49041 at most 8.
+- On the way: a first version set `vm_ec` and so sent the aim back to the camera; gate/viewkeys.sh found it.
+- gate/controls.sh (the view keys, the 15 scenes, the disc by the real keys) is in gate/all.sh. fin30's image passes all three.
+- dist/debug/exile-fin30-ungated.ssd (96d53568...) is the one for the card till the gates are through.
+
 ## 2026-12-25, 02:00: fin28 stopped too; fin29 in its gates
 
 **What the coordinator asked for (his message after fin27's withdrawal), and where it is:**
