@@ -195,7 +195,7 @@ if (process.env.POKES && BOOTDISC && process.env.KEYOFF) {   // (pan, an experim
   console.log(`pokes: at main_loop (${rp}): ${process.env.POKES}`); }
 await cmd(`bp ${h(P.process_keys)} ${GMB}`); for (const q of keysetup(P, GMB)) await cmd(q);
 // the oracle's trace starts some loops in (its harness's start): the game runs, keys untouched, to that loop
-const POKE = (process.env.POKE || "").split(";").filter(Boolean).map((x) => { const [l, a, v] = x.trim().split(" "), [n, o] = a.split("+"); if (P[n] === undefined) throw new Error(`POKE: no ${n}`); return [+l, P[n] + +(o || 0), v]; });   // (POKE="LOOP SYMBOL[+N] HEX;...": the game's own bytes set at that loop's process_keys)
+const POKE = (process.env.POKE || "").split(";").filter(Boolean).map((x) => { const [l, a, v] = x.trim().split(" "), [n, o] = a.split("+"); const b = n[0] === "&" ? parseInt(n.slice(1), 16) : P[n]; if (b === undefined) throw new Error(`POKE: no ${n}`); return [+l, b + +(o || 0), v]; });   // (POKE="LOOP SYMBOL[+N] HEX;...": the game's own bytes set at that loop's process_keys)
 const KEYOFF = +(process.env.KEYOFF || 0); let contjust = false;   // (ui: a restored game: its first process_keys is the recording's loop KEYOFF: its keys from there, no run to the trace's first loop)
 if (!KEYOFF) { const r0 = Buffer.alloc(REC); fs.readSync(T, r0, 0, REC, 0); const want = r0[0xc0];
   for (let k = 0; ; k++) { const r = await cmd("run 600"); if (!r.startsWith("@hit") || k > 300) { console.log(`the game did not reach the trace's first process_keys (${r}, ${k} loops): ${JSON.stringify(await regs())}`); process.exit(2); }

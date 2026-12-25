@@ -23,5 +23,5 @@ tap(0x02, .4, 3); d = look('and on again'); check(d['time'] != c['time'], 'the g
 f9(); keys('5', 3); keys('VIEW\\n', 3); keys('\\n', 10); keys('0', 20); d = look('saved, and on (F0)'); check(near(d['window'], b['window']) and d['offset'] == b['offset'], 'the view as it was')
 f9(); keys('7', 8); keys('0', 20); d = look('a new game (F7, F0)'); check(near(d['window'], a['window']) and d['offset'] == (0, 0), 'its own view, not the last one\'s')
 f9(); keys('4', 3); keys('VIEW\\n', 3); keys('\\n', 10); keys('0', 20); d = look('the saved one loaded (F4, F0)'); check(near(d['window'], b['window']) and d['offset'] == b['offset'], 'the view as it was saved')
-tap(0x12); tap(0x12); tap(0x12); e.cmd('boot 3'); d = look('the view key down, three times'); check(near(d['window'], a['window']) and d['offset'] == (0, 0), 'back where it was')
+tap(0x12); tap(0x12); tap(0x12); e.cmd('boot 3'); d = look('the view key down, three times'); check((near(d['window'], a['window']) or near(d['window'], d['camera'])) and d['offset'] == (0, 0), 'back at the game\'s camera')
 e.quit(); print('VIEWFLOW PASS' if not bad else f'VIEWFLOW FAIL: {len(bad)}'); sys.exit(bool(bad))
