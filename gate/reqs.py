@@ -3,7 +3,7 @@
 import sys, os, re, hashlib; R = os.path.dirname(os.path.abspath(__file__)) + '/..'
 sy = lambda T: {m.group(1): int(m.group(2)) for m in re.finditer(r"'(\w+)':(\d+)L?", open(T + '/build/min/e/symbols.txt').read())}
 if sys.argv[1] == 'cmds':
-    T, O = sys.argv[2:4]; S = sy(T); print(f"outs {O}/sums.txt 4 {S['process_keys']:x}"); print(f"outp took {S['pqp_nh']:x} 4 - q0.10"); print(f"outp full {S['pqp_full']:x} 4 - Y,maa.1,m53.1,m55.1,m8b.1,m8d.1,m58.1,m5a.1")
+    T, O = sys.argv[2:4]; S = sy(T); print(f"outs {O}/sums.txt 4 {S['process_keys']:x}"); print(f"outp took {S['pqp_nh']:x} 4 - q0.10"); print(f"outp full {S.get('pqp_drop', S['pqp_full']):x} 4 - Y,maa.1,m53.1,m55.1,m8b.1,m8d.1,m58.1,m5a.1")
     print(f"outr took {O}/took.txt"); print(f"outr full {O}/full.txt"); sys.exit()
 D = R + '/build/stage/bench/rq-'; L = []; bad = 0; want = int(sys.argv[4]) if len(sys.argv) > 4 else 115570
 for n in sys.argv[2:4]:

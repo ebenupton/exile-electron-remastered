@@ -2,6 +2,25 @@
 
 Date: 2026-12-25. Disc image: `dist/exile-electron.ssd` is **fin35** (md5 0d77d9b9211e286a26c8d9ed3788ac93, tag `fin35`), and the same file for the card as `dist/debug/FOR-THE-CARD-fin35.ssd`; fin34 beside it as `dist/exile-electron-fin34.ssd`, fin31 as `dist/exile-electron-fin31.ssd`, fin24s as `dist/exile-electron-fin24s.ssd`. The sections from "The short of it" on are as of 2026-12-23, the sixth round.
 
+## For the user to try: the man redrawn between loops (a trial image, not installed)
+
+`dist/debug/TRIAL-redraw-all-motion.ssd` (af4ded4b588243bde2ed01464c1a44bc; build heldall3, tag trial-redraw-all-motion): fin35, and between two of the game's loops the man is drawn again where the window has moved to, so that on the screen he stands while the background goes by. Drawing only: the game does not know.
+
+How far he slips back a second on the 220 recorded scenes (**emulator only**; fin34 for fin35, which differs by E96 alone):
+
+| | fin24 | fin34/35 | trial |
+|---|---|---|---|
+| all motion, down, lines | 14.4 | 17.6 | 14.8 |
+| all motion, across, pixels | 10.9 | 6.7 | 6.2 |
+| falls | 32.7 | 33.2 | 25.2 |
+| climbs | 38.0 | 34.9 | 29.7 |
+| fast across | 35.9 | 28.6 | 20.2 |
+| slow across | 17.8 | 7.4 | 7.8 (a little worse) |
+
+**The price, against fin35 on the loops both play alike**: mean +2.2% (B2) and +1.9% (windows), worst 1% +1.5% and +0.6%, longest 16 in both. More than the 0.5% allowed for an installed build.
+
+Passed: no flicker in any set; state identical over 115,570 loops and 112 positions; all 68,123 particles on the screen; sound; start; &7E07; 56,057 pictures, 0 wrong, 3,111 with him moved, of them 97 overlapped by another object, 2,208 by a particle, 700 in water. Not run on it: the save proofs, the controls, the disc's menus, the long-loop gate, the memory audit; the real machine.
+
 ## fin35, installed (25 December, evening): fin34 with one rare flicker cured
 
 - **The fault, in fin34 and before**: the store of ready-made images could give nothing with a place just come free; the image was then drawn from the sheet, which for two explosions changing colour together takes longer than a field has: one field with a part missing. No test set of fin34's shows it; a trial build with other timing did (docs/engine-patches.md E96). In 75,310 loops of the recording the store gave nothing twice, both times by this.

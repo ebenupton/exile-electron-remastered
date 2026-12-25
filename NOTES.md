@@ -14,7 +14,9 @@ Every gate, and the audit. **For the card: dist/debug/FOR-THE-CARD-fin35.ssd** (
 - *Particles*, which: loop 68,126 a &6E and a star, 68,261 the jetpack's (&0B), all on the screen. Not from a saved position: only from the start (the ring's phase). With the moves off (h5off) nothing is dropped; with no move while a request waits (h5ring) the same three are: the moves only shift the phase, and at those loops the ring of eight is on the point of filling. **held6**: a full ring is waited for (game/part.6502 pqp_full: the slots empty it; not made after 64 fields), nothing dropped by design; run to loop 68,300 first, then everything.
 - **Pictures**: 56,016 against the map and the drawn records, 0 wrong; 1,535 with him moved, of them 53 overlapped by another object, 970 by a particle, 304 in water (fin35: 55,592, 0 wrong). **Time**, the same loops against fin35: mean +1.1%, worst 1% +1.0% (B2) and +0.6% (windows), longest 16 in both.
 
-**Next**: held5 and heldall3 (steps/trial.sh, running), then their figures (bench/jankset.sh).
+**heldall3 (20:30)** passes all of steps/trial.sh: **dist/debug/TRIAL-redraw-all-motion.ssd**, figures at the top of REPORT.md. It goes into the installed build only at the user's word, and after the full gates.
+**held7** (falls and climbs, one pass; a full ring waited for): steps/trial2.sh runs its 220 scenes, its checks and its whole request list. held6, the same build, stopped at loop 68,126 in the timing-neutral harness only because that lets time pass at named waits alone: pqp_wait is named now (gate/h/elkrun*.mjs vsm). Still to show: that in real time the wait ends (it does if the runs do), and how often it is met.
+A run that spins writes a log without end (13 GB in half an hour): watch the disk.
 
 ## 2026-12-25, 15:43: a fault in the installed build found (E96), cured in fin35, which is in its gates
 

@@ -20,7 +20,7 @@ const RINGDIG = process.env.RINGDIG ? fs.openSync(process.env.RINGDIG, "w") : nu
 const ROOT = "/Users/ebenupton/exile/port", R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
 const LOOPS = +(process.argv[2] || 1e9), PIC = +(process.env.PIC ?? 5), MAXBAD = +(process.env.MAXBAD || 3), FROM = +(process.env.FROM || 0);
 const symf = (f) => Object.fromEntries([...fs.readFileSync(f, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]]));
-const vsm = (P, b) => P.vs_wait === undefined ? "" : ` ${h(P.vs_wait)}:${P.vs_wait < 0x8000 ? 0 : b}:1`;   // (P59: the two-field minimum's wait (game/exile.6502 vs_wait): display ends fall there)
+const vsm = (P, b) => P.vs_wait === undefined ? "" : ` ${h(P.vs_wait)}:${P.vs_wait < 0x8000 ? 0 : b}:1` + (P.pqp_wait === undefined ? "" : ` ${h(P.pqp_wait)}:${b}:1`);   // (pqp_wait, the trial held7: a full ring of particle requests waited for)   // (P59: the two-field minimum's wait (game/exile.6502 vs_wait): display ends fall there)
 const o4m = () => { const s = symf(process.env.SPSYM || `${ROOT}/build/sp/symbols.txt`); return ["sd_w", "dw_wt", "sd_w0", "sd_w1"].filter((n) => s[n] !== undefined).map((n) => ` ${h(s[n])}:${SPB}:1`).join(""); };   // (o4: the sprite bank's wait for an op to be drawn (hot/po.6502 sd_w) is a timing-neutral stall: a field falls there)
 const P = symf(`${B}/symbols.txt`), O = symf(process.env.TRACESYM || `${R}/o/symbols.txt`); const h = (n) => n.toString(16), h2 = (n) => n.toString(16).padStart(2, "0");   // (hot: TRACESYM, the reference trace's own build's symbols, for the pointers' pages (DELTA) when the reference is a port's trace)
 let PFB = 6, SPB = 5, GMB = 4, AXB = 7; P.PF_X = parseInt(/PF_X = &(\w+)/.exec(fs.readFileSync(`${B}/banks.6502`, "utf8"))[1], 16);
