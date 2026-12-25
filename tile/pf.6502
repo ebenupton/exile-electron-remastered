@@ -1399,11 +1399,12 @@ NEXT
 
 \ ---- the tail: what need not be timed ----------------------------------------------------------------
 .pf_tail
-    LDA pf_nf                   \ a target given since the last field (pf_target): taken, with its epoch
-    LSR A                       \ (J1: it came with his new place (P97), whose drawing is this tail's: no step of the tail's own then (pt_tvb: &40), which leaves it 46 units, and he needs some 97: he was passed over, a field or more)
-    ROR A
-    LSR A
+    LDA pf_nf                   \ (first here: main/mkbanks.py reads pf_nf's address from it)  No step of the tail's own (pt_tvb: &40) in
+    ORA pf_tv                   \ the tail that has his new place to draw (J1: the target came with it (P97); a step leaves the tail 46 units, he
+    BEQ P% + 4                  \ needs some 97, and was passed over, a field or more), nor in the one after such a step (J2: four lines a field and
+    LDA #&40                    \ two by turns, not a run of fours and a run of twos)
     STA pf_busy
+    LDA pf_nf                   \ a target given since the last field (pf_target): taken, with its epoch
     BEQ pt_n
     LDX #4
 .pt_t
