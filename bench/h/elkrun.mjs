@@ -434,6 +434,8 @@ if (HITS.length && SPV.kp_n !== undefined) { const dr = await hex("mem 2f78 2"),
   const passes = H["passes"]; if (XH.length) console.log(`  counted (XHITS): ${XH.map(([n]) => `${n} ${H[n]}`).join(", ")}`);
   console.log(`  particles (elkx hits): requests ${H["requests"]}${STORM ? ` and ${stormed} of the test's (STORM)` : ""}, dropped (ring full) ${dr[0] | dr[1] << 8}; opened ${H["opened"]}; made ${H["made"]}; steps ${H["steps"]} (died ${H["died"]}, left across ${H["left across"]}, left up or down ${H["left up or down"]}, met background ${H["met background"]}); units with nothing due ${H["nothing due"]}`);
   const ticks = H["ticks"]; console.log(`  particles: ${ticks} loops' ticks, ${passes} passes begun: ${ticks - passes} loops had no pass of their own (the pass before was not finished: ${(100 * (ticks - passes) / Math.max(ticks, 1)).toFixed(1)}%)`); }
+// (E93, 2026-12-25) page 3's code at the run's end against the image: nothing may have written over it but its own variables (main/page3.6502: &330-&33D, lk_a, the last two bytes)
+let p3bad = null; if (fs.existsSync(`${B}/P3.bin`)) { const im = fs.readFileSync(`${B}/P3.bin`), me = await hex(`mem 300 ${h(im.length)}`); p3bad = []; for (let k = 0; k < im.length - 2; k++) if (me[k] !== im[k] && !(k >= 0x30 && k < 0x3e)) p3bad.push(h(0x300 + k)); console.log(`  page 3's code: ${p3bad.length} bytes unlike the image${p3bad.length ? ": " + p3bad.slice(0, 12).join(" ") : ""}`); }
 const lockr = await cmd("lockr"), leak = await cmd("leak");
 if (process.env.TN) console.log(`  timing-neutral run (TN=${process.env.TN}): ${(await cmd("tnlog")).slice(4)}`);
 console.log(`  raster: ${tim.slice(2).trim()}`);
