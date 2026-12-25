@@ -685,3 +685,37 @@ What went wrong with the start was a write that *moved* (10 us, by the 1 MHz clo
 ## E82 A queued image's cost is of the columns queued
 The long slot spends exactly what the queue's entries say (20 cycles a quantum) and burns the rest. E75 worked a large image's cost out before the odd image's ninth column was taken off it (`ln_9`: in the next page, drawn by the tail). Of a whole image the table had it right (nine as eight); of one cut at the window's left it charged a column too many, 9 quanta a cell row: a slot up to four lines short, and the next field's lock before line 0. The recording never has it; the edge test had it in 55 of 60 seeds, and was right.
 Now `ln_go` sees it when it sets the line up (`PHP` / `PLP`, six bytes). `hot/lntest.py` cuts images with room in the queue too, and stops on the old bank. `XB_CB` is 14: with the tests' records as the game writes them, two cut images of 112,032 were a unit over 13.
+
+## E84 A steady window: behind, not after
+"Long scrolls, particularly vertical falls, seem bursty: slow, then fast catchup (with lots of judder) then repeat" (the user, 24 December). The window went to its target as fast as it could and stood there until the next one: in falls of 1.5 to 2.5 lines a field fin24 showed 0 lines in 27% of the fields and 4 in 24%.
+- The tail makes a second vertical step only when the window is more than 16 lines behind (`PF_TV`; it was 4, and 2 in fin25). Eight lines a loop are then 2 2 2 2, not 4 4 0 0.
+- The last four lines at half the pace (`pt_sl`): 2 2 2 0 2, not a sprint and a stop. In the game's copy of the bank the routine is in main memory (`lk_s`, main/page3.6502) and its place has `lk_c` (E86).
+- Four squares a tail (E71) only from 16 lines behind too (`PF_FR`): the window is some lines behind as a rule now, and two leave the drawing its time.
+
+## E85 The window's aim is not the game's camera
+The bursts begin in the game: its camera moves 0, 8 or 16 lines a loop and hunts. In a steady fall of 12 a loop it stands for seven loops, goes at 8, then at 16, and stands again, two seconds a turn, while the man slides down the view and back. That is the game's state and stays. The window has an aim of its own (`cm_p`; game/gfx.6502, `vw_make`):
+- While the camera moves, and `CMN` (7) loops more, the aim moves as the man does; and, while the camera moves, an eighth of the way to it a loop.
+- Only the way the camera last went (`cm_d`): when he turns back he moves in the view. Each step back would be another on again; it was two thirds of what the first form cost.
+- When the camera stands the aim stands, wherever it is: no drift of its own.
+- He is kept a square from the window's top and left, and a square of his own from the others (`cm_l`, `cm_out`).
+- A jump is the aim itself moving a square or two and more in one loop (`gf_up` 2, then &80). A start, a restored game: the aim is the camera (`gf_up` 0).
+- The game reads the window only through the views it already took from the true screen. The measuring build (VWM=1) has the same window with the game's own views: its state is the original's at every loop, so there is no other way in.
+
+At rest it is looked at every other loop. Variables: &0330 to &033D. Its rare ways: main/page3.6502.
+
+| | fin24 | fin27 |
+|---|---|---|
+| unevenness, falls of 1.5 to 2.5 lines a field (the best that steps of two allow: 0.75) | 1.31 | 0.82 |
+| over five fields, as an eye follows it (0.17) | 0.74 | 0.40 |
+| the longest standstill in such a fall, fields | 13.8 | 4.8 |
+| fields with some of the man cut off | 17.0% | 0.7% |
+| behind the target, lines, mean | 3.4 | 9.1 |
+
+`bench/even.py`, `inview.py`; the same game in both: `bench/likeset.sh`, `like.py`, `likewhere.py`.
+
+## E86 &7E07 is zero
+On a real ULA a write to &FE07 while the display is fetched shows RAM[&7E07] in that place (tile/ek/docs/ULA-NOTES.md 15.4): thin bars in the margins, two writes a line. The byte is now zero at every such write (`gate/leak.sh`: none of 28 million; fin24: 11.7 million of 27.3).
+- `setup_frame` clears it once a field, after everything that writes the map to the ring, before line 0. A zero byte is nothing to any image (they look at bit 7 first), so what is drawn over it and taken off again leaves no trace.
+- Only the strip could put it back in the window's lines. The idle strip writes a byte and then zero to the same cell, before any mode write. An entering column one of whose cells is &7E00 has its byte in the strip's buffer cleared in the column's own slot (`lk_c`: 24 cycles of what that slot has left; main/mkbanks.py puts it in the game's copy of the bank), at a place worked out in the tail when the step is chosen (`lk_t`: one column in eight can need it).
+- The price, accepted: a black byte, line 7 of the cell at &7E00, in the window at 35% of its places. The picture checks allow that address holding zero and nothing else, and count it.
+

@@ -45,6 +45,8 @@ What is not as pure as the roles say, and why:
 | zero page &E0-&FB | the sound driver (&F9 `snd_act`), &FB the tail's time left |
 | &0100-&012E | the sound driver's `snd_w2`, `pm_nst`; the sheet span's staged variables (`xz_*`), the particles' staged clip |
 | &0236-&02FF | `snd_run`, `min_start`, redraw's variables, `vw_make`'s leads and flags (`VM_ML`) |
+| &0300-&03FB | (E85, E86: main/page3.6502; the loader brings it down with the sound driver) `gs_r`, the window's jumps; &0330-&033D the window's aim (`cm_*`); `cm_out`; `lk_s`, the tile bank's `pt_sl`; `lk_t`, the leak byte's place. The MOS has it until the game starts and after SHIFT+f9 |
+| free | &0206-&0235 (48), &03FC-&03FF; not the stack page: some scenes push to &0150 (`gate/glitch/used.sh`: what no run touches) |
 | &0400-&0517 | low: the banks' numbers, `lw_kbd`, `pf_start`; `f9_arm`; `snd_w1`, `snd_rx` |
 | &0518-&061C | the sound driver's tables (envelopes, the channels' state, volume: P20), at fixed places for the spr bank's tick items |
 | &061D-&27FF | **the game's cold pass** (`; Area: cold`), then cold glue: `wpub`, `redraw`, `vwe` (vw_make's long way, the game's part), `gfxc`, `sndc` |
