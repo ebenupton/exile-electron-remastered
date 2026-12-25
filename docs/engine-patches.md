@@ -761,3 +761,7 @@ He is drawn in the first tail after his place is published in 92% of loops over 
 
 Tried, not kept: the last lines at full pace, or half pace for two lines only (no difference to him, the window less even).
 
+## E96 The pool looks again (hot/bf.6502 bf_get, 2026-12-25)
+
+A place in the pool is free when no record shows its image and no queued job reads its page. If none is, `bf_get` waits for the ops and the jobs and looks again; only when nothing is waiting does it take the image from the sheet. It asked that *after* the look: a tail between the two could do the last jobs, and then nothing waited, the place was free, and the sheet was taken all the same. Two explosions changing colour every loop: 142 and 152 units, more than a tail has: a field of flicker. Now what waits is noted before the look (`bg_w`'s operand).
+In 75,310 loops of the recording the pool took the sheet twice, both times by this. The fault is as old as the wait; fin34 and before have it, and none of their test sets shows a flicker from it: the trials' other timing did. `hot/bftest.py` forces it (fin34: fails).

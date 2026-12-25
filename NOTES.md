@@ -1,5 +1,10 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
+## 2026-12-25, 16:00: a fault in the installed build found (E96), cured in fin35, which is in its gates
+
+The pool can take an image from the sheet with a place just freed (docs/engine-patches.md E96): a field of flicker when two explosions change colour together and a tail comes at the wrong moment. In fin34 and everything before it with the wait; no test set of theirs shows it. **fin35** = fin34 + E96. In its gates since 16:00, then steps/trial.sh for held5 (falls and climbs) and heldall3 (all motion), both with E96.
+How it was found: held4 failed flicker by one field in B1 (loop 75,295): build/stage/an-75296 (see.py, see2.py). heldall2 passed flicker.
+
 ## 2026-12-25, 15:00: fin34 INSTALLED (dist/exile-electron.ssd, 8fa4f0f0...; tag fin34); fin31 beside it (dist/exile-electron-fin31.ssd)
 
 Every gate passes, and gate/audit.sh. What was looked at by hand:
