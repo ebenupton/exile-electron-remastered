@@ -1,5 +1,14 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
+## 2026-12-25, 19:00: fin35 INSTALLED (dist/exile-electron.ssd, 0d77d9b9...; tag fin35); fin34 and fin31 beside it
+
+Every gate, and the audit. **For the card: dist/debug/FOR-THE-CARD-fin35.ssd** (fin31's and fin34's there are now for the user to delete).
+- gate/memaudit.py's listing: a run of code lines goes whole to the bank whose bytes it is (it was line by line, by the first byte: hot labels named places in AUX, and E96 moved them). memaudit.ok and paths.ok made again with the true names; fin34 and fin35 give the same set; looked at: spr km_w+258 (the particle's speed held at &7F or &80: known as bf_b before), pl_end+7 (the ring's wrap), &BFDC, &BFEB, &BFF6 (the banks' numbers, the loader's). fin30's scene 75000 still fails (page 3's lk_t, lk_1).
+- after.sh's own bench/long.py fails always: it runs before `like` and the exceptions are there; more31.sh's is the one that counts.
+- steps/holdany.sh stop|go PATTERN pauses any script of ours and all it started.
+
+**Next**: held5 and heldall3 (steps/trial.sh, running), then their figures (bench/jankset.sh).
+
 ## 2026-12-25, 15:43: a fault in the installed build found (E96), cured in fin35, which is in its gates
 
 The pool can take an image from the sheet with a place just freed (docs/engine-patches.md E96): a field of flicker when two explosions change colour together and a tail comes at the wrong moment. In fin34 and everything before it with the wait; no test set of theirs shows it. **fin35** = fin34 + E96. In its gates since 15:43, then steps/trial.sh for held5 (falls and climbs) and heldall3 (all motion), both with E96.

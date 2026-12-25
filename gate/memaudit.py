@@ -21,21 +21,27 @@ def listing(T, im):          # where instructions lie, by the assemblers' listin
     for f, sl in (('min/e/compile.txt', (2,)), ('sp/compile.txt', (1, 3)), ('pf/compile.txt', (0,)), ('pf/aux.txt', (3,)), ('pf/auxt.txt', (3,))):
         p = f'{T}/build/{f}'
         if not os.path.exists(p): continue
-        w = []
+        blk = []; w = []; end = None          # (2026-12-25: a run of lines one after another in memory is judged whole, and goes to the bank whose bytes it is: a line alone went to every bank with the same first byte there, and a hot label named places in AUX: fin35's E96 moved those labels, and two known places came up as new)
+        def close():
+            if not blk: return
+            sc = {s: np.mean([bool(reg(pc, s) + len(b) <= len(im) and (im[reg(pc, s):reg(pc, s) + len(b)] == b).all()) for pc, b, _, _ in blk]) for s in (sl if blk[0][0] >= 0x8000 else (0,))}; top = max(sc.values())
+            for s in [s for s, v in sc.items() if v == top and v > .5]:
+                k = 0 if blk[0][0] < 0x8000 else s + 1
+                for pc, b, isop, names in blk:
+                    a = reg(pc, s)
+                    for x in names: lab[k].append((a, x))
+                    if isop and im[a] == b[0]: ins[a] = len(b)
+            blk.clear()
         for l in open(p, encoding='latin-1'):
             m = re.match(r'^\.(\w+)', l)
             if m: w.append(m[1]); continue
             m = re.match(r'^\s+([0-9A-F]{4})\s+((?:[0-9A-F]{2} ?)+)\s*(.*)$', l)
             if not m: continue
-            pc = int(m[1], 16); b = np.array([int(x, 16) for x in m[2].split()], 'u1'); isop = re.match(r'[A-Z]{3}\b', m[3]) is not None; hit = False
+            pc = int(m[1], 16); b = np.array([int(x, 16) for x in m[2].split()], 'u1')
             if pc >= 0xC000: w = []; continue
-            for s in (sl if pc >= 0x8000 else (0,)):
-                a = reg(pc, s)
-                if a + len(b) <= len(im) and im[a] == b[0]:
-                    hit = True; k = 0 if pc < 0x8000 else s + 1
-                    for x in w: lab[k].append((a, x))
-                    if isop: ins[a] = len(b)
-            if hit or not isop: w = []
+            if pc != end: close()
+            blk.append((pc, b, re.match(r'[A-Z]{3}\b', m[3]) is not None, w)); w = []; end = pc + len(b)
+        close()
     for x in lab: x.sort()
     return ins, lab
 STO = {0x8D: 3, 0x8E: 3, 0x8C: 3, 0xCE: 3, 0xEE: 3, 0x0E: 3, 0x4E: 3, 0x2E: 3, 0x6E: 3, 0x9D: 4, 0x99: 4, 0xDE: 4, 0xFE: 4, 0x1E: 4, 0x5E: 4, 0x3E: 4, 0x7E: 4}

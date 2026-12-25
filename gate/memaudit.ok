@@ -5,33 +5,16 @@ game OPCODE L3642
 game OPCODE L3670
 game OPCODE dws_n*
 game OPCODE process_objects
-game aimed-elsewhere booster_collected by background_strip_cache_sprite/sprite_offset_a_lookup
-game aimed-elsewhere fire_immunity_collected by background_strip_cache_sprite/sprite_offset_a_lookup
-game aimed-elsewhere icer by background_strip_cache_sprite/sprite_offset_a_lookup
-game aimed-elsewhere keys_collected by background_strip_cache_sprite/sprite_offset_a_lookup
-game aimed-elsewhere mushroom_pill_collected by background_strip_cache_sprite/sprite_offset_a_lookup
-game aimed-elsewhere pistol by background_strip_cache_sprite/sprite_offset_a_lookup
-game aimed-elsewhere player_deaths by background_strip_cache_sprite/sprite_offset_a_lookup
-game aimed-elsewhere protection_suit_collected by background_strip_cache_sprite/sprite_offset_a_lookup
-game aimed-elsewhere radiation_pill_collected by background_strip_cache_sprite/sprite_offset_a_lookup
 game aimed-elsewhere screen_offset_y by screen_offset_x/screen_offset_x_low/secondary_object_stack_energy_and_low
 game aimed-elsewhere screen_offset_y_low by screen_offset_x_low/secondary_object_stack_energy_and_low/secondary_object_stack_type
 game aimed-elsewhere scroll_offset_y by scroll_offset_x
-game aimed-elsewhere whistle1_collected by background_strip_cache_sprite/sprite_offset_a_lookup
-game aimed-elsewhere whistle2_collected by background_strip_cache_sprite/sprite_offset_a_lookup
 game operand dws_n*
 game operand game_end+1
 game operand game_end+16
 game operand game_end+27
 hot OPCODE eu_c
 hot OPCODE ln_b*
-hot OPCODE ln_e
 hot OPCODE ln_e*
-hot nostore ab_dl
-hot nostore pa_fa
-hot nostore pa_lo
-hot nostore pa_rol2
-hot nostore pa_rol3
 hot nostore qd_n
 hot operand ipc_back+22
 hot operand ipc_back+33
@@ -51,10 +34,8 @@ spr OPCODE u_hf
 spr OPCODE u_wr
 spr aimed-elsewhere a_t by a_pal
 spr nostore ab_o2
+spr nostore aux_end
 spr operand aux_end+10
-spr operand sq_in+117
-spr operand sq_in+132
-spr operand sq_in+143
 tile OPCODE cj_step
 tile OPCODE pf_jf_j
 tile OPCODE pf_jf_j+2

@@ -1,11 +1,5 @@
-game L3EC4
 game cm_7
-game explosion_loop_y
-game gs_mx
-game pfa
-game pfa_1
 game plot_background_square
-game possibly_get_speed_to_y_based_on_same_square
 game tf_op
 game vm_dl
 game vm_l
@@ -24,8 +18,6 @@ main rd_gen
 main rl
 main rn
 main ro
-main sv_v2
 main vf_l
-spr bf_b
-spr kf_cr
+spr km_w
 spr pl_end

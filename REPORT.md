@@ -1,8 +1,16 @@
 # Report: the tidy build (port4) against the baseline (`port` @ `5968c52`)
 
-Date: 2026-12-25. Disc image: `dist/exile-electron.ssd` is **fin34** (md5 8fa4f0f0b3078ad14cd7a32144a6b1bc, tag `fin34`), and the same file for the card as `dist/debug/FOR-THE-CARD-fin34.ssd`; fin31 beside it as `dist/exile-electron-fin31.ssd`, fin24s as `dist/exile-electron-fin24s.ssd`. The sections from "The short of it" on are as of 2026-12-23, the sixth round.
+Date: 2026-12-25. Disc image: `dist/exile-electron.ssd` is **fin35** (md5 0d77d9b9211e286a26c8d9ed3788ac93, tag `fin35`), and the same file for the card as `dist/debug/FOR-THE-CARD-fin35.ssd`; fin34 beside it as `dist/exile-electron-fin34.ssd`, fin31 as `dist/exile-electron-fin31.ssd`, fin24s as `dist/exile-electron-fin24s.ssd`. The sections from "The short of it" on are as of 2026-12-23, the sixth round.
 
-## fin34, installed (25 December, afternoon): a little less judder in diagonals
+## fin35, installed (25 December, evening): fin34 with one rare flicker cured
+
+- **The fault, in fin34 and before**: the store of ready-made images could give nothing with a place just come free; the image was then drawn from the sheet, which for two explosions changing colour together takes longer than a field has: one field with a part missing. No test set of fin34's shows it; a trial build with other timing did (docs/engine-patches.md E96). In 75,310 loops of the recording the store gave nothing twice, both times by this.
+- **The game's output is fin34's**, event for event over the whole recording; the state identical. Judder: nothing in it is changed; fin34's figures below stand.
+- **Speed against fin34**, the loops both play alike: B2 mean 0.0%, worst 1% -0.6%; windows 0.0%, 0.0%; longest 16 in both. Loops of ten fields or more are 44 for 39 and 40 for 34, of eight or more 245 for 261: some nines have become tens and other loops shorter; no scene's total is longer by more than a field where they differ.
+- Every gate passes, and what stands from fin34 (evenness, targets, fin24's long loops) stands. Not run on the real machine.
+- **The memory audit was mended**: it named some places by labels of the wrong bank, so a few things had been approved under wrong names. Each was looked at again under its own; nothing was wrong. A build known bad (fin30) still fails it.
+
+## fin34, installed until fin35 (25 December, afternoon): a little less judder in diagonals
 
 How far the man slips back on the screen against his own motion, a second (220 recorded scenes; the range is the measure's noise: which scenes were taken; **emulator only**):
 
