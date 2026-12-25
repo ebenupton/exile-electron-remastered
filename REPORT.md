@@ -2,6 +2,20 @@
 
 Date: 2026-12-25. Disc image: `dist/exile-electron.ssd` is **fin35** (md5 0d77d9b9211e286a26c8d9ed3788ac93, tag `fin35`), and the same file for the card as `dist/debug/FOR-THE-CARD-fin35.ssd`; fin34 beside it as `dist/exile-electron-fin34.ssd`, fin31 as `dist/exile-electron-fin31.ssd`, fin24s as `dist/exile-electron-fin24s.ssd`. The sections from "The short of it" on are as of 2026-12-23, the sixth round.
 
+## A loss not reported until now: particles refused (found 25 December; in every installed build since fin15, fin35 among them)
+
+The game asks for its particles (jetpack, explosions, plasma, stars ...) through a queue of eight, which the picture's spare slots empty. When it is full a request is lost. **Asked for on the screen and lost**, in real time over B2's 112 positions (**emulator only**; the range is from resampling the scenes):
+
+| | the same game, loop for loop (measuring builds): 51,150 asked | as played (products): 51,550 asked |
+|---|---|---|
+| fin13 | 737, 1.4% (0.5 to 2.7) | 819, 1.6% |
+| fin24 | 2,125, 4.2% (2.0 to 7.0) | |
+| fin31 | 1,715, 3.4% | |
+| fin35, installed | 1,636, 3.2%: +1.8 points on fin13 (+0.9 to +2.7) | 2,042, 4.0%: +2.4 points (+1.3 to +3.6) |
+
+More than half are stars. Most are in some twenty busy scenes (72209, 68541, 53906). Two steps brought it: **fin15** (loops a tenth shorter: the same requests, less time: 789 -> 1,319) and **fin21** (E67: particles are moved every three loops even while requests wait: 930 -> 2,098). E67 was not for nothing: without it each particle stood still longer.
+The figures first given (fin13 1.5%, fin35 4.7%) were not alike: since P92 the newer builds count requests off the screen as well. The gate that should have seen it runs in the measuring mode, whose queue has time to empty; bench/pdrops.sh and pdrops.py are the real-play gate now.
+
 ## For the user to try: the man redrawn between loops (a trial image, not installed)
 
 `dist/debug/TRIAL-redraw-all-motion.ssd` (af4ded4b588243bde2ed01464c1a44bc; build heldall3, tag trial-redraw-all-motion): fin35, and between two of the game's loops the man is drawn again where the window has moved to, so that on the screen he stands while the background goes by. Drawing only: the game does not know.
