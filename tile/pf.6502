@@ -1465,6 +1465,8 @@ NEXT
     DEX
 .pt_wx
     STX pf_req
+    LDA #0
+    STA pf_t+3
     SEC
     LDA pf_tgy
     SBC pf_y
@@ -1474,23 +1476,18 @@ NEXT
     AND #&1F
     TAY
     ORA pf_t+2
-    BEQ pt_wy
+    BEQ pt_h
     LDA #8                      \ (down)
     CPY #&10
     BCC pt_wy1
     LSR A
 .pt_wy1
+    TAY
     ORA pf_req
     STA pf_req
-.pt_wy
     \ the vertical move wanted, if the grid has the squares for it
-    LDA #0
-    STA pf_t+3
-    LDA pf_req
-    AND #12
-    BEQ pt_h
     LDX #3                      \ (bit 3 down: move 3; bit 2 up: move 4)
-    CMP #8
+    CPY #8
     BEQ pt_v1
     INX
 .pt_v1
@@ -1537,8 +1534,10 @@ NEXT
     STA pf_done
     JSR pt_bnd
     JMP pt_re
-.pt_h4                          \ (J4) lines wanted, which this tail may not make: the slot makes them if its last step (or this tail's) was not of lines: with a column
-    LDA pf_done                 \ wanted too they waited two fields in three, and the window went down in bursts
+.pt_h4                          \ (J4) lines wanted, which this tail may not make by J1's or J2's bar alone: the slot makes them if its last step was not of lines: with a column wanted
+    EOR #&40                    \ too they waited two fields in three, and the window went down in bursts.  (After squares made: the column: a slot that makes lines leaves
+    BNE pt_h5                   \ the particles less time, and their ring filled)
+    LDA pf_done
     AND #12
     BEQ pt_vo
 .pt_h5
