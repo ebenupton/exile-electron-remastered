@@ -168,7 +168,10 @@ def build(base, cbase=None):
             if e + H > len(cb): cb += bytes(e + H - len(cb))
             assert not any(b & 0x88 for b in cb[e:e + H]), f'sprite &{s:02X}: the column after its last is not empty'
     return bytes(blob), where, hs, bytes(cb)
+# (E89) left out: an image the pool takes, too seldom drawn for its 146 bytes; first: one it does not take, whose scenes (40303 to 41000) lost 3 to 5% without it
+PLEFT, PFIRST = {(0x16, 0x7B, 1)}, {(0x20, 0x4B, 0)}
 if HOTCAP:                          # (repick) pick(): greedy by rank against the placed size
+    if _env('SP_BYHAND', 1): U = [q for q in U if tuple(q[:3]) in PFIRST] + [q for q in U if tuple(q[:3]) not in PLEFT | PFIRST]
     for q in U:
         W_ = (D.tab('sprite_width_lookup', q[0]) >> 4) + 1; H_ = (D.tab('sprite_height_lookup', q[0]) >> 3) + 1
         if ((W_ + 2) // 2) * H_ > 256: continue
