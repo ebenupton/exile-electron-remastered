@@ -1,5 +1,28 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
+## 2026-12-25: the push on judder: fin33 in its gates (NOT installed yet; fin31 is), a trial image beside it
+
+The user's words: "One more hard push on judder/jank". Everything here is from the emulator.
+
+**The measure** (bench/jank.py; bench/jankset.sh = 220 recorded scenes, set `jk`; bench/motion.sh = 49 scripted ones, set `mo`): how far the man goes back on the screen against his own motion, pixels (across) or lines (down) a second, field by field from what is displayed; pixels against logs agree in 99.8% and more of field pairs in flying scenes.
+bench/jankpair.py gives NAME against REF by kind of motion with the noise: the emulator repeats exactly, so the noise is which scenes were taken (whole scenes drawn again 2,000 times, the middle 95%).
+
+| set `jk`, all motion | across, px/s | down, lines/s |
+|---|---|---|
+| fin24 | 10.9 | 14.5 |
+| fin31 | 7.0 | 18.4 |
+| fin33 | 6.8 | 17.6 |
+| trial (dp09) | 6.2 | 14.7 |
+
+- **fin31 was worse than fin24 vertically**, which its report did not say.
+- **fin33** (E94): no kind of motion worse than fin31 beyond the noise; better in diagonals (across 22.3 -> 19.5, down 24.3 -> 22.0), starts and stops down. A small gain. Slow sideways evenness is as fin31's (0.135 of a column; fin24 0.113): not beaten.
+- **fin32** (J1 and J2 without J4) was never finished: down in diagonals 24.3 -> 28.3. Its gates were stopped.
+- **What is left** in falls, climbs and fast flight is once a loop: he is drawn once, the window steps every field. Only drawing him again between his places takes it away: the trial (branch `drawnplace` in build/stage/jdw, hot/rm.6502). Drawing only; the game does not know.
+- **The trial's price**: 2.1% more fields a loop, 1.9% on the worst 1% (set `jk`, loops paired by number, not checked to be the same game). 0.28% is nine hot images its code pushes out; the rest is the drawing: it is 0.18 of a field, but the game has only part of each field, so it takes about half a field of the game's time.
+  Kept to time the game would wait away (J5) it did next to nothing: in falls and climbs the game hardly waits. Kept out of loops after one of four fields or more, as it is now.
+- **Withdrawn**: totals "9.6 -> 8.3 across, 21.8 -> 21.7 down" for fin31 -> fin32, sent on 25 December: jankcmp.py counted unclassified fields in the sum and not in the divisor. Mended; the figures by kind were right.
+- **Over the emulator limit** once more, a few minutes: `steps/hold.sh` run without `bash` ("permission denied"), so the gates had not paused. Run it as `bash build/stage/steps/hold.sh stop NAME` and look at its "stop: N processes".
+
 ## 2026-12-25, 10:00: fin31 INSTALLED (dist/exile-electron.ssd, d2f08cc3...; tag fin31); fin24s beside it
 
 The last check: placements (gate/outs/plotdiff.py fin25 fin31): 52 of 52,500 in one list only, all within 1.25 squares of the view's edge, where the windows differ (27% of ordinary ones lie further in): PASS.

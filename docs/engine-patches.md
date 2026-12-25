@@ -748,3 +748,16 @@ E72 to E75 took 390 bytes from the hot set. &20/4B (48 bytes, too small for the 
 ## E93 The squares that enter while the window lags (main/redraw.6502 rd_gen, 2026-12-25)
 
 `INX` made the axis from an X of 1 that vw_make left; P89 changed vw_make's loops, and X came as &FE. Now `LDX #2`. What it did: the spans of the view now and before went 255 bytes too high (&3C0-&3C9, page 3), so that every square was judged by the spans of the last good pass. gate/leak.sh found it by the leak at &7E07: one of the four bytes is an operand of lk_t.
+
+## E94 The man and the window's step in one field; a diagonal's lines by turns (tile/pf.6502, in the source J1, J2, J4; 2026-12-25)
+
+The tail may make a vertical step of its own beside the slot's: four lines a field, or a column and two lines. That step leaves the tail some 46 units; the man's drawing needs about 97. So in the very tail that had his new place to draw he was passed over, a field or more, and slid with the window meanwhile.
+
+- **J1**: the tail that takes a new target (it is published with his place, P97) makes no step of its own.
+- **J2**: nor does the tail after one of its own steps: four lines and two by turns, not a run of each.
+- **J4**: with a column wanted too, the slot always made the column, so with J1 and J2 alone the lines of a diagonal waited and then came in bursts (down 24.3 -> 28.3 lines back a second, recorded play). Now the slot makes the lines when the tail may not and its last step was not of lines.
+
+He is drawn in the first tail after his place is published in 92% of loops over ten scripted scenes (J1 and J2). `pf_busy` must be exactly &40 for "no step": its low bits go on to the sprite bank as part of the step's number.
+
+Tried, not kept: the last lines at full pace, or half pace for two lines only (no difference to him, the window less even).
+
