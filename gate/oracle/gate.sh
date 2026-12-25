@@ -24,7 +24,8 @@
 #   5. (pt, plan section 66) gate/h/pfid.mjs: the particle fidelity check, the port's particles in two scenes against
 #      the BBC original's (gate/h/pfid-ref.json), unless PFID=0.  (Plan section 77: on the build made with SUBSQ=1, the
 #      removal test's sub-square term kept, everything else as built: the build itself plays another game from loop 128 of
-#      the recording, and its player is not in the wind scene at loop 4,800; the particles' code is the same in both.)
+#      the recording, and its player is not in the wind scene at loop 4,800; the particles' code is the same in both.  2026-12-25: since E85 not the SUBSQ=1 build's
+#      either, whose window follows the man: the VWM=1 build again, step 4's)
 #   (Plan section 77: VWM=1 implies SUBSQ=1 in main/build.sh: step 4's build is the original's logic, the term kept.)
 # Prints the steps and one last line: GATE PASS|FAIL <step>; fields a loop; the bank's free bytes.  Exit 0 on PASS.
 #   env: KB=1 (the keyboard test too: needed for any change to scan_keys, kb_back or low's kb_read), ROOT (the port
@@ -47,9 +48,9 @@ if [ $? -ne 0 ] || grep -qiE "error|assert" "$WORK/oracle-build.log" || [ ! -s "
 ( cd "$T" && VWM=1 sh main/build.sh && rm -rf build/min/ev && cp -a build/min/e build/min/ev ) > "$WORK/elk-build-vwm.log" 2>&1
 if [ $? -ne 0 ] || grep -qiE "error|assert" "$WORK/elk-build-vwm.log" || [ ! -s "$T/build/min/ev/GAME.rom" ]; then
   grep -iE -B2 -A4 "error|assert" "$WORK/elk-build-vwm.log" | head -12 | cut -c1-200; fail "Electron build, VWM=1 ($WORK/elk-build-vwm.log)"; fi
-( cd "$T" && SUBSQ=1 sh main/build.sh && rm -rf build/min/es && cp -a build/min/e build/min/es ) > "$WORK/elk-build-subsq.log" 2>&1
+( cd "$T" && VWM=1 sh main/build.sh && rm -rf build/min/es && cp -a build/min/e build/min/es ) > "$WORK/elk-build-subsq.log" 2>&1
 if [ $? -ne 0 ] || grep -qiE "error|assert" "$WORK/elk-build-subsq.log" || [ ! -s "$T/build/min/es/GAME.rom" ]; then
-  grep -iE -B2 -A4 "error|assert" "$WORK/elk-build-subsq.log" | head -12 | cut -c1-200; fail "Electron build, SUBSQ=1 ($WORK/elk-build-subsq.log)"; fi
+  grep -iE -B2 -A4 "error|assert" "$WORK/elk-build-subsq.log" | head -12 | cut -c1-200; fail "Electron build for pfid, VWM=1 ($WORK/elk-build-subsq.log)"; fi
 ( cd "$T" && sh main/build.sh ) > "$WORK/elk-build.log" 2>&1
 if [ $? -ne 0 ] || grep -qiE "error|assert" "$WORK/elk-build.log" || [ ! -s "$T/build/min/e/GAME.rom" ]; then
   grep -iE -B2 -A4 "error|assert" "$WORK/elk-build.log" | head -12 | cut -c1-200; fail "Electron build ($WORK/elk-build.log)"; fi
