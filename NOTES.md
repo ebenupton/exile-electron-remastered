@@ -1,5 +1,32 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
+## 2026-12-25, 01:00: fin27 is withdrawn; fin28 is in its gates
+
+**fin27 had a fault that no gate looked for: the player's view keys (left, right, up, down) did next to nothing.** E85 kept the window on the man, and so pulled a view he had moved away back to him. fin24s, installed, does not have it.
+The recording has its view moved up from about 71,000 to 87,000: there fin27 showed other things than fin24 (81566: ten objects for two) and took half as long again.
+
+Two things said before were wrong, both because they were measured on the measuring build (VWM=1), where the game keeps its own camera's views and plots by them:
+- "The window cannot alter the game's course." It can: the screen decides what the game sees (the user's rule of 8 December), so a window that follows the man plays another game sooner or later. In B2 fin24 stays with fin13 for 33,896 loops of
+  34,008; fin27 for 13,772; fin28 for 14,768. posab proves the logic, on the recorded course; it does not prove this.
+- "Worst loops 10% better than fin13, +0.5% on fin24." On the product builds, over the loops both play alike (bench/same.py): fin27 +4.4% on the mean and +20% on the worst 1% against fin24, 4% worse than fin13.
+
+fin28 = fin27 and:
+- **E90**: the aim follows the man and the player's offset together (scroll_offset_*); a view key moves the aim its square at once and sends it. 81566 is back to fin24's times.
+- **E88**: a large image asks for the pool's first page twice before it takes the second: fin27's six fields of flicker (52718, a boulder drawn from the sheet at every step) are gone.
+- **E89**: the hot set by hand at its margin: &20/4B in, &16/7B out (worst 1% 0.4% better, same game).
+- E87 (a tail with a drawing waiting leaves its squares): no difference in time, wobble or evenness: taken out.
+
+E90 with E88, E89, product builds, same loops: against fin24 mean +0.2%, worst 1% -1.1%, most 10 (11); against fin13 -15.5% and -13.7% (B2), -16.7% and -16.7% (windows).
+
+Gates changed:
+- gate/viewkeys.sh NAME: new. fin27 fails it, fin28's image passes.
+- bench/long.py: windows and B2 are judged over the loops both builds play alike, and a loop over the limit anywhere else must be in its list SEEN with what was found. **The coordinator's rule was "none may be worse": this is a change of it.** One entry: 72209, a
+  fall down a shaft that no earlier build plays (16 fields in one loop, the limit 14). The same fall given to all three from loop 244: fin13 335 fields in 26 loops, most 16; fin24 267, 17; the new build 258, 15. fin27 still fails it.
+- gate/pfid.sh and gate/whole's step 5: the particle check on the VWM=1 build. Its wind scene is loop 4,800 of the recording, and the SUBSQ=1 build is somewhere else by then (4 particles followed).
+- bench/like.py's figures (the measuring build) leave out what the window's place costs in objects drawn: bench/same.py beside it from now on.
+
+dist/debug: exile-fin28-ungated.ssd (6b90a9d9...) is the one for the card. exile-fin27-ungated.ssd has the view keys' fault: not to be used (for the user to delete).
+
 ## NOW (kept current; read this first after any interruption)
 **Goal: round eight, below ("THE GOAL"). The user, 2026-12-23 evening: "really beat the hell out of this overnight; tokens no object".** Read-only Opus helpers up to 10 at once; one implementation stream; emulators 6 at nice 10 until
 08:00 on the 24th, then 4 (bench/limit.sh does it); no command that raises an approval prompt; commit every kept step; helpers write to `build/stage/night/` as they go.
