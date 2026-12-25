@@ -1,8 +1,27 @@
 # Report: the tidy build (port4) against the baseline (`port` @ `5968c52`)
 
-Date: 2026-12-25. Disc image: `dist/exile-electron.ssd` is **fin31** (md5 d2f08cc3fcaa71a14e14142babac6b12, tag `fin31`), and the same file for the card as `dist/debug/FOR-THE-CARD-fin31.ssd`; fin24s beside it as `dist/exile-electron-fin24s.ssd`. The sections from "The short of it" on are as of 2026-12-23, the sixth round.
+Date: 2026-12-25. Disc image: `dist/exile-electron.ssd` is **fin34** (md5 8fa4f0f0b3078ad14cd7a32144a6b1bc, tag `fin34`), and the same file for the card as `dist/debug/FOR-THE-CARD-fin34.ssd`; fin31 beside it as `dist/exile-electron-fin31.ssd`, fin24s as `dist/exile-electron-fin24s.ssd`. The sections from "The short of it" on are as of 2026-12-23, the sixth round.
 
-## fin31, installed (25 December)
+## fin34, installed (25 December, afternoon): a little less judder in diagonals
+
+How far the man slips back on the screen against his own motion, a second (220 recorded scenes; the range is the measure's noise: which scenes were taken; **emulator only**):
+
+| | fin24 | fin31 | fin34 | fin34 less fin31 |
+|---|---|---|---|---|
+| diagonals, across, pixels | 15.3 | 22.3 | 18.3 | -4.0 (-6.1 to -2.2) |
+| diagonals, down, lines | 15.7 | 24.3 | 22.3 | -2.0 (-3.7 to -0.4) |
+| all motion, across | 10.9 | 7.0 | 6.7 | -0.4 (-0.6 to -0.1) |
+| all motion, down | 14.4 | 18.4 | 17.6 | -0.8 (-1.2 to -0.4) |
+
+- No kind of motion is worse than fin31 beyond the noise. Falls, climbs and level flight are as they were.
+- **fin31's report did not say that it is worse than fin24 up and down and in diagonals by this measure**, for its evener scroll. fin34 wins back part of it. The rest is that he is drawn once a loop while the window steps every field: only drawing him again between his places takes it away, at a price (NOTES.md: the trials; not in this build).
+- Slow scrolls across are no evener: 0.137 of a column (fin31 0.136, fin24 0.113).
+- Speed against fin31, product builds, the loops both play alike: B2 mean 0.0%, worst 1% +0.1%; windows 0.0%, -0.2%; longest loop 16 in both.
+- Every gate passes, but as with fin31: evenness in slow scrolls across fails against fin24 (accepted), the scroll's targets differ from fin13's by design, and five sets are worse than fin24 in long loops (for information).
+- The memory explainer and map are fin31's: not made again for fin34, whose changes are in the tile bank's tail (docs/engine-patches.md E94).
+- Not run on the real machine.
+
+## fin31, installed until fin34 (25 December, morning)
 
 **What is new for the player, against fin24s:** long falls and climbs scroll evenly instead of in bursts; the man is followed as he moves and judders half as much against the picture in slow scrolls across; no displayed field in any of the test sets has a sprite with a part missing (fin24s: one); the black bars' byte, &7E07, is kept at zero (its price: that one
 byte, line 7 of one cell, is black where the window shows it); the two faults below are cured. The real machine's start glitch stays cured.

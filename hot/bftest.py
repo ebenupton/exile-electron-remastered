@@ -27,9 +27,10 @@ def call(pc, x=0, y=0, a=0):
     while c.pc != 0x6000 and c.pc != Y['q_fd']:
         if c.pc == Y['sd_wt']:      # (pool A) the wait for a tail: what one would do: the op of slot X drawn, the jobs done; Z = 1, and back
             waits += 1; H[h('D_c') + c.x] = 0; H[h('jq_n')] = 0; H[h('q_rd')] = H[h('q_wr')]; c.p |= 2; lo, hi = M[0x100 + ((c.sp + 1) & 255)], M[0x100 + ((c.sp + 2) & 255)]; c.sp = (c.sp + 2) & 255; c.pc = (lo | hi << 8) + 1; continue
-        c.step(); assert c.processorCycles - n < 200000
+        q9 = c.pc == Y['bg_n0'] + 9; y9 = c.y; c.step(); assert c.processorCycles - n < 200000
+        if q9: BOTH.append((y9, c.pc == Y['bg_w']))
     assert M.bk == 5 and M[Y['TH_CUR']] == 5; return c.processorCycles - n
-bad = n = waits = 0; cyc = []
+bad = n = waits = 0; cyc = []; BOTH = []
 def ask(s, p, ac, odd, x=4):
     M[Y['this_object_palette']] = p; H[h('q_c0')] = 0; H[h('q_ri')] = x; H[h('q_odd')] = 16 * odd; H[h('q_ud')] = 0
     call(Y['q_locate'], y=s, a=ac); assert not H[h('q_hot')]; t = call(Y['bf_get'], x=x); a = None if c.p & 1 else H[h('R_cpl') + x] | H[h('R_cph') + x] << 8; H[h('R_cpl') + x] ^= 255; return a, t      # (the record's address spoilt: a held place is then not one to be sent back; four() puts it right)
@@ -90,4 +91,9 @@ waits = 0; chk(ask(B, P, 0, 1, x=0)[0] is not None and waits == 1, 'the odd boul
 clear(); H[h('bf_i')] = 2; m0 = ask(S[0], 0xD7, 0, 0, x=2)[0]; hold(2); H[h('W_own')] = 1; chk(m0 is not None and m0 >> 8 == POOL >> 8, 'a medium image in the first page')
 a, t = ask(B, P, 0, 0, x=0); r = b''.join(bytes(c) for c in [K.hotrect(B, P, 0, 0)]); chk(a == POOL + 256 and H[h('R_k')] == 0x86 and bytes(H[a - 0x8000:a - 0x8000 + len(r)]) == r, f'the even boulder in the second page {a}')
 hold(0); a2, t2 = ask(B, P, 0, 0, x=6); chk(a2 == a and t2 < 400, f'found again there {a2} {t2}'); hold(6); H[h('D_c') + 0] = 0; chk(ask(S[1], 0xD7, 0, 0, x=8)[0] is not None and bytes(H[a - 0x8000:a - 0x8000 + len(r)]) == r, 'a medium image after it leaves it whole')
+# (2026-12-25, gate/paths.py: bg_n0's test, was the second page the one just refused?) a large image, either alignment, with both pages held by images whose ops wait (none can be sent back): nothing, at once if nothing can be waited for, and the pages as they were; the test seen to go both ways
+for odd in (0, 1):
+    clear(); H[h('bf_i')] = 0; g = [ask(S[i], 0xD7, 0, 0, x=2 * i + 2)[0] for i in range(4) if hold(2 * i + 2, 0) is None and (hold(2 * i) if i else True) is not False]; hold(8); chk(None not in g and {v >> 8 for v in g} == {POOL >> 8, (POOL >> 8) + 1}, f'four medium images, both pages {g}'); H[h('W_own')] = 9; H[h('q_rd')] = H[h('q_wr')] = 0
+    BOTH.clear(); b4 = bytes(H[POOL - 0x8000:POOL - 0x8000 + 512]); a, t = ask(B, P, 0, odd, x=0); chk(a is None and bytes(H[POOL - 0x8000:POOL - 0x8000 + 512]) == b4 and t < 20000, f'the boulder, both pages held: {a} {t}')
+    chk(BOTH and BOTH[-1][1] and BOTH[-1][0] >= 2 and (odd or (len(BOTH) == 2 and not BOTH[0][1] and BOTH[0][0] < 2)), f"bg_n0's test, odd {odd}: {BOTH}"); print(f'  a large image, both pages held, odd {odd}: refused after {t} cycles; (Y, gives up): {BOTH}')
 print(f'bftest: {n} fills, {bad} wrong; cycles a fill {min(cyc)[0]} to {max(cyc)[0]} ({sum(t for t, _ in cyc) / sum(b for _, b in cyc):.1f} a byte)'); sys.exit(bad > 0)

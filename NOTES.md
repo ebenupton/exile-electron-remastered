@@ -1,5 +1,16 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
+## 2026-12-25, 15:00: fin34 INSTALLED (dist/exile-electron.ssd, 8fa4f0f0...; tag fin34); fin31 beside it (dist/exile-electron-fin31.ssd)
+
+Every gate passes, and gate/audit.sh. What was looked at by hand:
+- **A displayed picture "11 lines' background wrong" at loop 49,004** (gate/whole.sh, the product's run): replayed to that loop: the picture is of the field before the window's last step was shown (one column off; the next field right on all 11 lines): the check's moment, not a fault. build/stage/an-49004/see.py.
+- **Paths: hot bg_n0** (a large image, both pool pages held), run by the product and no measuring run: code unchanged since fin31; its own case now in hot/bftest.py; on gate/paths.ok.
+- **steps/more31.sh and hold.sh are not executable: run them with `bash`.** Without it more31's half of the gates never starts, and hold.sh holds nothing.
+
+**For the card: dist/debug/FOR-THE-CARD-fin34.ssd.** (FOR-THE-CARD-fin31.ssd is now for the user to delete with the others listed below.)
+
+**Next**: the trials held2 (falls and climbs) and heldall2 (all motion): build/stage/steps/trial.sh is at them (build/stage/log/held2.trial, heldall2.trial); then bench/jankset.sh for both. Neither goes in without the user's word.
+
 ## 2026-12-25: the push on judder: fin33 FAILED its particle gate; jk11 takes its place, not gated yet (fin31 is installed)
 
 **fin33 is out**: state identical over 115,570 loops, but 68,121 of the 68,123 particle requests on the screen taken: two of the man's jetpack's (loops 5615, 5616) dropped at a full ring, climbing. J4 alone did it: a slot that makes lines instead of a column leaves the particles less time, and it did so after map squares were made too, for which it was not meant.
