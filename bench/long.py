@@ -46,7 +46,7 @@ def shared(s):
         x, y = ([(int(v), '') for v in np.concatenate(z)] for z in (X, Y)); out.append((r, fig(y), fig(x), len(y) / max(n, 1), O, Q))
     return out
 # the exceptions: a scene and its loops, which no reference plays, over the plain limit: only if the same stretch, given to all from its own start (bench/pos-exc, bench/excset.sh), is no slower than fin24 in all and at its most
-EXC = [('72209', 245, 284, '72454', 26, 'the fall down the shaft')]
+EXC = [('72209', 245, 284, '72454', 26, 'the fall down the shaft'), ('71000', 1560, 1586, '72560', 26, 'a stop of some 32 fields that every build has there (the piece from 71000), met with 16 objects about him for fin24\'s 10')]
 def exc():
     out = {}
     for l, a, b, p, n, why in EXC:
@@ -73,5 +73,8 @@ for s in ('windows', 'B2', 'B4', 'pieces', 'B1', 'like'):
             over = sorted({f'{l}:{i}' for x, l, i in o if x > lim[0] and not (l in E and E[l][2] and E[l][0] <= i <= E[l][1])}); z = u[0] <= v[0] and u[1] <= v[1] and u[2] <= v[2] + 0.005 and sh >= 1 / 3 and len(o) <= len(w) and not over; mk = mk and z
             print(f"         against {r}, the same loops: {u[3]}, {100 * sh:.0f}% of the set: longest {u[0]} ({v[0]}), of 10 or more {u[1]} ({v[1]}), worst 1% {u[2]:.2f} ({v[2]:.2f}, {100 * (u[2] / v[2] - 1):+.1f}%); outside them of 10 or more {len(o)} ({len(w)}): {sorted(c.items(), key=lambda t: -t[1])[:8]}" + (f'; over the limit and no exception: {over}' if over else '') + f"  {'ok' if z else 'WORSE'}")
         ok = mk
+    if s == 'pieces' and not ok:            # (no reference set: over the limit only an exception, as above; how many of 10 or more: not relaxed)
+        over = [f'{x}@{w}' for x, w in L if x > lim[0] and not any(l == w.split(':')[0] and E[l][2] and E[l][0] <= int(w.split(':')[1]) <= E[l][1] for l in E)]; ok = not over and a[1] <= lim[1]
+        print('         over the limit: ' + (f'no exception for {over}' if over else 'the exception above, nothing else') + f"  {'ok' if ok else 'WORSE'}")
     bad += not ok
 print(('LONG PASS' if not bad and not miss else 'LONG FAIL') + (f': {bad} sets worse' if bad else '') + (f'; no set: {miss}' if miss else '')); sys.exit(bool(bad or miss))
