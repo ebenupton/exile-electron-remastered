@@ -1,0 +1,40 @@
+\ start.6502 -- min_start: a start's or a restore's own code, run once, from where the loader has left it in LOWIMG's tail (under the screen that is not drawn yet): page 2, where it was, has its 71 bytes for the camera (E92)
+ST_IMAGE = P3_IMAGE + (p3_end - P3)
+ASSERT ST_IMAGE >= &3000 AND ST_IMAGE + &80 <= LD_TMP
+CLEAR ST_IMAGE, ST_IMAGE + &80
+ORG ST_IMAGE
+.min_start
+    SEI
+    CLD
+    LDX #&FF
+    TXS
+    INC E_GEN                   \ (clip: a start, or a restored position's, is a changed view: the sprite bank's views and the
+    STX E_VL                    \ skip of unchanged objects worked out afresh; and the first refocus counts it again, whatever
+                                \ the position restored: a restore carries the velocities, not E_VL: common/ipc.6502)
+    LDA lw_gm
+    STA cur_bank
+    LDA lw_pf
+    ORA #&30
+    STA lw_b30
+    LDA #LO(lw_irq)
+    STA &0204
+    LDA #HI(lw_irq)
+    STA &0205
+    LDA #0
+    STA gf_up
+    STA kb_fire
+    STA FL_W                    \ (fx: no flash; eq: no earthquake flag: common/ipc.6502)
+    STA QK_EQ
+    LDX #15                     \ (no key down until the keyboard has been read; 14, 15: KB_SO, KB_PK and KB_PKH, common/ipc.6502)
+.ms_k
+    STA KB_BUF,X
+    STA KB_PREV,X
+    DEX
+    BPL ms_k
+    LDA #1                      \ (the first read is asked for: section 14)
+    STA KB_REQ
+    JSR pq_init                 \ (the particles' requests: none)
+    JMP main_loop               \ (its gfx_sync starts the banks and enables the interrupt)
+
+.ms_end
+SAVE "build/min/e/START.bin", ST_IMAGE, ms_end

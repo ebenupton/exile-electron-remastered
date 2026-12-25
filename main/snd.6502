@@ -60,19 +60,20 @@ GUARD &0300
     LDA #2
     STA gf_up
     RTS
-ASSERT P% = CM_PAN
-\ ---- cm_pan (E90): the player's view keys (scroll_viewpoint, game/exile.6502): Y the axis (0, 2), X the key's step, A the new offset.  The window's aim (game/gfx.6502, E85) is worked out from the man and this offset together, so
-\ it goes the key's square at once, and wholly; what smooths it is between the two
-.cm_pan
-    STA scroll_offset_x,Y
-    CLC
-    LDA cm_p + 1,Y
-    ADC scroll_offset_deltas,X
-    STA cm_p + 1,Y
-    INC vm_ec                   \ (the views worked out again)
-    INC cm_m                    \ (the window is sent to it now: he may be standing, and then nothing else of his sends it)
-    JMP gs_e
-.cm_o       EQUB 0              \ (vw_make) the man's square and the player's offset, on the axis in hand
+\ ---- gs_c: the window's aim is the game's camera, and has the player's offset as it is
+.gs_c
+    LDX #3
+.gs_p
+    LDA target_square_x_low,X
+    STA cm_p,X
+    LDA scroll_offset_x,X       \ (+2: down's)
+    ASL A
+    STA cm_h,X
+    DEX
+    BPL gs_p
+    RTS
+.cm_h       EQUB 0, 0, 0, 0     \ (E92) the offset the aim has, in half squares, at 0 and 2
+cm_o = cm_h + 1                 \ (vw_make) the man's square and that offset, on the axis in hand
 ASSERT P% <= SND_A
     SKIP SND_A - P%
 \ ---- snd_run: the field's tick (st): from the stub in a field that is only its frame (I set), or in a tail-less field that
@@ -87,40 +88,55 @@ ASSERT P% <= SND_A
     LDA lw_gm                   \ (fpl) the game's bank: the tick itself is there now (game/sndg.6502: 2 MHz code)
     STA ROMSEL
     JMP snd_tick_g
-\ (fpl, plan section 71) run only at a start, a restore or a jump: from the game bank (game/gfx.6502), to make room there for the tick
-.min_start
-    SEI
-    CLD
-    LDX #&FF
-    TXS
-    INC E_GEN                   \ (clip: a start, or a restored position's, is a changed view: the sprite bank's views and the
-    STX E_VL                    \ skip of unchanged objects worked out afresh; and the first refocus counts it again, whatever
-                                \ the position restored: a restore carries the velocities, not E_VL: common/ipc.6502)
-    LDA lw_gm
-    STA cur_bank
-    LDA lw_pf
-    ORA #&30
-    STA lw_b30
-    LDA #LO(lw_irq)
-    STA &0204
-    LDA #HI(lw_irq)
-    STA &0205
-    LDA #0
-    STA gf_up
-    STA kb_fire
-    STA FL_W                    \ (fx: no flash; eq: no earthquake flag: common/ipc.6502)
-    STA QK_EQ
-    LDX #15                     \ (no key down until the keyboard has been read; 14, 15: KB_SO, KB_PK and KB_PKH, common/ipc.6502)
-.ms_k
-    STA KB_BUF,X
-    STA KB_PREV,X
+\ (fpl, plan section 71) from the game bank (game/gfx.6502), to make room there for the tick.  (min_start, which was here: main/start.6502)
+\ ---- cm_pw (E92): once a loop, as he is plotted (game/exile.6502 p_plot_player): the player's view keys (scroll_viewpoint) changed his offset, scroll_offset_*: the window's aim (game/gfx.6502, E85) goes after it, half a square a loop,
+\ as the original's camera does, and cm_h, the offset the aim has, in half squares, with it.  Down and up first; across when the window has 16 lines or less to go (the original's too goes down and then across).  (A square at once, both ways
+\ at once, left the game no time: loops of nine fields took thirteen, the recording's 49033.)  Then the target sent (gs_e: he may be standing, and nothing else of his sends it)
+.cm_pw
+    LDX #2
+.cp_1
+    LDA scroll_offset_x,X
+    ASL A
+    CMP cm_h,X
+    BNE cp_2
     DEX
-    BPL ms_k
-    LDA #1                      \ (the first read is asked for: section 14)
-    STA KB_REQ
-    JSR pq_init                 \ (the particles' requests: none)
-    JMP main_loop               \ (its gfx_sync starts the banks and enables the interrupt)
-
+    DEX
+    BPL cp_1
+.cp_e
+    JMP gs_e
+.cp_2
+    TAY
+    TXA
+    BNE cp_3
+    LDA lw_tg + 2               \ (the carry either way: 16 or 17 lines)
+    SBC WP_Y
+    ADC #16
+    CMP #33
+    BCS cp_e
+.cp_3
+    TYA                         \ (the carry either way: they differ, so the sign is right)
+    SBC cm_h,X
+    ASL A                       \ C = 1: up, or left
+    LDA cm_p,X
+    EOR #&80
+    STA cm_p,X
+    BCS cp_5
+    BMI cp_4
+    INC cm_p + 1,X
+.cp_4
+    INC cm_h,X
+    BCC cp_7                    \ (always)
+.cp_5
+    BPL cp_6
+    DEC cm_p + 1,X
+.cp_6
+    DEC cm_h,X
+.cp_7
+    LDA #2                      \ (gs_e sends the target; and it is still not 0 at the next refocus, cm_0, which halves it: the views worked out again.  Not vm_ec: gfx_sync takes that for a driver's, and the aim back to the camera)
+    STA cm_m
+    BNE cp_e                    \ (always)
+ASSERT P% <= GS_JUMP
+    SKIP GS_JUMP - P%
 .gs_jump
     LDA #&80                    \ (win: a jump, a start, a restore: the visibility view is the game's until the window is within its margin)
     STA VW_F
@@ -140,8 +156,7 @@ ASSERT P% <= SND_A
     JSR p_es_forget             \ (none is as it was: plot_object's skip, section 20)
     LDA #1                      \ (no slot has an old view: the sprite bank's sp_init, hot/po.6502)
     STA gf_up
-    JMP TH_PFTARGET
-    EQUB 0, 0, 0                \ (what follows is at fixed places)
+    JMP TH_PFTARGET             \ (what follows is at fixed places)
 \ (cam, plan section 76: the dead particle wrappers' save area p_pt_* removed: min/exile.6502's wrappers are IF MIN=0; the names stay
 \ for game/streams.py, which reads every line)
 p_pt_a = 0

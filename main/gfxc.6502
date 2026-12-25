@@ -18,15 +18,6 @@
     DEX
     BPL pef_2
     RTS
-\ ---- gs_c: the window's aim is the game's camera
-.gs_c
-    LDX #3
-.gs_p
-    LDA target_square_x_low,X
-    STA cm_p,X
-    DEX
-    BPL gs_p
-    RTS
 \ ---- gs_far_c (BY: gs_far's code, from game/gfx.6502, as it was): a far target is not taken at once (see gs_far)
 .gs_far_c
     LDA #&80                    \ (win: the visibility view is the game's this loop and until the window is within its margin)
