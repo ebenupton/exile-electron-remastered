@@ -1,8 +1,30 @@
 # Report: the tidy build (port4) against the baseline (`port` @ `5968c52`)
 
-Date: 2026-12-26. Disc image: `dist/exile-electron.ssd` is **fin38** (md5 2a8db8f4891b6c4cd00c397bf1367e08, tag `fin38`), and the same file for the card as `dist/debug/FOR-THE-CARD-fin38.ssd`. Beside it `dist/exile-electron-fin37.ssd` (in dist/debug too, `fin37-the-trials-pair.ssd`: the image to compare the redraw trial with, which is built on it). `dist/exile-electron-fin35.ssd`, `-fin34.ssd`, `-fin31.ssd`: **all three have the fault described under fin37**; `-fin24s.ssd`, `-fin24.ssd`, `-fin12.ssd` have not.
+Date: 2026-12-26. Disc image: `dist/exile-electron.ssd` is **fin39** (md5 d3690c8c80e2fb9f169e027c785c6389, tag `fin39`), and the same file for the card as `dist/debug/FOR-THE-CARD-fin39.ssd`, the only card image. Beside it `dist/exile-electron-fin38.ssd` and `-fin37.ssd` (in dist/debug too, `fin37-the-trials-pair.ssd`: the image to compare the redraw trial with, which is built on it). `dist/exile-electron-fin35.ssd`, `-fin34.ssd`, `-fin31.ssd`: **all three have the fault described under fin37**; `-fin24s.ssd`, `-fin24.ssd`, `-fin12.ssd` have not.
 
-## fin38, installed (26 December): fewer particles lost
+## fin39, installed (26 December): a lost field put right
+
+fin38 and one thing (E101): if the picture ever loses a field (the interrupts off for half a field or more), the window is at its place again within six fields of the loss's end, and the view does not move. Before, it could stay a line too high and too low by turns until the window's next jump: a minute and more. The only cause known was cured in fin37; this is for causes not known. Forced in the emulator, 36 losses of 0.3 to 32 fields on three scenes: all come right; fin37 does not in 10 of 24. **Emulator only; never tried on a real machine.**
+
+Installed on the coordinator's ruling, not the user's: it costs a little time and shows nothing in ordinary play.
+
+**The time** (product builds, the loops both play alike; minus is faster; 95% ranges):
+
+| fin39 against | set | mean loop | worst 1% | fastest quarter |
+|---|---|---|---|---|
+| fin38 | B2 | +0.13% (0.10 to 0.16) | +0.21% (-0.48 to 0.92) | |
+| | windows | +0.15% (0.10 to 0.19) | +0.42% (-0.31 to 1.03) | |
+| fin37 | B2 | +0.48% (0.37 to 0.61) | **+1.08%** (0.22 to 1.78) | -0.1% |
+| | windows | **+0.55%** (0.42 to 0.68) | +0.63% (0.16 to 2.08) | +0.1% |
+| **fin13** (the user's yardstick: 5% off the worst loops, the fastest no more than 5% slower) | B2 | -14.8% (-16.0 to -13.7) | **-13.5%** (-16.4 to -11.5) | **-4.0%** |
+| | windows | -15.9% (-17.2 to -14.8) | **-16.3%** (-18.5 to -11.6) | **-3.4%** |
+| | the whole recording (measuring build) | -12.7% | -14.0% | |
+
+Each build is inside the limits for one build (0.5% on the mean, 1.0% on the worst 1%); **the two together, fin38 and fin39 over fin37, are a little over them in two places** (bold in the fin37 rows).
+
+Particles lost on the screen 920 (fin38 931, fin37 2,042, fin13 819). The man's slip over the 220 scenes as fin37's: all motion down 17.6 to 17.5 lines a second, across 6.7 to 6.6 pixels; falls 0.5 better, diagonals down 0.8 worse (21.9 to 22.7). Every gate and the whole audit pass in whole runs, but what fails on fin37 and fin38 too, line for line (evenness against fin24; the outputs that differ from fin13 by design).
+
+## fin38, installed until fin39 (26 December): fewer particles lost
 
 When four or more requests for particles wait, the game's loop has not run for four fields already and enough of the field is left, five more of the particles' own steps are done in the time the drawing leaves (E99). **Emulator only**, over the 220 scenes, product builds, against fin37:
 
