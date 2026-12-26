@@ -17,4 +17,4 @@ ok   thunks &BFDB-&BFFF: the same 37 bytes in the game, tile and hot banks
 ok   TH_MAP: the first 14 bytes are the same in the tile and spr banks
 note the spr bank's copy of &BFDB-&BFFF on the disc is the other three banks' (the loader writes the bank numbers into every copy); TH_AX on the disc the same in hot and spr, TH_PA the same (their immediates are the banks' numbers, written at start-up)
 ok   hot images: 80 images, 141 distinct rectangles (two alignments each, equal ones shared), all inside the four image rows: 2 in room 1, 1 in room 2, 106 in pool, 32 in the man's block
-ALL CHECKS PASS (snapshot of commit 71e671c)
+ALL CHECKS PASS (snapshot of commit ee60d98)

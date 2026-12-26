@@ -1,6 +1,6 @@
 # Memory map: four banks by role, and main memory
 
-`python3 tools/mapreport.py` prints the sizes from the last build. This page describes the installed build, fin35 (26 December 2026): free there are 8 bytes in the
+`python3 tools/mapreport.py` prints the sizes from the last build. This page describes the installed build, fin37 (26 December 2026): free there are 8 bytes in the
 game bank, none in the tile bank, 92 in spr, none in hot (its last image fills it) and 156 in main memory, in runs of 9 to 79. Bank numbers are the loader's choice (defaults:
 game 4, hot 5, tile 6, spr 7); only plain bank numbers (bits 4-7 clear) are ever written to `&FE05`.
 

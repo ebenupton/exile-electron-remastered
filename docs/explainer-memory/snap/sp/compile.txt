@@ -1548,10 +1548,10 @@ Including file hot/ln.6502
      A8EF   8E 59 81   STX &8159
      A8F2   AD 5F 84   LDA &845F
      A8F5   0A         ASL A
-     A8F6   90 04      BCC &A8FC
-     A8F8   A9 FF      LDA #&FF
+     A8F6   E9 05      SBC #&05
+     A8F8   C9 20      CMP #&20
      A8FA   B0 02      BCS &A8FE
-     A8FC   E9 05      SBC #&05
+     A8FC   A9 FF      LDA #&FF
      A8FE   8D 1B A9   STA &A91B
      A901   A9 09      LDA #&09
      A903   8D 62 81   STA &8162
