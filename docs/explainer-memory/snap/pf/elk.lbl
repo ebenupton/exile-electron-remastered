@@ -28,7 +28,7 @@ al 008ADE .pa0
 al 008AD7 .tv
 al 008AC0 .T_BY_X
 al 008ADC .wx
-al 0085BC .LOCAL-MACRO_SYMBOL-001F
+al 0085BB .ft_l
 al 0085B2 .LOCAL-MACRO_SYMBOL-001E
 al 0085B9 .ft_short
 al 0085A7 .frame_tail

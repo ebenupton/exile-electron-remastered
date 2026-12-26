@@ -775,3 +775,15 @@ Now the page's end is always taken off, and what goes round to under 32 is "all 
 ## E99 Particle units in the tail (main/sndl.6502 pu_tl, 2026-12-26; fin38)
 
 The particles' ring holds seven requests; since the loops grew shorter (fin15) and E67 moves particles while requests wait, it is full in busy scenes and requests are lost. At the tail's end, with four or more waiting, PU_N = 5 of the slots' own particle units (506 cycles each) are run there, interrupts off for each as in a slot. Not when the charges leave under 127 units: a charge is an estimate, too low for a large image upside down or the giant wall in a foreign palette (the game has neither, the edge test has); no such image is charged under 66 with its op's 9, so at 127 none was drawn, whatever its error (`hot/unitsafe.py`). At 48 (E98, fin36) a unit began at line 253 and held the display end's interrupt two lines: refused. Not when the game's loop has taken four display ends (`LW_VS`): what it cost fell on the loops already longest. `KP_MK` 160 for 52: E67's owed pass comes later.
+
+## E101 A lost field noticed and put right (tile/ek/src/frame.s, main/low2.6502 lw_l, main/lost.6502; 2026-12-26; fin39)
+
+The machine's fields are 312 and 313 lines by turns. The engine turns one bit a frame (`fpar`) to know which, and measured it only at a start or a jump of the window. If the interrupts are off for long enough that a display end is missed (from half a field on, and any odd number), the bit is the wrong way round from then on: the window a line too low and too high by turns until the next jump. E100's fault did that; its cause is gone; this is for causes not known.
+
+- *Notice*. The engine's last status read before the lock is kept (`LOSTF`, &80FE). Its RTC flag (line 99) is cleared after every window, so it is set there only if line 99 has gone by since the last one. Timed code: `DELAY 40` became `LDX #7 : DEX : BNE` (36 cycles) and the store (4): the same bytes, the lock at the same cycle.
+- *Ask*. The stub, after the window: `LDA LOSTF : AND #8 : ORA #state : BNE`, 9 bytes, some 20 cycles a field.
+- *Put right* (65 bytes in main memory). The late frame was not at its place itself, so the next good one with the bit 0 is measured: turns of 27 microseconds from the window's exit to display end, 228 or 229 if the bit is right, 233 if not; the limit 231. Measuring waits that field's tail away, and one field has no window; the bit is set for the field after it. The view is not moved.
+
+`gate/lose.sh` forces it: the slot given 0.3 to 32 fields' work too much. All 36 are at their place within six fields of the loss's end, the picture right; fin37 stays a line out in 10 of 24. The cost against fin38 on the product builds: mean +0.13% and +0.15%, worst 1% +0.21% and +0.42% (B2, windows).
+
+Tried first, not kept: a jump of the window (the view would move to a square's corner).
