@@ -104,6 +104,29 @@ Including file main/uilow2.6502
      04B8   60         RTS
 Processed file 'main/uilow2.6502' ok
 Including file main/sndl.6502
+.pu_tl
+     04B9   A5 FB      LDA &FB
+     04BB   C9 7F      CMP #&7F
+     04BD   90 45      BCC &0504
+     04BF   AD 06 2F   LDA &2F06
+     04C2   C9 04      CMP #&04
+     04C4   B0 3E      BCS &0504
+     04C6   8A         TXA
+     04C7   48         PHA
+     04C8   A2 05      LDX #&05
+.pu_1
+     04CA   8A         TXA
+     04CB   48         PHA
+     04CC   78         SEI
+     04CD   20 5F BF   JSR &BF5F
+     04D0   58         CLI
+     04D1   68         PLA
+     04D2   AA         TAX
+     04D3   CA         DEX
+     04D4   D0 F4      BNE &04CA
+     04D6   68         PLA
+     04D7   AA         TAX
+     04D8   4C 04 05   JMP &0504
 .snd_w1
      04DC   A5 E0      LDA &E0
      04DE   C9 01      CMP #&01
@@ -125,10 +148,16 @@ Including file main/sndl.6502
      04F7   2C
 .sq_end
      04F8   48         PHA
-     04F9   AD 00 04   LDA &0400
-     04FC   8D 01 04   STA &0401
-     04FF   8D 05 FE   STA &FE05
-     0502   4C 80 BF   JMP &BF80
+     04F9   AD 70 2F   LDA &2F70
+     04FC   38         SEC
+     04FD   ED 71 2F   SBC &2F71
+     0500   29 40      AND #&40
+     0502   D0 B5      BNE &04B9
+.sq_e1
+     0504   AD 00 04   LDA &0400
+     0507   8D 01 04   STA &0401
+     050A   8D 05 FE   STA &FE05
+     050D   4C 80 BF   JMP &BF80
 .sndl_end
 Processed file 'main/sndl.6502' ok
 .cold_start

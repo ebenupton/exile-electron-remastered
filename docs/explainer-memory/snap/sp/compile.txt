@@ -7451,7 +7451,7 @@ End macro KD
      A624   ED 42 9F   SBC &9F42
      A627   C9 03      CMP #&03
      A629   90 21      BCC &A64C
-     A62B   C0 34      CPY #&34
+     A62B   C0 A0      CPY #&A0
      A62D   90 12      BCC &A641
      A62F   8E 42 9F   STX &9F42
      A632   AE 40 9F   LDX &9F40

@@ -12,9 +12,9 @@ ok   game: free rows of 4 bytes or more 8; tools/mapreport.py, by its own scan, 
 ok   tile: free rows of 4 bytes or more 0; tools/mapreport.py, by its own scan, 0; all free rows 10; unused but spoken for 12
 ok   spr: free rows of 4 bytes or more 92; tools/mapreport.py, by its own scan, 92; all free rows 93; unused but spoken for 363
 ok   hot: free rows of 4 bytes or more 0; tools/mapreport.py, by its own scan, 0; all free rows 0
-ok   main: free rows of 4 bytes or more 156; tools/mapreport.py, by its own scan, 156; all free rows 156
+ok   main: free rows of 4 bytes or more 110; tools/mapreport.py, by its own scan, 110; all free rows 110
 ok   thunks &BFDB-&BFFF: the same 37 bytes in the game, tile and hot banks
 ok   TH_MAP: the first 14 bytes are the same in the tile and spr banks
 note the spr bank's copy of &BFDB-&BFFF on the disc is the other three banks' (the loader writes the bank numbers into every copy); TH_AX on the disc the same in hot and spr, TH_PA the same (their immediates are the banks' numbers, written at start-up)
 ok   hot images: 80 images, 141 distinct rectangles (two alignments each, equal ones shared), all inside the four image rows: 2 in room 1, 1 in room 2, 106 in pool, 32 in the man's block
-ALL CHECKS PASS (snapshot of commit ee60d98)
+ALL CHECKS PASS (snapshot of commit 338825e)

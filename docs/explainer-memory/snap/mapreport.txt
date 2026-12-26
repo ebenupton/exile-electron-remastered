@@ -8,4 +8,4 @@ free rows in all, from this build (no listing line assembles into them; zeros on
   tile: 0
   spr: 92 = 7 at &8BF9 (before the colour tables), 4 at &97FC (before the particles), 9 at &AFF7 (before the UI), 8 at &B1F8 (before the way out's copier), 40 at &B3D8 (before the saved position), 10 at &B9F6 (before the default position), 6 at &BF1A (before TH_MAP), 8 at &BFD3 (before the thunks)
   hot: 0
-  main: 156 = 35 at &04B9 (before snd_w1), 19 at &0505 (before the cold area), 14 at &27F2 (before the hot bank's start-up code), 9 at &29BD (before the stub), 79 at &2A31 (before the square memo)
+  main: 110 = 8 at &0510 (before the cold area), 14 at &27F2 (before the hot bank's start-up code), 9 at &29BD (before the stub), 79 at &2A31 (before the square memo)

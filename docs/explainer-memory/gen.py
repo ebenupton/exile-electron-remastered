@@ -362,7 +362,7 @@ REG['main'] = R('main', [
  ('lw_kbd', 'low: keyboard read', 't', "<code>lw_kbd</code>: the fourteen columns of the matrix read in a fixed time. In main memory because the keyboard, when paged, hides every bank."),
  ('pf_start', 'low: pf_start', 'c', "The hot and tile banks started at a map square and linked."),
  ('splow2', 'low: f9_arm', 'c', "One byte of the hot bank's build, then <code>f9_arm</code> (SHIFT+f9's first piece)."),
- ('f9_arm+11', 'free', 'f', "Free."),
+ ('pu_tl', "low: particles in the tail", 'c', "<code>pu_tl</code> (E99, since fin38): when four requests or more wait, the field has time left and the game's loop is not long already, five of the particles' units run here, at the tail's end."),
  ('snd_w1', 'low: snd_w1, sq_end', 'c', "The field's sound write at a fixed time, called from the hot bank's slots; <code>sq_end</code>, the tail's end, which pages the game's bank and goes on there."),
  ('sndl_end', 'free', 'f', "Free."),
  ('cold_start', 'cold: sound tables', 'v', "The <code>cold</code> pass starts. The sound driver's envelope tables and channel state, at fixed places so that the spr bank's tick items can name them."),
