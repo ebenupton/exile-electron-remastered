@@ -20,6 +20,7 @@ struct St { int64_t t; uint16_t addr; uint8_t val, old; uint16_t pc; uint8_t slo
 static bool on = false, done = false, crashed = false;
 static FILE *out = nullptr, *scen = nullptr;
 static int DR_TOP = -1, DR_PRE = -1, DR_POST = -1, DR_SYNCED = -1, MBOX = -1, MBLEN = 0, DR_LOOP = -1;
+static int SR_U = -1, LQ_R = 0, LQ_H = 0, RQ0 = 290; static long led_n = 0, led_over = 0; static int led_field = -1;      // (E100) the long slot's ledger after its images and after each unit: never under 0
 static int SP_PO = -1, PLOT_SPRITE = -1, Q_ALL = -1, SP_FIELD = -1, LW_IRQ = -1, LW_BK = -1, PF_START = -1, PQ_PUSH = -1, GMSLOT = 4;
 static int KPSLOT = 5;   // (pa: the particles' bank: 7, AUX, when they are there)
 static int PLSLOT = -1;   /* (port4) the slot of the plot logic (SP_PO, PLOT_SPRITE, P_VL): the spr bank's; -1: the sprite bank's */
@@ -105,6 +106,7 @@ static void op(elk::Machine &m, uint16_t pc, uint8_t slot, uint8_t s) {
 		else if(pc == PLOT_SPRITE) { uint8_t d[40]; const uint8_t *sp = m.roms_[PLSLOT < 0 ? SPSLOT : PLSLOT]; for(int k = 0; k < 26; k++) d[k] = sp[(P_VL + k) & 0x3fff];
 			d[26] = m.ram_[0x6e]; d[27] = m.ram_[0x6f]; d[28] = m.ram_[0x70]; for(int k = 0; k < 8; k++) d[29 + k] = m.ram_[0x4f + k]; d[37] = m.ram_[0xaa]; d[38] = m.ram_[0x75]; d[39] = m.ram_[0x73]; ev(m, EV_PS, pc, slot, d, 40); }
 	}
+	if(slot == SPSLOT && pc == SR_U) { const int v = m.roms_[SPSLOT][LQ_R & 0x3fff] | m.roms_[SPSLOT][LQ_H & 0x3fff] << 8; led_n++; if(v > RQ0) { if(!led_over) led_field = m.video_.fields_completed; led_over++; } }
 	if(slot == SPSLOT) {
 		if(pc == Q_ALL) { uint8_t d[40]; std::memset(d, 0, 40); const uint8_t *sp = m.roms_[SPSLOT]; for(int k = 0; k < nqv; k++) d[k] = sp[Q_VARS[k] & 0x3fff]; ev(m, EV_IMG, pc, slot, d, 40); }
 		else if(pc == SP_FIELD) ev(m, EV_SPF, pc, slot);

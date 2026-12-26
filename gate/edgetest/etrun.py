@@ -32,7 +32,7 @@ def main():
     if stopped:
         em.p.kill(); res = 'stopped (time)'
     else: res = em.finish()
-    s = orc.finish(); s['result'] = res; s['wall_s'] = time.time() - t0; s['loops'] = orc.loop + 1
+    s = orc.finish(); s['result'] = res; s['ledger'] = getattr(em, 'ledger', ''); s['wall_s'] = time.time() - t0; s['loops'] = orc.loop + 1
     json.dump(s, open(f'{out}/summary.json', 'w'), indent=1)
     print(f'{tag}: {res}; {n} fields ({s.get("checked", 0)} checked), {orc.loop + 1} loops in {s["wall_s"]:.0f} s; bad bytes by region {dict(orc.regbad)}; episodes {orc.nep}; '
           f'ideal-only bytes {s.get("ideal_only_bytes", 0)}; border lit fields {s.get("border_lit_fields", 0)}; display mismatched fields {s.get("disp_bad_fields", 0)}')

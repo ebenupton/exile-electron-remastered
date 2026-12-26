@@ -67,7 +67,7 @@ class Emu:
         cfg = dict(DR_TOP=D['dr_top'], DR_PRE=D['dr_pre'], DR_POST=D['dr_post'], DR_SYNCED=D['dr_synced'], DR_LOOP=D['dr_loop'], MBOX=MBOX, MBLEN=RECLEN,
                    SP_PO=S['spr_po'], PLSLOT=7, PLOT_SPRITE=S['plot_sprite'], Q_ALL=S.get('q_all', 0xFFFF), SP_FIELD=S['sp_field'], LW_IRQ=G['lw_irq'], LW_BK=S['ir_s'],
                    PF_START=G['pf_start'], PQ_PUSH=G['pq_push'], W_X=S['w_x'], CL_X=S['cl_x'], MV_CODE=S['mv_code'], FL_SEQ=S['fl_seq'], KP_C=S['kp_c'],
-                   KP_N=S['kp_n'], KPSLOT=7 if S.get('pa_lo', 0xBFF0) != 0xBFF0 else SPB, P_VL=S['P_VL'], PF_X=SY['PF_X'], ENG_PA0=SY['ENG_PA0'], SNAPLINE=snapline, STFROM=0 if stlog else 0x7fffffff, STTO=0x7fffffff)
+                   KP_N=S['kp_n'], KPSLOT=7 if S.get('pa_lo', 0xBFF0) != 0xBFF0 else SPB, P_VL=S['P_VL'], PF_X=SY['PF_X'], ENG_PA0=SY['ENG_PA0'], SR_U=S.get('sr_u', 0xFFFF), LQ_R=S.get('lq_r', 0x8000), LQ_H=S.get('lq_h', 0x8000), SNAPLINE=snapline, STFROM=0 if stlog else 0x7fffffff, STTO=0x7fffffff)
         for (pf_, pa_, px_) in pokes: c(f'et POKE={pf_:x}_{pa_:x}_{px_:x}')
         c('et ' + ' '.join(f'{k}={v:x}' for k, v in cfg.items()) + ' ' + ' '.join(f'QV={S[n]:x}' for n in QV if n in S))
         self.wt = threading.Thread(target=self._writer, daemon=True); self.wt.start()
@@ -98,7 +98,7 @@ class Emu:
     def fields(self):
         yield from read_fields(self.out)
     def finish(self):
-        r1 = self.reply(); r2 = self.reply(); self.stop = True
+        r1 = self.reply(); r2 = self.reply(); self.stop = True; self.ledger = r2
         try: self.p.kill()
         except Exception: pass
         for p in (self.sf, self.of):
