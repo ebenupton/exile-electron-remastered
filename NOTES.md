@@ -2,6 +2,8 @@
 
 ## 2026-12-25, 23:12: fin36 = E98 in its gates; E97 (the coordinator's A) dropped for the sound
 
+**10:45, 26 Dec: RULED: pv4 is fin38** (2a8db8f4), in its full gates (`gates.sh`, `more31.sh`, `post36.sh fin38 fin37`, gate/ledger.sh after them: `log/fin38.postdone`, `log/fin38.ledger`). Install if all pass and bench/sameci.py fin37 fin38 stays inside 0.5% mean, 1.0% worst 1% in both sets; fin37 beside it; the shortfall of 112 on fin13 plainly in REPORT.md with pv5 and pv7 beside it. The recovery goes on fin38, its own build. The all-motion trial stays on fin37 until the user has answered.
+
 **10:30, 26 Dec: the particle build on fin37 (E99, branch e99b37): no variant meets the limits and the target both; the choice is with the coordinator.** All: from four requests waiting, only with 127 units left by the charges (hot/unitsafe.py). Refused on the screen as played (fin13 819, fin37 2,042) / mean B2, windows / worst 1% B2, windows, product builds against fin37 (bench/sameci.py):
 - pt3 (3 units) 932 / +0.35, +0.42 / +1.11, +0.70; pt4 (4) 859 / +0.39, +0.47 / +1.37, +0.63; pt5 (5) 813 / +0.44, +0.51 / +1.37, +0.91.
 - five units, none once the loop has taken V display ends (LW_VS): **pv4 (V 4) 931 / +0.35, +0.40 / +0.86, +0.21: within every limit**; pv5 (V 5) 848 / +0.40, +0.47 / +1.08, +0.56; pv7 (V 7) 818 / +0.45, +0.53 / +1.26, +0.98: the target.
