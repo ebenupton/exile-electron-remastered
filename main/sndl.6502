@@ -1,30 +1,5 @@
 \ sndl.6502 -- (st, plan section 58) the sound driver's two entries the sprite bank calls, in page 4 after f9_arm (main/layout.6502;
 \ their addresses are the inter-bank area's SND_W1 and SQ_END, common/ipc.6502).  main/snd.6502 has the rest and the account.
-\ ---- pu_tl (E98): from sq_end, the hot bank paged and current, with four requests for particles or more not made yet and time left: PU_N of the particles' units in the tail: the slots' own unit (TH_PI: spr/pa.6502 kp_unit, each 506 cycles, interrupts
-\ off as there), so that requests are opened and made, and particles moved, in the slots' order; the picture is out of the window, as in the slots.  The sound tick stays where it was: run here in its place (E97, not kept) it would look for the game's new
-\ sounds some hundred lines sooner, and one sound in eight begin a field later (bench/audsounds.py)
-PU_N = 3
-.pu_tl
-    LDA &FB                     \ (xb, hot/sp.6502: the tail's time left, units of 64 cycles: they must end before the display's end, whose interrupt may not wait for one)
-    CMP #8 * PU_N + 24
-    BCC sq_e1
-    TXA
-    PHA
-    LDX #PU_N
-.pu_1
-    TXA
-    PHA
-    SEI
-    JSR TH_PI
-    CLI
-    PLA
-    TAX
-    DEX
-    BNE pu_1
-    PLA
-    TAX
-    JMP sq_e1
-ASSERT P% <= SND_W1
 ORG SND_W1
 \ ---- snd_w1: the field's divider written, at a fixed time in the engine's frame: from the sprite bank's slot code (hot/part.6502:
 \ ss_7 when the window moved this field, else the end of the slot below the window, ss_lq/ss_lf), I set, the sprite bank paged.
@@ -58,12 +33,6 @@ ORG SQ_END
 \ tail's time (after the tick: a display end during it zeroes xb for a tail that is over) and LW_EP
 .sq_end
     PHA
-    LDA PQ_HEAD                 \ (E98) four requests for particles or more not made yet: some units here
-    SEC
-    SBC PQ_TAIL
-    AND #&40
-    BNE pu_tl
-.sq_e1
     LDA lw_gm
     STA cur_bank
     STA ROMSEL

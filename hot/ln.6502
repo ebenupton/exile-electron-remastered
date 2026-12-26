@@ -50,11 +50,11 @@ ln_en = ln_c + 1
     BCC ln_pj
     STX x_r
     LDA jq_g                    \ (in quanta, less a page's end: over 255: all there is)
-    ASL A
-    BCC P% + 6
-    LDA #&FF
+    ASL A                       \ (E100: a room of 128 is 256 quanta, not "over 255: all there is": three rows of eight columns, 252, and a page's end took 129 of it and it went round to 255: the queue
+    SBC #PGQ - 1                \ was filled past what the slot can draw, and the window lost.  So: 2 x the room less the page's end, a byte: 92 to 248 (C = 0), at 128 to 130 251 to 255 (C = 1);
+    CMP #PGQ + 26               \ above that it goes round to 1 to 29: all there is.  hot/roomtest.py)
     BCS P% + 4
-    SBC #PGQ - 1                \ (C = 0)
+    LDA #&FF
     STA ln_qr + 1
     LDA #9
     STA x_q
