@@ -2,6 +2,8 @@
 
 ## 2026-12-25, 23:12: fin36 = E98 in its gates; E97 (the coordinator's A) dropped for the sound
 
+**09:50, 26 Dec: the all-motion trial on fin37 is in dist/debug** (TRIAL-redraw-all-motion-on-fin37.ssd, bfe92868, branch drawnall37, heldall4): every check asked for passes; gain and cost in REPORT.md. Not for the installed build without the user's word. Now: pt3, pt4, pt5 (`log/pt.txt`).
+
 **09:30, 26 Dec: fin37 INSTALLED** (40ef03ee, tag fin37; every gate, gate/ledger.sh fin37, the 180 seeds). **fin31, fin34, fin35 have the fault E100**: in dist/ they stay as they were named; in dist/debug they are FAULTY-do-not-use-*; so have the ungated fin27 to fin31 there. One card image: FOR-THE-CARD-fin37.ssd. Next, queued: the all-motion trial on fin37 (heldall4: trial.sh, post37t.sh: `log/heldall4.trialdone`, `.post37`), then the particle variants pt3, pt4, pt5 (`log/pt.txt`, `pt.done`), then the recovery.
 
 **03:50, 26 Dec: fin35 HAS A FAULT (E100); fin37 = fin35 and its cure only, in its gates.** `gates.sh fin37`, `more31.sh fin37`, `post36.sh fin37 fin35` run; when `log/fin37.postdone` is there and all pass: install, fin35 beside it, REPORT, tag. The edge gate is 301 to 480 from now on (gate/all.sh); hot/roomtest.py is in gate/tools.sh.

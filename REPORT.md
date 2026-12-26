@@ -40,24 +40,25 @@ The figures first given (fin13 1.5%, fin35 4.7%) were not alike: since P92 the n
 
 ## For the user to try: the man redrawn between loops (a trial image, not installed)
 
-**26 December: the image described here is faulty (`dist/debug/FAULTY-do-not-use-redraw-all-motion.ssd`: the fault of fin25 to fin36, above). Rebuilt on fin37; in its checks.**
+`dist/debug/TRIAL-redraw-all-motion-on-fin37.ssd` (bfe928688fbcb5b91a3fce60d889cdad; build heldall4, tag trial-redraw-on-fin37; 26 December): fin37, and between two of the game's loops the man is drawn again where the window has moved to, so that on the screen he stands while the background goes by. Drawing only: the game does not know. (The image of 25 December has the fault of fin25 to fin36 and is renamed `FAULTY-do-not-use-redraw-all-motion.ssd`.)
 
-`dist/debug/TRIAL-redraw-all-motion.ssd` (af4ded4b588243bde2ed01464c1a44bc; build heldall3, tag trial-redraw-all-motion): fin35, and between two of the game's loops the man is drawn again where the window has moved to, so that on the screen he stands while the background goes by. Drawing only: the game does not know.
+How far he slips back a second on the 220 recorded scenes (199 of them with motion enough to compare; **emulator only**), against fin37, with the 95% range of the difference:
 
-How far he slips back a second on the 220 recorded scenes (**emulator only**; fin34 for fin35, which differs by E96 alone):
-
-| | fin24 | fin34/35 | trial |
+| | fin37 | trial | difference |
 |---|---|---|---|
-| all motion, down, lines | 14.4 | 17.6 | 14.8 |
-| all motion, across, pixels | 10.9 | 6.7 | 6.2 |
-| falls | 32.7 | 33.2 | 25.2 |
-| climbs | 38.0 | 34.9 | 29.7 |
-| fast across | 35.9 | 28.6 | 20.2 |
-| slow across | 17.8 | 7.4 | 7.8 (a little worse) |
+| all motion, down, lines | 17.6 | 14.8 | -2.8 (-3.8 to -1.9) |
+| all motion, across, pixels | 6.7 | 6.2 | -0.6 (-0.9 to -0.3) |
+| falls, down | 33.4 | 25.2 | -8.2 (-11.6 to -4.8) |
+| climbs, down | 34.9 | 29.7 | -5.2 (-7.7 to -3.1) |
+| fast across | 29.0 | 20.2 | -8.9 (-12.3 to -5.2) |
+| diagonal, down | 21.9 | 19.0 | -2.9 (-5.7 to -0.7) |
+| reversing, down | 11.8 | 7.5 | -4.2 (-9.3 to -0.5) |
+| slow across | 7.6 | 7.8 | +0.2 (-0.2 to +0.6): no gain |
+| diagonal, across | 18.3 | 19.1 | +0.8 (-0.3 to +1.9): no gain |
 
-**The price, against fin35 on the loops both play alike**: mean +2.2% (B2) and +1.9% (windows), worst 1% +1.5% and +0.6%, longest 16 in both. More than the 0.5% allowed for an installed build.
+**The price, against fin37 on the loops both play alike** (product builds): the mean loop +2.2% (+1.8 to +2.6; B2) and +1.9% (+1.6 to +2.3; windows); the worst 1% +1.5% (+0.3 to +2.3) and +0.6% (+0.1 to +2.7); longest 16 fields in both. More than the 0.5% and 1.0% allowed for an installed build.
 
-Passed: no flicker in any set; state identical over 115,570 loops and 112 positions; all 68,123 particles on the screen; sound; start; &7E07; 56,057 pictures, 0 wrong, 3,111 with him moved, of them 97 overlapped by another object, 2,208 by a particle, 700 in water. Not run on it: the save proofs, the controls, the disc's menus, the long-loop gate, the memory audit; the real machine.
+Passed: no flicker in any set; state identical over 115,570 loops and 112 positions; the edge test's 180 seeds; the room test; the ledger (79,327 slots, the scenes and the whole recording); all 68,123 particles on the screen in the strict gate, and in real play 1,790 refused for fin37's 2,042 (the difference -1.28 to +0.08 points: no worse); sound; start; &7E07; 56,057 pictures, 0 wrong, 3,111 with him moved. Not run on it: the save proofs, the controls, the disc's menus, the long-loop gate, the memory audit; the real machine.
 
 ## fin35, installed until fin37 (25 December, evening; HAS THE FAULT of the first section): fin34 with one rare flicker cured
 
