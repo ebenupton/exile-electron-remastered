@@ -2,6 +2,8 @@
 
 ## 2026-12-25, 23:12: fin36 = E98 in its gates; E97 (the coordinator's A) dropped for the sound
 
+**12:30, 26 Dec: the recovery (E101) is built on fin38: branch `recover`, tree-rc3 (d3690c8c)**: tile/ek/src/frame.s (timed: the same bytes and cycles), main/low2.6502 `lw_l`, main/lost.6502 (four bytes free after it at &2A7C). gate/lose.sh: 36 of 36 forced losses (0.3 to 32 fields, three seeds) back at their place within six fields of their end, the picture right; the control, fin37, fails the 10 of 24 that turn the bit. Edge 301 to 480 clean. Its product cost comes by itself after fin38's gates (`log/rc3.cost`). Then: after fin38 is installed, merge `recover` into r8, freeze as fin39, full gates and gate/lose.sh.
+
 **10:45, 26 Dec: RULED: pv4 is fin38** (2a8db8f4), in its full gates (`gates.sh`, `more31.sh`, `post36.sh fin38 fin37`, gate/ledger.sh after them: `log/fin38.postdone`, `log/fin38.ledger`). Install if all pass and bench/sameci.py fin37 fin38 stays inside 0.5% mean, 1.0% worst 1% in both sets; fin37 beside it; the shortfall of 112 on fin13 plainly in REPORT.md with pv5 and pv7 beside it. The recovery goes on fin38, its own build. The all-motion trial stays on fin37 until the user has answered.
 
 **10:30, 26 Dec: the particle build on fin37 (E99, branch e99b37): no variant meets the limits and the target both; the choice is with the coordinator.** All: from four requests waiting, only with 127 units left by the charges (hot/unitsafe.py). Refused on the screen as played (fin13 819, fin37 2,042) / mean B2, windows / worst 1% B2, windows, product builds against fin37 (bench/sameci.py):
