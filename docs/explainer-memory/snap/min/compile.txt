@@ -6863,116 +6863,86 @@ Including file main/low2.6502
      29ED   AD 02 04   LDA &0402
      29F0   8D 05 FE   STA &FE05
      29F3   20 1A 88   JSR &881A
-     29F6   4C 69 BA   JMP &BA69
+.lw_l
+     29F6   AD FE 80   LDA &80FE
+     29F9   29 08      AND #&08
+     29FB   09 00      ORA #&00
+     29FD   D0 3B      BNE &2A3A
+     29FF   4C 69 BA   JMP &BA69
 .lw_dr
 .lw_dx
-     29F9   8D 05 FE   STA &FE05
-     29FC   4C 06 80   JMP &8006
+     2A02   8D 05 FE   STA &FE05
+     2A05   4C 06 80   JMP &8006
 .lw_nst
-     29FF   20 37 02   JSR &0237
-     2A02   20 00 01   JSR &0100
+     2A08   20 37 02   JSR &0237
+     2A0B   20 00 01   JSR &0100
 .lw_iq
-     2A05   AD 01 04   LDA &0401
-     2A08   8D 05 FE   STA &FE05
-     2A0B   CD 03 04   CMP &0403
-     2A0E   F0 0B      BEQ &2A1B
-     2A10   CD 00 2F   CMP &2F00
-     2A13   F0 03      BEQ &2A18
+     2A0E   AD 01 04   LDA &0401
+     2A11   8D 05 FE   STA &FE05
+     2A14   CD 03 04   CMP &0403
+     2A17   F0 0B      BEQ &2A24
+     2A19   CD 00 2F   CMP &2F00
+     2A1C   F0 03      BEQ &2A21
 .lw_ix2
-     2A15   4C C6 29   JMP &29C6
+     2A1E   4C C6 29   JMP &29C6
 .lw_iqa
-     2A18   4C 00 B9   JMP &B900
+     2A21   4C 00 B9   JMP &B900
 .lw_isp
-     2A1B   4C 4B AC   JMP &AC4B
+     2A24   4C 4B AC   JMP &AC4B
 .low2_end
 Processed file 'main/low2.6502' ok
 Including file main/losmemo.6502
 .p_ls_st
-     2A1E   E9 02      SBC #&02
-     2A20   C9 02      CMP #&02
-     2A22   90 0A      BCC &2A2E
-     2A24   A5 95      LDA &95
-     2A26   8D 4C AA   STA &AA4C
-     2A29   A5 97      LDA &97
-     2A2B   8D 52 AA   STA &AA52
+     2A27   E9 02      SBC #&02
+     2A29   C9 02      CMP #&02
+     2A2B   90 0A      BCC &2A37
+     2A2D   A5 95      LDA &95
+     2A2F   8D 4C AA   STA &AA4C
+     2A32   A5 97      LDA &97
+     2A34   8D 52 AA   STA &AA52
 .p_ls_s9
-     2A2E   4C 97 AA   JMP &AA97
+     2A37   4C 97 AA   JMP &AA97
 Processed file 'main/losmemo.6502' ok
-     2A31   00
-     2A32   00
-     2A33   00
-     2A34   00
-     2A35   00
-     2A36   00
-     2A37   00
-     2A38   00
-     2A39   00
-     2A3A   00
-     2A3B   00
-     2A3C   00
-     2A3D   00
-     2A3E   00
-     2A3F   00
-     2A40   00
-     2A41   00
-     2A42   00
-     2A43   00
-     2A44   00
-     2A45   00
-     2A46   00
-     2A47   00
-     2A48   00
-     2A49   00
-     2A4A   00
-     2A4B   00
-     2A4C   00
-     2A4D   00
-     2A4E   00
-     2A4F   00
-     2A50   00
-     2A51   00
-     2A52   00
-     2A53   00
-     2A54   00
-     2A55   00
-     2A56   00
-     2A57   00
-     2A58   00
-     2A59   00
-     2A5A   00
-     2A5B   00
-     2A5C   00
-     2A5D   00
-     2A5E   00
-     2A5F   00
-     2A60   00
-     2A61   00
-     2A62   00
-     2A63   00
-     2A64   00
-     2A65   00
-     2A66   00
-     2A67   00
-     2A68   00
-     2A69   00
-     2A6A   00
-     2A6B   00
-     2A6C   00
-     2A6D   00
-     2A6E   00
-     2A6F   00
-     2A70   00
-     2A71   00
-     2A72   00
-     2A73   00
-     2A74   00
-     2A75   00
-     2A76   00
-     2A77   00
-     2A78   00
-     2A79   00
-     2A7A   00
-     2A7B   00
+Including file main/lost.6502
+.lw_lo
+     2A3A   AD FC 29   LDA &29FC
+     2A3D   C9 04      CMP #&04
+     2A3F   F0 33      BEQ &2A74
+     2A41   AA         TAX
+     2A42   D0 04      BNE &2A48
+     2A44   A9 08      LDA #&08
+     2A46   D0 2E      BNE &2A76
+.lo_1
+     2A48   AD FE 80   LDA &80FE
+     2A4B   29 08      AND #&08
+     2A4D   D0 2A      BNE &2A79
+     2A4F   AD E0 8A   LDA &8AE0
+     2A52   D0 25      BNE &2A79
+     2A54   AD 04 04   LDA &0404
+     2A57   8D 05 FE   STA &FE05
+     2A5A   A2 00      LDX #&00
+.lo_c
+     2A5C   A0 03      LDY #&03
+.lo_d
+     2A5E   88         DEY
+     2A5F   D0 FD      BNE &2A5E
+     2A61   E8         INX
+     2A62   AD 00 FE   LDA &FE00
+     2A65   29 04      AND #&04
+     2A67   F0 F3      BEQ &2A5C
+     2A69   E0 E7      CPX #&E7
+     2A6B   B0 03      BCS &2A70
+     2A6D   EE E0 8A   INC &8AE0
+.lo_w
+     2A70   A9 04      LDA #&04
+     2A72   D0 02      BNE &2A76
+.lo_0
+     2A74   A9 00      LDA #&00
+.lo_s
+     2A76   8D FC 29   STA &29FC
+.lo_9
+     2A79   4C 69 BA   JMP &BA69
+Processed file 'main/lost.6502' ok
      2A7C   00
      2A7D   00
      2A7E   00
@@ -15618,7 +15588,7 @@ Including file build/min/e/exile-hot.6502
      AA67   A5 08      LDA &08
      AA69   C9 10      CMP #&10
      AA6B   B0 2A      BCS &AA97
-     AA6D   4C 1E 2A   JMP &2A1E
+     AA6D   4C 27 2A   JMP &2A27
 .p_lg_los_yo
      AA70   90 03      BCC &AA75
      AA72   E6 97      INC &97
@@ -18773,7 +18743,7 @@ Including file game/sndg.6502
      BFA8   D0 03      BNE &BFAD
      BFAA   4C C6 29   JMP &29C6
 .nx_q
-     BFAD   4C 05 2A   JMP &2A05
+     BFAD   4C 0E 2A   JMP &2A0E
 .sq_del
      BFB0   AD 03 2F   LDA &2F03
      BFB3   D0 1C      BNE &BFD1
@@ -19249,7 +19219,7 @@ Including file main/lwaft.6502
 .pfa_1
      BAA2   AD F5 8A   LDA &8AF5
      BAA5   F0 03      BEQ &BAAA
-     BAA7   4C FF 29   JMP &29FF
+     BAA7   4C 08 2A   JMP &2A08
      BAAA   AD F3 8A   LDA &8AF3
      BAAD   0D 0B 04   ORA &040B
      BAB0   F0 2C      BEQ &BADE
@@ -19269,7 +19239,7 @@ Including file main/lwaft.6502
      BAD3   A9 FF      LDA #&FF
      BAD5   8D F5 8A   STA &8AF5
      BAD8   AD 03 04   LDA &0403
-     BADB   4C F9 29   JMP &29F9
+     BADB   4C 02 2A   JMP &2A02
 .pfa_nt
      BADE   8D 04 2F   STA &2F04
      BAE1   A5 E7      LDA &E7

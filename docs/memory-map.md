@@ -1,7 +1,7 @@
 # Memory map: four banks by role, and main memory
 
-`python3 tools/mapreport.py` prints the sizes from the last build. This page describes the installed build, fin38 (26 December 2026): free there are 8 bytes in the
-game bank, none in the tile bank, 92 in spr, none in hot (its last image fills it) and 110 in main memory, in runs of 8 to 79. Bank numbers are the loader's choice (defaults:
+`python3 tools/mapreport.py` prints the sizes from the last build. This page describes the installed build, fin39 (26 December 2026): free there are 8 bytes in the
+game bank, none in the tile bank, 92 in spr, none in hot (its last image fills it) and 35 in main memory, in runs of 4 to 14. Bank numbers are the loader's choice (defaults:
 game 4, hot 5, tile 6, spr 7); only plain bank numbers (bits 4-7 clear) are ever written to `&FE05`.
 
 ## The four banks
@@ -54,7 +54,7 @@ What is not as pure as the roles say, and why:
 | &0518-&061C | the sound driver's tables (envelopes, the channels' state, volume: P20), at fixed places for the spr bank's tick items |
 | &061D-&27FF | **the game's cold pass** (`; Area: cold`), then cold glue: `wpub`, `redraw`, `vwe` (vw_make's long way, the game's part), `gfxc`, `sndc` |
 | &2800-&29C5 | the hot bank's start-up code (`sp_init`), `f9_save`, `lw_clr`, `lw_ntx` |
-| &29C6-&2A7F | the interrupt's stub |
+| &29C6-&2A7F | the interrupt's stub; the line of sight's kept square; `lw_lo` (E101, main/lost.6502): a lost field put right |
 | &2A80-&2EFF | the square memo's tables |
 | &2F00-&2FFF | shared bytes, one writer each: `AX_BANK`, `LW_WW` (a slot dirty), the water levels, flash and earthquake flags, the keyboard's columns, the published window, `VM_N`/`VM_M`/`VM_B`, the particles' request ring |
 | &3000-&7FFF | the screen's ring (the tile and hot banks' and the particles') |
