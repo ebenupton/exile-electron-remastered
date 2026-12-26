@@ -14,6 +14,7 @@ for n in A[2:]:
             m = min(len(f), len(g)); d = np.flatnonzero((p[:m] != q[:m]).any(1)); m = int(d[0]) if len(d) else m
             if m < 6: continue
             x, y = f[3:m], g[3:m]; c = (x <= 60) & (y <= 60); c[1:] &= c[:-1]; P.append((x[c], y[c]))
+        lq = lambda v: np.sort(v)[:max(1, len(v) // 4)].mean(); X_ = np.concatenate([p[0] for p in P]); Y_ = np.concatenate([p[1] for p in P]); li = f'; the lightest quarter, each build\'s own {100 * (lq(Y_) / lq(X_) - 1):+.2f}% ({lq(X_):.3f} -> {lq(Y_):.3f} fields)'      # (the user's yardstick of 24 Dec: the fastest loops at most 5% slower than fin13's)
         def cost(I): x = np.concatenate([P[i][0] for i in I]); y = np.concatenate([P[i][1] for i in I]); return 100 * (y.mean() / x.mean() - 1), 100 * (w1(y) / w1(x) - 1)
         c = cost(range(len(P))); z = np.array([cost(rng.integers(0, len(P), len(P))) for _ in range(2000)]); q = np.percentile(z, [2.5, 97.5], axis=0)
-        print(f'{n:9s} against {R}, {nm:7s} {len(P)} scenes, {sum(len(p[0]) for p in P)} loops: mean {c[0]:+.2f}% [{q[0][0]:+.2f}, {q[1][0]:+.2f}], worst 1% {c[1]:+.2f}% [{q[0][1]:+.2f}, {q[1][1]:+.2f}]')
+        print(f'{n:9s} against {R}, {nm:7s} {len(P)} scenes, {sum(len(p[0]) for p in P)} loops: mean {c[0]:+.2f}% [{q[0][0]:+.2f}, {q[1][0]:+.2f}], worst 1% {c[1]:+.2f}% [{q[0][1]:+.2f}, {q[1][1]:+.2f}]' + (li if 'light' in os.environ else ''))
