@@ -6854,7 +6854,7 @@ Including file main/low2.6502
 .lw_iqa
      2A18   4C 00 B9   JMP &B900
 .lw_isp
-     2A1B   4C 47 AC   JMP &AC47
+     2A1B   4C 4B AC   JMP &AC4B
 .low2_end
 Processed file 'main/low2.6502' ok
 Including file main/losmemo.6502
