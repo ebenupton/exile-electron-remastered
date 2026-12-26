@@ -1,7 +1,7 @@
 # Memory map: four banks by role, and main memory
 
-`python3 tools/mapreport.py` prints the sizes from the last build. This page describes the installed build, fin37 (26 December 2026): free there are 8 bytes in the
-game bank, none in the tile bank, 92 in spr, none in hot (its last image fills it) and 156 in main memory, in runs of 9 to 79. Bank numbers are the loader's choice (defaults:
+`python3 tools/mapreport.py` prints the sizes from the last build. This page describes the installed build, fin38 (26 December 2026): free there are 8 bytes in the
+game bank, none in the tile bank, 92 in spr, none in hot (its last image fills it) and 110 in main memory, in runs of 8 to 79. Bank numbers are the loader's choice (defaults:
 game 4, hot 5, tile 6, spr 7); only plain bank numbers (bits 4-7 clear) are ever written to `&FE05`.
 
 ## The four banks
@@ -50,7 +50,7 @@ What is not as pure as the roles say, and why:
 | &0206-&022F | the camera's: `cm_new` (E91), `gs_c`, `cm_h`, `cm_o` (E90, E92): main/snd.6502 |
 | &0244-&028D | `cm_pw` (E92), where `min_start` was: that runs from LOWIMG's tail (main/start.6502), at the start only |
 | free | &0230-&0235 (6), &03FC-&03FF; not the stack page: some scenes push to &0150 (`gate/glitch/used.sh`: what no run touches) |
-| &0400-&0517 | low: the banks' numbers, `lw_kbd`, `pf_start`; `f9_arm`; `snd_w1`, `snd_rx` |
+| &0400-&0517 | low: the banks' numbers, `lw_kbd`, `pf_start`; `f9_arm`; `pu_tl` (E99: particle units at the tail's end); `snd_w1`, `sq_end` |
 | &0518-&061C | the sound driver's tables (envelopes, the channels' state, volume: P20), at fixed places for the spr bank's tick items |
 | &061D-&27FF | **the game's cold pass** (`; Area: cold`), then cold glue: `wpub`, `redraw`, `vwe` (vw_make's long way, the game's part), `gfxc`, `sndc` |
 | &2800-&29C5 | the hot bank's start-up code (`sp_init`), `f9_save`, `lw_clr`, `lw_ntx` |
