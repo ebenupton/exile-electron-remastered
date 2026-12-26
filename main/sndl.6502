@@ -3,8 +3,8 @@
 \ ---- pu_tl (E98): from sq_end, the hot bank paged and current, with four requests for particles or more not made yet and time left: PU_N of the particles' units in the tail: the slots' own unit (TH_PI: spr/pa.6502 kp_unit, each 506 cycles, interrupts
 \ off as there), so that requests are opened and made, and particles moved, in the slots' order; the picture is out of the window, as in the slots.  The sound tick stays where it was: run here in its place (E97, not kept) it would look for the game's new
 \ sounds some hundred lines sooner, and one sound in eight begin a field later (bench/audsounds.py)
-PU_N = 2
-PU_XB = 90
+PU_N = 4
+PU_XB = 136
 .pu_tl
     LDA &FB                     \ (xb, hot/sp.6502: the tail's time left, units of 64 cycles: they must end before the display's end, whose interrupt may not wait for one)
     CMP #PU_XB
