@@ -273,13 +273,19 @@ mx_step:
 ; (The playfield bank: no pass in the 312-line field, so that the bank's slot has the time; a line more, 128
 ; cycles, in the 313-line one.  CAL_PFREM trims the lock read's place by cycles; the slot's burns place it
 ; by microseconds: port/pf/pf.6502.)
+LOSTF	= $80FE			; (E101) a byte of the bank nothing else uses
 frame_tail:
 	bit	ULA_STAT		; marker
 	lda	fpar
 	beq	ft_short			; (3 cycles taken, 2 and the delay's 129 not: 128 more)
 	DELAY	129
-ft_short:	DELAY	CAL_PFREM
-	lda	ULA_STAT		; marker: the last status read before the lock read
+	.assert	CAL_PFREM = 40, error, "frame_tail: the delay before the lock"
+ft_short:	ldx	#7			; (E101: 36 cycles and the store's 4 for DELAY CAL_PFREM's 40, in as many bytes; X is free)
+ft_l:	dex
+	bne	ft_l
+	.assert	>ft_l = >*, error, "frame_tail's loop crosses a page"
+	lda	ULA_STAT		; marker: the last status read before the lock read; its RTC flag (bit 3) is set only if line 99 has
+	sta	LOSTF			; gone by since the last window: a field lost (main/low2.6502)
 	jmp	frame_top
 	.else
 frame_tail:

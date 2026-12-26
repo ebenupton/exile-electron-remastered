@@ -38,6 +38,12 @@ ASSERT lw_rx + 1 = LW_RXI AND lw_ry + 1 = LW_RYI AND lw_ep = LW_EP
     LDA lw_pf                   \ the playfield paged, by a plain write (section 70: the ElkSD128 ignores a write to &FE05 with any of
     STA ROMSEL                  \ bits 4-7 set); display end and RTC are cleared after the window (lw_clr, main/lowsd.6502)
     JSR PF_FIRQ                 \ the engine's frame: the slot, the window; back at the window's exit
+.lw_l
+LO_ST = lw_l + 6
+    LDA LOSTF                   \ (E101) the engine's last status read before this window: bit 3, the RTC's flag, cleared after every window: line 99 has gone by since the last one: a field was lost
+    AND #8
+    ORA #0                      \ (SMC, LO_ST: 8 a field was lost and the next good one is to be measured; 4 it has been, and the field that took has set the flag again)
+    BNE lw_lo                   \ (main/lost.6502)
     JMP PF_AFT                  \ (AF) the rest of the stub's work with this bank paged is the tile bank's own, at 2 MHz (main/lwaft.6502: the
                                 \ interrupts cleared, the flash, the window published, the field's kind, the playfield's tail and the hot bank's
                                 \ field); it comes back to one of: lw_nst, lw_nxi and lw_nxw (main/lowsd.6502), lw_dx

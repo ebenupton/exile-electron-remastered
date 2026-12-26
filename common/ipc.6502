@@ -217,3 +217,5 @@ ASSERT P% = TH_RET              \ (pf_target's thunk runs on into it)
     EQUB 0, 0                   \ (spare)
 ASSERT P% = &C000
 ENDMACRO
+LOSTF   = &80FE                 \ (E101) the tile bank's: the engine's last status read before the window's lock (tile/ek/src/frame.s)
+LO_FPAR = &8AE0                 \ (E101) the engine's ENG_FPAR (tile/jsync.6502 asserts it): 1 in the 313-line field
