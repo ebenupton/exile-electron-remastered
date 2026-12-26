@@ -2,6 +2,8 @@
 
 ## 2026-12-25, 23:12: fin36 = E98 in its gates; E97 (the coordinator's A) dropped for the sound
 
+**16:20, 26 Dec, ORDERS (the coordinator)**: (1) **after any change to a gate or its list the WHOLE gate is run again before a build is installed.** fin38 was installed on the parts (the audit failed on spr kf_cr, that was looked at, the list alone was compared again); `gate/audit.sh fin38` runs whole now: `log/fin38.audit` (the first: `log/fin38.audit-first`). (2) Disk: when fin39's comparison is done, delete the files listed one by one in build/stage/log/clear-1226.txt (steps/clearlist.py: 119,165 files, 2.9 GB: fin36, held*, heldall1-3, e97*, e98*, pt3-5; no image, none of fin13, fin24, fin37, fin38, heldall4, pv*).
+
 **16:00, 26 Dec: fin39 = fin38 and the recovery (E101), d3690c8c, in its full gates** (`log/fin39.postdone`, `log/fin39.ledger`; gate/lose.sh passed on the same image, `log/rc3.lose2`; its cost `log/rc3.cost`).
 
 **15:50, 26 Dec: fin38 INSTALLED** (2a8db8f4, tag fin38). The audit's PATHS named spr kf_cr, one instruction, particle 31's copy: looked at, hot/kfcrtest.py (in gate/tools.sh), gate/paths.ok. dist/debug/fin37-the-trials-pair.ssd is fin37, to compare the redraw trial with. Next: the recovery as fin39.
