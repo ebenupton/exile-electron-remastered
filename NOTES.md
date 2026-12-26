@@ -2,6 +2,11 @@
 
 ## 2026-12-25, 23:12: fin36 = E98 in its gates; E97 (the coordinator's A) dropped for the sound
 
+**10:30, 26 Dec: the particle build on fin37 (E99, branch e99b37): no variant meets the limits and the target both; the choice is with the coordinator.** All: from four requests waiting, only with 127 units left by the charges (hot/unitsafe.py). Refused on the screen as played (fin13 819, fin37 2,042) / mean B2, windows / worst 1% B2, windows, product builds against fin37 (bench/sameci.py):
+- pt3 (3 units) 932 / +0.35, +0.42 / +1.11, +0.70; pt4 (4) 859 / +0.39, +0.47 / +1.37, +0.63; pt5 (5) 813 / +0.44, +0.51 / +1.37, +0.91.
+- five units, none once the loop has taken V display ends (LW_VS): **pv4 (V 4) 931 / +0.35, +0.40 / +0.86, +0.21: within every limit**; pv5 (V 5) 848 / +0.40, +0.47 / +1.08, +0.56; pv7 (V 7) 818 / +0.45, +0.53 / +1.26, +0.98: the target.
+- Their edge seeds: `log/pv4.edge`, `log/pv5.edge`. Then the recovery (below).
+
 **09:50, 26 Dec: the all-motion trial on fin37 is in dist/debug** (TRIAL-redraw-all-motion-on-fin37.ssd, bfe92868, branch drawnall37, heldall4): every check asked for passes; gain and cost in REPORT.md. Not for the installed build without the user's word. Now: pt3, pt4, pt5 (`log/pt.txt`).
 
 **09:30, 26 Dec: fin37 INSTALLED** (40ef03ee, tag fin37; every gate, gate/ledger.sh fin37, the 180 seeds). **fin31, fin34, fin35 have the fault E100**: in dist/ they stay as they were named; in dist/debug they are FAULTY-do-not-use-*; so have the ungated fin27 to fin31 there. One card image: FOR-THE-CARD-fin37.ssd. Next, queued: the all-motion trial on fin37 (heldall4: trial.sh, post37t.sh: `log/heldall4.trialdone`, `.post37`), then the particle variants pt3, pt4, pt5 (`log/pt.txt`, `pt.done`), then the recovery.
