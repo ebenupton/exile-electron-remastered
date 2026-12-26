@@ -27,6 +27,12 @@ import random
 from etlib import Rec, IW, IH, SPRJ
 HOT = [(0, 62), (1, 62), (2, 62), (3, 62), (4, 62), (5, 62), (6, 62), (7, 62), (8, 45), (10, 45), (11, 45), (13, 45), (23, 16), (74, 11),
        (89, 53), (90, 53), (91, 53), (92, 53), (113, 33), (113, 53), (113, 82), (113, 99)]
+import os
+# (ETBIG=game: half the objects are the large images as the game has them: the giant wall &39 in &0C, the maggot machine &47 in its own two colours and its explosion's eight, the right way up;
+# ETBIG=other: the same two in any palette, half of them upside down: the game has none of these (NOTES.md, 26 Dec), and their charges are not made for them)
+BIGF = os.environ.get('ETBIG')
+LARGE = (0x23, 0x24, 0x39, 0x47)
+GAMEBIG = [(0x39, 0x0C)] * 4 + [(0x47, p) for p in (0x52, 0x62, 0, 1, 2, 3, 16, 17, 18, 19)]
 import json as _j
 _SC = _j.load(open('/Users/ebenupton/exile/port4/build/sprite-combos.json'))
 SPRITES = list(_SC['sprites'])             # (the sprites the game draws: the sprite bank keeps a sheet image only for these: hot/mksp.py)
@@ -62,6 +68,10 @@ class Scenario:
         self.vy = r.choice([-1, 1]) * r.randint(3, 16) * 2; self.vx = r.choice([-1, 1]) * r.randint(2, 8)
         lo, hi = self.nobj; self.n = r.randint(lo, hi)
         self.objs = [self.newobj(k) for k in range(self.n)]
+    def big(self, o):
+        r = self.r; o['big'] = 1
+        if BIGF == 'game': o['s'], o['p'] = r.choice(GAMEBIG); o['flip'] = r.choice([0, 0x80])
+        else: o['s'] = r.choice([0x39, 0x47]); o['p'] = r.randrange(128); o['flip'] = r.choice([0, 0x40, 0x80, 0xC0])
     def newobj(self, k):
         r = self.r; m = r.choice(self.objmodes)
         u = r.random()
@@ -71,6 +81,7 @@ class Scenario:
         elif u < 0.66: s, p = r.choice(COMBOS)
         else: s = r.choice(BIG) if r.random() < 0.5 else r.choice(SPRITES); p = r.choice(PALS) if r.random() < 0.8 else r.randrange(128)
         o = dict(m=m, s=s, p=p, flip=r.choice([0, 0x40, 0x80, 0xC0]), hold=0, inv=False, last=None)
+        if BIGF and (k % 2 == 0 or s in LARGE): self.big(o)
         w, h = sz(s)
         o['edge'] = r.choice(self.edges)
         o['ox'] = r.randint(-24, 24); o['oy'] = r.randint(-24, 24)
@@ -133,11 +144,17 @@ class Scenario:
             if o['wy'] < Y - 50 or o['wy'] > Y + 160: o['vy'] = -o['vy']
         elif m == 'blink':
             if r.randrange(o['blinkp']) == 0: o['inv'] = not o['inv']
+        if o.get('big'):
+            if r.random() < 0.06: self.big(o)
+            if m != 'blink' and r.random() < 0.01: o['inv'] = True
+            elif o['inv'] and m != 'blink' and r.random() < 0.3: o['inv'] = False
+            return
         if r.random() < 0.04: o['flip'] = r.choice([0, 0x40, 0x80, 0xC0])
         if r.random() < 0.02 and self.pool != 'bigsheet':
             if r.random() < 0.4: o['s'], o['p'] = r.choice(HOT)
             else: o['s'] = r.choice(BIG) if r.random() < 0.3 else r.choice(SPRITES)
         if r.random() < 0.01: o['p'] = r.choice(PALS)
+        if BIGF and o['s'] in LARGE: self.big(o)
         if r.random() < 0.08: o['hold'] = r.randint(1, 6)
         if m != 'blink' and r.random() < 0.01: o['inv'] = True
         elif o['inv'] and m != 'blink' and r.random() < 0.3: o['inv'] = False
