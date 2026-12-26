@@ -1,6 +1,18 @@
 # Report: the tidy build (port4) against the baseline (`port` @ `5968c52`)
 
-Date: 2026-12-25. Disc image: `dist/exile-electron.ssd` is **fin35** (md5 0d77d9b9211e286a26c8d9ed3788ac93, tag `fin35`), and the same file for the card as `dist/debug/FOR-THE-CARD-fin35.ssd`; fin34 beside it as `dist/exile-electron-fin34.ssd`, fin31 as `dist/exile-electron-fin31.ssd`, fin24s as `dist/exile-electron-fin24s.ssd`. The sections from "The short of it" on are as of 2026-12-23, the sixth round.
+Date: 2026-12-26. Disc image: `dist/exile-electron.ssd` is **fin37** (md5 40ef03ee94a3f8602cf495839c1f9eab, tag `fin37`), and the same file for the card as `dist/debug/FOR-THE-CARD-fin37.ssd`, the only card image. Beside it `dist/exile-electron-fin35.ssd`, `-fin34.ssd`, `-fin31.ssd`: **all three have the fault of the next section**; `-fin24s.ssd`, `-fin24.ssd`, `-fin12.ssd` have not.
+
+## fin37, installed (26 December): fin35 with a rare but bad fault cured
+
+**The fault** (E100): the picture's window not shown for up to 32 fields (0.6 seconds) and then a line too high and too low by turns, until the window next jumps: 65 seconds in the one run that showed it. In **every build from fin25 to fin36**, so in the installed fin31, fin34 and fin35; fin24, fin24s and earlier have not got it. It came in with E75 (whole rows of large images left to the slot below the window). That slot has room for 145 units of work; with exactly 128 left, three rows of the giant wall were let in at a cost of 129, the count of the room went round from 0 to 255, and the slot was given more than it can draw. The game's own giant wall does it, if something else took 17 units first in the same field. **Never seen in play or in any run of an installed build**: found on 26 December by a fresh seed of the edge test, on the trial image below.
+
+**fin37 is fin35 and that cure, nothing else**: six bytes changed, none added, no timed code. Over the 220 scenes every loop takes the same fields as fin35's; the sounds begin in the same fields; the same particles are refused (2,042: the next build is for that). All gates pass; what fails is what failed on fin35, line for line (evenness against fin24, the outputs that differ from fin13 by design).
+
+**New gates**: `hot/roomtest.py` (the room, every value 0 to 255 against every kind of row: 596,448 cases, and 29,776 of the game's images; fin35 fails in one case, room 128 and cost 252); `gate/ledger.sh` (the slot's work never more than it can draw: 79,671 slots over the scenes and the whole recording, the fullest 289 of 290; the faulty trial fails it); the edge test on 180 seeds, not 60.
+
+**Also looked at**: whether each drawing's charge is at least its time. Over the 220 scenes on fin35: 107,348 drawings, none over, 5.7 units (of 32 microseconds) in hand at the least. fin36, the particle build, was refused for this: its edge test failed on images the game does not have (a large one upside down), and its cost was over the limit on the product builds.
+
+**Emulator only**: nothing of this has been seen or tried on a real machine.
 
 ## A loss not reported until now: particles refused (found 25 December; in every installed build since fin15, fin35 among them)
 
@@ -11,7 +23,7 @@ The game asks for its particles (jetpack, explosions, plasma, stars ...) through
 | fin13 | 737, 1.4% (0.5 to 2.7) | 819, 1.6% |
 | fin24 | 2,125, 4.2% (2.0 to 7.0) | |
 | fin31 | 1,715, 3.4% | |
-| fin35, installed | 1,636, 3.2%: +1.8 points on fin13 (+0.9 to +2.7) | 2,042, 4.0%: +2.4 points (+1.3 to +3.6) |
+| fin35 (and fin37, the same) | 1,636, 3.2%: +1.8 points on fin13 (+0.9 to +2.7) | 2,042, 4.0%: +2.4 points (+1.3 to +3.6) |
 
 More than half are stars. Most are in some twenty busy scenes (72209, 68541, 53906). Two steps brought it: **fin15** (loops a tenth shorter: the same requests, less time: 789 -> 1,319) and **fin21** (E67: particles are moved every three loops even while requests wait: 930 -> 2,098). E67 was not for nothing: without it each particle stood still longer.
 **The cures, on the same game** (refused on the screen; time against fin35, mean and worst 1%; each particle standing still for 12 fields or more, share of its time in the eleven busiest scenes), for the user to overrule:
@@ -20,13 +32,15 @@ More than half are stars. Most are in some twenty busy scenes (72209, 68541, 539
 |---|---|---|---|---|
 | fin13 | 737 | | | 25.2% |
 | fin35 | 1,636 | 0 | 0 | 16.4% |
-| E98, chosen for fin36 (three particle units in the tail from four waiting) | 655 | +0.42% | +0.9% | 16.5% |
+| E98, chosen for fin36, which was refused (three particle units in the tail from four waiting) | 655 | +0.42% | +0.9% | 16.5% |
 | E98, cheaper (two units) | 722 | +0.34% | +0.6% | 20.6% |
 | the sound's work in the tail instead (dropped: 18% of sounds begin a field later) | 754 | +0.22% | +0.8% | 15.4% |
 
 The figures first given (fin13 1.5%, fin35 4.7%) were not alike: since P92 the newer builds count requests off the screen as well. The gate that should have seen it runs in the measuring mode, whose queue has time to empty; bench/pdrops.sh and pdrops.py are the real-play gate now.
 
 ## For the user to try: the man redrawn between loops (a trial image, not installed)
+
+**26 December: the image described here is faulty (`dist/debug/FAULTY-do-not-use-redraw-all-motion.ssd`: the fault of fin25 to fin36, above). Rebuilt on fin37; in its checks.**
 
 `dist/debug/TRIAL-redraw-all-motion.ssd` (af4ded4b588243bde2ed01464c1a44bc; build heldall3, tag trial-redraw-all-motion): fin35, and between two of the game's loops the man is drawn again where the window has moved to, so that on the screen he stands while the background goes by. Drawing only: the game does not know.
 
@@ -45,7 +59,7 @@ How far he slips back a second on the 220 recorded scenes (**emulator only**; fi
 
 Passed: no flicker in any set; state identical over 115,570 loops and 112 positions; all 68,123 particles on the screen; sound; start; &7E07; 56,057 pictures, 0 wrong, 3,111 with him moved, of them 97 overlapped by another object, 2,208 by a particle, 700 in water. Not run on it: the save proofs, the controls, the disc's menus, the long-loop gate, the memory audit; the real machine.
 
-## fin35, installed (25 December, evening): fin34 with one rare flicker cured
+## fin35, installed until fin37 (25 December, evening; HAS THE FAULT of the first section): fin34 with one rare flicker cured
 
 - **The fault, in fin34 and before**: the store of ready-made images could give nothing with a place just come free; the image was then drawn from the sheet, which for two explosions changing colour together takes longer than a field has: one field with a part missing. No test set of fin34's shows it; a trial build with other timing did (docs/engine-patches.md E96). In 75,310 loops of the recording the store gave nothing twice, both times by this.
 - **The game's output is fin34's**, event for event over the whole recording; the state identical. Judder: nothing in it is changed; fin34's figures below stand.
@@ -53,7 +67,7 @@ Passed: no flicker in any set; state identical over 115,570 loops and 112 positi
 - Every gate passes, and what stands from fin34 (evenness, targets, fin24's long loops) stands. Not run on the real machine.
 - **The memory audit was mended**: it named some places by labels of the wrong bank, so a few things had been approved under wrong names. Each was looked at again under its own; nothing was wrong. A build known bad (fin30) still fails it.
 
-## fin34, installed until fin35 (25 December, afternoon): a little less judder in diagonals
+## fin34, installed until fin35 (HAS THE FAULT of the first section; 25 December, afternoon): a little less judder in diagonals
 
 How far the man slips back on the screen against his own motion, a second (220 recorded scenes; the range is the measure's noise: which scenes were taken; **emulator only**):
 
@@ -72,7 +86,7 @@ How far the man slips back on the screen against his own motion, a second (220 r
 - The memory explainer and map are fin31's: not made again for fin34, whose changes are in the tile bank's tail (docs/engine-patches.md E94).
 - Not run on the real machine.
 
-## fin31, installed until fin34 (25 December, morning)
+## fin31, installed until fin34 (HAS THE FAULT of the first section; 25 December, morning)
 
 **What is new for the player, against fin24s:** long falls and climbs scroll evenly instead of in bursts; the man is followed as he moves and judders half as much against the picture in slow scrolls across; no displayed field in any of the test sets has a sprite with a part missing (fin24s: one); the black bars' byte, &7E07, is kept at zero (its price: that one
 byte, line 7 of one cell, is black where the window shows it); the two faults below are cured. The real machine's start glitch stays cured.
