@@ -83,6 +83,7 @@ ORG &86C7                       \ (70 bytes after the engine's last variant)
     ROL A
     EOR #1
     STA ENG_FPAR
+ASSERT ENG_FPAR = LO_FPAR       \ (common/ipc.6502)
     JSR pj_c3
     LDA ENG_TOPMODE             \ line 0's mode, before it, in which the lock's read stalls
     STA &FE07
