@@ -1,12 +1,29 @@
 # Report: the tidy build (port4) against the baseline (`port` @ `5968c52`)
 
-Date: 2026-12-26. Disc image: `dist/exile-electron.ssd` is **fin37** (md5 40ef03ee94a3f8602cf495839c1f9eab, tag `fin37`), and the same file for the card as `dist/debug/FOR-THE-CARD-fin37.ssd`, the only card image. Beside it `dist/exile-electron-fin35.ssd`, `-fin34.ssd`, `-fin31.ssd`: **all three have the fault of the next section**; `-fin24s.ssd`, `-fin24.ssd`, `-fin12.ssd` have not.
+Date: 2026-12-26. Disc image: `dist/exile-electron.ssd` is **fin38** (md5 2a8db8f4891b6c4cd00c397bf1367e08, tag `fin38`), and the same file for the card as `dist/debug/FOR-THE-CARD-fin38.ssd`. Beside it `dist/exile-electron-fin37.ssd` (in dist/debug too, `fin37-the-trials-pair.ssd`: the image to compare the redraw trial with, which is built on it). `dist/exile-electron-fin35.ssd`, `-fin34.ssd`, `-fin31.ssd`: **all three have the fault described under fin37**; `-fin24s.ssd`, `-fin24.ssd`, `-fin12.ssd` have not.
 
-## fin37, installed (26 December): fin35 with a rare but bad fault cured
+## fin38, installed (26 December): fewer particles lost
+
+When four or more requests for particles wait, the game's loop has not run for four fields already and enough of the field is left, five more of the particles' own steps are done in the time the drawing leaves (E99). **Emulator only**, over the 220 scenes, product builds, against fin37:
+
+| | particles lost on the screen, as played | the mean loop, B2 / windows | the worst 1%, B2 / windows |
+|---|---|---|---|
+| fin13 | 819 | | |
+| fin37 | 2,042 | 0 | 0 |
+| **A, installed as fin38** (not in a loop of 4 fields or more) | **931** | +0.35% / +0.40% | +0.86% / +0.21% |
+| B (5 fields or more) | 848 | +0.40% / +0.47% | +1.08% / +0.56% |
+| C (7 fields or more) | 818 | +0.45% / +0.53% | +1.26% / +0.98% |
+| the limits | 819 | +0.5% | +1.0% |
+
+**The shortfall**: fin38 loses 112 more than fin13, the aim. By the share of what is asked for the two cannot be told apart (1.81% and 1.58%; the difference -0.37 to +0.79 points). None of six variants met the aim and the limits together; A is the one inside every limit. **For the user to overrule: B or C, for the time they cost.**
+
+**The judder** over the same scenes: as fin37's, but diagonals slip back a little more downwards (21.9 to 22.5 lines a second, +0.0 to +1.2) and all motion down 17.6 to 17.7. **The sound**: no channel changed; as between any two builds whose loops fall differently, 7.5% of the sounds begin a field later and 8.0% sooner, 0.008 of a field sooner on the mean. All gates pass, but what fails on fin37 too, line for line (evenness against fin24; the outputs that differ from fin13 by design). The audit named one instruction that only the product's runs reached (the last of 32 like copies, spr `kf_cr`); it has its own check now, `hot/kfcrtest.py`.
+
+## fin37, installed until fin38 (26 December): fin35 with a rare but bad fault cured
 
 **The fault** (E100): the picture's window not shown for up to 32 fields (0.6 seconds) and then a line too high and too low by turns, until the window next jumps: 65 seconds in the one run that showed it. In **every build from fin25 to fin36**, so in the installed fin31, fin34 and fin35; fin24, fin24s and earlier have not got it. It came in with E75 (whole rows of large images left to the slot below the window). That slot has room for 145 units of work; with exactly 128 left, three rows of the giant wall were let in at a cost of 129, the count of the room went round from 0 to 255, and the slot was given more than it can draw. The game's own giant wall does it, if something else took 17 units first in the same field. **Never seen in play or in any run of an installed build**: found on 26 December by a fresh seed of the edge test, on the trial image below.
 
-**fin37 is fin35 and that cure, nothing else**: six bytes changed, none added, no timed code. Over the 220 scenes every loop takes the same fields as fin35's; the sounds begin in the same fields; the same particles are refused (2,042: the next build is for that). All gates pass; what fails is what failed on fin35, line for line (evenness against fin24, the outputs that differ from fin13 by design).
+**fin37 is fin35 and that cure, nothing else**: six bytes changed, none added, no timed code. Over the 220 scenes every loop takes the same fields as fin35's; the sounds begin in the same fields; the same particles are refused (2,042: fin38 is for that). All gates pass; what fails is what failed on fin35, line for line (evenness against fin24, the outputs that differ from fin13 by design).
 
 **New gates**: `hot/roomtest.py` (the room, every value 0 to 255 against every kind of row: 596,448 cases, and 29,776 of the game's images; fin35 fails in one case, room 128 and cost 252); `gate/ledger.sh` (the slot's work never more than it can draw: 79,671 slots over the scenes and the whole recording, the fullest 289 of 290; the faulty trial fails it); the edge test on 180 seeds, not 60.
 

@@ -19,5 +19,6 @@ main rl
 main rn
 main ro
 main vf_l
+spr kf_cr
 spr km_w
 spr pl_end
