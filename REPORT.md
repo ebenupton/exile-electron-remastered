@@ -1,8 +1,28 @@
 # Report: the tidy build (port4) against the baseline (`port` @ `5968c52`)
 
-Date: 2026-12-26. Disc image: `dist/exile-electron.ssd` is **fin39** (md5 d3690c8c80e2fb9f169e027c785c6389, tag `fin39`), and the same file for the card as `dist/debug/FOR-THE-CARD-fin39.ssd`, the only card image. Beside it `dist/exile-electron-fin38.ssd` and `-fin37.ssd` (in dist/debug too, `fin37-the-trials-pair.ssd`: the image to compare the redraw trial with, which is built on it). `dist/exile-electron-fin35.ssd`, `-fin34.ssd`, `-fin31.ssd`: **all three have the fault described under fin37**; `-fin24s.ssd`, `-fin24.ssd`, `-fin12.ssd` have not.
+Date: 2026-12-27. Disc image: `dist/exile-electron.ssd` is **fin40** (md5 7b4a5334986f439746ac105831c03f24, tag `fin40`), and the same file for the card as `dist/debug/FOR-THE-CARD-fin40.ssd`, the only card image. Beside it `dist/exile-electron-fin39.ssd`, `-fin38.ssd` and `-fin37.ssd` (in dist/debug too, `fin37-the-trials-pair.ssd`: the image to compare the redraw trial with, which is built on it). `dist/exile-electron-fin35.ssd`, `-fin34.ssd`, `-fin31.ssd`: **all three have the fault described under fin37**; `-fin24s.ssd`, `-fin24.ssd`, `-fin12.ssd` have not. **fin18 to fin39 have the fault described under fin40** (objects at the view's edge not brought to life).
 
-## fin39, installed (26 December): a lost field put right
+## fin40, installed (27 December): every square that comes into view brings its objects to life
+
+The coordinator's ruling, not the user's. In Exile a switch, a door, a creature's nest or an item lying in the map comes to life when its square comes into view. Since fin18 a third of the squares coming into view did not (scripted pans, walks and flights: fin39 missed 469 of 1,683 columns and rows; the original's own camera and the old port miss none). Their objects came later, if the man was within three or four squares of them, or not at all: a transporter switch five squares east was never listed in twelve tries. Two causes: P89's slip in the path for every entering square (fin18-fin24; E93 cured it in fin31), and from fin31 on (E85) the original's one-strip rule applied to a view that follows the window's aim, which does not move as the original's camera does. Now (E102) a square crossed from anywhere but a square's edge, or on both axes at once, or by a whole square, or downwards, goes to the path that brings every entering square to life. Gate `gate/enter.sh`, 62 scenes: fin40 misses none of 1,677; fin39 fails it.
+
+**What changes in play**: objects at the edge come to life as in the original, so the game is not the one fin39 played: creatures and items fin39 left asleep wake (the man is moved at B2 place 27000, as with the original's camera; the view keys' gate was given more places to test from, by the coordinator's ruling). The view keys' pan is not changed (-2..+1 across: the user's own rule).
+
+**The time** (product builds, loops both play alike; 95% ranges):
+
+| fin40 against | set | mean loop | worst 1% | fastest quarter |
+|---|---|---|---|---|
+| fin39 | B2 | +0.44% (0.37 to 0.53) | +0.63% (-0.08 to 1.51) | -0.1% |
+| | windows | +0.45% (0.34 to 0.56) | +0.96% (0.08 to 1.92) | -0.1% |
+| fin13 (the user's yardstick) | B2 | -14.5% | -13.1% | -4.2% |
+| | windows | -15.6% | -15.5% | -3.6% |
+| | the whole recording (measuring build) | -12.4% | -12.1% | |
+
+Inside the limits for one build (0.5%, 1.0%), with little to spare. A first form that ran the general path in every loop the view moved cost +0.9% and was not installed. Particles lost on the screen 872 (fin39 920, fin13 819). The man's slip: all motion down 17.5 to 17.2 lines a second, across 6.6 to 6.4 pixels; falls 32.8 to 31.3. Every gate and the whole audit pass in one run, but what fails on fin39 too, line for line. **Emulator only.**
+
+**Not a fault**: the moving fireball at the lake door goes through rock in the original too (its handler moves it without the walls: game/orig.6502 handle_moving_fireball); the port's view, a square narrower, drops it one square sooner to the man's west.
+
+## fin39, installed until fin40 (26 December): a lost field put right
 
 fin38 and one thing (E101): if the picture ever loses a field (the interrupts off for half a field or more), the window is at its place again within six fields of the loss's end, and the view does not move. Before, it could stay a line too high and too low by turns until the window's next jump: a minute and more. The only cause known was cured in fin37; this is for causes not known. Forced in the emulator, 36 losses of 0.3 to 32 fields on three scenes: all come right; fin37 does not in 10 of 24. **Emulator only; never tried on a real machine.**
 
