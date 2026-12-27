@@ -167,7 +167,7 @@ p_pt_w = 0
 p_pt_zp = 0
 \ (cam, plan section 76) redraw_screen's variables (main/redraw.6502, game/gfx.6502 rd_b, min/exile.6502 L375B)
 .rd_y       EQUB 0              \ (cam) elk_soff_done's Y, for redraw_screen's pass with no motion (min/exile.6502)
-.rd_flag    EQUB 0              \ (cam) &80: the strip entered the screen: its handlers are called (L375B)
+.rd_flag    EQUB &80            \ (cam) &80: the strip entered the screen: its handlers are called (L375B).  (E102: every strip is one that entered: always &80)
 .rg_tl      EQUB VW, 0, VH      \ the strip's squares: VW down's, VH across's
 .rg_sz      EQUB VW-1, 0, VH-1  \ the view's squares less one: across, -, down
 .rg_ln      EQUB 0, 0, 0        \ S's first square, across (0) and down (2)
