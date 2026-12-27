@@ -23,15 +23,21 @@ ASSERT scroll_square_offset_x = scroll_square_offset_x_low + 2 AND scroll_square
     EQUB &2C                    \ (BIT abs: the LDX below passed over)
 .dn
     LDX #2                      \ (vm_sm is not 0: then it is this one)
-    LDA screen_offset_x_low,X   \ the handlers if the low byte was 0 before (now, less the motion)
-    CMP vm_ds,X
-    BNE gen
-    LDY #$80
-    STY rd_flag
     LDY vm_ds+1,X
     INY                         \ Y = &00 back, &01 on
     CPY #2                      \ (a square or more: the velocities' high bytes are not &FF or 0)
     BCS gen
+    LDA screen_offset_x_low,X   \ the handlers if the low byte was 0 before (now, less the motion)
+    CMP vm_ds,X                 \ (C: no borrow)
+    BEQ st
+    TYA                         \ not 0: a square crossed (on with a borrow, back without) to rd_gen; else nothing entered (as the strip
+    ADC #0                      \ without its handlers left it: no look-up either)
+    LSR A
+    BCS gen
+    LDX #&FF
+    STX plotter_x
+    RTS
+.st                             \ (rd_flag is &80 always: main/snd.6502)
     TXA
     BEQ ac
     TYA                         \ (down: the original's edge, $C0 on, is the new row only after a step of 64: the aim steps by 32 too)
@@ -133,8 +139,6 @@ ASSERT scroll_square_offset_x = scroll_square_offset_x_low + 2 AND scroll_square
     STA square_x
     LDA rg_sy
     STA square_y
-    LDA #$80
-    STA rd_flag
     LDA #square_x
     STA strip_axis
     STA L378A+1                
