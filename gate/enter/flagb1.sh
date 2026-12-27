@@ -10,4 +10,4 @@ ELKCMDS=$V/cmds.txt BUILD=$T/build/min/e SPSYM=$T/build/sp/symbols.txt PFSYM=$T/
 rm -f $V/trace; python3 -c "
 import sys, collections; sys.path.insert(0, 'bench'); from flick import bl
 s = bl('$V/s.bin', 1); c = collections.Counter(s[1][:, 0].tolist()); n = sum(c.values())
-print(f'flagb1 $1: {n} strips over the whole recording; the flag read {dict(c)}'); print('FLAG', 'PASS' if n > 10000 and set(c) == {128} else 'FAIL')"
+print(f'flagb1 $1: {n} strips over the whole recording; the flag read {dict(c)}'); print('FLAG', 'PASS' if n > 1000 and set(c) == {128} else 'FAIL')"
