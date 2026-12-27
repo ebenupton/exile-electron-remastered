@@ -12,30 +12,31 @@ ASSERT scroll_square_offset_x = scroll_square_offset_x_low + 2 AND scroll_square
     \ (from rd_b, game/gfx.6502: rd_y stored, S moved)
     BIT vm_fz
     BPL rd_gen
-.orig
-    LDX #0                      \ the axis that moved: X = 0 across, 2 down
-    LDA vm_ds
-    ORA vm_ds+1
-    BNE mv
+.orig                           \ (E102) the original's rule holds only for the original camera's steps: a quarter of a square at the most, on one axis, a square
+    LDX #0                      \ entered only from a low byte of 0.  S follows the window's aim (E85), which steps by whole columns and by a square at a pan (E92):
+    LDA vm_ds                   \ when both axes moved, when the axis's low byte was not 0 before, when it moved a square or more, or down, every square that entered, by
+    ORA vm_ds+1                 \ rd_gen: the original lists every one (build/stage/vk, gate/enter.sh)
+    BEQ dn
+    LDA vm_ds+2                 \ the axis that moved: X = 0 across, 2 down
+    ORA vm_ds+3
+    BNE gen
+    EQUB &2C                    \ (BIT abs: the LDX below passed over)
+.dn
     LDX #2                      \ (vm_sm is not 0: then it is this one)
-.mv
-    LDA screen_offset_x_low,X   \ the handlers if the low byte was 0 before (now, less the motion); without them the
-    CMP vm_ds,X                 \ strip's look-ups would only be dropped
-    BEQ f
-    LDX #&FF
-    STX plotter_x
-    RTS
-.f
+    LDA screen_offset_x_low,X   \ the handlers if the low byte was 0 before (now, less the motion)
+    CMP vm_ds,X
+    BNE gen
     LDY #$80
     STY rd_flag
     LDY vm_ds+1,X
-    INY                         \ Y = &00 back, &01 on (velocities' high bytes are &FF or 0)
+    INY                         \ Y = &00 back, &01 on
+    CPY #2                      \ (a square or more: the velocities' high bytes are not &FF or 0)
+    BCS gen
     TXA
     BEQ ac
-    INY                         \ (down: scroll_square_offset_y_low, 4 on)
-    INY
-    INY
-    INY
+    TYA                         \ (down: the original's edge, $C0 on, is the new row only after a step of 64: the aim steps by 32 too)
+    BNE gen
+    LDY #4                      \ (up: scroll_square_offset_y_low, 4 on)
 .ac
     LDA scroll_square_offset_x_low,Y
     CLC
@@ -53,6 +54,9 @@ ASSERT scroll_square_offset_x = scroll_square_offset_x_low + 2 AND scroll_square
     CLC
     ADC #square_x
     JMP L375B
+.gen
+    LDX #&FF                    \ (as a strip leaves it)
+    STX plotter_x
 }
 .rd_gen
 {
