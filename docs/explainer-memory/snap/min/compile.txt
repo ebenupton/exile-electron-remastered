@@ -85,7 +85,7 @@ Including file main/low.6502
      0491   8D 05 FE   STA &FE05
      0494   20 00 80   JSR &8000
      0497   AD 03 04   LDA &0403
-     049A   20 DE 27   JSR &27DE
+     049A   20 EC 27   JSR &27EC
      049D   AD 04 04   LDA &0404
      04A0   8D 05 FE   STA &FE05
      04A3   AD 00 04   LDA &0400
@@ -2291,7 +2291,7 @@ Including file build/min/e/exile-lowhot.6502
 .elk_clear_column
 .narrow_hot_start
 .narrow_clear_screen
-     0D92   20 A0 27   JSR &27A0
+     0D92   20 AE 27   JSR &27AE
      0D95   A9 80      LDA #&80
      0D97   8D E7 02   STA &02E7
      0D9A   AA         TAX
@@ -6583,215 +6583,209 @@ Processed file 'build/min/e/exile-lowhot.6502' ok
 Including file main/redraw.6502
 .rd_go
      266F   2C E3 02   BIT &02E3
-     2672   10 4B      BPL &26BF
+     2672   10 5E      BPL &26D2
 .orig
      2674   A2 00      LDX #&00
      2676   AD D0 BB   LDA &BBD0
      2679   0D D1 BB   ORA &BBD1
-     267C   D0 02      BNE &2680
-     267E   A2 02      LDX #&02
-.mv
-     2680   BD 0B 86   LDA &860B,X
-     2683   DD D0 BB   CMP &BBD0,X
-     2686   F0 05      BEQ &268D
-     2688   A2 FF      LDX #&FF
-     268A   86 AE      STX &AE
-     268C   60         RTS
-.f
-     268D   A0 80      LDY #&80
-     268F   8C BA 02   STY &02BA
-     2692   BC D1 BB   LDY &BBD1,X
-     2695   C8         INY
-     2696   8A         TXA
-     2697   F0 04      BEQ &269D
-     2699   C8         INY
-     269A   C8         INY
-     269B   C8         INY
-     269C   C8         INY
+     267C   F0 09      BEQ &2687
+     267E   AD D2 BB   LDA &BBD2
+     2681   0D D3 BB   ORA &BBD3
+     2684   D0 48      BNE &26CE
+     2686   2C
+.dn
+     2687   A2 02      LDX #&02
+     2689   BC D1 BB   LDY &BBD1,X
+     268C   C8         INY
+     268D   C0 02      CPY #&02
+     268F   B0 3D      BCS &26CE
+     2691   BD 0B 86   LDA &860B,X
+     2694   DD D0 BB   CMP &BBD0,X
+     2697   F0 0B      BEQ &26A4
+     2699   98         TYA
+     269A   69 00      ADC #&00
+     269C   4A         LSR A
+     269D   B0 2F      BCS &26CE
+     269F   A2 FF      LDX #&FF
+     26A1   86 AE      STX &AE
+     26A3   60         RTS
+.st
+     26A4   8A         TXA
+     26A5   F0 05      BEQ &26AC
+     26A7   98         TYA
+     26A8   D0 24      BNE &26CE
+     26AA   A0 04      LDY #&04
 .ac
-     269D   B9 18 19   LDA &1918,Y
-     26A0   18         CLC
-     26A1   7D 0B 86   ADC &860B,X
-     26A4   B9 1A 19   LDA &191A,Y
-     26A7   7D 0F 86   ADC &860F,X
-     26AA   95 95      STA &95,X
-     26AC   8A         TXA
-     26AD   49 02      EOR #&02
-     26AF   AA         TAX
-     26B0   BD 0F 86   LDA &860F,X
-     26B3   95 95      STA &95,X
-     26B5   BC BB 02   LDY &02BB,X
-     26B8   8A         TXA
-     26B9   18         CLC
-     26BA   69 95      ADC #&95
-     26BC   4C 2A AB   JMP &AB2A
+     26AC   B9 18 19   LDA &1918,Y
+     26AF   18         CLC
+     26B0   7D 0B 86   ADC &860B,X
+     26B3   B9 1A 19   LDA &191A,Y
+     26B6   7D 0F 86   ADC &860F,X
+     26B9   95 95      STA &95,X
+     26BB   8A         TXA
+     26BC   49 02      EOR #&02
+     26BE   AA         TAX
+     26BF   BD 0F 86   LDA &860F,X
+     26C2   95 95      STA &95,X
+     26C4   BC BB 02   LDY &02BB,X
+     26C7   8A         TXA
+     26C8   18         CLC
+     26C9   69 95      ADC #&95
+     26CB   4C 2A AB   JMP &AB2A
+.gen
+     26CE   A2 FF      LDX #&FF
+     26D0   86 AE      STX &AE
 .rd_gen
-     26BF   AD E5 02   LDA &02E5
-     26C2   D0 01      BNE &26C5
-     26C4   60         RTS
+     26D2   AD E5 02   LDA &02E5
+     26D5   D0 01      BNE &26D8
+     26D7   60         RTS
 .go
-     26C5   A2 02      LDX #&02
+     26D8   A2 02      LDX #&02
 .ax
-     26C7   BD 0B 86   LDA &860B,X
-     26CA   C9 01      CMP #&01
-     26CC   BD 0F 86   LDA &860F,X
-     26CF   9D C1 02   STA &02C1,X
-     26D2   BD BE 02   LDA &02BE,X
-     26D5   69 00      ADC #&00
-     26D7   9D C4 02   STA &02C4,X
-     26DA   38         SEC
-     26DB   BD 0B 86   LDA &860B,X
-     26DE   FD D0 BB   SBC &BBD0,X
-     26E1   A8         TAY
-     26E2   BD 0F 86   LDA &860F,X
-     26E5   FD D1 BB   SBC &BBD1,X
-     26E8   9D C7 02   STA &02C7,X
-     26EB   C0 01      CPY #&01
-     26ED   BD BE 02   LDA &02BE,X
-     26F0   69 00      ADC #&00
-     26F2   9D CA 02   STA &02CA,X
-     26F5   CA         DEX
-     26F6   CA         DEX
-     26F7   10 CE      BPL &26C7
-     26F9   AD C1 02   LDA &02C1
-     26FC   4D C7 02   EOR &02C7
-     26FF   8D 35 27   STA &2735
-     2702   AD C4 02   LDA &02C4
-     2705   4D CA 02   EOR &02CA
-     2708   0D 35 27   ORA &2735
-     270B   8D 35 27   STA &2735
-     270E   AD C3 02   LDA &02C3
-     2711   8D CE 02   STA &02CE
-     2714   AD C6 02   LDA &02C6
-     2717   8D D0 02   STA &02D0
+     26DA   BD 0B 86   LDA &860B,X
+     26DD   C9 01      CMP #&01
+     26DF   BD 0F 86   LDA &860F,X
+     26E2   9D C1 02   STA &02C1,X
+     26E5   BD BE 02   LDA &02BE,X
+     26E8   69 00      ADC #&00
+     26EA   9D C4 02   STA &02C4,X
+     26ED   38         SEC
+     26EE   BD 0B 86   LDA &860B,X
+     26F1   FD D0 BB   SBC &BBD0,X
+     26F4   A8         TAY
+     26F5   BD 0F 86   LDA &860F,X
+     26F8   FD D1 BB   SBC &BBD1,X
+     26FB   9D C7 02   STA &02C7,X
+     26FE   C0 01      CPY #&01
+     2700   BD BE 02   LDA &02BE,X
+     2703   69 00      ADC #&00
+     2705   9D CA 02   STA &02CA,X
+     2708   CA         DEX
+     2709   CA         DEX
+     270A   10 CE      BPL &26DA
+     270C   AD C1 02   LDA &02C1
+     270F   4D C7 02   EOR &02C7
+     2712   8D 48 27   STA &2748
+     2715   AD C4 02   LDA &02C4
+     2718   4D CA 02   EOR &02CA
+     271B   0D 48 27   ORA &2748
+     271E   8D 48 27   STA &2748
+     2721   AD C3 02   LDA &02C3
+     2724   8D CE 02   STA &02CE
+     2727   AD C6 02   LDA &02C6
+     272A   8D D0 02   STA &02D0
 .rl
-     271A   AD C1 02   LDA &02C1
-     271D   8D CD 02   STA &02CD
-     2720   AD C4 02   LDA &02C4
-     2723   8D CF 02   STA &02CF
-     2726   AD CE 02   LDA &02CE
-     2729   38         SEC
-     272A   ED C9 02   SBC &02C9
-     272D   CD CC 02   CMP &02CC
-     2730   F0 02      BEQ &2734
-     2732   B0 04      BCS &2738
+     272D   AD C1 02   LDA &02C1
+     2730   8D CD 02   STA &02CD
+     2733   AD C4 02   LDA &02C4
+     2736   8D CF 02   STA &02CF
+     2739   AD CE 02   LDA &02CE
+     273C   38         SEC
+     273D   ED C9 02   SBC &02C9
+     2740   CD CC 02   CMP &02CC
+     2743   F0 02      BEQ &2747
+     2745   B0 04      BCS &274B
 .ro
-     2734   A9 00      LDA #&00
-     2736   F0 3F      BEQ &2777
+     2747   A9 00      LDA #&00
+     2749   F0 3A      BEQ &2785
 .cl
-     2738   AD CD 02   LDA &02CD
-     273B   38         SEC
-     273C   ED C7 02   SBC &02C7
-     273F   CD CA 02   CMP &02CA
-     2742   F0 02      BEQ &2746
-     2744   B0 0E      BCS &2754
-     2746   AD CE 02   LDA &02CE
-     2749   38         SEC
-     274A   ED C9 02   SBC &02C9
-     274D   CD CC 02   CMP &02CC
-     2750   F0 1D      BEQ &276F
-     2752   90 1B      BCC &276F
-.new
-     2754   AD CD 02   LDA &02CD
-     2757   85 95      STA &95
+     274B   AD CD 02   LDA &02CD
+     274E   38         SEC
+     274F   ED C7 02   SBC &02C7
+     2752   CD CA 02   CMP &02CA
+     2755   F0 02      BEQ &2759
+     2757   B0 0E      BCS &2767
      2759   AD CE 02   LDA &02CE
-     275C   85 97      STA &97
-     275E   A9 80      LDA #&80
-     2760   8D BA 02   STA &02BA
-     2763   A9 95      LDA #&95
-     2765   85 E8      STA &E8
-     2767   8D 4E AB   STA &AB4E
-     276A   A0 01      LDY #&01
-     276C   20 35 AB   JSR &AB35
+     275C   38         SEC
+     275D   ED C9 02   SBC &02C9
+     2760   CD CC 02   CMP &02CC
+     2763   F0 18      BEQ &277D
+     2765   90 16      BCC &277D
+.new
+     2767   AD CD 02   LDA &02CD
+     276A   85 95      STA &95
+     276C   AD CE 02   LDA &02CE
+     276F   85 97      STA &97
+     2771   A9 95      LDA #&95
+     2773   85 E8      STA &E8
+     2775   8D 4E AB   STA &AB4E
+     2778   A0 01      LDY #&01
+     277A   20 35 AB   JSR &AB35
 .nx
-     276F   EE CD 02   INC &02CD
-     2772   CE CF 02   DEC &02CF
-     2775   10 C1      BPL &2738
+     277D   EE CD 02   INC &02CD
+     2780   CE CF 02   DEC &02CF
+     2783   10 C6      BPL &274B
 .rn
-     2777   EE CE 02   INC &02CE
-     277A   CE D0 02   DEC &02D0
-     277D   10 9B      BPL &271A
+     2785   EE CE 02   INC &02CE
+     2788   CE D0 02   DEC &02D0
+     278B   10 A0      BPL &272D
 .done
-     277F   60         RTS
+     278D   60         RTS
 .vm_fc_c
-     2780   A2 03      LDX #&03
+     278E   A2 03      LDX #&03
 .vf_l
-     2782   B5 C7      LDA &C7,X
-     2784   9D 3C 2F   STA &2F3C,X
-     2787   9D 40 2F   STA &2F40,X
-     278A   B5 CB      LDA &CB,X
-     278C   9D 7C 2F   STA &2F7C,X
-     278F   9D D0 BB   STA &BBD0,X
-     2792   CA         DEX
-     2793   10 ED      BPL &2782
-     2795   EE 7A 2F   INC &2F7A
-     2798   A9 00      LDA #&00
-     279A   8D E1 02   STA &02E1
-     279D   4C A5 BC   JMP &BCA5
+     2790   B5 C7      LDA &C7,X
+     2792   9D 3C 2F   STA &2F3C,X
+     2795   9D 40 2F   STA &2F40,X
+     2798   B5 CB      LDA &CB,X
+     279A   9D 7C 2F   STA &2F7C,X
+     279D   9D D0 BB   STA &BBD0,X
+     27A0   CA         DEX
+     27A1   10 ED      BPL &2790
+     27A3   EE 7A 2F   INC &2F7A
+     27A6   A9 00      LDA #&00
+     27A8   8D E1 02   STA &02E1
+     27AB   4C A5 BC   JMP &BCA5
 Processed file 'main/redraw.6502' ok
 Including file main/gfxc.6502
 .p_es_forget
-     27A0   A2 0F      LDX #&0F
-     27A2   A9 00      LDA #&00
+     27AE   A2 0F      LDX #&0F
+     27B0   A9 00      LDA #&00
 .pef_1
-     27A4   9D E6 89   STA &89E6,X
-     27A7   CA         DEX
-     27A8   10 FA      BPL &27A4
-     27AA   8D 38 03   STA &0338
-     27AD   8D 3A 03   STA &033A
-     27B0   A2 03      LDX #&03
+     27B2   9D E6 89   STA &89E6,X
+     27B5   CA         DEX
+     27B6   10 FA      BPL &27B2
+     27B8   8D 38 03   STA &0338
+     27BB   8D 3A 03   STA &033A
+     27BE   A2 03      LDX #&03
 .pef_2
-     27B2   B5 CB      LDA &CB,X
-     27B4   9D 7C 2F   STA &2F7C,X
-     27B7   CA         DEX
-     27B8   10 F8      BPL &27B2
-     27BA   60         RTS
+     27C0   B5 CB      LDA &CB,X
+     27C2   9D 7C 2F   STA &2F7C,X
+     27C5   CA         DEX
+     27C6   10 F8      BPL &27C0
+     27C8   60         RTS
 .gs_far_c
-     27BB   A9 80      LDA #&80
-     27BD   8D E7 02   STA &02E7
-     27C0   8D 58 BA   STA &BA58
-     27C3   60         RTS
+     27C9   A9 80      LDA #&80
+     27CB   8D E7 02   STA &02E7
+     27CE   8D 58 BA   STA &BA58
+     27D1   60         RTS
 .pq_init
-     27C4   8C 70 2F   STY &2F70
-     27C7   8C 71 2F   STY &2F71
-     27CA   8C 73 2F   STY &2F73
-     27CD   8C 78 2F   STY &2F78
-     27D0   8C 79 2F   STY &2F79
-     27D3   8A         TXA
-     27D4   8D 74 2F   STA &2F74
-     27D7   8D 76 2F   STA &2F76
-     27DA   8D 72 2F   STA &2F72
-     27DD   60         RTS
+     27D2   8C 70 2F   STY &2F70
+     27D5   8C 71 2F   STY &2F71
+     27D8   8C 73 2F   STY &2F73
+     27DB   8C 78 2F   STY &2F78
+     27DE   8C 79 2F   STY &2F79
+     27E1   8A         TXA
+     27E2   8D 74 2F   STA &2F74
+     27E5   8D 76 2F   STA &2F76
+     27E8   8D 72 2F   STA &2F72
+     27EB   60         RTS
 .lw_plk
-     27DE   20 0C 80   JSR &800C
-     27E1   4C A1 29   JMP &29A1
+     27EC   20 0C 80   JSR &800C
+     27EF   4C A1 29   JMP &29A1
 Processed file 'main/gfxc.6502' ok
 Including file main/sndc.6502
 .snd_nr
-     27E4   A5 E3      LDA &E3
-     27E6   0A         ASL A
-     27E7   90 02      BCC &27EB
-     27E9   49 1D      EOR #&1D
-     27EB   85 E3      STA &E3
-     27ED   35 E9      AND &E9,X
-     27EF   15 ED      ORA &ED,X
-     27F1   60         RTS
+     27F2   A5 E3      LDA &E3
+     27F4   0A         ASL A
+     27F5   90 02      BCC &27F9
+     27F7   49 1D      EOR #&1D
+     27F9   85 E3      STA &E3
+     27FB   35 E9      AND &E9,X
+     27FD   15 ED      ORA &ED,X
+     27FF   60         RTS
 Processed file 'main/sndc.6502' ok
-cold free14 
-     27F2   00
-     27F3   00
-     27F4   00
-     27F5   00
-     27F6   00
-     27F7   00
-     27F8   00
-     27F9   00
-     27FA   00
-     27FB   00
-     27FC   00
-     27FD   00
-     27FE   00
-     27FF   00
+cold free0 
      2800   8D 66 80 ... INCBIN "build/sp/SPLOW.bin"
 Including file main/lowfx.6502
 Processed file 'main/lowfx.6502' ok
@@ -8208,14 +8202,14 @@ Including file main/snd.6502
      02A8   A9 04      LDA #&04
      02AA   8D 00 FE   STA &FE00
      02AD   58         CLI
-     02AE   20 A0 27   JSR &27A0
+     02AE   20 AE 27   JSR &27AE
      02B1   A9 01      LDA #&01
      02B3   8D 58 BA   STA &BA58
      02B6   4C EA BF   JMP &BFEA
 .rd_y
      02B9   00
 .rd_flag
-     02BA   00
+     02BA   80
 .rg_tl
      02BB   07
      02BC   00
@@ -8325,7 +8319,7 @@ Including file main/page3.6502
      0312   20 94 BA   JSR &BA94
      0315   4C 8E 02   JMP &028E
 .gs_fr
-     0318   4C BB 27   JMP &27BB
+     0318   4C C9 27   JMP &27C9
      031B
 .cm_out
      033E   0A         ASL A
@@ -18317,7 +18311,7 @@ Including file main/vwe.6502
      BC6E   A9 00      LDA #&00
      BC70   8D E7 02   STA &02E7
 .vm_fc
-     BC73   4C 80 27   JMP &2780
+     BC73   4C 8E 27   JMP &278E
 .vm_nf
      BC76   A2 02      LDX #&02
 .vm_dl
@@ -18598,9 +18592,9 @@ Including file game/sndg.6502
 .st_nz
      BE94   29 03      AND #&03
      BE96   AA         TAX
-     BE97   20 E4 27   JSR &27E4
+     BE97   20 F2 27   JSR &27F2
      BE9A   85 E7      STA &E7
-     BE9C   20 E4 27   JSR &27E4
+     BE9C   20 F2 27   JSR &27F2
      BE9F   A8         TAY
 .st_out
 .snd_out
@@ -19188,7 +19182,7 @@ Including file main/start.6502
      4B22   10 F7      BPL &4B1B
      4B24   A9 01      LDA #&01
      4B26   8D 6B 2F   STA &2F6B
-     4B29   20 C4 27   JSR &27C4
+     4B29   20 D2 27   JSR &27D2
      4B2C   4C 0C 8F   JMP &8F0C
 .ms_end
 Saving file 'build/min/e/START.bin'
