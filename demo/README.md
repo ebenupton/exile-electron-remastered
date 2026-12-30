@@ -10,6 +10,16 @@ The plan and its proofs are in `docs/playback-plan.md`. Build it with:
 
 KEYLOG is the playthrough's key log: 39 bytes a loop, recorded on fin40 through the keyboard's matrix.
 
+**How it starts.** The demo goes straight into the game: there is no title screen and no Supervisor, because the recording
+started that way. The playable disc (`exile-electron.ssd`, and `*RUN EXILE` on this disc) starts as it always has: the title,
+then the Supervisor.
+
+**Taking over.** The reader sees a key on its next hold read, and the keyboard has the game from two reads after that, about
+two game loops (0.1-0.2 s) after the press. The key is not swallowed. If it is still held at that point, the game acts on it
+like any held key, so a normal press of a movement key or fire is your first action. A tap shorter than about 0.15 s may be
+over before the keyboard takes over, so it hands over without doing anything. A key already held when the demo starts does
+not count: it must be let go first.
+
 ## What is on the disc
 
 Every file of fin40's disc (`dist/exile-electron.ssd`) is carried over byte for byte, and `*RUN EXILE` still plays the game
