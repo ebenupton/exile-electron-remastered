@@ -1,5 +1,21 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
+**23:10, 30 Dec, branch `demo`: THE AUTOMATIC PLAYTHROUGH DISC, proven on the key log to date** (110,695 loops, autoplay/runs-pin7/p20/run.keys.bin as copied at 22:23, md5 0274dfbe; work in build/stage/demo).
+- **What it is.** `demo/` (README there; `docs/playback-plan.md` is the plan). fin40's disc with every file unchanged, plus `!BOOT` -> `*RUN DEMO`, `DEMO` (demo/boot.6502), PB1 and PB2.
+  - DEMO finds six RAM banks and says so plainly when it can't. It loads the four banks, then PB1 and PB2. It starts the game the harness's way, with no Supervisor: LOW and GO, GO's bank list, the reader's 23 bytes into LOW's image at lw_kbd, CT_DIRTY, ld_go.
+  - The reader (demo/reader.6502, 537 bytes a bank) takes 248 cycles on every path. Each bank has 256 codes coded by the stream study's lever A (dict7.py).
+  - Bytes used: 28,656 of 32,768. Bank 1 has 1,851 free, bank 2 2,261. The switch is at read 67,874.
+  - The checks: every 256 hold reads, the sound driver's LFSR (&E3, stepped every field: the field count) and timer_1 (&D9). lw_fld (&0405) turned out to be a dead byte, always 0, so it is not used. A mismatch, a key press or the end hands over: the scan's 23 bytes are put back over two reads, then the keyboard's keys are used.
+  - The game is fin40 unchanged apart from lw_kbd's 94 bytes, dead in playback: the trampoline (8), the peek (14: a read of &8000 with the keyboard paged, every column at once, on hold reads) and the peek's byte.
+- **Proofs.**
+  - Every path 248 cycles: tlog over the whole run, 110,729 reads, on every path that occurs. take_k and take_m were measured in forced runs.
+  - Harness start with the banks: IDENTICAL to the recording at all 110,695 loops.
+  - THE DISC booted with SHIFT+BREAK and the keyboard empty (ELKRAM 0123456, DFS in 7: banks 4 5 6 0, PB 1 2): IDENTICAL at all 110,695 loops in fields, reads, core and whole hash. All 266 checks passed with enforcement on. It handed over at the end (cause 3) and the scan's bytes were back.
+  - SPACE at loop 2000: handed over, cause 1.
+  - The audit (demo/audit.py): stores only to KB_BUF+0..13, lw_kbd+0..22 and the bank's own memory. No ROMSEL write in the reader. Bank numbers come from the loader's list (0-7, 12-15). &7E07 seen non-zero 0 times in 73.7M window writes.
+  - The wasm core (web/) is IDENTICAL on the same disc at all loops (the web agent).
+- **To do when the log is final:** `demo/build.sh KEYLOG exile-electron-demo.ssd` (record, learn, final, proof: about 25 min).
+
 ## 2026-12-25, 23:12: fin36 = E98 in its gates; E97 (the coordinator's A) dropped for the sound
 
 **18:00, 27 Dec: fin40 INSTALLED** (7b4a5334, tag fin40; the coordinator's ruling): every gate and the whole audit in one run (gate/enter.sh, gate/lose.sh, the grown view-keys list, the ledger). Against fin39: mean +0.44%, +0.45%; worst 1% +0.63%, +0.96%. Card image FOR-THE-CARD-fin40.ssd; fin39 beside it. The first run (5e75fbeb, the dearer first form) is under build/stage/*/fin40-run1, fin40-run2. The fireball question: the original's own behaviour (REPORT.md, fin40).
