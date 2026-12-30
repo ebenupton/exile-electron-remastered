@@ -3,16 +3,27 @@
 The page boots a disc on Clock Signal's Acorn Electron compiled to WebAssembly, and runs it at real time (50 fields a second)
 with sound.
 
-- **demo** (the default, `/`): `site/disc/demo.ssd`, the automatic playthrough. The disc's own reader, held in two sideways
-  RAM banks, replays the recorded keys, and the emulated keyboard stays empty. Press any key and the reader sees it and hands
-  the game over within about two game loops. The man stops, and from then on the keyboard drives.
+- **demo** (the default, `/`): `site/disc/demo.ssd`, the automatic playthrough. The disc boots as the plain disc does: the
+  loader, the title screen, then the Supervisor's menu. About ten seconds into the menu, an OS timer types "0" and the game
+  starts by itself (about 50 s after the boot). The disc's own reader, held in two sideways RAM banks, then replays the
+  recorded keys, and the emulated keyboard stays empty. Press any key in the game and the reader sees it and hands the game
+  over within about two game loops. The man stops, and from then on the keyboard drives. A key during the title or the menu
+  disarms the demo instead: the menu and the game are the player's, with no playback.
 - **play** (`/?play`): `site/disc/exile-electron.ssd`, fin40's ordinary disc (md5 7b4a5334986f439746ac105831c03f24).
 
-A bar above the picture shows **demo** or **you have control**, and after a take-over it shows why: a key, a failed
-divergence check, or the end of the recording. It reads the reader's state bytes. The first playback bank is the slot the
-trampoline at lw_kbd (&040C) pages (`LDA #bank` at &040C, so its number is at &040D; remembered once seen, because the
-take-over puts the scan back there). Its byte 0 is the second bank's number. `mode` (byte 4) and the cause (byte 9) are read
-from both banks, and the larger mode wins.
+A bar above the picture shows **demo** or **you have control**, with the reason. The states come from:
+
+- the title and the menu: the disc's hook page in main memory. `&0A01` (hk_arm) is 1 while the demo is armed, and `&0A00` is
+  &A5 once the timer has fired and the game starts with playback. If arming was seen and then cleared before &A5, a key
+  disarmed the demo: "you have control, no playback". Both flags are latched once seen, because the game may reuse the page.
+- in the game: the reader's state bytes. The first playback bank is the slot the trampoline at lw_kbd (&040C) pages
+  (`LDA #bank` at &040C, so its number is at &040D). It is latched once seen, because after the take-over the scan's own bytes
+  are back there, and they also begin LDA #8 : STA &FE05. Byte 0 of that bank is the second bank's number. `mode` (byte 4)
+  and the cause (byte 9: 1 a key, 2 a failed check, 3 the end of the recording) are read from both banks, and the larger mode
+  wins.
+
+Keys pressed while the disc is still loading, before the demo is armed, are not passed on. Every key stays down for at least
+four fields, so a very quick tap (down and up within one browser frame) still reaches the machine.
 
 Sound starts at the first click or key press, because browsers allow audio only after a gesture. A click does not take over.
 

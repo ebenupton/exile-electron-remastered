@@ -1,5 +1,6 @@
 // main.js: the page.  Boots a disc on the Electron (elkdemo.mjs on elkweb.wasm) at real time, 50 fields a second.
-//   demo (the default): disc/demo.ssd, the automatic playthrough.  The disc's own reader (demo/reader.6502, in two sideways RAM
+//   demo (the default): disc/demo.ssd, the automatic playthrough.  The disc boots through the title and the menu as the plain disc
+//     does, and starts the game by itself (an OS timer types "0"); a key before that disarms it (no playback).  The disc's own reader (demo/reader.6502, in two sideways RAM
 //     banks) replays the recorded keys; the emulated keyboard is empty unless you press keys.  The reader sees a key down and
 //     hands the game over within about two game loops; from then on the keyboard drives.  The bar shows the reader's mode byte.
 //   play (?play): disc/exile-electron.ssd, fin40's ordinary disc.
@@ -26,15 +27,17 @@ function indicator() {
   let cls, text, detail;
   if (PLAY) { cls = "you"; text = "you have control"; detail = "fin40's disc (dist/exile-electron.ssd)"; }
   else {
-    const st = elk.readerState();
-    if (!st) { cls = ""; text = "loading"; detail = "the demo disc is booting"; }
-    else if (st.mode === 0) { cls = "demo"; text = "demo"; detail = "the automatic playthrough: press any key to take control"; }
-    else { cls = "you"; text = "you have control"; detail = `taken over: ${CAUSES[st.cause] || "cause " + st.cause}`; }
+    const d = elk.demoState();
+    if (d.state === "loading") { cls = ""; text = "loading"; detail = "the demo disc is booting"; }
+    else if (d.state === "armed") { cls = "demo"; text = "demo"; detail = "the game will start by itself and play: press any key to have the menu and the game yourself"; }
+    else if (d.state === "declined") { cls = "you"; text = "you have control"; detail = "a key was pressed before the game started: no playback"; }
+    else if (d.state === "demo") { cls = "demo"; text = "demo"; detail = "the automatic playthrough: press any key to take control"; }
+    else { cls = "you"; text = "you have control"; detail = `taken over: ${CAUSES[d.cause] || "cause " + d.cause}`; }
   }
   const k = cls + text + detail; if (k === shown) return; shown = k;
   statusEl.className = cls; statusEl.textContent = text; detailEl.textContent = detail;
 }
-window.__exile = { elk, play: PLAY, reader: () => elk.readerState(), audio: () => (actx ? actx.state : "none") };
+window.__exile = { elk, play: PLAY, reader: () => elk.readerState(), demo: () => elk.demoState(), audio: () => (actx ? actx.state : "none") };
 
 // ---- sound: an AudioWorklet fed with the speaker's samples (a ScriptProcessor where there is no worklet); made on load,
 // suspended until a gesture in most browsers; every click or key resumes it
@@ -93,7 +96,8 @@ function draw() {
 }
 
 // ---- the keyboard (by place: KeyboardEvent.code).  Keys go to the emulated keyboard as they are; in the demo the reader sees
-// them and hands over.  (Keys pressed while the demo disc is still loading are not passed on, so a key cannot upset the boot.)
+// them and hands over; during the title and the menu a key disarms the demo (no playback).  (Keys pressed while the demo disc is
+// still loading, before it is armed, are not passed on, so a key cannot upset the boot.)
 const KEYMAP = { Space: "SPACE", Enter: "RETURN", NumpadEnter: "RETURN", Backspace: "DELETE", Delete: "DELETE", Escape: "ESCAPE",
   ShiftLeft: "SHIFT", ShiftRight: "SHIFT", ControlLeft: "CONTROL", ControlRight: "CONTROL", CapsLock: "FUNC", AltLeft: "FUNC", AltRight: "FUNC",
   ArrowLeft: "LEFT", ArrowRight: "RIGHT", ArrowUp: "UP", ArrowDown: "DOWN", Minus: "MINUS", Semicolon: "SEMICOLON", Quote: "COLON",
@@ -101,15 +105,18 @@ const KEYMAP = { Space: "SPACE", Enter: "RETURN", NumpadEnter: "RETURN", Backspa
   F1: "1", F2: "2", F3: "3", F4: "4", F5: "5", F6: "6", F7: "7", F8: "8", F9: "9", F10: "0" };
 for (let c = 65; c <= 90; c++) KEYMAP["Key" + String.fromCharCode(c)] = String.fromCharCode(c);
 for (let d = 0; d <= 9; d++) { KEYMAP["Digit" + d] = String(d); KEYMAP["Numpad" + d] = String(d); }
-const held = new Map();
+const held = new Map(), downAt = new Map(), lateUp = new Set();
+// (a key stays down for at least 4 fields, so a quick tap, keydown and keyup in one browser frame, is still seen by the machine)
+function release(k) { if (elk.fields() - (downAt.get(k) ?? -99) >= 4) elk.key(EK[k], 0); else lateUp.add(k); }
+function releaseLate() { for (const k of lateUp) if (![...held.values()].includes(k) && elk.fields() - downAt.get(k) >= 4) { elk.key(EK[k], 0); lateUp.delete(k); } }
 function keyEvent(e, down) {
   if (e.metaKey) return;   // (the browser's shortcuts)
   startAudio();
   const k = KEYMAP[e.code]; if (!k) return;
   e.preventDefault();
-  if (!PLAY && down && !elk.readerState()) return;
-  if (down) { if (e.repeat || held.has(e.code)) return; held.set(e.code, k); elk.key(EK[k], 1); }
-  else { if (!held.has(e.code)) return; held.delete(e.code); if (![...held.values()].includes(k)) elk.key(EK[k], 0); }
+  if (!PLAY && down && elk.demoState().state === "loading") return;
+  if (down) { if (e.repeat || held.has(e.code)) return; held.set(e.code, k); downAt.set(k, elk.fields()); elk.key(EK[k], 1); }
+  else { if (!held.has(e.code)) return; held.delete(e.code); if (![...held.values()].includes(k)) release(k); }
 }
 window.addEventListener("keydown", (e) => keyEvent(e, true));
 window.addEventListener("keyup", (e) => keyEvent(e, false));
@@ -122,7 +129,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(now - last, 250); last = now; let n = 0;
   acc += dt; while (acc >= 20 && n < 6) { elk.runField(); acc -= 20; n++; } if (acc > 100) acc = 0;
-  if (n) { draw(); pumpAudio(); indicator(); }
+  if (n) { releaseLate(); draw(); pumpAudio(); indicator(); }
 }
 requestAnimationFrame(frame);
 canvas.focus();

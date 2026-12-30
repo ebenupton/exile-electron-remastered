@@ -11,18 +11,23 @@ const D = await import(path.join(SITE, "elkdemo.mjs"));
 export const { ACTIVE_W, ACTIVE_H, FRAME_W, PROCESS_KEYS } = D;
 
 // the machine, booted (SHIFT+BREAK) on the disc, the breakpoint at process_keys in the game bank (slot 6: the boot finds 4 5 6 0 1 2)
-export async function boot(disc) {
+// prompt: power on without SHIFT (the banner and BASIC's prompt); the caller does SHIFT+BREAK with Run.shiftBreakAt()
+export async function boot(disc, prompt = false) {
   const elk = await D.loadElk(ElkModule, { locateFile: (f) => path.join(SITE, f) });
   const rd = (f) => new Uint8Array(fs.readFileSync(path.join(SITE, "roms", f)));
-  elk.bootDisc({ os: rd("os.rom"), basic: rd("basic.rom"), dfs: rd("dfs.rom"), disc: new Uint8Array(fs.readFileSync(disc)) });
+  const files = { os: rd("os.rom"), basic: rd("basic.rom"), dfs: rd("dfs.rom"), disc: new Uint8Array(fs.readFileSync(disc)) };
+  if (prompt) elk.powerOn(files); else elk.bootDisc(files);
   elk.bp(PROCESS_KEYS, 6);
   return new Run(elk);
 }
 // loop: -1 before the game's first process_keys; then the loop in progress (0 from the first hit), as the recording counts
 export class Run {
   constructor(elk) { this.elk = elk; this.loop = -1; this.field = 0; }
+  // SHIFT+BREAK as a user does it, from field F: SHIFT down; 4 fields later BREAK down; 4 later BREAK up; 30 later (0.6 s) SHIFT up
+  shiftBreakAt(F) { this.sb = F; }
   // one field; returns the number of process_keys hits in it
   step() { const e = this.elk, F = e.fields(); let n = 0;
+    if (this.sb !== undefined) { const k = this.field - this.sb; if (k === 0) e.key2("SHIFT", 1); else if (k === 4) e.key2("BREAK", 1); else if (k === 8) e.key2("BREAK", 0); else if (k === 38) e.key2("SHIFT", 0); }
     for (let g = 0; g < 16; g++) { const r = e.run(80000, 3); if (r & 2) { n++; this.loop++; } if (e.fields() !== F) break; }
     this.field++; return n; }
   // fast-forward to the field in which loop L starts (no picture made)
