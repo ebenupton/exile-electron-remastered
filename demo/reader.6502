@@ -1,0 +1,267 @@
+\ reader.6502 -- the automatic playthrough's reader (docs/playback-plan.md; the prototype: autoplay/runs-pin5/playback-proto).
+\ A stand-in for the keyboard's matrix read (main/low.6502 lw_kbd) of exactly the scan's length in time (248 cycles of 2 MHz
+\ from lw_kbd's first fetch to lw_ks's) on every path, leaving KB_BUF as the scan would have left it at the same read.
+\ One copy in each of the two playback banks, assembled per bank by demo/mkdemo.py (the tables' places differ).
+\
+\ Main memory: lw_kbd's 94 bytes are the scan's, dead in playback.  The loader puts there (demo/boot.6502):
+\   lw_kbd+0   LDA #first bank : STA ROMSEL : JMP rd        the trampoline (8 bytes)
+\   lw_kbd+8   LDA #8 : STA ROMSEL : LDA &8000 : STA KPEEK : JMP lw_kbd+89     the peek (14 bytes): every column at once
+\   lw_kbd+22  KPEEK                                         (one byte; the scan's own &0C-then-lw_ks tail is the way out)
+\ and nothing else.  A hold read leaves by the peek, so the keyboard is looked at on four reads in five; an event read leaves
+\ by lw_ks.  The take-over puts the scan's 23 bytes back (two reads), and from the read after, the keys are the keyboard's.
+\
+\ Each read: DEC run; not zero: a hold: the peek's byte (from the hold read before) is tested: a key down after a read with
+\ no key down hands over (cause 1); every so many hold reads (ck_n) a check: the field count (the sound driver's LFSR, &E3) and the random seed (&D9) against the
+\ recording's (ck_f, ck_z): a mismatch hands over (cause 2) when enf is &FF; ck_k: 1 the bank switch (the other bank's
+\ number into the trampoline), 2 the end (hand over, cause 3).  The values seen are written over ck_f, ck_z (a learning
+\ run with enf 0 fills them; with the right values that rewrites the same bytes).  Zero: the toggle set due is XORed into
+\ KB_BUF (six (column, mask) units), and the next code is taken: from the stream or, chained, from NX (prototype format).
+\ Flags: C and V untouched (as the scan); A, N, Z as lw_ks leaves them; X and Y changed (the slot loads both afresh).
+ROMSEL  = &FE05
+KB_BUF  = &2F50
+SEED    = &D9                   \ timer_1, the original's random numbers' first byte
+SND_RND = &E3                   \ the sound driver's noise byte: an 8-bit LFSR stepped every field (game/sndg.6502), so a field count
+\ (from the game's symbols, by -D: LW_KBD; the tables' places: RT TT NX TC0..TC5 TM0..TM5 CKN CKK CKF CKZ STREAM)
+LW_KS   = LW_KBD + 94
+SNIP    = LW_KBD + 8
+KPEEK   = LW_KBD + 22
+LW_TAIL = LW_KBD + 89
+
+MACRO PAD n                     \ n cycles (n >= 2 or 0) of the bank's own time, C and V kept, X used when n >= 12
+IF n = 0
+ELIF n = 3
+    JMP P%+3
+ELIF n = 2
+    NOP
+ELIF n = 4
+    NOP : NOP
+ELIF n = 5
+    NOP : JMP P%+3
+ELIF n < 12
+    NOP : PAD (n-2)
+ELSE
+    k = (n - 3) DIV 5
+    r = n - (5 * k + 1)
+    LDX #k
+    DEX : BNE P%-1
+    IF r > 0
+        PAD r
+    ENDIF
+ENDIF
+ENDMACRO
+
+ORG &8000
+.obank  EQUB 0                  \ the other bank's number (bank 1: the loader writes it; bank 2: unused)
+.run    EQUB 0                  \ reads left before the next toggle (0: 256)
+.tog    EQUB 0                  \ the toggle set due
+.cur    EQUB 0                  \ the code that is running
+.mode   EQUB 0                  \ 0 playing; 1, 2 handing over (the scan's bytes put back); 3 handed over
+.armed  EQUB 0                  \ 1 when a peek has seen no key down
+.hc     EQUB 0                  \ hold reads left to the next check (0: 256)
+.ci     EQUB 0                  \ the next check's index
+.enf    EQUB 0                  \ &FF: a mismatch hands over; 0: learning
+.lcause EQUB 0                  \ the latch: why it handed over (1 a key, 2 a mismatch, 3 the end), at which check
+.lci    EQUB 0
+.t1     EQUB 0
+.kd_tab EQUB 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1      \ a key down in the peek's low nibble
+.nk_tab EQUB 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0      \ none down
+ASSERT P% = &802C
+.rd
+    DEC run
+    BNE hold
+    JMP ev
+\ ---- a hold read
+.hold
+    LDA mode
+    BNE j_rst
+    LDA KPEEK                   \ the peek of the hold read before (1 MHz)
+    AND #&0F
+    TAX
+    LDA armed
+    AND kd_tab,X
+    BNE j_tk
+    LDA nk_tab,X
+    ORA armed
+    STA armed
+    DEC hc
+    BEQ chk
+.h1
+    PAD PADH
+    JMP SNIP
+.j_rst
+    JMP rst
+.j_tk
+    JMP take_k
+.chk
+    LDY ci
+    LDA CKN,Y                   \ the hold reads to the next check
+    STA hc
+    EQUB &AD : EQUW SND_RND     \ LDA &00E3 (absolute, as calibrated): the sound driver's LFSR, a step every field (1 MHz)
+    TAX
+    EOR CKF,Y
+    STA t1
+    TXA
+    STA CKF,Y
+    LDA SEED                    \ (zero page: 1 MHz)
+    TAX
+    EOR CKZ,Y
+    ORA t1
+    AND enf
+    STA t1
+    TXA
+    STA CKZ,Y
+    LDX CKK,Y
+    INY
+    STY ci
+    LDA t1
+    BNE j_tm
+    DEX
+    BEQ sw
+    DEX
+    BEQ j_te
+.cp
+    PAD PADP
+    JMP SNIP
+.sw
+    LDA obank                   \ the bank switch: the next read pages the other bank (its state is set for that read)
+    STA LW_KBD + 1
+    PAD PADS
+    JMP SNIP
+.j_tm
+    JMP take_m
+.j_te
+    JMP take_e
+\ ---- the hand-over (one read), then two reads that put the scan's bytes back
+.take_k
+    LDA #1
+    PAD PADTK
+    JMP take
+.take_m
+    LDA #2
+    PAD PADTM
+    JMP take
+.take_e
+    LDA #3
+    PAD PADTE
+.take
+    STA lcause
+    LDA ci
+    STA lci
+    LDA #1
+    STA mode
+    LDA #16                     \ (no event read before the scan is back)
+    STA run
+    JMP LW_KS
+.rst
+    LDX mode
+    DEX
+    BNE r2
+.r1                             \ the scan's bytes 8-22 (the peek's place)
+    LDA #&8D
+    STA LW_KBD + 8
+    LDA #&50
+    STA LW_KBD + 9
+    LDA #&2F
+    STA LW_KBD + 10
+    LDA #&AD
+    STA LW_KBD + 11
+    LDA #&FD
+    STA LW_KBD + 12
+    LDA #&BF
+    STA LW_KBD + 13
+    LDA #&8D
+    STA LW_KBD + 14
+    LDA #&51
+    STA LW_KBD + 15
+    LDA #&2F
+    STA LW_KBD + 16
+    LDA #&AD
+    STA LW_KBD + 17
+    LDA #&FB
+    STA LW_KBD + 18
+    LDA #&BF
+    STA LW_KBD + 19
+    LDA #&8D
+    STA LW_KBD + 20
+    LDA #&52
+    STA LW_KBD + 21
+    LDA #&2F
+    STA LW_KBD + 22
+    LDA #2
+    STA mode
+    PAD PADR1
+    JMP LW_KS
+.r2                             \ bytes 0-7 (the trampoline's): the next read is the scan's
+    LDA #&A9
+    STA LW_KBD + 0
+    LDA #&08
+    STA LW_KBD + 1
+    LDA #&8D
+    STA LW_KBD + 2
+    LDA #&05
+    STA LW_KBD + 3
+    LDA #&FE
+    STA LW_KBD + 4
+    LDA #&AD
+    STA LW_KBD + 5
+    LDA #&FE
+    STA LW_KBD + 6
+    LDA #&BF
+    STA LW_KBD + 7
+    LDA #3
+    STA mode
+    PAD PADR2
+    JMP LW_KS
+\ ---- an event read (the prototype's, without its next-bank table)
+.ev
+    LDY tog
+    LDX TC0, Y                 \ unit 0: a column of KB_BUF, XOR its mask (unused: mask 0, column 0)
+    LDA TM0, Y
+    EOR KB_BUF, X
+    STA KB_BUF, X
+    LDX TC1, Y                 \ unit 1: a column of KB_BUF, XOR its mask (unused: mask 0, column 0)
+    LDA TM1, Y
+    EOR KB_BUF, X
+    STA KB_BUF, X
+    LDX TC2, Y                 \ unit 2: a column of KB_BUF, XOR its mask (unused: mask 0, column 0)
+    LDA TM2, Y
+    EOR KB_BUF, X
+    STA KB_BUF, X
+    LDX TC3, Y                 \ unit 3: a column of KB_BUF, XOR its mask (unused: mask 0, column 0)
+    LDA TM3, Y
+    EOR KB_BUF, X
+    STA KB_BUF, X
+    LDX TC4, Y                 \ unit 4: a column of KB_BUF, XOR its mask (unused: mask 0, column 0)
+    LDA TM4, Y
+    EOR KB_BUF, X
+    STA KB_BUF, X
+    LDX TC5, Y                 \ unit 5: a column of KB_BUF, XOR its mask (unused: mask 0, column 0)
+    LDA TM5, Y
+    EOR KB_BUF, X
+    STA KB_BUF, X
+    LDX cur
+    LDA NX, X
+    BNE chain
+.pt
+    LDA STREAM
+    INC pt + 1
+    BNE nc
+    INC pt + 2
+    JMP have
+.nc
+    PAD 5
+    JMP have
+.chain
+    PAD PADC
+.have
+    TAX
+    STX cur
+    LDA RT, X
+    STA run
+    LDA TT, X
+    STA tog
+    PAD PADE
+    JMP LW_KS
+.rd_end
+SAVE "reader.bin", &8000, rd_end
+PRINT "rd_end", ~rd_end, "rd", ~rd, "pt", ~pt, "ev", ~ev, "h1", ~h1, "chk", ~chk, "cp", ~cp, "sw", ~sw, "take", ~take, "take_k", ~take_k, "take_m", ~take_m, "take_e", ~take_e, "rst", ~rst, "r1", ~r1, "r2", ~r2, "chain", ~chain, "nc", ~nc, "have", ~have, "hold", ~hold

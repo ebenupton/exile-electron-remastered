@@ -1,0 +1,53 @@
+# Exile on the Electron, in a web page (local only)
+
+The page boots a disc on Clock Signal's Acorn Electron compiled to WebAssembly, and runs it at real time (50 fields a second)
+with sound.
+
+- **demo** (the default, `/`): `site/disc/demo.ssd`, the automatic playthrough. The disc's own reader, held in two sideways
+  RAM banks, replays the recorded keys, and the emulated keyboard stays empty. Press any key and the reader sees it and hands
+  the game over within about two game loops. The man stops, and from then on the keyboard drives.
+- **play** (`/?play`): `site/disc/exile-electron.ssd`, fin40's ordinary disc (md5 7b4a5334986f439746ac105831c03f24).
+
+A bar above the picture shows **demo** or **you have control**, and after a take-over it shows why: a key, a failed
+divergence check, or the end of the recording. It reads the reader's state bytes. The first playback bank is the slot the
+trampoline at lw_kbd (&040C) pages (`LDA #bank` at &040C, so its number is at &040D; remembered once seen, because the
+take-over puts the scan back there). Its byte 0 is the second bank's number. `mode` (byte 4) and the cause (byte 9) are read
+from both banks, and the larger mode wins.
+
+Sound starts at the first click or key press, because browsers allow audio only after a gesture. A click does not take over.
+
+**Keep it local.** Exile and the Acorn ROMs are third-party copyright. The server listens on 127.0.0.1 only.
+
+## Serve
+
+    python3 web/serve.py            # http://127.0.0.1:8651/   (http://127.0.0.1:8651/?play for the plain disc)
+
+## The site (`site/`)
+
+| File | What |
+|---|---|
+| `index.html` | the page: the bar and the canvas |
+| `main.js` | boot, the 50 Hz loop, picture, keyboard, sound, the indicator |
+| `elkdemo.mjs` | the emulator's C API wrapped, the disc boot, the reader's state (also used by the node tools and `../video`) |
+| `audio-worklet.js` | the sound queue (an AudioWorklet; `main.js` falls back to a ScriptProcessor) |
+| `elkweb.mjs`, `elkweb.wasm` | the emulator (`build-wasm.sh`); `elkweb-source.txt` names the core's commit |
+| `roms/os.rom`, `basic.rom`, `dfs.rom` | MOS 1.00, BASIC II, ACP 1770 DFS 2.20 (the same files as autoplay/pin7/roms-disc) |
+| `disc/demo.ssd`, `disc/exile-electron.ssd` | the two discs |
+
+The machine matches the ElkSD128's layout: the Plus 3's 1770 controller, the DFS in slot 7, and sideways RAM in slots 0-6.
+The demo disc needs six banks. Its boot finds 4 5 6 0 1 2: playfield, sprites, game, AUX, then the two playback banks.
+
+## The emulator
+
+    web/build-wasm.sh
+
+This compiles `src/elkweb.cpp` and Clock Signal from `~/elkgame/emu/clk` (commit 32e9aa9f9, the tree
+`~/elkgame/build-emu/libclkcore.a` was built from, which autoplay/pin7/elkx links). It applies `src/clk-patch` (a task queue
+without threads, and a 32-bit overflow fix in disc writing), and uses the emsdk in port/web/tools/emsdk read only. The
+compiler's cache is copied once to `.build/emcache`, so everything written stays in `web/.build`.
+
+## Checks
+
+    nice -n 10 node web/tools/fidelity.mjs site/disc/demo.ssd 5000     # fields a loop and whole-state hash against rec.loops.bin
+    nice -n 10 node web/tools/audiotest.mjs site/disc/demo.ssd 6000    # the sound path, in node
+    PLAYWRIGHT_BROWSERS_PATH=/Users/ebenupton/exile/port/web/tools/pw/browsers node web/tests/pwtest.mjs http://127.0.0.1:8651/ DIR

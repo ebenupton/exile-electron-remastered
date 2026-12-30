@@ -1,0 +1,60 @@
+# The automatic playthrough disc
+
+`exile-electron-demo.ssd` plays the whole game by itself on a real Electron, from the keys recorded in the playthrough. Press
+any key at any time and you take over from where it is. It needs six sideways RAM banks: the game's four, plus two for the
+recorded keys.
+
+The plan and its proofs are in `docs/playback-plan.md`. Build it with:
+
+    demo/build.sh KEYLOG exile-electron-demo.ssd [WORK]
+
+KEYLOG is the playthrough's key log: 39 bytes a loop, recorded on fin40 through the keyboard's matrix.
+
+## What is on the disc
+
+Every file of fin40's disc (`dist/exile-electron.ssd`) is carried over byte for byte, and `*RUN EXILE` still plays the game
+normally. The disc adds:
+
+- `!BOOT`: `*RUN DEMO`.
+- `DEMO` (`boot.6502`). It finds the sideways RAM banks as the product's loader does, and wants six. It loads the game's four
+  banks from the same files, then PB1 and PB2. It then starts the game as the recording's harness did: LOW and GO loaded, GO's
+  bank list written, 23 bytes put over `lw_kbd` in LOW's image, and `ld_go`.
+- `PB1`, `PB2`: the two playback banks.
+
+## The playback banks
+
+Each bank holds the reader (`reader.6502`), its tables and its half of the key stream. The stream is coded with the stream
+study's lever A (`dict7.py`, `k7.py`). The reader takes the place of the matrix read: every path takes exactly the scan's 248
+cycles, and it leaves `KB_BUF` exactly as the scan would have.
+
+The game is fin40 unchanged, except for main memory's `lw_kbd` area (94 bytes, dead in playback). It holds:
+
+- the trampoline, 8 bytes;
+- the peek, 14 bytes: on a hold read, one read of the keyboard at &8000 (every column at once);
+- the peek's byte.
+
+**Take-over.** A key seen down after a read with no key down hands the game over. The reader puts the scan's bytes back over
+two reads, and from the next read on the keys are the keyboard's.
+
+**Divergence check.** Every 256 hold reads, the field count (the sound driver's LFSR at `&E3`, stepped every field) and the random seed (`&D9`, timer_1) are compared with
+the values recorded. A mismatch hands over in the same way.
+
+**The end.** At the end of the stream every key is let go and the game is handed over.
+
+The reader's state is at &8000-&800B of each bank. The latch says why it handed over and at which check:
+
+- `mode` (&8004): 3 once handed over;
+- `lcause` (&8009): 1 a key, 2 a mismatch, 3 the end;
+- `lci` (&800A): the check's index + 1.
+
+## The tools
+
+| File | Purpose |
+|---|---|
+| `mkdemo.py` | The banks from a key log and its record. |
+| `play.mjs` | Plays banks on the harness's start, for calibration (`--tlog`: each path's cycles) and for learning the checks' values. |
+| `bootdemo.mjs` | THE PROOF: the disc booted with SHIFT+BREAK and the keyboard empty, recorded loop by loop and compared with the recording. |
+| `cmprec.py` | Compares two records. |
+| `audit.py` | Every store the reader makes, and every ROMSEL value. |
+| `mkssd.py` | The disc. |
+| `pads.json` | The paths' pads, set by measurement. |
