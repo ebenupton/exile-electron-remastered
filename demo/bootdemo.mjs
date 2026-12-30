@@ -15,6 +15,7 @@ g.ep = spawn(`${PIN}elkx`, [`${PIN}roms-disc`], { stdio: ["pipe", "pipe", "inher
 readline.createInterface({ input: g.ep.stdout }).on("line", (l) => { if (!l.startsWith("@")) return; const w = g.waiters.shift(); if (w) w(l); else g.lines.push(l); });
 process.on("exit", () => g.kill());
 await g.cmd("shiftbreak"); await g.cmd("boot 3");
+if (process.env.MENUKEY) { await g.cmd(`boot ${+process.env.MENUKEY - 3}`); await g.cmd("key 31 1"); await g.cmd("boot 0.1"); await g.cmd("key 31 0"); console.log(`"0" pressed by hand at ${process.env.MENUKEY} s: the player's game, no playback`); }   // (MENUKEY=s: the start key pressed on the menu, as a player would)
 // the banks: the boot writes the first four into UI_ZB (&70); the game bank is the third.  Wait for it, then for process_keys
 let zb; for (let t = 0; t < 600; t++) { zb = [...await g.hex("mem 70 4")]; if (zb[0] && zb[1] && zb[2] && new Set(zb).size === 4 && zb.every((x) => x < 16)) break; await g.cmd("boot 0.1"); }
 const GMB = zb[2]; await g.cmd(`bp ${h(P.process_keys)} ${GMB}`);

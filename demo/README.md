@@ -10,9 +10,10 @@ The plan and its proofs are in `docs/playback-plan.md`. Build it with:
 
 KEYLOG is the playthrough's key log: 39 bytes a loop, recorded on fin40 through the keyboard's matrix.
 
-**How it starts.** The demo goes straight into the game: there is no title screen and no Supervisor, because the recording
-started that way. The playable disc (`exile-electron.ssd`, and `*RUN EXILE` on this disc) starts as it always has: the title,
-then the Supervisor.
+**How it starts.** As the playable disc does: the loading screen, then the Supervisor's menu. After about ten seconds on the
+menu the game starts by itself, as if the start key had been pressed, and the recording plays. A key pressed before then,
+on the loading screen or the menu, means no playback: the menu acts as on the playable disc and the game you start is yours.
+The playable disc (`exile-electron.ssd`) is unchanged.
 
 **Taking over.** The reader sees a key on its next hold read, and the keyboard has the game from two reads after that, about
 two game loops (0.1-0.2 s) after the press. The key is not swallowed. If it is still held at that point, the game acts on it
@@ -22,13 +23,17 @@ not count: it must be let go first.
 
 ## What is on the disc
 
-Every file of fin40's disc (`dist/exile-electron.ssd`) is carried over byte for byte, and `*RUN EXILE` still plays the game
-normally. The disc adds:
+Every file of fin40's disc (`dist/exile-electron.ssd`) but GO is carried over byte for byte, and `*RUN EXILE` still plays the
+game normally (the hook page is not marked on that path). The disc adds or changes:
 
 - `!BOOT`: `*RUN DEMO`.
 - `DEMO` (`boot.6502`). It finds the sideways RAM banks as the product's loader does, and wants six. It loads the game's four
-  banks from the same files, then PB1 and PB2. It then starts the game as the recording's harness did: LOW and GO loaded, GO's
-  bank list written, 23 bytes put over `lw_kbd` in LOW's image, and `ld_go`.
+  banks from the same files, then PB1 and PB2. It sets up the hook page (&0A00): an OS event handler, and the reader's 23
+  bytes. It sets the interval timer, then `*RUN SUPER` as the product does. When the timer fires, if no key has been
+  pressed, the handler puts "0" (the start key) into the keyboard buffer and marks the page.
+- `GO`: the product's loader, with one change (`mkgo.py`). The last `JMP ld_go` of `ld_run`, the Supervisor's start, goes
+  through 35 bytes in the loader's unused file names and its free tail. If the page is marked, they put the reader's bytes
+  over `lw_kbd` in LOW's image and unmark it. The harness's way in and every other byte are the product's.
 - `PB1`, `PB2`: the two playback banks.
 
 ## The playback banks
