@@ -112,7 +112,7 @@ ASSERT scroll_square_offset_x = scroll_square_offset_x_low + 2 AND scroll_square
     STA rg_sx
     LDA rg_wn
     STA rg_ci
-    LDA rg_sy                   \ (W22, docs/audits/worst-ten.md finding 22: the row's test made once a row: a row in S before, the spans equal: none of
+    LDA rg_sy                   \ (W22, docs/history/audits/worst-ten.md finding 22: the row's test made once a row: a row in S before, the spans equal: none of
     SEC                         \ its squares passes cl's tests (each is within the old span across, and the row within it down): the next row.
     SBC rg_lp+2                 \ The squares that do enter go to L3767 in the same order as before)
     CMP rg_wp+2

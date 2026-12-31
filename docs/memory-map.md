@@ -14,20 +14,20 @@ game 4, hot 5, tile 6, spr 7); only plain bank numbers (bits 4-7 clear) are ever
 | **hot** (16K) | the hot blitter and its data only | the hot images (80 since E72 to E96 took their bytes, with the man's block; what is left out is made in the pool) and their tables; the records and their building (the blitter's front door: show, ensure, a loop's start); the executor (the tail's drawing); `sp_field`; the hot line loops; the timed units' jobs and the slots' dispatch (with the keyboard's way) | `hot/sp.6502`, `hot/plot.6502`, `hot/po.6502`, `hot/dx.6502`, `hot/loops.6502`, `hot/part.6502`, `hot/partf.6502`, `hot/mksp.py`, `hot/mkvars.py` |
 
 What is not as pure as the roles say, and why:
-- The **plot logic** is in spr, not with the blitter and not with the game: measured both ways (`docs/evals-1222.md`
+- The **plot logic** is in spr, not with the blitter and not with the game: measured both ways (`docs/history/evals-1222.md`
   sections 4-5): in the hot bank it displaces hot images worth more than the crossings it saves; its commonest ways
   in the game bank were built and gave 55 cycles a loop for 355 bytes (`docs/history/experiments/fast-accept-game-bank/`).
 - The **sound tick's items** run in the spr bank's free runs (E16): the game bank had no room for 693 bytes of
   fixed-time code, and the units page spr for the particles anyway. Its tables are in main memory for that (P20).
 - The **roles describe the layout; they no longer constrain it** (the user's ruling of 2026-12-22, "Relax all code placement constraints and
-  hill climb"): `docs/byte-budget.md` has the ranking, the climb and what moved, and the handlers now in main memory with each one's cost.
+  hill climb"): `docs/history/byte-budget.md` has the ranking, the climb and what moved, and the handlers now in main memory with each one's cost.
 - The **tick's hand-over** (`sq_del`) and **`vw_make`'s long way**, whole since E32, are glue in the game bank (E23, E24): they run every
   field / a third of the loops and page nothing, so 2 MHz pays.
 - **Rare runs of hot routines** are outlined to main memory (P30, P32), and one table (P33): bytes for the bank at
   under 0.03 executions a loop. The man's palette turn (`hot/pot.6502`, E39) and the line of sight's kept start square (`main/losmemo.6502`, P56) are there too.
 - The **map lookup** is the tile bank's function but lives in spr: it needs 2,662 bytes (961 of code and variables,
   676 of tables, the map's 1,024) and the tile bank, after the water was squeezed (E25: 620 bytes freed at the same
-  cycle counts), had 887 free (none now: E26, E27, E30, E36 and later work used them): 1,745 short (`docs/audits/water-and-map-lookup.md` has the budget and the variants;
+  cycle counts), had 887 free (none now: E26, E27, E30, E36 and later work used them): 1,745 short (`docs/history/audits/water-and-map-lookup.md` has the budget and the variants;
   the crossing it costs is 18 cycles a loop). The playfield has no map of its own: its map is the lookup.
 - The **keyboard's dispatch** is in the hot bank's timed code: it is part of the slot schedule (the read itself is in
   main memory: the keyboard hides every bank).

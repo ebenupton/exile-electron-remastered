@@ -991,7 +991,7 @@
   "name": "placement-repick",
   "group": "P",
   "title": "The placement re-pick: eleven cold groups back in the bank",
-  "desc": "On the final code's profile (docs/repick.md): compare_extra_with_a_and_f with get_biggest_velocity and get_biggest_of_a_and_y, the move_up / booster / whistle group, and nine small groups, four of them handler groups (coronium, cannon, worm, explosion_type_00). Tags only.",
+  "desc": "On the final code's profile (docs/history/repick.md): compare_extra_with_a_and_f with get_biggest_velocity and get_biggest_of_a_and_y, the move_up / booster / whistle group, and nine small groups, four of them handler groups (coronium, cannon, worm, explosion_type_00). Tags only.",
   "worth": "the game's cold code 483 / 755 -> about 350 / 540 cycles a loop; windows +0.01% / -0.05%; 341 bank bytes",
   "hunks": 31
  },
@@ -1171,7 +1171,7 @@
   "name": "placement-climb",
   "group": "P",
   "title": "The placement climb: the game bank and main memory re-picked",
-  "desc": "Blocks moved between the game bank and main memory by tools/climb.py: an exact solution of the model fitted on per-window profiles, weighted to the heaviest windows, checked on held-out windows (docs/byte-budget.md).",
+  "desc": "Blocks moved between the game bank and main memory by tools/climb.py: an exact solution of the model fitted on per-window profiles, weighted to the heaviest windows, checked on held-out windows (docs/history/byte-budget.md).",
   "worth": "about 39 cycles a loop in the heavy windows",
   "hunks": 29
  },

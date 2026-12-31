@@ -2,7 +2,7 @@
 
 2026-12-21. Baseline: `port` @ `5968c52` (plan section 93), imported here as commit 1 and rebuilt byte for byte.
 The user's directive is quoted in `NOTES.md`. This file is the survey (what is where today, what it weighs), the
-decisions (the bank split, the source's form), and the worklist. `docs/perf-inventory.md` is the full list of
+decisions (the bank split, the source's form), and the worklist. `docs/history/perf-inventory.md` is the full list of
 performance suggestions found in the record (memos, stage studies, v2/v3, memories), with status and worth.
 
 ## 1. What is where today (baseline)

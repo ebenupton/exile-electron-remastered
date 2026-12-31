@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """deadstores.py BUILD_E SAMPLES dead.txt...: stores whose byte is (nearly) always overwritten before it is read, from the taint emulator's
 `dead` output (gate/taint/mktaint.sh) summed over runs, ranked by the store cycles a loop they cost: a list of places to look at, for more
-of the dead-scratch class (docs/audits/dead-scratch.md).  A dead store proves nothing alone: what led to it may be live."""
+of the dead-scratch class (docs/history/audits/dead-scratch.md).  A dead store proves nothing alone: what led to it may be live."""
 import re, sys, collections
 B, N = sys.argv[1], int(sys.argv[2])
 S = sorted((int(m[2]), m[1]) for m in re.finditer(r"'(\w+)':(\d+)L?", open(B + '/symbols.txt').read()))

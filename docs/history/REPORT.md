@@ -370,7 +370,7 @@ The user, on the four buffers: could they not be one contiguous pool; then "Do t
 - **Own worst 1%, windows**: 9.888 -> 9.950, +0.63%. It is not chance: over four copies of each build with the timing a hair apart it is +0.52% +/- 0.13%. Measured in cycles it is -0.12% +/- 0.05%.
   Over the whole recording (B1) it is 5.810 -> 5.814. The usual figure counts display ends, so a loop of 9.3 fields counts 9 or 10 by where in a field it starts, and that has moved.
 - **What the boulder still lacks**: taking the old image off and putting the new one on is 188 units (12,000 cycles); the best tail has 187 and half have 159 or less in their budget. It needs to be about 100 to 120.
-  The figures for that round are in `docs/audits/boulder-time.md`: the time left, the moves (never more than one pixel across), and the bytes that really change.
+  The figures for that round are in `docs/history/audits/boulder-time.md`: the time left, the moves (never more than one pixel across), and the bytes that really change.
 
 ## The fifth round: flicker
 
@@ -403,7 +403,7 @@ worst loops' logic is 1.9% longer for it and their total 1.7% shorter. Own worst
 | **4. B1's fairness** | Measured: above |
 | **5. Finding 25 with a guard** | **Dropped.** 0.13 rejected winds a loop at about 90 cycles: 12 cycles, 0.03%, at the very most; a guard for the one type that matters nets about 6 for 30 to 50 bytes worth 5 to 9 |
 
-## The byte trade and the climb (`docs/byte-budget.md`)
+## The byte trade and the climb (`docs/history/byte-budget.md`)
 
 Game bank against main memory is a knapsack (game code sees both, so calls cost nothing extra), solved exactly on per-window profiles; the model gives the
 bank's measured cycles within 0.8%. The first round gained 39 cycles a loop, a re-solve afterwards 2 (-1.3 on the held-out windows). A byte is worth 0.1 to 0.2 cycles in the game bank,
@@ -436,7 +436,7 @@ The game bank must keep 24 free: the gates' SUBSQ=1 build uses them.
 | sound: forty effects' write sequences | identical |
 | save and restore proofs at 3,000 / 20,000 / 60,000 / 100,000 | PROOF PASS at all four |
 
-The timing-neutral gate now leaves out twelve zero-page bytes, each with a static argument and a run-time proof (`docs/audits/dead-scratch.md`): the user's ruling. At
+The timing-neutral gate now leaves out twelve zero-page bytes, each with a static argument and a run-time proof (`docs/history/audits/dead-scratch.md`): the user's ruling. At
 every loop of every run all twelve are tainted, and a read before the next write fails the gate. The checker was itself checked: two seeded reads, caught in 142 of 142 runs.
 
 ## Faults found and fixed in this round

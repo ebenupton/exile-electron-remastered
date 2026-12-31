@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# rptab.py RANKDIR NAME=use-file-letter[:SP_X=V,...] ...: the re-rank's tables in markdown (for docs/repick.md): the model, each ranking's set against the current one, the images' table
+# rptab.py RANKDIR NAME=use-file-letter[:SP_X=V,...] ...: the re-rank's tables in markdown (for docs/history/repick.md): the model, each ranking's set against the current one, the images' table
 import json, sys, os, re
 sys.argv, args = sys.argv[:1] + ['none'], sys.argv[1:]; here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here); import rppick as P
 sys.path.insert(0, f'{here}/../hot'); import mksp as M

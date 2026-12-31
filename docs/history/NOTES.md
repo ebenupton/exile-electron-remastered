@@ -425,7 +425,7 @@ All read build/stage/night/BRIEF.md (and GRIND.md) and the fixed sources in buil
   build's own extra work taken out of both sides); B2 -12.40%, B4 -15.99%; the ten worst loops 113 -> 93.
 - **Round four in a line: about 0.1%.**  Built: E40 / P58.  Counted and not built: the tick in stepping fields (at most 0.40%, and a margin shrinks; my 2-3% was wrong),
   finding 25 guarded (0.03% at most), other banks for game code (13.5 cycles a loop in all).  The images re-ranked and left alone: every re-rank loses on held-out scenes.
-- REPORT.md: every step with its figures, everything dropped with its reason.  docs/byte-budget.md: the ceilings, the climb, the images, the cold handlers.
+- REPORT.md: every step with its figures, everything dropped with its reason.  docs/history/byte-budget.md: the ceilings, the climb, the images, the cold handlers.
 - NOTHING IS QUEUED.  Placement is at its optimum, the banks are full, the logic is flat: more speed needs a new idea, not another pass.
 
 ### New tools and gates (all in the tree)
@@ -474,13 +474,13 @@ job by lines and columns), run back to back while the next one fits, one exact b
 rows, wider jobs with one set-up, rows split; a line-ordered fixed-time job if the count says so.  (3) What else can ride: short rows, sheet or pool rows, clipped rows, both halves of an op, the pool's fills, the playfield tail's own work
 in vertical scrolls (44% of the worst loops); drop what does not pay for its bytes.  (4) Stepping fields and slots 6 to 8: what is really free, by time.  (5) Order and safety: queued work done before the window is shown and before any step;
 an op is finished only when its queued part is certain; A1's bound uses the slot's guaranteed time.  (6) No scene's particle fidelity under fin13's.  (7) Bytes, step by step.  Scale (the coordinator's estimate, to be checked): 2,700 idle
-unit cycles a still field and 660 to 820 of pads (docs/audits/field-cycles-1222.md) against 12.4K variable; the ten loops' tail is 17 to 27K a loop.  Proofs: every item's length over all its data, slot totals to the cycle over all
+unit cycles a still field and 660 to 820 of pads (docs/history/audits/field-cycles-1222.md) against 12.4K variable; the ten loops' tail is 17 to 27K a loop.  Proofs: every item's length over all its data, slot totals to the cycle over all
 mixes, raster lock and margins unchanged, sound sequences identical.  Steps on a branch, starting with 1 and 2; then share the effort with the window grind by the figures.
 **C. Finish**: full gates, dist/, REPORT.md (flicker per set, worst loops, fastest loops, the no-sacrifice list before and after), explainer, notes.  Intermediate builds into dist/ as they pass.  A target missed: say by how much, what was
 tried, what it would take; do not bend a measure.  Machine limits as they are; commit each kept step.
 
 ### Round six (the boulder's SPACE): DONE.  fin12 (E43, the pool) is the good build: every gate passed, dist/exile-electron.ssd is its image
-The user (2026-12-23): why not one contiguous pool; "Do the space then we'll worry about the time".  **The time round is next and not begun: docs/audits/boulder-time.md has its figures** (a pair takes 188
+The user (2026-12-23): why not one contiguous pool; "Do the space then we'll worry about the time".  **The time round is next and not begun: docs/history/audits/boulder-time.md has its figures** (a pair takes 188
 units, the best tail has 187; the target is 100 to 120, and the budget xb is wrongly 0 after a forced op of the man's).
 Flicker fields fin10 / fin11 / fin12: windows 389 / 164 / 71, B2 838 / 449 / 202, B4 21 / 1 / 1.  What is left is the boulder (54 of 67 torn ops on the windows, 144 of 197 on B2).
 Own worst 1%, windows: +0.63% in fields (twins: +0.52 +/- 0.13), -0.12% in cycles, B1 5.810 -> 5.814.  **A change under about 1% in that figure needs twins before it is believed or dismissed**:
@@ -502,7 +502,7 @@ f0861b6 and its dist/ image stay the good build until something beats them AND i
    glue out.  Say the ceiling first (all of main memory's game code costs 191 cycles a loop); if the arithmetic shows it cannot pay, showing that with
    numbers is a complete answer.
 2. Hot images re-ranked on the final code, heavy scenes first, part of the scenes HELD OUT, against any bytes 1 frees; held-out gain next to in-sample.
-3. The sound tick in stepping fields (docs/audits/tick-in-stepping-fields.md): in a PRIVATE COPY first; before any speed figure: unit timing tools, edge,
+3. The sound tick in stepping fields (docs/history/audits/tick-in-stepping-fields.md): in a PRIVATE COPY first; before any speed figure: unit timing tools, edge,
    pictures, sound sequence, lateness, pfid, and the raster margins (masked span, interrupt entry) before and after.  Margins shrink or not exact: drop it.
 4. B1's fairness: how much of -10.63% is the measuring build alone; the like-for-like figure into REPORT.md.
 5. (added, after item 3) Finding 25 GUARDED: the wind's early exit only for objects whose later code this loop cannot read `angle` before writing it (not
@@ -525,10 +525,10 @@ Then final gates, REPORT.md, dist/, explainer, notes.  Stop after this round unl
    believing".
 2. "Relax particle fidelity bar in worst scenes; eval if we can squeeze to (say) 12 particles in long slot; eval
    padding of other jobs to particle size; eval cross bank thunk approach; relax my stipulation about plot logic
-   location." (done: docs/evals-1222.md; the wind scene's floor is 0.70 steps a loop, thrust keeps 0.90).
+   location." (done: docs/history/evals-1222.md; the wind scene's floor is 0.70 steps a loop, thrust keeps 0.90).
 3. "Apply anything you find autonomously".
 4. "water is big; can you squeeze it somehow to fit the map lookup in there" (done: E25; the lookup still 1,745 bytes
-   short; docs/audits/water-and-map-lookup.md).
+   short; docs/history/audits/water-and-map-lookup.md).
 5. "pick ten disparate frames from the worst 1% and go through them instruction by instruction looking for
    opportunities to save; in general a 10% saving on a worst frame is worth more than a 10% increase on an easy frame"
    (the heavy end comes FIRST; never buy an easy-loop gain at a worst-loop cost).
@@ -537,7 +537,7 @@ Then final gates, REPORT.md, dist/, explainer, notes.  Stop after this round unl
    compare. Rules (the coordinator's, binding): (a) proof per byte: a read-before-write TAINT run over the whole
    115,570-loop recording and B2/B4 (taint at divergence from the reference, fault on a read before the next write)
    PLUS a static argument (every reader dominated by a write); no static argument -> restore the byte or drop the
-   patch; (b) an explicit minimal ignore list, documented in docs/audits/dead-scratch.md (byte, patch, static
+   patch; (b) an explicit minimal ignore list, documented in docs/history/audits/dead-scratch.md (byte, patch, static
    argument, taint result); save files must stay byte-identical unless the byte is excluded scratch (check the saved
    block; restore before saving if needed); (c) the taint check runs with the whole-recording gate from then on;
    (d) each such patch its own named patch, marked "state identical but for dead scratch". NOTHING of this is built yet.
@@ -556,7 +556,7 @@ Then final gates, REPORT.md, dist/, explainer, notes.  Stop after this round unl
    which it is ACTIVE, not only by how often this recording ran it; every handler still cold is listed with its size and its
    cost a call; (d) the same for the hot bank's image set and the other banks: one ranking each, re-run once the code settles.
    Gates, fidelity floors, state identity (with ruling 6's rules) and like-for-like measurement are NOT part of the trade.
-   The ranking table, what moved each way and the measured result: docs/byte-budget.md.
+   The ranking table, what moved each way and the measured result: docs/history/byte-budget.md.
 10. (2026-12-22, relayed by the coordinator; the user's words:) "Relax all code placement constraints and hill climb".  It SUPERSEDES
    the bank roles (ruling 1) and handlers-hot (ruling 7) as CONSTRAINTS on where code and data go.  The coordinator's reading (NOT
    the user's words): any code or data in any of the four banks or main memory, wherever it scores best; cold handlers still
@@ -664,16 +664,16 @@ in its largest run.
      decide with gt-h2's ledger (the user's rule on handlers is standing; the worst loops come first for speed).
 2. DEAD-SCRATCH (ruling 6): build the taint instrument and the ignore list first, then finding 1 (the line of sight
    walked before the suck loop's tests make it moot: 11,242 cycles in W08, 8,371 in W03) and finding 25 (random
-   wind's early exit: 2,775 in W01; medium risk), then look for more of the class (docs/audits/worst-ten.md items
+   wind's early exit: 2,775 in W01; medium risk), then look for more of the class (docs/history/audits/worst-ten.md items
    marked not exact; the &13 / &3F `_old` stores; the duplicate line of sight; the far-object exits in targeting).
    The gt-wg helper declined to start this on a ruling relayed by another agent: a fresh agent told by its launcher
    has the ruling directly.
-3. The rest of docs/audits/worst-ten.md by worst-loop saving (the tick in stepping fields is the largest engine item
+3. The rest of docs/history/audits/worst-ten.md by worst-loop saving (the tick in stepping fields is the largest engine item
    left across the vertical-scroll clusters; the images the hot set lacks need hot bytes: the hot bank has 4 free).
 4. Handlers hot (if not merged in 1); report which handlers stay cold with proof of death or the cycles at stake.
 5. B1: rerun on the final build (`bench/b1.sh`); it lags the windows because its measuring build (VWM=1) runs
    vw_make's long way every loop; build/stage/an-b1/vwm-measuring-build.patch would flatter it (speeds only the
-   measuring build): NOT applied; report like for like (docs/audits/b1-ordinary-loops.md).
+   measuring build): NOT applied; report like for like (docs/history/audits/b1-ordinary-loops.md).
 6. Housekeeping: docs/explainer-memory (rerun its snap.sh + gen.py on the final build; the water helper's gen.py edit
    was not applied: its diff was in a deleted copy: redo: gen.py needs the new free row at &B98E-&B9FF and tolerates
    mapreport's new wording); tools/mapreport.py to compute its totals itself, not read check.txt; tell the
@@ -763,7 +763,7 @@ in its largest run.
 - `tools/mapreport.py`'s game line reads build/b-min.log; `main/sizes.py` counts to the thunks (TH_SPDRAW).
 - bench/wm.sh's "vs base" needs build/stage/bench/w-base (kept); helpers' copies lack it (harmless).
 - The windows' "W most fields" is 14 now (16 at the baseline).
-- docs/evals-1222.md section 6 lists what more bytes would buy (fast accept in the game bank 55 cycles / 355 bytes:
+- docs/history/evals-1222.md section 6 lists what more bytes would buy (fast accept in the game bank 55 cycles / 355 bytes:
   experiments/fast-accept-game-bank; object_gravity_flags in the bank; the wall-sums table; redraw in the bank).
 - Disk: build/stage is about 5 GB with the six helper copies (0.6 GB each): delete a copy once its patches are merged.
 
@@ -790,9 +790,9 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
   (ROOT inside it still points at port for otrace/keys defaults: read only).
 - Baseline reproduced exactly from port4 (set "base"): W 3.426 / 5.387 / 11.957 / 14.562 (max 16); B2 4.098 / 10.976 / 13.676; B4 6.248 / 13.568 / 16.000.
   108 windows take 70 s (J=7); b2+b4 140 s.
-- docs/perf-inventory.md: the helper's inventory of every perf suggestion in the record (status, worth, prerequisites).
+- docs/history/perf-inventory.md: the helper's inventory of every perf suggestion in the record (status, worth, prerequisites).
 
-## Plan (see docs/plan.md once written)
+## Plan (see docs/history/plan.md once written)
 1 survey/plan  2 structure (banks by role, tagged two-pass source, patch series)  3 perf patches  4 re-pick  5 finish.
 
 ## Log
@@ -902,7 +902,7 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
   fin1 full measure: B2 -4.33% / -2.25% / -1.72%; B4 -2.80% / -2.35% / -1.56%.
   gate/whole.sh must be run on the LIVE tree at the end (it is not in gate/all.sh); the ORACLE build needs min/gfxc.6502 min/vwe.6502
   in its glue list (done).
-  Docs written: README.md, docs/memory-map.md, docs/engine-api.md, docs/engine-patches.md, docs/patches.md (auto), docs/plan.md.
+  Docs written: README.md, docs/memory-map.md, docs/engine-api.md, docs/engine-patches.md, docs/patches.md (auto), docs/history/plan.md.
   STILL TO WRITE: REPORT.md (final table, gates, decisions, open items).
 - HELPERS RUNNING: (1) sheet jobs implementation in the private copy build/stage/gt-sj (will leave SJ.patch + SJ-REPORT.md there):
   UNTIL IT REPORTS DO NOT EDIT sp/part.6502 sp/pa.6502 sp/ax.6502 sp/plot.6502 sp/sp.6502 sp/path.6502 sp/costs*.6502 sp/dx.6502 in the
@@ -926,7 +926,7 @@ Never touch /Users/ebenupton/exile/port (baseline), autoplay/pin3. Web server PI
   needed while ops are outstanding (reasoned in my notes: no outstanding D_c tags when W_w = 0).  Est. ~95 cycles a loop.
 - 04:2x STATE.  HEAD: P19.  3.216 / 5.100 / 11.503 / 14.062 = -6.13% / -5.33% / -3.79% / -3.43% vs base; torn 1.31%; never 0.
   Since E14: P12-P17 (logic round 2: an-logic2 03 04 05 06 08 02), P18+E15 (mx_sync skips the hot bank when nothing is dirty),
-  P19 (write-back group: an-logic2 01, audit in docs/audits/).  All: posab 0 of 112.
+  P19 (write-back group: an-logic2 01, audit in docs/history/audits/).  All: posab 0 of 112.
   Whole-recording gate PASS at E14 (115,570 loops); proofs PASS at E11; B1 at E14 -3.99% / -1.81% / -3.15%.
   Not applied from an-logic2: 07 (tables off the page edge, 18/25, needs convert_to_coronium_boulder unmarked), the &13/&3F stores
   (would need the trace's ignore list widened: no), gw_slow's SMC (unproven).
@@ -961,7 +961,7 @@ update REPORT.md and dist/exile-electron.ssd at the end.  In this order:
     proposals, a fourth logic round on the heaviest windows.
  2. RE-PICK properly, on the FINAL code, weighted to the heaviest frames: code (placement pick on a fresh profile; before/after
     cold-code cycles mean and worst) and sprites (re-rank by heavy-frame draw counts x (cold - hot cost per draw); tighten blitter
-    data / the man's block to admit more images; measure).  Method and tables in docs/repick.md even if little moves.
+    data / the man's block to admit more images; measure).  Method and tables in docs/history/repick.md even if little moves.
  3. THE OPEN 2%: publish waits (883 cycles a loop), particle capacity in scrolling fields (buys back E19's wait), where each
     field's cycles go now (idle unit padding: was 3.7K a field), what else can use it.  No weakening of pfid or any gate.
  4. DIRECTORY LAYOUT by role: game/ tile/ spr/ hot/ main/ (+ tools, gate, bench, docs); builds byte-identical across the move
@@ -972,7 +972,7 @@ update REPORT.md and dist/exile-electron.ssd at the end.  In this order:
 - Round two started.  Three helpers RUNNING (do not duplicate; the live tree is mine, they work in copies / read-only):
   (1) byte grind of the game bank in build/stage/gt-by -> BY.patch-NN-*.diff + BY-REPORT.md (incl. a verdict on each carried patch);
   (2) field-cycle breakdown, publish waits, particle capacity -> build/stage/an-field/REPORT.md (+ patches; may use gt-af);
-  (3) hot sprite re-pick in build/stage/gt-rp -> RP-REPORT.md (to become docs/repick.md) + RP.patch.
+  (3) hot sprite re-pick in build/stage/gt-rp -> RP-REPORT.md (to become docs/history/repick.md) + RP.patch.
   gate/gcopy.sh NAME makes a complete built private copy (build/stage/gt-NAME).
   While they run: nothing in the live tree is in flight.  Next for me: merge (1) step by step (posab + wm + pfid), then C1 from
   build/stage/gt-e17c/TK2.patch (sq_del in the game bank), then logic round four on the fin tree; then (2), (3); then the
@@ -981,7 +981,7 @@ update REPORT.md and dist/exile-electron.ssd at the end.  In this order:
 ## NEW RULINGS (user, 2026-12-22, verbatim): "Relax particle fidelity bar in worst scenes; eval if we can squeeze to (say) 12
 ## particles in long slot; eval padding of other jobs to particle size; eval cross bank thunk approach; relax my stipulation about
 ## plot logic location."
-Coordinator's reading; fold in at safe points; write the four evaluations up in docs/evals-1222.md (numbers, decision, built):
+Coordinator's reading; fold in at safe points; write the four evaluations up in docs/history/evals-1222.md (numbers, decision, built):
  1. Fidelity bar relaxed in the worst scenes: a concrete rule, gate/pfid changed to it, E18 guard / E19 wait re-evaluated; report
     fidelity per scene before/after and the speed bought; ordinary scenes must not degrade.
  2. 12+ particle units in the long slot instead of 11: where the cycles come from; build and measure if it fits.
@@ -998,26 +998,26 @@ Coordinator's reading; fold in at safe points; write the four evaluations up in 
 - Evals 2, 3, 4 (12 units, job padding, thunks incl. the plot logic's place) sent to the field helper as additions (it builds in gt-af).
 - Eval 1 in hand (live tree): wind's bar 0.85 -> 0.70 in min/h/pfid.mjs (thrust stays 0.9), PQ_WT 20 (the wait a safety net).
 - HEAD E21: 3.111 / 4.910 / 10.969 / 13.250 = -9.18% / -8.86% / -8.26% / -9.01%; torn 1.28%; pfid thrust 0.98 wind 0.81 (floor 0.70).
-  Field helper DONE (docs/audits/field-cycles-1222.md): idle units 2,705 cycles a field still but unusable (jobs must fit the
+  Field helper DONE (docs/history/audits/field-cycles-1222.md): idle units 2,705 cycles a field still but unusable (jobs must fit the
   next window); evals: 12 units not worth (532 a unit, pads 66), padding is fixed time, crossings 260/440 a loop; plot logic back
   to hot = a wash; fast accept in the GAME bank ~75/125 a loop for ~200 bytes (wants the byte grind).  Game bank now 35 free.
-  Still running: byte grind (gt-by), sprite re-pick (gt-rp).  To write: docs/evals-1222.md sections 2-4 from the audit file.
-- HEAD E22 (sprite re-pick merged; docs/repick.md): 3.099 / 4.857 / 10.714 / 13.000 = -9.53 / -9.85 / -10.39 / -10.73%; torn 1.05%; pfid 0.97 / 0.77. Hot bank 2 bytes free (HOTCAP in sp/mksp.py is the knob). Waiting: byte grind (gt-by). gt-rp, gt-af, gt-e17c, gt-fin4 can be deleted.
+  Still running: byte grind (gt-by), sprite re-pick (gt-rp).  To write: docs/history/evals-1222.md sections 2-4 from the audit file.
+- HEAD E22 (sprite re-pick merged; docs/history/repick.md): 3.099 / 4.857 / 10.714 / 13.000 = -9.53 / -9.85 / -10.39 / -10.73%; torn 1.05%; pfid 0.97 / 0.77. Hot bank 2 bytes free (HOTCAP in sp/mksp.py is the knob). Waiting: byte grind (gt-by). gt-rp, gt-af, gt-e17c, gt-fin4 can be deleted.
 - HEAD E23: 3.095 / 4.848 / 10.665 / 13.062 = -9.67 / -10.00 / -10.81 / -10.30%; torn 1.08%.  P28-P34 byte grind merged (game bank
-  805 free; cold area 114; docs/audits/P28-P34-byte-grind.md has the verdicts on the carried patches).  E23 = C1.
+  805 free; cold area 114; docs/history/audits/P28-P34-byte-grind.md has the verdicts on the carried patches).  E23 = C1.
 - RUNNING: (1) logic round four + placement re-pick analysis -> build/stage/an-logic4/ (A-placement.diff/.md, NN-*.diff);
   (2) fast accept / plot logic in the game bank, built in build/stage/gt-fa -> FA.patch, FA-REPORT.md.
   Both compete for the game bank's bytes: apply (2) first if it pays (cycles per byte), then A, then B's diffs through bench/lpq.sh
   (add pN functions for an-logic4 in build/stage/lp/apply.py as for an-logic3: _diff with the directory changed).
-- THEN: docs/evals-1222.md sections 2-5 (from docs/audits/field-cycles-1222.md + FA report), docs/repick.md code section (from
+- THEN: docs/history/evals-1222.md sections 2-5 (from docs/history/audits/field-cycles-1222.md + FA report), docs/history/repick.md code section (from
   A-placement.md), tools/mapreport.py text (121 images, gap), the directory re-layout (step 4; do it with NO helper outstanding;
   prove images byte-identical before/after), carried patches' regroup/verdicts into docs/patches.md, final gates + REPORT + dist.
 - RUNNING too: (3) directory re-layout SCRIPT developed on build/stage/gt-rl -> build/stage/an-layout/relayout.py + REPORT.md (run it on the live tree LAST, with no helper outstanding; then git add -A; prove md5s with an-layout/md5all.sh before/after).
 - HEAD P41 + E24: 3.068 / 4.803 / 10.627 / 13.125 = -10.45 / -10.85 / -11.12 / -9.87%; torn 1.06%; pfid 0.98 / 0.84.  Game bank 69
   free, cold 627.  Round four all applied (P35 placement, P36-P41, E24 vwe).  FA (fast accept in game bank) NOT merged (experiments/).
 - RUNNING: checkpoint gates fin5 (gate/all.sh, whole.sh, measure, snd, b1); the re-layout script helper (an-layout).
-- LEFT: run relayout on the live tree (md5 proof), docs (repick.md code section from docs/audits/P35-placement-repick.md; memory-map:
-  exceptions + 121 images; mapreport text; patches.md: carried patches' verdicts from docs/audits/P28-P34-byte-grind.md), final gates
+- LEFT: run relayout on the live tree (md5 proof), docs (repick.md code section from docs/history/audits/P35-placement-repick.md; memory-map:
+  exceptions + 121 images; mapreport text; patches.md: carried patches' verdicts from docs/history/audits/P28-P34-byte-grind.md), final gates
   after the move, REPORT.md rewrite (table, kept/dropped, open), dist ssd, clean build/stage.
 - THE TREE IS RE-LAID (commit "The tree re-laid by role"): game/ tile/ spr/ hot/ main/ common/ tools/ gate/ (h/, edgetest/, oracle/,
   elkemu/) bench/ docs/.  Old names min/ pf/ sp/ src/ world/ harness/ ek/ are GONE (ek is tile/ek; harnesses gate/h/*.mjs; costs in
@@ -1040,7 +1040,7 @@ Coordinator's reading; fold in at safe points; write the four evaluations up in 
 - ROUND TWO DONE.  HEAD: E25 + final docs.  fin7: ALL GATES PASS.  W -10.45 / -10.85 / -11.12 / -9.87%; B2 -9.96 / -10.53 / -10.32;
   B4 -12.89 / -11.56 / -7.81; B1 (fin5, same game image) -8.81 / -4.86 / -7.35; TN free cycles -9.20%.  dist/exile-electron.ssd = fin7.
   build/stage cleaned (kept: base and fin5/fin7 sets, prof-by, the analyses an-*, lp/).  Helper copies gt-* deleted.
-  Open list: REPORT.md "Open" and docs/evals-1222.md section 6.
+  Open list: REPORT.md "Open" and docs/history/evals-1222.md section 6.
 
 ## ROUND THREE (coordinator, after the -10.45% report).  Same rules, gates, apply what pays, one implementation stream.
  1. HANDLERS HOT (standing user rule: all object handlers in the game bank unless PROVEN dead; Chatter's at 1 MHz is forbidden).
@@ -1069,18 +1069,18 @@ never buy an easy-loop gain at a worst-loop cost).
     in-line, invariants, early exits, work for off-screen/unchanged objects, 1 MHz executions, crossings in bursts, erase+draw
     pairs that cancel, draws of unchanged images, cold-sheet draws, waits/idle while work is queued, discarded results.  Each
     finding: label, instructions and cycles saved in THIS loop, recurrence in the worst 1% and in all loops, bytes, risk.
- 3. One ranked list docs/audits/worst-ten.md (weighted by worst-loop saving); implement one at a time (posab, pfid, windows;
+ 3. One ranked list docs/history/audits/worst-ten.md (weighted by worst-loop saving); implement one at a time (posab, pfid, windows;
     report own worst 1% / 0.1% and the ten loops' before/after fields and cycles for every kept patch); worst-loop savings that
     are neutral or slightly negative on the mean are acceptable: say so.
  4. bench/worst10: the ten loops as a standing bench.
  Final report: the ten loops' before/after table beside the usual one.
-- RUNNING (3): worst-ten setup helper: picks the ten, makes bench/worst10/ (run.sh, positions, ref tables) and traces in build/stage/an-worst/NN (trace.txt, trace-annot.txt, README, summary). WHEN IT REPORTS: launch ~5 read-only reader helpers in parallel (two loops each, write only an-worst/NN/FINDINGS.md), then merge into docs/audits/worst-ten.md and implement one at a time (posab, pfid, wm, bench/worst10/run.sh).
+- RUNNING (3): worst-ten setup helper: picks the ten, makes bench/worst10/ (run.sh, positions, ref tables) and traces in build/stage/an-worst/NN (trace.txt, trace-annot.txt, README, summary). WHEN IT REPORTS: launch ~5 read-only reader helpers in parallel (two loops each, write only an-worst/NN/FINDINGS.md), then merge into docs/history/audits/worst-ten.md and implement one at a time (posab, pfid, wm, bench/worst10/run.sh).
 - Worst-ten setup DONE: bench/worst10/ (run.sh NAME [PREV]: needs tree-NAME and tree-NAMEv; refs for base and fin7), traces in
   build/stage/an-worst/01..10.  Sum of the ten: 113 fields at base -> 102 at fin7; TN logic 866,657 -> 830,653.  Vertical-scroll
   clusters are 44% of the worst 1%; logic is the largest variable term in all ten; the playfield's tail next in vscroll loops.
 - RUNNING: five trace readers (pairs 01+06, 02+05, 03+08, 04+07, 09+10) -> an-worst/NN/FINDINGS.md (brief: bench/worst10/
   reader-brief.txt).  Also still running: handlers-hot grind (gt-h2), B1 ordinary-loop study (gt-b1, an-b1).
-  NEXT: merge findings -> docs/audits/worst-ten.md (ranked by worst-loop saving); implement one at a time; every kept patch:
+  NEXT: merge findings -> docs/history/audits/worst-ten.md (ranked by worst-loop saving); implement one at a time; every kept patch:
   posab, pfid, wm, bench/worst10/run.sh NAME fin7.
 - Reader 04+07 DONE (files being saved to an-worst/04,07/FINDINGS.md).  Top: (1) the tail's L-job record test after a vertical
   step (hot/dx.6502 xq_1/xl_rt): 82 cycles a drawn record, all misses; straight loop 37: ~1,100-1,260 a loop, 43 hot bytes;
@@ -1089,7 +1089,7 @@ never buy an easy-loop gain at a worst-loop cost).
   game bytes; (5) line-of-sight's first square the slow way 11 times (imp targeting): 1,900-2,850, ~120 bytes (cache of one);
   (6) q_locate's list order (mksp.py sort): ~100-300, free; (7) in-tail sounding ticks in stepping fields: up to 3,378 (design);
   (8) small JSR bodies; snd_nr at 1 MHz.  Idle long-slot units 24-48 a loop but not in the stepping fields.
-- WORST-TEN: findings merged in docs/audits/worst-ten.md (27 items).  E26 built (ppl_2 table, pt_v1): ten loops 102 -> 100.
+- WORST-TEN: findings merged in docs/history/audits/worst-ten.md (27 items).  E26 built (ppl_2 table, pt_v1): ten loops 102 -> 100.
   FIVE IMPLEMENTERS RUNNING (the readers, resumed; common brief scratchpad/impl-brief.txt; each delivers PATCH-NN-*.diff +
   RESULT.txt in its copy; `patch -p0` from the root):
    gt-wg: game logic exact set (far reject, LOS water test, centre once, closeness, hover ball, dup-LOS memo)
@@ -1113,7 +1113,7 @@ Rules for "dead-scratch" patches (coordinator):
     written (instrumented emulator: taint at divergence, fault on read).  PLUS a static argument (every reader dominated by a
     write).  No static argument -> do not exclude: restore the byte (write what the skipped code would have left, where cheap)
     or drop the patch.
- 2. The ignore list is explicit, minimal, documented: docs/audits/dead-scratch.md (byte, patch, static argument, trace result).
+ 2. The ignore list is explicit, minimal, documented: docs/history/audits/dead-scratch.md (byte, patch, static argument, trace result).
     Save files must stay byte-identical to the oracle's unless the byte is excluded scratch: check the saved block: if an
     excluded byte is in it, restore it before saving (or at the loop's end).
  3. Standing gate: the taint check runs with the whole-recording gate from now on.

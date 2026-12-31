@@ -85,7 +85,7 @@ def mxu(u):                          # the block to the other when he wears it: 
     med = lambda s: ((len(full(s)[0]) + 1) // 2) * len(full(s)) >= 40 and ((len(full(s)[0]) + 2) // 2) * len(full(s)) <= 133      # (E48) an image the pool can hold (bfok) is worth BFW / 100 of its use: without it, it is filled now and then, not drawn from the sheet
     return m + sorted(o, key=lambda q: -q[3] * (BFW / 100 if med(q[0]) else 1) / (hotsize(q[0]) + LAM))
 def _env(n, d): v = os.environ.get(n); return d if v is None or v == '' else int(v, 0)
-# (repick, docs/repick.md) DEDUP: a rectangle whose bytes are another's (a sprite that is its own mirror image, kept both ways round) is stored
+# (repick, docs/history/repick.md) DEDUP: a rectangle whose bytes are another's (a sprite that is its own mirror image, kept both ways round) is stored
 # once.  ROOMS: the bank's spare runs outside sp_data ([from, to), each within a page) hold rectangles too (image checks they are spare).
 # HOTCAP: the hot set is the best images, by rank, whose rectangles as placed (sp_data's length) and tables (6 bytes an image) fit in it:
 # what the bank really has (sp_data + the tables + the spare before the timed code); 0: by HOTBYTES, as before.

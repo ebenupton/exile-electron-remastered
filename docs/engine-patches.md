@@ -171,7 +171,7 @@ is the tail's last act (`SQ_END`): it is handed to the units (`SQ_N`, &2F03) whe
 of the slot's columns (`jq_g`; never when the slot steps), else it runs there as before; a tail-less field with
 nothing dirty always hands it over. Items run before jobs and particles and end before `snd_w1`. The channels'
 tables, the envelope table and `volume` moved to fixed places in main memory (P20) so that the spr bank reads them.
-Built and gated in a private copy by a helper (its report: `docs/audits/E16-tick-in-units.md`), then merged on P19.
+Built and gated in a private copy by a helper (its report: `docs/history/audits/E16-tick-in-units.md`), then merged on P19.
 Merging showed `MX_ST` (E15) and `SQ_N` at the same address: 33 of 112 positions differed until `MX_ST` moved to &2F05.
 
 | | before (P19) | after |
@@ -199,7 +199,7 @@ Tried after it, not kept (`docs/history/experiments/silent-tick-one-column.diff`
 when one column of the units' room is free (the stepping slot flagged apart): 3.164 / 4.971, worse than without.
 
 ## E18 The tick's second write only for a noise; the silent in-tail tick's short way; the particles' pass protected
-From the helper's second round (`docs/audits/E18-tick-round-two.md`; its C2 and A; its C1, `sq_del` in the game bank,
+From the helper's second round (`docs/history/audits/E18-tick-round-two.md`; its C2 and A; its C1, `sq_del` in the game bank,
 -0.16% for 39 game-bank bytes, not taken: the logic patches want the bytes):
 - a second divider of 0 means "no second write" (only a noise needs one): a tail-less field's test is 6 cycles, a
   field with a tail skips the `snd_w2` call;
@@ -216,7 +216,7 @@ The price: with the round-two changes in, 3.161 / 4.963 -> 3.174 / 4.998 (+0.42%
 gain of E16 lost.) The measurements of E16 and E17 above were of a build that failed this gate.
 
 ## P21-P27 (game patches): logic round three
-Seven diffs from the third analysis (`docs/audits/P21-P27-logic-round-three.md`), each state-identical on the 112
+Seven diffs from the third analysis (`docs/history/audits/P21-P27-logic-round-three.md`), each state-identical on the 112
 positions: 3.174 -> 3.140 together (-1.07%); see `docs/patches.md` for each. They made the game fast enough to fail
 the particle fidelity check again (wind 0.80 steps a loop) even with E18's guard at its strictest (0.82): the cause is
 not the tick but the game's speed: the particles' pass steps every particle once for a loop, a loop that comes before
@@ -245,11 +245,11 @@ lwtest 0 wrong. Rule for this engine: never SEI in the foreground or the tail ar
 Against the baseline: 3.149 / 4.958 / 10.975 / 13.438 = -8.08% / -7.96% / -8.21% / -7.73%; ops half drawn 1.26%.
 
 ## E20 The particle fidelity bar relaxed in the worst scene; E19's wait a safety net (user's ruling, 2026-12-22)
-`docs/evals-1222.md` section 1: the wind scene's floor 0.85 -> 0.70 in `gate/h/pfid.mjs` (the thrust scene's 0.90
+`docs/history/evals-1222.md` section 1: the wind scene's floor 0.85 -> 0.70 in `gate/h/pfid.mjs` (the thrust scene's 0.90
 unchanged), `PQ_WT` 10 -> 20. Wind 0.83, thrust 0.97. 3.149 / 4.958 -> 3.132 / 4.936 (-0.54% / -0.45%).
 
 ## E21 The man's op waits one tail, not six; the loop-start wait removed
-From the field-cycle analysis (`docs/audits/field-cycles-1222.md`): two in three publish waits were the man's op,
+From the field-cycle analysis (`docs/history/audits/field-cycles-1222.md`): two in three publish waits were the man's op,
 alone in the queue, passed over by one to four tails because with its margin it fits no ordinary tail, until his next
 publish forced it (and the forced draw was what tore him). `XB_PWN` 6 -> 1, `XB_PMR` 10 -> 66 (`hot/dx.6502`): publish
 waits 0.021 -> 0.008 a loop, the man half drawn 0.22% -> 0.13% of his ops. And E19's `pq_wait` is removed altogether
@@ -257,7 +257,7 @@ waits 0.021 -> 0.008 a loop, the man half drawn 0.22% -> 0.13% of his ops. And E
 3.132 / 4.936 -> 3.111 / 4.910 (-0.67% / -0.52%), own worst 1% 10.969, 0.1% 13.250; ops half drawn 1.28%; pfid thrust
 0.98, wind 0.81. Unit timing tests 0 wrong. Against the baseline: -9.18% / -8.86% / -8.26% / -9.01%.
 
-## E22 The hot sprite set re-picked on the final code, weighted to the heaviest frames (`docs/repick.md`)
+## E22 The hot sprite set re-picked on the final code, weighted to the heaviest frames (`docs/history/repick.md`)
 The whole playthrough run in 99 real-time pieces with op loggers; a measured cost per draw (hot 571 + 16.9 a byte,
 sheet 959 + 58.9 a byte, all variable time); benefit per placed byte with the mean loop five votes and the heavy
 ends (the pieces' worst 1%, the worst windows, the windows' own worst 1%) one each. Data tightened: identical
@@ -270,7 +270,7 @@ The helper's caution holds: part of the heavy-end gain is the pick having seen t
 unseen stretches). Against the baseline: -9.53% / -9.85% / -10.39% / -10.73%.
 
 ## P28-P34 (game patches): the game bank's byte grind
-21 -> 844 bytes free in the game bank; main memory's cold area 407 -> 75 free (`docs/audits/P28-P34-byte-grind.md`,
+21 -> 844 bytes free in the game bank; main memory's cold area 407 -> 75 free (`docs/history/audits/P28-P34-byte-grind.md`,
 with a keep / shrink / drop verdict on each of the 64 carried patches). Dead data and code removed; rare runs (at
 most 0.03 executions a loop in every profile: the whole recording, the windows, B2, B4) outlined to the cold area;
 one 255-byte table moved. posab 0 of 112; windows 3.099 / 4.857 -> 3.099 / 4.859 (0 / +0.04%); pfid thrust 0.96, wind
@@ -289,10 +289,10 @@ game-bank bytes. 3.077 / 4.815 -> 3.073 / 4.811 (-0.14% / -0.09%); posab 0 of 11
 ## The plot logic's fast accept and dry plot in the game bank: built, not merged
 `docs/history/experiments/fast-accept-game-bank/` (the helper's patch and report): state-identical, gates passed in its copy, but
 55 cycles a loop (0.14%, timing-neutral) for 355 game-bank bytes; the same bytes gave 0.3-0.5% as P37-P41 and E24.
-So the plot logic stays in the spr bank (`docs/evals-1222.md` sections 4 and 5).
+So the plot logic stays in the spr bank (`docs/history/evals-1222.md` sections 4 and 5).
 
 ## E25 The water squeezed: 620 tile-bank bytes freed at the same cycle counts (the user's question about the map lookup)
-`docs/audits/water-and-map-lookup.md` (the byte budget). The water's two page tables (`pw_cls`, `pw_dh`) became
+`docs/history/audits/water-and-map-lookup.md` (the byte budget). The water's two page tables (`pw_cls`, `pw_dh`) became
 balanced code in `pf_water`, `pw_g` (144 bytes) became `w + pw_gh[w mod 16]`, the tables were reordered to need no
 pads; the water's second page was found never reached by the step tables. The tile bank's free rows go 33 -> 887
 (the playfield ends at &B98C). Same cycles on every way (`tile/weq.py`: 48,192 cases old against new: 294 / 93 / 161,
@@ -314,7 +314,7 @@ fields (W07 10 -> 9; W04's playfield tail -1,660 cycles); windows 3.068 / 4.803 
 own worst 1% -0.53%, 0.1% -1.43%. The game's state at each of the ten loops' start unchanged.
 
 ## E27 The display-end stub's work after the window in the tile bank (from the whole-recording study)
-`docs/audits/b1-ordinary-loops.md`. What the stub does after the window each field (clear-down, the tail-less way,
+`docs/history/audits/b1-ordinary-loops.md`. What the stub does after the window each field (clear-down, the tail-less way,
 the hand-over to the hot bank) ran in main memory at 1 MHz; it is now `main/lwaft.6502`, laid into a page of the tile
 bank (`PF_AFT`, &BA00) by `main/mkgame.py`, with a short exit for a field with nothing to draw. A saving in every
 field. Windows 3.065 / 4.800 -> 3.048 / 4.775 (-0.53% / -0.52%), own worst 1% -0.41%, 0.1% -1.45%; ops half drawn
@@ -390,7 +390,7 @@ them all. (`hot/ebtest.py` read a label E32 had removed.)
 ## E39 (the climb, with P55) The man's palette turn out of the hot bank
 `hot/pot.6502` (`mx_turn`, main memory), `hot/po.6502` `mx_go`, `hot/mksp.py` `HOTCAP` 9,228 -> 9,332: the turn runs twice in 101,301 loops, and its loop and
 64-byte table held 100 bytes of the bank: the table is arithmetic now, the loop is in main memory, and the bytes are images' (121 -> 125).
-`docs/byte-budget.md` has the ranking and the figures (with P55: -0.08% / -0.17%, 0.1% -1.01%). `hot/mxtest.py` 0 wrong.
+`docs/history/byte-budget.md` has the ranking and the figures (with P55: -0.08% / -0.17%, 0.1% -1.01%). `hot/mxtest.py` 0 wrong.
 
 ## E40 (round four's climb, with P58) The glue's paged halves in the game bank
 `main/sndl.6502` `sq_end` (every tail's end) and `main/lowsd.6502` `lw_nxi` (a field with nothing to draw) page the game's bank and then ran on in main memory:
@@ -435,7 +435,7 @@ Flicker fields fin11 -> now: windows 164 -> 71, B2 449 -> 202, B4 1 -> 1. Torn o
 Windows 2.997 / 4.641 -> 2.997 / 4.633; lateness max 1; ten loops 91 -> 91. **Own worst 1% 9.888 -> 9.950 (+0.63%)**; over four timing-jittered twins of each build (`bench/jitan.py`) +0.52% +/- 0.13%. In cycles
 (`bench/cyc1.py`) it is -0.12% +/- 0.05%: `fields.bin` counts display ends, so a loop of 9.3 fields counts 9 or 10 by the phase it starts in, and the phase has moved. The first form tested
 for a large image at every costing and was +1.02%.
-`hot/bftest.py`: 1,268 fills, the shared pages and the jobs' pages, 0 wrong. The time a pair still lacks: `docs/audits/boulder-time.md`.
+`hot/bftest.py`: 1,268 fills, the shared pages and the jobs' pages, 0 wrong. The time a pair still lacks: `docs/history/audits/boulder-time.md`.
 
 ## P59 (round seven) The two-field minimum, restored: a behaviour of the original's, not an optimisation
 The original waits once a loop for two vsyncs (`scroll_screen`, `.L1F60`: `LDA palette_register_updating : CMP #2 : BCC`), then zeroes the count, so a loop that took longer passes straight through. Carried patch

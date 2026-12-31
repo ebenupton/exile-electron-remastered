@@ -33,7 +33,7 @@ about 0.01 of a step in that scene), and evaluation 2 (more units) raises it aga
 **After this section was written** the loop-start wait was removed altogether (E21: wind 0.81) and the hot set
 re-picked (E22: wind 0.77); with the byte grind's layout the check read 0.86: it wanders by more than these changes.
 
-(Sections 2-4 are the measuring helper's, from `docs/audits/field-cycles-1222.md`, which has the full breakdown of a
+(Sections 2-4 are the measuring helper's, from `docs/history/audits/field-cycles-1222.md`, which has the full breakdown of a
 field's cycles; decisions are at each section's end.)
 
 ## 2. Twelve units in the long slot instead of eleven

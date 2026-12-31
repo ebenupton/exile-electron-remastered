@@ -17,11 +17,11 @@ a set of changes a person can read, with four banks by role, and then made faste
   patch), `game/exile.6502` (the result, which is what the build assembles). `python3 tools/series.py check` proves
   the original plus the series is the result. `docs/patches.md` lists every patch with a sentence or two: 64 carried
   over from the previous build, classified by idea, then P01-P57 made here, each measured.
-- **Placement** (chosen by measurement, `tools/climb.py`, `docs/byte-budget.md`) is in the source: `; Area:` tags (hot = the game bank, cold = main memory). The source is emitted
+- **Placement** (chosen by measurement, `tools/climb.py`, `docs/history/byte-budget.md`) is in the source: `; Area:` tags (hot = the game bank, cold = main memory). The source is emitted
   once for each area (`game/streams.py`). See `docs/memory-map.md`.
 - **The engine** (tile, spr and hot banks, main memory's stubs, the loader): `docs/engine-api.md` for its
   interface, `docs/memory-map.md` for what is in which bank, `docs/engine-patches.md` for each change made here.
-- `docs/plan.md`: the survey, the decisions, the worklist. `docs/perf-inventory.md`: every performance suggestion
+- `docs/history/plan.md`: the survey, the decisions, the worklist. `docs/history/perf-inventory.md`: every performance suggestion
   that was on record, with its status. `REPORT.md`: what was reached against the baseline. `NOTES.md`: the
   working log.
 

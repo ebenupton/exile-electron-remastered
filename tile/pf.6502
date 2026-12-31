@@ -2073,7 +2073,7 @@ IF BG8
 ASSERT pf_slw = PF_SLW_AT
 ENDIF
 .pt_vq      EQUB 14, 16         \ (W1) the line (of 32, even) a down / an up step must start from to need new square rows
-\ (W23, docs/audits/worst-ten.md finding 23) the earthquake's tail (pq_t) used to make the wanted rectangle again every tail with an
+\ (W23, docs/history/audits/worst-ten.md finding 23) the earthquake's tail (pq_t) used to make the wanted rectangle again every tail with an
 \ offset out (pf_want: pf_try, pf_sqs; pf_trim: 448 cycles), and it was nearly always the same.  pf_want's result is a function of
 \ the unshaken window's first square column (pf_px >> 3) and of (pf_py - 16) >> 5; pf_trim changes nothing when the wanted
 \ rectangle is the one it last cut to and the grid's rectangle is not empty (pf_fill only adds squares inside the wanted one;

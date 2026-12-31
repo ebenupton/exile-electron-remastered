@@ -2,7 +2,7 @@
 
 The user's directive: "pick ten disparate frames from the worst 1% and go through them instruction by instruction
 looking for opportunities to save; in general a 10% saving on a worst frame is worth more than a 10% increase on an
-easy frame". The pick and the clusters: `docs/audits/worst-ten-pick.md`; the bench: `bench/worst10/`; the traces:
+easy frame". The pick and the clusters: `docs/history/audits/worst-ten-pick.md`; the bench: `bench/worst10/`; the traces:
 `build/stage/an-worst/NN/` (not in the repository: 250 MB; `bench/worst10/mktraces.sh` remakes them). Five readers
 took two loops each (their brief: `bench/worst10/reader-brief.txt`); their findings were returned as text and are
 merged here. Cycles are 2 MHz cycles of VARIABLE time saved in the named loop, counted from the trace, not measured;
