@@ -89,7 +89,15 @@ over. See `web/README.md`.
   memory audit and others. `REPORT.md` has the measurements. `NOTES.md` is the working log.
 - `docs/tree.md` is the guide to the tree (formerly this README).
 
-Building needs `tools/beebasm`, python3 with numpy, and node. The gates also need instruments that are not in this
+Building needs make and a C++ compiler (for the assembler), python3 with numpy, and node. The assembler, BeebAsm, is a
+submodule; fetch it shallow, then build:
+
+    git submodule update --init --depth 1 third_party/beebasm
+    ./build.sh
+
+The build makes `build/tools/beebasm` from the submodule with BeebAsm's own makefile (`tools/build-beebasm.sh`, a few
+seconds, once) and every script runs it through `tools/beebasm-path.sh`. `BEEBASM=path` chooses another assembler;
+with no submodule checked out, `beebasm` on PATH is used. The gates also need instruments that are not in this
 repository: the reference traces and the previous build's emulators.
 
 ## Known limits
@@ -112,7 +120,8 @@ repository: the reference traces and the previous build's emulators.
   loading screen, Supervisor and font are theirs. This repository contains them, in the disassembly and in the disc images.
 - **The disassembly** (`game/orig.6502`) is by Tom Seddon.
 - **Clock Signal** (Thomas Harte) is the Electron emulator behind the tests and the web page.
-- **BeebAsm** is the assembler. `tools/beebasm` is a macOS arm64 build of it, included for convenience. BeebAsm is free
-  software under the GNU General Public License v3; its source is at https://github.com/stardot/beebasm.
+- **BeebAsm** is the assembler, built from its source: the submodule `third_party/beebasm` is
+  https://github.com/stardot/beebasm at commit ca2cc5f (version 1.11 and two later fixes). BeebAsm is free software under
+  the GNU General Public License v3.
 - The Acorn MOS, BASIC and the ACP 1770 DFS ROMs are Acorn's and ACP's. They are used by the web page.
 - The Electron port, the engine and the playthrough: Eben Upton, with Claude.

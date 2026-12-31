@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mkgame.py BUILD: the game bank's image as it is loaded: BUILD/GAME.bin padded to 16K, with the game's first
-state (build/min/init.bin, from the oracle: gate/h/initstate.mjs) over its state block (background_strip_cache_sprite
+state (main/init.bin, from the oracle: gate/h/initstate.mjs) over its state block (background_strip_cache_sprite
 to sprite_and, which the original's loader and intro leave decrypted) -> BUILD/GAME.rom; and BUILD/ZP.bin, the first
 zero page (&00-&DF)."""
 import re, sys, os
@@ -16,7 +16,7 @@ g[T0:] = th
 _aft = open(B + '/PFAFT.bin', 'rb').read(); _pa = int(re.search(r'^PF_AFT\s*=\s*&(\w+)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'common', 'ipc.6502')).read(), re.M).group(1), 16) - 0x8000
 _pf = bytearray(open(B + '/PF.bin', 'rb').read()); assert not any(_pf[_pa:_pa + 0x93]) or bytes(_pf[_pa:_pa + len(_aft)]) == _aft, 'PF.bin is not free at PF_AFT'
 _pf[_pa:_pa + len(_aft)] = _aft; open(B + '/PF.bin', 'wb').write(_pf)
-init = open(os.path.join(os.path.dirname(B.rstrip('/')), 'init.bin'), 'rb').read(); assert len(init) == 0xE0 + 0x383
+init = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'init.bin'), 'rb').read(); assert len(init) == 0xE0 + 0x383
 a = sym['background_strip_cache_sprite'] - 0x8000; assert sym['sprite_and'] + 1 - sym['background_strip_cache_sprite'] == 0x383
 g[a:a + 0x383] = init[0xE0:]
 open(B + '/GAME.rom', 'wb').write(g); open(B + '/ZP.bin', 'wb').write(init[:0xE0])

@@ -30,9 +30,10 @@ with open(f'{O}/gsyms.6502', 'w') as f:
     for n in need_g: f.write(f'{n} = &{G[n]:04X}\n')
     for n in need_zp: f.write(f'{n} = &{zp[n]:02X}\n')
     f.write('KB_BUF = &2F50\nKB_PREV = &2F20\nKB_REQ = &2F6B\nE_GEN = &2F7A\n')
-r = subprocess.run([f'{ROOT}/tools/beebasm', '-i', f'{ROOT}/gate/edgetest/driver.6502', '-v'], cwd=ROOT, capture_output=True, text=True)
+ASM = subprocess.run(['sh', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'beebasm-path.sh')], capture_output=True, text=True, check=True).stdout.strip()
+r = subprocess.run([ASM, '-i', f'{ROOT}/gate/edgetest/driver.6502', '-v'], cwd=ROOT, capture_output=True, text=True)
 if r.returncode: print(r.stdout[-3000:], r.stderr[-3000:]); sys.exit(1)
-d = subprocess.run([f'{ROOT}/tools/beebasm', '-i', f'{ROOT}/gate/edgetest/driver.6502', '-d'], cwd=ROOT, capture_output=True, text=True).stdout
+d = subprocess.run([ASM, '-i', f'{ROOT}/gate/edgetest/driver.6502', '-d'], cwd=ROOT, capture_output=True, text=True).stdout
 D = {m[0]: int(m[1]) for m in re.findall(r"'(\w+)':(\d+)", d)}
 # the game bank's private copy: game_entry's JMP min_start -> JMP dr_init
 g = bytearray(open(f'{E}/GAME.rom', 'rb').read()); a = G['game_entry'] - 0x8000

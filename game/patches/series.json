@@ -1543,5 +1543,14 @@
   "desc": "night/out/g4b.md: parts Q, R, I, A, N (H, the better hash of the kept squares, was in at first: it asked for 1,115 particles too many over the recording, 38% more in the thrust scene, every loop's state identical; E, the explosion's squares, wants 67 bytes; F and J are P95's; K, X, G, M rest on code P95 changed: K read &81, which is no longer always written: 31 of 112 positions). 0 of 112 positions different, taint 0 faults.",
   "worth": "about 600 cycles a loop in the worst 1% (harness, part by part), 30 bytes freed",
   "hunks": 45
+ },
+ {
+  "id": "P97",
+  "name": "target-with-the-man",
+  "group": "P",
+  "title": "The target with the man",
+  "desc": "The window's new target is given to the playfield as soon as the man is plotted (`gs_e`, by way of `cm_pw` from `p_plot_player`), not at the top of the next loop, one to three fields later: he and the step that goes with him are shown in one field. One column a loop: exactly paired in 88% of loops, was 2%. With it, refocus_on_player's caller goes to `cm_new` (refocus, then the window's aim) and the offset's store carries a note (engine patches E91, E92). This patch was documented but missing from the series until the release tidy.",
+  "hunks": 3,
+  "worth": "no time; the judder across, half"
  }
 ]

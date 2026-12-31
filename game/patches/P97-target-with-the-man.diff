@@ -1,0 +1,31 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4608,6 +4608,7 @@
+ .next_object
+     JMP po_nx                   ; the slot after this one: the scan's own second test (X + 1), and its end past slot 15
+ .p_plot_player                  ; hottest site (a loop each): the JSR/RTS pairs gone; A and the flags as the calls left them
++    JSR cm_pw                   ; (E92: his view keys, then gs_e; P97: the window's target with the man's plot, not at the next loop's top: game/gfx.6502)
+     LDA can_we_scroll_screen
+     BNE pp_nss                  ; (scroll_screen's guard: A and the flags as its early RTS left them)
+     DEC can_we_scroll_screen    ; don't scroll again until we've redrawn objects (set_screen_start_address: nothing in MIN)
+\ No newline at end of file
+@@ -4920,7 +4921,7 @@
+     LDA #$F0
+     STA skip_sprite_calculation_flags
+     STA consider_secondary_stack_objects            ; do
+-    JMP refocus_on_player
++    JMP cm_new                  ; (E91: refocus_on_player, and the window's aim: main/snd.6502)
+ .accelerate_object                      ; (one caller, the moving fireball's o_c21: the axes in a loop, y (X = 2) then x (X = 0))
+     LDX #$02
+ .p_ac_l
+\ No newline at end of file
+@@ -7014,7 +7015,7 @@
+     BEQ L2C69 ; if so, leave
+     CLC
+     ADC scroll_offset_deltas,X                     ; change the offset accordingly
+-    STA scroll_offset_x,Y
++    STA scroll_offset_x,Y       ; (E92: the window's aim follows it at his plot: main/snd.6502 cm_pw)
+     JSR play_sound
+     equb $3D,$04,$11,$D4; sound data
+     RTS
+\ No newline at end of file

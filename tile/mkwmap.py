@@ -6,7 +6,7 @@ label, with the zero-page equates and every data table they name.  Tables are fo
 adding the data run around each undefined symbol; a code label still missing is stubbed and listed."""
 import re, subprocess, sys, os, tempfile
 src = open(sys.argv[1]).read().split('\n'); out = sys.argv[2]
-beebasm = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), '..', 'beebasm', 'beebasm')
+beebasm = sys.argv[3] if len(sys.argv) > 3 else subprocess.run(['sh', os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), '..', 'tools', 'beebasm-path.sh')], capture_output=True, text=True, check=True).stdout.strip()
 def find(label, start=0):
     for i in range(start, len(src)):
         if re.match(r'^\.' + re.escape(label) + r'\b', src[i]): return i

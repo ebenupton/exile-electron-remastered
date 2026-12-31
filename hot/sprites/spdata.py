@@ -1,12 +1,15 @@
 """spdata.py: the game's object sprites as the sprite bank draws them: screen bytes (two pixels a byte) for a
 sprite in a palette, mirrored across or not, at an even or odd pixel start.  Shared by hot/mksp.py and the tests."""
-import ast, re, os
+import os
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-Y = ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open(f'{R}/build/elk-symbols.txt').read()))[0]
-H = open(f'{R}/build/elk-EXH.bin', 'rb').read(); L = open(f'{R}/build/elk-EXL.bin', 'rb').read(); C = open(f'{R}/build/elk-EXC.bin', 'rb').read()
+# The original game's object sprites, from the original assembled from its own source (hot/sprites/mkorig.py ->
+# build/orig): its sheet (32 bytes a row, two bit planes, 81 rows) and its four tables (width, height and two offsets).
+import ast, re
+_Y = ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open(f'{R}/build/orig/symbols.txt').read()))[0]
+_M = open(f'{R}/build/orig/B.MAIN', 'rb').read(); _B = _Y['main_begin']
 def tab(n, i):
-    a = Y[n]; return H[a - 0x8000 + i] if a >= 0x8000 else L[a - Y['LOW_START'] + i]
-_s0 = Y['sprite_data_C'] - Y['COMMON_END']; ROWS = (Y['cold_sheet_end'] - Y['sprite_data_C']) // 32; sheet = C[_s0:_s0 + ROWS * 32]
+    return _M[_Y[n] - _B + i]
+ROWS = 81; sheet = _M[_Y['sprite_data'] - _B:_Y['sprite_data'] - _B + ROWS * 32]
 ptv = open(f'{R}/tile/data/ptv.bin', 'rb').read(); pvv = open(f'{R}/tile/data/pvv.bin', 'rb').read()
 def geom(s):
     w, h = tab('sprite_width_lookup', s), tab('sprite_height_lookup', s); a, b = tab('sprite_offset_a_lookup', s), tab('sprite_offset_b_lookup', s)

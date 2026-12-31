@@ -12,7 +12,7 @@ import sys, os, json, re, subprocess, collections, argparse
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from k7 import columns, NONE
 from dict7 import Book, base_book, grow, parse
-BEEBASM = os.path.join(HERE, '..', 'tools', 'beebasm')
+BEEBASM = subprocess.run(['sh', os.path.join(HERE, '..', 'tools', 'beebasm-path.sh')], capture_output=True, text=True, check=True).stdout.strip()   # (BEEBASM, else build/tools/beebasm, else PATH)
 PADNAMES = ['PADH', 'PADP', 'PADS', 'PADTK', 'PADTM', 'PADTE', 'PADR1', 'PADR2', 'PADC', 'PADE']
 UNITS = 6
 

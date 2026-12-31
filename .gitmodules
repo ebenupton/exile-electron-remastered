@@ -3,3 +3,7 @@
 	url = https://github.com/ebenupton/CLK.git
 	shallow = true
 	branch = elk-headless
+[submodule "third_party/beebasm"]
+	path = third_party/beebasm
+	url = https://github.com/stardot/beebasm.git
+	shallow = true

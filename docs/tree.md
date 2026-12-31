@@ -45,4 +45,5 @@ a set of changes a person can read, with four banks by role, and then made faste
     bench/measure.sh NAME [PREV]     # the 108 windows, B2, B4: the table against the baseline
 
 The tools need the previous build's instruments (emulators, reference traces, positions) under `../port/build`;
-nothing there is written. Requires `tools/beebasm`, python3 with numpy and py65, node.
+nothing there is written. Requires the assembler (the submodule `third_party/beebasm`, built into `build/tools/beebasm`
+by the build; see the README), python3 with numpy and py65, node.
