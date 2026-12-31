@@ -47,7 +47,7 @@ are those of the runs that proved the port here (an Apple M-series machine, at m
 | quick (`gate/quick.sh`) | quick (full) | ported, PASS, 3 min | eqstick rt and tn, fxt A B C, uiflow on four machines (the ElkSD128's on elkx-sd): the summary lines identical to fin40's. |
 | save-and-restore proofs (`gate/proofs.sh`) | proofs (full) | ported, PASS, 48 min | At 3,000, 20,000, 49,100 (more31.sh's), 60,000, 100,000, each to the end of the recording. |
 | sound effects (`gate/snd.sh`) | snd (full) | ported, data committed, PASS, 0.6 min | Against fin2's capture (committed); 939 writes, sequences identical (fin40's output). |
-| edge test (`gate/edge.sh`) | edge (full); edge-2 (quick) | ported, not yet proved here (about 90 min) | `EDGE_SEEDS="A B"` picks the seeds; the full tier runs the install's 301-480. |
+| edge test (`gate/edge.sh`) | edge (full); edge-2 (quick) | ported, PASS, 18 min (180 seeds, 0 not clean; in a fresh clone) | `EDGE_SEEDS="A B"` picks the seeds; the full tier runs the install's 301-480. |
 | late updates (`gate/late.sh`) | late (full) | ported, PASS, 11 min (output identical to fin40's) | |
 | zero flicker (`gate/flick.sh`) | flick (full) | ported, PASS, 14 min | |
 | the slot's ledger (`gate/ledger.sh`) | ledger (full) | ported, PASS, 30 min (221 runs, 79,883 slots: fin40's figures) | |
@@ -62,9 +62,6 @@ are those of the runs that proved the port here (an Apple M-series machine, at m
 | the sound against the original (gate/snd/fxcap.py elk) | none | not portable | Needs the original's tape (ELKORIG). |
 | the benches against earlier builds (more31.sh, post36.sh: lag, part, like, long, same, allpairs, excset, audio, pdrops, jank, b1, worst10, table) | none | not portable | Each compares with builds whose trees are not in this history (m4, e28, jk11, fin12, fin13, the lag and like sets of fin24 among them) and has no pass line of its own (a report read by people), except the pdrops gate, against REF's runs. Their outputs at fin40's install are not committed. |
 
-Not yet proved here (ported): edge, the 180 seeds (`python3 check/run.py full edge`); edge-2, the quick tier's, is the
-same on two seeds.
-
 The full tier, as proved here, took about 5 hours of gates at three emulators (whole 16 min, tn 15, proofs 48, ledger 30, audit 20,
-taint, tools, late, flick, outs and reqs about 10 each, the rest a few minutes), plus the edge test (about
-1.5 hours).
+taint, tools, late, flick, outs and reqs about 10 each, the rest a few minutes), and the edge test 18
+minutes more.
