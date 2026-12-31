@@ -123,6 +123,13 @@ previous build's emulators.
 - The playthrough disc has been proven on an emulator only. The real ULA's timing is assumed to be the emulator's, as the
   engine itself assumes. If a check ever trips, the disc hands the game to the keyboard and the man stops.
 
+## Licence
+
+The port's own work is under the BSD 2-Clause licence ([`LICENSE`](LICENSE)). That does not cover Exile itself (the
+original game's code, data, map, sprites, loading screen and font, by Peter Irvin and Jeremy Smith, published by Superior
+Software), which is included with consent and remains its owners' copyright, nor the disassembly, the third-party
+software in `third_party/` (under its own licences) or the ROMs. [`NOTICE.md`](NOTICE.md) lists every path in each class.
+
 ## Credits
 
 - **Exile** (1988) by Peter Irvin and Jeremy Smith, published by Superior Software. The game's code, data, map, sprites,
