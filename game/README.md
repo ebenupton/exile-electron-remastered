@@ -7,6 +7,6 @@
 | `exile.6502` | The result: the original with every patch applied. This is what the build assembles. `python3 tools/series.py check` proves it equals `orig.6502` plus the series. |
 | `series0/` | The inputs from which the first 64 patches were carried over from the previous build (`tools/series.py carry`). |
 | `streams.py` | Emits the source once per area (`; Area:` tags: the game bank or main memory) for one beebasm pass. |
-| `gfx.6502`, `part.6502`, `sndg.6502` | The port's own game-side code: the hand-off to the engine's sprite queue, the particle requests, the sound driver's tick. |
+| `gfx.6502`, `part.6502`, `sndg.6502` | The port's own code in the game bank: the drawing and the start-up, the particles' game side, the sound driver's tick. |
 
 `orig.6502`, `exile.6502` and `series0/` are the original game's material (see [`NOTICE.md`](../NOTICE.md)).
