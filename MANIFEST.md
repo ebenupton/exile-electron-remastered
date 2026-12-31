@@ -29,6 +29,7 @@ hashes. Files marked *original* are Exile's own material (see [`NOTICE.md`](NOTI
 | `bench/pos-*/*.pos` | The benches' and gates' starting positions (B2, B4, windows, exceptions) | saved from the recording (`bench/`) | hash below |
 | `bench/worst10/pos/*.pos` | The worst-ten study's positions | saved from the recording | hash below |
 | `gate/h/eqstick/*` | The earthquake test's key log and its starting position | recorded (`gate/h/eqstick.sh`) | hash below |
+| `check/data/*.xz` | The gates' reference data, xz-compressed: the oracle's trace, the recording's keys a loop, the map's picture, the port's TN reference trace and the oracle variant's (a delta), and earlier builds' outputs the gates compare with (check/data/MANIFEST.md, item by item) | runs of the original on beebjit (needs the original disc) and of earlier builds not in this history | not regenerable here: `python3 check/data.py` unpacks each and checks its raw sha256 (check/data.py's ITEMS); hashes below |
 
 ## Hashes
 
@@ -297,6 +298,30 @@ hashes. Files marked *original* are Exile's own material (see [`NOTICE.md`](NOTI
 - `bench/worst10/pos/08.pos`: 1129 bytes, sha256 4cb633ce784370cc5ec7660b7791812ae989cbe825191b883f0ec896453872e4
 - `bench/worst10/pos/09.pos`: 1129 bytes, sha256 665d1936e1a8a33be20a706cfd25abae32f60c19c2e4ffcd6d1662610c91e4d8
 - `bench/worst10/pos/10.pos`: 1129 bytes, sha256 617de763459477a6d9d1cd6e83579174db6a53c05d7054a1e0daf6a7fc2ea1c8
+- `check/data/loopkeys.bin.xz`: 53804 bytes, sha256 4f254dd32b8d7e4dcfb96f2a0e0357b6b359408630796fc68e9050faf4abc28f
+- `check/data/menu-bar.bin.xz`: 148 bytes, sha256 6748eaaa16f8b9d69894a98055adc4bf63a52d38dd3aff7750d756861939ef67
+- `check/data/otrace-eq.symbols.txt.xz`: 12004 bytes, sha256 161d124e913fbcc099d5756c88d2abe229845df9085c1299259d318538e094d8
+- `check/data/otrace-eq.xor.xz`: 999340 bytes, sha256 7a3f61dbdc5218226aa4e3eb992e1cae097ad67b4d138ee85c54a5d905fabbe0
+- `check/data/otrace.bin.xz`: 8153676 bytes, sha256 687a1960a474faab78a7a50cae0c791a1b9298e9934559ccbc01ffb7b946cf90
+- `check/data/outs-fin13-115570.txt.xz`: 5216 bytes, sha256 e3f508bb6d2b276af1246933efd0e5c451eaa9d4ff55e57e296dee10747434fb
+- `check/data/outs-fin40-115570.txt.xz`: 5184 bytes, sha256 08256fc843f261e7d6e2beb3741cd96f8664c33b20c0e0aa3849bcbbf1fb0bc3
+- `check/data/reqs-rq-fin25.full.txt.xz`: 32 bytes, sha256 0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275
+- `check/data/reqs-rq-fin25.log.xz`: 1508 bytes, sha256 507baf4cea713c13edd7e5091bb0ce172f01440e346434f16881c9aaf053d7d0
+- `check/data/reqs-rq-fin25.took.txt.xz`: 406648 bytes, sha256 0b2450f2362264c91b1c4c6c4db8e1ed06d12a06871cf72c4750785d93a8b092
+- `check/data/reqs-rq-fin27.full.txt.xz`: 80 bytes, sha256 1116b1dd7a0785099c2cdec5ffcf9b5868383e1e414a2dc0b4c0bb6e495f2356
+- `check/data/reqs-rq-fin27.log.xz`: 1512 bytes, sha256 2b7ae73dbb1e992d543ba97b77edc9f72a342a08a3bb61fb1be0f400cae5e774
+- `check/data/reqs-rq-fin27.took.txt.xz`: 406924 bytes, sha256 47b506e01f809028e5ce5eb7580a857aa22263bbdc6de224bd23186d04579279
+- `check/data/reqs-tree-fin25v.LOWIMG.xz`: 8380 bytes, sha256 e63092f6113edb344fc30aa4552f1491817f4981a04830dc9731b870d08285ed
+- `check/data/reqs-tree-fin25v.symbols.txt.xz`: 14328 bytes, sha256 d36604c951931f81406ada9d4c1c18e526133dd10a71eea8f0ca373f4531ad0d
+- `check/data/reqs-tree-fin27v.LOWIMG.xz`: 8552 bytes, sha256 5636ed221f29f47e6d9975112be3685cf4917e03af9c710e9220d7e930b10463
+- `check/data/reqs-tree-fin27v.symbols.txt.xz`: 14400 bytes, sha256 457e820ed4bd6a470c49c9d8f347715720e2d2c69b970041b21de73b738a3d27
+- `check/data/snd-fin2-snd.log.xz`: 3020 bytes, sha256 704e030a7482a8fb208032a5cc751582a52eb493040caa818c1d160473bb10af
+- `check/data/sp-before.SP.bin.xz`: 8712 bytes, sha256 bc6b75493f85a8b9df14d846d8fc9c0e08d880417af7826a7382a3c55428c2c6
+- `check/data/sp-before.symbols.txt.xz`: 1952 bytes, sha256 ecc6cb8a6f27d781ae373de1bc6adff91cfaa145d31012c2b33a5e6a026d8d72
+- `check/data/tn-c12.symbols.txt.xz`: 13520 bytes, sha256 c40c2d88e4fe1deeab356e0ed651ea7aa928c480786431ba5128160cbc54bf25
+- `check/data/tn-c12.trace.xz`: 8073796 bytes, sha256 fe8c6369fe52fc5662e2daec6e1a7a1f5d98ef4b5d5d6fc34e5af376d5b18caf
+- `check/data/tn-f5.gt.bin.xz`: 60392 bytes, sha256 81a5ee0c392517c45238ab73404a30a159f106af11aed80710308e40feaf4b17
+- `check/data/world.bin.xz`: 228992 bytes, sha256 1b290a7a624132c83a84a4f2967f89e3cba743acd28a41c498b721e3dd289157
 - `docs/img/flooded.png`: 2448 bytes, sha256 7cbe6fe3c415f37a9517a944e9c148244f3b492b4fe92a442b3003ab1ff70585
 - `docs/img/play.gif`: 398179 bytes, sha256 29fdd80e23f4a3947399ac20befa68e4d0b99f4e7b7a61d4559d028ed5c45dc2
 - `exile-electron.ssd`: 204800 bytes, sha256 f0f47812ef10711e8500810298a4502b73e1646fa372b98aaa96e330c3bfc5ac
