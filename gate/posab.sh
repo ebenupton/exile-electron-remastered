@@ -1,7 +1,10 @@
 #!/bin/bash
 # gate/posab.sh NAME [BASE]: the 112 underground positions timing-neutral on tree-NAMEv (bench/vbuild.sh NAME) and each trace against
-# tree-BASEv's (default base: run once, kept): 0 not identical is the gate
-R=/Users/ebenupton/exile/port4; BS=$R/build/stage/bench; A=$1; B=${2:-base}; cd $R
+# tree-BASEv's (default fin24, from this repository's history: check/reftree.sh; run once, kept): 0 not identical is the gate.
+# (The reference was "base", the first build of this tree's history (6903f26), until the repository: fin24 and fin40 each had all 112
+# identical to base's, so identity with fin24 is the same test.)
+R=$(cd "$(dirname "$0")/.." && pwd); BS=$R/build/stage/bench; A=$1; B=${2:-fin24}; cd $R
+[ -f $BS/tree-${B}v/build/min/e/GAME.rom ] || sh check/reftree.sh $B > /dev/null || { echo "posab: no tree-${B}v"; exit 1; }
 [ -f $BS/b2-${B}v-tn/934/trace ] || bench/posset.sh b2 ${B}v tn 4 > /dev/null
 bench/posset.sh b2 ${A}v tn 6 > /dev/null
 O=$BS/posab-$A-$B.txt; : > $O; nl=0; bad=0
