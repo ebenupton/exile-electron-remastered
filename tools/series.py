@@ -13,7 +13,7 @@
   series.py refresh           the same, into the series' last patch (it is rewritten)
   series.py doc               docs/patches.md from series.json
 """
-import sys, os, json, difflib, subprocess, tempfile, shutil
+import sys, os, re, json, difflib, subprocess, tempfile, shutil
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); G = R + '/game'; PD = G + '/patches'; SJ = PD + '/series.json'
 rd = lambda p: open(p, encoding='latin-1').read()
 def lines(p): return rd(p).split('\n')
@@ -24,14 +24,42 @@ def write_patch(e, a, b):
     for n, x in (('a', a), ('b', b)): open(f'{t}/{n}', 'w', encoding='latin-1').write('\n'.join(x))
     d = subprocess.run(['diff', '-u', '--label', 'a/exile.6502', '--label', 'b/exile.6502', t + '/a', t + '/b'], capture_output=True).stdout
     shutil.rmtree(t); open(f"{PD}/{e['id']}-{e['name']}.diff", 'wb').write(d); return d.count(b'\n@@')
+def apply_diff(text, diff, name):
+    """One unified diff applied exactly (no fuzz): every hunk's old lines must be at its stated place, or at the nearest
+    place they match exactly (as patch's offset); context and removed lines must match byte for byte."""
+    a = text.split('\n'); out = []; i = 0; d = diff.split('\n'); k = 0
+    while k < len(d) and not d[k].startswith('@@'): k += 1
+    while k < len(d):
+        m = re.match(r'@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@', d[k]); assert m, (name, d[k]); k += 1
+        old, new = [], []; last = None; nonl_old = nonl_new = False
+        while k < len(d) and not d[k].startswith('@@'):
+            l = d[k]; k += 1
+            if l.startswith('\\'):   # (no newline at the end of the file on that side)
+                if last in ' -': nonl_old = True
+                if last in ' +': nonl_new = True
+                continue
+            last = l[:1]
+            if l.startswith(' '): old.append(l[1:]); new.append(l[1:])
+            elif l.startswith('-'): old.append(l[1:])
+            elif l.startswith('+'): new.append(l[1:])
+            elif l == '' and k >= len(d): break
+            else: raise SystemExit('series: %s: a line that is not a diff line: %r' % (name, l))
+        at = int(m.group(1)) - (1 if old else 0)
+        for off in sorted(range(-at, len(a) - at + 1), key=abs):
+            j = at + off
+            if j >= i and a[j:j + len(old)] == old: break
+        else: raise SystemExit('series: %s: a hunk at line %s does not apply' % (name, m.group(1)))
+        out += a[i:j] + new; i = j + len(old)
+        if nonl_old and not nonl_new and i == len(a): out.append('')
+        if nonl_new and not nonl_old and a[i:] == ['']: i = len(a)
+    return '\n'.join(out + a[i:])
 def apply_all(upto=None):
-    S = json.load(open(SJ)); t = tempfile.mkdtemp(); f = t + '/exile.6502'; shutil.copy(G + '/orig.6502', f)
+    S = json.load(open(SJ)); text = rd(G + '/orig.6502')
     for e in S[:upto]:
         p = f"{PD}/{e['id']}-{e['name']}.diff"
         if os.path.getsize(p) < 5: continue
-        r = subprocess.run(['patch', '-s', '-p1', '--no-backup-if-mismatch', '-d', t, '-i', p], capture_output=True, text=True)
-        if r.returncode: print('patch failed:', e['id'], r.stdout[:400], r.stderr[:400]); sys.exit(1)
-    out = rd(f); shutil.rmtree(t); return out
+        text = apply_diff(text, open(p, encoding='latin-1').read(), e['id'])
+    return text
 cmd = sys.argv[1]
 if cmd == 'carry':
     os.makedirs(PD, exist_ok=True); S0 = G + '/series0'

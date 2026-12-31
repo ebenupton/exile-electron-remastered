@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]   # (macOS arm64 is checked locally: hosted macOS runners are not available to this repository)
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
