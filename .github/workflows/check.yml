@@ -1,0 +1,26 @@
+# The quick checks on every push: both discs built from source and compared byte for byte, then make check.
+name: check
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  quick:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-14]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Tools (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y cmake zlib1g-dev
+      - name: make check
+        run: make check
+      - name: Logs
+        if: failure()
+        run: tail -n 40 build/check/*.log build/*.log || true
