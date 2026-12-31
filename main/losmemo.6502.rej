@@ -1,9 +1,0 @@
-@@ -14,8 +14,6 @@
-     STA p_ls_0 + 13
-     LDA square_orientation
-     STA p_ls_0 + 17
--    LDA zp_various_9d
--    STA p_ls_0 + 21
-     LDA square_x
-     STA p_ls_x + 1
-     LDA square_y
