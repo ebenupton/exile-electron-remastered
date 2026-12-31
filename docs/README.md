@@ -10,11 +10,10 @@
 | [render-queue.md](render-queue.md) | The fixed-time sprite render queue: how sprites are drawn in the display's interrupt without flicker. |
 | [patches.md](patches.md) | The game source as the original plus a numbered series of patches, one line on each (`python3 tools/series.py check` proves it). |
 | [engine-patches.md](engine-patches.md) | Every change made to the engine, with its reason and its measured cost. |
-| [playback-plan.md](playback-plan.md) | The automatic playthrough: why the keys go in through the keyboard's matrix, the reader that replays them in exactly the scan's time, and the proofs. |
+| [playback-plan.md](playback-plan.md) | The playthrough's replay (design history): why the keys go in through the keyboard's matrix, the reader that replays them in exactly the scan's time, and the proofs in emulation. |
 | [tree.md](tree.md) | A guide to the source tree, bank by bank. |
 
-The other READMEs: [`check/`](../check/README.md) (the checks and what each proves), [`demo/`](../demo/README.md) (the
-playthrough disc), [`emu/`](../emu/README.md) (the harness emulator), [`web/`](../web/README.md) (the browser player),
+The other READMEs: [`check/`](../check/README.md) (the checks and what each proves), [`emu/`](../emu/README.md) (the harness emulator), [`web/`](../web/README.md) (the browser player, and in `web/playback/` the reader that replays the playthrough in it),
 [`video/`](../video/README.md) (rendering the playthrough), [`playthrough/`](../playthrough/README.md) (the recording),
 [`third_party/`](../third_party/README.md) (the pinned tools).
 

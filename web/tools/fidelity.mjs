@@ -9,7 +9,7 @@ const pos = a.filter((x, i) => !x.startsWith("--") && !(i > 0 && a[i - 1].starts
 const SSD = pos[0], N = +pos[1], REC = pos[2] || path.join(HERE, "../../playthrough/run.loops.bin");
 const WD = opt("--wasm") || SITE;
 const { default: ElkModule } = await import(path.join(WD, "elkweb.mjs"));
-const { loadElk, PROCESS_KEYS } = await import(path.join(SITE, "elkdemo.mjs"));
+const { loadElk, PROCESS_KEYS } = await import(path.join(SITE, "elkplayer.mjs"));
 const elk = await loadElk(ElkModule, { locateFile: (f) => path.join(WD, f) });
 const rd = (f) => new Uint8Array(fs.readFileSync(path.join(SITE, "roms", f)));
 const files = { os: rd("os.rom"), basic: rd("basic.rom"), dfs: rd("dfs.rom"), disc: new Uint8Array(fs.readFileSync(SSD)) };

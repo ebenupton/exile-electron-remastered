@@ -1,7 +1,7 @@
 # emu: the harness emulator, elkx
 
 elkx is an Acorn Electron, driven over stdin one command a line, that every test and proof of the port
-runs on: the gate, the benches, the playthrough's recording and its playback, the demo disc's checks.
+runs on: the gate, the benches, the playthrough's recording and its playback, the web player's checks.
 It is Clock Signal's Electron with a small C++ driver (`elkx.cpp`); the commands are listed at the top
 of that file.
 
@@ -50,7 +50,7 @@ the DFS (slot `ELKFS`, default 7; sideways RAM in the slots `ELKRAM`, default `0
 - `js/`: the playthrough's JavaScript harness (from autoplay/): `emu.mjs` (the game booted on elkx from the game's build,
   `build/min/e`, made by `./build.sh`; one loop a step, keys through the keyboard's matrix, `fork`), `keys.mjs` (the
   matrix injection) and `record5.mjs` (`node emu/js/record5.mjs KEYS OUT [N]`: ten bytes a loop, as
-  `playthrough/run.loops.bin` has them). `demo/play.mjs` and `demo/bootdemo.mjs` use them. ELKX, ELKROMS and
+  `playthrough/run.loops.bin` has them). `web/playback/play.mjs` and `web/playback/bootplay.mjs` use them. ELKX, ELKROMS and
   EXILE_BUILD choose another emulator, ROM directory and build.
 
 ## Platforms

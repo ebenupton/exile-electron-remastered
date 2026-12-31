@@ -13,7 +13,7 @@ the playthrough's tooling and key log, the web page's own code, the video tools 
   `common/`
 - the patch series in `game/patches/` **as changes** (each diff's added lines; its context lines are the original's), and
   `game/streams.py`, `game/gfx.6502`, `game/part.6502`, `game/sndg.6502`
-- `demo/`, `emu/` (the harness program and its build; not the core in `third_party/CLK`), `check/`, `gate/` except
+- `emu/` (the harness program and its build; not the core in `third_party/CLK`), `check/`, `gate/` except
   `gate/oracle/exile.6502`, `bench/`, `tools/`, `video/`, `web/` except the emulator build and the ROMs and discs named
   below
 - `playthrough/` (the recorded key log, its record and its provenance)
@@ -30,8 +30,7 @@ from it, and every disc and bank image (they contain the game):
 - data taken from the original: `tile/data/` (the map's squares and tiles and the palette tables), `main/init.bin` (the
   game's first state), `main/ui/title.bin`, `main/ui/bar.rle`, `main/ui/font.bin`, `main/ui/font-c1.bin` (the loading
   screen, the Supervisor's title bar and font), `main/sv/gen_*.6502` (the original Supervisor's code)
-- every disc and bank image: `exile-electron.ssd`, `exile-electron-demo.ssd`, `web/site/disc/`, and any image the build
-  writes into `build/`
+- every disc and bank image: `exile-electron.ssd`, and every image the build writes into `build/` or `web/site/disc/`
 - the pictures in `docs/img/` and the playthrough video (screens of the game)
 
 ## Tom Seddon's disassembly

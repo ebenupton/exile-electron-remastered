@@ -6,7 +6,7 @@
 //   --learn F: the values the checks saw, by read, into F (a learning run: banks made with --learn)
 // Prints the reader's latch (why and at which check it handed over) at the end.
 import fs from "fs"; import crypto from "crypto";
-const { Game, P, SCR } = await import("../emu/js/emu.mjs"); const ARGV = process.argv; process.argv = [ARGV[0], "play.mjs", "/dev/null"]; const { recordLoops } = await import("../emu/js/record5.mjs"); process.argv = ARGV;   // (record5 reads its arguments as it loads)
+const { Game, P, SCR } = await import("../../emu/js/emu.mjs"); const ARGV = process.argv; process.argv = [ARGV[0], "play.mjs", "/dev/null"]; const { recordLoops } = await import("../../emu/js/record5.mjs"); process.argv = ARGV;   // (record5 reads its arguments as it loads)
 const a = process.argv.slice(2); const D = a[0], N = +a[1], OUT = a[2]; const opt = (k) => { const i = a.indexOf(k); return i < 0 ? null : a[i + 1] ?? true; };
 const L = JSON.parse(fs.readFileSync(`${D}/layout.json`, "utf8")); const h = (n) => n.toString(16); const B1 = 3, B2 = 2;
 const g = await Game.create(); const PLAIN = opt("--plain");   // (--plain KEYS: no banks: fin40 itself with the key log through the matrix, as recorded)

@@ -7,12 +7,12 @@
 #   --pads FILE: the paths' pads (json).  --cut READ: the bank switch near that read (default: the sizes balanced).
 #   --period P: hold reads between checks (default 256).  --bad: the first check's values wrong (to force a mismatch).
 # The coder is the stream study's lever A (dict7.py: an optimal parse, a book grown by merges, deep chains), the reader is
-# demo/reader.6502 (the prototype's format without its next-bank table: the switch is a check's kind).
+# web/playback/reader.6502 (the prototype's format without its next-bank table: the switch is a check's kind).
 import sys, os, json, re, subprocess, collections, argparse
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from k7 import columns, NONE
 from dict7 import Book, base_book, grow, parse
-BEEBASM = subprocess.run(['sh', os.path.join(HERE, '..', 'tools', 'beebasm-path.sh')], capture_output=True, text=True, check=True).stdout.strip()   # (BEEBASM, else build/tools/beebasm, else PATH)
+BEEBASM = subprocess.run(['sh', os.path.join(HERE, '..', '..', 'tools', 'beebasm-path.sh')], capture_output=True, text=True, check=True).stdout.strip()   # (BEEBASM, else build/tools/beebasm, else PATH)
 PADNAMES = ['PADH', 'PADP', 'PADS', 'PADTK', 'PADTM', 'PADTE', 'PADR1', 'PADR2', 'PADC', 'PADE']
 UNITS = 6
 
@@ -115,7 +115,7 @@ def assemble(outdir, defs):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('keys'); ap.add_argument('loops'); ap.add_argument('n', type=int); ap.add_argument('outdir')
-    ap.add_argument('--syms', default=os.path.join(HERE, '..', 'build', 'min', 'e', 'symbols.txt'))
+    ap.add_argument('--syms', default=os.path.join(HERE, '..', '..', 'build', 'min', 'e', 'symbols.txt'))
     ap.add_argument('--learn', action='store_true'); ap.add_argument('--checks'); ap.add_argument('--pads'); ap.add_argument('--cut', type=int)
     ap.add_argument('--period', type=int, default=256); ap.add_argument('--bad', action='store_true')
     a = ap.parse_args()

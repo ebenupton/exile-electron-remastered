@@ -5,7 +5,7 @@
 import fs from "fs"; import path from "path"; import { fileURLToPath } from "url";
 const HERE = path.dirname(fileURLToPath(import.meta.url)), SITE = path.join(HERE, "../site");
 const { default: ElkModule } = await import(path.join(SITE, "elkweb.mjs"));
-const { loadElk } = await import(path.join(SITE, "elkdemo.mjs"));
+const { loadElk } = await import(path.join(SITE, "elkplayer.mjs"));
 const [SSD, NF] = process.argv.slice(2);
 const elk = await loadElk(ElkModule, { locateFile: (f) => path.join(SITE, f) });
 const rd = (f) => new Uint8Array(fs.readFileSync(path.join(SITE, "roms", f)));

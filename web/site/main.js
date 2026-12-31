@@ -1,12 +1,12 @@
-// main.js: the page.  Boots a disc on the Electron (elkdemo.mjs on elkweb.wasm) at real time, 50 fields a second.
-//   demo (the default): disc/demo.ssd, the automatic playthrough.  The disc boots through the title and the menu as the plain disc
-//     does, and starts the game by itself (an OS timer types "0"); a key before that disarms it (no playback).  The disc's own reader (demo/reader.6502, in two sideways RAM
+// main.js: the page.  Boots a disc on the Electron (elkplayer.mjs on elkweb.wasm) at real time, 50 fields a second.
+//   demo (the default): disc/playback.ssd, the automatic playthrough.  The disc boots through the title and the menu as the plain disc
+//     does, and starts the game by itself (an OS timer types "0"); a key before that disarms it (no playback).  The disc's own reader (web/playback/reader.6502, in two sideways RAM
 //     banks) replays the recorded keys; the emulated keyboard is empty unless you press keys.  The reader sees a key down and
 //     hands the game over within about two game loops; from then on the keyboard drives.  The bar shows the reader's mode byte.
 //   play (?play): disc/exile-electron.ssd, fin40's ordinary disc.
 // Sound starts at the first click or key (browsers allow audio only after a gesture); a click does not take over.
 import ElkModule from "./elkweb.mjs";
-import { loadElk, EK, CAUSES, ACTIVE_W, ACTIVE_H, FRAME_W } from "./elkdemo.mjs";
+import { loadElk, EK, CAUSES, ACTIVE_W, ACTIVE_H, FRAME_W } from "./elkplayer.mjs";
 
 const PLAY = new URLSearchParams(location.search).has("play");
 document.getElementById(PLAY ? "m-play" : "m-demo").classList.add("on");
@@ -17,7 +17,7 @@ const off = document.createElement("canvas"); off.width = ACTIVE_W; off.height =
 
 const fetchBytes = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); };
 const files = { os: await fetchBytes("roms/os.rom"), basic: await fetchBytes("roms/basic.rom"), dfs: await fetchBytes("roms/dfs.rom"),
-  disc: await fetchBytes(PLAY ? "disc/exile-electron.ssd" : "disc/demo.ssd") };
+  disc: await fetchBytes(PLAY ? "disc/exile-electron.ssd" : "disc/playback.ssd") };
 const elk = await loadElk(ElkModule, {});
 elk.bootDisc(files);
 
@@ -28,10 +28,10 @@ function indicator() {
   if (PLAY) { cls = "you"; text = "you have control"; detail = "fin40's disc (exile-electron.ssd)"; }
   else {
     const d = elk.demoState();
-    if (d.state === "loading") { cls = ""; text = "loading"; detail = "the demo disc is booting"; }
-    else if (d.state === "armed") { cls = "demo"; text = "demo"; detail = "the game will start by itself and play: press any key to have the menu and the game yourself"; }
+    if (d.state === "loading") { cls = ""; text = "loading"; detail = "booting"; }
+    else if (d.state === "armed") { cls = "demo"; text = "playthrough"; detail = "the game will start by itself and play: press any key to have the menu and the game yourself"; }
     else if (d.state === "declined") { cls = "you"; text = "you have control"; detail = "a key was pressed before the game started: no playback"; }
-    else if (d.state === "demo") { cls = "demo"; text = "demo"; detail = "the automatic playthrough: press any key to take control"; }
+    else if (d.state === "demo") { cls = "demo"; text = "playthrough"; detail = "the recorded playthrough: press any key to take control"; }
     else { cls = "you"; text = "you have control"; detail = `taken over: ${CAUSES[d.cause] || "cause " + d.cause}`; }
   }
   const k = cls + text + detail; if (k === shown) return; shown = k;
@@ -96,7 +96,7 @@ function draw() {
 }
 
 // ---- the keyboard (by place: KeyboardEvent.code).  Keys go to the emulated keyboard as they are; in the demo the reader sees
-// them and hands over; during the title and the menu a key disarms the demo (no playback).  (Keys pressed while the demo disc is
+// them and hands over; during the title and the menu a key disarms the demo (no playback).  (Keys pressed while the playback image is
 // still loading, before it is armed, are not passed on, so a key cannot upset the boot.)
 const KEYMAP = { Space: "SPACE", Enter: "RETURN", NumpadEnter: "RETURN", Backspace: "DELETE", Delete: "DELETE", Escape: "ESCAPE",
   ShiftLeft: "SHIFT", ShiftRight: "SHIFT", ControlLeft: "CONTROL", ControlRight: "CONTROL", CapsLock: "FUNC", AltLeft: "FUNC", AltRight: "FUNC",

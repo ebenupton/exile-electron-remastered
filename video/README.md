@@ -1,8 +1,8 @@
 # Video and stills of the automatic playthrough
 
 Everything here runs the wasm Electron in node (`../web/site/elkweb.wasm`, Clock Signal's core: the same core as the recording's
-elkx, checked by `../web/tools/fidelity.mjs`), boots the demo disc with SHIFT+BREAK and lets the disc's own reader play.
-The disc is `--disc SSD`, by default `build/stage/demo/demo.ssd` (the preliminary disc if that is missing).
+elkx, checked by `../web/tools/fidelity.mjs`), boots the browser player's playback image (`make web-disc`) with SHIFT+BREAK and lets its reader play.
+The image is `--disc SSD`, by default `build/web/playback.ssd`.
 
 ## The video
 

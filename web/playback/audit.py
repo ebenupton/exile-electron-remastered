@@ -7,7 +7,7 @@
 #   loader's list: 0-7, 12-15 never 8-11).  No indirect store, no stack, no other main memory.
 import sys, os, re, json, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__)); D = sys.argv[1]; L = json.load(open(os.path.join(D, 'layout.json')))
-BEEBASM = subprocess.run(['sh', os.path.join(HERE, '..', 'tools', 'beebasm-path.sh')], capture_output=True, text=True, check=True).stdout.strip()   # (BEEBASM, else build/tools/beebasm, else PATH)
+BEEBASM = subprocess.run(['sh', os.path.join(HERE, '..', '..', 'tools', 'beebasm-path.sh')], capture_output=True, text=True, check=True).stdout.strip()   # (BEEBASM, else build/tools/beebasm, else PATH)
 WR = {'STA', 'STX', 'STY', 'INC', 'DEC', 'ASL', 'LSR', 'ROL', 'ROR'}
 LWK = 0x40C; KB = 0x2F50; bad = []; seen = {}
 for bi in (1, 2):

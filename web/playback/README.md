@@ -1,33 +1,31 @@
-# The automatic playthrough disc
+# web/playback: the browser player's playback image
 
-`exile-electron-demo.ssd` plays the whole game by itself on a real Electron, from the keys recorded in the playthrough. Press
-any key at any time and you take over from where it is. It needs six sideways RAM banks: the game's four, plus two for the
-recorded keys.
+The browser player (`web/`) replays the recorded playthrough by booting a disc image in its emulator: the game's disc with a
+reader added that feeds the recorded keys to the game. This directory builds that image (`make web-disc` ->
+`build/web/playback.ssd`; `make web` copies it into the site). It is an input of the web player, not a disc for a real
+machine: on a real Electron the replay parts from the recording. The design and its proofs in emulation are in
+[`docs/playback-plan.md`](../../docs/playback-plan.md).
 
-The plan and its proofs are in `docs/playback-plan.md`. Build it with:
+    sh web/playback/mkimage.sh [OUT]          the image from the committed inputs, no emulator (what make web-disc runs)
+    sh web/playback/learn.sh KEYLOG OUT [WORK] the same from a key log, learning the divergence checks' values with the
+                                               emulator (they are committed as checks.json)
 
-    demo/build.sh KEYLOG exile-electron-demo.ssd [WORK]
+**How it starts.** The image boots as the game's disc does: the loading screen, then the Supervisor's menu. After about ten
+seconds on the menu the game starts by itself, as if the start key had been pressed, and the recording plays. A key
+pressed before then means no playback: the menu and the game are the player's.
 
-KEYLOG is the playthrough's key log: 39 bytes a loop, recorded on fin40 through the keyboard's matrix.
+**Taking over.** The reader sees a key on its next hold read, and the keyboard has the game from two reads after that,
+about two game loops after the press. The key is not swallowed: if it is still held then, the game acts on it. A key
+already held when the playback starts does not count: it must be let go first.
 
-**How it starts.** As the playable disc does: the loading screen, then the Supervisor's menu. After about ten seconds on the
-menu the game starts by itself, as if the start key had been pressed, and the recording plays. A key pressed before then,
-on the loading screen or the menu, means no playback: the menu acts as on the playable disc and the game you start is yours.
-The playable disc (`exile-electron.ssd`) is unchanged.
-
-**Taking over.** The reader sees a key on its next hold read, and the keyboard has the game from two reads after that, about
-two game loops (0.1-0.2 s) after the press. The key is not swallowed. If it is still held at that point, the game acts on it
-like any held key, so a normal press of a movement key or fire is your first action. A tap shorter than about 0.15 s may be
-over before the keyboard takes over, so it hands over without doing anything. A key already held when the demo starts does
-not count: it must be let go first.
-
-## What is on the disc
+## What is on the image
 
 Every file of the game's disc (`exile-electron.ssd`) but GO is carried over byte for byte, and `*RUN EXILE` still plays the
 game normally (the hook page is not marked on that path). The disc adds or changes:
 
 - `!BOOT`: `*RUN DEMO`.
-- `DEMO` (`boot.6502`). It finds the sideways RAM banks as the product's loader does, and wants six. It loads the game's four
+- `DEMO` (`boot.6502`). It finds the sideways RAM banks as the product's loader does, and wants six (the web player's
+  machine has seven). It loads the game's four
   banks from the same files, then PB1 and PB2. It sets up the hook page (&0A00): an OS event handler, and the reader's 23
   bytes. It sets the interval timer, then `*RUN SUPER` as the product does. When the timer fires, if no key has been
   pressed, the handler puts "0" (the start key) into the keyboard buffer and marks the page.
@@ -66,9 +64,9 @@ The reader's state is at &8000-&800B of each bank. The latch says why it handed 
 
 | File | Purpose |
 |---|---|
-| `mkdemo.py` | The banks from a key log and its record. |
+| `mkbanks.py` | The banks from a key log and its record. |
 | `play.mjs` | Plays banks on the harness's start, for calibration (`--tlog`: each path's cycles) and for learning the checks' values. |
-| `bootdemo.mjs` | THE PROOF: the disc booted with SHIFT+BREAK and the keyboard empty, recorded loop by loop and compared with the recording. |
+| `bootplay.mjs` | THE PROOF: the image booted with SHIFT+BREAK and the keyboard empty, recorded loop by loop and compared with the recording. |
 | `cmprec.py` | Compares two records. |
 | `audit.py` | Every store the reader makes, and every ROMSEL value. |
 | `mkssd.py` | The disc. |

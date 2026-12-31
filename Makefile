@@ -1,20 +1,18 @@
 # Exile for the Acorn Electron: the build and the checks.
 #
-#   make              both discs from source: build/exile-electron.ssd and build/exile-electron-demo.ssd
+#   make              the game's disc from source: build/exile-electron.ssd
 #   make emu          the harness emulator, emu/build/elkx (emu/README.md)
 #   make explainer    the memory map page, docs/explainer-memory/index.html, from the build
-#   make web          the web page's site with both discs (web/site; serve it with python3 web/serve.py)
+#   make web          the browser player's site, web/site, with the game's disc and its playback image (python3 web/serve.py)
 #   make check        the quick checks (minutes): see check/README.md
 #   make check-full   every check (hours)
 #   make clean        remove build/
 #
 # Needs: python3 (3.9 or later), node (18 or later), a C++ compiler and make (and for the emulator cmake and zlib); see README.md.
 
-.PHONY: all discs game demo emu web explainer check check-full clean submodules
+.PHONY: all game web-disc emu web explainer check check-full clean submodules
 
-all: discs
-
-discs: game demo
+all: game
 
 # the pinned third-party sources (third_party/README.md), fetched shallow the first time
 submodules:
@@ -30,22 +28,23 @@ game: submodules
 	./build.sh
 	cp build/min/e/exile-min.ssd build/exile-electron.ssd
 
-demo: game
-	sh demo/mkdisc.sh build/exile-electron-demo.ssd
+# the browser player's playback image: the game's disc with the playthrough's reader (web/playback/README.md)
+web-disc: game
+	sh web/playback/mkimage.sh build/web/playback.ssd
 
-web: discs
+web: game web-disc
 	mkdir -p web/site/disc
 	cp build/exile-electron.ssd web/site/disc/exile-electron.ssd
-	cp build/exile-electron-demo.ssd web/site/disc/demo.ssd
+	cp build/web/playback.ssd web/site/disc/playback.ssd
 
 explainer: game
 	sh docs/explainer-memory/snap.sh
 	python3 docs/explainer-memory/gen.py
 
-check: discs emu
+check: game web-disc emu
 	python3 check/run.py quick
 
-check-full: discs emu
+check-full: game web-disc emu
 	python3 check/run.py full
 
 clean:

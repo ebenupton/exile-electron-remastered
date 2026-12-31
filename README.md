@@ -16,15 +16,10 @@ display's interrupt, so the picture is smooth and does not flicker.
 Both pictures are the Electron's whole screen from the playthrough, each screen line drawn twice; the game's window is the
 middle 128 lines.
 
-## The discs
+## The disc
 
-| Disc | What it does |
-|---|---|
-| [`exile-electron.ssd`](exile-electron.ssd) | The game. It shows the loading screen, then the Supervisor's menu. Press 0 to play. |
-| [`exile-electron-demo.ssd`](exile-electron-demo.ssd) | The whole game played by itself, from the loading screen to the end, from a recorded playthrough. Press any key at any time to take over from where it is. |
-
-Both discs need an Electron with sideways RAM. The game needs four 16K banks (an ElkSD128, for example). The
-playthrough disc needs six: the game's four, plus two for the recorded keys. Boot either disc with SHIFT+BREAK.
+[`exile-electron.ssd`](exile-electron.ssd) is the game. It shows the loading screen, then the Supervisor's menu; press 0 to
+play. It needs an Electron with four 16K banks of sideways RAM (an ElkSD128, for example). Boot it with SHIFT+BREAK.
 
 The keys are the original's:
 
@@ -45,33 +40,17 @@ The keys are the original's:
 
 ## The playthrough
 
-`exile-electron-demo.ssd` replays a complete game: 113,218 game loops, about 104 minutes. It runs from the start to the
-destinator delivered to the ship. The video of it, from the Electron's power-on prompt to the end, is at https://www.youtube.com/watch?v=CDEPNu23qcE.
-
-The keys were recorded on the playable build through the keyboard's matrix. The playthrough disc gives them back through
-a stand-in for the keyboard read that takes exactly the same time on every path. On an emulator, the disc booted from cold
-plays the recorded game identically at every one of the 113,218 loops: the same fields, the same state. Every 256 hold
-reads, it checks a field count and the game's random seed against the recording. If they ever differ, or at the end, it
-hands over to the keyboard. See [`demo/README.md`](demo/README.md) and [`docs/playback-plan.md`](docs/playback-plan.md).
-
-The key log and its record are in [`playthrough/`](playthrough/), with the provenance of every step.
-
-### What you will see
-
-- The disc boots as the playable one does: the loading screen, then the Supervisor's menu. After about ten seconds on the
-  menu the game starts by itself. A key pressed on the loading screen or the menu means no playback: the menu and the game
-  are yours.
-- The key that takes over is not swallowed. If it is still held about two game loops (0.1-0.2 s) after the press, the game
-  acts on it like any held key, so a normal press of a movement key or fire is your first action. A very short tap may only
-  hand over.
-- In three stretches the man is off the screen while he moves, because the view keys hold the view elsewhere. See the known
-  limits below.
-- At the end the man stands in the Perseus and the ship moves. Then the keyboard has the game.
+A complete game, from the first loop to the destinator delivered to the ship, was recorded on the playable build: 113,218
+game loops, about 104 minutes of play. Watch it in the video, from the Electron's power-on prompt to the end:
+https://www.youtube.com/watch?v=CDEPNu23qcE. In three stretches the man moves off the screen, because the view keys hold the
+view elsewhere (see the known limits below). The key log and its record are in [`playthrough/`](playthrough/), with the
+provenance of every step.
 
 ## In a browser
 
-[`web/`](web/) runs the playthrough disc in the browser on Clock Signal's Electron, compiled to WebAssembly. Any key takes
-over. See `web/README.md`.
+[`web/`](web/) runs the game in the browser on Clock Signal's Electron, compiled to WebAssembly. By default it plays the
+recorded playthrough from boot; press any key at any time and you have the game from where it is. See
+[`web/README.md`](web/README.md).
 
 ## How it is made
 
@@ -111,17 +90,16 @@ previous build's emulators.
 
 ## Known limits
 
-- Only the two current discs are in the tree. Earlier builds, trial discs and debug discs are in the history; all of them
-  have faults that the current build cures, so use the current discs.
-
+- Only the current disc is in the tree. Earlier builds, trial discs and debug discs are in the history; all of them have
+  faults that the current build cures, so use the current disc.
 - The playthrough has three blind stretches, where the man moves while the view keys hold the view away from him. They are
   at about 15:43-15:52, 36:48-37:06 and 58:00-58:29 of game time (loops 16,851, 41,011 and 63,474, for 185, 348 and 576
-  loops). The disc and the video show them as they are.
+  loops). The video and the browser player show them as they are.
 - The window scrolls at most two pixels a field across. In the fastest flights the man can reach the edge of the picture
   before the window catches up.
 - The view keys look two squares left and one right, as the port's Model B rule has it (the original allows two each way).
-- The playthrough disc has been proven on an emulator only. The real ULA's timing is assumed to be the emulator's, as the
-  engine itself assumes. If a check ever trips, the disc hands the game to the keyboard and the man stops.
+- The recorded playthrough replays exactly in emulation only (the video and the browser player); on a real Electron the
+  replay parts from the recording, so it is not offered as a disc.
 
 ## Licence
 

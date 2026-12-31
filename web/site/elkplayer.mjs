@@ -1,4 +1,4 @@
-// elkdemo.mjs: the Electron (elkweb.wasm, Clock Signal's core) running an Exile disc, for the page (main.js) and for the
+// elkplayer.mjs: the Electron (elkweb.wasm, Clock Signal's core) running an Exile disc, for the page (main.js) and for the
 // node tools (web/tools, video/).  No DOM here.
 //
 //   Elk           the module's C API (web/src/elkweb.cpp) with typed helpers.

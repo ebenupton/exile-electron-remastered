@@ -1,5 +1,8 @@
 # The playback plan: a keys-only playthrough of fin39 replayed from two more sideways banks
 
+**On a real Electron the replay diverged, so playback is offered in emulation only** (the browser player, `web/`, and the
+video). This page is the design as it was made; the reader and its tools are in `web/playback/`.
+
 2026-12-26. Written before the playthrough is generated, because it decides which build the playthrough is made on and
 how its keys are given. Nothing here changes port4's source or its installed images. The prototype, its tools and its
 evidence are in `autoplay/runs-pin5/playback-proto/`; the harness is `autoplay/pin5` (fin39, d3690c8c).

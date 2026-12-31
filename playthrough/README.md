@@ -1,4 +1,4 @@
-# The playthrough: the recording the demo disc replays
+# The playthrough: the recording the video shows and the browser player replays
 
 A complete game, from the first loop to the destinator delivered to the ship, played on the playable build
 (`exile-electron.ssd`) with its keys given through the Electron's keyboard matrix: 113,218 game loops, 312,940 fields,
@@ -13,7 +13,7 @@ A complete game, from the first loop to the destinator delivered to the ship, pl
 Replay the log yourself (the emulator first: `make emu`):
 
     node emu/js/record5.mjs playthrough/run.keys.bin build/replay.loops.bin    # the record, from the test harness's start
-    sh check/replay.sh 0                                                        # the demo disc from SHIFT+BREAK, all of it
+    make web-disc; sh check/replay.sh 0                                         # the browser player's image from SHIFT+BREAK, all of it
 
 Known limits of the playthrough (also in the top-level README): three stretches where the man moves off the screen
 because the view keys hold the view elsewhere (loops 16,851, 41,011 and 63,474, for 185, 348 and 576 loops).

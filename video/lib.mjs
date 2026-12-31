@@ -1,13 +1,13 @@
-// lib.mjs: shared by render.mjs and cut.mjs: the wasm Electron booted on the demo disc (web/site/elkdemo.mjs), the game's loops
+// lib.mjs: shared by render.mjs and cut.mjs: the wasm Electron booted on the demo disc (web/site/elkplayer.mjs), the game's loops
 // counted at process_keys, the picture's active area, a PNG writer.
 import fs from "fs"; import path from "path"; import zlib from "zlib"; import { fileURLToPath } from "url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SITE = path.join(HERE, "../web/site");
-export const DEFAULT_DISC = "/Users/ebenupton/exile/port4/build/stage/demo/demo.ssd";
-export const PRELIM_DISC = "/Users/ebenupton/exile/port4/build/stage/demo/full/prelim-demo.ssd";
+export const DEFAULT_DISC = new URL("../build/web/playback.ssd", import.meta.url).pathname;   // (make web-disc)
+export const PRELIM_DISC = DEFAULT_DISC;
 export const pickDisc = (d) => d || (fs.existsSync(DEFAULT_DISC) ? DEFAULT_DISC : PRELIM_DISC);
 const { default: ElkModule } = await import(path.join(SITE, "elkweb.mjs"));
-const D = await import(path.join(SITE, "elkdemo.mjs"));
+const D = await import(path.join(SITE, "elkplayer.mjs"));
 export const { ACTIVE_W, ACTIVE_H, FRAME_W, FRAME_H, PROCESS_KEYS } = D;
 
 // the machine, booted (SHIFT+BREAK) on the disc, the breakpoint at process_keys in the game bank (slot 6: the boot finds 4 5 6 0 1 2)

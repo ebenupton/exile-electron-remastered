@@ -10,23 +10,23 @@ R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 E = 'emu/build/elkx'   # (the harness emulator: make emu)
 # (name, tier, what it proves, command)
 CHECKS = [
-    ('discs', 'quick', 'the build makes both discs byte for byte (md5 against the committed discs)',
+    ('discs', 'quick', "the game's disc byte for byte, and the web player's playback image (md5s)",
      'sh check/discs.sh'),
     ('series', 'quick', 'the game source is the original plus the patch series, exactly',
      'python3 tools/series.py check'),
-    ('demo-audit', 'quick', "the reader's stores and bank numbers (static audit of both playback banks)",
-     'python3 demo/audit.py build/demo/final'),
+    ('playback-audit', 'quick', "the web player's reader: its stores and bank numbers (static audit of both banks)",
+     'python3 web/playback/audit.py build/web/playback/final'),
     ('harness', 'quick', 'the key log on the game built here, from the harness start: the recording, first 5,000 loops',
      'sh check/harness.sh 5000'),
-    ('replay', 'quick', 'the demo disc booted from SHIFT+BREAK replays the recording, first 5,000 loops',
+    ('replay', 'quick', "the web player's image booted from SHIFT+BREAK replays the recording, first 5,000 loops",
      'sh check/replay.sh 5000'),
-    ('timing', 'quick', "the playback reader: 248 cycles on every path (3,000 loops)",
+    ('timing', 'quick', "the web player's reader: 248 cycles on every path (3,000 loops)",
      'sh check/timing.sh 3000'),
     ('wasm', 'quick', "the web page's emulator gives the recording's fields, first 3,000 loops",
      'sh check/wasm.sh 3000'),
-    ('replay-all', 'full', 'the demo disc booted from SHIFT+BREAK replays the whole recording, all 113,218 loops',
+    ('replay-all', 'full', "the web player's image booted from SHIFT+BREAK replays the whole recording, all 113,218 loops",
      'sh check/replay.sh 0'),
-    ('timing-all', 'full', "the playback reader: 248 cycles on every path, over the whole playthrough",
+    ('timing-all', 'full', "the web player's reader: 248 cycles on every path, over the whole playthrough",
      'sh check/timing.sh 113278'),
 ]
 def main():

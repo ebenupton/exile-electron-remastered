@@ -2,7 +2,7 @@
 # mkgo.py GO OUT SYMBOLS: the demo disc's GO, the product's loader (main/loader.6502, the Supervisor's F0 runs it at ld_run) with
 # one change: ld_run's last JMP ld_go goes through 37 bytes of its own, in the loader's two unused file names (ld_f0, ld_f1:
 # "LOAD PF", "LOAD SP" are the first stage's, never ld_run's) and its 16 free bytes at the end:
-#   if the hook page says the timer started this game (HK_SIG = &A5 and hk_arm = 0: demo/boot.6502), the reader's 23 bytes
+#   if the hook page says the timer started this game (HK_SIG = &A5 and hk_arm = 0: web/playback/boot.6502), the reader's 23 bytes
 #   (HK_PATCH) over lw_kbd's place in LOW's image at LOAD_BUF, HK_SIG unmarked (so a later new game is the player's); then ld_go.
 # The harness's way in (ld_go) and every other byte are the product's.
 import sys, re
