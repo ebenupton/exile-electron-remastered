@@ -6,11 +6,11 @@
 # (eqstick/keys.bin: the first record is loop 97,528's, skipped): the man flies west along the mushroom corridor's ceiling at speed and
 # then up the x 912 shaft.  PASS: the window never a square or more behind the game's target (elkrun's lag, every loop: under 8
 # columns and 32 lines) and every picture checked right.  Before section 86 the window stuck at a square's edge at loop 97,671 for
-# 109 loops (real time; 95 timing-neutral), 96 columns behind at most.  rt (default): build/min/elkx; tn: the timing-neutral emulator.
+# 109 loops (real time; 95 timing-neutral), 96 columns behind at most.  rt (default): emu/build/elkx; tn: the timing-neutral emulator (emu/build/elkx-tn43).
 cd "$(dirname "$0")/../.." || exit 1; P=$PWD; B=$(cd "${1:-build/min/e}" && pwd); M=${2:-rt}
 W=$(mktemp -d "${TMPDIR:-/tmp}/eqstick.XXXXXX"); trap "[ -n \"$EQKEEP\" ] && echo kept $W || rm -rf $W" EXIT
 python3 gate/h/eqstick/mkpos.py $B gate/h/eqstick/97528.pos $W/img > /dev/null || { echo "EQSTICK FAIL: mkpos"; exit 1; }
-if [ "$M" = tn ]; then X=${TNELKX:-/Users/ebenupton/exile/port4/build/min/stage/s43/tn/elkx}; TNV="1 30"; else X=${RTELKX:-/Users/ebenupton/exile/port4/build/min/elkx}; TNV=""; fi
+if [ "$M" = tn ]; then X=${TNELKX:-$P/emu/build/elkx-tn43}; TNV="1 30"; else X=${RTELKX:-$P/emu/build/elkx}; TNV=""; fi
 PFS=${PFSYM:-$B/../../pf/symbols.txt}; SPS=${SPSYM:-$B/../../sp/symbols.txt}
 env KEYS=$P/gate/h/eqstick/keys.bin KEYOFF=1 BUILD=$W/img SPSYM=$SPS PFSYM=$PFS ELKX=$X ${TNV:+TN="$TNV"} PIC=5 MAXBAD=0 PICTMP=$W \
   node gate/h/elkrun.mjs 608 > $W/log 2>&1

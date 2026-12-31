@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """viewflow.py NAME: tree-NAME's disc from SHIFT+BREAK, by the real keys: the view moved up three squares, then a pause and its end, a save and F0 (the game goes on), a new game (F7), and the saved one loaded: the player's offset, the window and
 the game's own camera after each.  VIEWFLOW PASS, exit 0"""
-import sys, os, re, shutil; sys.path.insert(0, '/Users/ebenupton/exile/port/build/min/stage/ui/tests'); from elk import Elk, syms
+import sys, os, re, shutil; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + '/ui'); from elk import Elk, syms
 N = sys.argv[1]; R = os.path.dirname(os.path.abspath(__file__)) + '/../build/stage/bench/'; T = f'{R}tree-{N}/build'; O = f'{R}vf-{N}'; os.makedirs(O, exist_ok=True); shutil.copy(T + '/min/e/exile-min.ssd', O + '/v.ssd')
 S = syms(T + '/min/e'); P = {m.group(1): int(m.group(2)) for m in re.finditer(r"'(\w+)':(\d+)L?", open(T + '/pf/symbols.txt').read())}; e = Elk(disc=O + '/v.ssd'); bad = []; w16 = lambda b, i: b[i] | b[i + 1] << 8
 def keys(t, s): e.cmd('type ' + t); e.cmd(f'boot {s}')
