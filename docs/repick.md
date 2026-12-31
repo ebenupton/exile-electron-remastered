@@ -100,7 +100,7 @@ The pieces' own worst 1% is the 1,095 loops of 9 fields or more (mean 11.2); the
 
 ## 3. What a draw costs, hot and from the sheet
 
-All of a sheet draw is variable time (the tail's, taken from the game): the sheet jobs of `experiments/sheet-jobs` were
+All of a sheet draw is variable time (the tail's, taken from the game): the sheet jobs of `docs/history/experiments/sheet-jobs` were
 not merged. A hot image's cell rows of six lines or more (three for the objects other than the man, while room is
 left: E12) are queued as jobs and drawn by the long slot's idle units, which costs the game nothing; the measured op
 time is the tail's own, so it already leaves the jobs' share out.

@@ -16,7 +16,7 @@ game 4, hot 5, tile 6, spr 7); only plain bank numbers (bits 4-7 clear) are ever
 What is not as pure as the roles say, and why:
 - The **plot logic** is in spr, not with the blitter and not with the game: measured both ways (`docs/evals-1222.md`
   sections 4-5): in the hot bank it displaces hot images worth more than the crossings it saves; its commonest ways
-  in the game bank were built and gave 55 cycles a loop for 355 bytes (`experiments/fast-accept-game-bank/`).
+  in the game bank were built and gave 55 cycles a loop for 355 bytes (`docs/history/experiments/fast-accept-game-bank/`).
 - The **sound tick's items** run in the spr bank's free runs (E16): the game bank had no room for 693 bytes of
   fixed-time code, and the units page spr for the particles anyway. Its tables are in main memory for that (P20).
 - The **roles describe the layout; they no longer constrain it** (the user's ruling of 2026-12-22, "Relax all code placement constraints and

@@ -86,7 +86,7 @@ over. See `web/README.md`.
 - **The banks.** The game runs in four 16K sideways RAM banks by role: the game, the tiles, the sprites and the hot
   blitter. Main memory, at 1 MHz, keeps the cold code.
 - **The checks.** `gate/` holds every gate the builds pass: state against the BBC Micro original, flicker, timing, the
-  memory audit and others. `REPORT.md` has the measurements. `NOTES.md` is the working log.
+  memory audit and others. `docs/history/REPORT.md` has the measurements and `docs/history/NOTES.md` is the working log.
 - `docs/tree.md` is the guide to the tree (formerly this README).
 
 Building needs make and a C++ compiler (for the assembler), python3 with numpy, and node. The assembler, BeebAsm, is a

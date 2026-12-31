@@ -119,7 +119,7 @@ runs. What that room could buy, from the measurements already made:
 
 | use | needs | worth (cycles a loop, random / worst) | status |
 |---|---|---|---|
-| the plot logic's dry plot, or both common ways, in the game bank | 135 / 355 game-bank bytes | 34 / 63, or 55 in all (0.14%) | built (`experiments/fast-accept-game-bank/`); needs the bytes: about 300 more of rare runs could be outlined into main's 688 (the grind's "what is left") |
+| the plot logic's dry plot, or both common ways, in the game bank | 135 / 355 game-bank bytes | 34 / 63, or 55 in all (0.14%) | built (`docs/history/experiments/fast-accept-game-bank/`); needs the bytes: about 300 more of rare runs could be outlined into main's 688 (the grind's "what is left") |
 | `object_gravity_flags` in the bank with its read-past tail | 255 game-bank bytes | 32 / 47 | not built |
 | the wall-sums table (`an-wst`) | 822 bytes of main memory in one piece | 73 / 134 | does not fit: main's 688 is in several runs |
 | `main/redraw.6502` in the bank | 280 game-bank bytes | 35 / 34 | not built |

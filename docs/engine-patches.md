@@ -195,7 +195,7 @@ The tail's time is charged for the tick (`snd_n`: 8 units, and 11 a channel). A 
 tail about 100 cycles, so `sq_del` leaves `snd_n` at `SQ_CH` (2). 3.163 / 4.963 -> 3.161 / 4.963 (-0.08% / 0), own
 worst 1% -0.28%, 0.1% -1.84%; ops half drawn 1.26% -> 1.30%.
 
-Tried after it, not kept (`experiments/silent-tick-one-column.diff`): a tick with every channel at rest handed over
+Tried after it, not kept (`docs/history/experiments/silent-tick-one-column.diff`): a tick with every channel at rest handed over
 when one column of the units' room is free (the stepping slot flagged apart): 3.164 / 4.971, worse than without.
 
 ## E18 The tick's second write only for a noise; the silent in-tail tick's short way; the particles' pass protected
@@ -287,7 +287,7 @@ Against the baseline: -9.67% / -10.00% / -10.81% / -10.30%.
 game-bank bytes. 3.077 / 4.815 -> 3.073 / 4.811 (-0.14% / -0.09%); posab 0 of 112.
 
 ## The plot logic's fast accept and dry plot in the game bank: built, not merged
-`experiments/fast-accept-game-bank/` (the helper's patch and report): state-identical, gates passed in its copy, but
+`docs/history/experiments/fast-accept-game-bank/` (the helper's patch and report): state-identical, gates passed in its copy, but
 55 cycles a loop (0.14%, timing-neutral) for 355 game-bank bytes; the same bytes gave 0.3-0.5% as P37-P41 and E24.
 So the plot logic stays in the spr bank (`docs/evals-1222.md` sections 4 and 5).
 

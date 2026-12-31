@@ -138,7 +138,7 @@ moves made for the product build (E6, E9), and a further 630 a loop is work the 
 | 1 | The stub's work after the window in the tile bank at 2 MHz; a short exit for a field with nothing to draw | -0.58% | -0.53% / -0.52% | tile 126 | **built** |
 | 2 | VWM=1 build: skip the spr bank's view work, which `vm_fc_c` overwrites | -1.89% | none (product build identical) | main 16 in the VWM=1 build only | **built, but see the doubt below** |
 | 3 | VWM=1 build: `vm_fc_c` in the game bank under `IF VWM` | about -0.45% (130 cycles) | none | about 25 game-bank bytes in the VWM=1 build | not built |
-| 4 | Dry plot and fast accept in the game bank (`experiments/fast-accept-game-bank/`) | about -0.2% (55 cycles; B1 has 0.69 fast-accept candidates and 0.80 dry plots a loop) | -0.1% | 355 game | measured before; needs the bytes |
+| 4 | Dry plot and fast accept in the game bank (`docs/history/experiments/fast-accept-game-bank/`) | about -0.2% (55 cycles; B1 has 0.69 fast-accept candidates and 0.80 dry plots a loop) | -0.1% | 355 game | measured before; needs the bytes |
 | 5 | `sq_end`: the room test and the next tail's time done in the hot bank before the jump | about -0.13% (14 cycles a field) | the same | about 7 hot (2 + 56 free) | not built |
 | 6 | `pf_hold` in main memory, so that `lw_ep` need not page the tile bank | about -0.12% (13 a field) | the same | 0 | not built: the tile bank reads it in its timed slot, so the slot would need recalibrating |
 | 7 | `main/redraw.6502` in the game bank (103 cycles a loop at 1 MHz on B1) | about -0.15% | 35 / 34 cycles | 280 game | needs the bytes |
