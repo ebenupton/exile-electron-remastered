@@ -36,3 +36,11 @@ The disc is `--disc SSD`, by default `build/stage/demo/demo.ssd` (the preliminar
 These tools run to the loop without making pictures (about 500 fields a second), then capture. By default they show the
 whole 640 x 256 picture scaled 2x4 (1280 x 1024); `--crop game` crops to the game's 448 x 128 window. GIF frames
 are mapped exactly onto the Electron's eight colours, with no dithering (`gif.py`, PIL).
+
+## The opening's timeline
+
+    nice -n 10 node video/timeline.mjs 3200 [--stills DIR]
+
+This boots as the render does and prints each stage with its field and video time: the screen mode the OS keeps (&0282), the
+demo's armed state and the game's first loop. On the final disc: the prompt from 0:00, SHIFT+BREAK at 0:03, the title from
+0:23.9 to 0:33.5, the menu from 0:33.5 to 0:47.3, and the first game field at 0:51.94 (field 2,598).

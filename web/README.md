@@ -59,6 +59,6 @@ compiler's cache is copied once to `.build/emcache`, so everything written stays
 
 ## Checks
 
-    nice -n 10 node web/tools/fidelity.mjs site/disc/demo.ssd 5000     # fields a loop and whole-state hash against rec.loops.bin
+    nice -n 10 node web/tools/fidelity.mjs site/disc/demo.ssd 113300 REC [--prompt]   # fields a loop and whole-state hash against a record; --prompt boots as the video does
     nice -n 10 node web/tools/audiotest.mjs site/disc/demo.ssd 6000    # the sound path, in node
     PLAYWRIGHT_BROWSERS_PATH=/Users/ebenupton/exile/port/web/tools/pw/browsers node web/tests/pwtest.mjs http://127.0.0.1:8651/ DIR
