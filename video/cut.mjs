@@ -4,8 +4,8 @@
 //   cut.mjs still LOOP OUT.png [opts]               one field: the first complete field after loop LOOP starts
 //   cut.mjs gif LOOP SECONDS OUT.gif [opts]         SECONDS of fields from loop LOOP (--every K: every Kth field, default 2)
 //   cut.mjs sheet L0 L1 STEP OUT.png [opts]         a contact sheet: one small picture every STEP loops, labelled by loop (for choosing)
-// opts: --disc SSD; --crop game (default: the game's window, 448 x 128 at (128, 30) of the capture) | full (the 640 x 256 active
-//       picture); --scale AxB (whole numbers, nearest neighbour; default 2x4 for stills and GIFs, 1x2 for the sheet)
+// opts: --disc SSD; --crop full (default: the 640 x 256 active picture, the whole screen) | game (the game's window, 448 x 128 at
+//       (128, 30)); --scale AxB (whole numbers, nearest neighbour; default 2x4 for stills and GIFs, 1x2 for the sheet)
 // GIF frames go to video/gif.py (PIL) through a pipe; nothing but the output is written.
 import fs from "fs"; import path from "path"; import { spawn } from "child_process"; import { fileURLToPath } from "url";
 const L = await import("./lib.mjs");
@@ -13,7 +13,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const a = process.argv.slice(2); const opt = (k, d) => { const i = a.indexOf(k); return i < 0 ? d : a[i + 1]; };
 const pos = a.filter((x, i) => !x.startsWith("--") && !(i > 0 && a[i - 1].startsWith("--")));
 const cmd = pos[0];
-const CROP = opt("--crop", "game") === "full" ? [0, 0, L.ACTIVE_W, L.ACTIVE_H] : [128, 30, 448, 128];
+const CROP = opt("--crop", "full") === "game" ? [128, 30, 448, 128] : [0, 0, L.ACTIVE_W, L.ACTIVE_H];
 const [SX, SY] = opt("--scale", cmd === "sheet" ? "1x2" : "2x4").split("x").map(Number);
 const run = await L.boot(L.pickDisc(opt("--disc")));
 const full = Buffer.alloc(L.ACTIVE_W * L.ACTIVE_H * 3);
