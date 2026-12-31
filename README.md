@@ -40,7 +40,7 @@ The keys are the original's:
 ## The playthrough
 
 `exile-electron-demo.ssd` replays a complete game: 113,218 game loops, about 104 minutes. It runs from the start to the
-destinator delivered to the ship. The video of it, from the Electron's power-on prompt to the end, is at YOUTUBE-LINK.
+destinator delivered to the ship. The video of it, from the Electron's power-on prompt to the end, is at https://www.youtube.com/watch?v=CDEPNu23qcE.
 
 The keys were recorded on the playable build through the keyboard's matrix. The playthrough disc gives them back through
 a stand-in for the keyboard read that takes exactly the same time on every path. On an emulator, the disc booted from cold
