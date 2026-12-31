@@ -11,7 +11,9 @@
 | `tools/` | The build's shared tools ([README](../tools/README.md)). |
 | `third_party/` | The pinned tools, as git submodules: BeebAsm, cc65, Clock Signal ([README](../third_party/README.md)). |
 | `emu/` | The harness emulator, elkx, and its JavaScript driver ([README](../emu/README.md)). |
-| `check/`, `gate/`, `bench/` | The checks (`make check`), the gates they run, and the measurement benches ([README](../check/README.md)). |
+| `check/` | The checks: `make check` (minutes) and `make check-full` (hours), and the gates' reference data in `check/data/` ([README](../check/README.md)). |
+| `gate/` | The port's gates, run by the full tier ([README](../gate/README.md)). |
+| `bench/` | The measurement benches and the saved positions they run ([README](../bench/README.md)). |
 | `playthrough/` | The recorded playthrough: its key log, its record, its provenance ([README](../playthrough/README.md)). |
 | `web/` | The browser player, and in `web/playback/` the reader that replays the playthrough in it ([README](../web/README.md)). |
 | `video/` | Rendering the playthrough to a video, stills and GIFs ([README](../video/README.md)). |
