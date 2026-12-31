@@ -61,7 +61,7 @@ recorded playthrough from boot; press any key at any time and you have the game 
 
 `make` fetches the pinned tools the first time (shallow git submodules in [`third_party/`](third_party/README.md):
 BeebAsm, cc65, Clock Signal) and builds them. It needs git, make, a C and C++ compiler, cmake and zlib (for the
-emulator), python3 (3.9 or later) and node (18 or later); it runs on macOS (arm64) and Linux (CI runs `make check` on
+emulator), python3 (3.9 or later; the checks also need numpy, py65 and Pillow) and node (18 or later); it runs on macOS (arm64) and Linux (CI runs `make check` on
 every push). Other targets: `make emu` (the harness emulator, [`emu/`](emu/README.md)), `make web` (the browser
 player's site, [`web/`](web/README.md)), `make explainer` (the memory map page). [`check/`](check/README.md) lists every
 check and what it proves.

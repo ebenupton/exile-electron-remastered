@@ -19,6 +19,8 @@ jobs:
       - name: Tools (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y cmake zlib1g-dev
+      - name: Python packages (the gates)
+        run: python3 -m pip install --user numpy py65 Pillow
       - name: make check
         run: make check
       - name: Logs
