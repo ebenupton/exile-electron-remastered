@@ -2,7 +2,8 @@
 """profan.py NAME [TOP]: sums prof.sh's per-(slot, PC) profiles of the 108 windows (prof - prof0: from the fourth loop on) into
 build/stage/bench/prof-NAME/sum-{rand,worst}.npy (and deletes the 16 MB dumps), then prints 2 MHz cycles a loop by context and routine."""
 import sys, os, re, numpy as np
-BS = '/Users/ebenupton/exile/port4/build/stage/bench'; H = '/Users/ebenupton/exile/port4/bench'
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))   # the repository
+BS = ROOT + '/build/stage/bench'; H = ROOT + '/bench'
 N = sys.argv[1]; TOP = int(sys.argv[2]) if len(sys.argv) > 2 else 45; D = f'{BS}/prof-{N}'; T = open(D + '/tree').read().strip()
 def sy(p): return {m.group(1): int(m.group(2)) for m in re.finditer(r"'(\w+)':(\d+)L?", open(p).read())} if os.path.exists(p) else {}
 def wins(kind): return [tuple(map(int, e.split(':'))) for e in open(f'{H}/win-{kind}.txt').read().split()]
@@ -29,7 +30,7 @@ def table(sym, lo, hi):
         if a != last: out.append((a, n)); last = a
     return out
 import bisect
-def labs(fs): return {m.group(1) for f in fs for m in re.finditer(r'^\.(\w+)', open('/Users/ebenupton/exile/port4/' + f, encoding='latin-1').read(), re.M)}
+def labs(fs): return {m.group(1) for f in fs for m in re.finditer(r'^\.(\w+)', open(ROOT + '/' + f, encoding='latin-1').read(), re.M)}
 AXL = labs(['spr/ax.6502', 'spr/pa.6502', 'spr/axth.6502', 'spr/path.6502', 'spr/pl.6502'])
 ENG = {m.group(1): int(m.group(2), 16) for m in re.finditer(r'^(\w+)\s*=\s*&([0-9A-Fa-f]+)', open(T + '/build/pf/engine.6502').read(), re.M)} if os.path.exists(T + '/build/pf/engine.6502') else {}
 TB = {'main': table({**SP, **G}, 0, 0x8000), 4: table(G, 0x8000, 0xC000), 5: table({k: v for k, v in SP.items() if k not in AXL}, 0x8000, 0xC000), 6: table({**{'eng_' + k: v for k, v in ENG.items()}, **PF}, 0x8000, 0xC000), 7: table({**AX, **{k: v for k, v in SP.items() if k in AXL}}, 0x8000, 0xC000)}

@@ -1,5 +1,6 @@
 import sys,re,os,numpy as np
-sys.path.insert(0,'/Users/ebenupton/exile/port4/build/stage/an')
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
+sys.path.insert(0,ROOT + '/build/stage/an')
 import comb
 BS=comb.R+'build/stage/bench/'
 for t in sys.argv[1:]:

@@ -2,9 +2,11 @@
 // harness/bj.mjs, the stimulus stimulus/run.keys.json): its particle table each key sample in two scenes -- the jetpack's thrust at the
 // start (samples 0-400: the player lifts off and flies about the ships) and the surface wind east of the ships (430-730: the stimulus
 // does not go west of them on the surface; the wind is the same rule mirrored) -- and their statistics (gate/h/pfidlib.mjs).
-import { BJ } from "/Users/ebenupton/exile/harness/bj.mjs"; import fs from "fs"; import { stats } from "./pfidlib.mjs";
+import fs from "fs"; import { stats } from "./pfidlib.mjs";
+const ROOT = (process.env.EXILE_BBC || (() => { throw new Error("EXILE_BBC: the directory of the beebjit harness (see check/README.md)"); })());   // not portable: beebjit, outside this repository
+const { BJ } = await import(`${ROOT}/harness/bj.mjs`);
 const OUT = process.argv[2] || new URL("pfid-ref.json", import.meta.url).pathname;
-const keys = JSON.parse(fs.readFileSync("/Users/ebenupton/exile/stimulus/run.keys.json")).keys;
+const keys = JSON.parse(fs.readFileSync(`${ROOT}/stimulus/run.keys.json`)).keys;
 const scene = async (FROM, N) => { const b = await BJ.create(), R = [];
   for (let i = 0; i < FROM; i += 4000) { b.runList(keys.slice(i, Math.min(FROM, i + 4000))); const id = await b.save(); await b.load(id); b.free(id); }
   for (let s = FROM; s < FROM + N; s++) { const m = await b.mem(0x860, 0x80), p = await b.mem(0x2905, 0x100), z = await b.mem(0x1e8b, 1), n = (z[0] + 1) & 255;

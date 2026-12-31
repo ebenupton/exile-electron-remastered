@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """symcheck.py: symbols of the untouched build (tree-by0) that are gone from the current build and are named anywhere in the tools/harness/glue"""
 import re,glob,os,subprocess
-R='/Users/ebenupton/exile/port4/'
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
+R=ROOT + '/'
 def sy(p): return set(m.group(1) for m in re.finditer(r"'(\w+)':(\d+)L?",open(p).read()))
 gone=sy(R+'build/stage/bench/tree-by0/build/min/e/symbols.txt')-sy(R+'build/min/e/symbols.txt')
 files=[]

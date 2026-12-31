@@ -2,7 +2,8 @@
 """wsplit.py SCENES BUILDS (comma lists): the traced loops (bench/wsplit.sh) split by what ran: a row a loop and build: cycles; the game's logic, its waits, the tail's drawing, the tick, the frame and slots; the images
 drawn from the sheet and the pool's fills in it"""
 import sys, os, collections
-R = '/Users/ebenupton/exile/port4'; sys.path.insert(0, R + '/bench/worst10'); import tan
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))   # the repository
+R = ROOT; sys.path.insert(0, R + '/bench/worst10'); import tan
 FG = ('fg.game', 'fg.main', 'fg.spr', 'fg.hot', 'fg.other'); tot = collections.defaultdict(collections.Counter)
 def one(n, s):
     T = f'{R}/build/stage/bench/tree-{n}'; O = f'{R}/build/stage/an-worst/ws/{n}-{s}'; X = tan.Trace(T, O + '/dump.bin', O + '/trace.txt'); ml = X.G['main_loop']; a = int([l for l in open(O + '/cmds.txt') if l.startswith('itr')][0].split()[4])

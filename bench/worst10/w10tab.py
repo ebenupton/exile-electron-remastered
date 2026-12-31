@@ -2,10 +2,11 @@
 """w10tab.py NAME [PREV]: the ten loops' table from w10one.sh's runs (build/stage/an-worst/w10-NAME/NN) -> stdout and
 w10-NAME/result.json; with PREV the differences (from w10-PREV/result.json, else bench/worst10/ref-PREV.json)."""
 import sys, os, json
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
 W = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, W); import tan
-R = '/Users/ebenupton/exile/port4'; A = R + '/build/stage/an-worst'; NAME = sys.argv[1]; PREV = sys.argv[2] if len(sys.argv) > 2 else None
+R = ROOT; A = R + '/build/stage/an-worst'; NAME = sys.argv[1]; PREV = sys.argv[2] if len(sys.argv) > 2 else None
 OUT = os.environ.get('W10OUT', f'{A}/w10-{NAME}'); T = f'{R}/build/stage/bench/tree-{NAME}'
-DEAD = [int(l.split()[0].split(':')[0], 16) for l in open('/Users/ebenupton/exile/port4/gate/dead-scratch.txt') if l[:1] not in '#\n']   # (docs/audits/dead-scratch.md)
+DEAD = [int(l.split()[0].split(':')[0], 16) for l in open(ROOT + '/gate/dead-scratch.txt') if l[:1] not in '#\n']   # (docs/audits/dead-scratch.md)
 def tnread(f, n):
     """the TN run's cb at main_loop: record k holds what ran from fetch k - 1 to fetch k -> the foreground's nominal cycles and instructions of iteration n"""
     d = open(f, 'rb').read(); p = 0; k = 0

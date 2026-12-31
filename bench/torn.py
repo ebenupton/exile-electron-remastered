@@ -1,5 +1,7 @@
 import sys,numpy as np,collections
-R='/Users/ebenupton/exile/port4'; sys.path.insert(0,R+'/hot/sprites'); sys.path.insert(0,R+'/hot'); import spdata as D
+import os
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))   # the repository
+R=ROOT; sys.path.insert(0,R+'/hot/sprites'); sys.path.insert(0,R+'/hot'); import spdata as D
 A=np.load(sys.argv[1])['R']; ops=collections.defaultdict(list)
 for r in A: ops[(r[0],r[18])].append(r)
 T=[v for v in ops.values() if v[0][13]]

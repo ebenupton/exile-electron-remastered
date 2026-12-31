@@ -1,7 +1,7 @@
 #!/bin/bash
 # check.sh [NAME]: determinism: each of the ten run three times on tree-NAME (fin7) in real time: the fields of every loop of the run and
 # the trace of THE loop must be the same each time -> a line a loop
-W=$(cd "$(dirname "$0")" && pwd); R=/Users/ebenupton/exile/port4; A=$R/build/stage/an-worst; NAME=${1:-fin7}; . /Users/ebenupton/exile/port4/bench/limit.sh; J=${J:-$EMU}; [ $J -gt $EMU ] && J=$EMU
+W=$(cd "$(dirname "$0")" && pwd); R=$(cd "$(dirname "$0")/../.." && pwd); A=$R/build/stage/an-worst; NAME=${1:-fin7}; . $(cd "$(dirname "$0")/../.." && pwd)/bench/limit.sh; J=${J:-$EMU}; [ $J -gt $EMU ] && J=$EMU
 for k in 1 2 3; do for NN in $(grep -v '^#' $W/list.txt | awk 'NF {print $1}'); do
   while [ $(jobs -rp | wc -l) -ge $(emu $J) ]; do sleep 0.3; done
   W10NOTN=1 W10OUT=$A/chk$k $W/w10one.sh $NAME $NN &

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """poolan.py NAME...: the pool's asks, finds and fills by scene (build/stage/bench/fc-NAME, build/stage/steps/fc.sh), and the fills' share of the heavy loops"""
 import numpy as np, collections, os, sys
-B = '/Users/ebenupton/exile/port4/build/stage/bench/fc-'
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))   # the repository
+B = ROOT + '/build/stage/bench/fc-'
 def bl(f, n):
     r = np.fromfile(f, np.uint8); rs = 20 + n; r = r[:len(r) // rs * rs].reshape(-1, rs); G = r[:, 4:12].copy().view('<u8')[:, 0].astype(np.int64); k = np.ones(len(G), bool); k[1:] = G[1:] != G[:-1]; return G[k], r[k][:, 20:]
 for t in sys.argv[1:]:

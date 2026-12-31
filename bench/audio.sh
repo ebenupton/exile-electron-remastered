@@ -3,7 +3,7 @@
 . "$(dirname "$0")/env.sh"; cd $R; X=$R/build/stage/glitch/elkx-a; [ -x $X ] || BIN=elkx-a gate/glitch/mk.sh || exit 1
 one() { n=$1; l=$2; T=$BS/tree-${n}v; V=$BS/au-$n/$l; [ -f $V/ok ] && return; mkdir -p $V; python3 - $T $V > $V/cmds.txt <<'P'
 import sys, re
-T, O = sys.argv[1:]; sy = lambda f: {a: int(b) for a, b in re.findall(r"'(\w+)':(\d+)L?", open(T + f).read())}; G = sy('/build/min/e/symbols.txt'); I = {m[1]: int(m[2], 16) for m in re.finditer(r'^(SND_W1|SQ_END)\s*=\s*&(\w+)', open('/Users/ebenupton/exile/port4/common/ipc.6502', encoding='latin-1').read(), re.M)}
+T, O = sys.argv[1:]; sy = lambda f: {a: int(b) for a, b in re.findall(r"'(\w+)':(\d+)L?", open(T + f).read())}; G = sy('/build/min/e/symbols.txt'); I = {m[1]: int(m[2], 16) for m in re.finditer(r'^(SND_W1|SQ_END)\s*=\s*&(\w+)', open(T + '/common/ipc.6502', encoding='latin-1').read(), re.M)}
 g = open(T + '/build/min/e/GAME.rom', 'rb').read(); a = G['play_sound2'] - 0x8000; e = a + 0x140; p = [i for i in range(a, e) if g[i:i + 2] == b'\x84\xf9']; assert len(p) == 2, p      # (STY snd_act: a sound written to its channel)
 print(f"alog {O}/a.txt 4:{p[1] + 0x8000:x}:9 7:{G['sk_item']:x}:10 4:{G['snd_tick_g']:x}:1 4:{G['so_x']:x}:2 4:{G['sd_1']:x}:3 7:{G['kd_out']:x}:4 0:{I['SND_W1']:x}:5 0:{G['snd_w2']:x}:6 0:{I['SQ_END']:x}:7 4:{G['gfx_sync']:x}:8")
 P

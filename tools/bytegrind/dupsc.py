@@ -1,6 +1,8 @@
 import sys,re
+import os
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
 sys.argv=[sys.argv[0]]
-sys.path.insert(0,'/Users/ebenupton/exile/port4/build/stage/an')
+sys.path.insert(0,ROOT + '/build/stage/an')
 import os
 os.environ.setdefault('PROF','worst')
 import lst

@@ -5,7 +5,9 @@
  mode n: no stub: the range (with its labels) is simply tagged cold (entered only by JMP/JSR; streams.py refuses anything else)
 Specs are applied bottom-up so line numbers are those of the file as it stands."""
 import re,sys
-p='/Users/ebenupton/exile/port4/game/exile.6502'
+import os
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
+p=ROOT + '/game/exile.6502'
 L=open(p,encoding='latin-1').read().split('\n')
 used=[int(m.group(1)) for l in L for m in [re.match(r'^\.o_y(\d+)\b',l)] if m]; nn=max(used)+1 if used else 1
 specs=[]

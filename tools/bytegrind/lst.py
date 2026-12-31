@@ -4,7 +4,9 @@
  lst.py blocks [maxexec]   bank blocks (label runs between streams blocks) with size and max executions a loop
  lst.py zero               runs of never-executed code in the bank (bytes, first label)"""
 import re,sys,numpy as np,bisect
-R='/Users/ebenupton/exile/port4/'
+import os
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
+R=ROOT + '/'
 B=R+'build/min/e/'; B0=R+'build/stage/bench/tree-by0/build/min/e/'
 NL=115570.0
 def sy(p): return {m.group(1):int(m.group(2)) for m in re.finditer(r"'(\w+)':(\d+)L?",open(p).read())}
@@ -28,7 +30,7 @@ PR=os.environ.get('PROF','tn')
 if PR=='tn':
     P=np.fromfile(R+'build/stage/bench/tnp-by0/prof.bin','<u8').reshape(-1,2)
 else:
-    OB='/Users/ebenupton/exile/port4/build/stage/bench/'
+    OB=ROOT + '/build/stage/bench/'
     P=np.load(OB+'prof-e17b/sum-%s.npy'%PR); NL=float(np.load(OB+'prof-e17b/meta-%s.npy'%PR)[0]); B0=OB+'tree-e17b/build/min/e/'
 L0=listing(B0+'compile.txt')
 # key: (label, index after label) for by0; maps to exec

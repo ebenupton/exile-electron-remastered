@@ -3,7 +3,8 @@
  comb.py dis START END|N
  comb.py runs THRESH [MINBYTES]   runs of code whose executions a loop are <= THRESH in all three (bytes, label, max e, cycles a loop worst)"""
 import re,sys,os,numpy as np
-R='/Users/ebenupton/exile/port4/'; OB='/Users/ebenupton/exile/port4/build/stage/bench/'
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
+R=ROOT + '/'; OB=ROOT + '/build/stage/bench/'
 B=R+'build/min/e/'
 def sy(p): return {m.group(1):int(m.group(2)) for m in re.finditer(r"'(\w+)':(\d+)L?",open(p).read())}
 BAD=('sndk','uiaux','super','boot','loader','ui.6502')

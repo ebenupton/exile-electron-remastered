@@ -1,7 +1,7 @@
 #!/bin/bash
 # lcyc.sh TREE: the logic's own cycles: 38 of the 112 positions in real time on tree-TREE (a VWM=1 tree: the same game in every build) with the
 # per-PC profile; prints executions and 2 MHz cycles in the game bank and in main memory's cold area (the engine's banks and waits left out)
-. /Users/ebenupton/exile/port4/bench/env.sh; T=$BS/tree-$1; SET=$BS/lc-$1; rm -rf $SET; mkdir -p $SET; cd $R
+. $(cd "$(dirname "$0")/../.." && pwd)/bench/env.sh; T=$BS/tree-$1; SET=$BS/lc-$1; rm -rf $SET; mkdir -p $SET; cd $R
 one() { L=$1; n=$2; O=$SET/$L; mkdir -p $O; PD=$O/img; python3 $R/bench/mkpos.py $T/build/min/e $R/bench/pos-b2/$L.pos $PD || exit 1
   env KEYS=$R/bench/p20-full.keys.bin KEYOFF=$((L+1)) BUILD=$PD SPSYM=$T/build/sp/symbols.txt PFSYM=$T/build/pf/symbols.txt ELKX=$ELKX_RT PIC=0 MAXBAD=0 PICTMP=$O TRACEOUT=$O/trace FIELDSOUT=$O/fields.bin PCPROF=$O/prof.bin PCPROF0=$O/prof0.bin \
     node $R/bench/h/elkrun.mjs $n > $O/log 2> $O/err; rm -f $PD/*; rmdir $PD; rm -f $O/trace; }

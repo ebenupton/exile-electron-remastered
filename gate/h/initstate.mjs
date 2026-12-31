@@ -3,7 +3,7 @@
 // (background_strip_cache_sprite to sprite_and: &07F6-&0B78) -> build/min/init.bin (0xE0 + 0x383 bytes).
 // main/mkgame.py puts the block into the Electron's bank image; the loader (and the test harness) set zero page.
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline";
-const ROOT = "/Users/ebenupton/exile", R = `${ROOT}/port/build/min`;
+const ROOT = (process.env.EXILE_BBC || (() => { throw new Error("EXILE_BBC: the directory of the beebjit harness (see check/README.md)"); })()), R = `${ROOT}/port/build/min`;
 const s = fs.readFileSync(`${R}/o/symbols.txt`, "utf8"); const g = (n) => +new RegExp(`'${n}':(\\d+)`).exec(s)[1]; const h = (n) => n.toString(16);
 const cmd = `${ROOT}/port/beebjit/beebjit -0 ${R}/o/exile.ssd -swram 6 -swram 7 -rom d ${ROOT}/bj/DFS-1.2.rom -headless -fast -accurate -mode inturbo -commands r <&0 2>/dev/null & while :; do sleep 100000; done`;
 fs.mkdirSync(`${ROOT}/port/build/bjd`, { recursive: true });

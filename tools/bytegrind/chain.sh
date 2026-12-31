@@ -1,6 +1,6 @@
 #!/bin/bash
 # chain.sh: every step's source in turn: build, VWM build, the 112 positions (step.sh) -> build/stage/log/posab-cNN.out; then the final tree's checks
-cd /Users/ebenupton/exile/port4; S=build/stage-src; LG=build/stage/log
+cd $(cd "$(dirname "$0")/../.." && pwd); S=build/stage-src; LG=build/stage/log
 for i in 01 02 03 04 05 06 07; do
   cp $S/$i.6502 game/exile.6502
   if [ $i -ge 05 ]; then cp $S/05.gfx.6502 game/gfx.6502; cp $S/05.gfxc.6502 main/gfxc.6502; else cp min/gfx.6502.orig0 game/gfx.6502; cp min/gfxc.6502.orig0 main/gfxc.6502; fi

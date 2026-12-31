@@ -2,9 +2,11 @@
 """reach.py: code of the game source (bank and cold) that no root reaches: roots = labels named in data (equb LO/HI...), in the glue files, SMC targets;
 edges = fall-through, branches, JMP, JSR"""
 import re,sys,glob
-sys.path.insert(0,'/Users/ebenupton/exile/port4/build/stage/an')
+import os
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
+sys.path.insert(0,ROOT + '/build/stage/an')
 import comb
-R='/Users/ebenupton/exile/port4/'
+R=ROOT + '/'
 S=comb.sy(R+'build/min/e/symbols.txt')
 src=open(R+'game/exile.6502',encoding='latin-1').read().split('\n')
 labels=set(m.group(1) for l in src for m in [re.match(r'^\.(\w+)',l)] if m)

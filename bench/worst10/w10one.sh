@@ -3,7 +3,7 @@
 #   real time: tree-NAME from the loop's position, THE loop (the N-th main_loop fetch to the next) traced;
 #   timing-neutral: tree-NAMEv (the VWM=1 build) from the same position on the TN emulator ("1 30"), the foreground's nominal cycles
 #   of every main_loop iteration (cb at main_loop).
-R=/Users/ebenupton/exile/port4; A=$R/build/stage/an-worst; W=$R/bench/worst10; NAME=$1; NN=$2
+R=$(cd "$(dirname "$0")/../.." && pwd); A=$R/build/stage/an-worst; W=$R/bench/worst10; NAME=$1; NN=$2
 T=$R/build/stage/bench/tree-$NAME; TV=$R/build/stage/bench/tree-${NAME}v
 set -- $(grep "^$NN " $W/list.txt); L=$3; N=$4
 O=${W10OUT:-$A/w10-$NAME}/$NN; mkdir -p $O

@@ -1,6 +1,6 @@
 #!/bin/bash
 # profpos.sh KIND(b2|b4): the positions of KIND on tree-by0 in real time with the per-PC profile -> build/stage/bench/pp-KIND/sum.npy (loops in meta.npy)
-. /Users/ebenupton/exile/port4/bench/env.sh; K=$1; T=$BS/tree-by0; SET=$BS/pp-$K; mkdir -p $SET
+. $(cd "$(dirname "$0")/../.." && pwd)/bench/env.sh; K=$1; T=$BS/tree-by0; SET=$BS/pp-$K; mkdir -p $SET
 case $K in b2) LIST=$R/bench/gate-list.txt; PD0=$R/bench/pos-b2;; b4) LIST=$R/bench/b4-list.txt; PD0=$R/bench/pos-b4;; esac
 one() { L=$1; n=$2; O=$SET/$L; mkdir -p $O; PD=$O/img; python3 $R/bench/mkpos.py $T/build/min/e $PD0/$L.pos $PD || exit 1
   env KEYS=$R/bench/p20-full.keys.bin KEYOFF=$((L+1)) BUILD=$PD SPSYM=$T/build/sp/symbols.txt PFSYM=$T/build/pf/symbols.txt ELKX=$ELKX_RT PIC=0 MAXBAD=0 PICTMP=$O TRACEOUT=$O/trace FIELDSOUT=$O/fields.bin PCPROF=$O/prof.bin PCPROF0=$O/prof0.bin \

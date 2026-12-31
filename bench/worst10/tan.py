@@ -19,6 +19,7 @@ Classes (every instruction of the loop is in exactly one):
   frame     interrupt, everything else: the OS's entry, the stub, the tile bank's frame (elkgame's engine, the playfield's slot, the water)
   irq.entry the 7 bus cycles of each interrupt's entry"""
 import sys, os, re, json, bisect, collections
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import symtab
 FIELD = 40000   # a field: 312.5 lines of 128 2 MHz cycles (312 and 313 lines in turn)
 ORDER = ['fg.game', 'fg.main', 'fg.spr', 'fg.hot', 'fg.other', 'fg.wait', 'tail.draw', 'tail.tick', 'pf.tail', 'unit.job', 'unit.part', 'unit.snd', 'unit.kbd', 'slot.pad', 'frame', 'irq.entry']
@@ -29,7 +30,7 @@ def typenames():
     T = {}
     try:
         on = False
-        for ln in open('/Users/ebenupton/exile/port4/game/orig.6502'):
+        for ln in open(ROOT + '/game/orig.6502'):
             if 'stack objects:' in ln: on = True; continue
             if on:
                 m = re.match(r'^;;\s+(?:\d+:)?&([0-9a-f]{2})\s+&\w\w\s+&\w\w\s+&?\w{4}\s+(\(null function\)|\S+)\s+(.*)$', ln)

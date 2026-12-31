@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """oprep.py TREE DIR SLOT LOOP0 LOOP1: the ops of a slot over some loops (bench/ablog_mem.py's log) run again on the bus-exact model (hot/bus6502.py): units by routine, and each span's lines and columns"""
 import sys,re,collections,bisect,numpy as np
-R='/Users/ebenupton/exile/port4'; sys.path.insert(0,R+'/hot'); from bus6502 import C
+import os
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))   # the repository
+R=ROOT; sys.path.insert(0,R+'/hot'); from bus6502 import C
 T,D=sys.argv[1:3]; SL,L0,L1=map(int,sys.argv[3:6]); Y={m[1]:int(m[2]) for m in re.finditer(r"'([\w.]+)':(\d+)L?",open(T+'/build/sp/symbols.txt').read())}
 r=np.fromfile(D+'/s.bin',np.uint8); rs=20+1+0xC000; r=r[:len(r)//rs*rs].reshape(-1,rs); g=np.fromfile(D+'/g.bin',np.uint8); g=g[:len(g)//21*21].reshape(-1,21)
 tm=lambda q:q[:,4:12].copy().view('<u8')[:,0].astype(np.int64); L=np.searchsorted(tm(g),tm(r))

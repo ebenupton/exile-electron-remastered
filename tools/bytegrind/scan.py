@@ -1,5 +1,7 @@
 import re,sys
-R='/Users/ebenupton/exile/port4/'
+import os
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
+R=ROOT + '/'
 def listing(p):
     out=[]; lab=[]
     for l in open(p,encoding='latin-1'):

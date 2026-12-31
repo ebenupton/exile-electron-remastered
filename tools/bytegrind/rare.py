@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """rare.py [TH=0.03] [MININS=4]: groups of consecutive hot-area instruction lines of game/exile.6502 whose executions a loop are <= TH in all three profiles"""
 import re,sys,pickle
-C='/Users/ebenupton/exile/port4/build/stage/an/'
+import os
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
+C=ROOT + '/build/stage/an/'
 import os
 PRO=[pickle.load(open(C+k,'rb')) for k in ('ex-tn.pkl','ex-rand.pkl','ex-worst.pkl','exx-b4.pkl','exx-b2.pkl') if os.path.exists(C+k)]
-L=open('/Users/ebenupton/exile/port4/game/exile.6502',encoding='latin-1').read().split('\n')
+L=open(ROOT + '/game/exile.6502',encoding='latin-1').read().split('\n')
 th=float(sys.argv[1]) if len(sys.argv)>1 else 0.03; mn=int(sys.argv[2]) if len(sys.argv)>2 else 4
 area='hot'; cur=None; idx=0; ok=False; rows=[]   # (line, kind, e)
 for k,l in enumerate(L):

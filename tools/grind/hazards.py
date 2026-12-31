@@ -4,7 +4,8 @@ one block's label but whose address (or, for an indexed access, whose reach by t
 another block.  Such blocks must stay next to each other, i.e. in the same area (the bank or cold), with every
 block between them.  With cold lists: which dependencies each list splits."""
 import json, re, sys, os, bisect, collections
-G = sys.argv[1] if len(sys.argv) > 1 else '/Users/ebenupton/exile/port4/build/stage/grind'
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
+G = sys.argv[1] if len(sys.argv) > 1 else ROOT + '/build/stage/grind'
 B = G + '/port/build/min/e'
 J = json.load(open(G + '/insns.json'))
 sym = {m.group(1): int(m.group(2)) for m in re.finditer(r"'(\w+)':(\d+)L?", open(B + '/symbols.txt').read())}

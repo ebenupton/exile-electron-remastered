@@ -2,7 +2,7 @@
 // running either the original enhanced Exile or the banked port, for the regression
 // stimulus.  Same command protocol as ../../harness/bj.mjs (replies start "@").
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline"; import crypto from "crypto";
-const ROOT = "/Users/ebenupton/exile";
+const ROOT = (process.env.EXILE_BBC || (() => { throw new Error("EXILE_BBC: the directory of the beebjit harness (see check/README.md)"); })());   // not portable: beebjit, outside this repository
 const CODE = { SPACE: 32, COMMA: 44, PERIOD: 46, AT: 64, CTRL: 132, TAB: 130, SHIFT: 133, LEFT: 148, RIGHT: 149, UP: 146, DOWN: 147 };
 for (let i = 0; i < 10; i++) CODE["F" + i] = 136 + i;
 export const keyCode = (k) => CODE[k] ?? k.charCodeAt(0);

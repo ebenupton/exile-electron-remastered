@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """deldata.py LABEL...: remove each label's data (the label line and the equb/comment/blank lines after it up to the next label, Area tag or code) from game/exile.6502"""
 import re,sys
-p='/Users/ebenupton/exile/port4/game/exile.6502'
+import os
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
+p=ROOT + '/game/exile.6502'
 L=open(p,encoding='latin-1').read().split('\n')
 for lab in sys.argv[1:]:
     keep=None

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """b1an.py NAME [REF]: B1 figures from bench/b1.sh's fields.bin (loops of 60 fields or fewer): mean, own worst 1% and 0.1%, most"""
 import sys, numpy as np
-BS = '/Users/ebenupton/exile/port4/build/stage/bench'
+import os
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))   # the repository
+BS = ROOT + '/build/stage/bench'
 def load(n):
     f = np.fromfile(f'{BS}/b1-{n}/fields.bin', '<u2').astype(float); return f[f <= 60]
 def fig(f):

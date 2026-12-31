@@ -2,7 +2,6 @@
 """posan.py LIST SETA SETB TREEA TREEB: fields a loop over a position set (delta/pos/SET/L, posset.sh's runs), as o4an: loops from the
 fourth on; all loops of each run, and like for like (the man at the same place in both, and <= 60 fields)."""
 import sys, re, os, numpy as np
-D = '/Users/ebenupton/exile/port/build/min/stage/delta'
 LIST, A, B, TA, TB = sys.argv[1:6]
 def sy(p): return {m.group(1): int(m.group(2)) for m in re.finditer(r"'(\w+)':(\d+)L?", open(p).read())}
 def loadf(st, S, L):

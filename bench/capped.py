@@ -3,7 +3,8 @@
 OLDCAP: a copy of the baseline's image with it, bench/capbase.py).  Windows (random, worst: bench/o4an.py's lists), B2, B4, and B1 if its runs are there: mean, own worst 1%, 0.1%; the share of
 loops under two fields; and what max(fields, 2) of the runs without it would have said."""
 import sys, os, re, subprocess, numpy as np
-R = '/Users/ebenupton/exile/port4/'; B = R + 'build/stage/bench/'; NEW, OLD, NC, OC = sys.argv[1:5]
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))   # the repository
+R = ROOT + '/'; B = R + 'build/stage/bench/'; NEW, OLD, NC, OC = sys.argv[1:5]
 wor, ran = [[int(e.split(':')[0]) for e in l.split() if ':' in e] for l in open(R + 'bench/win-all.txt').read().strip().split('\n')[:2]] if len(open(R + 'bench/win-all.txt').read().strip().split('\n')) >= 2 else (None, None)
 def load(k, n):
     d = {}; p = B + f'{k}-{n}'; p = p if os.path.isdir(p) else p + '-log'

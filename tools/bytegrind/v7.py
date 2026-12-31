@@ -1,5 +1,7 @@
 import sys
-p='/Users/ebenupton/exile/port4/game/exile.6502'; s=open(p,encoding='latin-1').read(); which=sys.argv[1]
+import os
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
+p=ROOT + '/game/exile.6502'; s=open(p,encoding='latin-1').read(); which=sys.argv[1]
 def rep(a,b):
     global s
     assert s.count(a)==1,a[:40]; s=s.replace(a,b)

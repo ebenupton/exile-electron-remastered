@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """cutmem-see.py TREE DIR LOOP SLOT: bench/cutmem.py's states of a loop's ops run on from there to the op's end (hot/fast.py): units by routine"""
 import sys, re, bisect, collections, numpy as np
-R = '/Users/ebenupton/exile/port4'; sys.path.insert(0, R + '/hot'); from bus6502 import C
+import os
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))   # the repository
+R = ROOT; sys.path.insert(0, R + '/hot'); from bus6502 import C
 T, D = sys.argv[1:3]; LO, SL = map(int, sys.argv[3:5]); Y = {m[1]: int(m[2]) for m in re.finditer(r"'([\w.]+)':(\d+)L?", open(T + '/build/sp/symbols.txt').read())}
 rs = 21 + 0xC000; r = np.memmap(D + '/c.bin', np.uint8, 'r'); r = r[:len(r) // rs * rs].reshape(-1, rs); g = np.fromfile(D + '/g.bin', np.uint8); g = g[:len(g) // 21 * 21].reshape(-1, 21); tm = lambda q: np.array(q[:, 4:12]).copy().view('<u8')[:, 0].astype(np.int64); L = np.searchsorted(tm(g), tm(r))
 src = set(re.findall(r'^\.(\w+)', ''.join(open(f'{R}/hot/{f}.6502', encoding='latin-1').read() for f in ('dx', 'ln', 'loops', 'plot', 'sp', 'bf', 'po')), re.M)); lab = sorted((v, k) for k, v in Y.items() if 0x8000 <= v < 0xC000 and k in src); A = [a for a, _ in lab]

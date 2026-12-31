@@ -5,6 +5,7 @@ bank whose memory it matches in DUMP (an emulator `mdump`: main memory, then slo
 Banks: M main memory (&0000-&7FFF, 1 MHz), 4 game, 5 hot, 6 tile, 7 spr; O the OS ROM (no labels).
 OUT lines: BANK ADDR LABEL SOURCEFILE.  As a module: T = load(TREE, DUMP); T.find(bank, addr) -> (label, offset, file)."""
 import sys, re, bisect, os
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
 LINE = re.compile(r'^\s+([0-9A-F]{4})((?:\s+[0-9A-F]{2})*)(?:\s{2,}\S.*)?$')
 def parse(listing):
     """-> segments: lists of (addr, bytes) contiguous; labels: (name, addr, file, segment index)"""
@@ -83,7 +84,7 @@ def load(tree, dump):
     # the tile bank's engine (elkgame, &8000-&8CAC) has no listing in the tree's build: its labels from the live tree's last engine build,
     # used only if they agree with this build's banks.6502 (PF_FIRQ = the engine's frame_irq)
     try:
-        E = '/Users/ebenupton/exile/port4/tile/ek/build/pfw/elk.lbl'; lb = {}
+        E = ROOT + '/tile/ek/build/pfw/elk.lbl'; lb = {}
         for ln in open(E):
             f = ln.split()
             if len(f) == 3 and f[2].startswith('.') and not f[2].startswith('.@') and not f[2].startswith('.LOCAL'): lb[f[2][1:]] = int(f[1], 16)

@@ -2,7 +2,9 @@
 """table.py NAME BASE [PREV]: the measurement table of set NAME against BASE (and PREV): the 108 windows (mean random, mean worst, own worst
 1% and 0.1%, like for like), B2, B4, and NAME's display figures (never shown, half drawn, lateness)."""
 import sys, subprocess, re
-R = '/Users/ebenupton/exile/port4'; BS = R + '/build/stage/bench'
+import os
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))   # the repository
+R = ROOT; BS = R + '/build/stage/bench'
 N = sys.argv[1]; refs = [x for x in sys.argv[2:] if x]
 def run(*a): return subprocess.run(['python3'] + list(a), capture_output=True, text=True).stdout
 for ref in refs:

@@ -3,7 +3,8 @@
 code in the same two places as patch P59 (game/exile.6502 vs_wait, main/lwaft.6502), in main memory the build leaves empty.  Its GAME.rom and LOWIMG only: the harness starts from them
 (bench/mkpos.py, b1.sh), not from the disc."""
 import re, sys, os, shutil
-B = '/Users/ebenupton/exile/port4/build/stage/bench/tree-'; S, D = B + sys.argv[1], B + sys.argv[2]
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))   # the repository
+B = ROOT + '/build/stage/bench/tree-'; S, D = B + sys.argv[1], B + sys.argv[2]
 if not os.path.isdir(D): shutil.copytree(S, D, symlinks=True)
 E = D + '/build/min/e/'; t = {m[1]: int(m[2]) for m in re.finditer(r"'(\w+)':(\d+)L?", open(E + 'symbols.txt').read())}
 g = bytearray(open(E + 'GAME.rom', 'rb').read()); l = bytearray(open(E + 'LOWIMG', 'rb').read()); A = 0x2950; VS = 0x2F06; w = lambda a: bytes((a & 255, a >> 8)); o = t['low_start']

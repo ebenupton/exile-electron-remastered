@@ -2,7 +2,8 @@
 """pagex.py [TREE]: page-crossing audit of the current build (or build/stage/bench/tree-TREE) against by0, weighted by the profile (rand, worst windows):
  indexed reads (abs,X / abs,Y) whose table can straddle a page now and could not in by0 (or the reverse), and taken branches that cross a page now / then."""
 import re,sys,os,pickle,numpy as np
-sys.path.insert(0,'/Users/ebenupton/exile/port4/build/stage/an')
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
+sys.path.insert(0,ROOT + '/build/stage/an')
 import comb
 R=comb.R; C=comb.C
 B1=R+'build/min/e/' if len(sys.argv)<2 else R+'build/stage/bench/tree-%s/build/min/e/'%sys.argv[1]

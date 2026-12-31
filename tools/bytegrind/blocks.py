@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """blocks.py [kind]: game-bank blocks (streams.txt) with address and size in the current build"""
 import re,sys
-B='/Users/ebenupton/exile/port4/build/min/e/'
+import os
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
+B=ROOT + '/build/min/e/'
 sym={m.group(1):int(m.group(2)) for m in re.finditer(r"'(\w+)':(\d+)L?",open(B+'symbols.txt').read())}
 rows=[]
 for l in open(B+'streams.txt'):

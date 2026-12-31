@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """dref.py LO HI: data regions (label to label) in [LO,HI) of the current build, with the instructions whose absolute operand lies in each"""
 import re,sys
-sys.path.insert(0,'/Users/ebenupton/exile/port4/build/stage/an')
-R='/Users/ebenupton/exile/port4/'
+import os
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))   # the repository
+sys.path.insert(0,ROOT + '/build/stage/an')
+R=ROOT + '/'
 import comb
 lo,hi=int(sys.argv[1],16),int(sys.argv[2],16)
 ops=[]  # (operand, addr, text)
