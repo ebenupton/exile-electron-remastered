@@ -1,0 +1,759 @@
+\ plot.6502 -- Exile's sprite plotter, in the sprite bank (docs/minimal-port-plan.md sections 13, 43 and, for the division of
+\ clipping, 53).
+\
+\ This is the game's own plot_sprite (min/exile.6502 keeps the original for the BBC Micro oracle), cut to what the game's
+\ logic reads: for the object's old image and its new one, per axis, whether it is on the view and what the view's edges
+\ leave of its size (the skip flags, this_sprite_width and the heights the unchanged test compares); the tests of what the
+\ original would do next (nothing; an op; for an unchanged object that a scroll uncovered more of, a strip), whose only
+\ effects the game sees are the skip flags, the strip's width and plotter_x.  The views are the game's own (hot/po.6502
+\ e_view).  It works on the game's zero page, as the original does, and is called by the game's plot_object through the
+\ thunk TH_SPDRAW (common/ipc.6502).
+\
+\ The drawing is the engine's (section 53; ret, plan section 59: the retained scene): the plot ends with one act on the slot's
+\ descriptor, which the tail then draws: show (dw_show: the object's whole image in world terms, dp_new: the sprite's rectangle at
+\ the object's place, or a teleporting object's shrunk one) when Exile's plot leaves the new image on the game's view, hide
+\ (dw_hide) when it does not, ensure (dw_ensure) when the object is unchanged and on it; each marks the slot dirty (dw_mark).  The executor (hot/dx.6502) alone cuts it to the
+\ window and the ring.  Images are kept as plain rectangles (hot/mksp.py: hot: the screen's bytes; cold: indices into a
+\ colour table); a record's fields are listed in hot/dx.6502.
+INCLUDE "build/sp/gzp.6502"     \ (the game's zero page, by its own names: hot/build.sh takes them from min/exile.6502)
+.dw_hide                          \ (no new image: the pending record empty; queued if the slot is (its pending image never shown),
+    LDA #0                      \ or if an image is drawn (it is taken off); else nothing to do.  s48: here, within reach)
+    STA R_n,X
+    LDY current_object
+    LDA D_c,Y
+    BNE dw_hm
+    TXA
+    EOR #1
+    TAY
+    LDA R_n,Y
+    BNE dw_hm
+    JMP de_x
+.dw_hm
+    JMP dw_mark
+.sa_1
+    BMI sa_2
+    JMP dw_ensure
+.sa_2
+    JMP sp_dr
+.sp_act
+    TXA
+    BNE sa_1
+.dw_show                        \ (clip: the drawing's: the slot shows the new image whole if it is on (in the game's view), else nothing)
+    LDX current_object
+    LDA D_c,X                   \ (o4) the slot's last op not drawn yet: wait for it (dw_bw), so that every published position is shown
+    BEQ dw_bs
+    JMP dw_bw
+.dw_bs
+    STX W_own
+    TXA                         \ (s47: the drawn record is always taken off: it is exactly what the ring holds of it)
+    ASL A
+    ORA D_b,X
+    EOR #1
+    STA q_ri
+    TAX
+    LDA skip_sprite_calculation_flags
+    AND #&05
+    BNE dw_hide
+\ (s46: object_needs_redrawing, the op, is hot/dx.6502's: the drawn record off, the new image's set-up here, the commit)
+
+\ ==== the new image's set-up (s46, design D) =================================================================
+\ dp_new: X = the slot's pending record (hot/dx.6502).  The rectangle Exile's plotter has left for the new image (index 0 of
+\ its pairs: read unindexed), in world terms: its first byte column (low byte) and its first line in the world (13
+\ bits), its lines, its image row, its byte columns, its stored column.  Nothing of the window is read: the executor cuts
+\ the record to the window as it is when it draws it
+.dp_new
+    \ ---- the image: its sprite, palette and way round across: the last one's again, or found
+    LDA SH_FLIP
+    ASL A
+    LDA #0
+    ROL A
+    LDY this_object_sprite
+    CPY q_ks
+    BNE q_find
+    CMP q_ka
+    BNE q_find
+    LDA this_object_palette
+    CMP q_kp
+    BEQ q_have
+    LDA q_ka
+.q_find                         \ ---- in line here (its one call)
+.q_locate
+    STY q_ks
+    STA q_ka
+    LDA this_object_palette
+    STA q_kp
+    LDA sprite_width_lookup,Y
+    AND #&F0
+    STA q_w
+    LDA sprite_height_lookup,Y
+    LSR A
+    LSR A
+    LSR A                       \ (C = 0: a height's bits 1 and 2 are 0: hot/mksp.py)
+    ADC #1
+    STA q_h
+    LDX sp_hx,Y                 \ the sprite's hot images, one after another in the list (s48: by image: the sprite + &80 across,
+    BMI ql_c                    \ and the palette)
+    LDA q_ka
+    LSR A
+    TYA
+    BCC P% + 4
+    ORA #&80
+    STA q_kz
+.ql_1
+    LDA sp_hs,X
+    CMP q_kz
+    BNE ql_m
+    LDA sp_hp,X
+    CMP q_kp
+    BEQ ql_hit
+.ql_n
+    INX
+    BNE ql_1                    \ (always)
+.ql_m                           \ the sprite's other way round, or the next sprite's (&FF: the list's end)?
+    EOR q_ks
+    ASL A
+    BEQ ql_n
+.ql_c
+    JMP ql_cold
+.ql_hit
+    INX
+    TXA
+    ASL A
+    STA q_hot
+.q_fd                           \ (the image found)
+    LDX q_ri
+.q_have
+    \ ---- (clip) the whole image: the sprite's size and its own corner; its place is the object's.  Nothing of a view is read.  (A teleporting object's shrunk
+    \ rectangle: q_tp, out of line.)  Across: its first byte column in the world (low byte): (x, x low) / 32, the pixel's eighth: x's low five bits and x low's
+    \ top three in one byte, turned three places left
+    LDA this_object_x
+    EOR this_object_x_low
+    AND #&1F
+    EOR this_object_x_low
+    ASL A
+    ADC #0
+    ASL A
+    ADC #0
+    ASL A
+    ADC #0
+    STA R_cl,X
+    LDA this_object_y_low
+    STA R_wl,X
+    LDA this_object_y
+    LSR A
+    ROR R_wl,X
+    LSR A
+    ROR R_wl,X
+    LSR A
+    ROR R_wl,X
+    STA R_wh,X
+    LDA q_h
+    STA R_h,X
+    STA R_hc,X
+    LDA SH_FLIP
+    AND #&40
+    STA q_ud
+    LDA this_object_flags
+    AND #&10
+    BNE q_tpj
+    STA q_c0
+    LDA q_ud
+    BEQ q_r0
+    LDY q_h
+    DEY
+    TYA
+.q_r0                           \ (its first row: 0, or up-down its last)
+    STA R_r0,X
+    LDA this_object_x_low       \ the image's alignment in the world: it begins at a byte's right-hand pixel
+    AND #&10
+    STA q_odd
+    CLC
+    ADC q_w
+.q_rn                           \ its byte columns: (pixels + the odd one + 1) / 2
+    ROR A
+    LSR A
+    LSR A
+    LSR A
+    ADC #2
+    LSR A
+    STA R_n,X
+.q_all                          \ (o1-jobs: a label for elkrun's PLOG; no bytes)
+    LDY q_hot
+    BEQ q_cold
+    \ ---- hot: the image this way round at this alignment; a stored column is a byte column
+    LDA q_odd
+    BEQ P% + 3
+    INY
+    LDA sp_hl - 2,Y             \ (q_hot: twice its place in the list + 1)
+    STA R_cpl,X
+    LDA sp_hh - 2,Y
+    STA R_cph,X
+    LDA #&7F                    \ (E42: in no buffer; bit 7 clear: hot/bf.6502 bg_4)
+    STA R_k,X
+.qh_b
+    LDA q_ud
+    ORA #&80
+    STA R_f,X
+    LDY q_c0
+    BEQ dw_dn
+    JSR qm_1
+    JMP dw_dn
+.q_tpj
+    JMP q_tp
+    \ ---- cold: the sheet's image is kept once, from the second pixel of its first stored byte (section 34).  The
+    \ rectangle's first byte column is the pair of stored pixels whose higher one is q_k: upright 2 x the byte column
+    \ + 2 - the alignment, and 2 on a column; across, pixels + the alignment - 2 x the byte column, and 2 back
+.q_cold
+    LDY q_ks                    \ (E42) one that may be made hot?
+    LDA sp_sh,Y
+    ASL A
+    BPL q_c0s
+    JSR bf_get
+    BCC qh_b
+.q_c0s
+    JSR qc_s
+.dw_dn
+    LDY q_ks                    \ (E54) the most it can cost to draw (hot/dx.6502 xr_ci): by sprite; up-down an eighth more
+    LDA sp_cu,Y
+    LDY q_ud
+    BEQ dc_1
+    STA q_t
+    LSR A
+    LSR A
+    LSR A
+    ADC q_t
+.dc_1
+    LDY R_f,X
+    BMI dc_2
+    JSR dw_cs
+    BNE dc_3                    \ (always)
+.dc_2
+    STA q_t                     \ one cell row fewer than the most, by its place in the first: 2 and half its columns less
+    LDA q_h
+    CLC
+    ADC #7
+    AND #7
+    BEQ dc_4
+    STA q_t + 1
+    LDA R_wl,X
+    AND #7
+    ADC q_t + 1                 \ (C = 0)
+    CMP #8
+    BCS dc_4
+    LDA R_n,X
+    ADC #4                      \ (C = 0)
+    LSR A
+    EOR #&FF
+    SEC
+    ADC q_t
+    BCS dc_3                    \ (always: it costs more than that)
+.dc_4
+    LDA q_t
+.dc_3
+    LDY R_k,X                   \ (E77) a large one at the even alignment: eight less (hot/largecost.py)
+    CPY #&84
+    BCC dc_5
+    LDY q_odd
+    BNE dc_5
+    SBC #8                      \ (C = 1)
+.dc_5
+    STA R_cs,X
+.dc_q                           \ (rq) what it takes in the long slot's queue, whole, in quanta (sj_w), or 0: never whole: known here once, for the op's bound (hot/dx.6502 xr_ci)
+    LDA R_f,X                   \ and for its drawing on and off (xi_f).  The sheet's
+    BPL dq_0
+    ASL A                       \ up-down at a page's start, its last cell row's lines too few: the engine's operand would be under the page (sj_w)
+    BPL dq_1
+    LDA R_cpl,X                 \ (that row begins at its cell's top, and has the lines up to the image's last: only if the image has eight lines or more)
+    CMP #7
+    BCS dq_1
+    LDA R_hc,X
+    CMP #8
+    BCC dq_0
+    CLC
+    ADC R_wl,X
+    SEC
+    SBC #1
+    AND #7
+    CLC
+    ADC R_cpl,X
+    CMP #7
+    BCC dq_0
+.dq_1
+    LDA R_k,X                   \ a large one at the odd alignment
+    CMP #&86
+    BEQ dq_0
+    LDA R_hc,X                  \ one or two lines
+    CMP #3
+    BCC dq_0
+    LDA R_wl,X
+    AND #7
+    CLC
+    ADC R_hc,X
+    ADC #7
+    LSR A
+    LSR A
+    LSR A
+    CMP #5
+    BCS dq_0
+    TAY
+    ADC R_hc,X
+    STA dq_m + 1
+    LDA sj_r9 - 1,Y
+    LDY R_n,X
+.dq_m
+    ADC #0
+    BCS dq_0
+    DEY
+    BNE dq_m
+    BCC dq_2                    \ (always)
+.dq_0
+    LDA #0
+.dq_2
+    STA R_q,X
+.dw_mark
+    LDX current_object
+    LDA D_c,X
+    BNE dw_rel
+.dw_tg
+    LDA #1                      \ (o4) the loop's tag, 1 or 2 (sp_dr changes it at each loop's start): D_c,k says which loop published k's op
+    STA D_c,X
+    TXA                         \ (ret: the player's slot is dirty by D_c alone: the tail takes it first)
+    BEQ dw_rel
+    LDY q_wr
+    STA D_q,Y
+    INY
+    TYA
+    AND #31
+    STA q_wr
+.dw_rel
+IF BEDC
+    LDA bd_cur                  \ (the bed, s47: the request rides with the queued op; main memory, for the bed's driver)
+    STA bd_r,X
+    LDA #1
+    STA bd_q,X
+    STA bd_k
+ENDIF
+    LDA #&FF
+    STA W_own                 \ (given back: the executor may take it from here)
+    STA W_w                     \ (ret: work for the tail; was low's LW_DQ, which nothing has read since section 58)
+    RTS
+\ dw_ensure (clip): an unchanged object whose image is on: the slot shows it already, unless a jump has emptied the records since
+\ (sp_init): then it is drawn (Exile's plotter, whose logic is the original's, has nothing to do for it)
+.qc_s
+    LDA q_ud
+    ORA q_ka
+    STA R_f,X
+    LDA q_ctv
+    STA R_ct,X
+    LDA q_odd
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    STA q_t
+    LDA q_c0
+    ASL A                       \ (C = 0)
+    LDY q_ka
+    BNE q_c2
+    ADC #3                      \ (C = 0 after it: + 2 - q_t, q_t 0 or 1; no borrow)
+    SBC q_t
+    BCS q_c1                    \ (always)
+.q_c2
+    STA q_t + 1
+    LDA q_w
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    SEC
+    ADC q_t
+    SEC
+    SBC q_t + 1
+.q_c1
+    STA R_k,X
+\ R_cp = the sheet's stored column for the pair: R_k / 4 columns on from the image's first
+    LSR A
+    LSR A
+    TAY
+    LDA q_b
+    STA R_cpl,X
+    LDA q_b + 1
+    STA R_cph,X
+    TYA
+    BEQ qm_x
+.qm_1
+    CLC
+    LDA R_cpl,X
+    ADC q_h
+    STA R_cpl,X
+    BCC P% + 5
+    INC R_cph,X
+    DEY
+    BNE qm_1
+.qm_x
+    RTS
+.q_tp                           \ a teleporting object: the rectangle the plotter's resize has left (SH_T*): its rows, its first row, the first pixel counted from the image's left
+    LDA SH_TH                   \ as it is on the screen (mirrored: what is left of the image beyond its far end), the stored column that falls on
+    LSR A
+    LSR A
+    LSR A
+    STA q_m
+    CLC
+    ADC #1
+    STA R_hc,X
+    LDA SH_TB
+    LSR A
+    LSR A
+    LSR A
+    LDY q_ud
+    BEQ q_up
+    CLC
+    ADC q_m
+.q_up
+    STA R_r0,X
+    LDA SH_TA
+    AND #&F0
+    LDY q_ka
+    BEQ q_j1
+    STA q_t
+    SEC
+    LDA q_w
+    SBC q_t
+    SEC
+    SBC SH_TW
+.q_j1
+    STA q_t
+    EOR this_object_x_low
+    AND #&10
+    STA q_odd
+    CLC
+    ADC q_t
+    ROR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    STA q_c0
+    LDA this_object_x_low
+    AND #&10
+    CLC
+    ADC SH_TW
+    JMP q_rn
+.dw_ensure
+    LDX current_object
+    STX W_own
+    TXA
+    ASL A
+    ORA D_b,X
+    LDY D_c,X
+    BEQ P% + 4
+    EOR #1
+    TAY
+    LDA R_n,Y
+    BNE de_x
+    JMP dw_show
+.de_x
+    LDA #&FF
+    STA W_own
+    RTS
+\ dw_bw (o4): slot X's last op is not drawn yet: the slot given back (an ensure owns it, and the tail stops at an owned slot), the op
+\ waited for (sd_wt: shown in the next window), and then the new one.  (With interrupts off no tail can come: replaced, as before)
+.dw_bw
+    LDA #&FF
+    STA W_own
+    JSR sd_wt
+    JMP dw_bs
+\ sj_put (rq): A = the place in its cell of the first line of a hot image's span (x_a its cell, x_n8, x_nc, x_cnt, x_r, x_cp, x_ud as x_span leaves them): as many of its last cell rows as the next long
+\ slot has room for are queued as one image (hot/part.6502 sj_go), the ones before them drawn now (x_kr of them, by qh_cell: hot/loops.6502 qh_nc counts them down and comes to sj_q).  Decided once
+\ an image, so that an op's cost has a bound (hot/cutest.py).  The room (jq_g) is in two quanta of 20 cycles; an image's cost: 9 a cell row + 9 + columns x (lines + cell rows), and PGQ if a page's end
+\ may be inside a row.  Only for a long slot that does not step (else jq_g is 0), which draws every image before the next window is shown: the same picture in any order
+.sj_rt
+    LDA #1                      \ (a cell row drawn, then the rest looked at again)
+    STA x_kr
+    LSR A
+    STA x_q
+    BEQ sj_a                    \ (always)
+.sj_no
+    LDA #0                      \ (never: under 0 at once)
+    STA x_kr
+.sj_a
+    LDA #0
+    JMP qh_cell
+.sj_put
+    STA sj_a + 1
+    LDA jq_g                    \ no room for the least
+    CMP #JQ_L
+    BCC sj_no
+    LDY jq_n                    \ (nor a free entry)
+    CPY #JQN
+    BCS sj_no
+    ASL A                       \ the room in quanta (255 at the most: an entry's cost is a byte), less a page's end
+    BCC P% + 4
+    LDA #&FF
+    TAY
+    LDA x_a
+    AND #&3F
+    CLC
+    ADC x_n8
+    CMP #65
+    LDA #0
+    BCC P% + 4
+    LDA #PGQ
+    STA sj_pg + 1
+    TYA
+    SEC
+    SBC sj_pg + 1
+    STA sj_t + 1
+    LDA sj_a + 1                \ its cell rows
+    CLC
+    ADC x_cnt
+    ADC #7
+    LSR A
+    LSR A
+    LSR A
+    CMP #5                      \ (five: the first is drawn, and then again: four at the most have one page's end inside a row)
+    BCS sj_rt
+    TAX
+    ADC x_cnt                   \ (C = 0)
+    STA sj_m + 1
+    LDA sj_r9 - 1,X
+    LDY x_nc
+.sj_m
+    ADC #0
+    BCS sj_rt                   \ (over 255: the same)
+    DEY
+    BNE sj_m
+    STA x_q
+.sj_t
+    CMP #0
+    BCC sj_e
+    BEQ sj_e
+    DEX                         \ too much: without its first cell row (9 + columns x (its lines + 1)) ...
+    BEQ sj_no
+    LDA #9                      \ (C = 1)
+    SBC sj_a + 1
+    STA sj_s + 1
+    LDA x_q
+    SBC #9
+    LDY x_nc
+.sj_s
+    SBC #0                      \ (C = 1 throughout)
+    DEY
+    BNE sj_s
+    INY
+.sj_2
+    CMP sj_t + 1
+    BCC sj_3
+    BEQ sj_3
+    DEX                         \ ... and the next ones
+    BNE P% + 5
+    JMP sj_no
+    SBC x_n8                    \ (C = 1)
+    SBC x_nc
+    SBC #9
+    INY
+    BNE sj_2                    \ (always)
+.sj_3
+    STA x_q
+    STY x_kr
+    LDA sj_a + 1
+    JMP qh_cell
+.sj_q                           \ (hot/loops.6502 qh_nc: A = 0) the rows before are drawn: the rest
+    STA sj_a + 1
+    LDY x_q
+    BNE sj_e
+    JMP sj_put
+.sj_e
+    LDX x_cnt                   \ one or two lines: only behind something larger (the particles' units)
+    CPX #3
+    BCS sj_4
+    LDA jq_g
+    CMP #JQ_G - JQ_T
+    BCS sj_n2
+.sj_4
+    DEX
+    LDY xe_i                    \ (a large image at the odd alignment: its ninth column is in the next page)
+    LDA R_k,Y
+    CMP #&86
+    BEQ sj_n2
+    LDA x_ud                    \ (up-down, a page's start and the last cell row's lines too few: its operand would be under the page: drawn: dc_q)
+    BEQ sj_ud
+    LDA x_cp
+    CMP #7
+    BCS sj_ud
+    CPX #7
+    BCC sj_n2
+    TXA
+    CLC
+    ADC sj_a + 1
+    AND #7
+    CLC
+    ADC x_cp
+    CMP #7
+    BCS sj_ud
+.sj_n2
+    JMP sj_no
+.sj_ud
+    LDA x_q
+    SEC                         \ (rounded up)
+.sj_pg
+    ADC #0
+    ROR A
+    STA sj_c + 1
+    LDA jq_g
+    SEC
+.sj_c
+    SBC #0                      \ (never under 0)
+    STA jq_g
+    LDA x_a
+    ORA sj_a + 1
+    STA x_a
+    LDX xe_i
+    LDA x_q
+\ sj_w (rq): an image, or cell rows of one, into the queue of the long slot (hot/part.6502 sj_go): A = its cost in quanta of 20 cycles: 9 a cell row + 9 + columns x (lines + cell rows); X = its
+\ record; x_a its first cell with its first line in the low three bits, x_n8, x_cnt (its lines), x_r, x_cp, x_ud.  The caller has seen to the room (jq_g, two quanta each: only for a long slot that does
+\ not step, which draws every image before the next window is shown: the same picture in any order) and to a free entry
+.sj_w
+    LDY jq_wr
+    STA jq_q,Y
+    LDA R_h,X
+    STA jq_h,Y
+    LDA x_a
+    STA jq_sl,Y
+    LDA x_a + 1
+    STA jq_sh,Y
+    LDA x_cp + 1
+    STA jq_ih,Y
+    LDA x_n8
+    STA jq_w,Y
+    LDA x_ud                    \ its lines less one; bit 7: upright
+    ASL A                       \ (C = 0)
+    EOR #&80
+    ADC x_cnt
+    SBC #0                      \ (C = 0: 1)
+    STA jq_l,Y
+    CLC                         \ the image's operand: its first line's row, upright; up-down that less 7 (the engine's lines count from the cell's top)
+    LDA x_cp
+    ADC x_r                     \ (C = 0: within a page)
+    BIT x_ud
+    BVC P% + 4
+    SBC #6                      \ (C = 0: 7)
+    STA jq_il,Y
+    INY
+    TYA
+    AND #JQN - 1
+    STA jq_wr
+    INC jq_n                    \ (the entry whole before it is counted: a display end now may take it)
+    RTS
+.sj_r9
+FOR r, 1, 4 : EQUB 9 * r + 9 : NEXT
+\ qu_n1: upright, a cell row drawn by the tail: Y its lines less one: the loop's operands (hot/loops.6502 qh_cell)
+.qu_n1
+    STY x_m
+    STY qu_y + 1
+    LDA x_a
+    STA qu_eor + 1
+    STA qu_st + 1
+    CLC
+    ADC x_n8
+    STA qu_end + 1
+    LDA x_a + 1
+    STA qu_eor + 2
+    STA qu_st + 2
+    CLC
+    LDA x_r
+    ADC x_cp
+    STA qu_ld + 1
+    LDA x_cp + 1
+    ADC #0
+    STA qu_ld + 2
+    TYA
+    SEC
+    ADC x_r
+    STA x_r
+    JMP qu_y
+.x_span                         \ (s46: a span of a record: hot/dx.6502 sets x_*)
+    LDA x_l0
+    LSR A
+    LSR A
+    LSR A
+    TAY
+    CLC
+    LDA x_cb
+    ADC r576l,Y
+    STA x_a
+    LDA x_cb + 1
+    ADC r576h,Y
+    WRAPA
+    STA x_a + 1
+    LDA x_l0
+    AND #7
+    LDY x_hot
+    BNE P% + 5
+    JMP xs_stg                  \ (T2: staged first, hot/sp.6502 xs_stg) (o5: a sheet image's span: AUX's sheet loop, spr/ax.6502 ax_span, through the thunk; A = the first
+    TAY                         \ line's place in its cell)
+    LDA x_nc                    \ (hot: 8 x the columns, the screen's low byte at a cell row's end)
+    ASL A
+    ASL A
+    ASL A
+    STA x_n8
+    LDA x_cnt                   \ (E49: a large image's by lines)
+    JMP ln_go
+\ (o5: qs_down .. q_xz, the sheet loop's set-up and column steps, are AUX's now: spr/ax.6502; qs_q, the sheet jobs, gone)
+\ ---- q_locate: Y = the sprite, A = its way round across (0, 1); the palette is this_object_palette,X: where its
+\ rectangles are: a hot image's at each pixel alignment (q_hot = 1), if it is kept; else the sheet's (q_hot = 0),
+\ and the colour table for the palette this way round.  The image's key (q_ks, q_kp, q_ka), its width (q_w:
+\ pixels less one, in the top four bits) and rows (q_h)
+.cg_hit                         \ (s48: ct_get's hit, here within its loop's reach)
+    LDA sp_xt,X
+    STA q_ctv
+    JMP q_fd
+.ql_cold
+    LDX q_ks
+    LDA sp_sl,X
+    STA q_b
+    LDA sp_sh,X
+    AND #&BF                    \ (E42: bit 6 its mark)
+    STA q_b + 1
+    LDA #0
+    STA q_hot
+\ ct_get: the colour table (q_ct's operand: its place in sp_ct) for the palette q_kp, this way round (q_ka): one made
+\ already, or made now in the place of the oldest
+.ct_get
+    LDX #15
+    LDA q_kp
+.cg_1
+    CMP ct_p,X
+    BNE cg_2
+    LDA ct_a,X
+    CMP q_ka
+    BEQ cg_hit
+    LDA q_kp
+.cg_2
+    DEX
+    BPL cg_1
+    LDA #16                     \ (s46: not a table a record uses: hot/dx.6502; sixteen tries at most)
+    STA cu_n
+    LDX ct_n
+.cg_n
+    INX
+    TXA
+    AND #15
+    STA ct_n
+    TAX
+    DEC cu_n
+    BEQ cg_u                    \ (sixteen tries: made anew in place X even if a record uses it.  s48: counted over the whole
+.cg_j                           \ recording, cg_n's runs less cg_j's: none.  docs/minimal-port-plan.md section 44)
+    JSR ct_used
+    BCS cg_n
+.cg_u
+    LDA q_ka
+    STA ct_a,X
+    LDA q_kp
+    STA ct_p,X
+    LDA sp_xt,X                 \ (q_ct's operand: the table's entries start at its number's bits 7, 4, 3, 0)
+    STA q_ctv
+    LDY q_ka                    \ (o5) the table made in AUX's sp_ct (spr/ax.6502 ax_ct, through the thunk: A the palette, X the table,
+    LDA q_kp                    \ Y across)
+    JSR TH_CT
+    JMP q_fd

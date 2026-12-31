@@ -1,0 +1,1041 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -1781,899 +1781,23 @@
+ 
+ ;;  If the object is teleporting, randomise its sprite accordingly
+ .plot_sprite_resize_if_teleporting
+-{
+-    LDA this_object_flags-2,X ; # X = 3, &70 this_object_flags_old; X
+-                              ; = 2, &6f this_object_flags 
+-    AND #$10                  ; is the object teleporting?
+-    BEQ L0D4A                 ; if not, skip to plot_sprite_continued
+-.L0D04
+-    TXA
+-    AND #$01
+-    TAY
+-    LDA this_object_timer,Y ; Y = 1, &13 this_object_timer_old; Y = 0,
+-                            ; &12 this_object_timer
+-    CPX #$02
+-    BCS L0D15
+-    STA zp_various_9c
+-    LSR A
+-    LSR A
+-    ADC zp_various_9c ; alter this_object_timer, not
+-                      ; this_object_timer_old
+-.L0D15
+-    AND #$07
+-    TAY
+-    LDA this_sprite_height-2,X ; # X = 3, &4e this_sprite_height_old ;
+-                               ; X = 2, &4d this_sprite_height
+-                               
+-.L0D1A
+-    LSR A
+-    DEY
+-    BPL L0D1A
+-    ROL A
+-    STA zp_various_9c
+-    LDA this_sprite_height-2,X ; # X = 3, &4e this_sprite_height_old ;
+-                               ; X = 2, &4d this_sprite_height
+-                               
+-    SEC
+-    SBC zp_various_9c
+-    LSR A
+-    AND used_in_redraw_0ba1,X ; X = 3, &0ba4 (&f8), X = 2 &0ba3 (&f8)
+-                              
+-    PHA
+-    CLC ; alter the sprite position and the height of the sprite based
+-        ; on the timer
+-    ADC this_sprite_b-2,X ; X = 3, &62 this_sprite_b_old ; X = 2, &61
+-                          ; this_sprite_b 
+-    ADC #$00
+-    STA this_sprite_b-2,X ; # X = 3, &62 this_sprite_b_old ; X = 2,
+-                          ; &61 this_sprite_b 
+-    PLA
+-    ADC this_object_y_low-2,X  ; X = 3, &52 this_object_y_low_old; X =
+-                               ; 2, &51 this_object_y_low 
+-    STA this_object_y_low-2,X ; # X = 3, &52 this_object_y_low_old; X
+-                              ; = 2, &51 this_object_y_low 
+-    BCC L0D3B
+-    INC this_object_y-2,X ; # X = 3, &56 this_object_y_old; X = 2, &55
+-                          ; this_object_y 
+-.L0D3B
+-    LDA zp_various_9c
+-    AND used_in_redraw_0ba1,X ; X = 3, &0ba4 (&f8), X = 2 &0ba3 (&f8)
+-                              
+-    STA this_sprite_height-2,X ; # X = 3, &4e this_sprite_height_old ;
+-                               ; X = 2, &4d this_sprite_height
+-                               
+-    DEX
+-    DEX
+-    BPL L0D04                   ; now do it again for x direction
+-    INX
+-    INX
+-    INX
+-    INX
+-.L0D4A
+-    JMP plot_sprite_continued
+-}
+-
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-
+-.plot_sprite
+-    LDX #$03             ; first X = 3, previous ; then X = 2, current
+-    ASL skip_sprite_calculation_flags
+-;; Calculate various variables for the sprite, both for its previous
+-;; and current location. We determine the screen address at which to
+-;; plot, and whether the sprite crosses the edge of the screen - if
+-;; so, we alter its size accordingly.
+-.plot_sprite_calculation_loop
+-    BCS plot_sprite_skip_calculations
+-    CPX #$02                    
+-    BCC plot_sprite_continued   ; taken if X<2 (and therefore done)
+-    LDY this_object_sprite-2,X  ; this_object_sprite/this_object_sprite_old
+-    LDA sprite_height_lookup,Y  ; C=?? A=h7 h6 h5 h4 h3 h2 h1 h0
+-    LSR A                       ; C=h0 A=00 h7 h6 h5 h4 h3 h2 h1
+-    LDA sprite_width_lookup,Y   ; C=h0 A=w7 w6 w5 w4 w3 w2 w1 w0
+-    ROR A                       ; C=w0 A=h0 w7 w6 w5 w4 w3 w2 w1
+-    AND #$80                    ; C=w0 A=h0 00 00 00 00 00 00 00
+-    ROR A                       ; C=00 A=w0 h0 00 00 00 00 00 00
+-    EOR this_object_flipping_flags-2,X ; swap based on object flip
+-                                       ; flags? (So sprite can be
+-                                       ; flipped as part of its
+-                                       ; definition??)
+-    STA this_sprite_flipping_flags-2,X ; save for the sprite
+-    ASL A                        ; C = X flip flag?
+-    STA this_sprite_partflip-2,X ; # X = 3, &66
+-                                 ; this_sprite_vertflip_old ; X = 2,
+-                                 ; &65 this_sprite_partflip
+-    LDA sprite_width_lookup,Y    
+-    AND #%11110000            ; mask off actual width??
+-    STA this_sprite_width-2,X ; # X = 3, &4c this_sprite_width_old ; X
+-                              ; = 2, &4b this_sprite_width
+-    LDA sprite_height_lookup,Y
+-    AND #%11111000             ; mask off actual height?
+-    STA this_sprite_height-2,X ; # X = 3, &4e this_sprite_height_old ;
+-                               ; X =2, &4d this_sprite_height
+-    LDA sprite_offset_a_lookup,Y
+-    STA this_sprite_a-2,X ; # X = 3, &60 this_sprite_a_old; X = 2, &5f
+-                          ; this_sprite_a 
+-    LDA sprite_offset_b_lookup,Y
+-    STA this_sprite_b-2,X ; # X = 3, &62 this_sprite_b_old ; X = 2,
+-                          ; &61 this_sprite_b 
+-    JMP plot_sprite_resize_if_teleporting
+-    ; plot_sprite_resize_if_teleporting comes straight back here
+-.plot_sprite_continued
+-    LDA this_object_y_low-2,X ; # X = 3, &52 this_object_y_low_old; X
+-                              ; = 2, &51 this_object_y_low 
+-    AND used_in_redraw_0ba1,X ; always mask with $f8? - extract
+-                              ; character row index
+-    SEC
+-    SBC screen_offset_y_low-2,X ; X = 3, &0b94
+-                                ; screen_offset_y_low_old, X = 2,
+-                                ; &0b93 screen_offset_y_low
+-    STA this_object_screen_y_low-2,X ; X = 3, &5a
+-                                     ; this_object_screen_y_low_old ;
+-                                     ; X = 2 &59
+-                                     ; this_object_screen_y_low
+-    LDA this_object_y-2,X ; # X = 3, &56 this_object_y_old; X = 2, &55
+-                          ; this_object_y 
+-    SBC screen_offset_y-2,X ; X = 3, &0b98 screen_offset_y_old; X = 2,
+-                            ; &0b97 screen_offset_y 
+-    STA this_object_screen_y-2,X ; X = 3, &5e this_object_screen_y_old
+-                                 ; ; X = 2, &5d this_object_screen_y
+-    LDA this_object_screen_y_low-2,X ; X = 3, &5a
+-                                     ; this_object_screen_y_low_old ;
+-                                     ; X = 2 &59
+-                                     ; this_object_screen_y_low
+-    CLC
+-    ADC this_sprite_height-2,X ; X = 3, &4e this_sprite_height_old ; X
+-                               ; = 2, &4d this_sprite_height
+-    STA screen_address
+-    LDA this_object_screen_y-2,X ; X = 3, &5e this_object_screen_y_old
+-                                 ; ; X = 2, &5d this_object_screen_y
+-    ADC #$00
+-    STA screen_address+1
+-    BMI L0E06
+-    BCS L0DF0
+-    LDA screen_address
+-    SEC
+-    SBC plot_sprite_screen_address_offsets_low,X
+-    STA screen_address
+-    LDA screen_address+1
+-    SBC plot_sprite_screen_address_offsets,X
+-    STA screen_address+1
+-    BEQ L0DD3
+-    BPL plot_sprite_skip_calculations
+-.L0DBC
+-    LDA this_object_screen_y_low-2,X ; X = 3, &5a
+-                                     ; this_object_screen_y_low_old ;
+-                                     ; X = 2 &59
+-                                     ; this_object_screen_y_low
+-.L0DBE
+-    CLC
+-    ADC plot_sprite_screen_location_offsets_low,X
+-    STA this_object_screen_y_low-2,X ; X = 3, &5a
+-                                     ; this_object_screen_y_low_old ;
+-                                     ; X = 2 &59
+-                                     ; this_object_screen_y_low
+-    LDA this_object_screen_y-2,X ; X = 3, &5e this_object_screen_y_old
+-                                 ; ; X = 2, &5d this_object_screen_y
+-    ADC plot_sprite_screen_location_offsets,X
+-    STA this_object_screen_y-2,X ; X = 3, &5e this_object_screen_y_old
+-                                 ; ; X = 2, &5d this_object_screen_y
+-.plot_sprite_skip_calculations
+-    ROL skip_sprite_calculation_flags
+-    DEX ; do it again for X =2
+-    BMI plot_sprite_after_calculations
+-    JMP plot_sprite_calculation_loop
+-.L0DD3
+-    LDA screen_address
+-    SBC this_sprite_height-2,X ; X = 3, &4e this_sprite_height_old ; X
+-                               ; = 2, &4d this_sprite_height
+-    BCS plot_sprite_skip_calculations
+-    EOR used_in_redraw_0ba1,X ; # X = 3, &0ba4 (&f8), X = 2 &0ba3
+-                              ; (&f8) 
+-    STA this_sprite_height-2,X ; X = 3, &4e this_sprite_height_old ; X
+-                               ; = 2, &4d this_sprite_height
+-    LDA this_sprite_partflip-2,X ; X = 3, &66 this_sprite_vertflip_old
+-                                 ; ; X = 2, &65 this_sprite_partflip
+-    BPL L0DBC
+-    LDA screen_address
+-    SEC
+-    SBC used_in_redraw_0ba1,X ; # X = 3, &0ba4 (&f8), X = 2 &0ba3
+-                              ; (&f8) 
+-    ADC this_sprite_b-2,X ; X = 3, &62 this_sprite_b_old ; X = 2, &61
+-                          ; this_sprite_b 
+-    ADC #$00
+-    STA this_sprite_b-2,X ; # X = 3, &62 this_sprite_b_old ; X = 2,
+-                          ; &61 this_sprite_b 
+-    BCC L0DBC
+-.L0DF0
+-    LDA screen_address
+-    STA this_sprite_height-2,X ; # X = 3, &4e this_sprite_height_old ;
+-                               ; X = 2, &4d this_sprite_height
+-    LDA this_sprite_partflip-2,X ; X = 3, &66 this_sprite_vertflip_old
+-                                 ; ; X = 2, &65 this_sprite_partflip
+-    BMI L0E00
+-    LDA this_sprite_b-2,X ; # X = 3, &62 this_sprite_b_old ; X = 2,
+-                          ; &61 this_sprite_b 
+-    SBC this_object_screen_y_low-2,X ; X = 3, &5a
+-                                     ; this_object_screen_y_low_old ;
+-                                     ; X = 2 &59
+-                                     ; this_object_screen_y_low
+-    ADC #$00
+-    STA this_sprite_b-2,X ; # X = 3, &62 this_sprite_b_old ; X = 2,
+-                          ; &61 this_sprite_b 
+-.L0E00
+-    LDA #$00
+-    STA this_object_screen_y-2,X ; X = 3, &5e this_object_screen_y_old
+-                                 ; ; X = 2, &5d this_object_screen_y
+-    BEQ L0DBE
+-.L0E06
+-    SEC
+-    BCS plot_sprite_skip_calculations
+-.plot_sprite_after_calculations
+-    LDA skip_sprite_calculation_flags
+-    AND #$0F
+-    BEQ consider_whether_object_has_changed
+-    AND #$05
+-    BEQ object_needs_redrawing
+-    LDA skip_sprite_calculation_flags
+-    AND #$0A
+-    BEQ object_needs_redrawing
+-    RTS
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-.consider_whether_object_has_changed
+-    LDA this_object_y_low
+-    EOR this_object_y_low_old   ; y_low ?
+-    AND #$F8                    ; 3 fractional bits?
+-    BNE object_needs_redrawing
+-    LDA this_object_x_low
+-    EOR this_object_x_low_old   ; x_low ?
+-    AND #$F0                    ; 4 fractional bits?
+-    BNE object_needs_redrawing
+-    LDA this_object_y
+-    EOR this_object_y_old       ; y ?
+-    BNE object_needs_redrawing
+-    LDA this_object_x
+-    EOR this_object_x_old       ; x ?
+-    BNE object_needs_redrawing
+-    LDA this_object_sprite
+-    EOR this_object_sprite_old  ; sprite ?
+-    BNE object_needs_redrawing
+-    LDA this_object_palette
+-    EOR this_object_palette_old ; palette ?
+-    BNE object_needs_redrawing
+-    LDA this_object_flipping_flags
+-    EOR this_object_flipping_flags_old ; flipping ?
+-    BNE object_needs_redrawing
+-    LDA this_object_flags
+-    ORA this_object_flags_old
+-    AND #$10
+-    BNE object_needs_redrawing  ; if either is teleporting?
+-    LDA this_sprite_width_old   ; sprite width?
+-    CMP this_sprite_width
+-    BCS redraw_object_resized_sprite
+-    LDA this_sprite_flipping_flags ; this_sprite_b
+-    EOR scroll_square_x_velocity_high
+-    BMI L0E66
+-    LDA this_sprite_a
+-    ADC this_sprite_width_old
+-    ADC #$10
+-    ADC #$00
+-    STA this_sprite_a
+-.L0E66
+-    LDA this_sprite_width
+-    SEC
+-    SBC this_sprite_width_old
+-    SBC #$10
+-    STA this_sprite_width
+-    LDA scroll_square_x_velocity_high
+-    BMI L0EB6
+-    LDA this_sprite_width_old
+-    CLC
+-    ADC #$10
+-    ADC this_object_screen_x_low
+-    STA this_object_screen_x_low
+-    BCC L0EB6
+-    INC this_object_screen_x
+-    JMP L0EB6
+-.object_needs_redrawing
+-    JMP object_needs_redrawing_in
+-.redraw_object_resized_sprite
+-
+-; is the new sprite taller than the old one?
+-
+-    LDA this_sprite_height_old  ; old height
+-    CMP this_sprite_height      ; new height
+-    BCS L0ECB                   ; taken if old height < new height
+-    LDA this_sprite_partflip    ; this_sprite_vertflip_old
+-    EOR scroll_square_y_velocity_high
+-    BMI L0E9C
+-    LDA this_sprite_b           
+-    ADC this_sprite_height_old
+-    ADC #$08
+-    ADC #$00
+-    STA this_sprite_b           
+-.L0E9C
+-    LDA this_sprite_height
+-    SEC
+-    SBC this_sprite_height_old
+-    SBC #$08
+-    STA this_sprite_height
+-    LDA scroll_square_y_velocity_high
+-    BMI L0EB6
+-    LDA this_sprite_height_old
+-    CLC
+-    ADC #$08
+-    ADC this_object_screen_y_low
+-    STA this_object_screen_y_low
+-    BCC L0EB6
+-    INC this_object_screen_y
+-.L0EB6
+-    LDA #$0A
+-    STA skip_sprite_calculation_flags
+-.object_needs_redrawing_in
+-    LDA #$02
+-    STA plotter_x
+-    LDA #$00
+-    STA $00
+-    PHA
+-    TSX
+-    STX copy_of_stack_pointer_6a
+-.object_redrawing_loop
+-    DEC plotter_x
+-    BPL do_the_plotting
+-    PLA
+-.L0ECB
++; (MIN, docs/minimal-port-plan.md section 14: the background is the playfield bank's.  The original's loop set up each
++; entering square's sprite, palette and place for plot_background_square, which draws nothing here: the handlers of the
++; entering squares are run by redraw_screen's determine_background, not by this.  What is left: the count as the loop
++; left it, and X as change_display_mode left it)
++.plot_background_strip_from_cache
++    LDX #&FF
++    STX strip_length
+     RTS
+-    
+-;;  Plot an object or the background
+-.do_the_plotting
+-
+-    LDX plotter_x     ; first X = 1, previous ; then X = 0, current
+-    LDA skip_sprite_calculation_flags
+-    AND plot_sprite_when_to_flags_and,X ; should we actually plot it?
+-    BNE object_redrawing_loop           ; if not, continue
+-    LDA this_sprite_a,X                 ; this_sprite_a(_old)
+-
+-; A = abcdefgh
+-;
+-; Byte offset = fghab (32 bytes per line)
+-; Pixel offset = cd (4 pixels/byte)
+-
+-    ASL A                       ; a bcdefgh0 
+-    ADC #$00                    ; 0 bcdefgha
+-    ASL A                       ; b cdefgha0
+-    ADC #$00                    ; 0 cdefghab
+-    AND #$1F                    ; 0 000fghab
+-    STA sprite_row_byte_offset  ; byte offset into row
+-    
+-;;  Use the palette value to set up zero page &00 &01 &10 &11 &02 &20
+-;;  &22 with pixel values representing the four colours in the palette
+-
+-; Each sprite is 2bpp. Each sprite pixel is an index into this
+-; per-sprite palette:
+-;
+-; 0 = background
+-; 1 = pair right
+-; 2 = pair left
+-; 3 = primary
+-;
+-; The background is fixed - it's always colour 0.
+-;
+-; The primary colour is chosen directly - it's the top four bits of
+-; the sprite's palette.
+-;
+-; The pair colours come from the `palette_value_to_pixel_lookup'
+-; table, indexed by the bottom four bits of the sprite's palette. Each
+-; entry is a Mode 2 pixel value; its left pixel is the colour of index
+-; 2, and its right pixel is the colour of index 1.
+-;
+-; Each sprite data byte is ABCDabcd (4 pixels: Aa Bb Cc Dd). Aa and Bb
+-; are masked out, leaving 00CD00cd. Then each of Cc and Dd are
+-; processed separately.
+-;
+-; So, for Cc (left)       And for Dd (right):
+-;                                  
+-; | C | c | Idx | Val |   | D | d | Idx | Val |
+-; |---+---+-----+-----|   |---+---+-----+-----|
+-; | 0 | 0 |  0  | $00 |   | 0 | 0 |  0  | $00 |
+-; | 0 | 1 |  1  | $01 |   | 0 | 1 |  1  | $02 |
+-; | 1 | 0 |  2  | $10 |   | 1 | 0 |  2  | $20 |
+-; | 1 | 1 |  3  | $11 |   | 1 | 1 |  3  | $22 |
+-;
+-; So once the data has been masked out, the `Val' values are in hand.
+-; They are used directly as ZP addresses to look up Mode 2 pixel
+-; values as follows. L is the index (see above) for the left pixel,
+-; and R the same for the right.
+-;
+-; | Val | L | R |
+-; |-----+---+---|
+-; | $00 | 0 | 0 |
+-; | $01 | 1 | 0 |
+-; | $10 | 2 | 0 |
+-; | $11 | 3 | 0 |
+-; | $02 | 0 | 1 |
+-; | $20 | 0 | 2 |
+-; | $22 | 0 | 3 |
+-;
+-; Then add some masking and stuff...
+-
+-    LDA this_object_palette,X   ; this_object_palette(_old)
+-    LSR A                     
+-    LSR A
+-    LSR A
+-    LSR A
+-    TAY                         ; Y = primary colour 
+-
+-    LDA pixel_table,Y           ; map primary colour (0-15) to Mode 2
+-                                ; pixel value with that colour in both
+-                                ; pixels
+-    AND #$55                    
+-    STA $11                     ; &11 - primary colour right pixel
+-    ASL A                       
+-    STA $22                     ; &22 - primary colour left pixel
+-    
+-    LDA this_object_palette,X   ; this_object_palette(_old)
+-    AND #$0F                    ; Y = (palette>>0)&15 - pair index
+-    TAY
+-    LDA palette_value_to_pixel_lookup,Y ; get pair
+-    AND sprite_and              ; 00111111 or 11111111
+-    TAY                         
+-    AND #$55                    ; get right pixel
+-    STA $01                     ; right 1
+-    ASL A
+-    STA $02                     ; left 1
+-    TYA
+-    AND #$AA                    ; get left pixel
+-    STA $20                     ; left 2
+-    LSR A
+-    STA $10                     ; right 2
+-
+-    LDA this_sprite_flipping_flags,X ; this_sprite_flipping_flags(_old)
+-    STA this_sprite_partflip         ; plot_flipping_flags - bit 7=X
+-                                     ; flip, bit 6=Y flip
+-    LSR A                            ; 0XY.....
+-    LSR A                            ; 00XY....
+-    LSR A                            ; 000XY...
+-
+-; Initially, pixels need swapping if the object is X-flipped.
+-
+-; If it's X-flipped, swap only if the width is odd - the effective
+-; start coordinate will then be the opposite parity from the screen X
+-; coordinate.
+-
+-    AND this_sprite_width,X     ; this_sprite_width(_old)
+-
+-; If screen X coordinate is odd, invert the flag.
+-
+-    EOR this_object_screen_x_low,X ; this_object_screen_x_low(_old)
+-
+-; I'm prepared to believe that this is correct ;)
+-
+-    EOR this_sprite_a,X         ; this_sprite_a(_old)
+-
+-    AND #$10                    ; combination of all of the above
+-    BEQ dont_swap               ; branch taken if pixel values are OK
+-
+-    ; Swap. $00 is shared; there's only 3 pairs.
+-    
+-    LDA $02:LDY $01:STA $01:STY $02
+-    LDA $20:LDY $10:STA $10:STY $20
+-    LDA $22:LDY $11:STA $11:STY $22
+-    
+-.dont_swap
+-
+-;;  Calculate the offset between rows in the sprite
+-
+-    LDA #$20:LDY #$00           ; $0020 - +32
+-    BIT this_sprite_partflip    ; test .Y......
+-    BVS L0F41                   ; taken if Y set
+-    LDA #$E0:DEY                ; $ffe0 - -32
+-.L0F41
+-
+-    STA L107C+1                 ; fix up ADC# for LSB
+-    STY L1084+1                 ; fix up ADC# for MSB
+-    
+-;;  Calculate the sprite address
+-
+-; Put starting Y coord in A - either the sprite height, or 0,
+-; depending on whether it's flipped.
+-
+-    LDA this_sprite_height,X    ; this_sprite_height(_old)
+-    BVC L0F4D                   ; taken if Y was clear above
+-    LDA #$00                    ; 
+-.L0F4D
+-    CLC                 ; 
+-    ADC this_sprite_b,X ; add sprite data Y coordinate
+-    ADC #$00            ; add carry - note that there will only be
+-                        ; carry when starting from this_sprite_height
+-                        ; (rather than $00), in which case the bottom
+-                        ; 3 bits will be clear (see
+-                        ; plot_sprite_calculation_loop)
+-    ASL A               ; |
+-    ADC #$00            ; | yyYYY0xx -> yYYY0xxy
+-    ASL A               ; |
+-    ADC #$00            ; | yYYY0xxy -> YYY0xxyy
+-    STA zp_various_9d   ; 
+ 
+-    AND #%11100000      ; | YYY0000 (LSB of y*32)
+-    ORA sprite_row_byte_offset
+-    ADC #LO(sprite_data)        ; get LSB of sprite address
+-    STA line_loop+1             ; sprite_address
+-    LDA zp_various_9d           ; YYY0xxyy
+-    AND #%00001111              ; 0000xxyy (MSB of y*32)
+-    ADC #HI(sprite_data)        ; 
+-    STA line_loop+2             ; self modifying code
+-    
+-;;  Calculate the number of bytes in a line of the sprite
+-
+-    LDA this_object_screen_x_low,X ; this_object_screen_x_low(_old)
+-    AND #$10                       ; LSb
+-    ADC this_sprite_width,X        ; this_sprite_width(_old)
+-    STA velocity_signs_OR_pixel_colour
+-    ROR A                       
+-    AND #$F0                    
+-    LSR A                       ; width*8?
+-    STA zp_various_a0
+-    LDA this_sprite_a,X      ; this_sprite_a(_old)
+-    AND #$30                 ; sprite data pixel X coordinate bits 0/1
+-    ADC this_sprite_width,X  ; this_sprite_width(_old) - get inclusive
+-                             ; width including an extra pixel if
+-                             ; starting on an odd X coordinate
+-    ROR A                    ; wwwww000
+-    LSR A                    ; 0wwwww00
+-    LSR A                    ; 00wwwww0
+-    LSR A                    ; 000wwwww
+-    TAY                      ; 
+-    LSR A                    ; /2
+-    LSR A                    ; /4 (since 4 pixel/byte)
+-    STA bytes_per_line_in_sprite ; 
+-    
+-;;  Calculate the number of bytes in a line on the screen. The sprite data is
+-;;  unpacked into the stack - we also calculate where to put it.
+-
+-    LDA this_sprite_width,X     ; this_sprite_width(_old)
+-    LSR A                       ; 
+-    LSR A                       ; 
+-    LSR A                       ; 
+-    LSR A                       ; remove the fractional bits
+-    STA zp_various_9d           ; sprite width in pixels
+-    TYA                         ; 
+-    AND #$03                    ; remainder due to 4 pixels/byte
+-    CLC                         ; 
+-    ADC copy_of_stack_pointer_6a ; 
+-    SBC #$01
+-    STA L1051+1 ; self modifying code
+-    TAX
+-    INX
+-    SBC zp_various_9d
+-    SBC #$02
+-    STA L1054+1 ; self modifying code
+-    LDY #$CA    ; &ca = DEX (right facing)
+-    BIT this_sprite_partflip    ; plot_flipping_flags
+-    BPL L0FAF                   ; 
+-    TAX
+-    DEX
+-    LDY #$E8                    ; &e8 = INX (left facing)
+-.L0FAF
+-    LDA velocity_signs_OR_pixel_colour
+-    AND #$10
+-    BEQ L0FB9
+-    STY L0FB8 ; self modifying code
+-.L0FB8 INX    ; either INX or DEX from &0fb5
+-.L0FB9
+-    STX bytes_per_line_on_screen ; 
+-    STY L105C                    ; self modifying code
+-    STY L1060                    ; self modifying code
+-;;  Calculate the number of lines in the sprite
+-    LDX plotter_x
+-    LDA this_sprite_height,X    ; this_sprite_height(_old)
+-    LSR A                       ; 
+-    LSR A                       ; 
+-    LSR A                       ; remove the fractional bits
+-    STA lines_in_sprite
+-    
+-;; Calculate the screen address of the sprite.
+-;;
+-;; 3 fractional bits for Y.
+-
+-    LDA this_object_screen_y_low,X ; this_object_screen_y_low(_old)
+-    CLC                            ; LSB of Y*8
+-    ADC this_sprite_height,X       ; this_sprite_height(_old)
+-    STA screen_address             ; LSB address
+-    
+-    LDA this_object_screen_y,X  ; this_object_screen_y(_old)
+-    ADC #$00                    ; MSB of Y*8
+-    STA screen_address+1        ; MSB address
+-    
+-    JSR scroll_screen           ; 
+-
+-; Currently have (Y+sprite_height)*8 in screen_address
+-
+-    LDA screen_address          
+-    LSR screen_address+1:ROR A  ; (Y+sprite_height)*4
+-    LSR screen_address+1:ROR A  ; (Y+sprite_height)*2
+-    LSR screen_address+1:ROR A  ; Y+sprite_height
+-    TAY                         ; save LSB (for row)
+-    AND #$07                    ; get scanline, 0-7, in character row
+-    ORA zp_various_a0           ; width*8
+-    STA sprite_dest_offset      ; use that as the offset
+-    ORA #$07                    ; get equivalent for scanline 7 in the
+-                                ; row
+-    STA sprite_initial_dest_offset ; that's the initial value for dest
+-                                   ; offset after moving to previous
+-                                   ; row
+-    LDA this_object_screen_x_low,X ; this_object_screen_x_low(_old)
+-    AND #$E0                       ; %11100000
+-    ADC screen_start_square_x_low_copy ;
+-    STA screen_address                 ; 
+-    TYA                                ; get LSB (for row) back again
+-    AND #$F8                           ; get just the character row part
+-    EOR this_object_screen_x,X         ; this_object_screen_x(_old) -
+-                                       ; ??guess this must just be
+-                                       ; 1-3 bits??
+-    ADC some_screen_address_offset     ; ??add scrolling offset MSB,
+-                                       ; pre-scaled??
+-
+-;; Ignoring the X coordinate's contribution, the accumulator value is
+-;; a row-aligned scanline coordinate: 0, 8, 16, 24, etc. Each
+-;; character rows is 512 ($200) bytes, so divide this value by 4 to
+-;; get the MSB of the base address for that character row.
+-;;
+-;; ??figure out the X values... they must be scaled already to make
+-;; this work??
+-
+-    ROR A:ROR screen_address           ; /2
+-    LSR A:ROR screen_address           ; /4
+-    ORA #screen_base_page              ; make a screen address
+-    STA screen_address+1               ; save it
+-.plot_lines_loop
+-    CMP #$7F                    ; check MSB
+-    BNE plot_sprite_line        ; taken if no risk of overflow out of
+-                                ; RAM area
+-
+-;; MSB is $7f, so the line being written could run over $8000.
+-
+-    LDA screen_address          
+-    CLC
+-    ADC sprite_dest_offset      ; get LSB of end point
+-    BCC plot_sprite_line        ; taken if line won't run over $8000
+-
+-;; the line being written will run over $8000, so there'll need to be
+-;; extra code to handle this.
+-
+-    STA something_plot_var      ; LSB of end point
+-
+-;; the BVC is a JMP, I think... the sprites are never wide enough to
+-;; cause a problem.
+-
+-    LDA #$50:STA L1070               ; set L1070 to BVC
+-    LDA #L109C-(L1070+2):STA L1070+1 ; set L1070 to BVC L109C
+-
+-.plot_sprite_line
+-    LDY bytes_per_line_in_sprite
+-;;  For each byte in the sprite data, unpack it onto the stack.
+-.line_loop
+-;; $ffff is actually sprite address, as modified by various places
+-;; above.
+-    LDA $FFFF,Y                 ; ABCDabcd
+-    TAX                         ; ABCDabcd ABCDabcd
+-    AND #$11                    ; 000D000d ABCDabcd
+-    STA L102B+1                 
+-.L102B LDA $FF                  ; 0D0D0D0D [mode 2]
+-    PHA                         ; push on to stack
+-    TXA                         ; ABCDabcd
+-    AND #$22                    ; 00C000c0
+-    STA L1034+1                 
+-.L1034 LDA $FF                  ; C0C0C0C0 [mode 2]
+-    PHA                         ; push on to stack
+-    TXA                         ; ABCDabcd
+-    LSR A                       ; 0ABCDabc
+-    LSR A                       ; 00ABCDab
+-    TAX                         ; 
+-    AND #$11                    ; 000B000b
+-    STA L1040+1
+-.L1040 LDA $FF                  ; 0B0B0B0B [mode 2]
+-    PHA                         ; push on to stack
+-    TXA                         ; 00ABCDab
+-    AND #$22                    ; 00A000a0
+-    STA L1049+1 
+-.L1049 LDA $FF                  ; A0A0A0A0 [mode 2]
+-    PHA                         ; push on to stack
+-    DEY                         ;
+-    BPL line_loop               ; loop for all input bytes 
+-    PHA                         ; erm...?
+-    INY                         ; Y=0
+-.L1051 STY $01ff                        ; actually &01XX from &0f99
+-.L1054 STY $01ff                        ; actually &01XX from &0fa2
+-    SEC
+-    LDY sprite_dest_offset
+-.L105A
+-    LDX bytes_per_line_on_screen
+-;;  Now take that data from the stack and plot it to the screen - if
+-;;  the plotting mode is set to overwrite, just plot it, otherwise
+-;;  consider what is there already - if it's background data (&80 is
+-;;  set), don't.
+-.plot_screen_loop
+-.L105C DEX                     ; actually either DEX or INX from &0fbb
+-    LDA $100,X                 ; get left/right pixel from stack
+-.L1060 DEX                     ; actually either DEX or INX from &0fbe
+-    ORA $100,X                 ; mask in other pixel from stack
+-
+-;; This snippet is either EOR/BMI or BMI/EOR. `change_display_mode'
+-;; toggles between them.
+-;;
+-;; When EOR/BMI, the write will be skipped if this would replace
+-;; background on screen with sprite begin drawn.
+-;;
+-;; When BMI/EOR, this is background, and write will replace whatever's
+-;; on screen (though this isn't quite a perfect check as the N flag
+-;; only covers the left pixel - and you can sometimes tell).
+-
+-.L1064 EOR (screen_address),Y   ; read the current screen data
+-.L1066 BMI L106A ; actually either "EOR, BMI &106a" or "BMI &1068, EOR" from &10f0
+-.L1068:
+-    STA (screen_address),Y ; plot the sprite to screen depending on plotting mode
+-.L106A
+-    TYA                         ; offset in character row
+-    SBC #$08                    ; next column
+-    TAY                         ; 
+-    BCS plot_screen_loop        ; taken if offset>=0
+-
+-.L1070 LDX copy_of_stack_pointer_6a ; actually either "LDX &6a" or "BVC L109C" from &10c5, &10c5 or &1016, &101b
+-.L1072
+-    TXS                         ; reset stack pointer
+-    DEC lines_in_sprite
+-    BMI plotting_done           ; any more lines to do? if not, leave
+-    DEC find_carry              ; next screen line next time
+-    
+-;; adjust sprite data address in initial LDA in sprite loop
+-
+-    LDA line_loop+1
+-.L107C ADC #$20 ; actually ADC #sprite_byte_offset_between_rows from &0f41
+-    STA line_loop+1
+-    
+-    LDA line_loop+2
+-.L1084 ADC #$00 ; actually ADC #sprite_byte_offset_between_rows_h from &0f44
+-    STA line_loop+2
+-    
+-;; if in line 7 of character row, when the BCS at L1070-2 falls
+-;; through, Y=$ff; line 6, $fe ... line 0, $f8. So if Y<$f9, Y=$f8,
+-;; meaning that was line 0 of the character row, so it's time to
+-;; advance to the previous character row.
+-
+-    CPY #$F9
+-    BCS plot_sprite_line
+-    LDA zp_various_a0
+-    STA find_carry
+-    ; there are $200 bytes per line...
+-    LDA screen_address+1 
+-    SBC #$01                    ; actually SBC #2 - the BCS fell
+-                                ; through, so carry is clear
+-    ORA #screen_base_page       
+-    STA screen_address+1
+-    JMP plot_lines_loop         ; do it all again for the next line
+-
+-.L109C
+-
+-;; this handles the case where the line straddles $8000. This case is
+-;; handled in two passes: pass 1, just let the data get written to
+-;; $8000+. Pass 2, redraw the bogus part of the line at the low
+-;; address. Then after pass 2 put everything back as it was and carry
+-;; on.
+-
+-;; Could be either pass...
+-
+-    LDA screen_address+1        ; get screen address MSB
+-    CMP #$7F                    ; set C if >=$7f, i.e., pass 1
+-    EOR #screen_size_pages-1    ; toggle between $7f and $40/$60,
+-                                ; setting address for next pass
+-    STA screen_address+1        ; save new MSB
+-    BCC L10B2                   ; taken if MSB was <$7f - i.e. we just
+-                                ; did pass 2
+-                                
+-;; handle end of pass 1
+-
+-    LDA screen_address          ; get screen address LSB
+-    STA some_other_plot_var     ; save for pass 2
+-    LDA #$00                    ; reset screen address LSB
+-    STA screen_address          ; screen address now $4000 or $6000
+-    LDY something_plot_var      ; LSB of starting address - this will
+-                                ; do as the dest offset now, and the
+-                                ; carry check will prevent writing to
+-                                ; <$4000 or <$6000 and bail out at the
+-                                ; appropriate column
+-    BCS L105A                   ; JMP, in effect
+-    
+-.L10B2
+-
+-;; handle end of pass 2
+-
+-    LDA some_other_plot_var     ; get screen address LSB, previously
+-                                ; saved above
+-    STA screen_address          ; restore screen adress LSB
+-    LDX copy_of_stack_pointer_6a ; restore X
+-    CPY #$F9                     ; same $f9 check as above
+-    BCC L10C3                    ; taken if this line is done
+-
+-;; ??don't know about the logic here? - think it keeps L109C active
+-;; for as little time as possible??
+-
+-    DEC something_plot_var
+-    CLC                         
+-    LDA lines_in_sprite         
+-    BNE L1072
+-    
+-.L10C3
+-
+-;; end of sprite, so put everything back as it was and go back to the
+-;; normal flow for an orderly exit.
+-
+-    LDA #$A6                    ; LDX $xx
+-    STA L1070                   
+-    LDA #copy_of_stack_pointer_6a ; LDX $6a
+-    STA L1070+1                   
+-    BCC L1072                   ; JMP, in effect
+-    
+-.plotting_done
+-    JMP object_redrawing_loop
+-
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-.plot_background_strip_from_cache
+-    JSR change_display_mode                         ; set display mode to "overwrite"
+-.L10D5
+-    DEC strip_length
+-    BMI change_display_mode                         ; revert display mode to "if empty", and leave
+-    LDX strip_length
+-    LDA background_strip_cache_orientation,X        ; get the square data from the cache
+-    STA square_orientation
+-    LDA background_strip_cache_sprite,X
+-    STA square_sprite
+-    JSR setup_background_sprite_values_from_08_09   ; determine which sprite/palette to use
+-    JSR plot_background_square                      ; plot the squre
+-.L10EB
+-    INC square_x                                      ; move to next square (modified from &375b)
+-    JMP L10D5
+-
+-.change_display_mode
+-    LDX #$01 ; swap &1064-1065 and &1066-&1067
+-.L10F2
+-    LDA L1064,X ; this changes the display mode between overwriting
+-    LDY L1066,X ; regardless and overwriting only if empty
+-    STA L1066,X
+-    TYA
+-    STA L1064,X
+-    DEX
+-    BPL L10F2
+-.L1102
+-    RTS
+-
+-;;  unused code
+-    JSR setup_background_sprite_values
+-.plot_background_square
+-    CPY #$19 ; is the square an empty space?
+-    BEQ L1102 ; if so, leave
+-    LDA #$00
+-    STA skip_sprite_calculation_flags
+-    LDA #$00
+-    STA this_object_flags
+-    STA this_object_flags_old
+-    JMP plot_sprite                                 ; this plots the background space
+-
+-.screen_size_low_x
+-    equb $E0
+-    equb $EA; (unused)
+-.screen_size_low_y
+-    equb $C0
+-.screen_size_x
+-    equb $07
+-    equb $EA; (unused)
+-.screen_size_y
+-    equb $03
++;; (Port: the screen_size_* tables were read only by is_object_offscreen, now unrolled with immediates)
+ 
+ ;; (unused)
+ ;; (unused)
+@@ -12318,88 +11442,48 @@
+ ;; ##############################################################################
+ ;; 6000 - 7fff is used as screen memory
+ 
+-.sprite_data
+-    equb $C0,$00,$00,$00,$32,$11,$80,$10,$00,$00,$00,$20,$06,$08,$00,$00,$01,$8C,$00,$66,$80,$00,$00,$00,$01,$02,$08,$64,$90,$80,$00,$66
+-    equb $8C,$00,$00,$00,$56,$A3,$C0,$CA,$00,$00,$00,$07,$2D,$66,$00,$00,$00,$00,$00,$60,$C0,$00,$00,$00,$01,$0B,$88,$42,$F0,$3E,$64,$4C
+-    equb $3C,$00,$00,$00,$03,$01,$19,$68,$00,$00,$13,$21,$2D,$00,$00,$00,$0B,$8D,$00,$40,$68,$00,$00,$00,$02,$AB,$00,$CB,$F8,$18,$90,$4C
+-    equb $DF,$00,$00,$00,$46,$23,$00,$1C,$00,$00,$37,$07,$06,$00,$00,$00,$CA,$35,$04,$42,$FC,$80,$00,$00,$13,$19,$0A,$E8,$74,$99,$83,$1E
+-    equb $3C,$C0,$00,$00,$46,$23,$00,$0A,$00,$00,$1F,$21,$00,$00,$00,$00,$CB,$BD,$C5,$63,$4F,$C0,$00,$00,$15,$9F,$0B,$E2,$33,$00,$87,$78
+-    equb $FF,$0C,$00,$00,$07,$83,$59,$0E,$00,$01,$3F,$07,$00,$00,$03,$0F,$4B,$AD,$F5,$7B,$6F,$E0,$00,$00,$47,$FF,$26,$C0,$65,$01,$96,$C0
+-    equb $C7,$F4,$00,$00,$04,$02,$11,$08,$00,$03,$1F,$07,$00,$00,$0F,$0F,$4A,$25,$B5,$DB,$FF,$AC,$00,$00,$4F,$FF,$4E,$80,$61,$0B,$1E,$00
+-    equb $FF,$EF,$00,$00,$06,$13,$11,$5C,$00,$21,$3F,$21,$00,$01,$0F,$0F,$4B,$AD,$A5,$4B,$7A,$9E,$80,$00,$37,$FB,$CE,$80,$F8,$01,$96,$E0
+-    equb $79,$79,$C0,$00,$06,$13,$11,$1E,$00,$07,$1F,$21,$00,$03,$1F,$2F,$4B,$AD,$85,$43,$6F,$7C,$C0,$00,$13,$F9,$8C,$40,$E0,$00,$87,$3C
+-    equb $2F,$3D,$CC,$00,$26,$03,$00,$8C,$00,$21,$3F,$07,$00,$03,$0E,$0D,$4A,$25,$04,$42,$DF,$4F,$CA,$00,$13,$F0,$8C,$10,$80,$11,$87,$1E
+-    equb $FF,$FF,$3C,$00,$04,$03,$28,$24,$00,$07,$3F,$07,$00,$07,$0F,$0F,$0B,$8D,$00,$40,$BD,$EF,$9E,$00,$0D,$F0,$8F,$00,$0C,$10,$80,$84
+-    equb $96,$C7,$F7,$00,$04,$06,$68,$30,$00,$21,$1F,$21,$00,$06,$0B,$0D,$00,$00,$00,$40,$9F,$3E,$5E,$80,$15,$F1,$AE,$00,$CC,$32,$32,$00
+-    equb $FF,$FF,$DE,$80,$40,$40,$40,$10,$00,$07,$3F,$21,$00,$11,$44,$22,$03,$0E,$00,$42,$FF,$A7,$FC,$84,$37,$EB,$CC,$01,$0E,$00,$12,$08
+-    equb $B6,$1E,$8F,$68,$60,$60,$00,$03,$00,$21,$3F,$07,$01,$0F,$0F,$0F,$0E,$0B,$08,$41,$A7,$BF,$9F,$68,$6F,$EF,$0F,$11,$CA,$00,$25,$0C
+-    equb $FF,$FF,$FF,$8E,$00,$00,$00,$CA,$00,$07,$1F,$07,$01,$0F,$0F,$0F,$88,$88,$88,$62,$6F,$9F,$3F,$F8,$07,$BF,$0D,$03,$2D,$00,$48,$44
+-    equb $69,$C7,$78,$BE,$00,$11,$91,$06,$00,$21,$3F,$07,$00,$80,$00,$90,$00,$12,$C0,$71,$CF,$FF,$EF,$FE,$11,$9B,$88,$33,$ED,$00,$4B,$0E
+-    equb $6D,$6F,$3D,$8F,$00,$23,$C0,$0C,$00,$21,$3F,$21,$30,$E8,$30,$B9,$0C,$25,$E0,$50,$6F,$8F,$D6,$AF,$01,$8A,$08,$07,$0F,$08,$00,$00
+-    equb $FF,$FF,$FF,$FF,$00,$01,$19,$1A,$11,$07,$1F,$21,$73,$FC,$73,$BB,$CE,$25,$C0,$66,$ED,$AF,$CF,$CB,$00,$0B,$8C,$FF,$8F,$1D,$FF,$FF
+-    equb $3C,$9E,$C7,$3C,$00,$23,$11,$2A,$13,$07,$3F,$07,$74,$F2,$74,$B0,$CE,$00,$31,$06,$CF,$FF,$9F,$DF,$01,$09,$00,$07,$0F,$08,$DC,$E0
+-    equb $FF,$FF,$FF,$FF,$00,$03,$59,$08,$04,$21,$3F,$07,$64,$B2,$64,$90,$ED,$FF,$E2,$FF,$7F,$BF,$DF,$7F,$22,$00,$88,$33,$6F,$11,$DD,$FF
+-    equb $E3,$3D,$0F,$E3,$00,$01,$11,$4C,$17,$21,$1F,$07,$64,$32,$32,$07,$ED,$FF,$80,$06,$7B,$3E,$7F,$1F,$74,$11,$C0,$03,$07,$00,$DC,$E0
+-    equb $FF,$FF,$FF,$FF,$00,$02,$11,$7E,$0C,$07,$3F,$07,$64,$77,$B0,$27,$EB,$FF,$EE,$FF,$2F,$E7,$3F,$BF,$40,$10,$00,$11,$46,$11,$DD,$FF
+-    equb $3C,$8F,$79,$2D,$00,$07,$00,$3C,$97,$07,$3F,$21,$64,$72,$80,$05,$EB,$00,$33,$06,$7F,$3F,$7E,$EF,$60,$10,$80,$01,$0E,$00,$CC,$00
+-    equb $FF,$FF,$FF,$FF,$00,$27,$00,$0C,$0C,$21,$1F,$21,$FE,$00,$20,$07,$E7,$25,$C0,$66,$DF,$FF,$CF,$4F,$70,$10,$C0,$00,$CC,$00,$11,$CC
+-    equb $CB,$6B,$D6,$C7,$08,$0D,$00,$40,$97,$21,$1F,$07,$F4,$20,$20,$27,$6F,$25,$E0,$05,$9E,$CF,$C7,$6D,$DC,$33,$40,$11,$00,$00,$D1,$88
+-    equb $87,$E7,$1E,$DE,$18,$81,$00,$60,$0C,$07,$3F,$07,$00,$32,$64,$05,$69,$00,$00,$05,$8F,$4F,$5F,$EF,$8E,$23,$08,$C1,$60,$00,$00,$00
+-    equb $FF,$FF,$FF,$FF,$98,$10,$00,$00,$0C,$07,$3F,$07,$64,$32,$32,$06,$6F,$88,$40,$20,$DF,$FE,$FF,$B7,$0D,$03,$04,$61,$C0,$8E,$30,$80
+-    equb $A7,$1E,$C7,$4B,$90,$10,$80,$00,$97,$07,$1F,$07,$64,$77,$B0,$00,$6F,$08,$90,$22,$F7,$3F,$EF,$3F,$8C,$23,$04,$01,$11,$4A,$07,$0C
+-    equb $FF,$FF,$FF,$FF,$88,$22,$00,$00,$1F,$21,$1F,$21,$64,$72,$80,$20,$6F,$98,$B0,$64,$5F,$B7,$2F,$EF,$8F,$AB,$08,$11,$11,$ED,$F0,$F7
+-    equb $9E,$C7,$79,$1E,$08,$74,$00,$88,$0C,$21,$3F,$21,$E0,$00,$30,$E2,$6F,$78,$70,$BC,$5F,$AF,$7B,$8F,$8B,$AB,$2E,$9F,$01,$BD,$00,$00
+-    equb $FF,$FF,$FF,$FF,$88,$40,$11,$C0,$84,$07,$3F,$07,$E8,$20,$73,$EE,$6F,$7C,$A0,$06,$CF,$FF,$6F,$ED,$CC,$22,$3F,$99,$99,$2F,$73,$EE
+-    equb $7B,$5A,$8F,$C7,$80,$60,$10,$00,$1F,$07,$1F,$07,$C0,$3A,$30,$E0,$6F,$3C,$04,$9C,$8F,$7D,$CF,$F7,$37,$11,$11,$FF,$99,$0F,$30,$C4
+-    equb $E3,$0F,$1E,$E7,$08,$70,$10,$80,$00,$11,$EE,$0F,$01,$3A,$04,$20,$6F,$D8,$A0,$0E,$FF,$C7,$EF,$5F,$07,$09,$DD,$99,$88,$9F,$00,$00
+-    equb $FF,$FF,$FF,$FF,$88,$DC,$10,$C0,$00,$11,$EE,$0F,$1B,$3A,$06,$0E,$6F,$1C,$C0,$04,$D7,$6F,$7F,$4F,$07,$0D,$0C,$9F,$00,$EE,$73,$EE
+-    equb $3C,$9E,$E3,$1E,$0C,$8E,$33,$40,$00,$01,$0E,$44,$0A,$3A,$04,$0E,$6F,$BC,$80,$2A,$1F,$FF,$FD,$CF,$07,$0D,$08,$00,$00,$5C,$30,$CC
+-    equb $FF,$FF,$FF,$FF,$CC,$0D,$23,$08,$00,$11,$EE,$0B,$0B,$3A,$02,$4E,$6F,$E8,$80,$9F,$BF,$BD,$9F,$FF,$0E,$81,$08,$00,$00,$2C,$30,$C4
+-    equb $4F,$79,$0F,$E3,$C0,$8D,$03,$04,$00,$05,$0E,$0F,$1B,$3A,$06,$0A,$6F,$5F,$48,$03,$EF,$0F,$9F,$7B,$0C,$C5,$08,$00,$00,$6E,$30,$CC
+-    equb $FF,$FF,$FF,$FF,$8C,$8E,$23,$00,$00,$04,$00,$0F,$0A,$2A,$0E,$0E,$6F,$1F,$0C,$06,$7B,$2F,$FF,$2F,$80,$C1,$00,$00,$00,$2C,$00,$00
+-    equb $3D,$BC,$79,$0F,$88,$8F,$AB,$2E,$00,$1D,$EE,$78,$09,$09,$4E,$4E,$6F,$EF,$4E,$40,$1F,$FF,$EB,$2F,$C4,$10,$00,$00,$00,$5C,$33,$CC
+-    equb $3C,$8F,$7D,$3C,$C8,$8B,$AA,$2E,$00,$0D,$0E,$08,$0C,$03,$0A,$0A,$6F,$8F,$DF,$60,$FF,$BD,$3F,$6F,$C0,$10,$88,$00,$00,$00,$30,$CC
+-    equb $FF,$FF,$FF,$FF,$CC,$44,$33,$00,$01,$08,$00,$0F,$0E,$07,$0E,$0E,$F0,$F0,$F0,$C0,$BD,$1F,$1F,$FF,$00,$10,$80,$00,$00,$00,$30,$CC
+-    equb $E3,$1E,$8F,$E3,$48,$37,$01,$CC,$01,$5D,$EE,$78,$2F,$27,$4E,$4E,$6F,$FF,$EF,$EC,$9F,$7F,$DF,$3D,$00,$88,$00,$00,$00,$00,$30,$CC
+-    equb $FF,$FF,$FF,$FF,$88,$07,$01,$0E,$03,$01,$0E,$08,$0D,$05,$0A,$0A,$6F,$FF,$EF,$EC,$DF,$DE,$FF,$8F,$22,$91,$40,$40,$00,$00,$30,$C4
+-    equb $0F,$C7,$79,$2D,$C4,$03,$01,$0E,$03,$C4,$01,$0F,$0F,$07,$0E,$0E,$6F,$FF,$EF,$DE,$7F,$4F,$CB,$EF,$20,$54,$40,$41,$00,$00,$30,$CC
+-    equb $FF,$FF,$FF,$FF,$CE,$CB,$63,$0E,$06,$00,$03,$F0,$0A,$02,$0A,$0A,$6F,$FF,$EF,$DE,$6F,$6F,$8F,$BF,$45,$42,$61,$C3,$AC,$85,$30,$CC
+-    equb $6B,$79,$0F,$C7,$4A,$C3,$61,$20,$16,$D5,$8F,$00,$55,$55,$55,$55,$6F,$FF,$EF,$BE,$FF,$A7,$FF,$BD,$61,$00,$A9,$81,$7F,$CE,$30,$CC
+-    equb $7F,$FF,$FF,$FF,$CC,$90,$40,$31,$0E,$01,$0F,$0F,$0F,$0F,$0F,$0F,$6F,$FF,$EF,$BE,$3D,$BF,$DF,$9F,$20,$B8,$01,$03,$88,$07,$30,$CC
+-    equb $CF,$C7,$B5,$3C,$C6,$10,$88,$30,$0F,$0F,$0F,$0F,$0F,$0F,$0F,$0F,$F0,$F0,$F0,$7E,$8F,$EF,$4F,$FF,$89,$A4,$99,$00,$CC,$CE,$30,$C4
+-    equb $F7,$FF,$FF,$CE,$00,$10,$80,$00,$0F,$0F,$0F,$0F,$0F,$07,$0E,$0F,$00,$30,$00,$02,$F0,$F2,$F3,$F4,$A0,$90,$80,$00,$77,$CD,$30,$CC
+-    equb $B5,$0F,$E3,$68,$00,$00,$00,$10,$0F,$0F,$0F,$0F,$0F,$07,$19,$1E,$00,$31,$00,$55,$60,$F0,$70,$E0,$51,$40,$11,$22,$0F,$0F,$30,$CC
+-    equb $79,$AD,$7B,$0C,$00,$00,$00,$10,$0C,$03,$00,$00,$0E,$02,$47,$69,$00,$20,$11,$20,$40,$A0,$20,$40,$12,$39,$32,$31,$F0,$6F,$30,$C4
+-    equb $FF,$FF,$8F,$C0,$00,$00,$00,$30,$3C,$C3,$F0,$F0,$19,$55,$1E,$83,$00,$02,$00,$E0,$00,$2B,$04,$00,$22,$C6,$31,$3E,$00,$F6,$30,$CC
+-    equb $2F,$6B,$DF,$88,$00,$00,$00,$21,$0F,$0F,$0F,$0F,$47,$0F,$69,$4F,$00,$06,$01,$51,$00,$22,$09,$44,$10,$50,$33,$3F,$06,$6F,$30,$CC
+-    equb $EF,$6B,$5A,$80,$00,$00,$00,$61,$00,$06,$00,$00,$0F,$1E,$87,$0F,$00,$0E,$C0,$C0,$11,$7F,$26,$44,$00,$28,$33,$33,$60,$0F,$30,$CC
+-    equb $7F,$FF,$CF,$00,$00,$00,$00,$43,$F0,$96,$F0,$F0,$0F,$69,$0F,$0E,$01,$0D,$EA,$82,$15,$55,$67,$4C,$10,$0C,$11,$22,$00,$44,$30,$C4
+-    equb $96,$C7,$78,$00,$00,$00,$00,$43,$0F,$0F,$0F,$0F,$1E,$83,$0F,$1B,$67,$0B,$50,$C0,$33,$DF,$EF,$EE,$00,$08,$00,$00,$0F,$CD,$30,$CC
+-    equb $FF,$FF,$CA,$00,$00,$00,$00,$A5,$00,$0C,$00,$03,$69,$4F,$0E,$4D,$46,$00,$10,$22,$AA,$9D,$AA,$AA,$00,$08,$55,$00,$09,$F0,$30,$CC
+-    equb $2D,$3C,$E8,$00,$00,$00,$10,$87,$F0,$3C,$F0,$C3,$87,$0F,$1B,$07,$4D,$2E,$10,$80,$EF,$17,$23,$BF,$65,$11,$60,$00,$69,$49,$30,$CC
+-    equb $EF,$1E,$0C,$00,$00,$00,$10,$D7,$0F,$0F,$0F,$0F,$0F,$0E,$4D,$0C,$8F,$2E,$30,$44,$46,$0E,$37,$99,$33,$8A,$B0,$88,$69,$6E,$00,$00
+-    equb $7B,$CF,$C0,$00,$00,$00,$30,$7F,$0F,$0F,$0F,$0F,$0F,$1B,$07,$00,$8F,$00,$20,$00,$0F,$07,$1B,$06,$55,$9D,$55,$02,$0F,$08,$70,$EE
+-    equb $EF,$6F,$88,$00,$00,$00,$30,$7B,$0A,$0D,$0A,$0D,$0E,$4D,$0C,$00,$CE,$00,$00,$44,$0B,$06,$1F,$0B,$66,$0A,$FA,$27,$09,$01,$00,$AC
+-    equb $2D,$5E,$80,$00,$00,$00,$21,$2F,$55,$22,$55,$22,$1B,$07,$00,$00,$20,$00,$00,$22,$30,$01,$08,$11,$33,$8C,$A0,$FD,$09,$21,$91,$3D
+-    equb $F3,$EF,$00,$00,$00,$00,$53,$A7,$0F,$0F,$0F,$0F,$4D,$0C,$00,$00,$E0,$00,$00,$22,$43,$0B,$0C,$32,$80,$19,$50,$27,$69,$25,$91,$0F
+-    equb $EF,$3C,$00,$00,$00,$00,$53,$AF,$0F,$0F,$0F,$0F,$07,$00,$00,$00,$C0,$00,$00,$01,$04,$82,$44,$20,$00,$04,$55,$02,$6F,$3D,$80,$0E
+-    equb $B4,$2E,$00,$00,$00,$00,$A7,$EF,$05,$0F,$0F,$0A,$0C,$00,$00,$00,$80,$00,$00,$88,$06,$03,$00,$30,$00,$24,$24,$24,$6F,$2C,$91,$8C
+-    equb $FF,$68,$00,$00,$00,$10,$A5,$7F,$84,$AA,$55,$12,$08,$10,$4C,$00,$E8,$00,$11,$C0,$07,$0B,$0C,$30,$80,$24,$FF,$24,$69,$37,$3A,$0C
+-    equb $6B,$4C,$00,$00,$00,$01,$0F,$FF,$84,$00,$00,$12,$08,$32,$2E,$00,$44,$00,$10,$00,$00,$00,$00,$66,$80,$00,$F6,$24,$09,$33,$47,$07
+-    equb $FF,$C0,$00,$00,$00,$10,$6F,$8F,$85,$0F,$0F,$1A,$2E,$03,$2E,$00,$00,$00,$10,$80,$71,$9A,$0C,$47,$00,$FB,$64,$99,$09,$22,$47,$09
+-    equb $A5,$08,$00,$00,$00,$30,$7F,$DF,$87,$0B,$0D,$1E,$17,$01,$0C,$00,$00,$00,$10,$C0,$A7,$12,$28,$06,$19,$FD,$80,$F6,$0F,$02,$47,$2E
+-    equb $5E,$80,$00,$00,$00,$30,$7B,$F5,$83,$49,$29,$1C,$21,$88,$6E,$C1,$00,$00,$33,$40,$AA,$52,$70,$46,$18,$FF,$88,$64,$0F,$22,$23,$A6
+-    equb $9F,$00,$00,$00,$00,$53,$3F,$7F,$C9,$6C,$63,$39,$47,$88,$6A,$AC,$08,$00,$27,$00,$FF,$12,$C0,$47,$00,$FA,$00,$00,$09,$22,$11,$0C
+-    equb $78,$00,$00,$00,$00,$C3,$2F,$4F,$64,$3F,$CF,$62,$DF,$03,$1F,$BA,$04,$00,$CF,$09,$AF,$9A,$D0,$47,$4C,$66,$00,$00,$69,$22,$00,$0A
+-    equb $CE,$00,$00,$00,$00,$D3,$6F,$E7,$33,$04,$02,$CC,$8E,$02,$1F,$9F,$82,$00,$8F,$09,$AA,$CE,$60,$45,$4C,$00,$00,$44,$69,$33,$00,$0E
+-    equb $68,$00,$00,$00,$00,$97,$7F,$3F,$F0,$0F,$0F,$0F,$8F,$04,$17,$99,$C8,$00,$4F,$19,$FF,$CF,$08,$22,$00,$00,$00,$E8,$0F,$08,$01,$0F
+-    equb $8C,$00,$00,$00,$10,$0F,$FF,$FF,$C3,$87,$0F,$0F,$8F,$1D,$2E,$8F,$EC,$01,$4E,$1D,$AF,$8D,$0C,$13,$88,$00,$DF,$80,$F0,$0F,$0F,$F0
+-    equb $48,$00,$00,$00,$10,$7A,$6D,$BF,$F0,$0F,$0F,$0F,$65,$23,$E6,$88,$EE,$CB,$2E,$2E,$AA,$EE,$00,$03,$08,$02,$FF,$C0,$00,$1C,$83,$00
+-    equb $88,$00,$00,$00,$30,$3F,$4F,$AF,$77,$FF,$FF,$EE,$23,$23,$08,$F0,$F0,$C3,$0C,$26,$77,$BB,$CC,$C5,$1D,$85,$4F,$E0,$06,$1D,$8B,$06
+-    equb $80,$00,$00,$00,$61,$FF,$DF,$EF,$70,$A5,$0F,$0E,$03,$19,$0C,$FF,$FF,$83,$00,$01,$00,$00,$00,$80,$0C,$03,$4F,$28,$60,$1D,$8B,$60
+-    equb $FF,$FF,$00,$04,$52,$CF,$FF,$3F,$70,$C3,$0F,$0E,$47,$0C,$04,$00,$00,$44,$08,$01,$70,$91,$08,$E3,$1D,$87,$4F,$0C,$00,$1C,$83,$00
+-    equb $FF,$FF,$2D,$2A,$D3,$EF,$CF,$F7,$70,$2D,$0F,$0E,$47,$C4,$0C,$31,$00,$61,$08,$00,$87,$59,$0C,$61,$18,$87,$46,$1F,$0F,$0F,$0F,$0F
+-    equb $00,$00,$22,$11,$97,$2F,$6F,$CF,$70,$87,$0F,$0E,$23,$80,$0C,$31,$00,$41,$00,$00,$0F,$1D,$CC,$40,$10,$06,$00,$17,$F0,$80,$10,$F0
++;; Port (DEFERRED): physics and drawing decoupled, so that drawing can be done later.
++;; From harness/mkref.mjs (disc/ExileRef.ssd), which found the channels by which particles
++;; leak into game logic in the original: the shared RNG (timer_1..4, which particle code
++;; advances a variable number of times), the registers and flags particle code leaves,
++;; zero page scratch it shares (&87-&B7) and the waterline it recomputes (water_level_low,
++;; water_level).  Every particle call goes through particles_update or particles_add, which
++;; save all of that on entry, swap in the particles' own RNG (particle_rng) and restore it
++;; all on exit.  Particle calls never nest, so one save area does.  And the keys are scanned
++;; at the end of process_keys (scan_keys), not by the next vsync IRQ, so where the IRQ
++;; lands -- the CPU's speed -- no longer changes the inputs: the harness's sample point is
++;; scan_keys_read.  (Assembled in both builds; only DEFERRED calls it.)
++.port_deferred_helpers          ; (a label, so that the IFs below are this area's)
++.particles_update               ; (Port: this must be the cold bank's label in every build: a main-RAM routine of this name in
++    RTS
++.particles_add                  ; entered by JMP from add_particles: A = count, Y = type
++.p_rnd_0                        ; (a label, so that the IF below is this area's)
++.p_rnd                          ; Port (PISO): increment_timers, on the particles' own state (particle_rng: the wrappers
++.port_deferred_helpers_end
++.scan_keys                      ; the IRQ's full 39-key scan, done here
++.port_orig_3962_code            ; Port: compare_wall_collision_angle_with_3962 reads past its tables into
++                                ; the original's code, whose bytes hold its own addresses: these are its
++                                ; bytes, &3985-&3A61 of the standard Model B game (B.MAIN: plan section 92;
++                                ; until then ExileMC's, 11 of the 221 different, X = &FE among them)
++    equb $A5,$3A,$4A,$65,$4F,$85,$87,$A5,$53,$69,$00,$85,$95
++    equb $A5,$49,$85,$89,$A5,$4A,$85,$97,$D0,$29,$20,$88,$22
++    equb $A5,$87,$E9,$7F,$85,$87,$A5,$8B,$E9,$00,$85,$95,$20
++    equb $77,$3B,$30,$02,$E6,$95,$A5,$4B,$4A,$65,$49,$08,$E9
++    equb $7F,$85,$89,$A5,$4A,$E9,$00,$28,$69,$00,$85,$97,$86
++    equb $AE,$A5,$87,$4A,$4A,$4A,$4A,$4A,$A8,$A9,$00,$85,$83
++    equb $A9,$40,$85,$2D,$A5,$89,$29,$F8,$09,$04,$85,$81,$84
++    equb $9E,$20,$53,$24,$A4,$9E,$B1,$7C,$18,$65,$7E,$90,$02
++    equb $A9,$FF,$AA,$C5,$81,$6A,$45,$7F,$10,$22,$24,$7F,$10
++    equb $10,$A5,$81,$49,$FF,$65,$83,$B0,$12,$85,$83,$E6,$97
++    equb $A9,$04,$D0,$D2,$8A,$E8,$F0,$EC,$E5,$81,$65,$83,$90
++    equb $02,$A9,$FF,$85,$83,$A6,$AE,$A5,$83,$60,$24,$C5,$10
++    equb $31,$A5,$3C,$49,$FF,$4A,$85,$8A,$20,$85,$39,$C9,$FF
++    equb $F0,$11,$C5,$8A,$B0,$1F,$20,$87,$25,$09,$C0,$65,$83
++    equb $B0,$02,$C6,$42,$C6,$42,$C6,$42,$4C,$25,$32,$24,$C5
++    equb $18,$10,$08,$20,$9C,$39,$38,$F0,$02,$C9,$FF,$60,$20
++    equb $86,$3B,$B0,$FA,$A5,$04,$A8,$86,$AE,$20,$D8,$31,$A6
++.sprite_data_align                ; Port: sprite rows 32-byte aligned, so the line kernel's reads never
++.sprite_data                    ; (MIN: no sheet: the label is all the dry plot needs)
+ 
+ .sprite_width_lookup
+ 

@@ -1,0 +1,95 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -7410,9 +7410,6 @@
+     LDA energy_by_range,X
+     STA object_stack_energy,Y
+     RTS
+-.p_wl_dex                       ; (do_object_wall_collisions' first rare way: section 20; C = 1 on entry.  The other two are in the routine: section 28)
+-    DEX
+-    BCS L2F01                   ; (always)    ; port: ok (always taken)
+ .convert_object_to_range
+     LDA object_stack_type,Y
+ .convert_object_to_range_a
+\ No newline at end of file
+@@ -7435,16 +7432,20 @@
+ .do_object_wall_collisions
+     LDA #$20
+     STA background_processing_flag
+-    LSR object_onscreen
+-    LDA this_object_y_max_low                         ; Calculate how much of the object is underwater
+-    SEC
+-    SBC water_level_low
++    LSR object_onscreen                               ; how much of the object is underwater (P63: the high bytes first)
++    LDX #$00
++    LDA this_object_y_max
++    CMP water_level
++    BCC L2F01                   ; above the water's square (nineteen in twenty): X = 0
++    LDA this_object_y_max_low
++    SBC water_level_low         ; (C = 1)
+     TAX
+     LDA this_object_y_max
+     SBC water_level
+     BEQ L2F01
+     LDX #$00
+-    BCS p_wl_dex                ; (section 20, branch sense: the rare ways of the next three out of line)
++    BCC L2F01
++    DEX
+ .L2F01
+     STX this_object_water_level                       ; and store in this_object_water_level
+     ; (section 28, worklist item 32: get_wall_start_7c_7f's memo hit (5.0 of this call's 5.4 a loop) in line, for X = 0: no
+\ No newline at end of file
+@@ -7505,7 +7506,6 @@
+     STX new_object_data_pointer
+     JSR p_gwb_e                 ; (GWMB) determine_background past its place and its compares
+     TAY ; Y = background
+-    LDX #$00                    ; (X = 0 again: this call's value, as gw_slow's own reload; p_gwb_e does not keep it)
+     LDA background_wall_y_start_base_lookup,Y
+     BIT square_orientation
+     BVC p_ws_a ; is the square flipped vertically? (&40)
+\ No newline at end of file
+@@ -7521,13 +7521,14 @@
+     STA support_delta_y_OR_wall_y_start_base ; X = 0, &7e wall_y_start_base; X = 4, &82 wall_y_start_base_4
+     LDA square_orientation
+     ASL A ; carry set if horizontally flipped
+-    STA zp_various_9c ; v_flipped
++    TAX ; v_flipped (P63: in X, not &9C)
+     EOR background_sprite_lookup,Y                 ; sprite_lookup ^ &80 if vertically flipped
+-    STA support_overlap_x_low_OR_wall_sprite ; X = 0, &7f wall_sprite; X = 4, &83 wall_sprite_4
++    STA support_overlap_x_low_OR_wall_sprite
+     LDA background_y_offset_lookup,Y               ; offset_lookup * 4
+     ROL A ; + h_flipped * 2
+-    ASL zp_various_9c ; v_flipped
++    CPX #$80 ; v_flipped
+     ROL A ; + v_flipped
++    LDX #$00                    ; (X = 0 again: this call's value)
+     AND #$3F
+     TAY
+     LDA background_wall_y_start_lookup,Y
+\ No newline at end of file
+@@ -7612,18 +7613,19 @@
+     CPX this_object_water_level
+     BCC p_wl_ldx
+ .L2F3F
++    TXA
++    BNE p_wet
++    ROR underwater              ; X = 0: C = 1 here (below), so bit 7 set: not in water
++    BMI not_underwater          ; (always)
++.p_wet
+     STX screen_address
+     LDA this_object_height
+     LSR A
+     LSR A
+     STA zp_various_9a
+-    TXA
+-    BNE L2F53
+-    SEC
+-.L2F53
++    TXA                         ; the loop at L2F57 counts down from the depth
+     LDX #$04
+-    ROR underwater
+-    BMI not_underwater
++    ROR underwater              ; C = 0 from the LSRs, as before; C out = the old bit 0, which the SBC below takes
+     LDY this_object_weight
+     BNE L2F46
+     INY
+\ No newline at end of file

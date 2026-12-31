@@ -1,0 +1,91 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -7809,7 +7809,8 @@
+     CMP #$00 ; = find_carry, SMC: y_max_minus_wall_base
+     ROR A
+     EOR distance_OR_wall_sprite_4
+-    BPL cwl_bottom_wall ; is there a wall on our bottom? (rare: out of line)
++    BMI L2FE4
++    DEC wall_collision_count_bottom
+ .L2FE4
+     DEX
+     BMI collision_width_loop_done                   ; leave when we've considered our entire width (X = &FF)
+\ No newline at end of file
+@@ -7827,9 +7828,6 @@
+ .cwl_top_wall
+     DEC wall_collision_count_top                      ; note in wall_collision_count_top
+     JMP L2FD9
+-.cwl_bottom_wall
+-    DEC wall_collision_count_bottom                   ; note in wall_collision_count_bottom
+-    JMP L2FE4
+ .L2FFF
+     LDA support_overlap_y_OR_wall_y_start_base_4                           ; otherwise use same square results
+     STA support_delta_y_OR_wall_y_start_base
+\ No newline at end of file
+@@ -7872,20 +7870,17 @@
+     CLC
+     ADC #$01
+     STA wall_collision_bottom_minus_top
+-    LDA wall_collision_count_bottom
+-    ORA wall_collision_count_top
+-    CMP #$01
++    SEC
+     ROR wall_collision_top_or_bottom
+     LDA #$00                                        ; (inline copy of consider_side_collisions for the right-hand call)
+ .cwld_join
+     STA zp_various_a2
+     STA zp_various_a3
+     LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y
+-    CLC
++    SEC
+     ADC support_delta_y_OR_wall_y_start_base
+-    BCS p_csr_ff                ; (section 20, branch sense: the saturation out of line)
++    BCS p_csr_ff
+ .csr_99
+-    SEC
+     SBC this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
+     BCC csr_a6
+     CMP this_object_height
+\ No newline at end of file
+@@ -8026,23 +8021,22 @@
+     BCC L30A5
+     INY
+ .L30A5
+-    BMI mn_s1                   ; make_negative, inlined; N (from CPY/INY) is passed on to the callee
++    BMI mn_s1
+     CLC
+     EOR #$FF
+     ADC #$01
+-    LDY #$00                    ; N=0 for the callee (Y is dead until LDY some_kind_of_velocity)
+-    BEQ mn_j
+-.mn_s1
+-    LDY #$FF                    ; N=1 for the callee, A unchanged
+-.mn_j
+-    BPL mn_ip                   ; (N as passed: Y's load above)
+-    DEC this_object_x,X
+-.mn_ip
+     CLC
+     ADC this_object_x_low,X
+     STA this_object_x_low,X
+     BCC mn_ic
+     INC this_object_x,X
++    BCS mn_ic
++.mn_s1
++    CLC
++    ADC this_object_x_low,X
++    STA this_object_x_low,X
++    BCS mn_ic
++    DEC this_object_x,X
+ .mn_ic
+     JSR calculate_object_maxes
+     JSR calculate_angle_from_this_object_velocities
+\ No newline at end of file
+@@ -8091,7 +8085,6 @@
+     LSR A
+     LSR A
+     LSR A ; velocity / 8, rounded up
+-    STA zp_various_9b ; velocity/8
+     EOR #$FF
+     SEC
+     ADC zp_various_9c ; velocity
+\ No newline at end of file

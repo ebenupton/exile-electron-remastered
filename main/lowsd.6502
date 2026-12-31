@@ -1,0 +1,9 @@
+\ lowsd.6502 -- (rhw, plan section 70) the display end's clear, apart from the playfield's paging.  The ElkSD128 (the user's machine: SD
+\ card and 128K of sideways RAM) latches the bank only from a write to &FE05 whose bits 4-7 are all clear: a write that also clears
+\ an interrupt (lw_b30, the playfield's OR &30) leaves its bank paged.  So the stub pages the playfield by a plain write, as before
+\ in the same cycles (main/low2.6502 lw_de: LDA lw_pf), and the interrupts are cleared here, after the window (interrupts still off:
+\ nothing enables them before this), by lw_b30 (on any machine the playfield's number again, already paged), then pf_fl
+.lw_nxi                         \ (AF: from the tile bank's part of the stub, main/lwaft.6502, which has cleared the interrupts, written the second
+                                \ divider and found no slot dirty, A = the game's bank) (TK) nothing to draw, no step coming, every unit's room free: the tick is left to
+    STA ROMSEL                  \ the coming long slot's units (sq_del: the game's bank paged for its clock; I set: cur_bank is not written)
+    JMP nx_g                    \ (E40: the rest is in the game's bank, now paged: game/sndg.6502)

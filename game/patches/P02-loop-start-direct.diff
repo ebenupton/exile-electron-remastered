@@ -1,0 +1,19 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2071,7 +2071,14 @@
+     AND protection_suit_collected
+     TAY
+     LDX #&80
+-    JMP TH_SPDRAW
++    LDA TH_SPB                  ; port: ok (the hot bank paged from here, in main memory: its sp_act, X = &80: sp_dr; the plot's
++    STA TH_CUR                  ; port: ok   thunk TH_SPDRAW would go by way of the spr bank's plot logic)
++    STA $FE05
++    JSR SP_DRAW_E
++    LDA TH_HOME                 ; port: ok
++    STA TH_CUR                  ; port: ok
++    STA $FE05
++    RTS
+ .mark_stack_object_as_teleporting
+ {
+     LDA object_stack_flags,Y
+\ No newline at end of file

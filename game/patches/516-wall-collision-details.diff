@@ -1,0 +1,140 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -7256,6 +7256,9 @@
+     LDA energy_by_range,X
+     STA object_stack_energy,Y
+     RTS
++.p_wl_dex                       ; (do_object_wall_collisions' first rare way: section 20; C = 1 on entry.  The other two are in the routine: section 28)
++    DEX
++    BCS L2F01                   ; (always)    ; port: ok (always taken)
+ .convert_object_to_range
+     LDA object_stack_type,Y
+ .convert_object_to_range_a
+@@ -7301,8 +7304,7 @@
+     SBC water_level
+     BEQ L2F01
+     LDX #$00
+-    BCC L2F01
+-    DEX
++    BCS p_wl_dex                ; (section 20, branch sense: the rare ways of the next three out of line)
+ .L2F01
+     STX this_object_water_level                       ; and store in this_object_water_level
+     ; (section 28, worklist item 32: get_wall_start_7c_7f's memo hit (5.0 of this call's 5.4 a loop) in line, for X = 0: no
+@@ -7363,8 +7365,7 @@
+ .p_wl_got
+     STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4
+     ASL intro_one
+-    BCC L2F19
+-    DEX
++    BCS p_wl_dex2
+ .L2F19
+     BIT object_spans_two_squares_y                  ; does the object span a y square boundary?
+     BPL L2F2D
+@@ -7385,25 +7386,24 @@
+     STA distance_OR_wall_sprite_4
+ .L2F39
+     CPX this_object_water_level
+-    BCS L2F3F
+-    LDX this_object_water_level
++    BCC p_wl_ldx
+ .L2F3F
+     STX screen_address
+-    LDY this_object_weight
+-    BNE L2F46
+-    INY
+-.L2F46
+     LDA this_object_height
+     LSR A
+     LSR A
+     STA zp_various_9a
+-    LDX #$04
+-    LDA screen_address
++    TXA
+     BNE L2F53
+     SEC
+ .L2F53
++    LDX #$04
+     ROR underwater
+     BMI not_underwater
++    LDY this_object_weight
++    BNE L2F46
++    INY
++.L2F46
+ .L2F57
+     SBC zp_various_9a
+     BCC L2F69
+@@ -7795,27 +7795,36 @@
+ .L308C
+     ASL A
+     ASL A
+-    PHA
+-    DEY
+-    TYA
+-    AND #$01
+-    ASL A
+-    TAX
+-    PLA
+-    CPX #$00
++    LDX wc_xtab,Y
+     BNE L30A0
++    SEC
+     ADC #$0F
+     BCC L30A0
+     LDA #$FE
+ .L30A0
++    DEY
+     CPY #$02
+     BCC L30A5
+     INY
+ .L30A5
+-    PHP
+-    JSR make_negative
+-    PLP
+-    JSR move_object_in_one_direction_with_given_velocity
++    BMI mn_s1                   ; make_negative, inlined; N (from CPY/INY) is passed on to the callee
++    CLC
++    EOR #$FF
++    ADC #$01
++    LDY #$00                    ; N=0 for the callee (Y is dead until LDY some_kind_of_velocity)
++    BEQ mn_j
++.mn_s1
++    LDY #$FF                    ; N=1 for the callee, A unchanged
++.mn_j
++    BPL mn_ip                   ; (N as passed: Y's load above)
++    DEC this_object_x,X
++.mn_ip
++    CLC
++    ADC this_object_x_low,X
++    STA this_object_x_low,X
++    BCC mn_ic
++    INC this_object_x,X
++.mn_ic
+     JSR calculate_object_maxes
+     JSR calculate_angle_from_this_object_velocities
+     STA wall_collision_post_angle
+@@ -7833,16 +7842,23 @@
+     CMP #$40
+     BCC L30FB
+     JMP from_do_wall_collision
++.wc_xtab
++    EQUB 2, 0, 2, 0
+ .L30D2
+     SEC
+     SBC #$3F
+-    JSR shift_right_three_while_keeping_sign
++    CMP #$80                    ; shift_right_three_while_keeping_sign, inlined
++    ROR A
++    CMP #$80
++    ROR A
++    CMP #$80
++    ROR A
+     ADC angle
+     EOR #$FF
+     SEC
+     ADC wall_collision_angle
+     STA angle
+-    LDA some_kind_of_velocity
++    TYA                         ; Y = some_kind_of_velocity (loaded at mn_s1, untouched since)
+     CMP #$20
+     BCC L30E9
+     LDA #$20

@@ -1,0 +1,1418 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -253,6 +253,7 @@
+ 
+ org base_address
+ 
++; Area: common
+ .main_begin
+ .wall_base_y_lookup
+     equb $00,$00,$00,$00,$00,$00,$00,$00
+\ No newline at end of file
+@@ -277,6 +278,7 @@
+     equb $80,$68,$48,$10,$00,$00,$00,$00
+     equb $00,$00,$00,$00,$10,$48,$68,$80
+ 
++; Area: hot
+ .process_keys
+     ; (MIN, docs/minimal-port-plan.md sections 14 and 24: the keys' history is kept by column, and there is no decode.  The
+     ; interrupt's slot 7 (low's lw_kbd), when asked (KB_REQ), copies the fourteen columns it last read to KB_PREV and reads
+\ No newline at end of file
+@@ -507,6 +509,7 @@
+     JMP use_booster
+ .p_kf_volume_control
+     JMP volume_control
++; Area: cold
+ .pk_hc                          ; (g85: pk_all) each key's held byte, KB_PREV + this: KB_PREV + its column, KB_PKH (&0E), PK_FH (&4D)
+     EQUB $00, $03, $0C, $0B, $0A, $09, $08, $07, $06, $05, $04, $04, $08, $4D, $05, $01, $00, $02, $01, $05, $0E, $0E, $0D, $0D, $07, $06, $08, $09, $04, $06, $05, $0E, $09, $0E, $0E, $0E, $0E, $0E
+ 
+\ No newline at end of file
+@@ -881,11 +884,13 @@
+     equb $88,$90,$88,$90
+     equb $A0,$50,$98,$18
+     equb $18,$98,$50,$A0
++; Area: hot
+ .background_objects_range_minus_one
+     equb $00
+ .background_objects_range
+ ;;  [TOM background_objects_range 1d was 19]
+     equb $1D,$39,$57,$7A,$9E,$BC,$D8,$F6,$FE
++; Area: cold
+ .background_objects_data_offset
+ ;        +1  -2  -5  -6  -8  -11 -11 -13 -13
+     equb $01,$FE,$FB,$FA,$F8,$F5,$F5,$F3,$F3
+\ No newline at end of file
+@@ -942,6 +947,7 @@
+ ;        fe
+     equb $03
+     
++; Area: low
+ .background_objects_handler_lookup
+     equb $89,$89,$89,$89,$89,$8A,$46,$C6,$06,$06,$46,$05,$05,$00,$C3,$04
+     equb $83,$84,$84,$83,$88,$48,$02,$02,$42,$02,$7B,$22,$1E,$06,$06,$C6
+\ No newline at end of file
+@@ -1467,6 +1473,7 @@
+     equb $00
+ .sprite_and
+     equb $FF
++; Area: cold
+ .palette_value_to_pixel_lookup
+ equb $CA                        ; yellow bg, black bg
+ equb $C9                        ; green bg, red bg
+\ No newline at end of file
+@@ -1485,6 +1492,7 @@
+ equb $FB                        ; white bg, magenta bg
+ equb $FE                        ; white bg, cyan bg
+         
++; Area: low
+ .plot_sprite_screen_location_offsets_low
+     equb $00
+     equb $EA
+\ No newline at end of file
+@@ -1537,6 +1545,7 @@
+ first_bird_type=$2e
+ rcd_type=$4e
+ 
++; Area: cold
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+\ No newline at end of file
+@@ -1548,6 +1557,7 @@
+ STA object_stack_vel_y,Y
+ RTS
+ 
++; Area: hot
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+\ No newline at end of file
+@@ -1558,6 +1568,7 @@
+ STA this_object_vel_y
+ RTS
+ 
++; Area: common
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+\ No newline at end of file
+@@ -1566,6 +1577,7 @@
+ CMP object_being_fired
+ RTS
+ 
++; Area: hot
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+\ No newline at end of file
+@@ -2010,6 +2022,7 @@
+ .p_es_w     SKIP 16             ; and the width it left
+ .p_es_k     SKIP 16             ; and the skip flags
+ 
++; Area: cold
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+\ No newline at end of file
+@@ -2068,6 +2081,7 @@
+     RTS
+ }
+ 
++; Area: hot
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+\ No newline at end of file
+@@ -2151,6 +2165,7 @@
+     STA zp_various_9b ; radius
+     CLC ; return carry clear if onscreen
+     RTS
++; Area: cold
+ .o_b10                         ; (g84: outlined from lines 2495-2505 of the installed source: rare on every profile; a block of its own for the placement)
+ EOR object_stack_type,X
+ BNE p_ob10_t0     ; if not the control we care about, leave with carry set
+\ No newline at end of file
+@@ -2165,10 +2180,12 @@
+ CMP #$18                        ; clear if object has been hit
+ .p_ob10_t0                   ; (g84: L0BE7 is an RTS)
+     RTS                         ; (g84: the next instruction is an RTS)
++; Area: hot
+ .object_is_offscreen
+     SEC ; return carry set if offscreen
+     RTS
+ 
++; Area: cold
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+\ No newline at end of file
+@@ -2191,6 +2208,7 @@
+ equb $90
+ equb $95
+ equb $81
++; Area: low
+ .wall_palette_three_lookup
+     equb $B1,$97,$FD,$F3
+ .M1191
+\ No newline at end of file
+@@ -2386,6 +2404,7 @@
+ equb ((HI(p_kf_p_pressed) AND $7F)<<1) OR 1  ; Port: AND $7F
+ equb ((HI(move_down) AND $7F)<<1) OR 0  ; Port: AND $7F (g84: the function itself, in the bank)
+ equb ((HI(key_just_rts) AND $7F)<<1) OR 0  ; Port: AND $7F
++; Area: cold
+ .keys_to_check
+ equb $69 ; Copy
+ equb $20 ; f0
+\ No newline at end of file
+@@ -2426,6 +2445,7 @@
+ equb $37 ; P
+ equb $56 ; L
+ equb $00 ; Shift
++; Area: low
+ .keys_pressed
+ equb $00 ; Copy (0, 0x0)
+ equb $00 ; f0 (1, 0x1)
+\ No newline at end of file
+@@ -2491,6 +2511,7 @@
+     BEQ increment_game_time
+     RTS
+ 
++; Area: cold
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+\ No newline at end of file
+@@ -2500,6 +2521,7 @@
+     STA volume
+     RTS
+ 
++; Area: low
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+\ No newline at end of file
+@@ -2661,6 +2683,7 @@
+ .x_ranges
+     equb $00,$54,$74,$A0
+ 
++; Area: cold
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+\ No newline at end of file
+@@ -2674,6 +2697,7 @@
+     RTS
+ }
+ 
++; Area: hot
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+\ No newline at end of file
+@@ -3449,14 +3473,17 @@
+     RTS
+ .funny_table_19a7
+     equb $01,$0C,$04
++; Area: low
+ .player_east_of_76
+     equb $00
+ .ship_moving
+     equb $00
++; Area: cold
+ .weight_when_held
+     equb $02,$02,$03,$04,$04,$05,$06
+ .can_player_support_held_object
+     equb $00
++; Area: hot
+ .collided_in_last_cycle
+     equb $00
+ .player_teleporting_flag
+\ No newline at end of file
+@@ -3524,6 +3551,7 @@
+     JMP main_loop               ; go round the loop again
+ .object_times_17                ; Port: current_object * 17 (current_object is 0..15), for current_object_rotator
+     equb 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
++; Area: cold
+ .do_wind_motion_hot             ; Port: the particle part of do_wind_motion and add_wind_like_particles (copied: the
+     LDY #$6E                    ; original is in the cold bank); the call site tests the wind. &6e = wind particles
+     LDX #$02
+\ No newline at end of file
+@@ -3538,6 +3566,7 @@
+     DEX
+     BEQ p_dwm_loop
+     JMP add_particle
++; Area: hot
+ .handle_background_object
+     TSX
+     STX copy_of_stack_pointer
+\ No newline at end of file
+@@ -3556,6 +3585,7 @@
+     CPY #$00
+ .dispatch_jmp
+     JMP &FFFF                   ; SMC: operand patched above
++; Area: cold
+ ; Port: HI of each handler's address (absolute), so that the dispatch needs no CLC/ADC; same order as
+ ; object_handler_table (the LO bytes)
+ .object_handler_hi
+\ No newline at end of file
+@@ -4074,6 +4104,7 @@
+     equb LO(handle_explosion_type_40)
+     equb LO(handle_explosion_type_80)
+     equb LO(handle_explosion_type_c0)
++; Area: hot
+ .process_objects
+     LDX #$00 ; start with object 0
+ .L1A0D
+\ No newline at end of file
+@@ -4947,6 +4978,7 @@
+     JSR consider_objects_on_secondary_stack
+     LDX current_object
+     JMP next_object
++; Area: cold
+ .o_b3                         ; (g84: outlined from lines 7077-7098 of the installed source: rare on every profile; a block of its own for the placement)
+     CMP #$32
+     BCC p_ob3_L1C6F
+\ No newline at end of file
+@@ -5006,6 +5038,7 @@
+     EOR player_facing
+     STA player_facing
+     RTS
++; Area: hot
+ .get_object_gravity_flags
+     LDA #$07
+ .get_object_gravity_flags_arbitrary_and
+\ No newline at end of file
+@@ -5060,6 +5093,7 @@
+     STA object_stack_target,X                       ; stop targetting object A too (object X-1)
+     INX
+     BNE ssp_lda2    ; port: ok (always taken)
++; Area: cold
+ .water_orientation_lookup
+     equb $00,$80,$07,$70
+ .pixel_table
+\ No newline at end of file
+@@ -5080,10 +5114,12 @@
+ equb $F3                        ; 11110011 13 13
+ equb $FC                        ; 11111100 14 14
+ equb $FF                        ; 11111111 15 15
++; Area: low
+ .number_of_particles             ; (Port (KQ): main RAM: the game's cold bank and the kernel bank both use them)
+     equb $FF
+ .number_of_particles_x8
+     equb $F8
++; Area: hot
+ .reserve_object_high_priority
+     LDY #$00
+     equb $2C; BIT &xxxx
+\ No newline at end of file
+@@ -5188,6 +5224,7 @@
+ .L1EFE
+     LDX #$00 ; actually LDX #original_X, from &1e65
+     RTS
++; Area: cold
+ .o_b2                         ; (g84: outlined from lines 5106-5153 of the installed source: rare on every profile; a block of its own for the placement)
+     JSR narrow_clear_screen     ; Port (NARROW): the redraw below clears only the rows that leave
+     TXA
+\ No newline at end of file
+@@ -5335,6 +5372,7 @@
+                                         ; (X, N and Z: dead at exit, no LDX #$FE needed)
+ .p_rts_1f                       ; (Port: for the branches that borrowed L1F91's RTS, now in the other bank)
+     RTS
++; Area: hot
+ .create_jetpack_thrust
+     LDA acceleration_x
+     ORA acceleration_y
+\ No newline at end of file
+@@ -5376,6 +5414,7 @@
+ .L1F91
+     RTS
+ 
++; Area: cold
+ .o_b4                         ; (g84: outlined from lines 7725-7740 of the installed source: rare on every profile; a block of its own for the placement)
+     SEC
+     LDY objects_two_reserve
+\ No newline at end of file
+@@ -5400,6 +5439,7 @@
+     LDY #$0B ; screen flashes for &0b cycles
+     STY screen_background_flash_counter
+     RTS
++; Area: hot
+ .process_screen_background_flash
+     LDY screen_background_flash_counter         ; is the background flashing?
+     BEQ p_rts_flash ; if not, leave
+\ No newline at end of file
+@@ -5435,6 +5475,7 @@
+ .L1FC7
+     TYA
+     RTS
++; Area: cold
+ .does_it_collide_with_bullets_2
+     JSR convert_object_to_range
+     CPX #$04 ; is it range 4? (grenades and bullets)
+\ No newline at end of file
+@@ -5448,6 +5489,7 @@
+ .L1FDA
+     RTS ; if so, no collision
+ 
++; Area: hot
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+\ No newline at end of file
+@@ -5814,6 +5856,7 @@
+     equb $33,$03,$2B,$25; sound data
+ .L24A5
+     RTS
++; Area: cold
+ ;;  A = damage, Y = object to damage
+ .take_damage
+     CPY #$00 ; is it the player being damaged?
+\ No newline at end of file
+@@ -5886,6 +5929,7 @@
+     ORA #$20
+     STA object_stack_flags,Y
+     RTS
++; Area: common
+ .reduce_object_energy_by_one
+     CLC
+     LDA this_object_energy
+\ No newline at end of file
+@@ -5894,6 +5938,7 @@
+     STA this_object_energy
+ .L2528
+     RTS
++; Area: cold
+ .mark_this_object_for_removal
+     PHA
+     LDA this_object_flags
+\ No newline at end of file
+@@ -5902,6 +5947,7 @@
+     PLA
+     SEC
+     RTS
++; Area: hot
+ .is_this_object_damaged
+     STA is_damaged_a+1                              ; SMC: A on entry, kept in the code instead of PHA/PLA (stack is main RAM)
+     LDA this_object_flags
+\ No newline at end of file
+@@ -5946,6 +5992,7 @@
+     ADC zp_various_9c ; modulus
+     STA this_object_timer                             ; store result in this_object_timer
+     RTS
++; Area: cold
+ .change_angle_if_wall_collision
+     BIT wall_collision_top_or_bottom                  ; have we collided?
+     BPL L2577
+\ No newline at end of file
+@@ -5954,6 +6001,7 @@
+     STA this_object_angle                             ; if so, change angle to match
+ .L2577
+     RTS
++; Area: hot
+ .flip_object_in_direction_of_travel_on_random_3
+     LDA #$03
+ .flip_object_in_direction_of_travel_on_random_a
+\ No newline at end of file
+@@ -5966,6 +6014,7 @@
+ .L2584
+     LDA this_object_angle
+     RTS
++; Area: common
+ .increment_timers
+     ADC timer_4                                       ; quick and easy pseudo-random numbers
+     ADC timer_1
+\ No newline at end of file
+@@ -5977,6 +6026,7 @@
+     ADC timer_4
+     STA timer_4
+     RTS
++; Area: hot
+ .pe_door_tbl
+     equb $D2,$00,$E2                                ; desired water level by (door byte AND 2): &d2 / &e2
+ .process_events
+\ No newline at end of file
+@@ -6152,6 +6202,7 @@
+     STA object_stack_target,Y                      ; target = player | &c0
+ .no_clawed_robots
+     RTS
++; Area: cold
+ .o_b1                         ; (g84: outlined from lines 9464-9505 of the installed source: rare on every profile; a block of its own for the placement)
+     LDA endgame_value
+     AND #$80
+\ No newline at end of file
+@@ -6242,6 +6293,7 @@
+     JMP no_triax
+ .p_ob13_t1
+     JMP setup_triax
++; Area: hot
+ ;;  A = diameter; returns &95, &97
+ .get_random_square_near_player
+     STA zp_various_9d ; diameter
+\ No newline at end of file
+@@ -6266,11 +6318,13 @@
+     SBC zp_various_9c ; radius
+     STA square_y
+     RTS
++; Area: cold
+ .store_stack_pointer_and_pull_in_tertiary_object
+     TSX
+     STX copy_of_stack_pointer
+     LDX #$06
+     JMP into_tertiary_pull_in
++; Area: hot
+ ;;  X = bullet type
+ .find_a_target_and_fire_at_it
+     STA zp_various_9d ; tmp_a
+\ No newline at end of file
+@@ -6293,6 +6347,7 @@
+     JSR invert_angle
+ .L2789
+     RTS
++; Area: cold
+ ;;  Y = bullet type
+ ;;  X = target
+ .enemy_fire
+\ No newline at end of file
+@@ -6331,6 +6386,7 @@
+     CLC
+ .L27C8
+     RTS
++; Area: hot
+ .npc_fast_absorb                                ; Port: no_absorb_find specialised for the common path (npc_fed=0, X=npc_type)
+     LDA npc_absorb_lookup,X
+     JSR absorb_object
+\ No newline at end of file
+@@ -6428,6 +6484,7 @@
+     STA this_object_extra
+ .L2866
+     RTS
++; Area: cold
+ .set_object_x_y_tx_ty_to_square_x_y
+     LDA square_x
+     STA object_stack_x,Y
+\ No newline at end of file
+@@ -6436,18 +6493,21 @@
+     STA object_stack_y,Y
+     STA object_stack_ty,Y
+     RTS
++; Area: hot
+ .store_object_x_y_in_stack
+     LDA this_object_x
+     STA object_stack_x,Y
+     LDA this_object_y
+     STA object_stack_y,Y
+     RTS
++; Area: cold
+ .get_object_x_y_to_tx_ty
+     LDA object_stack_x,X
+     STA this_object_tx
+     LDA object_stack_y,X
+     STA this_object_ty
+     RTS
++; Area: hot
+ .store_object_tx_ty_to_seventeenth_stack_slot
+     LDX #$10 ; seventeenth slot is used for targetting
+     LDA this_object_tx
+\ No newline at end of file
+@@ -6458,11 +6518,13 @@
+     STA object_stack_x_low,X
+     STA object_stack_y_low,X
+     RTS
++; Area: cold
+ .zero_velocities
+     LDA #$00
+     STA this_object_vel_x
+     STA this_object_vel_y
+     RTS
++; Area: common
+ .copy_object_values_from_old
+     LDA this_object_y_low_old
+     STA this_object_y_low
+\ No newline at end of file
+@@ -6475,6 +6537,7 @@
+     STA this_object_x
+     RTS
+ 
++; Area: cold
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+\ No newline at end of file
+@@ -6482,6 +6545,7 @@
+ .L28D4
+     BMI L28D4 ; endless loop ; port: ok (nothing falls through)
+ 
++; Area: hot
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+\ No newline at end of file
+@@ -6489,15 +6553,18 @@
+ 
+ .autofire_timeout
+     equb $00
++; Area: low
+ .object_being_fired
+     equb $FF
+ .whistle2_played
+     equb $FF
++; Area: hot
+ .object_spans_two_squares_x
+     equb $00
+     equb $EA; (unused)
+ .object_spans_two_squares_y
+     equb $00
++; Area: cold
+ .collision_velocity_flags_x
+     equb $0C
+     equb $EA; (unused)
+\ No newline at end of file
+@@ -6513,8 +6580,10 @@
+     equb $EA; (unused)
+ .support_granularity_y_and
+     equb $F8
++; Area: low
+ .object_collision_with_other_object_top_bottom
+     equb $00
++; Area: hot
+ .object_collision_with_other_object_sides
+     equb $00
+     equb $20; (unused?)
+\ No newline at end of file
+@@ -6528,8 +6597,10 @@
+     equb $40
+ .object_type_ranges
+     equb $00,$04,$06,$0F,$12,$1C,$22,$32,$38,$4A
++; Area: cold
+ .energy_by_range
+     equb $7F,$3F,$7F,$07,$3F,$81,$FD,$3F,$FF,$7D
++; Area: hot
+ ;; (unused)
+ ;; (unused)
+ ;; (unused)
+\ No newline at end of file
+@@ -6990,6 +7061,7 @@
+     SBC zp_various_a3 ; collision_velocity_out_other
+     STA zp_various_a3 ; collision_velocity_out_other
+     RTS
++; Area: cold
+ .scroll_offset_deltas
+     equb $FF,$01,$FF,$01
+ .scroll_offset_limits
+\ No newline at end of file
+@@ -7040,6 +7112,7 @@
+     STA teleport_last
+ .L2C69
+     RTS
++; Area: hot
+ .move_right
+     INC acceleration_x
+     RTS
+\ No newline at end of file
+@@ -7049,6 +7122,7 @@
+ .move_down
+     INC acceleration_y
+     RTS
++; Area: cold
+ .move_up
+     DEC acceleration_y
+     BIT player_can_move                             ; can the player move?
+\ No newline at end of file
+@@ -7092,6 +7166,7 @@
+     JSR play_sound                                  ; sound a note
+     equb $B0,$24,$B6,$B3; sound data
+     RTS
++; Area: hot
+ .get_water_level_for_x
+     LDX #$02                                       ; test the commonest range (X=2, A in &74..&9F) first, falling into L2CC4
+     CMP #$74
+\ No newline at end of file
+@@ -7127,6 +7202,7 @@
+     equb $FB; suit discharge
+     equb $19; plasma.
+     equb $00; (nothing)
++; Area: cold
+ ;; pistol bullet
+ ;; icer bullet
+ ;; suit discharge
+\ No newline at end of file
+@@ -7240,6 +7316,7 @@
+     CMP timer_2                                       ; random probability of it not working
+ .L2DA2
+     RTS ; carry clear = weapon failed
++; Area: hot
+ .lookup_and_store_object_energy
+     LDX #$0A                                        ; Port: convert_object_to_range_a inlined (A = object type, as at its one caller)
+ .p_leo_rng
+\ No newline at end of file
+@@ -7252,6 +7329,7 @@
+ .p_wl_dex                       ; (do_object_wall_collisions' first rare way: section 20; C = 1 on entry.  The other two are in the routine: section 28)
+     DEX
+     BCS L2F01                   ; (always)    ; port: ok (always taken)
++; Area: cold
+ .convert_object_to_range
+     LDA object_stack_type,Y
+ .convert_object_to_range_a
+\ No newline at end of file
+@@ -7277,8 +7355,10 @@
+     equb $03,$F0,$03,$10,$80,$03,$BC,$07,$06,$82,$02,$FE,$04,$02,$80,$11 ; a
+     equb $FF,$0B,$14,$01,$02,$02,$83,$0A,$03,$04,$09,$88,$01,$0B,$01,$E0 ; b
+     equb $01,$15,$AC,$01,$14,$01,$EC,$80,$10,$FF,$14,$F8,$28,$02,$01,$00 ; c
++; Area: low
+ .can_we_scroll_screen
+     equb $FF
++; Area: hot
+ ;;  &2e88 = chatter_pitch
+ ; consider_side_collisions: inlined at its only caller (the right-hand call, csr_* in do_wall_collisions)
+ 
+\ No newline at end of file
+@@ -7909,6 +7989,7 @@
+ .L311D
+     STA firing_angle                                  ; set the firing angle to match
+     RTS
++; Area: cold
+ .reset_gun_aim
+     LDA #$00
+     STA gun_aim_value
+\ No newline at end of file
+@@ -7938,8 +8019,10 @@
+     equb $62,$AD,$2A,$0B,$9D,$AF,$9E,$45,$89,$9D,$B5,$A2,$72,$A7,$9F,$B0
+ .teleport_destinations_y
+     equb $C7,$62,$CD,$0B,$58,$62,$69,$57,$71,$3C,$66,$63,$54,$80,$49,$80
++; Area: hot
+ .retrieve_object_marker
+     equb $FF
++; Area: cold
+ .npc_find_a
+     equb $81,$81,$BA,$CD,$81,$A9,$37,$37,$8A,$0F
+ .npc_find_y
+\ No newline at end of file
+@@ -8017,6 +8100,7 @@
+     equb $94,$64,$BA,$C4; sound data [TOM c4 was c6]
+ .L31D7
+     RTS
++; Area: hot
+ .move_towards_target
+     LDX #$FF ; always
+ ;;  A = magnitude
+\ No newline at end of file
+@@ -8184,6 +8268,7 @@
+     CLC
+     ADC #$01 ; -(velocity / 8)
+     JMP se_tail
++; Area: common
+ .make_negative
+     CLC
+     BMI L3253
+\ No newline at end of file
+@@ -8207,6 +8292,7 @@
+     RTS
+ }
+ 
++; Area: cold
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+\ No newline at end of file
+@@ -8229,6 +8315,7 @@
+ .L326F
+     LDA zp_various_9d
+     RTS
++; Area: common
+ .shift_right_four_while_keeping_sign
+     CMP #$80
+     ROR A
+\ No newline at end of file
+@@ -8242,6 +8329,7 @@
+     CMP #$80
+     ROR A
+     RTS
++; Area: hot
+ .prevent_overflow
+     BVC L3285
+     LDA #$7F
+\ No newline at end of file
+@@ -8299,6 +8387,7 @@
+ .cok_x_nc
+     LDX #$FE                                          ; exit state as the routine's DEX:DEX left it (X=$FE, N=1, Z=0)
+     RTS
++; Area: cold
+ .pick_up_object
+     JSR can_we_pick_up_object
+     BMI L32C7 ; leave if not touching anything
+\ No newline at end of file
+@@ -8366,6 +8455,7 @@
+     JSR make_positive
+     STA velocity_x                                    ; (curiously, the y velocity isn't relative)
+     RTS
++; Area: hot
+ .get_object_centre_and_determine_velocities_from_angle_quarter
+     STA zp_various_a3
+     LSR A
+\ No newline at end of file
+@@ -8379,6 +8469,7 @@
+     STA this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; some_kind_of_velocity_copy
+     LDA zp_various_a2 ; magnitude
+     JMP determine_velocities_from_angle
++; Area: cold
+ .enemy_fire_velocity_calculation
+     JSR get_object_centre_and_determine_velocities_from_angle_quarter
+     LDA delta_magnitude
+\ No newline at end of file
+@@ -8515,6 +8606,7 @@
+     LDA velocity_y
+     STA object_stack_vel_y,X
+     RTS
++; Area: hot
+ .suck_or_blow_all_objects
+     LDA #$FF
+ ;;  A = range of angles to suck
+\ No newline at end of file
+@@ -8582,6 +8674,7 @@
+     INX
+     STX sucking_angle_modifier                        ; reset sucking_angle_modifier
+     RTS
++; Area: cold
+ .o_c30c                         ; (g84: outlined from lines 12068-12073 of the installed source: rare on every profile; a block of its own for the placement)
+     BIT this_object_angle                             ; alter x velocity to match orientation
+     JSR make_positive
+\ No newline at end of file
+@@ -8655,6 +8748,7 @@
+     ROR retrieve_object_marker                      ; clear the mark
+ .L352D
+     RTS
++; Area: hot
+ ;;  Y = minimum energy to give object
+ .give_minimum_energy
+     LDA this_object_energy
+\ No newline at end of file
+@@ -8709,6 +8803,7 @@
+     STA zp_various_9d
+     TYA
+     BCC gmf_store    ; port: ok (always taken)
++; Area: low
+ .get_object_distance_from_screen_centre
+     LDY current_object
+ .L355B
+\ No newline at end of file
+@@ -8737,6 +8832,7 @@
+     ADC zp_various_9d ; tmp
+     ROR A ; average the two
+     RTS
++; Area: cold
+ .pause
+     LSR game_paused
+     JSR L3581 ; wait for COPY to be released
+\ No newline at end of file
+@@ -8757,8 +8853,10 @@
+     LDA KB_BUF+0
+     AND #2
+     RTS
++; Area: hot
+ .player_can_move
+     equb $FF
++; Area: cold
+ .allow_screen_redrawing
+     equb $FF                    ; apparently constant
+ .scroll_square_offset_x_low
+\ No newline at end of file
+@@ -8772,10 +8870,13 @@
+     equb VH-1                       ; Port: (7; 3)
+ .scroll_screen_address_offsets
+     equb $00,$1E,$1C,$1A
++; Area: hot
+ .los_consider_water
+     equb $00
++; Area: low
+ .door_data_pointer_store
+     equb $00
++; Area: hot
+ ;; allow_screen_redrawing                                              ; apparently constant
+ .is_object_close_enough_80
+     LDA #$80
+\ No newline at end of file
+@@ -9031,6 +9132,7 @@
+     STA p_lg_los_op             ; SMC: the opcode at p_lg_los_op
+     JMP p_lg_los_x
+ 
++; Area: cold
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+\ No newline at end of file
+@@ -9045,6 +9147,7 @@
+     JMP L333C                   ; (g84: back)
+ .p_oc37_t0
+     JMP L333C
++; Area: hot
+ .redraw_screen
+ .p_redraw_go
+     ; (cam, plan section 76: not called in the Electron build: its callers call rd_go, min/redraw.6502)
+\ No newline at end of file
+@@ -9371,6 +9474,7 @@
+     ADC #$04
+ .L394B
+     JMP convert_object_keeping_palette
++; Area: cold
+ .o_b7                         ; (g84: outlined from lines 12970-12988 of the installed source: rare on every profile; a block of its own for the placement)
+     LDA something_player_collision_value
+     BIT this_object_supporting
+\ No newline at end of file
+@@ -9408,6 +9512,7 @@
+     equb $00,$01,$01,$01,$01,$01,$01; unknown_lookup_3970       ; these two are
+     equb $EA,$C8,$C8,$10,$00,$00,$C8; unknown_lookup_3977       ; something to do with bouncing / tunneling
+     equb $EA,$40,$08,$08,$00,$00,$10; unknown_lookup_397e       ; something to do with sprite changing
++; Area: hot
+ ;;        0  1  2  3  4  5  6
+ ;;             fl sl tu    mg
+ ;; unknown_lookup_3970  ; these two are
+\ No newline at end of file
+@@ -9678,6 +9783,7 @@
+     AND #$0F
+     BEQ snp_go                  ; (the common case returns here: L3B85 is only an RTS, and out of a BNE's reach)
+     RTS
++; Area: cold
+ .o_b20                         ; (g84: outlined from lines 13323-13332 of the installed source: rare on every profile; a block of its own for the placement)
+     LDA npc_speed                                     ; velocity magnitude
+ .p_ob20_L3A5B
+\ No newline at end of file
+@@ -9690,6 +9796,7 @@
+     STA acceleration_y
+     CLC
+     JMP L3A6A                   ; (g84: back)
++; Area: hot
+ .snp_go
+     LDY unknown_lookup_3969,X
+     STY zp_various_9c
+\ No newline at end of file
+@@ -9743,6 +9850,7 @@
+     STA something_x_acc
+ .L3B85
+     RTS
++; Area: cold
+ .o_b9                         ; (g84: outlined from lines 13520-13530 of the installed source: rare on every profile; a block of its own for the placement)
+     BIT something_y_acc
+     JSR make_positive
+\ No newline at end of file
+@@ -9782,6 +9890,7 @@
+     STA this_object_vel_y
+     LSR something_about_player_angle
+     RTS
++; Area: hot
+ .compare_wall_collision_angle_with_3962
+     LDA wall_collision_angle
+     {                               ; make_positive inline, CLC moved into the negating path (carry is dead: CPX #35 sets it next)
+\ No newline at end of file
+@@ -9798,6 +9907,7 @@
+ .p_cw_past                      ; Port: past the two tables (35 bytes) the original reads its own
+     CMP port_orig_3962_code-35,X   ; code, whose bytes hold its own addresses (&39EC-&3AC8 of the
+     RTS                         ; enhanced binary): a copy of them
++; Area: cold
+ .get_biggest_velocity
+     LDA this_object_vel_y
+     {                               ; make_positive inline, CLC moved into the negating path (carry is dead at the join)
+\ No newline at end of file
+@@ -9839,6 +9949,7 @@
+     EOR this_object_angle                             ; are we facing it?
+ .L3BE0
+     RTS
++; Area: hot
+ .absorb_object
+     LDY this_object_supporting
+     CMP object_stack_type,Y                        ; consider the object we're supporting
+\ No newline at end of file
+@@ -9846,6 +9957,7 @@
+     JMP o_b22                   ; (g84: outlined, rare: o_b22)
+ .L3BF7
+     RTS
++; Area: cold
+ .o_b22                         ; (g84: outlined from lines 13639-13644 of the installed source: rare on every profile; a block of its own for the placement)
+     JSR can_we_pick_up_object
+     BMI p_ob22_t0 ; if we're not supporting anything, leave
+\ No newline at end of file
+@@ -9855,6 +9967,7 @@
+     LDA #$00 ; return nothing if collected
+ .p_ob22_t0                   ; (g84: L3BF7 is an RTS)
+     RTS                         ; (g84: the next instruction is an RTS)
++; Area: hot
+ ;;  A, Y => find
+ .find_target_occasionally
+     LDX current_object_rotator_low
+\ No newline at end of file
+@@ -9879,6 +9992,7 @@
+     STA this_object_target
+ .L3C17
+     RTS
++; Area: cold
+ ;;  A = object type
+ ;;  leaves with Y = count
+ .count_objects_of_type_a_in_stack
+\ No newline at end of file
+@@ -9889,16 +10003,20 @@
+     RTS
+ .find_object_probabilities
+     equb $80,$FF,$20,$80
++; Area: hot
+ .nearest_object
+     equb $00
+ .find_first_7f
+     equb $00
+ .find_second
+     equb $00
++; Area: low
+ .nearest_distance
+     equb $00
++; Area: cold
+ .find_first
+     equb $00
++; Area: hot
+ ;;  A & &80 : note player too
+ ;;  A & &7f = object type to look for
+ ;;  Y & &80 : consider objects in range too
+\ No newline at end of file
+@@ -10001,6 +10119,7 @@
+     LSR zp_various_a0 ; result                                        ; carry set to be result & &02
+     LDX nearest_object
+     RTS
++; Area: cold
+ .o_b23                         ; (g84: outlined from lines 13773-13778 of the installed source: rare on every profile; a block of its own for the placement)
+     LDA #$00
+     JSR is_object_close_enough                      ; get distance to object
+\ No newline at end of file
+@@ -10013,6 +10132,7 @@
+     JMP find_object_store_distance
+ .p_ob23_t1
+     JMP find_object_next_object
++; Area: hot
+ .compare_this_object_x_y_tx_ty
+     LDA this_object_ty
+     CMP this_object_y
+\ No newline at end of file
+@@ -10021,6 +10141,7 @@
+     CMP this_object_x
+ .L3CE0
+     RTS
++; Area: cold
+ .angle_randomness
+     equb $00
+ .angle_minus_half_angle_randomness
+\ No newline at end of file
+@@ -10042,6 +10163,7 @@
+ .L3CF3
+     CPX current_object                                ; do we have a target?
+     RTS
++; Area: hot
+ ;;  if our target is close, flag with &80 and &40; if avoiding, flee
+ ;;  if too far and &80 set, unflag both &80 and &40
+ .set_targetting_flags
+\ No newline at end of file
+@@ -10317,8 +10439,10 @@
+     BEQ L3E87 ; is object_data_pointer = 0? if so, leave
+     LDA #$3B ; &3b = engine thruster
+     JMP pull_objects_in_from_tertiary_stack
++; Area: cold
+ .door_square_sprite_lookup
+     equb $17,$19,$2A,$19
++; Area: hot
+ ;;  called with:
+ ;;  A, X = &bc this_object_data
+ ;;  Y = &bd new_object_data_pointer; CPY #&00
+\ No newline at end of file
+@@ -10536,6 +10660,7 @@
+     LDX new_object_type_pointer
+     LDA background_objects_type,X
+     JMP pull_objects_in_from_tertiary_stack
++; Area: cold
+ ;;  called with:
+ ;;  A, X = &bc this_object_data
+ ;;  Y = &bd new_object_data_pointer; CPY #&00
+\ No newline at end of file
+@@ -10546,6 +10671,7 @@
+     LDA #$49 ; &49 = placeholder
+     STA object_stack_type,Y
+     RTS
++; Area: hot
+ ;;  called with:
+ ;;  A, X = &bc this_object_data
+ ;;  Y = &bd new_object_data_pointer; CPY #&00
+\ No newline at end of file
+@@ -10666,6 +10792,7 @@
+     STA background_objects_data,X
+ 
+     RTS
++; Area: low
+ ;; Port: restore_stack_pointer is in main RAM and pages the hot bank back in.  The
+ ;; stack pointer it restores was saved by hot code (determine_background,
+ ;; handle_background_object, store_stack_pointer_and_pull_in_tertiary_object: the
+\ No newline at end of file
+@@ -10677,6 +10804,7 @@
+ IF MIN=0:JSR toH:ENDIF          ; Port (MIN: one bank)
+     SEC
+     RTS                         ; Port: was .L4095, shared with handle_explosion_type_00
++; Area: cold
+ .o_b17                         ; (g84: outlined from lines 14434-14440 of the installed source: rare on every profile; a block of its own for the placement)
+     JSR reserve_object_high_priority
+     BCS p_ob17_t0
+\ No newline at end of file
+@@ -10714,8 +10842,10 @@
+     JMP teleport_player
+ .p_oc32_t0
+     JMP L40AC
++; Area: hot
+ .handle_explosion_type_80
+     JMP turn_to_fireball_energy_7                   ; an inorganic object that burns
++; Area: cold
+ .handle_explosion_type_40
+     JSR play_sound                                  ; something that squeals and explodes
+     equb $57,$07,$43,$F6; sound data
+\ No newline at end of file
+@@ -10809,6 +10939,7 @@
+     RTS
+ .L4155
+     JMP mark_this_object_for_removal
++; Area: hot
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -10839,6 +10970,7 @@
+ .L416B
+     LDA #$12 ; &12 = live grenade
+     JMP convert_object_to_another
++; Area: cold
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -11329,6 +11461,7 @@
+ .L4415
+     JSR thrust_and_home_in_on_player
+     JMP thrust_towards_player                       ; annoy the player
++; Area: hot
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -11375,6 +11508,7 @@
+     EOR #$06
+ .L4460
+     JMP change_sprite
++; Area: cold
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -11480,6 +11614,7 @@
+     JMP L44DC                   ; (g84: back)
+ .p_oc23_t0
+     JMP L44DC
++; Area: hot
+ .handle_imp
+     LDA this_object_flags
+     AND #$04
+\ No newline at end of file
+@@ -11518,6 +11653,7 @@
+     JMP o_b15a                   ; (g84: outlined, rare: o_b15a)
+ .no_imp_gift
+     JMP force_object_offscreen                      ; the imp disappears into the flowerpot
++; Area: cold
+ .o_b15a                         ; (g84: outlined from lines 15322-15330 of the installed source: rare on every profile; a block of its own for the placement)
+     PLP
+     BEQ p_ob15a_t0                                 ; was the imp previously fed?
+\ No newline at end of file
+@@ -11531,6 +11667,7 @@
+     JMP no_imp_gift                   ; (g84: back)
+ .p_ob15a_t0
+     JMP no_imp_gift
++; Area: hot
+ .not_in_flowerpot
+     LDY imp_energy_lookup,X
+     JSR give_minimum_energy
+\ No newline at end of file
+@@ -11640,6 +11777,7 @@
+     equb $9C,$05,$A6,$A5; sound data
+ .L4613
+     RTS
++; Area: cold
+ .o_c22                         ; (g84: outlined from lines 15076-15092 of the installed source: rare on every profile; a block of its own for the placement)
+     LDY this_object_supporting
+     BMI p_oc22_L43D3 ; are we supporting something?
+\ No newline at end of file
+@@ -11792,6 +11930,7 @@
+     JMP L459F
+ .p_ob18_t0
+     JMP L457E
++; Area: hot
+ .handle_icer_bullet
+     LDA #$02 ; explosion damage = &02
+     LDX #$14 ; icer bullet damage = &14
+\ No newline at end of file
+@@ -11821,6 +11960,7 @@
+     LDY #particles_icer                      ; &2c = bullet particles
+ .p_sx_46E9                    ; (section 92: a stray object type's handler index lands here, as in the original)
+     JMP add_particle                         ; create particle
++; Area: cold
+ ;;       13 14 15 16 - icer bullet, tracer bullet, cannonball, blue death ball
+ .bullet_particle_colour_table
+     equb $02,$04,$08,$08
+\ No newline at end of file
+@@ -11931,6 +12071,7 @@
+ .L475C
+     LDA #$00
+     JMP teleport_away
++; Area: hot
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -11988,6 +12129,7 @@
+     JSR play_high_beep
+     LDA #$00 ; and explode!
+     JMP explode_without_sound
++; Area: cold
+ .o_c35                         ; (g84: outlined from lines 15795-15801 of the installed source: rare on every profile; a block of its own for the placement)
+     LDA object_stack_type,Y                        ; if so,
+     CMP #$09 ; &09 = red slime
+\ No newline at end of file
+@@ -12003,6 +12145,7 @@
+     JMP convert_to_coronium_boulder
+ .p_oc35_t2
+     JMP L47B6
++; Area: hot
+ .red_drop_not_touching
+     BIT wall_collision_top_or_bottom                  ; has it collided with a wall?
+     BMI L47B6 ; if so, explode it
+\ No newline at end of file
+@@ -12012,6 +12155,7 @@
+     LDA #$55 ; &55 = coronium boulder
+     STA object_stack_type,Y
+     RTS
++; Area: cold
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -12051,6 +12195,7 @@
+     ; (X = 0 not needed: dead)
+     JMP change_object_width
+     
++; Area: hot
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -12135,8 +12280,10 @@
+ .teleport_away
+     STA this_object_ty
+     JMP mark_this_object_as_teleporting
++; Area: cold
+ .clawed_robot_minimum_energy_lookup
+     equb $46,$5A,$80,$82
++; Area: hot
+ .chatter_subroutine
+     LDA whistle1_played
+     AND #$80
+\ No newline at end of file
+@@ -12153,6 +12300,7 @@
+     INC chatter_energy_level                    ; if so, increase his energy
+ .L48C0
+     RTS
++; Area: cold
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -12165,6 +12313,7 @@
+     JSR store_square_x_y_in_tx_ty
+     JSR get_biggest_of_a_and_y
+     JMP teleport_away                   ; (g84: back)
++; Area: hot
+ .handle_chatter_inactive
+     JSR chatter_subroutine                          ; absorb crystals and listen for whistle 1
+     LDA this_object_timer                             ; has whistle 1 been played?
+\ No newline at end of file
+@@ -12214,6 +12363,7 @@
+     STA this_object_target
+ .L4954
+     JMP thrust_towards_player
++; Area: cold
+     ; (unreachable RTS after JMP removed)
+ .switch_effects_table
+     equb $00,$B0,$BB,$84,$00,$0F,$29,$00,$C5,$00,$E7,$8F,$00,$8A,$00,$13
+\ No newline at end of file
+@@ -12322,6 +12472,7 @@
+ .p_oc14c_L494C
+     LDA this_object_supporting
+     JMP no_whistle2                   ; (g84: back)
++; Area: hot
+ .switch_effects
+     STX zp_various_9c
+     LSR A
+\ No newline at end of file
+@@ -12416,6 +12567,7 @@
+     RTS
+ 
+ 
++; Area: cold
+ .o_b19                         ; (g84: outlined from lines 16243-16249 of the installed source: rare on every profile; a block of its own for the placement)
+     LDX object_stack_sprite,Y
+     LDA sprite_width_lookup,X
+\ No newline at end of file
+@@ -12425,6 +12577,7 @@
+     BIT this_object_flags
+     JSR move_object_in_one_direction_with_given_velocity
+     JMP not_holding_anything                   ; (g84: back)
++; Area: hot
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -12472,8 +12625,10 @@
+     JSR L4AA7 ; cause it to fizzle
+ .L4ACB
+     JMP mark_this_object_for_removal                 ; then remove it
++; Area: cold
+ .fireball_palettes
+     equb $10,$34,$34,$34,$10,$34,$10,$34
++; Area: hot
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -12602,6 +12757,7 @@
+     LDA this_object_x_old
+     STA this_object_x
+     RTS                                 ; Port: copy_object_values_from_old inlined (handle_bush is its hot caller)
++; Area: cold
+ .o_c21                         ; (g84: outlined from lines 16384-16400 of the installed source: rare on every profile; a block of its own for the placement)
+     LDX #$04
+     JSR check_fireball_collision                    ; has it collided with anything?
+\ No newline at end of file
+@@ -12622,12 +12778,14 @@
+     JMP move_object
+ .p_oc21_t0
+     JMP plasma_ball_in_water
++; Area: hot
+ .hc_collect
+     LDX this_object_type
+     DEC background_objects_handler_lookup+199,X ; set the relevant collected byte
+     JSR play_sound
+     equb $72,$A5,$7B,$85; sound data
+     JMP mark_this_object_for_removal                 ; and remove it
++; Area: cold
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -12757,6 +12915,7 @@
+     LDA #$14 ; angle range
+     JSR suck_or_blow_all_objects_limited_angle
+     JMP p_oc39_r                   ; (g84: back)
++; Area: hot
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -12892,6 +13051,7 @@
+ .L4D6F
+     STA this_object_palette                             ; change colour
+     RTS
++; Area: cold
+ .o_b5                         ; (g84: outlined from lines 16722-16735 of the installed source: rare on every profile; a block of its own for the placement)
+     BIT number_particles_OR_this_object_gravity_flags
+     BVS p_ob5_t0
+\ No newline at end of file
+@@ -12922,14 +13082,17 @@
+     JMP L4CD5                   ; (g84: back)
+ .p_ob24_t0
+     JMP L4CD5
++; Area: hot
+ .unknown_doors_two
+     equb $20,$10,$08,$20
+ .unknown_doors_lookup
+     equb $80,$74,$C0,$80
++; Area: cold
+ .door_palettes
+     equb $2B,$2D,$15,$1C,$42,$12,$26,$4E
+ .teleport_beam_palettes
+     equb $52,$63,$35,$21
++; Area: hot
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -12982,6 +13145,7 @@
+     STA this_object_palette                             ; change colour
+ .L4DDE
+     RTS
++; Area: cold
+ .o_b16                         ; (g84: outlined from lines 16801-16807 of the installed source: rare on every profile; a block of its own for the placement)
+     LDA teleport_destinations_x,X
+     STA object_stack_tx,Y                            ; start teleporting the object
+\ No newline at end of file
+@@ -13001,6 +13165,7 @@
+ .p_gfp_st
+     STA this_object_palette
+     RTS
++; Area: hot
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -13038,6 +13203,7 @@
+     JSR play_sound
+     equb $57,$07,$57,$97; sound data [TOM 97 was 95]
+     JMP take_damage                                 ; if so, damage it! (damage = 2)
++; Area: cold
+ ; (the sucker's tables: after the gargoyle's, plan section 92)
+ ;;  called with:
+ ;;  X = this_object_data
+\ No newline at end of file
+@@ -13113,6 +13279,7 @@
+     ORA this_object_timer
+     STA this_object_timer
+     JMP L44DC
++; Area: hot
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -13162,10 +13329,12 @@
+     LDX this_object_type
+     LDY robot_energy_lookup-first_robot_type,X ; robot_energy_lookup       ; actually &4f18 # minimum energy
+     JMP L353A ; gain_energy_or_flash_if_damaged
++; Area: cold
+ .robot_energy_lookup
+     equb $14,$46,$46,$14,$7F,$14
+ .robot_bullet_lookup
+     equb $18,$13,$14; robot_bullet_lookup   ; &18 = pistol bullet, &13 = icer bullet, &14 = tracer bullet
++; Area: hot
+ ;;       1c 1d 1e ; magenta robot, red robot, blue robot
+ ;; robot_bullet_lookup   ; &18 = pistol bullet, &13 = icer bullet, &14 = tracer bullet
+ ;;  called with:
+\ No newline at end of file
+@@ -13286,6 +13455,7 @@
+ .explosion_remove_object
+     JMP mark_this_object_for_removal
+     
++; Area: cold
+ .map_data
+     equb $95,$B6,$19,$EF,$6F,$6E,$70,$5E,$D4,$A9,$A9,$57,$6D,$06,$6E,$ED
+     equb $2D,$6E,$6E,$06,$CA,$70,$AD,$07,$5E,$5E,$53,$62,$53,$9B,$35,$9E
+\ No newline at end of file
+@@ -13527,6 +13697,7 @@
+     equb $B0,$02,$C6,$42,$C6,$42,$C6,$42,$4C,$25,$32,$24,$C5
+     equb $18,$10,$08,$20,$9C,$39,$38,$F0,$02,$C9,$FF,$60,$20
+     equb $86,$3B,$B0,$FA,$A5,$04,$A8,$86,$AE,$20,$D8,$31,$A6
++; Area: common
+ .sprite_data_align                ; Port: sprite rows 32-byte aligned, so the line kernel's reads never
+ .sprite_data                    ; (MIN: no sheet: the label is all the dry plot needs)
+ 
+\ No newline at end of file
+@@ -13582,4 +13753,4 @@
+     equb $05,$00,$16,$37,$E6,$76,$04,$B6,$C4,$47,$84,$B6,$A4 ;             7
+ 
+ .sprite_offset_b_lookup
+-    equb $42,$02,$E9,$81,$98,$98                                         ; (MIN: sprite_height_lookup + &FA to &FF: see above)
++    equb $42,$02,$E9,$81,$98,$98                                         ; (MIN: sprite_height_lookup + &FA to &FF: see above)
+\ No newline at end of file

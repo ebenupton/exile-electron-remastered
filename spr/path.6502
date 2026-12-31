@@ -1,0 +1,42 @@
+\ path.6502 (pa) -- the particles' thunks: assembled here at TH_PA in the sprite bank, the same bytes copied to AUX at TH_PA by
+\ main/mkbanks.py (common/ipc.6502).  The instruction after each STA &FE05 is fetched from the other bank, whose copy holds it: the
+\ immediates are the banks' numbers, written by sp_init into each bank's copy (the sprite bank's: AUX's number; AUX's: the sprite
+\ bank's).  All are run with interrupts off (the display end: the slots, sp_field; sp_init): cur_bank is not written.
+.th_po                          \ (AUX) a unit's end (spr/pa.6502: every way's pad ends JMP TH_PO): the sprite bank again, and its RTS
+    LDA #0
+    STA &FE05
+    RTS
+ASSERT th_po = TH_PO
+.th_pfg                         \ sp_field's kp_forget (sp_fgt has staged iq, iq + 1, w_x, w_y)
+    LDA #0
+    STA &FE05
+    JSR pa_forget
+    LDA #0
+    STA &FE05
+    RTS
+ASSERT th_pfg = TH_PFG
+.th_pcl                         \ the clip's forms (sp_clp has staged cl_x, cl_w, cl_r, cl_n, w_pa)
+    LDA #0
+    STA &FE05
+    JSR pa_clpa
+    LDA #0
+    STA &FE05
+    RTS
+ASSERT th_pcl = TH_PCL
+.kj_t
+    JMP pa_in
+ASSERT kj_t = TH_KJ
+\ (rq) kj_first: a particles' unit (pa: AUX's kp_unit, spr/pa.6502) after a test of the queue that finds it empty: the long slot has drawn every image queued before any
+\ unit runs (hot/part.6502 sr_1); its six cycles are in every unit's length (KP_*).  kj_t: never
+.kj_first
+    LDA jq_n
+    BNE kj_t
+.pa_in                          \ (ss_mv: a unit, no job)
+    LDA #0                      \ (AUX's number: sp_init)
+    STA &FE05
+    JMP kp_unit                 \ (run in AUX)
+.sq_in                          \ (TK) a unit that runs one of the sound tick's items (hot/part.6502 sl_it; AUX's sk_item, spr/sndk.6502): X = the item
+    LDA #0                      \ (AUX's number: sp_init)
+    STA &FE05
+    JMP SK_IT                   \ (run in AUX; back by TH_PO)
+ASSERT kj_first = TH_PU AND pa_in = TH_PI AND sq_in = TH_SQ AND P% = TH_PA_END AND HI(kj_t) = HI(kj_first + 5)

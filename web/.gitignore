@@ -1,6 +1,1 @@
-# port/web: the toolchains and the CLK copy are fetched by build.sh; not for git
-tools/emsdk/
-tools/clk/
-tools/pw/node_modules/
-tools/pw/browsers/
-tools/emsdk-install.log
+.build/

@@ -1,0 +1,412 @@
+\ pr.6502 (E73) -- a pair of large images in one pass.  The old image off and the new one on, one after the other, can take more than the longest tail (192 units) when both are 16 x 32 pixels: where they lie over each other
+\ each screen byte is read and written twice.  Here both images' bytes go into it at once: what one of them has alone is drawn as any image is (hot/dx.6502 xe_img, the record made that part), what they share by lines, a block a
+\ column.  Both are in the pool, upright, 32 bytes a column: over the shared part the new image's byte is always the same distance (x_pd) from the old one's.
+\ Only for a pair whose charge no tail has (hot/dx.6502 xr_bg): any other is drawn as before.  hot/pairs.py: every place, cut, alignment and pair of images the game makes.
+L2_B = 14
+    JMP l2_c
+.l2_nx                          \ the next line
+    INY
+.l2_lm
+    CPY #0                      \ (SMC: the cell row's last line + 1)
+    BCS l2_nx - 3
+.l2_b
+FOR k, 0, 8
+    LDA &8000,Y
+    EOR &8000,Y
+    EOR &3000,Y
+    BPL P% + 5
+    STA &3000,Y
+NEXT
+.l2_e
+    JMP l2_nx
+.l2_x
+    RTS
+.l2_c                           \ the next cell row: 576 on, round the ring
+    CPY ln_en
+    BCS l2_x
+    LDA x_a
+    ADC #&40                    \ (C = 0)
+    STA x_a
+    LDA x_a + 1
+    ADC #2
+    BPL P% + 4
+    SBC #&4F                    \ (C = 0: &50)
+    STA x_a + 1
+    LDA ln_l
+    CLC
+    ADC #8
+    STA ln_l
+.l2_r                           \ the screen's operands: x_a + 8 - ln_l, 8 more each; from the ring's end on, &5000 less
+    STY ln_y
+    LDY x_a + 1
+    SEC
+    LDA x_a
+    SBC ln_l
+    BCS P% + 3
+    DEY
+    CLC
+    ADC #8
+    BCC P% + 3
+    INY
+    LDX #0
+.l2_1
+    STA l2_b + 7,X
+    STA l2_b + 12,X
+    PHA
+    TYA
+    STA l2_b + 8,X
+    STA l2_b + 13,X
+    TXA
+    CLC
+    ADC #L2_B
+    TAX
+    PLA
+    CLC
+    ADC #8
+    BCC P% + 3
+    INY
+    CPX l2_j
+    BCC l2_1
+    LDA x_a + 1
+    CMP #&7F
+    BCC l2_4
+    LDA x_a
+    LDX #0
+.l2_2
+    CLC
+    ADC #8
+    BCS l2_3
+    PHA
+    TXA
+    ADC #L2_B
+    TAX
+    PLA
+    CPX l2_j
+    BCC l2_2
+    BCS l2_4                    \ (always: not in this row)
+.l2_3
+    TXA
+    CLC
+    ADC #L2_B
+    TAX
+    CPX l2_j
+    BCS l2_4
+    LDA l2_b + 8,X
+    SBC #&4F                    \ (C = 0)
+    STA l2_b + 8,X
+    STA l2_b + 13,X
+    BCS l2_3                    \ (always)
+.l2_4
+    LDA ln_l
+    CMP ln_en
+    BCC P% + 5
+    LDA ln_en
+    STA l2_lm + 1
+    LDY ln_y
+    JMP l2_b
+\ l2_go: the shared part's span, as hot/plot.6502 x_span has it: x_a its first cell, x_l0 its first line, x_cnt lines from the image's line x_r, x_nc columns from x_cp
+.l2_go
+    LDX l2_j                    \ (the block the last one ended with a JMP: a block again)
+    LDA #&B9
+    STA l2_b,X
+    LDA x_nc
+    STA ln_y
+    LDX #0
+    LDA x_cp + 1
+    PHA
+    LDA x_cp
+    PHA
+.l2_5
+    STA l2_b + 1,X
+    CLC
+    ADC x_pd
+    STA l2_b + 4,X
+    LDA x_cp + 1
+    STA l2_b + 2,X
+    ADC x_pd + 1
+    STA l2_b + 5,X
+    TXA
+    CLC
+    ADC #L2_B
+    TAX
+    LDA x_cp
+    ADC #32                     \ (C = 0)
+    STA x_cp
+    BCC P% + 5
+    INC x_cp + 1
+    DEC ln_y
+    BNE l2_5
+    PLA
+    STA x_cp
+    PLA
+    STA x_cp + 1
+    STX l2_j
+    LDA #&4C
+    STA l2_b,X
+    LDA #LO(l2_nx)
+    STA l2_b + 1,X
+    LDA #HI(l2_nx)
+    STA l2_b + 2,X
+    LDA x_l0
+    AND #7
+    EOR #7
+    SEC
+    ADC x_r
+    STA ln_l
+    LDA x_r
+    TAY
+    CLC
+    ADC x_cnt
+    STA ln_en
+    LDA x_a                     \ (its first cell: no line in it)
+    AND #&F8
+    STA x_a
+    JMP l2_r
+\ xp_ar: record X's first line A lines on (back, if A is negative)
+.xp_ar
+    PHA
+    CLC
+    ADC R_r0,X
+    STA R_r0,X
+    PLA
+    TAY
+    CLC
+    ADC R_wl,X
+    STA R_wl,X
+    TYA
+    BPL P% + 5
+    DEC R_wh,X
+    BCC P% + 5
+    INC R_wh,X
+    RTS
+\ xp_ac: record X's first column A columns on
+.xp_ac
+    TAY
+    CLC
+    ADC R_cl,X
+    STA R_cl,X
+.xp_a1
+    LDA R_cpl,X
+    CLC
+    ADC #32
+    STA R_cpl,X
+    BCC P% + 5
+    INC R_cph,X
+    DEY
+    BNE xp_a1
+    RTS
+\ xp_tl: what record X has below and to the right of the shared part
+.xp_tl
+    LDA R_hc,X
+    PHA
+    SEC
+    SBC xp_h
+    BEQ xp_t1
+    STA R_hc,X
+    LDA xp_h
+    JSR xp_ar
+    JSR xe_img
+    LDX xe_i
+    SEC
+    LDA #0
+    SBC xp_h
+    JSR xp_ar
+.xp_t1
+    PLA
+    LDA xp_h
+    STA R_hc,X
+    LDA R_n,X
+    SEC
+    SBC xp_n
+    BEQ xp_t2
+    STA R_n,X
+    LDA xp_n
+    JSR xp_ac
+    JSR xe_img
+.xp_t2
+    RTS
+\ xp_go: X = the drawn record (xe_d): it off and the slot's other one on
+.xp_go
+    TXA
+    EOR #1
+    STA xp_x
+    TAX
+.xp_s                           \ the new record kept
+    LDA R_cl,X
+    PHA
+    TXA
+    CLC
+    ADC #32
+    TAX
+    BCC xp_s
+    LDA R_cpl,X
+    PHA
+    LDA R_cph,X
+    PHA
+    LDY xp_x                    \ the lines one begins before the other, all across
+    LDX xe_d
+    SEC
+    LDA R_wl,Y
+    SBC R_wl,X
+    BEQ xp_1
+    BPL xp_0
+    LDX xp_x
+    EOR #&FF
+    CLC
+    ADC #1
+.xp_0
+    STA xp_h
+    LDA R_hc,X
+    PHA
+    LDA xp_h
+    STA R_hc,X
+    JSR xe_img
+    LDX xe_i
+    PLA
+    SEC
+    SBC xp_h
+    STA R_hc,X
+    LDA xp_h
+    JSR xp_ar
+.xp_1                           \ the columns
+    LDY xp_x
+    LDX xe_d
+    SEC
+    LDA R_cl,Y
+    SBC R_cl,X
+    BEQ xp_3
+    BPL xp_2
+    LDX xp_x
+    EOR #&FF
+    CLC
+    ADC #1
+.xp_2
+    STA xp_h
+    LDA R_n,X
+    PHA
+    LDA xp_h
+    STA R_n,X
+    JSR xe_img
+    LDX xe_i
+    PLA
+    SEC
+    SBC xp_h
+    STA R_n,X
+    LDA xp_h
+    JSR xp_ac
+.xp_3                           \ they begin together now: how far apart their bytes are, and the lines and columns they share
+    LDX xe_d
+    LDY xp_x
+    LDA R_cpl,Y
+    CLC
+    ADC R_r0,Y                  \ (C = 0: within a column)
+    SEC
+    SBC R_cpl,X
+    STA x_pd
+    LDA R_cph,Y
+    SBC R_cph,X
+    STA x_pd + 1
+    LDA x_pd
+    SEC
+    SBC R_r0,X
+    STA x_pd
+    BCS P% + 5
+    DEC x_pd + 1
+    LDA R_hc,Y
+    CMP R_hc,X
+    BCC P% + 5
+    LDA R_hc,X
+    STA xp_h
+    LDA R_n,Y
+    CMP R_n,X
+    BCC P% + 5
+    LDA R_n,X
+    STA xp_n
+    LDA R_hc,X
+    PHA
+    LDA R_n,X
+    PHA
+    LDA xp_n
+    STA R_n,X
+    LDA xp_h
+    STA R_hc,X
+    INC x_pr
+    JSR xe_img
+    DEC x_pr
+    LDX xe_d
+    PLA
+    STA R_n,X
+    PLA
+    STA R_hc,X
+    JSR xp_tl
+    LDX xp_x
+    JSR xp_tl
+    LDX xp_x                    \ the new record as it was
+    PLA
+    STA R_cph,X
+    PLA
+    STA R_cpl,X
+    TXA
+.xp_r
+    SEC
+    SBC #32
+    TAX
+    PLA
+    STA R_cl,X
+    CPX #32
+    TXA
+    BCS xp_r
+    RTS
+.xp_bg                          \ (E73) more than any tail has: both images large, in the pool and upright, and lying over each other: in one pass, in a clean tail
+    LDA xb
+    CMP #XB_HD
+    BCC xp_no
+    LDX xe_d
+    TXA
+    EOR #1
+    TAY
+    LDA R_k,X
+    ORA R_k,Y
+    AND #&FC
+    EOR #&84
+    BNE xp_no
+    LDA R_k,X
+    AND R_k,Y
+    AND #&FC
+    EOR #&84
+    BNE xp_no
+    LDA R_f,X
+    ORA R_f,Y
+    AND #&40
+    BNE xp_no
+    LDA R_n,X
+    BEQ xp_no
+    LDA R_wl,Y                  \ (less than 32 lines apart, less than 8 columns; neither cut by its own doing)
+    SEC
+    SBC R_wl,X
+    CLC
+    ADC #31
+    CMP #63
+    BCS xp_no
+    LDA R_cl,Y
+    SBC R_cl,X                  \ (C = 0: one more)
+    CLC
+    ADC #8
+    CMP #15
+    BCS xp_no
+    LDA R_n,Y
+    CMP #8
+    BCC xp_no
+    LDA R_n,X
+    CMP #8
+    BCC xp_no
+    LDA R_hc,X
+    AND R_hc,Y
+    AND #32
+    BEQ xp_no
+    LDA #0                      \ (all of the tail)
+    STA xb
+    JSR xp_go
+    JMP xs_2
+.xp_no
+    JMP xr_hd

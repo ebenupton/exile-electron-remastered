@@ -1,0 +1,70 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4336,7 +4336,15 @@
+     ADC #$10
+     JSR handle_current_object                       ; call explosion handler
+ .not_exploding
+-    JSR increment_timers
++    ADC timer_4                                       ; increment_timers inlined (hot caller, 10 per loop)
++    ADC timer_1
++    STA timer_1
++    ADC timer_3
++    STA timer_3
++    ADC timer_2
++    STA timer_2
++    ADC timer_4
++    STA timer_4
+     LSR A
+     LSR A
+     ORA #$01
+@@ -5513,7 +5521,15 @@
+     STA zp_various_9d ; diameter
+     LSR A
+     STA zp_various_9c ; radius
+-    JSR increment_timers                            ; get a random number
++    ADC timer_4                                       ; increment_timers inlined (hot caller, 1 per loop): get a random number
++    ADC timer_1
++    STA timer_1
++    ADC timer_3
++    STA timer_3
++    ADC timer_2
++    STA timer_2
++    ADC timer_4
++    STA timer_4
+     AND zp_various_9d ; diameter                                      ; modulus the diameter
+     ADC object_stack_x                              ; add the player's x position
+     SBC zp_various_9c ; radius                                        ; subtract the radius
+@@ -8224,7 +8240,15 @@
+     ADC this_object_x
+     STA this_object_tx
+ .L3AFC
+-    JSR increment_timers
++    ADC timer_4                                       ; increment_timers inlined (hot caller)
++    ADC timer_1
++    STA timer_1
++    ADC timer_3
++    STA timer_3
++    ADC timer_2
++    STA timer_2
++    ADC timer_4
++    STA timer_4
+     CMP unknown_lookup_3969+21,X ; unknown_lookup_397e
+     BCS L3B07
+ .L3B04
+@@ -8763,7 +8787,15 @@
+     PLP
+     BMI L3E4D
+ .L3E48
+-    JSR increment_timers
++    ADC timer_4                                       ; increment_timers inlined (hot caller)
++    ADC timer_1
++    STA timer_1
++    ADC timer_3
++    STA timer_3
++    ADC timer_2
++    STA timer_2
++    ADC timer_4
++    STA timer_4
+     CMP #$F7
+ .L3E4D
+     BCC L3E88

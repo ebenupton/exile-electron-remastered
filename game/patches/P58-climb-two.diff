@@ -1,0 +1,174 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -5304,7 +5304,6 @@
+ .L1FC7
+     TYA
+     RTS
+-; Area: cold
+ .does_it_collide_with_bullets_2
+     JSR convert_object_to_range
+     CPX #$04 ; is it range 4? (grenades and bullets)
+\ No newline at end of file
+@@ -5318,7 +5317,6 @@
+ .L1FDA
+     RTS ; if so, no collision
+ 
+-; Area: hot
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+\ No newline at end of file
+@@ -5767,7 +5765,7 @@
+     STA this_object_energy
+ .L2528
+     RTS
+-; Area: cold
++; Area: hot
+ .mark_this_object_for_removal
+     PHA
+     LDA this_object_flags
+\ No newline at end of file
+@@ -5776,7 +5774,6 @@
+     PLA
+     SEC
+     RTS
+-; Area: hot
+ .is_this_object_damaged
+     STA is_damaged_a+1                              ; SMC: A on entry, kept in the code instead of PHA/PLA (stack is main RAM)
+     LDA this_object_flags
+\ No newline at end of file
+@@ -10228,11 +10225,11 @@
+     JSR L322D ; dampen_this_object_vel_x
+     JSR L322D ; dampen_this_object_vel_x
+     JMP L322D ; dampen_this_object_vel_x
+-; Area: hot
+ .compare_extra_with_1_and_f
+     JSR compare_extra_with_a_and_f
+     CMP #$01
+     RTS
++; Area: hot
+ .compare_extra_with_a_and_f
+     LDA this_object_extra
+     AND #$0F
+\ No newline at end of file
+@@ -10825,6 +10822,7 @@
+ ; Area: cold
+ .door_square_sprite_lookup
+     equb $17,$19,$2A,$19
++; Area: hot
+ ;;  called with:
+ ;;  A, X = &bc this_object_data
+ ;;  Y = &bd new_object_data_pointer; CPY #&00
+\ No newline at end of file
+@@ -10872,6 +10870,7 @@
+     ADC zp_various_9c ; door_type
+     JSR pull_objects_in_from_tertiary_stack
+     JMP o_y03                   ; (BY: rare, outlined to the cold area)
++; Area: cold
+ .o_y03
+     PLA
+     ASL A
+\ No newline at end of file
+@@ -10883,10 +10882,10 @@
+     LDA zp_various_a3
+     JSR p_wbs_tx_y              ; (P19: STA object_stack_tx,Y, marked if Y is the object being processed: for the ty store above too)
+     RTS                         ; (BY: the bank's next instruction is an RTS)
++; Area: hot
+ .r_y03                          ; (BY: a named label, so that the tag above starts a block)
+ .L3EE2
+     RTS
+-; Area: hot
+ ;;  called with:
+ ;;  A, X = &bc this_object_data
+ ;;  Y = &bd new_object_data_pointer; CPY #&00
+\ No newline at end of file
+@@ -12039,9 +12038,9 @@
+     BIT wall_collision_bottom_minus_top
+     BPL not_in_flowerpot
+     JMP o_b15a                   ; (g84: outlined, rare: o_b15a)
++; Area: cold
+ .no_imp_gift
+     JMP force_object_offscreen                      ; the imp disappears into the flowerpot
+-; Area: cold
+ .o_b15a                         ; (g84: outlined from lines 15322-15330 of the installed source: rare on every profile; a block of its own for the placement)
+     PLP
+     BEQ p_ob15a_t0                                 ; was the imp previously fed?
+\ No newline at end of file
+@@ -12197,6 +12196,7 @@
+ .L461B
+     JSR bullet_with_particle_trail                  ; leave a particle trail like an icer bullet
+     JMP one_in_four_towards_player                  ; but home in on the player like a bird
++; Area: hot
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -12274,10 +12274,12 @@
+     JSR L321F ; dampen_this_object_vel_xy_twice             ; moves slower under water
+ .L468F
+     RTS
++; Area: cold
+ .bird_damage_lookup
+     equb $00,$03,$40,$14
+ .bird_minimum_energy_lookup
+     equb $00,$00,$1E,$00
++; Area: hot
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -12304,6 +12306,7 @@
+     LDY #$4D ; &4d = mushroom particles
+     JSR add_particles                               ; turn the mushroom ball to particles
+     JMP mark_this_object_for_removal                 ; and remove it
++; Area: cold
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -12979,7 +12982,6 @@
+     BIT this_object_flags
+     JSR move_object_in_one_direction_with_given_velocity
+     JMP not_holding_anything                   ; (g84: back)
+-; Area: hot
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -13027,10 +13029,8 @@
+     JSR L4AA7 ; cause it to fizzle
+ .L4ACB
+     JMP mark_this_object_for_removal                 ; then remove it
+-; Area: cold
+ .fireball_palettes
+     equb $10,$34,$34,$34,$10,$34,$10,$34
+-; Area: hot
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -13159,7 +13159,6 @@
+     LDA this_object_x_old
+     STA this_object_x
+     RTS                                 ; Port: copy_object_values_from_old inlined (handle_bush is its hot caller)
+-; Area: cold
+ .o_c21                         ; (g84: outlined from lines 16384-16400 of the installed source: rare on every profile; a block of its own for the placement)
+     LDX #$04
+     JSR check_fireball_collision                    ; has it collided with anything?
+\ No newline at end of file
+@@ -13180,14 +13179,12 @@
+     JMP move_object
+ .p_oc21_t0
+     JMP plasma_ball_in_water
+-; Area: hot
+ .hc_collect
+     LDX this_object_type
+     DEC keys_collected-$51,X    ; set the relevant collected byte (BY: was background_objects_handler_lookup+199,X: the same byte; that table is in the cold area now)
+     JSR play_sound
+     equb $72,$A5,$7B,$85; sound data
+     JMP mark_this_object_for_removal                 ; and remove it
+-; Area: cold
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file

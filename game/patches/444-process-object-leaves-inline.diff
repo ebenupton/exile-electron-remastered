@@ -1,0 +1,169 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4027,16 +4027,14 @@
+     LDA object_stack_timer,X
+     STA this_object_timer
+     STA this_object_timer_old
+-    LDA current_object        ; calculate current_object_rotator[_low]
+-    ASL A
+-    ASL A
+-    ASL A
+-    ASL A
+-    ORA current_object
++    LDA object_times_17,X     ; X = current_object (0..15): current_object * 17; calculate current_object_rotator[_low]
++    CLC                       ; (the ORA left C clear)
+     ADC loop_counter         ; current_object * 17 + loop_counter, ie:
+     STA current_object_rotator ; random number from &00-&ff, unique for each object
+     AND #$0F
+     STA current_object_rotator_low ; random number from &00-&0f, unique for each object
++    TXA                         ; (X = current_object here, as the object_times_17 lookup above relies on)
++    TAY
+     LDA this_object_x
+     JSR get_water_level_for_x   ; calculate water_level
+     LDY current_object
+@@ -4044,12 +4042,16 @@
+     BNE not_being_used
+     ROR whistle2_played         ; reset whistle2_played
+ .not_being_used
+-    JSR get_object_gravity_flags ; get_object_weight ; calculate object weight
++    LDA #$07                    ; get_object_gravity_flags inlined (hot caller, 7.8 a loop)
++    LDX object_stack_type,Y
++    AND object_gravity_flags,X
+     STA this_object_weight
+     CMP #$07 ; is the object affected by gravity?
+     ROR object_affected_by_gravity
+     BPL no_anti_gravity
+-    JSR zero_velocities         ; if not, zero its y velocity
++    LDA #$00
++    STA this_object_vel_x
++    STA this_object_vel_y
+ .no_anti_gravity
+     LDX this_object_sprite
+     LDA sprite_width_lookup,X
+@@ -4070,22 +4072,39 @@
+     DEX
+     STX something_about_player_angle
+     STX object_is_invisible     ; objects are not invisible by default
+-    JSR move_object             ; move object using current velocities
+-    LDX current_object
+-    BNE not_player              ; is this the player?
+-    LDY object_held             ; if so, are we holding something?
++    LDA this_object_vel_y       ; move_object inlined (hot caller, 7.8 a loop; X=$FE exit not needed here)
++    BPL *+4
++    DEC this_object_y
++    CLC
++    ADC this_object_y_low
++    STA this_object_y_low
++    BCC *+4
++    INC this_object_y
++    LDA this_object_vel_x
++    BPL *+4
++    DEC this_object_x
++    CLC
++    ADC this_object_x_low
++    STA this_object_x_low
++    BCC *+4
++    INC this_object_x
++.no_move_static
++    TYA                         ; (Y = current_object, set by LDY above and untouched since) is this the player?
++    BNE not_player
++    LDX object_held             ; if so, are we holding something?  (Y stays 0 = current_object)
+     BMI not_player
++    TXA
++    TAY                         ; Y = object_held, as the JSR wants it
+     JSR get_object_gravity_flags ; get_object_weight
+     TAY
+     LDA weight_when_held,Y
+     STA this_object_weight      ; increase our weight to match
+-    LDX current_object
++    LDY #$00                    ; Y = current_object again (the player: Y was 0 at the BNE)
+ .not_player
+-    CPX object_held
++    CPY object_held             ; (Y = current_object on every path here; X is dead from here)
+     BNE not_held_object ; is this object being held? if so, put next to us
+     LDX object_stack_sprite     ; player sprite
+     LDA sprite_height_lookup,X
+-    SEC
+     SBC this_object_height    ; half player height minus object height
+     PHP
+     ROR A
+@@ -4123,7 +4142,24 @@
+     LDA object_stack_flags      ; get player flags
+     STA this_object_angle       ; set object flags_copy2 to match
+ .not_held_object
+-    JSR calculate_object_maxes
++    LDA this_object_height      ; calculate_object_maxes inlined (hot caller, 7.5 a loop); the second call site keeps the routine
++    CLC
++    ADC this_object_y_low
++    STA this_object_y_max_low
++    LDA this_object_y
++    BCS p_nhy_c                     ; carry (rare, 0.5 a loop): fixed up out of line, so the common path falls through at 2 cycles, not 3
++.p_nhy_b
++    STA this_object_y_max
++    ROR object_spans_two_squares_y
++    LDA this_object_width
++    CLC
++    ADC this_object_x_low
++    STA this_object_x_max_low
++    LDA this_object_x
++    BCS p_nhx_c                     ; carry (rare): fixed up out of line, common path falls through at 2 cycles
++.p_nhx_b
++    STA this_object_x_max
++    ROR object_spans_two_squares_x
+     BIT object_affected_by_gravity ; is the object static?
+     BMI static_object
+     JMP determine_what_supporting       ; returns (after csr's tail, L306B, L30FB) are JMP dws_ret; flags pass as they did)
+@@ -4168,6 +4204,14 @@
+     ORA #$02 ; set flags & &02 if a collision has occurred
+     STA this_object_flags
+     BNE static_object
++.p_nhy_c                            ; out of line: carry out of the y_max_low add (A = this_object_y)
++    ADC #$00
++    SEC
++    BCS p_nhy_b
++.p_nhx_c                            ; the same for x
++    ADC #$00
++    SEC
++    BCS p_nhx_b
+ .L1B98
+     LDA this_object_flags_old
+     AND #$02
+@@ -4392,9 +4436,10 @@
+     AND #$18
+     BEQ L1D2B
+     TAX
++    LDA this_object_flags
++    AND #$20
++    BNE p_l1d26_flag
+     LDA this_object_data
+-    JSR is_this_object_marked_for_removal
+-    BCS L1D26
+     BIT this_object_offscreen                           ; is it offscreen?
+     BPL L1D26
+     CPX #$10
+@@ -4414,8 +4459,9 @@
+     LDX current_object
+     CLC
+     BEQ is_player
+-    JSR is_this_object_marked_for_removal
+-    BCS not_marked_for_removal                      ; if the object is marked for removal
++    LDA this_object_flags
++    AND #$20
++    BNE not_marked_for_removal                      ; if the object is marked for removal
+     BIT this_object_offscreen
+     BPL is_player
+     BVS not_marked_for_removal
+@@ -5248,13 +5294,6 @@
+     STA this_object_flags
+     PLA
+     SEC
+-    RTS
+-.is_this_object_marked_for_removal
+-    PHA
+-    LDA this_object_flags
+-    AND #$20
+-    CMP #$20
+-    PLA
+     RTS
+ .is_this_object_damaged
+     PHA

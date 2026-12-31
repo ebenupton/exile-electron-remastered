@@ -1,0 +1,70 @@
+\ lwaft.6502 (AF) -- the display-end stub's work after the window, in the tile bank.  The stub (main/low2.6502) is main memory's, on
+\ the 1 MHz clock, and ran all of this there with the tile bank paged anyway: the interrupts cleared and the flash (lw_clr), the window
+\ published, the choice of the field's kind (only its frame; no playfield tail; a tail), a tail-less field's second divider and its
+\ test for a dirty slot, the playfield's tail and the hot bank's field.  Here it is the same instructions at 2 MHz: only their reads
+\ and writes of main memory are slow.  Assembled with main memory (main/layout.6502: every name is main's or the tile bank's
+\ published address) at PF_AFT, in the tile bank's free room (tile/pf.6502 asserts it), and laid into the bank's image by
+\ main/mkgame.py.  Entered by JMP from lw_de when the engine's frame returns (I set, the tile bank paged); it leaves by JMP to the
+\ stub's four ends in main memory, which page other banks: lw_nst (a field that is only its frame), lw_nxi (no tail, nothing dirty),
+\ lw_nxw (no tail, a slot dirty: the hot bank's SP_EXEC2), lw_dx (a tail: the hot bank's SP_EXEC).
+.pfa
+    LDA lw_b30                  \ display end and RTC cleared (the playfield, paged, written again: main/lowsd.6502's account)
+    STA ROMSEL
+    INC LW_VS                   \ (P59) a display end counted, every field: the game's minimum of two a loop (vs_wait)
+    LDA FL_W                    \ (E57: tile/eqw.6502's pf_fl, in line) (fx) the game's flash for the next window, taken; the store only when there is one
+    STA PF_PWFX
+    BEQ P% + 7
+    LDA #0
+    STA FL_W
+    LDA PF_LAST                 \ (win) did the window move for this field: this field's slot, or the last field's tail stepping it itself?
+    ORA PF_TV
+    BEQ pfa_1
+    LDA PF_X                    \ (win) the window published (main/wpub.6502 lw_pp, in line)
+    STA WP_X
+    LDA PF_X+1
+    STA WP_X+1
+    LDA PF_X+2
+    STA WP_Y
+    LDA PF_X+3
+    STA WP_Y+1
+    INC WP_SEQ
+.pfa_1
+    LDA PF_HOLD                 \ (s44) the hot bank's tail drawing was interrupted: this field is only its frame
+    BEQ P% + 5
+    JMP lw_nst
+    LDA PF_NF
+    ORA lw_nq
+    BEQ pfa_nt
+    JSR PF_TAIL
+    LDA PF_JOB                  \ the next slot's move; a vertical step the tail made itself; a square made; the moves wanted
+    ORA PF_TV
+    BIT PF_YF                   \ (E69: these two not while the window is held for an op the game waits for: the next field is then one with no playfield tail, the longest)
+    BVS P% + 8
+    ORA PF_BUSY
+    ORA PF_REQ
+    STA lw_nq
+    JSR PF_FREND                \ (the frame's end: the hot bank's field)
+    LDA snd_s2                  \ (TK2: 0: no second write this field)
+    BEQ pfa_dw
+    JSR snd_w2                  \ (sfx) the sound driver's second write of the field, after the tail
+.pfa_dw
+    LDA #&FF                    \ pf_hold raised for the drawing; lw_ep lowers it
+    STA PF_HOLD
+    LDA lw_sp                   \ (for lw_dx's STA ROMSEL)
+    JMP lw_dx
+.pfa_nt                         \ no playfield tail (main/lowsd.6502's lw_ntx)
+    STA LW_XD                   \ (A = 0)
+    LDA snd_s2                  \ (TK2: 0: no second write: silence, or a tone; a noise's second divider is never 0)
+    BEQ pfa_n1
+    CMP snd_last
+    BEQ pfa_n1
+    LDX snd_susp
+    BNE pfa_n1
+    STA snd_last
+    STA &FE06
+.pfa_n1
+    LDA LW_WW                   \ a slot dirty?
+    BNE pfa_dw                  \ (then as after a tail)
+    LDA lw_gm                   \ (for lw_nxi's STA ROMSEL)
+    JMP lw_nxi
+.pfa_end

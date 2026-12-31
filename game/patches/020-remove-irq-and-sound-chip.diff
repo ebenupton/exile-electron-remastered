@@ -1,0 +1,299 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -305,14 +305,6 @@
+ 
+ ;;  &01ff and descending is the 6502 stack
+ .unused_stack
+-    equb $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
+-.unused_USERV
+-    equb $AA,$AA
+-.unused_BRKV
+-    equb $AA,$AA
+-    IF P%<>$204:ERROR "IRQ1V in wrong place":ENDIF
+-;; IRQ1V - Main interrupt vector
+-    equw irq_routine
+ ;;  tables used in particle generation
+ ;; 
+ ;;  &0206 = particle_life_randomness_table
+@@ -3049,272 +3041,11 @@
+     EOR #$FF
+     STA volume
+     RTS
+-
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-
+-.L12A3
+-    JMP leave_interrupt
+-.irq_routine
+-{
+-;;  IRQ1V from interrupt &0204
+-    TYA
+-    PHA
+-    TXA
+-    PHA
+-    BIT $FE4D ; get system VIA interrupt flag register
+-    BPL L12A3 ; has the VIA caused an interrupt? if not, leave
+-    LDA #$7F
+-    STA $FE4D ; set system VIA interrupt flag register
+-    BVC L12C8
+-    LDA #$01 ; colour 0 = cyan
+-    STA $FE21 ; video ULA palette register
+-    LDY #$18
+-.L12BD
+-    DEY
+-    BNE L12BD
+-    LDA #$03 ; colour 0 = blue
+-    STA $FE21 ; video ULA palette register
+-.Lleave_interrupt
+-    JMP leave_interrupt
+-.L12C8
+-    LDA water_level_on_screen
+-    BEQ L12D6
+-    LDY water_level_interrupt
+-    STY $FE44 ; interrupt to change colour for water
+-    STA $FE45
+-.L12D6
+-    LDA #$07 ; colour 0 = black
+-    STA $FE21 ; video ULA palette register
+-    INC palette_register_updating
+-    LDA palette_register_data_updated ; has the palette register data changed?
+-    BEQ no_update_to_palette
+-    JSR push_palette_register_data ; if so, push it to the video chip
+-    STY palette_register_data_updated ; and mark it as having been updated
+-.no_update_to_palette
+-    LDA #$7F            ; set port A for input on bit 7 others outputs
+-    STA $FE43
+-    LDA #$03                    ; stop auto scan
+-    STA $FE40
+-    LDX keys_processed       ; have we processed the last lot of keys?
+-    BEQ L12FA                ; don't check again unless we have
+-    LDX #num_keys-1
+-.L12FA
+-    LDA keys_to_check,X         ; has a key been pressed?
+-    STA $FE4F                   ; store the key sym
+-    LDA $FE4F                   ; read the result
+-    ROL A
+-    ROR keys_pressed,X          ; and store in keys_pressed
+-    DEX
+-    BPL L12FA
+-    LDA #$0B ; select auto scan of keyboard
+-    STA $FE40
+-    INX
+-    STX keys_processed
+-    BIT game_paused                                 ; is the game paused?
+-    BPL leave_interrupt                             ; if so, leave interrupt
+-    JSR increment_game_time_X
+-    LDA #$FF
+-    STA $FE43
+-
+-; handle sounds
+-
+-    LDX sound_max_channels
+-.L1323
+-    JSR process_sound
+-    BCS L1332
+-    LDA sound_duration,X        ; sound duration for channel
+-    SBC #$01                    ; subtract 2?!
+-    BCC sound_run_out           ; bail if sound done, or if it wasn't
+-                                ; playing
+-    STA sound_duration,X        ; update sound duration for channel
+-.L1332
+-; advance to second half of sound data
+-    INX
+-    INX
+-    INX
+-    INX
+-    ; process second half of sound data
+-    JSR process_sound
+-    ; wind back to first half of sound data
+-    DEX
+-    DEX
+-    DEX
+-    DEX
+-    BCC sound_run_out
+-    BNE L1345                   ; taken if tone channel
+-    CMP used_in_sound
+-    BEQ sound_run_out
+-.L1345
+-    EOR #$FF
+-    
+-; map 8-bit pitch to 10-bit frequency.
+-;
+-; A>=$b6: subtract $80, scale by 8 ($36-$7f * 8 = $1b0-$3f8)
+-; A>=$84: subtract $4a, scale by 4 ($3a-$6b * 4 = $e8-$1ac)
+-; A>=$40: subtract $10, scale by 2 ($30-$74 * 2 = $60-$e8)
+-; A<$40 : subtract $e0, no scale   ($20-$60 * 1 = $20-$60)
+-
+-    LDY #$04
+-    STY used_in_sound
+-.L134B
+-    DEY
+-    CMP sound_data_119c,Y
+-; the 0th entry in sound_data_199c is 0, so this loop will eventually
+-; terminate with Y=0, C=1.
+-    BCC L134B
+-
+-    SBC sound_data_11a0,Y
+-
+-; scale up and shift the lost bits into the bottom of used_in_sound
+-
+-.L1354
+-    DEY
+-    BMI L135D                   ; taken if Y<0
+-    ASL A                       ; get sign bit
+-    ROL used_in_sound           ; shift into used_in_sound
+-    JMP L1354                   ; loop
+-    
+-.L135D
+-; see SN76489 data sheet, section 6
+-; 
+-; Accumulator:
+-;
+-;    7    6    5    4    3    2    1    0
+-; +----+----+----+----+----+----+----+----+
+-; | F7 | F6 | F5 | F4 | F3 | F2 | F1 | F0 |
+-; +----+----+----+----+----+----+----+----+
+-;
+-; used_in_sound:
+-;
+-;    7    6    5    4    3    2    1    0
+-; +----+----+----+----+----+----+----+----+
+-; | x  | x  | x  | x  | x  | x  | F9 | F8 |
+-; +----+----+----+----+----+----+----+----+
+ 
+-    PHA                         
+-    AND #$0F                    ; get bottom 4 bits of data
+-    ORA sound_chip_frequency_commands,X ; mask in register value
+-    JSR push_sound_to_chip      ; write tone frequency bits 0-3
+-    PLA                         
+-    CPX #$00                    
+-    BEQ sound_run_out           ; taken if working on noise control
+-                                ; register, which is only 4 bits
+-
+-; get top 6 bits
+-
+-    LSR used_in_sound           ; 
+-    ROR A                       ; 87654321
+-    LSR used_in_sound           ; 
+-    ROR A                       ; 98765432
+-    LSR A                       ; -9876543
+-    LSR A                       ; --987654
+-    JSR push_sound_to_chip      ; write tone frequency bits 4-9
+-.sound_run_out
+-
+-; attenuate with distance??
+-
+-    LDA sound_duration,X        
+-    SBC sound_channel_distances,X
+-    BCS L1380                   ; taken if no borrow
+-    LDA #$00                    ; clamp to zero
+-.L1380
+-    AND volume                  ; silence if sound off
+-    EOR #$FF                    ; 0=max sound chip volume
+-    LSR A
+-    LSR A
+-    LSR A
+-    LSR A
+-    ORA sound_chip_volume_commands,X
+-    JSR push_sound_to_chip
+-    DEX
+-    BPL L1323                   ; taken if more channels left
+-}
+-.leave_interrupt
+-    PLA
+-    TAX
+-    PLA
+-    TAY
+-    LDA $FC
+-    RTI
+-
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-;;  X = channel
+-.process_sound
+-{
+-    CLC
+-    LDA sound_duration_low,X    ; is this channel playing?
+-    BEQ process_sound_out       ; taken if not playing. Leave with
+-                                ; C=0.
+-    LDY sound_channel_table_indexes,X ; get channel's big lookup table index
+-    LDA sound_channel_counters,X ; get channel's counter
+-    BNE L13D4                   ; branch taken if counter active?
+-    LDA sound_data_11c4,X       ; get channel's counter
+-    BNE L13B1                   ; branch taken if counter active?
+-
+-; code gets here on first call for a given sound.
+-;
+-; sound_duration_low counts number of timeouts of both counters??
+-
+-    DEC sound_duration_low,X    ; decrement sound duration
+-    BEQ process_sound_out       ; if sound done, leave with C=0
+-
+-.L13B1
+-    INY                               ; next table index
+-    LDA sound_data_big_lookup_table,Y ; fetch table value
+-    BPL L13CC                         ; taken if bit 7 clear
+-
+-; bit 7 set
+-
+-    DEC sound_data_11c4,X             ; decrement channel's counter
+-    BPL L13C6               ; branch taken if counter still positive
+-
+-    AND #$7F                ; mask off table value bit 7, which was
+-                            ; set
+-    STA sound_data_11c4,X   ; save as new channel counter
+-    INY                     ; next table byte
+-    TYA                     ; 
+-    STA sound_data_11d4,X   ; store table byte in channel's data
+-.L13C6
+-    LDY sound_data_11d4,X       ; get index of table byte
+-    LDA sound_data_big_lookup_table,Y ; fetch table byte
+-.L13CC
+-    STA sound_channel_counters,X       ; store channel's data2
+-    INY                         ; next table byte
+-    TYA
+-    STA sound_channel_table_indexes,X ; update channel's big lookup table index
+-.L13D4
+-    LDA sound_duration,X        ; get channel's duration
+-    STA used_in_sound           ;
+-    ADC sound_data_big_lookup_table,Y
+-    STA sound_duration,X
+-    DEC sound_channel_counters,X
+-    SEC
+-    ; leave with C=1 and A=channel's sound_duration
+-.process_sound_out
+-    RTS
+-}
+-
+-
+-.push_sound_to_chip
+-{
+-    STA $FE4F                   ; write value to sound chip
+-    LDA #$00                    
+-    STA $FE40                   ; latch B0=0 - enable sound write
+-    LDA #$22
+-    ;  delay ~10 cycles and finish up with A=8
+-.L13EE
+-    LSR A
+-    BCC L13EE
+-    STA $FE40                   ; latch B0=1 - disable sound write
+-.L13F4
+-    ; delay ~20 cycles
+-    LSR A
+-    BCC L13F4
+-    RTS
+-}
++.irq_not_via
+ 
+ .play_sound2
+ ; play_sound2 enters the routine with carry set rather than clear.
+@@ -3396,7 +3127,6 @@
+ 
+     LDY #$01                      ; offset=1 - JSR pushes PC-1...
+     PHP
+-    SEI
+ .L1471
+     LDA (zp_various_9b),Y ; sound_data+0, sound_data+2 - pitch
+                           ; increase?

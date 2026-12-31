@@ -1,0 +1,252 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -3125,30 +3125,12 @@
+     ADC square_y
+     STA zp_various_9d    ; f_xy is a function of square_x and square_y
+     TXA                  ; A = square_y
+-    CMP #$79
+-    BCC L17A8                   ; taken if square_y<0x79
+-    CMP #$BF
+-    BCC not_mapped2             ; taken if square_y<0xbf
+-
+-; before: square_y = 0xc0 ... 0xff
+-; after:  square_y = 0x7a ... 0xb9
+-
+-    SBC #$46 ; y >= &c0 ; y -= &46;
+-    
+-.L17A8
+-; A = square_y
+     CMP #$48
+-    BCS L17B2                   ; taken if square_y>=0x48
+-    CMP #$3E
+-    BCS not_mapped2             ; taken if square_y>=0x3e
+-
+-; before: square_y = 0x00 ... 0x3d
+-; after:  square_y = 0x0a ... 0x47
+-
+-    ADC #$0A
+-    
++    BCC cb_lo                   ; y<0x48 (rare, 3 a loop of 9.5): out of line below, so that the common case falls through
++    CMP #$79
++    BCS cb_hi                   ; y>=0x79 (rare): out of line below
+ .L17B2
+-    STA f2_xy                  ; at this point, a function of square_y
++    STA smc_f2+1               ; SMC: at this point a function of square_y; carried in the ADC's operand below (the intermediate f2_xy has no other reader; f2_xy is stored in full below)
+     AND #%10101000                   
+     EOR #%01101111
+     LSR A
+@@ -3158,7 +3140,8 @@
+     STA f3_xy     ; f3_xy is another function of square_x and square_y
+     AND #%00111000
+     EOR #%10100100
+-    ADC f2_xy
++.smc_f2
++    ADC #$00                   ; SMC: operand = the function of square_y stored at L17B2
+     STA f2_xy              ; f2_xy a function of square_x and square_y
+     TAY                    ; A is f2_xy
+     EOR #%00101100
+@@ -3180,7 +3163,24 @@
+     STA map_address_high        ; a5 = (A & 3) + &4f;
+     LDY #LO(map_data)           ; $EC ; &4fec - &53ec
+     LDA (map_address),Y         ; use mapped data
+-    RTS
++    JMP dbg_post
++.cb_hi
++; before: square_y = 0x79 ... 0xff (C=1)
++    CMP #$BF
++    BCC not_mapped2             ; taken if square_y<0xbf
++
++; before: square_y = 0xc0 ... 0xff
++; after:  square_y = 0x7a ... 0xb9
++
++    SBC #$46 ; y >= &c0 ; y -= &46;
++    BCS L17B2                   ; (A = 0x7a..0xb9 >= 0x48: the old L17A8 test was always taken)
++.cb_lo
++; before: square_y = 0x00 ... 0x47 (C=0 from CMP #$48)
++    CMP #$3E
++    BCS not_mapped2             ; taken if square_y>=0x3e
++; after:  square_y = 0x0a ... 0x47
++    ADC #$0A
++    BCC L17B2
+ .L17EC
+     JMP L1937
+ .via_return_background_empty
+@@ -3198,36 +3198,21 @@
+     BCC via_return_background_empty
+     BEQ L17EC ; if square_y = &4e, return bushes
+     CPX #$4F
+-    BNE below_surface
+-    LDA square_x                ; if square_y = &4f, do surface
+-    CMP #$40
+-    BEQ return_background_grass_frond ; force (&40, &4f) to be a grass frond
+-    LDY #$01
+-    JMP via_background_is_114f_lookup_with_y        ; otherwise, return wall
+-.return_background_grass_frond
+-    LDA #$62 ; &62 = grass frond
+-    RTS
++    BEQ p_bs_surface            ; Port: the common case (square_y > &4f) falls through into below_surface
+ ;;  Things get rather hairy below the surface...
+ .below_surface
+     LDY zp_various_9d ; f_xy
+-    LDA #$00
+-    STA zp_various_9d
+     LDA square_x
+     BIT square_y
+-    BMI L1821
++    BMI p_bs_neg
+     ADC #$1D
+     CMP #$5E
+-    JMP L1825
+-.L1821
+-    ADC #$07
+-    CMP #$2B
+ .L1825
+-    BCC L187C
++    BCC L187Cz
+     TYA
+     AND #$E8
+     CMP square_y
+-    BCC L187C
+-    STY zp_various_9d
++    BCC L187Cz
+     TXA
+     ASL A
+     ADC square_y
+@@ -3237,7 +3222,7 @@
+     ADC square_x
+     AND #$E8
+     BNE no_mushrooms
+-    LDA square_y
++    TXA
+     BPL via_return_background_empty                     ; no mushrooms if square_y < &80
+     LDA square_x
+     LSR A
+@@ -3250,7 +3235,24 @@
+     BNE L1851
+     LDA #$8E ; &8e = mushrooms (on ceiling)
+ .L1851
+-    RTS
++    JMP dbg_post
++.p_bs_neg
++    ADC #$07
++    CMP #$2B
++    JMP L1825
++.p_bs_surface
++    LDA square_x                ; if square_y = &4f, do surface
++    CMP #$40
++    BEQ return_background_grass_frond ; force (&40, &4f) to be a grass frond
++    LDA #$2D
++    JMP dbg_post                                    ; otherwise, return wall
++.return_background_grass_frond
++    LDA #$62 ; &62 = grass frond
++    JMP dbg_post
++.L187Cz
++    LDA #$00                    ; the early exits only: below_surface no longer zeroes zp_various_9d up front
++    STA zp_various_9d
++    JMP background_is_114f_lookup_with_top_of_9d
+ .no_mushrooms
+     TYA ; Y = f_xy
+     LSR A
+@@ -3339,7 +3341,7 @@
+ .return_background_empty
+     LDY #$00
+ .background_is_114f_lookup_with_y
+-    SEC
++
+     LDA background_lookup,Y
+     JMP dbg_post
+ .L18DF
+@@ -3348,7 +3350,6 @@
+     CPY #$00
+     BEQ background_is_114f_lookup_with_y                ; empty space
+     LDA zp_various_9d
+-    PHA
+     STY zp_various_9c
+     ROL A
+     ROL A
+@@ -3356,7 +3357,7 @@
+     AND #$01
+     ROL A
+     TAY
+-    PLA
++    LDA zp_various_9d
+     ADC square_x
+     ROL A
+     EOR square_y
+@@ -3371,13 +3372,13 @@
+     AND #$07
+     TAX
+     LDA background_lookup+17,X
++.p_g_bl7
+     EOR background_lookup+7,Y
+     JMP dbg_post
+ .L1913
+     LDA background_lookup+13,Y
+     LDY zp_various_9c
+-    EOR background_lookup+7,Y
+-    RTS
++    JMP p_g_bl7
+ .background_is_114f_lookup_with_top_of_9d
+     LDA zp_various_9d
+     LSR A
+@@ -3401,7 +3402,6 @@
+     LDA background_lookup,Y
+     JMP dbg_post
+ .L1937
+-    LDY #$19
+     LDA square_x
+     LSR A
+     ADC square_x
+@@ -3417,19 +3417,20 @@
+     AND #$06
+     BNE L1971
+     TYA
+-    LDY #$02
+     AND #$20
+-    ASL A
+-    ASL A
+-    EOR #$E5
+-    STA L1961 ; self modifying code
+-    BMI L195E
+-    LDY #$04
++    CLC                         ; the ASL pair used to leave C = 0 for the ADC below
++    BEQ L195E
++    LDY #$04                    ; Y bit 5 set: ADC square_x
++    TXA
++    ADC #$16
++    ADC square_x
++    JMP L1961
+ .L195E
++    LDY #$02                    ; Y bit 5 clear: SBC square_x
+     TXA
+     ADC #$16
++    SBC square_x
+ .L1961
+-    ADC square_x
+     AND #$5F
+     TAX
+     DEX
+@@ -3441,12 +3442,9 @@
+     BEQ L19A5
+ .L1971
+     LDA square_x
+-    LSR A
+-    LSR A
+-    LSR A
+-    LSR A
+-    BCS L19A2
+-    LDA #$01
++    AND #$08                    ; bit 3 of square_x (what the four LSRs left in C)
++    BNE L19A2
++    SEC                         ; A = 0, C = 1: the ADC below adds square_x + 1, as LDA #1 / C=0 did
+     ADC square_x
+     ADC square_y
+     AND #$8F
+@@ -3470,6 +3468,7 @@
+     INY
+     BCC L19A5
+ .L19A2
++    SEC                         ; the 4-LSR/BCS entry no longer leaves C=1 (it now enters via BNE after AND #8); the fall-through arrives with C=1 already
+     RTS
+ .L19A3
+     LDY #$00

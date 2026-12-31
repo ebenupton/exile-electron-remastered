@@ -1,0 +1,64 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2870,39 +2870,38 @@
+     STX screen_address+1
+     RTS
+ .refocus_on_player
+-    LDY #$00
+-    LDX #$02 ; first X = 2, y direction, then X = 0, x direction
+-.L1623
+-    LDA scroll_x_direction,X
+-    BEQ L162C ; are we scrolling?
+-    LDA screen_start_square_x_low,X
+-    BNE L162C ; if so, is a new square exposed
+-    DEY ; if so, we need to call object handlers
+-.L162C
+-    DEX
+-    DEX
+-    BEQ L1623 ; repeat for the x direction
+-    STY call_object_handlers_when_redrawing_screen  ; note whether background object handlers are needed
+-    LDX #$02 ; first X = 2, y direction, then X = 0, x direction
+-.L1635
+-    LDA scroll_x_direction,X                          ; use the scroll direction to:
+-    ASL A
++    LDA scroll_x_direction+2                          ; y direction (was X = 2): use the scroll direction to:
++    CMP #$80                                          ; C = bit 7, as the ASL A gave
+     LDY #$00
+     BCC L163D
+     DEY
+ .L163D
+-    CPX #$02
+-    BCC L1642
++    LSR A                                             ; A = (dir << 6) AND &FF: bit0 -> bit6, bit1 -> bit7
++    ROR A
++    ROR A
++    AND #$C0
++    STA scroll_square_x_velocity_low+2                ; calculate scroll square velocities
++    CLC
++    ADC target_square_x_low+2
++    STA target_square_x_low+2                   ; and new screen start square positions
++    TYA
++    STA scroll_square_x_velocity_high+2
++    ADC target_square_x+2
++    STA target_square_x+2
++    LDA scroll_x_direction                            ; x direction (was X = 0)
+     ASL A
+-.L1642
++    LDY #$00
++    BCC L163D_x
++    DEY
++.L163D_x
+     ASL A
+     ASL A
+     ASL A
+     ASL A
+-    STA scroll_square_x_velocity_low,X                ; calculate scroll square velocities
++    STA scroll_square_x_velocity_low
+     CLC
+-    ADC screen_start_square_x_low,X
+-    STA screen_start_square_x_low,X                   ; and new screen start square positions
++    ADC target_square_x_low
++    STA target_square_x_low
+     TYA
+     STA scroll_square_x_velocity_high
+     ADC target_square_x

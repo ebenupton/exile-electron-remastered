@@ -1,0 +1,110 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -558,16 +558,6 @@
+ .pk_hc                          ; (g85: pk_all) each key's held byte, KB_PREV + this: KB_PREV + its column, KB_PKH (&0E), PK_FH (&4D)
+     EQUB $00, $03, $0C, $0B, $0A, $09, $08, $07, $06, $05, $04, $04, $08, $4D, $05, $01, $00, $02, $01, $05, $0E, $0E, $0D, $0D, $07, $06, $08, $09, $04, $06, $05, $0E, $09, $0E, $0E, $0E, $0E, $0E
+ 
+-.o_y30                          ; (BY: process_keys' own copy of the columns, when the slot made none)
+-    LDX #13
+-.pk_age
+-    LDA KB_BUF,X
+-    STA KB_PREV,X
+-    DEX
+-    BPL pk_age
+-    LDA KB_PK                   ; (the packed keys too: all held)
+-    STA KB_PKH
+-    JMP pk_srv
+ 
+ .intro2
+ 
+\ No newline at end of file
+@@ -950,6 +940,7 @@
+     equb $01,$FE,$FB,$FA,$F8,$F5,$F5,$F3,$F3
+ .background_objects_type_offset
+     equb $00,$F5,$E9,$DE,$CE,$BE,$B1,$A1,$98
++    equb 0,0,0                  ; (BY: three pad bytes: the table below starts a page)
+ .background_objects_x_lookup
+ ;        0   1   2   3   4   5   6   7   8   9   a   b   c   d   e   f   10  11  12  13  14  15  16  17  18  19  1a  1b  1c
+     equb $FF,$FF,$B0,$EC,$77,$64,$9A,$AF,$DA,$C6,$36,$9F,$2E,$A9,$9C,$83,$88,$5F,$57,$BF,$9D,$4D,$45,$81,$B3,$3F,$CB,$40,$4C
+\ No newline at end of file
+@@ -971,7 +962,11 @@
+     equb $B8,$B9,$D9,$59,$79,$39,$48,$E8
+ ;        fe
+     equb $03
++    equb 0                      ; (BY: a pad byte: the next table starts a page too)
+ .background_objects_handler_lookup
++    ; (BY: the two 255-byte tables each lie within a page (&0A00, &0B00), so that no indexed read of either crosses a page edge (most did,
++    ; where they first fell).  If cold code or data before them changes size, change the pads or move a cold block across them, as o_y30 was:
++    ; the build's symbols say where they are)
+     equb $89,$89,$89,$89,$89,$8A,$46,$C6,$06,$06,$46,$05,$05,$00,$C3,$04
+     equb $83,$84,$84,$83,$88,$48,$02,$02,$42,$02,$7B,$22,$1E,$06,$06,$C6
+     equb $06,$46,$46,$85,$85,$87,$89,$89,$C7,$0A,$8C,$03,$84,$83,$43,$84
+\ No newline at end of file
+@@ -988,6 +983,16 @@
+     equb $43,$84,$04,$83,$82,$82,$0D,$0D,$46,$06,$06,$06,$06,$45,$45,$45
+     equb $06,$07,$89,$09,$8A,$4A,$4A,$CA,$CA,$4A,$00,$00,$00,$48,$08,$82
+     equb $82,$82,$02,$C4,$C4,$0B,$0B,$0B,$D1,$91,$D1,$D1,$91,$91,$0D
++.o_y30                          ; (BY: process_keys' own copy of the columns, when the slot made none; it lies here, after the sound tables, which keep their places, and after the two tables above, which each start a page)
++    LDX #13
++.pk_age
++    LDA KB_BUF,X
++    STA KB_PREV,X
++    DEX
++    BPL pk_age
++    LDA KB_PK                   ; (the packed keys too: all held)
++    STA KB_PKH
++    JMP pk_srv
+ ; Area: low
+ .background_strip_cache_orientation    ; (BY: nothing reads it; eight of its nine bytes kept, so that with the handler table gone the state block is exactly a page lower)
+     equb $2E,$2E,$2E,$2E,$2E,$2E,$2E,$2E
+\ No newline at end of file
+@@ -7738,7 +7743,7 @@
+     INY
+     CPY #$08
+     BCC p_lg_cwo_cnt
+-    JMP p_lg_cwo_next
++    BCS p_lg_cwo_next           ; (BY: always)
+ .p_lg_cwo_no
+     JMP collision_width_loop
+ .cwld_open                      ; (P04) both counts 0 (A = 0): what the block below leaves for 0 and 0
+\ No newline at end of file
+@@ -7746,7 +7751,7 @@
+     STA wall_collision_top_minus_bottom
+     STA wall_collision_bottom_minus_top
+     LSR wall_collision_top_or_bottom    ; (the ROR with C = 0)
+-    JMP cwld_join
++    BPL cwld_join               ; (BY: always: the LSR leaves N = 0)
+ .p_csr_ff
+     LDA #$FF
+     BCS csr_99                  ; (always: C = 1)
+\ No newline at end of file
+@@ -8905,8 +8910,6 @@
+ .player_can_move
+     equb $FF
+ ; Area: cold
+-.allow_screen_redrawing
+-    equb $FF                    ; apparently constant
+ .scroll_square_offset_x_low
+     equb $00,$E0
+ .scroll_square_offset_x
+\ No newline at end of file
+@@ -8916,8 +8919,6 @@
+ .scroll_square_offset_y
+     equb $00
+     equb VH-1                       ; Port: (7; 3)
+-.scroll_screen_address_offsets
+-    equb $00,$1E,$1C,$1A
+ ; Area: hot
+ .los_consider_water
+     equb $00
+\ No newline at end of file
+@@ -13828,7 +13829,7 @@
+ ; Area: common
+ .object_times_17                ; Port: current_object * 17 (current_object is 0..15), for current_object_rotator
+     equb 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
+-.sprite_tables_pad                ; (R3-07) five bytes, so that sprite_width_lookup starts a page (&8100) and neither it nor sprite_height_lookup is read across
++.sprite_tables_pad                ; (R3-07; BY: two bytes after object_times_17, which took the dead shift routines' place) so that sprite_width_lookup starts a page (&8100) and neither it nor sprite_height_lookup is read across
+     equb 0,0              ; a page edge; the low area after it moves up 5 with it: object_stack_sprite then lies in one page too
+ .sprite_data_align                ; Port: sprite rows 32-byte aligned, so the line kernel's reads never
+ .sprite_data                    ; (MIN: no sheet: the label is all the dry plot needs)
+\ No newline at end of file

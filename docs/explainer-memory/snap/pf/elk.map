@@ -1,0 +1,50 @@
+Modules list:
+-------------
+elk.o:
+    CODE              Offs=000000  Size=0001C8  Align=00001  Fill=0000
+    DLOOP             Offs=000000  Size=000008  Align=00001  Fill=0000
+    ENTRY             Offs=000000  Size=00000F  Align=00001  Fill=0000
+    LOOP              Offs=000000  Size=00004B  Align=00001  Fill=0000
+    LOOP2             Offs=000000  Size=000424  Align=00040  Fill=0000
+    TABLES3           Offs=000000  Size=000098  Align=00001  Fill=0000
+    HBUF              Offs=000000  Size=0000AD  Align=00001  Fill=0000
+    VARIANTS          Offs=000000  Size=00010D  Align=00001  Fill=0000
+    TAILS             Offs=000000  Size=0000A3  Align=00001  Fill=0000
+    TABLES4           Offs=000000  Size=00000A  Align=00001  Fill=0000
+    TABLES            Offs=000000  Size=000130  Align=00100  Fill=0000
+    TABLES2           Offs=000000  Size=000010  Align=00001  Fill=0000
+    VARS              Offs=000000  Size=00001C  Align=00001  Fill=0000
+
+
+Segment list:
+-------------
+Name                   Start     End    Size  Align
+----------------------------------------------------
+ENTRY                 008000  00800E  00000F  00001
+LOOP                  00800F  008059  00004B  00001
+TABLES4               00805A  008063  00000A  00001
+TABLES2               008064  008073  000010  00001
+DLOOP                 008074  00807B  000008  00001
+LOOP2                 008100  008523  000424  00040
+TAILS                 008524  0085C6  0000A3  00001
+VARIANTS              008600  00870C  00010D  00001
+CODE                  00870D  0088D4  0001C8  00001
+TABLES                008900  008A2F  000130  00100
+TABLES3               008A30  008AC7  000098  00001
+VARS                  008AC8  008AE3  00001C  00001
+HBUF                  008C00  008CAC  0000AD  00001
+
+
+Exports list by name:
+---------------------
+
+
+
+Exports list by value:
+----------------------
+
+
+
+Imports list:
+-------------
+

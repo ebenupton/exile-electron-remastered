@@ -1,0 +1,60 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -7608,7 +7608,8 @@
+     LSR A
+     LSR A
+     LSR A
+-    STX cwl_xsave                  ; (X is the loop counter below, as the hot-bank copy of &AB's counter; the caller's X is parked here and restored by cwl_exit; &AB is synced before each JSR below and set to &FF at the end) dividing the object up into chunks of width &20
++    ; (P03: X is not kept over the loop: nothing after it reads the caller's X)
++    ; (X is the loop counter below, as the hot-bank copy of &AB's counter; the caller's X is parked here and restored by cwl_exit; &AB is synced before each JSR below and set to &FF at the end) dividing the object up into chunks of width &20
+     TAX                            ; X = this_object_width/32: chunks of width &20 still to consider
+ .collision_width_loop_with_recalc
+     LDA this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left ; this_object_y_low_bumped
+\ No newline at end of file
+@@ -7646,7 +7647,7 @@
+     BPL cwl_bottom_wall ; is there a wall on our bottom? (rare: out of line)
+ .L2FE4
+     DEX
+-    BMI cwl_exit                                    ; leave when we've considered our entire width (restores the caller's X first)
++    BMI collision_width_loop_done                   ; leave when we've considered our entire width (X = &FF)
+     INY
+     CPY #$08 ; does the object span a x square boundary?
+     BCC collision_width_loop
+\ No newline at end of file
+@@ -7665,14 +7666,9 @@
+ .cwl_bottom_wall
+     DEC wall_collision_count_bottom                   ; note in wall_collision_count_bottom
+     JMP L2FE4
+-.cwl_exit
+-    LDX cwl_xsave                                     ; restore the caller's X (Y and C untouched)
+-    JMP collision_width_loop_done
+ .p_csr_ff
+     LDA #$FF
+     BCS csr_99                  ; (always: C = 1)
+-.cwl_xsave
+-    equb 0
+ .L2FFF
+     LDA support_overlap_y_OR_wall_y_start_base_4                           ; otherwise use same square results
+     STA support_delta_y_OR_wall_y_start_base
+\ No newline at end of file
+@@ -7707,7 +7703,7 @@
+     BPL p_lg_cwo_no
+ .p_lg_cwo_cnt                   ; both open: no chunk finds a wall, so the loop only counts (its DEX..BCC, its two exits;
+     DEX                         ; A and C differ from the loop's at both exits and are dead there; V untouched)
+-    BMI cwl_exit
++    BMI collision_width_loop_done
+     INY
+     CPY #$08
+     BCC p_lg_cwo_cnt
+\ No newline at end of file
+@@ -7715,8 +7711,7 @@
+ .p_lg_cwo_no
+     JMP collision_width_loop
+ .collision_width_loop_done
+-    LDA #$FF
+-    STA other_object_minus_10_OR_this_object_width_divided_32 ; the loop's exit value
++    STX other_object_minus_10_OR_this_object_width_divided_32 ; the loop's exit value: X = &FF at both of its exits
+     LDA wall_collision_count_bottom
+     ASL A
+     ASL A
+\ No newline at end of file

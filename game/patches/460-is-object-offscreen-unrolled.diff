@@ -1,0 +1,75 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2108,22 +2108,23 @@
+ ;;  Y = radius around screen to consider
+ ;;  returns carry clear if onscreen, carry set if offscreen
+ .is_object_offscreen
+-    STY zp_various_9b ; radius
+-    INC zp_various_9b ; radius
+-    INC zp_various_9b ; radius
+-    LDX #$02 ; in y direction first (X = 2), then x direction (X = 0)
+-.L1125
+-    LDA screen_offset_x,X ; X = 2, &0b97 screen_offset_y; X = 0, &0b95 ; screen_offset_x
++    TYA                             ; standard version's short view does: radius+2 in one store
++    CLC
++    ADC #2
++    STA zp_various_9b ; radius
++;; Port: the y direction, then the x direction, unrolled (immediate sizes -- screen_size_*, below, are unused --
++;; direct zero page, no X; X is dead on return)
++    LDA screen_offset_x+2
+     SEC
+-    SBC this_object_x,X ; X = 2, &55 this_object_y; X = 0, &53 this_object_x
++    SBC this_object_x+2
+     STA zp_various_9d ; tmp_9d                                        ; screen_offset - object
+     CLC
+     SBC zp_various_9b ; radius                                        ; is (screen_offset - object - radius) > 0
+     BPL object_is_offscreen                         ; if so, object is offscreen
+-    LDA screen_size_low_x,X ; X = 2, &1119 screen_size_low_y; X = 0, &1117 screen_size_low_x
+-    CLC
+-    ADC screen_offset_x_low,X ; X = 2, &0b93 screen_offset_y_low; X = 0, &0b91 ; screen_offset_x_low
+-    LDA screen_size_x,X ; X = 2, &111c screen_size_y; X = 0, &111a screen_size_x
++IF SUBSQ                        ; (section 77: SUBSQ=1, the measuring build, keeps the original's sub-square term; VWM=1 implies it)
++    LDA screen_offset_x_low+2
++    CMP #$40                        ; C = carry of (low + &C0)
++    LDA #VH-1
+     ADC zp_various_9d
+     CLC
+     ADC zp_various_9b ; radius                                        ; is (screen_size + screen_offset - object + radius) < 0
+@@ -2134,11 +2135,32 @@
+     ADC zp_various_9d
+ ENDIF
+     BMI object_is_offscreen                         ; if so, object is offscreen
+-    DEC zp_various_9b ; radius
+-    DEC zp_various_9b ; radius                                        ; smaller radius in x direction
+-    DEX
+-    DEX
+-    BEQ L1125 ; and do it again for x direction
++    STY zp_various_9b ; radius (= Y: the +2 and the -2 cancel; Y is still the entry radius)
++    LDA screen_offset_x+0
++    SEC
++    SBC this_object_x+0
++    STA zp_various_9d ; tmp_9d                                        ; screen_offset - object
++    CLC
++    SBC zp_various_9b ; radius                                        ; is (screen_offset - object - radius) > 0
++    BPL object_is_offscreen                         ; if so, object is offscreen
++IF SUBSQ
++    LDA screen_offset_x_low+0
++    CMP #$20                        ; C = carry of (low + &E0)
++    LDA #VW-1
++    ADC zp_various_9d
++    CLC
++    ADC zp_various_9b ; radius                                        ; is (screen_size + screen_offset - object + radius) < 0
++ELSE                            ; (section 77: whole squares: (VW-1) + d + R)
++    TYA
++    CLC
++    ADC #VW-1
++    ADC zp_various_9d
++ENDIF
++    BMI object_is_offscreen                         ; if so, object is offscreen
++    TYA                                                               ; (9b = Y here: the first block's value)
++    SEC
++    SBC #2                                                            ; smaller radius in x direction
++    STA zp_various_9b ; radius
+     CLC ; return carry clear if onscreen
+     RTS
+ .object_is_offscreen

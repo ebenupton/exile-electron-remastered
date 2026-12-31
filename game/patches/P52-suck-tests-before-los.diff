@@ -1,0 +1,174 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -8769,7 +8769,20 @@
+     LDA angle
+     STA zp_various_a0 ; sucking_angle
+     JSR wg_sq_set                ; (WG-a) the far reject's three operands, once a suck (cold; Y kept)
+-    LDX #$0F ; consider each other object in turn
++    LDX #$10 ; consider each other object in turn
++    BNE suck_loop_next                              ; (P52: always: the loop's step and end are here, in every branch's reach)
++.p_sk_end
++    LDA #p_sk_los1 - L35CE - 2                      ; (P52) is_object_close_enough goes on to the line of sight again
++    STA L35CE+1
++    LSR sucking_damage                                ; clear sucking_damage
++    LDA #$28
++    STA sucking_distance                              ; reset sucking_distance
++    INX
++    STX sucking_angle_modifier                        ; reset sucking_angle_modifier
++    RTS
++.suck_loop_next
++    DEX ; move on to next object
++    BMI p_sk_end
+ .suck_loop_over_objects
+     CPX current_object                                ; ignoring ourselves
+     BEQ suck_loop_next
+\ No newline at end of file
+@@ -8806,9 +8819,14 @@
+                                 ; two are shifted out unread before the suck ends)
+     BCS suck_loop_next          ; (always)
+ .p_sq_full
++    ; (P52, worst-ten finding 1: STATE IDENTICAL BUT FOR DEAD SCRATCH, docs/audits/dead-scratch.md) the angle, the weight and "fixed and
++    ; not damaged" are known before the line of sight is walked: they are tested first, and the line is walked only for an object
++    ; they accept.  For a suck is_object_close_enough stops at its range test (P52: its branch at L35CE is set to p_sk_rts by
++    ; wg_sq_set and put back at the suck's end), with A = the distance and C = 0.
+     LDA sucking_distance                              ; consider objects closer than sucking_distance
+-    JSR is_object_close_enough                      ; have we got line of sight to it?
++    JSR is_object_close_enough                      ; is it in range?
+     BCS suck_loop_next                              ; if not, ignore it
++    STA distance_OR_wall_sprite_4 ; distance (as a clear line leaves it)
+     LDA angle
+     EOR sucking_angle_modifier
+     STA angle
+\ No newline at end of file
+@@ -8817,24 +8835,45 @@
+     BCC suck_object_ok
+     EOR #$FF
+     CMP find_carry ; sucking_angle_range
+-    BCS suck_loop_next
++    BCS p_sk_rej
+ .suck_object_ok
+-    LDY object_stack_type,X                        ; if angle and line of sight are okay,
++    LDY object_stack_type,X                        ; if the angle is okay,
+     LDA object_gravity_flags,Y
+     AND #$07
+     CMP #$07 ; does it fall under gravity?
+-    ROR object_static
++    TAY
++    ADC #$78                    ; (P52) bit 7 if it does not (7 + &78 + the carry), and nothing of the byte's last value: it was ROR
++    STA object_static           ; object_static, whose low seven bits nothing reads
++    TYA
+     ASL A
+     ADC #$08
+     ADC distance_OR_wall_sprite_4 ; distance
+     SBC sucking_distance                              ; heavier objects less likely to be sucked
+     EOR #$FF
+-    BCS suck_loop_next                              ; is it too far away? if so, ignore it
++    BCS p_sk_rej                                    ; is it too far away? if so, ignore it
+     BIT sucking_damage
++    BMI p_sk_los
++    BIT object_static
++    BMI p_sk_rej                                    ; don't suck it if it's fixed (and is not to be damaged)
++.p_sk_los
++    PHA
++    LDA distance_OR_wall_sprite_4 ; distance
++    JSR line_of_sight_without_obstructions          ; have we got line of sight to it?
++    PLA                                             ; (C kept)
++    BCS p_sk_bl                                     ; if not, ignore it
++    BIT sucking_damage
+     BPL suck_no_damage                              ; only damage objects if sucking_damage set
+     JMP o_y24                   ; (BY: rare, outlined to the cold area)
++.p_sk_rej
++    JMP p_sk_rejc                                   ; (P52) rejected before the line of sight: in the cold area
++.p_sk_bl
++    JMP p_sk_blc                                    ; (P52) its line blocked: `angle` as given again
+ ; Area: cold
+ .wg_sq_set                       ; (WG-a) the far reject's operands for this suck.  A, X and flags lost (dead at the call); Y kept
++    LDA #p_sk_rts - L35CE - 2    ; (P52) is_object_close_enough: the range alone
++    STA L35CE+1
++    LDA #$FF
++    STA p_sk_l0+1
+     LDA sucking_distance
+     CLC
+     ADC #18
+\ No newline at end of file
+@@ -8859,6 +8898,9 @@
+     BEQ p_sq_s
+     LDA object_stack_y,X
+     BEQ p_sq_s
++    BIT p_sk_l0+1
++    BPL P%+5
++    STX p_sk_l0+1               ; (P52) the lowest live slot: the suck's last
+     DEC p_sq_n
+     BNE p_sq_s
+     INX
+\ No newline at end of file
+@@ -8867,6 +8909,24 @@
+     RTS
+ .p_sq_n
+     EQUB 0
++.p_sk_rejc                      ; (P52) X = an object in range that the angle, the weight or its being fixed rejects: the resets every exit
++.p_sk_l0                        ; of the line of sight makes, and the next.  But `angle` is read after a suck (the particles' requests, the
++    CPX #$00                    ; SMC: next suck), and holds the last live slot's: as given if its line is blocked, turned (as it is now) by
++    BNE p_sk_rj                 ; sucking_angle_modifier if it is clear: so the last slot's line is walked, unless the modifier is 0
++    LDA sucking_angle_modifier
++    BEQ p_sk_rj
++    LDA distance_OR_wall_sprite_4 ; distance
++    JSR line_of_sight_without_obstructions
++    BCC p_sk_rn
++.p_sk_blc
++    LDA angle
++    EOR sucking_angle_modifier
++    STA angle
++    JMP suck_loop_next
++.p_sk_rj
++    JSR leave_with_carry_set
++.p_sk_rn
++    JMP suck_loop_next
+ .wg_sq_far                      ; (WG-a) X = the far object.  The x delta's sign as calculate_object_centre_deltas makes it: the
+     LDA object_stack_y,X        ; (an empty slot shifts nothing in the original: only the exit)
+     BEQ p_sq_lv
+\ No newline at end of file
+@@ -8923,7 +8983,7 @@
+ .r_y24
+ .suck_no_damage
+     BIT object_static
+-    BMI suck_loop_next                              ; don't suck it if it's fixed
++    BMI p_sk_j                              ; don't suck it if it's fixed
+     LSR A ; magnitude
+     JSR determine_velocities_from_angle         ; A = velocity_y
+     ADC object_stack_vel_y,X                       ; add velocities to object
+\ No newline at end of file
+@@ -8932,17 +8992,10 @@
+ .L349A
+     LDA velocity_x
+     ADC object_stack_vel_x,X
+-    BVS suck_loop_next
++    BVS p_sk_j
+     STA object_stack_vel_x,X
+-.suck_loop_next
+-    DEX ; move on to next object
+-    BPL suck_loop_over_objects
+-    LSR sucking_damage                                ; clear sucking_damage
+-    LDA #$28
+-    STA sucking_distance                              ; reset sucking_distance
+-    INX
+-    STX sucking_angle_modifier                        ; reset sucking_angle_modifier
+-    RTS
++.p_sk_j
++    JMP suck_loop_next
+ ; Area: cold
+ .o_c30c                         ; (g84: outlined from lines 12068-12073 of the installed source: rare on every profile; a block of its own for the placement)
+     BIT this_object_angle                             ; alter x velocity to match orientation
+\ No newline at end of file
+@@ -9179,7 +9232,10 @@
+     BCC line_of_sight_without_obstructions          ; if not an object, branch
+     STA distance_OR_wall_sprite_4 ; distance
+     JMP leave_with_carry_set
++.p_sk_rts
++    RTS                                             ; (P52) where the branch at L35CE goes while a suck runs
+ ;;  distance to consider
++.p_sk_los1
+ .line_of_sight_without_obstructions
+     STA this_object_y_low_bumped_OR_some_kind_of_velocity_copy_OR_distance_left
+     STX zp_various_9d ; tmp_x                                         ; preserve X
+\ No newline at end of file

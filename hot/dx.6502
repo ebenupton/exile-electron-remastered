@@ -1,0 +1,1283 @@
+\ dx.6502 -- the sprite bank's drawing in interrupt context, design D (docs/irq-sprites-design.md sections 18, 19).
+\ Stage D1: the tail only.
+\
+\ (ret, plan section 59: the retained scene, docs/engine-api.md 2.0.)  The game describes each slot and never draws: the hosted
+\ plot logic (hot/plot.6502) ends with one of three acts on the slot's descriptor, its wanted record (show: the object's whole
+\ image in world terms, its first byte column and its first line in the world; hide: R_n 0; ensure: show if it is hidden), and
+\ marks the slot dirty.  Each tail (sp_exec, &8006, interrupts on) makes the screen match: the player's slot (0) first, then the
+\ other dirty slots oldest first, within the time rule: the drawn record taken off and the wanted one drawn, both by exclusive-or
+\ (so the order cannot change the picture), the wanted one the drawn one from then on.  Only a slot's latest descriptor is drawn:
+\ one rewritten before a tail took it was never shown.
+\
+\ Records: 32 entries, two a slot k: 2k + D_b,k the drawn one (the engine's), the other the wanted one while k is dirty (the
+\ game's).  The game owns slot k from the moment it stores k in W_own (the tail leaves that slot and every slot dirty after it for
+\ the next tail) until it stores &FF there.  The dirty set: D_c,k not 0 <=> k is dirty; the slots but the player's are also in the
+\ ring D_q (q_rd to q_wr) once, in the order they became dirty: the game sets D_c,k and appends k (k > 0) only when D_c,k is 0;
+\ the tail clears D_c,k when it has drawn k.  W_w (not 0: a slot dirty) is the tail's test for work beside the L job's xl_f: the
+\ game sets it after the append, the tail clears it when the ring is empty and the player's slot is drawn.  (Section 58's LW_DQ,
+\ which nothing read, is gone.)
+\
+\ A record's place is world-fixed (the ring's address of a world cell does not change while it is held: docs/playfield.md;
+\ sp_init clears every record): its byte column in the world (low byte) and its first line in the world (13 bits).  The
+\ executor works out the screen address from the window as it is (w_pa, w_x, w_y) and cuts each image to the columns
+\ the window and its step both hold (cl_x, cl_w) and, by class, to the rows the ring holds now and after the step
+\ prepared (LW_XD: its lines; 0 when the tail made no step).
+NSLOT = 16
+\ (s47; E55: remade) the tail's time before display end, 64-cycle units, by what the playfield's tail did (sp_field's Y, X), from sp_exec to the stub's entry: the least that a
+\ bus-exact model of the playfield bank gave in 4.7 million fields of random scrolling with every particle alive (build/stage/night/out/refute1.md H5).  The game's own runs (133,000
+\ tails: bench/tailset.sh, tailtime.py) come down to 43, 113, 150 and 165: a square's lookup and a step's cost depend on the map and the particles
+XB_ID  = 168                    \ (E76: bench/tailmodel.py, the tile and hot banks' own code over millions of fields, less what the way from sp_exec to the first op, 3.8, needs over the 2.3 and more that an op's charge has in hand: 1.6) nothing: no step prepared
+XB_ST  = 155                    \ a step prepared (sp_field's particles' work)
+XB_YN  = 161                    \ map squares left for this field (E56): no step prepared; one
+XB_YF  = 146
+XB_QN  = 129                    \ map squares made (two, nearly always): the same
+XB_SQ  = 109
+XB_SN  = 113                    \ (E71) four squares made: the same
+XB_S4  = 76
+XB_LD  = 6                       \ an L job's draw: this + its record's cost (xr_ci), a record it drew (E78: by runs of columns, hot/ljtest.py: 4.1 over it at the most)
+XB_TV  = 46                     \ the tail's own vertical step
+ASSERT XB_NT = 192               \ no tail (no sp_field): common/ipc.6502's (the stub sets it too: T1)
+XB_HD  = 190                    \ (E53) the head of a clean tail: no step, no L job, nothing drawn yet (192).  An op is begun only if the most it can take fits what
+                                \ is left, or here, whatever it is: no tail has more
+XB_QU  = 7                      \ (rq, hot/cutest.py) an image certain to be queued; cut by the window's side; one that looks at the queue in vain
+XB_QC  = 14
+XB_LK  = 5
+XB_CB  = 14                     \ (E70) an image the bands cut, over its own charge: two runs possible; not
+XB_C1  = 7
+XB_CS  = 38
+XB_OP  = 9                      \ (E53) an op's own way: the slot's bookkeeping, the costing and the way to it from the one before (out/bound.md: 3.2 to 9; from the tail's start
+                                \ 11.6 at most, of which the constants above have 6 or more in hand)
+.xb_t       EQUB XB_ID, XB_YN, XB_QN, XB_SN, XB_ST, XB_YF, XB_SQ, XB_S4
+.xb_c       EQUB 0, 8, 13, 18, 24, 30, 36, 42      \ (less this for each time the tail worked out a window's squares: PF_CT)
+\ ---- the records (2k + b)
+.R_cl       SKIP 32             \ its first byte column in the world (low byte; bits 3-5 the class).  (pool A: the first eight arrays in one run: hot/bf.6502 bd_1 copies them)
+.R_wl       SKIP 32             \ its first line in the world (13 bits)
+.R_wh       SKIP 32
+.R_hc       SKIP 32             \ its lines
+.R_r0       SKIP 32             \ the image's row for its first line
+.R_n        SKIP 32             \ its byte columns (0: no image)
+.R_h        SKIP 32             \ the image's rows (a stored column's length)
+.R_ct       SKIP 32             \ (the sheet's) its colour table
+.R_cpl      SKIP 32             \ its first column's stored column
+.R_cph      SKIP 32
+.R_f        SKIP 32             \ &80 a hot image; &40 mirrored up-down; bit 0 (the sheet's) across
+.R_k        SKIP 32             \ (the sheet's) its first byte column's pair
+\ ---- each slot
+.D_q        SKIP 32             \ the queue: slots, from q_rd (the executor's) to before q_wr (the foreground's)
+\ ---- the executor's
+\ ---- (s47) the drawn list, the L job (the cells the steps since the last tail made new), the tail's time
+.D_l        SKIP NSLOT          \ the drawn records (entries) that are not empty, D_ln of them
+.xl_h       SKIP NSLOT
+.R_cs       SKIP 32             \ an op's record's cost (xr_ci), 0 until worked out
+.R_q        SKIP 32             \ (rq) its cost in the queue, whole, quanta of 20 cycles; 0: it is never queued whole (hot/plot.6502 dc_q)
+
+\ ---- sp_exec (&8006): low's stub (main/low2.6502), interrupts off, this bank paged (st: in every field with a tail).  The foreground's A, X, Y and bank
+\ are kept on the stack (a display end that comes now saves and restores its own: low2's immediates, &FC), interrupts are
+\ enabled, the queue is drawn, and low2's lw_ep pages the foreground's bank, pulls them and returns: nothing after the
+\ drawing has interrupts off.  While the playfield bank's pf_hold is raised (low2 raises it before it comes here; lw_ep
+\ lowers it) a display end runs only its frame: no tail, no step in its long slot, no drawing
+.sp_exec2                       \ (TK: the stub's entry in a tail-less field is the same now: the tick is the tail's end's, sq_end)
+.sp_exec
+    LDA &FC
+    PHA
+    LDA LW_RXI
+    PHA
+    LDA LW_RYI
+    PHA
+    LDA TH_CUR
+    PHA
+    LDA sp_bank                 \ this bank current before interrupts are enabled
+    STA TH_CUR
+.sx_c                           \ (E47: the sound tick is no longer charged here.  It was the tail's first act once; since E16 it is its last, or the long slot's units'
+    CLI                         \ (main/sndl.6502 sq_end), and the charge, up to 54 units, only kept ops waiting for time that was there: the clock has 1.2
+                                \ units gone here whatever ticked.  A tick that then runs past the display end is owed or finished in the next field, as always)
+\ xe_run: every queued slot, in order, up to the one the foreground owns (if any: it and those after wait for the next tail)
+.xe_run
+    LDA xl_f                    \ (s47) an L job: the drawn records that meet it (the column brought in among their columns, or
+    BNE P% + 5                  \ their lines a strip's and one of their columns of the strip's class) listed in xl_h; no job if none;
+    JMP xr_q + 3
+    LDA D_ln                    \ (E53) its scan's time, met or not: two units a drawn record and two (here, before it: with none met xl_f is 0 after it)
+    ASL A
+    ADC #2
+    EOR #&FF
+    SEC
+    ADC xb
+    BCS P% + 4
+    LDA #0
+    STA xb
+    LDA #0                      \ and nothing to do at all without one and with the queue empty
+    STA xl_hn
+    LDY #xq_3 - xq_2b - 2       \ (w10, finding 7: with no second strip and no column, the first strip's miss goes straight to the next
+    LDA xl_cd                   \ record: the branch at xq_2b is written once a scan)
+    BNE xq_0
+    LDA xl_k2
+    BPL xq_0
+    LDY #(xq_1 - xq_2b - 2) AND &FF
+.xq_0
+    STY xq_2b + 1
+    LDX D_ln
+.xq_1
+    DEX
+    BMI xq_n
+    LDY D_l,X
+    LDA xl_k1
+    BMI xq_3
+    LDA xl_w1                   \ (xl_rt in line: the record's lines (from R_wl, R_hc of them) meet the strip's sixteen, by low bytes:
+    SEC                         \ a record 256 lines away may pass, and is then dropped or cut by xe_img)
+    SBC R_wl,Y
+    CMP R_hc,Y
+    BCC xq_a
+    LDA R_wl,Y
+    SBC xl_w1                   \ (C = 1)
+    CMP #16
+.xq_2b
+    BCS xq_3                    \ (operand written above: xq_1 when nothing else can list the record)
+.xq_a
+    LDA xl_k1                   \ (w10, finding 7: and a column of the strip's class: else xe_cut would walk every column to draw nothing)
+    JSR xl_tc
+    BCS xq_h
+.xq_3
+    LDA xl_k2                   \ (the second strip: its own lines and its own class, always: the classes differ: hot/sp.6502 xm_3)
+    BMI xq_4
+    JSR xl_t2
+    BCS xq_h
+.xq_4
+    LDA xl_cd
+    BEQ xq_1
+    LDA xl_c
+    SEC
+    SBC R_cl,Y
+    CMP R_n,Y
+    BCS xq_1
+.xq_h
+    TYA
+    LDY xl_hn
+    STA xl_h,Y
+    INC xl_hn
+    BPL xq_1                    \ (always)
+.xq_n
+    LDA xl_hn
+    BNE xr_q
+    STA xl_f
+.xr_q
+    LDA xl_f                    \ (ret: work for the tail: an L job, or a slot dirty (W_w: 0 only when none is))
+    ORA W_w
+    BNE xr_qq
+    LDA #XB_NT                  \ (pm, plan section 65: the next field's time if it has no sp_field, as xr_w and xr_x leave it; sp_exec
+    JMP xr_xk                   \ charges the tick to it, a display end that finds the tail drawing zeroes it)
+.xr_qq
+    LDA xr_nw                   \ (s47: the bands and cl_x's byte change only at sp_field: worked out again only after one)
+    BNE P% + 5
+    JMP xr_0c
+    LDA #0
+    STA xr_nw
+    LDA w_y                     \ the origin: 48 lines above the window's first cell row's first line
+    AND #&F8
+    SEC
+    SBC #48
+    STA x_ol
+    LDA w_y + 1
+    SBC #0
+    AND #&1F
+    STA x_oh
+    LDA w_y                     \ the classes' bounds after the prepared step (w_y): 48 or 40, the phase
+    AND #8
+    EOR #&FF
+    SEC
+    ADC #48
+    STA x_lb1
+    LDA w_y
+    AND #15
+    LSR A
+    STA x_ph1
+    LDA LW_XD                   \ (no vertical step prepared: the bounds now are the same)
+    BNE xr_d
+    LDA x_lb1
+    STA x_lb2
+    STA x_as
+    CLC
+    ADC #146
+    STA x_ae
+    LDA x_ph1
+    STA x_ph2
+    BPL xr_c                    \ (always: 0-7)
+.xr_d
+    LDA w_y                     \ ... and now (the step not yet made: w_y less its lines)
+    SEC
+    SBC LW_XD
+    TAY
+    AND #15
+    LSR A
+    STA x_ph2
+    LDA w_y
+    AND #&F8
+    STA xe_t + 1
+    TYA
+    AND #&F0
+    SEC
+    SBC xe_t + 1
+    CLC
+    ADC #48
+    STA x_lb2
+    CMP x_lb1                   \ every class's rows, both: from the later first line, to the earlier one + 144
+    BCS xr_a
+    LDA x_lb1
+    STA x_as
+    LDA x_lb2
+    BCC xr_b                    \ (always)
+.xr_a
+    STA x_as
+    LDA x_lb1
+.xr_b
+    CLC
+    ADC #146
+    STA x_ae
+.xr_c
+    SEC                         \ cl_x's byte in the window's first cell row: w_pa + 8 x (cl_x - w_x) (0 or 1)
+    LDA cl_x
+    SBC w_x
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC w_pa
+    STA x_cbb
+    LDA w_pa + 1
+    ADC #0
+    STA x_cbb + 1
+.xr_0c
+    LDA xl_f                    \ (s47) the L job first: what the steps since the last tail made new, in the drawn records
+    BEQ xr_0
+    JSR xl_run
+    LDA #0                      \ (rq: column by column: its bound is as if drawn)
+    STA q_rm
+    LDY xl_hn                   \ (pm, plan section 65) its time charged: for each record it drew, XB_LD + the record's whole
+.xr_lj                          \ cost (xr_ci): a bound on the L job's time in the recording and the bed (plan 65), xb at least 0.  (A display
+    STY xl_i                    \ end during it zeroed xb already: main/snd.6502 pm_nst)
+    LDX xl_h - 1,Y
+    JSR xr_ci
+    CLC                         \ (E78: hot/ljtest.py)
+    ADC #XB_LD
+    BCS xr_lz
+    STA xe_t
+    LDA xb
+    SBC xe_t                    \ (C = 0: one more)
+    BCC xr_lz
+    STA xb
+    LDY xl_i
+    DEY
+    BNE xr_lj
+    BEQ xr_0                    \ (always)
+.xr_lz
+    LDA #0
+    STA xb
+.xr_0
+    LDX #0                      \ (ret: the player first)
+    LDA D_c
+    BEQ xr_pw
+    JMP xr_g0
+.xr_pw                          \ (pm: the ring, after the player's op, drawn or waiting)
+    LDY q_rd
+.xr_1
+    CPY q_wr
+    BNE P% + 5
+    JMP xr_x
+    LDX D_q,Y
+.xr_g0
+    CPX W_own
+    BEQ xr_w
+    STX xe_k                    \ (s47) the op's cost (xr_cost) against the time left before display end: worked out only when
+    TXA                         \ the time is short or another op follows
+    ASL A
+    ORA D_b,X
+    STA xe_d                    \ (plan section 80: no op waits for the jobs' room: what does not fit is drawn by the tail)
+                                \ (worst-ten 18: X is still xe_k)
+    LDA jq_n                    \ (rq) the queue's room, if it has two entries free
+    CMP #JQN - 1
+    LDA #0
+    BCS P% + 5
+    LDA jq_g
+    STA q_rm
+    LDX xe_d                    \ (s48: xr_cost in line) the most the op can take, in 64-cycle units: its drawn record's and its pending one's, and its own way
+    JSR xr_ci
+    STA xe_t
+    LDA xe_d
+    EOR #1
+    TAX
+    JSR xr_ci
+    CLC
+    ADC xe_t
+    BCS xr_bg
+    ADC #XB_OP
+    BCS xr_bg
+    CMP #XB_HD
+    BCS xr_bg
+    CMP xb                      \ (E53) begun if it fits, or ...
+    BCC xr_4
+    CMP #XB_YF - 4              \ (less what a tail has spent when it comes here)
+    BCC xr_yf
+.xr_hd
+    LDA xb                      \ ... at the head of a clean tail, all of it; else it waits.  No wait is for ever: while the game waits for an op (po.6502 sd_wt) nothing is
+    CMP #XB_HD                  \ published and the window's target stands still, so the steps end within the window's lag, every tail after is clean, and each draws one op at least
+    BCS xr_4
+    LDA dw_wf                   \ (E59) the game stands still for an op and this one needs a clean tail: the playfield asked for five squares next time, not two (&80)
+    BEQ xr_wt
+    STA PF_YF                   \ (E69) ... and the window held (PF_HLD) from the next tail on: no step chosen (tile/pf.6502 pt_jb), no square made (pt_fz: none is needed while
+                                \ it stands); and the tail after that is one the stub leaves without the playfield's (main/lwaft.6502: lw_nq): XB_NT, over XB_HD: so every wait ends,
+                                \ with the window's arrival (30 fields and more, the man falling)
+    BNE xr_wt                   \ (always)
+.xr_bg                          \ (E73) more than any tail has: in a clean one, and what the window shows of it first
+    LDA xb
+    CMP #XB_HD
+    BCC xr_hd
+    JMP xv_go
+.xr_yf
+    LDA dw_wf
+    BNE xr_ys
+    LDA TH_TG + 2               \ (E71: nor while the window is more than eight lines behind its target: its squares are what lets it catch up)
+    SEC
+    SBC w_y
+    CLC
+    ADC #8
+    CMP #17
+    BCS xr_wt
+    LDA PF_YF                   \ (E56) it would fit in a tail that makes no squares: the playfield asked to leave them next time, if it did not last time.  (Not for an op that
+    BNE P% + 5                  \ needs a clean tail: that comes after the last square, so the sooner they are made the better)
+    INC PF_YF
+.xr_wt
+    LDX xe_k
+    BNE xr_w
+    JMP xr_pw                   \ (the man's: the ring goes on; the others: those after it wait too, in their order)
+.xr_w                           \ (the next tail goes on from there: W_w stays)
+    LDA #XB_NT
+    BNE xr_xk                   \ (always)
+.xr_x                           \ (ret: nothing dirty: no work for the tail.  pm: the ring empty, but the player's op may have waited)
+    LDA D_c
+    BNE xr_w
+    LDA #0
+    STA W_w
+    LDA #XB_NT                  \ (s47: a tail with no sp_field has the most time)
+.xr_xk
+    LDX jq_g                    \ (TK) the units' room this tail left: the sound tick is the tail's last act (main/sndl.6502 sq_end: A = the next tail's time,
+    LDY #JQ_G                   \ X = the room): left to the next long slot's units if SQ_ROOM of their columns are free, else run there; then LW_EP
+    STY jq_g                    \ (fj, plan section 72: a tail with no sp_field has a long slot before it that does not step: sp_field says otherwise when there is one)
+    JMP SQ_END
+.xr_ys
+    LDA PF_YF                   \ (E69) ... and the game stands still for it: that, and no step of the tail's own, squares due or not (bit 2: tile/pf.6502 pt_tvb): once; if that
+    AND #4                      \ tail did not hold it after all (124 units, some have), the window is held
+    BNE xr_yh
+    LDA #5
+    BNE xr_yt                   \ (always)
+.xr_yh
+    LDA #PF_HLD
+.xr_yt
+    STA PF_YF
+    JMP xr_wt
+.xr_4
+    EOR #&FF
+    SEC
+    ADC xb
+    STA xb
+.xr_6
+.xe_slot                        \ (s48: xe_slot in line.  s47: xe_k, xe_d set by the caller.  The drawn record off, always: with the L job it is
+    LDX xe_d                    \ exactly what the ring holds of it, and a record Exile's plotter thinks gone (a dry plot in the
+    JSR xe_img                  \ game bank) has only cells it may yet show)
+.xs_1
+    LDA xe_d
+    EOR #1
+    TAX
+    JSR xe_img
+.xs_2
+    LDX xe_k
+    LDA D_b,X
+    EOR #1
+    STA D_b,X
+    LDA #0
+    LDY xe_d                    \ (the old drawn record: none)
+    STA R_n,Y
+    TYA                         \ (s47) the drawn list: the slot in it while its drawn record is not empty
+    EOR #1
+    TAY
+    LDA R_n,Y
+    BEQ xs_o
+    TYA
+    LDY D_lp,X
+    BNE xs_u
+    INC D_ln
+    LDA D_ln
+    STA D_lp,X
+    TAY
+    LDA xe_d
+    EOR #1
+.xs_u
+    STA D_l - 1,Y
+    BPL xs_k                    \ (always: an entry)
+.xs_o
+    JSR dl_rm
+.xs_k
+    LDA #0
+IF BEDC
+    LDA bd_r,X                  \ (the bed, s47: the request the queued op carried is on the screen; the slot no longer queued)
+    STA bd_done,X
+    LDA #0
+    STA bd_q,X
+ENDIF
+    STA D_c,X                   \ (out of the queue)
+                                \ (a display end during it, which the rule above allows only a pair no tail holds: xb is 0 then, main/snd.6502 pm_nst)
+.xr_7
+    LDY q_rd                    \ (ret: the player's op was not in the ring)
+    LDA xe_k
+    BNE P% + 5
+    JMP xr_1
+    INY
+    TYA
+    AND #31
+    STA q_rd
+    TAY
+    JMP xr_1
+\ xr_ci (E53, E54): X = a record: A = the most its image can take, 64-cycle units, &FF at the most; 0: none.  A bound, not a mean: the whole image's is worked out when the
+\ record is published (hot/plot.6502 dw_dn, from hot/mksp.py's sp_cu: by sprite, over both alignments and ways round, every place in a cell, the ring's end, nothing in front,
+\ no row left to the units); XB_C1 or XB_CB more if the bands cut it (hot/cuttest.py).  build/stage/night/out/bound.md
+.xr_ci
+    LDA R_n,X
+    BEQ ci_x
+.ci_k                           \ cut by the bands?  (every row in what every class holds: no: as xe_img's own test)
+    SEC
+    LDA R_wl,X
+    SBC x_ol
+    TAY
+    LDA R_wh,X
+    SBC x_oh
+    AND #&1F
+    BNE ci_c
+    TYA
+    CMP x_as
+    BCC ci_c
+    ADC R_hc,X
+    BCS ci_c
+    CMP x_ae
+    BCS ci_c
+    LDA R_q,X                   \ (rq) whole, and room for it in the queue after what the op has already been promised (q_rm): it is certain to be queued, not drawn
+    BEQ ci_w
+    LSR A                       \ (in twos, a page's end inside a row with it, rounded up)
+    ADC #PGQ / 2
+    STA ci_r + 1
+    LDA q_rm
+    SEC
+.ci_r
+    SBC #0
+    BCC ci_w
+    STA q_rm
+    SEC                         \ (whole across: the direct way, xi_f; else sj_put's)
+    LDA R_cl,X
+    SBC cl_x
+    CLC
+    ADC R_n,X
+    BCS ci_q
+    SBC cl_w
+    BCS ci_q
+    LDA #XB_QU
+    RTS
+.ci_q
+    LDA #XB_QC
+    RTS
+.ci_w
+    LDA R_cs,X
+    LDY R_k,X
+    CPY #&84
+    BCS ci_g
+.ci_l
+    LDY R_f,X                   \ a hot one that may look at the queue and find too little room: that look
+    BPL ci_x
+    LDY jq_g
+    CPY #JQ_L
+    BCC ci_x
+    LDY #0                      \ ... and it may take room for some of its rows: none is promised to the op's other image
+    STY q_rm
+    ADC #XB_LK - 1              \ (C = 1; under 256)
+.ci_x
+    RTS
+.ci_g                           \ (E77) a large one: less what the queue takes of it, if all its room is promised to it (hot/largecost.py)
+    LDY q_rm
+    CPY #130
+    BCC P% + 8
+    LDY R_n,X
+    SBC ci_t - 1,Y
+    LDY #0
+    STY q_rm
+    RTS
+.ci_t       EQUB 0, 0, 0, 0, 0, 0, 0, 39, 26
+.ci_c                           \ (E70) cut.  It is drawn in two runs only if it is in two map squares and the bands' step, now or after the window's, is between them
+    LDA #XB_CS                  \ (hot/cuttest.py: which, and the most each takes over the image's own; from the sheet, which that test does not have, as it was)
+    LDY R_f,X
+    BPL ci_s
+    CLC
+    LDA R_cl,X
+    AND #7
+    ADC R_n,X
+    CMP #9
+    BCC ci_1                    \ (in one square)
+    LDA R_cl,X
+    LSR A
+    LSR A
+    LSR A
+    AND #7
+    TAY
+    INY
+    LDA #XB_CB
+    CPY x_ph1
+    BEQ ci_s
+    CPY x_ph2
+    BEQ ci_s
+    CPY #8
+    BEQ ci_s
+.ci_1
+    LDA #XB_C1
+.ci_s
+    CLC
+    ADC R_cs,X
+    BCC ci_l                    \ (it may look at the queue too, and take some of its room)
+.ci_f
+    LDA #&FF
+    RTS
+\ xe_slot: X = the slot: the drawn record off (if it is to be), the pending one on; it is the drawn one from now
+\ xe_img: X = the record's entry: drawn, cut to the columns cl_x, cl_w and to the rows the ring holds (whole when every
+\ class holds them all; else column by column, xe_cut)
+.xi_p                           \ an image the window cuts across (an edge object: common).  x_wc = its first column from cl_x
+    LDA x_wc
+    BPL xi_r
+    EOR #&FF                    \ (before cl_x: that many columns passed over; all of them: nothing to draw)
+    CLC
+    ADC #1
+    CMP R_n,X
+    BCS xi_no
+    STA x_sk
+    TAY
+    LDA R_f,X
+    BPL xi_s1
+.xi_sl                          \ (a hot image's stored column that many on)
+    CLC
+    LDA x_cp
+    ADC R_h,X
+    STA x_cp
+    BCC P% + 5
+    INC x_cp + 1
+    DEY
+    BNE xi_sl
+.xi_s1
+    LDA x_sk
+    EOR #&FF
+    SEC
+    ADC R_n,X
+    STA x_nc
+    LDA #0
+    STA x_wc
+    BEQ xi_c
+.xi_r                           \ (it reaches past cl's end, or begins there)
+    CMP cl_w
+    BCS xi_no
+    LDA #0
+    STA x_sk
+    SEC
+    LDA cl_w
+    SBC x_wc
+    STA x_nc
+    BNE xi_c
+.xi_no
+    RTS
+.xe_img                         \ (0: an empty record)
+    LDA R_n,X
+    BEQ xi_no
+    STA x_nc
+    STX xe_i
+    LDA R_cpl,X
+    STA x_cp
+    LDA R_cph,X
+    STA x_cp + 1
+    SEC
+    LDA R_cl,X
+    SBC cl_x
+    STA x_wc
+    CLC
+    ADC x_nc
+    BCS xi_p
+    SBC cl_w
+    BCS xi_p
+    LDA #0
+    STA x_sk
+.xi_c                           \ down: its first line from the origin (none held unless it is 0-255 from it)
+    SEC
+    LDA R_wl,X
+    SBC x_ol
+    STA x_l0
+    LDA R_wh,X
+    SBC x_oh
+    AND #&1F
+    BNE xi_ab
+    LDA R_r0,X
+    STA x_r
+    LDA R_hc,X
+    STA x_cnt
+.xi_ld                          \ a hot image, every row held (nearly always): straight into its first cell
+    LDA R_f,X
+    BPL xi_gj
+    LDA x_l0
+    CMP x_as
+    BCC xi_gj
+    ADC R_hc,X
+    BCS xi_gj
+    CMP x_ae
+    BCC xi_f
+.xi_gj
+    JMP xi_g
+.xi_ab                          \ (clip: a whole image may begin above the origin, less than 256 lines, and reach into the bands: its lines above passed over; else none held)
+    CMP #&1F
+    BNE xi_rts
+    LDA x_l0
+    EOR #&FF
+    CLC
+    ADC #1
+    CMP R_hc,X
+    BCS xi_rts
+    STA xe_t + 1
+    SEC
+    LDA R_hc,X
+    SBC xe_t + 1
+    STA x_cnt
+    LDA R_f,X
+    AND #&40
+    BNE xi_au
+    CLC
+    LDA R_r0,X
+    ADC xe_t + 1
+    BCC xi_a0
+.xi_au
+    SEC
+    LDA R_r0,X
+    SBC xe_t + 1
+.xi_a0
+    STA x_r
+    LDA #0
+    STA x_l0
+    BEQ xi_ld
+.xi_rts
+    RTS
+.xi_f
+    LDA x_l0                    \ the cell: cl_x's byte + 8 x x_wc + 576 x (its cell row - 6), the ring wrapped
+    LSR A
+    LSR A
+    LSR A
+    TAY
+    LDA x_wc
+    CMP #32
+    LDA x_cbb + 1
+    ADC #0
+    STA xe_t + 1
+    LDA x_wc
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC x_cbb
+    BCC P% + 5
+    INC xe_t + 1
+    CLC
+    ADC r576l,Y
+    STA x_a
+    LDA xe_t + 1
+    ADC r576h,Y
+    WRAPA
+    STA x_a + 1
+    LDA x_nc                    \ (s47: its columns in cl, not all of them: an image cut at cl's right end)
+    ASL A
+    ASL A
+    ASL A
+    STA x_n8
+    LDA R_f,X
+    AND #&40
+    STA x_ud
+    LDA R_q,X                   \ (rq) whole across too, its cost known (hot/plot.6502 dc_q), room for it (in twos, a page's end inside a row with it) and a free entry: into the
+    BEQ xi_fs                   \ long slot's queue
+    LSR A
+    ADC #PGQ / 2
+    STA xi_q + 1
+    LDA x_nc
+    CMP R_n,X
+    BNE xi_fs
+    LDA jq_n
+    CMP #JQN
+    BCS xi_fs
+    LDA jq_g
+    SEC
+.xi_q
+    SBC #0
+    BCC xi_fs
+    STA jq_g
+    LDA x_l0
+    AND #7
+    ORA x_a
+    STA x_a
+    LDA R_q,X
+    JMP sj_w
+.xi_fs
+    LDA x_ud
+    BNE xi_fd
+    LDA R_h,X
+    STA qu_h + 1
+    JMP ln_go + 3                   \ (E49: a large image by lines; any other by qu_cell.  s48: X is not kept: no caller wants it)
+.xi_fd
+    LDA R_h,X
+    STA qd_h + 1
+    LDA x_l0
+    AND #7
+    JMP sj_put
+.xi_g
+    LDY #0                      \ cl_x's byte, + 8 x x_wc
+    LDA x_wc
+    ASL A
+    ASL A
+    ASL A
+    BCC P% + 3
+    INY
+    CLC
+    ADC x_cbb
+    STA x_cb
+    TYA
+    ADC x_cbb + 1
+    STA x_cb + 1
+    LDA R_h,X
+    STA x_h
+    STA qu_h + 1
+    STA qd_h + 1
+    LDA R_f,X
+    AND #&40
+    STA x_ud
+    LDA R_f,X
+    AND #&80
+    STA x_hot
+    BNE xi_h
+    LDA R_k,X                   \ (the sheet's: its pair, colour table, the loop's way down and across)
+    STA x_k
+    LDA R_ct,X                  \ (o5: x_ct, x_kd in main memory: AUX's sheet loop takes its operands from them, spr/ax.6502 ax_span)
+    STA x_ct
+    LDY #2                      \ (its pairs two pixels on; across, back)
+    LDA R_f,X
+    AND #1
+    STA x_ka
+    BEQ P% + 4
+    LDY #&FE
+    STY x_kd
+.xi_h
+    LDY x_sk                    \ (the columns before cl_x: the image's column moved on past them; a hot image's was, in xi_c)
+    BEQ xi_k
+    LDA x_hot
+    BNE xi_k
+.xi_sk
+    JSR xc_nx
+    DEY
+    BNE xi_sk
+.xi_k
+    LDA x_l0                    \ every row in what every class holds, before the step and after?
+    CMP x_as
+    BCC xi_rn
+    ADC x_cnt
+    BCS xi_rn
+    CMP x_ae
+    BCS xi_rn
+    JMP x_span
+\ xv_go (E73): an op that may take more than any tail has.  The ring holds up to 18 lines more than the window shows, and an image cut there is drawn in pieces.  So: of each image first the lines the window shows, one span (every
+\ square holds them all); then the others.  A display end in that second part shows nothing of it: no step is prepared in a clean tail, and none is made while this goes on (pf_hold): the window stays where it is.
+.xv_go
+    LDA w_y
+    AND #7
+    CLC
+    ADC #48
+    STA x_v0
+    ADC #128
+    STA x_v1
+    LDA #0                      \ (all of the tail)
+    STA xb
+    LDX xe_d
+    JSR xv_1
+    LDA xe_d
+    EOR #1
+    TAX
+    JSR xv_1
+.xv_vis                         \ (all that is seen is right)
+    LDA xe_d                    \ the hidden lines, of the images that were cut
+    EOR #1
+    TAX
+    BIT x_vc
+    BPL P% + 5
+    JSR xv_2
+    LDX xe_d
+    BIT x_vc
+    BVC P% + 5
+    JSR xv_2
+    LDA #0
+    STA x_vf
+    JMP xs_2
+.xv_1                           \ (x_vc: bit 7: this one was cut; the one before in bit 6)
+    LSR x_vc
+    LDA #1
+    BNE P% + 4
+.xv_2
+    LDA #2
+    STA x_vf
+    JMP xe_img
+.xi_rn                          \ (clip) no: in the L job column by column (xe_cut); else (E72) by the one or two map squares it is in (nine columns at the most): each square's
+    LDA xl_m                    \ lines looked up once: if they are the same, one span; else one a square
+    BEQ P% + 5
+    JMP xe_cut
+    LDA x_l0
+    STA x_tbx
+    CLC
+    ADC x_cnt
+    BCC P% + 4
+    LDA #&FF
+    STA x_te
+    LDA x_r
+    STA x_r0x
+    LDA x_vf                    \ (E73) the lines the window shows, in one span?
+    LSR A
+    BCC xi_r1
+    LDA x_vc
+    ORA #&80
+    STA x_vc
+    LDX x_tbx
+    CPX x_v0
+    BCS P% + 5
+    LDX x_v0
+    LDA x_te
+    CMP x_v1
+    BCC P% + 5
+    LDA x_v1
+    JMP xn_dr
+.xi_r1
+    LDX xe_i
+    CLC
+    LDA R_cl,X
+    ADC x_sk
+    STA x_clw
+    AND #7                      \ the columns in the first square
+    EOR #&FF
+    CLC
+    ADC #9
+    STA x_nx
+    LDA x_clw
+    JSR xn_ln
+    LDY x_vf
+    BNE xn_v
+.xn_1
+    LDY x_nx
+    CPY x_nc
+    BCS xn_dj                   \ (all of them)
+    STX x_l0
+    STA x_cnt
+    LDA x_clw
+    ADC #8                      \ (C = 0)
+    JSR xn_ln
+    CPX x_l0
+    BNE xn_2
+    CMP x_cnt
+    BNE xn_2
+.xn_dj
+    JMP xn_dr
+.xn_v                           \ (E73) the lines it does not show: each square's own
+    STX xn_t
+    STA xn_b
+    LDX x_v0
+    STX xn_ls
+    LDX x_v1
+    STX xn_le
+    LDY #0
+    LDX x_nx
+    CPX x_nc
+    BCC P% + 5
+    JMP xn_pc
+    LDA x_clw
+    ADC #8                      \ (C = 0)
+    JSR xn_ln
+    STX xn_t + 1
+    STA xn_b + 1
+    BNE xn_4                    \ (always)
+.xn_2                           \ two squares with different lines: the lines both hold in one span, then what is left of each square's
+    STX xn_t + 1
+    STA xn_b + 1
+    LDX x_l0
+    STX xn_t
+    CPX xn_t + 1
+    BCS P% + 5
+    LDX xn_t + 1
+    LDY x_cnt
+    STY xn_b
+    CMP xn_b
+    BCC P% + 5
+    LDA xn_b
+    STX xn_ls
+    STA xn_le
+    CPX xn_le
+    BCS xn_3
+    JSR xn_dr
+    JMP xn_4
+.xn_3
+    LDX #&FF                    \ (none: each square's own whole)
+    STX xn_ls
+    STX xn_le
+.xn_4
+    LDA x_nc
+    SEC
+    SBC x_nx
+    PHA
+    LDA x_nx
+    STA x_nc
+    LDY #0
+    JSR xn_pc
+    LDY #1                      \ (nothing left of the second's: done)
+    LDA xn_t + 1
+    CMP xn_ls
+    BNE xn_5
+    LDA xn_b + 1
+    CMP xn_le
+    BEQ xn_z
+.xn_5
+    LDX x_nx                    \ on by the first's columns
+    JSR xn_ad
+.xn_c2
+    PLA
+    STA x_nc
+\ xn_pc: Y = a square: its lines above those both hold, and below
+.xn_pc
+    STY xn_y
+    LDX xn_t,Y
+    LDA xn_ls
+    CMP xn_b,Y
+    BCC P% + 5
+    LDA xn_b,Y
+    JSR xn_dr
+    LDY xn_y
+    LDX xn_le
+    TXA
+    CMP xn_t,Y
+    BCS P% + 5
+    LDX xn_t,Y
+    LDA xn_b,Y
+    JMP xn_dr
+.xn_z
+    PLA
+    RTS
+\ xn_ad: on by X columns: the screen, the image
+.xn_ad
+    TXA
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC x_cb
+    STA x_cb
+    BCC P% + 5
+    INC x_cb + 1
+    LDA x_hot
+    BNE xn_h
+.xn_c
+    JSR xc_nx
+    DEX
+    BNE xn_c
+    RTS
+.xn_h
+    LDA x_cp
+.xn_h1
+    CLC
+    ADC x_h
+    BCC P% + 5
+    INC x_cp + 1
+    DEX
+    BNE xn_h1
+    STA x_cp
+    RTS
+\ xn_dr: X = the first line, A = the end, of the x_nc columns at x_cb, x_cp: drawn, if there are any
+.xn_dr
+    STX x_l0
+    SEC
+    SBC x_l0
+    BCC xn_n
+    BEQ xn_n
+    STA x_cnt
+    SEC                         \ (the lines passed over: the image's row moves with them)
+    LDA x_l0
+    SBC x_tbx
+    LDY x_ud
+    BNE xn_f
+    CLC
+    ADC x_r0x
+    STA x_r
+    JMP x_span
+.xn_f
+    EOR #&FF
+    SEC
+    ADC x_r0x
+    STA x_r
+    JMP x_span
+.xn_n
+    RTS
+\ xn_bd: A = a byte column in the world: xe_t the first line its class (its square's place in the row) holds both now and after the step, x_be the line after the last: the later first
+\ line, the earlier end
+.xn_bd
+    LSR A
+    LSR A
+    LSR A
+    AND #7
+    TAY
+    CMP x_ph1
+    LDA x_lb1
+    BCC P% + 4
+    SBC #16
+    STA xe_t
+    TYA
+    CMP x_ph2
+    LDA x_lb2
+    BCC P% + 4
+    SBC #16
+    CMP xe_t
+    BCC xn_o
+    STA xe_t
+    LDA x_lb1                   \ (the earlier: the other; recomputed rather than kept)
+    CPY x_ph1
+    BCC P% + 4
+    SBC #16
+.xn_o
+    CLC
+    ADC #160
+    STA x_be
+    RTS
+\ xn_ln: A = a byte column in the world: X = the first line of the image's its class holds, A = the end
+.xn_ln
+    JSR xn_bd
+    LDX x_tbx
+    CPX xe_t
+    BCS P% + 5
+    LDX xe_t
+    LDA x_be
+    CMP x_te
+    BCC P% + 5
+    LDA x_te
+    RTS
+\ xc_nx: the image's next column (its stored column; the sheet's pair, and its stored column when the pair's is another)
+\ in x_cp, x_k.  Y kept
+.xc_nx
+    LDA x_hot
+    BEQ xn_s
+.xn_p
+    CLC
+    LDA x_cp
+    ADC x_h
+    STA x_cp
+    BCC P% + 5
+    INC x_cp + 1
+    RTS
+.xn_s
+    LDA x_k
+    LSR A
+    LSR A
+    STA xe_t
+    CLC
+    LDA x_k
+    ADC x_kd
+    STA x_k
+    LSR A
+    LSR A
+    SEC
+    SBC xe_t
+    BEQ xn_x
+    BPL xn_p
+    SEC
+    LDA x_cp
+    SBC x_h
+    STA x_cp
+    BCS xn_x
+    DEC x_cp + 1
+.xn_x
+    RTS
+\ xe_cut: column by column, each cut to the rows its class holds both now and after the step: from x_lb (less 16 for
+\ the classes at or after the phase), 160 lines; the later first line and the earlier end of the two
+.xe_cut
+    LDA x_l0
+    STA x_tbx
+    CLC
+    ADC x_cnt
+    BCC P% + 4
+    LDA #&FF
+    STA x_te
+    LDA x_r
+    STA x_r0x
+    LDA x_nc
+    STA x_nx
+    LDX xe_i
+    CLC
+    LDA R_cl,X
+    ADC x_sk
+    STA x_clw
+.xc_class                       \ (s48: x_span changes neither x_cb nor x_cp: no working copies of them)
+    LDA x_clw                   \ (E78) a run of columns: to its square's end, or the image's, or up to the column a step brought in, which is one alone
+    ORA #&F8
+    EOR #&FF
+    CLC
+    ADC #1
+    CMP x_nx
+    BCC P% + 5
+    LDA x_nx
+    STA x_nc
+    LDA xl_c
+    SEC
+    SBC x_clw
+    BNE P% + 4
+    LDA #1
+    CMP x_nc
+    BCS P% + 5
+    STA x_nc
+    LDA x_clw                   \ its class: the two first lines
+    LSR A
+    LSR A
+    LSR A
+    AND #7
+    STA x_kc
+    TAY
+    CMP x_ph1
+    LDA x_lb1
+    BCC P% + 4
+    SBC #16
+    STA xe_t
+    TYA
+    CMP x_ph2
+    LDA x_lb2
+    BCC P% + 4
+    SBC #16
+    STA xe_t + 1
+    CMP xe_t                    \ the earlier in xe_t + 1, the later in xe_t
+    BCC xc_o
+    LDY xe_t
+    STA xe_t
+    STY xe_t + 1
+.xc_o
+    CLC                         \ (the band's end)
+    LDA xe_t + 1
+    ADC #160
+    STA x_be
+    LDA xl_m                    \ (s47) the L job: the column the long slot's step brought in, whole; a column of a class
+    BEQ xc_q                    \ whose rows a vertical step moved, the sixteen lines it brought in; any other, nothing
+    LDA x_clw
+    CMP xl_c
+    BEQ xc_q
+    LDA x_kc
+    CMP xl_k1
+    BEQ xc_j1
+    CMP xl_k2
+    BNE xc_x
+    LDA xl_s2
+    BCS xc_j                    \ (always: the CMP's equal)
+.xc_j1
+    LDA xl_s1
+.xc_j
+    CMP xe_t
+    BCC P% + 5
+    STA xe_t
+    CLC
+    ADC #16
+    CMP x_be
+    BCS xc_q
+    STA x_be
+.xc_q
+    LDA x_tbx                   \ its first line: the later of its own and the band's
+    CMP xe_t
+    BCS P% + 5
+    LDA xe_t
+    STA x_l0
+    LDA x_be                    \ after its last: the earlier of its own and the band's
+    CMP x_te
+    BCC P% + 5
+    LDA x_te
+    SEC
+    SBC x_l0
+    BCC xc_x
+    BEQ xc_x
+    STA x_cnt
+    SEC                         \ (the rectangle's lines passed over: the image's row moves with them)
+    LDA x_l0
+    SBC x_tbx
+    STA xe_t
+    LDA x_ud
+    BNE xc_f
+    CLC
+    LDA x_r0x
+    ADC xe_t
+    JMP xc_g
+.xc_f
+    SEC
+    LDA x_r0x
+    SBC xe_t
+.xc_g
+    STA x_r
+    JSR x_span
+.xc_x                           \ on by its columns
+    LDA x_nx
+    SEC
+    SBC x_nc
+    BNE P% + 3
+    RTS
+    STA x_nx
+    LDA x_clw
+    CLC
+    ADC x_nc
+    STA x_clw
+    LDX x_nc
+    JSR xn_ad
+    JMP xc_class
+
+\ ---- (s47) the L job: the cells the steps since the last tail made new (rendered from the map) that a drawn record covers,
+\ drawn, so that every drawn record is on the screen in every cell it covers that the ring holds (cut as the executor cuts:
+\ cl_x, cl_w; each class's rows now and after the prepared step).  Then a drawn record's erase, cut the same way, takes off
+\ exactly what is there (the edge test's H2, H2m, H4b, H4m), and the image follows the window (L).
+\ xl_rt: A = a strip's first world line's low byte: C = 0 if the record Y's lines (from R_wl, R_hc of them) meet its sixteen
+\ (by low bytes: a record 256 lines away may pass, and is then dropped or cut by xe_img)
+\ xm_st: A = the line before a vertical step (low byte), xe_t + 1 = its lines (2 or -2): X = the class whose rows it moved,
+\ A = the sixteen lines it brought in, from x_ol (xm_o)
+.xm_st
+    LDY xe_t + 1
+    BMI xs_up
+    TAY                         \ down: that class's band from the line before's sixteen + 144
+    AND #15
+    LSR A
+    TAX
+    TYA
+    AND #&F0
+    CLC
+    ADC #144
+    SEC
+    SBC xm_o
+    RTS
+.xs_up
+    CLC                         \ up: from the line after's sixteen - 16
+    ADC xe_t + 1
+    TAY
+    AND #15
+    LSR A
+    TAX
+    TYA
+    AND #&F0
+    SEC
+    SBC #16
+    SEC
+    SBC xm_o
+    RTS
+
+\ ---- the foreground's op: object_needs_redrawing (hot/plot.6502): the slot owned; the drawn record to be taken off if
+\ Exile's plotter would take the old image off (or the op is its strip); the new image's set-up into the pending record
+\ (none: the pending record empty); the slot queued (if it is not); the slot given back
+
+IF BEDC
+
+\ ---- the bed's request contract (world/bed/README.md; s47): all in main memory, the driver's side with no call into this
+\ bank (bd_q, bd_r, bd_k: hot/sp.6502).  A plot that committed an op (bd_k) is reported by the executor when it has drawn it
+\ (bd_r); any other, by the driver: with the slot's queued op if one is queued (bd_q), else now
+ENDIF
+

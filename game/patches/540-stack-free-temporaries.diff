@@ -1,0 +1,84 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -1662,10 +1662,9 @@
+ LDA secondary_object_stack_y,X
+ STA object_stack_y,Y           ; get y
+ LDA secondary_object_stack_energy_and_low,X
+-PHA
+ ORA #$0F
+ STA object_stack_energy,Y       ; get top four bits of energy + &f
+-PLA
++LDA secondary_object_stack_energy_and_low,X ; (reloaded rather than pushed and pulled)
+ ASL A
+ ASL A
+ ASL A
+@@ -2808,8 +2807,10 @@
+     STA this_object_y_centre_OR_particle_y ; this_object_y_centre
+ .ship_not_moving
+     LDA this_object_x_centre_low_OR_particle_x_low,X ; this_object_centre_x_low
+-    CMP screen_start_square_x_low,X
+-    PHP
++    CMP target_square_x_low,X
++    LDA #$00                    ; Port: the borrow in Y, not on the stack: C -> 0/1 (A is dead here)
++    ROL A
++    TAY
+     LDA this_object_vel_x,X
+     CPX #$00
+     BEQ L15EE
+@@ -2840,8 +2841,8 @@
+     ADC scroll_offset_x,X
+     CLC
+     ADC this_object_x_centre_OR_particle_x,X ; this_object_centre_x
+-    PLP
+-    SBC screen_start_square_x,X
++    CPY #$01                    ; Port: C = the compare's carry (Y = 0/1)
++    SBC target_square_x,X
+     SEC
+     SBC something_scrolly_x,X
+     CMP scroll_x_direction,X
+@@ -5930,11 +5931,12 @@
+     SEC
+     RTS
+ .is_this_object_damaged
+-    PHA
++    STA is_damaged_a+1                              ; SMC: A on entry, kept in the code instead of PHA/PLA (stack is main RAM)
+     LDA this_object_flags
+     AND #$08
+     CMP #$08
+-    PLA
++.is_damaged_a
++    LDA #$00                                        ; SMC: operand = A on entry (restore A; N and Z as PLA left them)
+     RTS
+ .L2545
+     DEC this_object_energy
+@@ -9348,14 +9350,14 @@
+     EOR #$07
+     ADC #$01
+ .L3915
+-    PHA
++    TAY
+     AND #$04
+     CMP #$04
+     ROR A
+     STA this_object_angle
+     EOR zp_various_9e
+     STA this_object_flags_lefted
+-    PLA
++    TYA
+     AND #$03
+     CMP #$02
+     BNE L394B
+@@ -9376,11 +9378,11 @@
+     LDA #$08
+     JSR get_sprite_from_velocity
+     LSR A
+-    PHA
++    TAY
+     LDA this_object_vel_x
+     EOR this_object_angle
+     ROL A
+-    PLA
++    TYA
+     BCC L3948
+     EOR #$03
+ .L3948

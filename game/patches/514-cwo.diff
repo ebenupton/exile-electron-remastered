@@ -1,0 +1,59 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -7547,6 +7547,10 @@
+     LDA #$00
+ .L2FCC
+     STA find_carry ; y_max_minus_wall_base
++    STA smc_cmp_fc+1 ; SMC: patch the CMP operand below
++    LDA support_delta_x_OR_wall_y_start_lookup_pointer ; (CWO, an/CWO.md) both pointers' low bytes 0: perhaps both squares
++    ORA support_overlap_x_OR_wall_y_start_lookup_pointer_4 ; open (p_lg_cwo_t, out of line); else the loop as it is
++    BEQ p_lg_cwo_t
+ .collision_width_loop
+     LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y ; wall_y_start_lookup_pointer               ; for each chunk, consider:
+ .smc_cmp_a0
+@@ -7567,6 +7571,7 @@
+     INY
+     CPY #$08 ; does the object span a x square boundary?
+     BCC collision_width_loop
++.p_lg_cwo_next                  ; (CWO: the count-only loop's way to the next square)
+     INC square_x                                      ; if so, recalculate the square
+     STX other_object_minus_10_OR_this_object_width_divided_32 ; keep zero page &AB as the original has it (the calls below can unwind)
+     JSR get_wall_start_80_83
+@@ -7599,6 +7604,37 @@
+ .L300B
+     LDY #$00
+     BEQ collision_width_loop_with_recalc
++.p_lg_cwo_t                     ; (CWO) open = base &00 with wall_sprite bit 7 set, or base &FF with it clear (pointer low 0):
++    LDA support_delta_y_OR_wall_y_start_base          ; then the top test's CMP/ROR/EOR leaves N = 1 at every column and y
++    BEQ p_lg_cwo_t0
++    CMP #$FF
++    BNE p_lg_cwo_no
++    LDA support_overlap_x_low_OR_wall_sprite
++    BMI p_lg_cwo_no
++    BPL p_lg_cwo_b              ; (always)
++.p_lg_cwo_t0
++    LDA support_overlap_x_low_OR_wall_sprite
++    BPL p_lg_cwo_no
++.p_lg_cwo_b                     ; the bottom square (&80-&83), the same
++    LDA support_overlap_y_OR_wall_y_start_base_4
++    BEQ p_lg_cwo_b0
++    CMP #$FF
++    BNE p_lg_cwo_no
++    LDA distance_OR_wall_sprite_4
++    BMI p_lg_cwo_no
++    BPL p_lg_cwo_cnt            ; (always)
++.p_lg_cwo_b0
++    LDA distance_OR_wall_sprite_4
++    BPL p_lg_cwo_no
++.p_lg_cwo_cnt                   ; both open: no chunk finds a wall, so the loop only counts (its DEX..BCC, its two exits;
++    DEX                         ; A and C differ from the loop's at both exits and are dead there; V untouched)
++    BMI cwl_exit
++    INY
++    CPY #$08
++    BCC p_lg_cwo_cnt
++    JMP p_lg_cwo_next
++.p_lg_cwo_no
++    JMP collision_width_loop
+ .collision_width_loop_done
+     LDA #$FF
+     STA other_object_minus_10_OR_this_object_width_divided_32 ; the loop's exit value

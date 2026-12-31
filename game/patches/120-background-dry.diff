@@ -1,0 +1,235 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -207,6 +207,7 @@
+ plotter_x=&AE
+ strip_length=&AF
+ screen_offset=&B0
++strip_axis=&E8                  ; Port: the zero-page address the background strip steps (square_x or square_y)
+ screen_offset_h=&B1
+ screen_start_square_x_low_copy=&B2
+ some_screen_address_offset=&B3
+@@ -2041,8 +2042,8 @@
+     STX strip_length
+     RTS
+ 
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
++.change_display_mode
++.plot_background_square
+ 
+ ;; (Port: the screen_size_* tables were read only by is_object_offscreen, now unrolled with immediates)
+ 
+@@ -4428,168 +4429,6 @@
+ 
+ 
+ .setup_background_sprite_values
+-    JSR determine_background
+-
+-; (08 refers to square_sprite and 09 to square_orientation.)
+-
+-.setup_background_sprite_values_from_08_09
+-    TAY                             ; Y = square_sprite
+-    LDA background_palette_lookup,Y ; what's the palette for this
+-                                    ; sprite?
+-    BNE palette_not_zero            ; palette_defined
+-
+-; objects with zero palette, coloured according to Y coordinate:
+-;
+-; 05 = brick wall, 3/4 full, \, filled in bottom left
+-; 13 = brick wall, \, starting top middle, ending middle right, 3/4 full
+-; 1e = brick wall, solid
+-; 1f = brick wall, bottom half
+-; 20 = horizontal brick door
+-; 23 = brick \ wall, filled in bottom left
+-; 24 = brick wall, \, starting top left, ending middle right
+-; 25 = brick wall, \, starting middle left, ending bottom right
+-; 2a = brick wall, \, very steep down
+-; 3a = gargoyle, bottom left
+-; 3b = brick wall, 3/4 filled bottom
+-;
+-; get their palette from wall_palette_lookup[(square_y-$54)/16]
+-
+-    LDA square_y                ; 
+-    SEC                         ; 
+-    SBC #$54                    ; square_y-$54
+-    LSR A                       ; /2
+-    LSR A                       ; /4
+-    LSR A                       ; /8
+-    LSR A                       ; /16
+-    TAX                         ; 
+-    LDA wall_palette_zero_lookup,X ; array lookup
+-    
+-.palette_not_zero
+-    CMP #$03
+-    BCS palette_not_two      ; taken if >=3
+-
+-; palette is 1 or 2 - function of square_y<0x80
+-;
+-; square_y<0x80?0xb1+palette:(0xb1+palette)<<1+0x91
+-
+-    ADC #$B1                    ; palette is $B2 (1) or $B3 (2)
+-    BIT square_y                ;
+-    BPL palette_not_six         ; taken if square_y<0x80
+-
+-; square_y>=0x80
+-
+-    ASL A                       ; palette is $64 (1) or $66 (2), and C
+-                                ; set
+-    ADC #$90                    ; palette is $f5 (1) or $f7 (2)
+-    
+-.palette_not_two
+-    CMP #$03
+-    BNE palette_not_three
+-
+-; palette is 3 - function of x, y and orientation
+-
+-    LDA square_orientation      ; C=1 %ab000000
+-    ROL A                       ; C=a %b0000001
+-    ROL A                       ; C=b %0000001a
+-    ROL A                       ; C=0 %000001ab
+-    SBC square_y                ; um
+-    ROR A                       ; ...
+-    CLC                         ; ???
+-    ADC square_x                ; ...
+-    AND #$03                    ; it's only 2 bits though
+-    TAX                         ; 
+-    LDA wall_palette_three_lookup,X ; 
+-.palette_not_three
+-    CMP #$04
+-    BNE palette_not_four
+-
+-; palette is 4 - it's wall_palette_four_lookup[square_y>>4&7]
+-
+-    LDA square_y                
+-    ROL A
+-    ROL A
+-    ROL A
+-    ROL A
+-    AND #$07
+-    TAX
+-    LDA wall_palette_four_lookup,X
+-.palette_not_four
+-    CMP #$05
+-    BNE palette_not_five
+-
+-; palette is 5 - a function of y and orientation
+-
+-    LDA square_y                
+-    ROR A                       
+-    ROR A                       
+-    EOR square_y                
+-    ROR A
+-    BCC L23EF
+-    LDY #$19
+-.L23EF
+-    ROR A
+-    SBC square_y
+-    AND #$40
+-    EOR square_orientation
+-    BIT square_orientation
+-    STA square_orientation
+-    LDA #$B1
+-    BVC palette_not_six
+-    ADC #$0A
+-.palette_not_five
+-    CMP #$06
+-    BNE palette_not_six
+-
+-; palette is 6 - a function of orientation
+-
+-    LDA #$9C
+-    BIT square_orientation
+-    BVC palette_not_six
+-    LDA #$CF
+-.palette_not_six
+-    STA this_object_palette     ; set the palette for this square
+-    STA this_object_palette_old
+-    LDA square_orientation
+-    STA this_object_flipping_flags ; set the orientation for this square
+-    STA this_object_flipping_flags_old
+-
+-; Translate background sprite to object sprite.
+-
+-    LDA background_sprite_lookup,Y 
+-    AND #$7F                       ; mask off the extra flag
+-    TAX                            
+-    STA this_object_sprite         
+-    STA this_object_sprite_old
+-
+-; Adjust Y coordinate.
+-
+-    LDA background_y_offset_lookup,Y ; Y = background sprite
+-    AND #$F0                         ; %11110000
+-    BIT square_orientation           
+-    BVC L2430                        ; taken if not flipped vertically
+-    ADC sprite_height_lookup,X       ; adjust Y to account for flip
+-    ORA #$07                         ; (the lower bits of
+-                                     ; sprite_height_lookup are used
+-                                     ; for something)
+-    EOR #$FF                         ; negate???
+-.L2430
+-    STA this_object_y_low       ; y position of start of square sprite
+-    STA this_object_y_low_old
+-    LDA #$00
+-    BIT square_orientation
+-    BPL L243F                   ; taken if not flipped horizontally
+-    LDA #$F2                    ; %11110010
+-    SBC sprite_width_lookup,X   ; 
+-.L243F
+-    STA this_object_x_low
+-    STA this_object_x_low_old   ; x position of start of square sprite
+-    LDA square_x
+-    STA this_object_x
+-    STA this_object_x_old
+-    LDA square_y
+-    STA this_object_y
+-    STA this_object_y_old
+-    RTS
+     
+ ;;  A determines X on leaving
+ .get_wall_start_80_83
+@@ -7186,7 +7025,7 @@
+ .elk_cleared_rows
+ ;;  done_scrolling                                                                ; X = 0 for y scrolling, X = 2 for x scrolling
+ .L375B
+-    STA L10EB+1 ; self modifying code                   ; use square_[x|y] variable depending on direction
++    STA strip_axis              ; Port: (was STA L10EB+1: the strip plotter is in the other bank now)
+     STA L378A+1 ; self modifying code                   ; use square_[x|y] variable depending on direction
+     PHA
+     LDA screen_start_square_x_low,X ; X = 2, &c9 screen_start_square_y_low; X = 0, &c7 screen_start_square_x_low
+@@ -7194,9 +7033,7 @@
+     INY ; add one extra square to strip if needed
+ .L3767
+     STY strip_length
+-    STY plotter_x ; strip_length_two
+-    PLA
+-    TAX
++    LDX strip_axis              ; Port: the value PHA/PLA/TAX carried (A was just stored there at .L375B)
+     LDA $00,X ; actually LDA &95|&97 square_[x|y]     ; preserve square_[x|y]
+     PHA
+     TXA
+@@ -7204,17 +7041,18 @@
+     LDA call_object_handlers_when_redrawing_screen  ; should we call background object handlers?
+     AND #$80
+     STA background_processing_flag                    ; note this in background_processing_flag
+-.L3779
+-    DEC plotter_x ; strip_length_two
++    DEY                         ; Port: plotter_x = strip_length-1 from Y, not a main-RAM DEC (STY leaves N)
++    STY plotter_x ; strip_length_two
+     BMI done_strip_plotting
++    INY                         ; Y = strip_length again for determine_background (it reads Y)
++.L3779
+     JSR determine_background                    ; this actually plots for movement and teleporting
+     LDX plotter_x ; strip_length_two
+-    STA background_strip_cache_sprite,X            ; cache the background
+-    LDA square_orientation
+-    STA background_strip_cache_orientation,X
+ .L378A
+     INC square_x ; actually &95|&97 square_[x|y], modified by &375e
+-    JMP L3779 ; loop over the entire strip
++    DEX ; Port: the loop rotated (test at the bottom): X = plotter_x from the LDX above; DEX/STX beats a main-RAM DEC
++    STX plotter_x
++    BPL L3779 ; loop over the entire strip
+ .done_strip_plotting
+     PLA
+     TAX

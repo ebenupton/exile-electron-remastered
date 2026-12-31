@@ -1,0 +1,18 @@
+\ tile/eqw.6502 (eq, plan section 63): pf_fl, moved out of the tails' page to the water's free bytes (included by tile/water.6502 under
+\ BG8, else by tile/pf.6502)
+\ (fx) pf_fl: from the stub (main/low2.6502) at the window's exit, every field, I set, this bank paged: the game's flash (FL_W: 16,
+\ colour 8 white, or 0) for the next field's window (tile/water.6502 pf_haw: pw_fx), and taken (FL_W = 0): the field after shows no flash
+\ unless the game asks again.  (pan, section 55: the shudder is no longer here: it is the tail's column target, pt_re; the stub's main-
+\ memory lw_fx and this bank's pf_qk, with its tables, are gone.)  A lost
+\ (E57: the stub does this itself now, in line, main/lwaft.6502.  Its 18 bytes, which hold the timed code after them where it is, are the next's)
+\ pt_far (E71, in the place of E59's five squares, which E69 made needless: 18 bytes, so that the timed code after them stays where it is): C = 1: the window is more than PF_TV
+\ lines from its target (as pt_h's own test: exact for any distance the window ever has)
+.pt_far
+    LDA pf_tgy
+    SEC
+    SBC pf_y
+    CLC
+    ADC #PF_FR
+    CMP #2 * PF_FR + 1
+    RTS
+    SKIP 5

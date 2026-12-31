@@ -93,7 +93,7 @@ def find(an):
 
     jmp_done = set()
     for i in P.order:
-        if not i.game or i.volatile or i.opvolatile:
+        if not i.game or i.volatile or i.opvolatile or getattr(i, 'variant', False) or i.key in getattr(an, 'hid_hosts', ()):
             continue
         k = i.key
         st = fin.get(k)

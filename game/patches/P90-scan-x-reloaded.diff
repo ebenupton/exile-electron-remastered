@@ -1,0 +1,28 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -6676,11 +6676,11 @@
+     ADC #$01
+     BCC sup_j                   ; (C is dead)
+     BCS sup_j
+-.p_lg_lo_y
+-    BNE dws_ra
++.p_lg_lo_y                      ; (P90: to where X is loaded again, not only A: the test of the square to the left has used it)
++    BNE consider_next_support
+     LDA sup_lo+1
+     BEQ sup_in
+-    BNE dws_ra
++    BNE consider_next_support
+ .p_lg_lo_x
+     BNE consider_next_support
+     LDA sux_lo+1
+\ No newline at end of file
+@@ -6689,7 +6689,7 @@
+ .sc_l                           ; (C = 0) it is
+     LDX object_stack_sprite,Y
+     LDA sprite_width_lookup,X
+-    ADC object_stack_x_low,Y
++    ADC object_stack_x_low,Y    ; (no carry: it ends short of this one's square, and the roundings below do not bring it there: 244 million cases)
+     BCS sc_nl
+ .consider_next_support
+ .dws_rx
+\ No newline at end of file

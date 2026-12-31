@@ -1,0 +1,1007 @@
+\ dbg.6502 -- the glitch recorder (gate/glitch/dbg/mk.py): a fifth sideways bank beside fin24's four.  At every window's exit (interrupts off, by the stub at &0371) it takes down a line about the field; RETURN stops the
+\ game for a report on the screen, with switches; RETURN again goes on.  It writes nothing to the card and asks nothing of the OS but its character set.
+\ Times are the ElkSD128's 6522 timer 1 (&FCB4, &FCB5), let run down for ever, its interrupt off; nothing else of the 6522 is touched.
+INCLUDE "build/dbg/syms.6502"
+DV = &031A : DV_S = DV + 34 : DV_T = DV + 36 : DV_R = DV + 38 : DV_M = DV + 39 : DV_O = DV + 40 : DV_C = DV + 41
+VO = &8AD9                      \ (the tile bank's: &FE02's and &FE03's values, the window, the step ...: copied to DV)
+V_FE02 = DV + ENG_FE02V - VO : V_FE03 = DV + ENG_FE03V - VO : V_PAR = DV + ENG_FPAR - VO : V_X = DV + pf_x - VO : V_Y = DV + pf_y - VO : V_JOB = DV + pf_job - VO : V_TV = DV + pf_tv - VO : V_HOLD = DV + pf_hold - VO
+S1 = &012F : S2 = &0371 : MR = &5E00 : zp = &70
+OK312 = 19968 - 12
+T_LO = &FCB4 : T_HI = &FCB5
+ORG &8000
+    JMP rec
+    JMP rep
+    JMP ini
+.my     EQUB 0
+.vnum   EQUS "fin24+recorder 1"
+\ ---- X = this bank: at the game's entry (main/loader.6502), interrupts off
+.ini
+    STX my
+    STX st2b + 1
+    STX st1b + 1
+    LDA lw_pf_a
+    STA back + 1
+    LDX #st1e - st1 - 1
+.in_1
+    LDA st1,X
+    STA S1,X
+    DEX
+    BPL in_1
+    LDX #st2e - st2 - 1
+.in_2
+    LDA st2,X
+    STA S2,X
+    DEX
+    BPL in_2
+    LDX #41
+    LDA #0
+.in_3
+    STA DV,X
+    DEX
+    BPL in_3
+    LDA #&FF
+    STA DV_M
+    LDA #&10
+    STA DV_O
+    LDX #cl_e - cl_s
+    LDA #0
+.in_4
+    STA cl_s - 1,X
+    DEX
+    BNE in_4
+    LDA #&80
+    STA late_m + 1
+    LDA #3
+    STA skip
+    LDA #&40                    \ the timer: its interrupt off, one shot (it goes on down for ever)
+    STA &FCBE
+    LDA &FCBB
+    AND #&3F
+    STA &FCBB
+    LDA #&FF
+    STA T_LO
+    STA T_HI
+    RTS
+\ ---- stub 1 (main memory): main_loop's first call
+.st1
+
+    LDA DV_R
+    BNE s1_r
+    JMP gfx_sync
+.s1_r
+    SEI
+.st1b
+    LDA #0
+    STA &FE05
+    JSR &8003
+    LDA lw_gm_a
+    STA &FE05
+    LDA #0
+    STA gf_up
+    JMP gfx_sync
+.st1e
+ASSERT st1e - st1 <= 33
+\ ---- stub 2 (main memory): the window's exit, the tile bank paged, interrupts off
+.st2
+    LDX T_HI
+    LDA T_LO
+    STX DV_T + 1
+    STA DV_T
+    INC DV_C                    \ (the mark: colour 0, the margins', blue: the palette line's values for &FE08, one a field)
+    LDA DV_C
+    AND #30
+    TAX
+    LDA pw_p8,X
+    AND DV_M
+    ORA DV_O
+    STA pw_p8,X
+    LDA dbt
+    STA DV_S
+    LDA dbt + 1
+    STA DV_S + 1
+    LDY #33
+.s2_l
+    LDA VO,Y
+    STA DV,Y
+    DEY
+    BPL s2_l
+.st2b
+    LDA #0
+    STA &FE05
+    JMP &8000
+.st2e
+ASSERT st2e - st2 <= 75
+\ ---- a field taken down
+.rec
+    INC nf
+    BNE P% + 5
+    INC nf + 1
+    BNE P% + 5
+    INC nf + 2
+    LDY n
+    INY
+    STY n
+    LDX DV_T + 1                \ the exit's time (the low byte read 4 us after the high one: a borrow between them)
+    LDA DV_T
+    CMP #&FB
+    BCC P% + 3
+    DEX
+    STA r_tl,Y
+    TXA
+    STA r_th,Y
+    LDX DV_S + 1                \ the display start's writes' (just after them)
+    LDA DV_S
+    CMP #&FB
+    BCC P% + 3
+    DEX
+    STA r_sl,Y
+    TXA
+    STA r_sh,Y
+    LDA V_FE02
+    STA r_f2,Y
+    LDA V_FE03
+    STA r_f3,Y
+    LDA V_X
+    STA r_x,Y
+    LDA V_Y
+    STA r_y,Y
+    LDA V_HOLD
+    AND #&80
+    LDX V_PAR
+    BEQ P% + 4
+    ORA #&40
+    ORA V_JOB
+    STA r_j,Y
+    LDA V_TV
+    ASL A
+    ASL A
+    ASL A
+    ORA r_j,Y
+    STA r_j,Y
+    LDA LW_PRE
+    STA r_p,Y
+    LDA &FB
+    STA r_b,Y
+    LDA PQ_LOOP
+    STA r_l,Y
+    LDA KB_PK
+    STA r_k,Y
+    TSX
+    LDA &0102,X
+    STA r_pl,Y
+    LDA &0103,X
+    STA r_ph,Y
+    LDA #0
+    STA r_g,Y
+    \ ---- the times
+    LDA skip                    \ (a start, a jump, a report: the last exit's time is not this one's)
+    BEQ rc_0
+    DEC skip
+    JMP rc_k
+.rc_0
+    LDX n
+    DEX
+    SEC                         \ this field, exit to exit
+    LDA r_tl,X
+    SBC r_tl,Y
+    STA d
+    LDA r_th,X
+    SBC r_th,Y
+    STA d + 1
+    SEC
+    LDA d
+    SBC #LO(OK312)
+    STA t
+    LDA d + 1
+    SBC #HI(OK312)
+    BNE rc_od
+    LDA t
+    CMP #96                     \ (312 lines, 19,968, or 313, 20,032, 12 us either way)
+    BCS rc_od
+    CMP #26
+    BCC rc_ok
+    CMP #62
+    BCC rc_od
+.rc_ok
+    LDA tok
+    CMP #&FF
+    BEQ P% + 5
+    INC tok
+    JMP rc_l
+.rc_od
+    LDA d
+    STA lastd
+    LDA d + 1
+    STA lastd + 1
+    LDA tok                     \ (the timer has not shown one good field yet: not this clock, or none)
+    BEQ rc_j
+    LDA d + 1
+    CMP #157                    \ (over 40,192 us: a jump, a restore)
+    BCS rc_j2
+    LDX n                       \ (the window somewhere else at once: a jump)
+    DEX
+    LDA r_x,Y
+    SEC
+    SBC r_x,X
+    CLC
+    ADC #3
+    CMP #7
+    BCS rc_j2
+    LDA r_y,Y
+    SEC
+    SBC r_y,X
+    CLC
+    ADC #10
+    CMP #21
+    BCS rc_j2
+    LDA V_X + 1
+    SEC
+    SBC pxh
+    CLC
+    ADC #1
+    CMP #3
+    BCS rc_j2
+    LDA V_Y + 1
+    SEC
+    SBC pyh
+    CLC
+    ADC #1
+    CMP #3
+    BCS rc_j2
+    LDA d + 1
+    LDX #2                      \ two fields, 40,000: a display missed; anything else: the lock slipped
+    CMP #155
+    BCS P% + 4
+    LDX #1
+    JSR odd
+.rc_j2
+    LDA #2
+    STA skip
+.rc_j
+    JMP rc_k
+.rc_l                           \ how late the start was written, against the last line's sync: only in a 312-line field is it on the last line
+    LDA V_PAR
+    BNE rc_k
+    LDX n
+    DEX
+    SEC
+    LDA r_tl,X
+    SBC r_sl,Y
+    STA t
+    LDA r_th,X
+    SBC r_sh,Y
+    STA t + 1
+    SEC
+    LDA t
+    SBC #LO(E768)
+    STA t
+    LDA t + 1
+    SBC #HI(E768)
+    STA t + 1
+    LDA con                     \ (the cure: both written 65 us before)
+    BEQ rc_l1
+    SEC
+    LDA t
+    SBC #65
+    STA t
+    BCS P% + 5
+    DEC t + 1
+.rc_l1
+    LDA t                       \ (signed, and small: kept to a byte)
+    STA r_g,Y
+    INC nshort
+    BNE P% + 5
+    INC nshort + 1
+    SEC
+    SBC late_m
+    LDA t + 1
+    SBC late_m + 1
+    BVC P% + 4
+    EOR #&80
+    BMI rc_h
+    LDA t
+    STA late_m
+    LDA t + 1
+    STA late_m + 1
+.rc_h
+    LDA t + 1
+    BMI rc_k
+    INC nl
+    BNE P% + 5
+    INC nl + 1
+    LDA r_f3,Y                  \ late, and the high byte another: if the ULA takes the start at the sync, this field shows the new low one with the old high one
+    CMP r_f3,X
+    BEQ rc_k
+    LDX #0
+    JSR odd
+.rc_k
+    LDA V_X + 1
+    STA pxh
+    LDA V_Y + 1
+    STA pyh
+    LDA KB_BUF + 1              \ RETURN: a report, once a press
+    AND #4
+    CMP kh
+    STA kh
+    BEQ rc_x
+    TAX
+    BEQ rc_x
+    STX DV_R
+.rc_x
+    JMP back
+\ odd: X = a kind (0 start late, 1 lock slipped, 2 display missed): counted, marked, and the last sixteen fields kept: the first time and every time (the latest)
+.odd
+    INC c_k,X
+    BNE P% + 5
+    INC c_k + 3,X
+    TXA
+    CLC
+    ADC #1
+    STA kind
+    LDA #&EF
+    STA DV_M
+    LDA #0
+    STA DV_O
+    LDX #0
+    LDA first
+    BNE od_1
+    LDA kind
+    STA first
+    JSR keep
+.od_1
+    LDX #16
+    LDA kind
+    STA latest
+.keep                           \ the sixteen fields to Y into places X on
+    STX kx
+    STY ky
+    TYA
+    SEC
+    SBC #15
+    TAY
+    LDA #16
+    STA kc
+.kp_1
+FOR a, 0, 14
+    LDA r_tl + 256 * a,Y
+    STA k_tl + 32 * a,X
+NEXT
+    INX
+    INY
+    DEC kc
+    BNE kp_1
+    LDX kx
+    LDY ky
+    RTS
+\ ---- the report: interrupts off, the game's loop at its start; the game bank's number and the picture are the caller's to put back
+.rep
+    LDA #0
+    STA &FE00
+    STA DV_R
+    LDX #7
+.rp_z
+    LDA zp,X
+    STA zs,X
+    DEX
+    BPL rp_z
+    LDX #mre - mrs - 1          \ the pieces that page another bank run in main memory (the ring is given up)
+.rp_m
+    LDA mrs,X
+    STA MR,X
+    DEX
+    CPX #&FF
+    BNE rp_m
+    LDA my
+    STA MR + mr_my1 + 1 - mrs
+    STA MR + mr_my2 + 1 - mrs
+    LDA #0
+    STA view
+    LDA first
+    BNE P% + 7
+    LDA #2
+    STA view
+    LDA #0
+    STA &FE06
+    LDA #&32                    \ MODE 6, the sound's divider 0 (not heard); &6000; white on black
+    STA &FE07
+    LDA #0
+    STA &FE02
+    LDA #&30
+    STA &FE03
+    LDA #&BB
+    STA &FE08
+    LDA #&FB
+    STA &FE09
+.rp_up
+    JSR kbw
+.rp_dr
+    JSR draw
+.rp_k
+    LDX #5                      \ keys: RETURN, 1 to 5
+.rp_k1
+    LDA kt_h,X
+    LDY kt_l,X
+    JSR key
+    AND kt_m,X
+    BNE rp_g
+    DEX
+    BPL rp_k1
+    BMI rp_k
+.rp_g
+    TXA
+    BEQ rp_x
+    DEX
+    BEQ rp_cu
+    DEX
+    BEQ rp_qu
+    DEX
+    BEQ rp_so
+    DEX
+    BEQ rp_cl
+    LDX view                    \ 5: what is shown below: the first oddity, the latest, the last fields
+    INX
+    CPX #3
+    BCC P% + 4
+    LDX #0
+    STX view
+    JMP rp_up
+.rp_cu
+    JSR cure
+    JMP rp_up
+.rp_qu
+    LDA qoff
+    EOR #1
+    STA qoff
+    LDX lw_sp_a                 \ the images' queue: its room 0
+    LDA #LO(QIMM)
+    STA zp
+    LDA #HI(QIMM)
+    STA zp + 1
+    LDA #0
+    LDY qoff
+    BNE P% + 4
+    LDA #QVAL
+    JSR MR + mr_pk - mrs
+    JMP rp_up
+.rp_so
+    LDA soff
+    EOR #1
+    STA soff
+    JMP rp_up
+.rp_cl                          \ 4: the counts begun again
+    LDX #cl_e - cl_s
+    LDA #0
+.cl_1
+    STA cl_s - 1,X
+    DEX
+    BNE cl_1
+    LDA #&80
+    STA late_m + 1
+    JMP rp_up
+.rp_x
+    JSR kbw
+    LDX #7
+.rp_y
+    LDA zs,X
+    STA zp,X
+    DEX
+    BPL rp_y
+    LDA #&FF                    \ the mark off until the next
+    STA DV_M
+    LDA #&10
+    STA DV_O
+    LDA #3
+    STA skip
+    LDA #4
+    STA kh
+    LDA soff
+    STA snd_susp
+    RTS
+.kbw                            \ until no key of ours is down
+    LDX #5
+.kw_1
+    LDA kt_h,X
+    LDY kt_l,X
+    JSR key
+    AND kt_m,X
+    BNE kbw
+    DEX
+    BPL kw_1
+    LDX #0
+.kw_2
+    DEX
+    BNE kw_2
+    RTS
+.key                            \ A, Y = a column's address, high, low: A = its keys.  X kept
+    STA MR + mr_kb + 2 - mrs
+    STY MR + mr_kb + 1 - mrs
+    JMP MR
+.kt_h   EQUB &BF, &AF, &B7, &BB, &BD, &BE
+.kt_l   EQUB &FD, &FF, &FF, &FF, &FF, &FF
+.kt_m   EQUB 4, 1, 1, 1, 1, 1
+\ the cure on or off: the tile bank's bytes that differ
+.cure
+    LDA con
+    EOR #1
+    STA con
+    LDY #0
+    STY cx
+.cu_1
+    LDY cx
+    CPY #CN
+    BEQ cu_r
+    LDA c_l,Y
+    STA zp
+    LDA c_h,Y
+    STA zp + 1
+    LDA con
+    BNE P% + 7
+    LDA c_o,Y
+    BCC cu_2
+    LDA c_n,Y
+.cu_2
+    LDX lw_pf_a
+    JSR MR + mr_pk - mrs
+    INC cx
+    JMP cu_1
+.cu_r
+    RTS
+\ (run in main memory at MR)
+.mrs
+    LDA #8
+    STA &FE05
+.mr_kb
+    LDA &FFFF
+    PHA
+    LDA #&0C
+    STA &FE05
+.mr_my1
+    LDA #0
+    STA &FE05
+    PLA
+    RTS
+.mr_pk                          \ A into bank X, at (zp)
+    STX &FE05
+    LDY #0
+    STA (zp),Y
+.mr_my2
+    LDA #0
+    STA &FE05
+    RTS
+.mre
+\ ---- the page.  zp: the string or a number; zp+2: the screen; zp+4: a character's shape
+.draw
+    LDA #&60
+    STA zp + 3
+    LDA #0
+    STA zp + 2
+    TAY
+.dr_c
+    STA (zp + 2),Y
+    INY
+    BNE dr_c
+    INC zp + 3
+    LDX zp + 3
+    CPX #&80
+    BNE dr_c
+    LDA #0
+    STA tx
+.dr_1
+    LDX tx
+    LDA page,X
+    BEQ dr_v                    \ 0: the end
+    INC tx
+    CMP #32
+    BCC dr_n
+    JSR out
+    JMP dr_1
+.dr_n                           \ 1 to 31: a place (1: the next byte the row), or a number (2 on)
+    CMP #1
+    BNE dr_m
+    LDX tx
+    INC tx
+    LDA page,X
+    JSR row
+    JMP dr_1
+.dr_m
+    SEC
+    SBC #2
+    ASL A
+    TAX
+    LDA nm,X
+    STA zp
+    LDA nm + 1,X
+    STA zp + 1
+    JMP (zp)
+.dr_v
+    JMP list
+.nm EQUW n_f, n_ns, n_k0, n_k1, n_k2, n_la, n_cu, n_qu, n_so, n_ti, n_nl, n_hi, n_vw
+.n_f
+    LDX nf
+    LDA nf + 1
+    JMP nd
+.n_ns
+    LDX nshort
+    LDA nshort + 1
+    JMP nd
+.n_k0
+    LDX c_k
+    LDA c_k + 3
+    JMP nd
+.n_k1
+    LDX c_k + 1
+    LDA c_k + 4
+    JMP nd
+.n_k2
+    LDX c_k + 2
+    LDA c_k + 5
+    JMP nd
+.n_nl
+    LDX nl
+    LDA nl + 1
+.nd
+    JSR dec5
+    JMP dr_1
+.n_hi
+    LDA nf + 2
+    JSR hex
+    JMP dr_1
+.n_la                           \ the latest start: us after the sync (- before)
+    LDX late_m
+    LDA late_m + 1
+    CMP #&80
+    BNE P% + 5
+    JMP nn
+    JSR sdec
+    JMP dr_1
+.nn
+    LDA #'?'
+    JSR out
+    JMP dr_1
+.n_cu
+    LDA con
+    JMP oo
+.n_qu
+    LDA qoff
+    EOR #1
+    JMP oo
+.n_so
+    LDA soff
+    EOR #1
+.oo
+    TAX
+    LDY #o_off - o_on
+    CPX #0
+    BEQ P% + 4
+    LDY #0
+.oo_1
+    LDA o_on,Y
+    BEQ oo_2
+    STY ty
+    JSR out
+    LDY ty
+    INY
+    BNE oo_1
+.oo_2
+    JMP dr_1
+.o_on   EQUS "ON ", 0
+.o_off  EQUS "OFF", 0
+.n_ti                           \ the timer: good, or the odd time it gave
+    LDY #t_ok - o_on
+    LDA tok
+    BNE oo_1
+    LDX lastd
+    LDA lastd + 1
+    JSR dec5
+    LDY #t_no - o_on
+    BNE oo_1
+.t_ok   EQUS "good", 0
+.t_no   EQUS " ? BAD", 0
+.n_vw
+    LDX view
+    LDA vw_o,X
+    TAY
+    JMP oo_1
+.vw_o   EQUB v_0 - o_on, v_1 - o_on, v_2 - o_on
+.v_0    EQUS "THE FIRST ODD ONE (last line)", 0
+.v_1    EQUS "THE LATEST ODD ONE (last line)", 0
+.v_2    EQUS "THE LAST FIELDS", 0
+\ the list: fourteen fields, oldest first
+.list
+    LDA #11
+    STA lr
+    LDA #2
+    STA li
+.li_1
+    LDA lr
+    JSR row
+    LDX view
+    CPX #2
+    BEQ li_r
+    LDA #0                      \ a kept one: 0-15 or 16-31
+    CPX #0
+    BEQ P% + 4
+    LDA #16
+    CLC
+    ADC li
+    TAX
+FOR a, 0, 14
+    LDA k_tl + 32 * a,X
+    STA e_tl + a
+NEXT
+    DEX
+    LDA k_tl,X
+    STA o_tl
+    LDA k_tl + 32,X
+    STA o_th
+    JMP li_2
+.li_r
+    LDA n
+    SEC
+    SBC #15
+    CLC
+    ADC li
+    TAX
+FOR a, 0, 14
+    LDA r_tl + 256 * a,X
+    STA e_tl + a
+NEXT
+    DEX
+    LDA r_tl,X
+    STA o_tl
+    LDA r_tl + 256,X
+    STA o_th
+.li_2
+    LDA e_l                     \ loop
+    JSR hex
+    JSR sp
+    SEC                         \ the field's length
+    LDA o_tl
+    SBC e_tl
+    TAX
+    LDA o_th
+    SBC e_th
+    JSR dec5
+    JSR sp
+    LDA e_j                     \ short: how late
+    AND #&40
+    BNE li_3
+    LDX e_g
+    TXA
+    ASL A
+    LDA #0
+    ADC #&FF
+    EOR #&FF
+    JSR sdec
+    JMP li_4
+.li_3
+    LDX #5
+.li_5
+    JSR sp
+    DEX
+    BNE li_5
+.li_4
+    JSR sp
+    LDA e_f3
+    JSR hex
+    LDA e_f2
+    JSR hex
+    JSR sp
+    LDA e_x
+    JSR hex
+    LDA e_y
+    JSR hex
+    JSR sp
+    LDA e_j
+    JSR hex
+    JSR sp
+    LDA e_p
+    JSR hex
+    JSR sp
+    LDA e_b
+    JSR hex
+    JSR sp
+    LDA e_ph
+    JSR hex
+    LDA e_pl
+    JSR hex
+    INC lr
+    INC li
+    LDA li
+    CMP #16
+    BEQ P% + 5
+    JMP li_1
+    RTS
+.sp
+    LDA #' '
+    BNE out
+.hex
+    PHA
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    JSR hx_1
+    PLA
+    AND #15
+.hx_1
+    CMP #10
+    BCC P% + 4
+    ADC #6
+    ADC #'0'
+.out                            \ A = a character, at zp + 2, on by one.  X kept
+    STX ox
+    SEC
+    SBC #32
+    STA zp + 4
+    LDA #0
+    ASL zp + 4
+    ASL zp + 4
+    ROL A
+    ASL zp + 4
+    ROL A
+    CLC
+    ADC #&C0
+    STA zp + 5
+    LDY #7
+.ou_1
+    LDA (zp + 4),Y
+    STA (zp + 2),Y
+    DEY
+    BPL ou_1
+    LDA zp + 2
+    CLC
+    ADC #8
+    STA zp + 2
+    BCC P% + 4
+    INC zp + 3
+    LDX ox
+    RTS
+.row                            \ A = a row, 0 to 24: &6000 + 320 A
+    STA ox
+    LSR A
+    LSR A
+    CLC
+    ADC ox
+    ADC #&60
+    STA zp + 3
+    LDA ox
+    AND #3
+    LSR A
+    ROR A
+    ROR A
+    STA zp + 2
+    RTS
+.sdec                           \ X, A = a signed number of units: us, in five places
+    TAY
+    BPL sd_p
+    TXA
+    EOR #&FF
+    CLC
+    ADC #1
+    TAX
+    LDA #'-'
+    BNE sd_1
+.sd_p
+    LDA #'+'
+.sd_1
+    JSR out
+    TXA
+    LDX #0
+.sd_2
+    CMP #100
+    BCC sd_3
+    SBC #100
+    INX
+    BNE sd_2
+.sd_3
+    PHA
+    TXA
+    JSR hx_1
+    PLA
+    LDX #0
+.sd_4
+    CMP #10
+    BCC sd_5
+    SBC #10
+    INX
+    BNE sd_4
+.sd_5
+    PHA
+    TXA
+    JSR hx_1
+    PLA
+    JSR hx_1
+    JMP sp
+.dec5                           \ X, A = a number (low, high): five places
+    STX zp
+    STA zp + 1
+    LDY #4
+.d5_1
+    LDX #0
+.d5_2
+    LDA zp
+    SEC
+    SBC p10l,Y
+    PHA
+    LDA zp + 1
+    SBC p10h,Y
+    BCC d5_3
+    STA zp + 1
+    PLA
+    STA zp
+    INX
+    BNE d5_2
+.d5_3
+    PLA
+    STY ty
+    TXA
+    JSR hx_1
+    LDY ty
+    DEY
+    BPL d5_1
+    RTS
+.p10l   EQUB LO(1), LO(10), LO(100), LO(1000), LO(10000)
+.p10h   EQUB HI(1), HI(10), HI(100), HI(1000), HI(10000)
+.page
+    EQUB 1, 0 : EQUS "EXILE GLITCH RECORDER 1", 1, 1, "Fields ", 2, " Short ", 3, " Timer ", 11
+    EQUB 1, 2 : EQUS "START TORN     ", 4, 1, 3, "LOCK SLIPPED   ", 5, 1, 4, "DISPLAY MISSED ", 6
+    EQUB 1, 5 : EQUS "Start late ", 12, " latest ", 7, "us"
+    EQUB 1, 6 : EQUS "1 cure ", 8, " 2 queue ", 9, " 3 sound ", 10
+    EQUB 1, 7 : EQUS "4 clear 5 view  RETURN go on"
+    EQUB 1, 9 : EQUB 14
+    EQUB 1, 10 : EQUS "lp field  late start x y  jb ps xb pc", 0
+ASSERT P% - page < 256
+\ ---- the cure's bytes (mk.py: address, as fin24 has it, as cured)
+INCLUDE "build/dbg/cure.6502"
+\ ---- what is kept
+.cl_s
+.first      EQUB 0              \ the first oddity's kind + 1, 0 none; the latest's
+.latest     EQUB 0
+.c_k        SKIP 6              \ the counts, low, then high
+.nf         SKIP 3
+.nshort     SKIP 2
+.nl         SKIP 2
+.late_m     SKIP 2
+.cl_e
+.n          EQUB 0
+.skip       EQUB 0
+.tok        EQUB 0
+.kh         EQUB 0
+.kind       EQUB 0
+.pxh        EQUB 0
+.pyh        EQUB 0
+.kx         EQUB 0
+.ky         EQUB 0
+.kc         EQUB 0
+.d          EQUW 0
+.t          EQUW 0
+.lastd      EQUW 0
+.view       EQUB 0
+.con        EQUB 0
+.qoff       EQUB 0
+.soff       EQUB 0
+.cx         EQUB 0
+.tx         EQUB 0
+.ty         EQUB 0
+.ox         EQUB 0
+.lr         EQUB 0
+.li         EQUB 0
+.o_tl       EQUB 0
+.o_th       EQUB 0
+.zs         SKIP 8
+.e_tl EQUB 0 : .e_th EQUB 0 : .e_sl EQUB 0 : .e_sh EQUB 0 : .e_f2 EQUB 0 : .e_f3 EQUB 0 : .e_x EQUB 0 : .e_y EQUB 0 : .e_j EQUB 0 : .e_p EQUB 0 : .e_b EQUB 0 : .e_l EQUB 0 : .e_g EQUB 0 : .e_pl EQUB 0 : .e_ph EQUB 0
+.k_tl       SKIP 32 * 15
+.dbg_end
+ASSERT P% <= &A000
+ORG &A000
+.r_tl SKIP 256 : .r_th SKIP 256 : .r_sl SKIP 256 : .r_sh SKIP 256 : .r_f2 SKIP 256 : .r_f3 SKIP 256 : .r_x SKIP 256 : .r_y SKIP 256 : .r_j SKIP 256 : .r_p SKIP 256 : .r_b SKIP 256 : .r_l SKIP 256 : .r_g SKIP 256 : .r_pl SKIP 256 : .r_ph SKIP 256 : .r_k SKIP 256
+\ ---- back to the tile bank: the byte after the write is the tile bank's PF_AFT
+ORG PF_AFT - 5
+.back
+    LDA #0
+    STA &FE05
+ORG &BFFF
+    EQUB &DB                    \ (the loader's sign)
+SAVE "build/dbg/DBG.bin", &8000, &C000
+PRINT "recorder", ~dbg_end

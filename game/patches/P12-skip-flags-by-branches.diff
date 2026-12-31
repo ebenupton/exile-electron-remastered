@@ -1,0 +1,26 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4705,14 +4705,14 @@
+     BIT object_is_invisible
+     BPL p_inv_sec               ; is the object invisible? (section 20, branch sense: the rare way out of line)
+ .L1D61
+-    LDA this_object_flags_old
+-    ROR A
+-    ROR A
+-    AND #$C0
+-    STA zp_various_9c
+-    LSR A
+-    LSR A
+-    ORA zp_various_9c
++    LDA this_object_flags_old   ; (P12) the skip flags: &A0 if the old flags' bit 0 is set, &50 if C is (invisible, or removed)
++    AND #$01
++    BEQ p_sk_z
++    LDA #$A0
++.p_sk_z
++    BCC p_sk_s
++    ORA #$50
++.p_sk_s
+     STA skip_sprite_calculation_flags
+     LDA this_object_angle
+     ASL A
+\ No newline at end of file

@@ -1,0 +1,88 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4034,7 +4034,7 @@
+     LSR A
+     LSR A
+     TAX
+-    BEQ L1BF9
++    BEQ p_so_f9                     ; (R4-04: L1BF9 is out of reach now: by a JMP below)
+     CPX #$08                        ; (section 92: X = 4 * the original's)
+     BNE L1BDB
+     LDA this_object_vel_y           ; get_biggest_velocity inlined (Y is reloaded below by LDY L19A6,X)
+\ No newline at end of file
+@@ -4062,6 +4062,8 @@
+     BPL L1BDB
+     LDX #$0C                        ; (section 92: X = 4 * 3, for the original's INX from 2)
+     BCC L1BDB
++.p_so_f9
++    JMP L1BF9
+ .gbi2_out
+     STY zp_various_9d               ; the smaller (Y) goes to zp_various_9d (the compare no longer stores it)
+     CMP #$05
+\ No newline at end of file
+@@ -4082,8 +4084,62 @@
+     AND player_teleporting_flag
+     BNE not_teleporting
+     LDY p_gfh4t-4,X                 ; (section 92: funny_table_19a7's bytes at X = 4, 8, 12: the radius, for the call only)
+-    JSR is_object_offscreen
+-    BCC not_teleporting             ; onscreen: bit 7 stays clear
++                                    ; (R4-04) is_object_offscreen in line (its text, the two returns become the two ways on)
++    TYA                             ; standard version's short view does: radius+2 in one store
++    CLC
++    ADC #2
++    STA zp_various_9b ; radius
++;; Port: the y direction, then the x direction, unrolled (immediate sizes -- screen_size_*, below, are unused --
++;; direct zero page, no X; X is dead on return)
++    LDA screen_offset_x+2
++    SEC
++    SBC this_object_x+2
++    STA zp_various_9d ; tmp_9d                                        ; screen_offset - object
++    CLC
++    SBC zp_various_9b ; radius                                        ; is (screen_offset - object - radius) > 0
++    BPL p_io_off                         ; if so, object is offscreen
++IF SUBSQ                        ; (section 77: SUBSQ=1, the measuring build, keeps the original's sub-square term; VWM=1 implies it)
++    LDA screen_offset_x_low+2
++    CMP #$40                        ; C = carry of (low + &C0)
++    LDA #VH-1
++    ADC zp_various_9d
++    CLC
++    ADC zp_various_9b ; radius                                        ; is (screen_size + screen_offset - object + radius) < 0
++ELSE                            ; (section 77: whole squares only, as the 1988 Electron original: no carry from the view's sub-square
++    TYA                         ; part; (VH-1) + d + (R+2) = d + R + VH+1, the same byte; C = 0 after the ADC #: R + VH+1 < 256)
++    CLC
++    ADC #VH+1
++    ADC zp_various_9d
++ENDIF
++    BMI p_io_off                         ; if so, object is offscreen
++    STY zp_various_9b ; radius (= Y: the +2 and the -2 cancel; Y is still the entry radius)
++    LDA screen_offset_x+0
++    SEC
++    SBC this_object_x+0
++    STA zp_various_9d ; tmp_9d                                        ; screen_offset - object
++    CLC
++    SBC zp_various_9b ; radius                                        ; is (screen_offset - object - radius) > 0
++    BPL p_io_off                         ; if so, object is offscreen
++IF SUBSQ
++    LDA screen_offset_x_low+0
++    CMP #$20                        ; C = carry of (low + &E0)
++    LDA #VW-1
++    ADC zp_various_9d
++    CLC
++    ADC zp_various_9b ; radius                                        ; is (screen_size + screen_offset - object + radius) < 0
++ELSE                            ; (section 77: whole squares: (VW-1) + d + R)
++    TYA
++    CLC
++    ADC #VW-1
++    ADC zp_various_9d
++ENDIF
++    BMI p_io_off                         ; if so, object is offscreen
++    TYA                                                               ; (9b = Y here: the first block's value)
++    SEC
++    SBC #2                                                            ; smaller radius in x direction
++    STA zp_various_9b ; radius
++    JMP not_teleporting             ; on the screen: bit 7 stays clear
++.p_io_off
+     LDA this_object_offscreen
+     ORA #$80                        ; offscreen: set bit 7 (the old ROR with C=1)
+     STA this_object_offscreen
+\ No newline at end of file

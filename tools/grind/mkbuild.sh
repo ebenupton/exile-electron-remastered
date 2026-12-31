@@ -1,26 +1,23 @@
 #!/bin/sh
-# mkbuild.sh <root> <outdir>: build <root>'s sources in a private copy (never touches
-# <root>/build): <outdir>/tree/{src,build.sh,tools/beebasm} is <root>'s, built there with
-# its own build.sh (-> tree/build/elite-master.ssd, symbols.txt, compile.txt ...), then
-# assembled once more with the patched BeebAsm (tools/grind/bin/beebasm-grind) for the
-# provenance map.  Leaves in <outdir>:
-#   tree/       the copy and its build
-#   gmap.tsv    the grindmap (see tools/grind/beebasm/grindmap.patch)
-#   compile.txt, symbols.txt   (the -v listing and -d dump, as build.sh makes them)
+# mkbuild.sh OUT [ROOT]: the provenance build of the minimal port's Electron build.  A private tree (snap.sh:
+# OUT/port, min/ copied from ROOT as it is now) is built with main/build.sh (tools/beebasm), then assembled once
+# more with the patched BeebAsm (tools/grind/bin/beebasm-grind), which writes OUT/gmap.tsv; the images of the two
+# assemblies must be identical, and (LIVE=0 skips this) identical to ROOT/build/min/e's: if they are not,
+# ROOT/build/min/e is stale (run main/build.sh) or the sources changed under it.
+# (2026-12-14: the -D flags of main/build.sh's Electron assembly since plan sections 67/77 -- VWM, SUBSQ, VW* -- passed
+# here too, with the same defaults: without them the patched assembly failed at main/redraw.6502's IF VWM.)
+# Leaves: OUT/gmap.tsv, OUT/symbols.txt, OUT/tree -> OUT/port (the model reads sources and images there).
 set -e
-ROOT=$(cd "$1" && pwd); OUT=$2
-HERE=$(cd "$(dirname "$0")" && pwd)
-BA=$HERE/bin/beebasm-grind
-[ -x "$BA" ] || sh "$HERE/beebasm/build.sh"
-mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
-rm -rf "$OUT/tree"; mkdir -p "$OUT/tree/build" "$OUT/tree/tools"
-cp -R "$ROOT/src" "$OUT/tree/src"
-cp "$ROOT/build.sh" "$OUT/tree/build.sh"
-cp "$ROOT/tools/beebasm" "$OUT/tree/tools/beebasm"
-cp "$ROOT"/tools/*.py "$OUT/tree/tools/" 2>/dev/null || true
-# build.sh needs no orig-symbols; keep its output for the error check
-( cd "$OUT/tree" && sh ./build.sh > "$OUT/build.log" 2>&1 ) || { cat "$OUT/build.log"; echo "mkbuild: build.sh failed" >&2; exit 1; }
-cp "$OUT/tree/build/compile.txt" "$OUT/compile.txt"
-cp "$OUT/tree/build/symbols.txt" "$OUT/symbols.txt"
-# the provenance map: the same assembly again (its SAVEs rewrite identical images)
-( cd "$OUT/tree" && BEEBASM_GRINDMAP="$OUT/gmap.tsv" "$BA" -i src/elite-source.asm > /dev/null 2> "$OUT/gmap.stderr" ) || { cat "$OUT/gmap.stderr"; exit 1; }
+HERE=$(cd "$(dirname "$0")" && pwd); OUT=$1; ROOT=${2:-$(cd "$HERE/../.." && pwd)}
+T=$(sh "$HERE/snap.sh" "$OUT" "$ROOT"); OUT=$(cd "$OUT" && pwd)
+( cd "$T" && sh main/build.sh > "$OUT/build.log" 2>&1 ) || { echo "mkbuild: main/build.sh failed:" >&2; tail -20 "$OUT/build.log" >&2; exit 1; }
+B=$T/build/min/e; mkdir -p "$OUT/ref"
+for f in GAME.bin LOW.bin LOADER.bin; do cp "$B/$f" "$OUT/ref/$f"; done
+D=$(sed -n 's/^D="\(.*\)"$/\1/p' "$T/main/build.sh" | head -1)
+( cd "$T" && BEEBASM_GRINDMAP="$OUT/gmap.tsv" "$ROOT/tools/grind/bin/beebasm-grind" $D -D MIN=1 -D ELK=0 -D NOGUARD=0 -D VWMX=${VWMX:-5} -D VWMY=${VWMY:-20} -D VWSX=${VWSX:-8} -D VWSY=${VWSY:-32} -D VWM=${VWM:-0} -D SUBSQ=${SUBSQ:-${VWM:-0}} -D VWDBG=${VWDBG:-0} -i main/layout.6502 -v > "$OUT/compile.txt" 2> "$OUT/gmap.stderr" ) || { echo "mkbuild: beebasm-grind failed" >&2; tail -5 "$OUT/compile.txt" >&2; exit 1; }
+for f in GAME.bin LOW.bin LOADER.bin; do
+  cmp -s "$B/$f" "$OUT/ref/$f" || { echo "mkbuild: $f: the patched BeebAsm's image differs from tools/beebasm's" >&2; exit 1; }
+  if [ "${LIVE:-1}" = 1 ]; then cmp -s "$B/$f" "$ROOT/build/min/e/$f" || { echo "mkbuild: $f differs from $ROOT/build/min/e (stale build, or sources edited since: run main/build.sh; LIVE=0 to skip)" >&2; exit 1; }; fi
+done
+cp "$B/symbols.txt" "$OUT/symbols.txt"; rm -f "$OUT/tree"; ln -s "$T" "$OUT/tree"
+echo "mkbuild: images identical (patched BeebAsm = tools/beebasm$([ "${LIVE:-1}" = 1 ] && echo " = $ROOT/build/min/e")); $(wc -l < "$OUT/gmap.tsv" | tr -d ' ') provenance records"

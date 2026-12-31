@@ -1,0 +1,33 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -7444,14 +7444,19 @@
+     STA zp_various_9d
+     LDA mm_w0,Y
+     STA support_delta_y_OR_wall_y_start_base
++    STA support_overlap_y_OR_wall_y_start_base_4   ; (R4-03: L2F2D's copy, made here: the second square's way overwrites it)
+     LDA mm_w1,Y
+     STA support_overlap_x_low_OR_wall_sprite
++    STA distance_OR_wall_sprite_4   ; (R4-03: L2F2D's copy, made here: the second square's way overwrites it)
+     LDA mm_w2,Y
+     STA support_delta_x_OR_wall_y_start_lookup_pointer
++    STA support_overlap_x_OR_wall_y_start_lookup_pointer_4   ; (R4-03: L2F2D's copy, made here: the second square's way overwrites it)
+     LDA #HI(wall_base_y_lookup)
+     STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4
+     STA support_overlap_y_low_OR_wall_y_start_lookup_pointer_h_4    ; (P06: p_wl_got's store; intro_one is 0 here: its ASL and BCS do nothing)
+-    BNE L2F19                                       ; (always: the table's page is not 0)
++    BIT object_spans_two_squares_y                  ; (R4-03) L2F19's test, here: one square: the copies are made
++    BPL L2F39
++    BMI p_wl_two                                    ; (always)
+ .p_wl_dex2                      ; (section 20's rare ways of the two tests below, here within their branches' reach; C = 1, C = 0 on entry)
+     DEX
+     BCS L2F19                   ; (always)
+\ No newline at end of file
+@@ -7509,6 +7514,7 @@
+ .L2F19
+     BIT object_spans_two_squares_y                  ; does the object span a y square boundary?
+     BPL L2F2D
++.p_wl_two
+     INC square_y
+     JSR get_wall_start_80_83
+     ASL intro_one
+\ No newline at end of file

@@ -1,0 +1,149 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -5603,10 +5603,14 @@
+ .L2557
+     STA zp_various_9c ; modulus
+     JSR get_biggest_velocity
+-.L255C
++    LSR A                               ; get biggest velocity / scale: X is 3 (get_sprite_from_velocity) or 2 (L2557 callers), so 4 or 3 shifts
+     LSR A
+-    DEX
+-    BPL L255C ; get biggest velocity / scale
++    LSR A
++    CPX #$03
++    BNE gsv_sh
++    LSR A
++.gsv_sh
++    LDX #$FF                            ; as the loop left it
+     SEC
+     ADC this_object_timer                             ; add to this_object_timer
+     SEC
+@@ -6213,10 +6217,28 @@
+     BPL L2A22
+     JSR copy_object_values_from_old
+ .move_object
+-    LDX #$02 ; in y direction first (X = 2), then x direction (X = 0)
+-    JSR L2A36 ; move_object_in_one_direction_with_given_velocity
+-.L2A36
+-    LDA this_object_vel_x,X ; X = 2, &45 this_object_vel_x; X = 0, &43 this_object_vel_x
++    LDA this_object_vel_y ; y direction first, then x: unrolled, absolute addressing, no JSR
++    BPL move_object_y_pos
++    DEC this_object_y
++.move_object_y_pos
++    CLC
++    ADC this_object_y_low
++    STA this_object_y_low
++    BCC move_object_y_nc
++    INC this_object_y
++.move_object_y_nc
++    LDA this_object_vel_x
++    BPL move_object_x_pos
++    DEC this_object_x
++.move_object_x_pos
++    CLC
++    ADC this_object_x_low
++    STA this_object_x_low
++    BCC move_object_x_nc
++    INC this_object_x
++.move_object_x_nc
++    LDX #$FE ; exit state as before: X=$FE, N=1, Z=0 (was DEX:DEX), A/C/V from the x add
++    RTS
+ ;;  A = velocity
+ ;;  X = direction
+ .move_object_in_one_direction_with_given_velocity
+@@ -6233,21 +6255,29 @@
+     DEX
+     RTS
+ .calculate_object_maxes
+-    LDX #$02 ; in y direction first (X = 2), then x direction (X = 0)
+-.L2A4A
+-    LDA this_object_width,X ; X = 2, &3c this_object_height ; X = 0, &3a this_object_width
++    LDA this_object_height ; y direction first, then x: unrolled, absolute addressing
+     CLC
+-    ADC this_object_x_low,X ; X = 2, &51 this_object_y_low ; X = 0, &4f this_object_x_low
+-    STA this_object_x_max_low,X ; X = 2, &49 this_object_y_max_low ; X = 0, &47 this_object_x_max_low
+-    PHP
+-    LDA this_object_x,X ; X = 2, &55 this_object_y ; X = 0, &53 this_object_x
+-    ADC #$00
+-    STA this_object_x_max,X ; X = 2, &4a this_object_y_max ; X = 0, &48 this_object_x_max
+-    PLP
+-    ROR object_spans_two_squares_x,X ; # X = 2, &29db object_spans_two_squares_y; X = 0, &29d9 object_spans_two_squares_x
+-    DEX
+-    DEX
+-    BEQ L2A4A
++    ADC this_object_y_low
++    STA this_object_y_max_low
++    LDA this_object_y
++    BCC calc_maxes_nc_y ; C = carry from the low add; C=0 -> high byte unchanged, and C is already 0 for the ROR
++    ADC #$00 ; C=1 here
++    SEC ; restore the low-add carry for the ROR
++.calc_maxes_nc_y
++    STA this_object_y_max
++    ROR object_spans_two_squares_y
++    LDA this_object_width
++    CLC
++    ADC this_object_x_low
++    STA this_object_x_max_low
++    LDA this_object_x
++    BCC calc_maxes_nc ; as above
++    ADC #$00 ; C=1 here
++    SEC ; restore the low-add carry for the ROR
++.calc_maxes_nc
++    STA this_object_x_max
++    ROR object_spans_two_squares_x
++    LDX #$FE ; same exit X, N, Z as the old DEX:DEX loop exit
+     RTS
+ .leave_supporting
+     JMP do_object_wall_collisions
+@@ -8429,16 +8459,14 @@
+     STA player_angle
+     JMP L38B9
+ .L3859
+-    LDA #$00
+-    LDX #$02
+-.L385D
+-    LDY acceleration_x,X
+-    STY velocity_x,X
++    LDY acceleration_y
++    STY velocity_y
+     CPY #$01
+     ROL A
+-    DEX
+-    DEX
+-    BEQ L385D
++    LDY acceleration_x
++    STY velocity_x
++    CPY #$01
++    ROL A
+     TAX
+     BEQ L3874
+     BIT player_can_move
+@@ -9659,17 +9687,19 @@
+     BCS L3FB6 ; if so, leave
+     LDY #$6E ; &6e = wind particles
+ .add_wind_like_particles
+-    LDX #$02
+-.L3F81
+-    LDA this_object_x_low,X ; X = 2, &51 this_object_y_low ; X = 0, &4f this_object_x_low
++    LDA this_object_x_low+2 ; Port: the two-pass loop unrolled to zero-page operands (y, then x), as the loop ran X = 2 then X = 0
+     SBC #$40
+-    STA this_object_x_centre_low_OR_particle_x_low,X ; X = 2, &89 this_object_y_centre_low; X = 0, &87 this_object_x_centre_low
+-    LDA this_object_x,X ; X = 2, &55 this_object_y ; X = 0, &53 this_object_x
++    STA this_object_x_centre_low_OR_particle_x_low+2
++    LDA this_object_x+2
+     SBC #$00
+-    STA this_object_x_centre_OR_particle_x,X ; X = 2, &8c this_object_y_centre; X = 0, &8b this_object_x_centre
+-    DEX
+-    DEX
+-    BEQ L3F81
++    STA this_object_x_centre_OR_particle_x+2
++    LDA this_object_x_low
++    SBC #$40
++    STA this_object_x_centre_low_OR_particle_x_low
++    LDA this_object_x
++    SBC #$00
++    STA this_object_x_centre_OR_particle_x
++    LDX #$FE                                    ; as the loop left it (add_particle/pq_push saves and restores X)
+     JMP add_particle                            ; wind particles
+ .L3F94
+     LDA #$0C

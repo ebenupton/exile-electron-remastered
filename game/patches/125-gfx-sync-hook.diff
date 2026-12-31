@@ -1,0 +1,25 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2014,6 +2014,14 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
++.mx_sync                                          ; (g91, plan section 91: main memory, the cold area) gfx_sync's call of the sprite bank's sp_dr
++    LDA weapon_energy_h+5                         ; suit's if he has it and its energy is &200 or more (he then wears &33 at least half the
++    CMP #2                                        ; time: change_palettes_for_player_like_objects)
++    ROR A
++    AND protection_suit_collected
++    TAY
++    LDX #&80
++    JMP TH_SPDRAW
+ .mark_stack_object_as_teleporting
+ {
+     LDA object_stack_flags,Y
+@@ -3318,6 +3326,7 @@
+ .player_teleporting_flag
+     equb $00
+ .main_loop
++IF MIN:JSR gfx_sync:ENDIF       ; (MIN: the picture brought up to the logic: sprites, the window: min/gfx.6502)
+     LSR whistle1_played         ; reset whistle1
+     INC loop_counter            ; increment loop counter
+     LDA loop_counter

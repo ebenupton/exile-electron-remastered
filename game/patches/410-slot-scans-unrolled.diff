@@ -1,0 +1,178 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -1694,12 +1694,27 @@
+ {
+ LDX #$1F                        ; 32 spaces on secondary stack
+ .L0C70
+-LDA secondary_object_stack_y,X ; find a free slot
++LDA secondary_object_stack_y,X ; find a free slot (Port: unrolled x4, same top-down order)
+ BEQ secondary_stack_free_slot_found
++LDA secondary_object_stack_y-1,X
++BEQ ssf_1
++LDA secondary_object_stack_y-2,X
++BEQ ssf_2
++LDA secondary_object_stack_y-3,X
++BEQ ssf_3
++DEX
++DEX
+ DEX
++DEX
+ BPL L0C70                       ; if no free slots are available
+ JMP flash_screen_background     ; flash the background to warn the
+                                 ; developer!
++.ssf_3
++DEX
++.ssf_2
++DEX
++.ssf_1
++DEX
+ .secondary_stack_free_slot_found
+ LDA this_object_type
+ STA secondary_object_stack_type,X ; copy type
+@@ -3874,10 +3889,35 @@
+ .process_objects
+     LDX #$00 ; start with object 0
+ .L1A0D
+-    STX current_object
+     LDA object_stack_y,X        ; is there an object here?
+-    BNE process_object          ; if so, process it
+-    JMP next_object
++    BNE p_found                 ; if so, process it (current_object is stored there: an empty slot's store is skipped)
++    LDA object_stack_y+1,X      ; Port: four slots a group, no bound test per slot; a read past slot 15 (the bytes after the table)
++    BNE po_f1                   ; can only show as a 'found' at X+k >= 16, which po_f1's test turns into the end
++    LDA object_stack_y+2,X
++    BNE po_f2
++    LDA object_stack_y+3,X
++    BNE po_f3
++    INX
++    INX
++    INX
++    INX
++    CPX #$10                    ; sixteen objects
++    BCC L1A0D
++.po_end
++    LDX #$0F                    ; ran off the end through empty slots: current_object is left as the last slot visited (15), as
++    STX current_object          ; the original's per-slot store left it (gated zp state)
++    INX                         ; X = 16 on exit, as before
++    JMP process_events          ; was RTS (the main loop's next call, tail-chained)
++.po_f3
++    INX
++.po_f2
++    INX
++.po_f1
++    INX                         ; X = the slot found (A = its y, non-zero)
++    CPX #$10
++    BCS po_end                  ; slots X..15 were all empty: the end, as the original's scan
++.p_found
++    STX current_object
+ .process_object
+     STA this_object_y ; pull object's details from object stack into registers
+     STA this_object_y_old ; keeping a copy of them before they're changed
+@@ -4426,23 +4466,53 @@
+     AND object_gravity_flags,X
+     RTS
+ .stop_supporting_objects
++    STA ssp_eor+1                                   ; SMC: A is loop-invariant; keep it in the code instead of PHA/PLA
++    STA ssp_lda+1                                   ; SMC: operand
++    STA ssp_eor2+1                                  ; SMC: the same for the unrolled second copy
++    STA ssp_lda2+1
+     LDX #$0F ; starting at the last object
+ .L1E2B
+     CMP object_stack_supporting,X                   ; are we touching object A?
+-    BNE L1E33
+-    ROR object_stack_supporting,X                   ; stop supporting object
++    BEQ ssp_rare1                                   ; (rare: out of line, so the common case falls through)
+ .L1E33
+-    PHA
+-    EOR object_stack_target,X                       ; is supporting = target?
++    LDA object_stack_target,X                       ; is supporting = target?
++.ssp_eor
++    EOR #$00                                        ; SMC: operand = A on entry
+     AND #$1F
+-    BNE L1E3F
+-    TXA
+-    STA object_stack_target,X                       ; stop targetting object A too
++    BEQ ssp_rare2
+ .L1E3F
+-    PLA
+-    DEX ; repeat for all sixteen objects
++.ssp_lda
++    LDA #$00                                        ; SMC: operand = A on entry (restore A)
++    CMP object_stack_supporting-1,X                 ; Port: unrolled x2: the object X-1 (X = 15, 13 .. 1)
++    BEQ ssp_rare1b
++.ssp_t2
++    LDA object_stack_target-1,X
++.ssp_eor2
++    EOR #$00                                        ; SMC: operand = A on entry
++    AND #$1F
++    BEQ ssp_rare2b
++.ssp_lda2
++    LDA #$00                                        ; SMC: operand = A on entry (restore A)
++    DEX
++    DEX ; repeat for all sixteen objects, two a time
+     BPL L1E2B
+     RTS
++.ssp_rare1
++    ROR object_stack_supporting,X                   ; stop supporting object
++    BNE L1E33
++.ssp_rare1b
++    ROR object_stack_supporting-1,X                 ; stop supporting object
++    BNE ssp_t2
++.ssp_rare2
++    TXA
++    STA object_stack_target,X                       ; stop targetting object A too
++    BNE ssp_lda
++.ssp_rare2b
++    DEX
++    TXA
++    STA object_stack_target,X                       ; stop targetting object A too (object X-1)
++    INX
++    BNE ssp_lda2    ; port: ok (always taken)
+ .water_orientation_lookup
+     equb $00,$80,$07,$70
+ .pixel_table
+@@ -4525,13 +4595,38 @@
+ .reserve_object_not_y_0
+     LDY #$00
+ .L1EB7
++    INY                         ; Port: four slots a group, the bound test once per group (slots 1..15 scanned in order as before)
++    LDA object_stack_y,Y        ; is this slot free?
++    BNE ro_a                    ; if not, keep searching
++    DEX                         ; have we found our quota of free slots? this counts as one
++    BEQ ro_done
++.ro_a
+     INY
+-    CPY #$10 ; sixteen objects
+-    BCS L1EFE ; if no free slots, leave with C set
+-    LDA object_stack_y,Y                               ; is this slot free?
+-    BNE L1EB7 ; if not, keep searching
+-    DEX ; have we found our quota of free slots? this counts as one
+-    BNE L1EB7 ; if not, keep searching
++    LDA object_stack_y,Y
++    BNE ro_b
++    DEX
++    BEQ ro_done
++.ro_b
++    INY
++    LDA object_stack_y,Y
++    BNE ro_c
++    DEX
++    BEQ ro_done
++.ro_c
++    INY
++    LDA object_stack_y,Y
++    BNE ro_d
++    DEX
++    BEQ ro_done
++.ro_d
++    CPY #$10                    ; sixteen objects (a read past slot 15 is judged at ro_done / here: Y >= 16 is the end)
++    BCC L1EB7
++.ro_fail
++    LDA object_stack_y+15       ; leave as the original scan did: A = slot 15's y, Y = 16, C set
++    BCS L1EFE                   ; no free slots, leave with C set (C is 1 here: CPY #$10 / BCC not taken)
++.ro_done
++    CPY #$10                    ; a 'free' read at slot >= 16 is the end, not a slot
++    BCS ro_fail
+ .reserve_object_in_this_slot
+     LDX #$00 ; actually LDX #object_type, from &1ec5
+     LDA object_sprite_lookup+101,X ; object_palette_lookup

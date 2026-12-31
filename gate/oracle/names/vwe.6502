@@ -1,0 +1,211 @@
+\ vwe.6502 (E9, E24, E29) -- vw_make's long way (game/gfx.6502 has the quick way), whole, in the game bank: it runs in a third of the
+\ loops and pages nothing.  (E6 had put its first part in the spr bank for the game bank's bytes; E29 took it back: no crossing, no
+\ test at every plot's entry in the spr bank, and the spr bank's room is the sheet loop's.)
+\ First part (vm_go, vm_rd): the published window read whole and turned into the game's units (vm_e), and for each axis the two views
+\ worked out: S_v (the logic's visibility view) and S_s (the spawning view), each the window led towards the target by at most its
+\ lead (vm_cl), in vm_n, vm_m, and vm_b (which are beyond their leads).
+\ Second part: the views stored (the spawning view is the game bank's own bytes), their motions, E_GEN and E_VL counted; back to
+\ vw_make's vm_s2 with A = vm_pb+1
+.vm_go
+    LDA #0
+    STA vm_ec
+.vm_rd
+    LDY WP_SEQ                  \ the window, whole: x = column / 8, x low = column * 32; y = line / 32, y low = line * 8
+    STY vm_s
+    LDA WP_X
+    STA vm_e
+    LDA WP_X+1
+    STA vm_e+1
+    LDA WP_Y
+    STA vm_e+2
+    LDA WP_Y+1
+    CPY WP_SEQ
+    BNE vm_rd
+    STA vm_e+3
+    LDA vm_e+2                  \ y
+    LSR vm_e+3
+    ROR A
+    LSR vm_e+3
+    ROR A
+    LSR vm_e+3
+    ROR A
+    LSR vm_e+3
+    ROR A
+    LSR vm_e+3
+    ROR A
+    STA vm_e+3
+    LDA vm_e+2
+    ASL A
+    ASL A
+    ASL A
+    STA vm_e+2
+    LDA vm_e                    \ x
+    LSR vm_e+1
+    ROR A
+    LSR vm_e+1
+    ROR A
+    LSR vm_e+1
+    ROR A
+    STA vm_e+1
+    LDA vm_e
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    STA vm_e
+    LDA #0                      \ vm_b bit 7: S_v beyond its lead on an axis; bit 6: S_s
+    STA vm_b
+    LDX #2
+.vm_l
+    SEC                         \ d = T - W
+    LDA target_square_x_low,X
+    SBC vm_e,X
+    STA vm_d
+    LDA target_square_x,X
+    SBC vm_e+1,X
+    STA vm_d+1
+    TXA                         \ S_v (Y: its lead's place)
+    TAY
+    LDA #&80
+    JSR vm_cl
+    STA vm_n+1,X
+    STA vm_m+1,X
+    LDA vm_t
+    STA vm_n,X
+    STA vm_m,X
+    BIT vm_b                    \ (S_v within its lead on this axis and those before: S_s, with the larger lead, is T as S_v is)
+    BPL vm_x
+    TXA                         \ S_s
+    ORA #8
+    TAY
+    LDA #&40
+    JSR vm_cl
+    STA vm_m+1,X
+    LDA vm_t
+    STA vm_m,X
+.vm_x
+    DEX
+    DEX
+    BPL vm_l
+IF VWDBG
+    LDA vm_b
+    ORA VW_F
+    STA VW_D+4
+ENDIF
+IF VWM = 0
+    BIT VW_F                    \ forced: both views T until S_v is within its lead on both axes (S_s's is the larger)
+    BPL vm_nf
+    BIT vm_b
+    BMI vm_fc
+    LDA #0
+    STA VW_F
+ENDIF
+.vm_fc
+    JMP vm_fc_c                 \ (forced: main/redraw.6502, the cold area: rare)
+.vm_nf
+IF VWM = 0
+    LDX #2                      \ each view's motion: it less itself at the last refocus
+.vm_dl
+    SEC
+    LDA vm_n,X
+    SBC VW_XL,X
+    STA VW_DV,X
+    LDA vm_n+1,X
+    SBC VW_XL+1,X
+    STA VW_DV+1,X
+    SEC
+    LDA vm_m,X
+    SBC screen_offset_x_low,X
+    STA vm_ds,X
+    LDA vm_m+1,X
+    SBC screen_offset_x,X
+    STA vm_ds+1,X
+    DEX
+    DEX
+    BPL vm_dl
+    LDA vm_b
+    AND #&40
+ENDIF
+.vm_st
+    TAY                         \ (A = S_s beyond its lead (bit 6), 0 forced)
+    ORA vm_pb
+    STY vm_pb
+    STA vm_pb+1                 \ (now OR the last: for vm_fz)
+    LDX #2                      \ the views stored
+.vm_c1
+    LDA vm_n,X
+    STA VW_XL,X
+    LDA vm_n+1,X
+    STA VW_XL+1,X
+    LDA vm_m,X
+    STA screen_offset_x_low,X
+    LDA vm_m+1,X
+    STA screen_offset_x,X
+    DEX
+    DEX
+    BPL vm_c1
+    LDA vm_ds                   \ vm_sm: S_s moved
+    ORA vm_ds+1
+    ORA vm_ds+2
+    ORA vm_ds+3
+    STA vm_sm
+    LDA VW_DV                   \ E_GEN: S_v moved, or moved at the last refocus (forced: counted above); E_VL: S_v moved
+    ORA VW_DV+1
+    ORA VW_DV+2
+    ORA VW_DV+3
+    TAY
+    ORA E_VL
+    BEQ vm_cs
+    INC E_GEN
+.vm_cs
+    STY E_VL
+    LDA vm_pb+1                 \ (S_s is T if it was beyond neither now nor then)
+    JMP vm_s2
+\ vm_cl: X = the axis (0 across, 2 down), Y = the lead's place in vm_ml plus X (0 S_v's, 8 S_s's), A = its bit in vm_b: the view on that
+\ axis, W + d with d (vm_d, kept) limited to the lead, to vm_t (low) and A (high)
+.vm_cl
+    STA vm_k
+    LDA vm_d
+    STA vm_c
+    LDA vm_d+1
+    STA vm_c+1
+    BPL vc_p
+    INY
+    INY
+    INY
+    INY
+    LDA vm_c                    \ d < 0: within if d >= -m
+    CMP vm_ml,Y
+    LDA vm_c+1
+    SBC vm_ml+1,Y
+    BCS vc_ad
+    BCC vc_cp                   \ (always)
+.vc_p
+    LDA vm_ml,Y                 \ d >= 0: within if m >= d
+    CMP vm_c
+    LDA vm_ml+1,Y
+    SBC vm_c+1
+    BCS vc_ad
+.vc_cp
+    LDA vm_ml,Y                 \ beyond: d = the lead
+    STA vm_c
+    LDA vm_ml+1,Y
+    STA vm_c+1
+    LDA vm_b
+    ORA vm_k
+    STA vm_b
+.vc_ad
+    CLC                         \ W + d
+    LDA vm_e,X
+    ADC vm_c
+    STA vm_t
+    LDA vm_e+1,X
+    ADC vm_c+1
+    RTS
+
+.vm_e       EQUD 0              \ (win) the published window in the game's units (x low, x, y low, y)
+.vm_d       EQUW 0              \ (win) d = T - W, one axis
+.vm_c       EQUW 0              \ (cam) d limited to a lead
+.vm_t       EQUB 0              \ (cam) a view's low byte, one axis (vm_cl)
+.vm_k       EQUB 0              \ (cam) the view's bit in vm_b (vm_cl)

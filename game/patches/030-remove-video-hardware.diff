@@ -1,0 +1,146 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -3464,86 +3464,8 @@
+     SBC #$80
+ .L1681
+     DEY
+-    BNE L1676
+-    STA some_screen_address_offset
+-    LSR A
+-    ROR screen_offset
+-    LSR A
+-    ROR screen_offset
+-    STA screen_offset_h
+-    LDX #$02
+-.L1690
+-    LDA #$00
+-    SEC
+-    SBC scroll_square_x_velocity_low,X
+-    TAY
+-    LDA #$00
+-    SBC scroll_square_x_velocity_high,X
+-    BPL L169F
+-    LDA #$00
+-    TAY
+-.L169F
+-    STA plot_sprite_screen_location_offsets+1,X
+-    TYA
+-    STA plot_sprite_screen_location_offsets_low+1,X
+-    LDA scroll_square_x_velocity_low,X
+-    LDY scroll_square_x_velocity_high,X
+-    CLC
+-    BMI L16B1
+-    EOR #$FF
+-    SEC
+-    DEY
+-.L16B1
+-    ADC plot_sprite_screen_address_offsets_low,X
+-    STA plot_sprite_screen_address_offsets_low+1,X
+-    TYA
+-    ADC plot_sprite_screen_address_offsets,X
+-    STA plot_sprite_screen_address_offsets+1,X
+-    LDA screen_start_square_x_low,X
+-    STA screen_offset_x_low,X
+-    CLC
+-    ADC plot_sprite_screen_location_offsets_low+1,X
+-    STA screen_offset_x_low_old,X
+-    LDA screen_start_square_x,X
+-    STA screen_offset_x,X
+-    ADC plot_sprite_screen_location_offsets+1,X
+-    STA screen_offset_x_old,X
+-    DEX
+-    DEX
+-    BPL L1690
+-    LDA screen_start_square_x
+-    JSR get_water_level_for_x
+-    LDY #$01
+-    LDA water_level_low
+-    SBC screen_start_square_y_low
+-    STA zp_various_9c
+-    LDA water_level
+-    SBC screen_start_square_y
+-    BCC L1711
+-    CMP #$04
+-    BCS L1710
+-    STA zp_various_9d
+-    LDA zp_various_9c
+-    ASL A
+-    ROL zp_various_9d
+-    ASL A
+-    ROL zp_various_9d
+-    ASL A
+-    ROL zp_various_9d
+-    AND #$C0
+-    ADC #$70
+-    SEI
+-    STA water_level_interrupt
+-    LDA zp_various_9d
+-    ADC #$17
+-    STA water_level_on_screen
+-    CLI
+-    RTS
+-.L1710
+-    DEY
+-.L1711
+-    STY water_level_on_screen
+-    RTS
++.p_rf_x
++    RTS                         ; (the waterline's raster position, water_level_interrupt and water_level_on_screen, was the BBC's interrupt's: not worked out; no SEI)
+ 
+ 
+ ; returns A = ?square_sprite = background sprite for square (i.e.,
+@@ -4829,38 +4751,12 @@
+ .scroll_screen
+ {
+     LDA can_we_scroll_screen
+-    BNE L1F91 ; if not, leave
++    BNE L1F91                   ; if not, leave (the RTS just after the DEC below)
++.ss_go
+     DEC can_we_scroll_screen                        ; don't scroll again until we've redrawn objects
+-.L1F60
+-    LDA palette_register_updating
+-    CMP #$02
+-    BCC L1F60
+-    LDA #$00
+-    STA palette_register_updating
+ }
+ .set_screen_start_address
+ {
+-    PHP
+-    SEI
+-    LDA screen_offset
+-    STA zp_various_9c
+-    LDA screen_offset_h
+-    LSR A
+-    ROR zp_various_9c           ; screen_offset/2
+-    LSR A
+-    ROR zp_various_9c           ; screen_offset/4
+-    LSR A
+-    ROR zp_various_9c           ; screen_offset/8
+-    ADC #screen_base_page>>3    ; ($6000+screen_offset)/8
+-    ; set 6845 address
+-    LDY #12
+-    STY $FE00                   ; set r12
+-    STA $FE01
+-    LDA zp_various_9c
+-    INY
+-    STY $FE00                   ; set r13
+-    STA $FE01                   
+-    PLP
+ }
+ .L1F91
+     RTS
+@@ -9419,13 +9315,6 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+ .push_palette_register_data
+-    LDY #$10
+-.L3E11
+-    LDA palette_register_updating,Y ; palette_register_data
+-    STA $FE21 ; video ULA palette register
+-    DEY
+-    BNE L3E11
+-    RTS
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

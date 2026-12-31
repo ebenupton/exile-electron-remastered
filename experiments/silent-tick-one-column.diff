@@ -1,0 +1,125 @@
+diff --git a/min/lowsd.6502 b/min/lowsd.6502
+index ca07c12..aa84cb1 100644
+--- a/min/lowsd.6502
++++ b/min/lowsd.6502
+@@ -28,9 +28,9 @@
+     JSR sq_del
+     BCC nx_d
+     JSR snd_run                 \ (the last tick's items are still owed: this one here, I set)
+-.nx_d
+     LDA #SND_C0                 \ as sp_exec leaves them when it finds nothing: the tick's charge begun again, the next field's time
+     STA snd_n
++.nx_d
+     LDA #XB_NT
+     STA XB_Z
+     JMP lw_iq                   \ cur_bank paged, the foreground's X, Y, A, RTI
+diff --git a/min/sndc.6502 b/min/sndc.6502
+index 4be2d70..a975ce5 100644
+--- a/min/sndc.6502
++++ b/min/sndc.6502
+@@ -14,6 +14,14 @@
+ \ stub's lw_ntx, min/lowsd.6502): SQ_N = its items (the four channels and the divider; the divider alone while every channel is at
+ \ rest, snd_act 0: E8), and the game clock stepped as the tick's head steps it (min/sndg.6502).  C = 0: done.  C = 1: not: the last
+ \ tick's items are still owed (a long slot that ran no units: a start's first fields): the caller runs this one itself.  A, X lost
++.sq_dx                          \ (E18) from the tail's end, X = the room its jobs left (0 when the slot steps): SQ_ROOM columns, or one while
++    LDA snd_act                 \ every channel is at rest (the tick is one item then)
++    BNE sq_d5
++    CPX #1
++    BCS sq_del
++.sq_d5
++    CPX #SQ_ROOM
++    BCC sd_no
+ .sq_del
+     LDA SQ_N
+     BNE sd_no
+@@ -30,6 +38,8 @@
+     LDX #1
+     JSR increment_game_time_X
+ .sd_x
++    LDA #SQ_CH                  \ (E17) a tick handed over is charged to the next tail's time as its hand-over only
++    STA snd_n
+     CLC
+     RTS
+ .sd_no
+diff --git a/min/sndl.6502 b/min/sndl.6502
+index 5e09563..678ac10 100644
+--- a/min/sndl.6502
++++ b/min/sndl.6502
+@@ -36,9 +36,7 @@ ORG SQ_END
+     LDA lw_gm
+     STA cur_bank
+     STA ROMSEL
+-    CPX #SQ_ROOM
+-    BCC sq_tk
+-    JSR sq_del                  \ (C = 1: an earlier tick's items are still owed: this one here)
++    JSR sq_dx                   \ (C = 1: an earlier tick's items are still owed: this one here)
+     BCC sq_x
+ .sq_tk
+     INC snd_q                   \ (&FF -> 0: none under way, this one runs; else owed to the one under way)
+diff --git a/min/sndz.6502 b/min/sndz.6502
+index 7e5c886..b357ed0 100644
+--- a/min/sndz.6502
++++ b/min/sndz.6502
+@@ -9,6 +9,7 @@ snd_susp = &E0                  \ the sample player's: non-zero, the driver keep
+ snd_sync = &E1                  \ bit 0: the divider must be written at the next snd_w1 (snd_w1 leaves it = suspended)
+ snd_n    = &E2                  \ (pm, plan section 65) the tick's charge to the tail's time: SND_C0, + SND_CC (or one more) each channel the tick ticks
+ SND_C0   = 8                    \ (pm) measured from snd_rx to its return (plan 61.3): no channel 476 cycles at most (7.4 units); each channel ticked
++SQ_CH    = 2                    \ (E17) the charge of a tick handed to the units (sq_end's hand-over: about 100 cycles)
+ SND_CC   = 11                   \ at most 680 more (1: 1,156; 2: 1,526; 3: 1,992; 4: 2,292 cycles: 18.1, 23.8, 31.1, 35.8 units)
+ XB_Z     = &FB                  \ (pm) the sprite bank's xb, the tail's time left (64-cycle units): zero page, so that the stub can zero it (pm_nst)
+ snd_rnd  = &E3                  \ the noise's pseudo-random byte (an 8-bit LFSR: never 0)
+diff --git a/sp/dx.6502 b/sp/dx.6502
+index 945ba14..a17bc21 100644
+--- a/sp/dx.6502
++++ b/sp/dx.6502
+@@ -324,6 +324,12 @@ XB_PWX = 25                     \ ... after which it is drawn at the head of the
+     STA W_w
+     LDA #XB_NT                  \ (s47: a tail with no sp_field has the most time)
+ .xr_xk
++    LDY jq_s                    \ (E18) a long slot that steps runs no items: no room said, whatever the jobs left
++    BEQ xk_r
++    LDX #0
++    STX jq_s
++    STX jq_g
++.xk_r
+     LDX jq_g                    \ (TK) the units' room this tail left: the sound tick is the tail's last act (min/sndl.6502 sq_end: A = the next tail's time,
+     LDY #JQ_G                   \ X = the room): left to the next long slot's units if SQ_ROOM of their columns are free, else run there; then LW_EP
+     STY jq_g                    \ (fj, plan section 72: a tail with no sp_field has a long slot before it that does not step: sp_field says otherwise when there is one)
+diff --git a/sp/sp.6502 b/sp/sp.6502
+index f436262..0b28c5c 100644
+--- a/sp/sp.6502
++++ b/sp/sp.6502
+@@ -41,7 +41,7 @@ xb = &FB                        \ (pm, plan section 65) the tail's time left, 64
+ snd_n = &E2                     \ (pm) the sound driver's charge of its tick (min/sndz.6502: the same address and SND_C0)
+ SND_C0 = 8
+ TELEPORT = 1                    \ 1: teleporting objects are drawn (sp/plot.6502)
+-KP_TB   = &BC95                 \ the timed code's first address
++KP_TB   = &BC98                 \ the timed code's first address
+ JQN     = 16                    \ (fj, plan section 72) the line-loop jobs' queue: entries (sp/dx.6502 qg_u; sp/part.6502 kj_go), a power of 2,
+                                 \ at least JQ_G (an entry is a byte column or more: never more queued than that)
+ JQ_G    = 16                    \ the jobs a tail may queue when the next long slot does not step: its units (KP_LN) and slots 6-8's (two, at least
+@@ -138,6 +138,7 @@ INCLUDE "sp/loops.6502"
+ .jq_rd      SKIP 1              \ units' end of the queue, the tail's; what this tail may still queue (sp_field, and every tail's end: JQ_G if
+ .jq_wr      SKIP 1              \ the next long slot does not step, else 0).  All four just after D_lp: sp_init's si_d clears them
+ .jq_g       SKIP 1
++.jq_s       SKIP 1              \ (E18) not 0: the coming long slot steps (sp_field; xr_xk clears it)
+ .xl_sv      SKIP 1
+ .xm_o       SKIP 1
+ .xm_y       SKIP 1
+@@ -300,6 +301,7 @@ INCLUDE "sp/dx.6502"
+     STA xr_nw
+     LDA #JQ_G                   \ (fj, plan section 72: the line-loop jobs this tail may queue: slots 6 and 8's only if the next long slot steps)
+     LDX iq_x
++    STX jq_s                    \ (E18: not 0: the coming long slot steps: it runs no items of the sound tick)
+     BEQ P% + 4
+     LDA #JQ_GS
+     STA jq_g
+@@ -485,7 +487,7 @@ ORG SPLOW_ORG                   \ (s47: main memory, the game's low image: min/l
+     STA R_cs,X
+     DEX
+     BPL si_r
+-    LDX #NSLOT + 3              \ (fj: and jq_n, jq_rd, jq_wr, jq_g after D_lp: no job queued; none may be until the next tail's end or sp_field)
++    LDX #NSLOT + 4              \ (fj: and jq_n, jq_rd, jq_wr, jq_g, jq_s after D_lp: no job queued; none may be until the next tail's end or sp_field)
+ .si_d
+     STA D_c,X
+     STA D_b,X

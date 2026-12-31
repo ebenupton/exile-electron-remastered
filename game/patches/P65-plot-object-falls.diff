@@ -1,0 +1,121 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4619,7 +4619,6 @@
+     LDX current_object          ; (plot_object's own, for this path only)
+ .L1DFA
+ .plot_object
+-{
+     ; (MIN, docs/minimal-port-plan.md section 17: no plotting is worked out here.  The sprite bank's plot_object
+     ; (sp/po.6502, by the thunk TH_SPDRAW) does all of it and leaves every side effect the game reads in zero page:
+     ; the views, the off-screen reject, the skip of unchanged objects, Exile's plot_sprite.  Y = 0 back: the
+\ No newline at end of file
+@@ -4700,7 +4699,7 @@
+ .p_po_sp                        ; on the screen, or maybe
+     LDA E_GEN                   ; port: ok (MIN only: main memory, pf/ipc.6502)
+     CMP p_es_g,X
+-    BNE p_po_no
++    BNE p_po_ng
+     LDA this_object_x_low       ; (section 27, worklist item 29: the low bytes compared as the plotter reads them: sp/plot.6502
+     EOR this_object_x_low_old   ; takes them only through used_in_redraw_0ba1 (&F0 across, &F8 down) when nothing is teleporting,
+     AND #$F0                    ; and consider_whether_object_has_changed compares the same bits: a move within a pixel is no change)
+\ No newline at end of file
+@@ -4758,30 +4757,49 @@
+     JMP pon_cpx
+ .p_po_f1
+     JMP p_po_first              ; (out of a branch's reach)
++.p_po_ng                        ; (P65) the view has changed: A = E_GEN (on every other way here p_es_g,X was found equal to it)
++    STA p_es_g,X
+ .p_po_no                        ; the real plotter (sp/po.6502), by the thunk
+     LDA #0
+     STA p_es_st,X
+-    LDA E_GEN                   ; port: ok (MIN only: main memory, pf/ipc.6502)
+-    STA p_es_g,X
+     JSR TH_SPDRAW
+     LDX current_object
+ .p_po_set
+-LDA skip_sprite_calculation_flags
+-AND #$05
+-CMP #$01                ; C = (skip flags & 5) <> 0
+-LDA object_stack_flags,X
+-AND #$FE
+-BCC p_po_fl
+-ORA #$01                ; bit 0 := C, as LSR then ROL left it (bit 7 and the rest untouched)
+-.p_po_fl
+-STA object_stack_flags,X
+-.p_po_k
+-JMP pon_cpx             ; (item 33: the one caller's return)
++    LDA skip_sprite_calculation_flags
++    AND #$05
++    CMP #$01                    ; C = (skip flags & 5) <> 0
++    LDA object_stack_flags,X
++    AND #$FE
++    ADC #$00                    ; bit 0 := C (bit 0 is clear: no carry goes further)
++    STA object_stack_flags,X
++;   (P65: into pon_cpx: every return of plot_object is JMP pon_cpx: section 27, worklist item 33)
++.pon_cpx
++    CPX #$00                    ; SMC: operand = player_object_number (initially 0; patched wherever that byte is written)
++    BEQ p_plot_player ; is it the player? (out of line: the 15 other objects fall through)
++.next_object
++    INX
++    CPX #$10 ; sixteen objects
++    BCS L1E18
++    JMP L1A0D ; loop for next one
++.L1E18
++    JMP process_events          ; was RTS (the main loop's next call, tail-chained)
++.p_plot_player
++    LDX #&FF                    ; hottest site (a loop each): the JSR/RTS pairs gone; A, X, flags left as the calls left them)
++    STX strip_length
++    LDA can_we_scroll_screen
++    BNE pp_nss                  ; (scroll_screen's guard: A and the flags as its early RTS left them)
++    DEC can_we_scroll_screen    ; don't scroll again until we've redrawn objects (set_screen_start_address: nothing in MIN)
++    JSR vs_wait                 ; (P59: the original's wait, restored: two vsyncs at least since the last time here)
++.pp_nss
++                                ; Port (PISO, the reference): no particles at all: nothing of theirs can reach the game's
++                                ; logic.  The Electron's are its own affair (src/kq.6502), and are to leave no more trace.
++IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a step each: the loop counted, the waterline given; all kept: min/part.6502)
++    JSR consider_objects_on_secondary_stack
++    LDX current_object
++    JMP next_object
+ .p_po_first                     ; unchanged and unscrolled: worked out in full, and what it leaves is kept
+     LDA skip_sprite_calculation_flags
+     STA p_es_e,X
+-    LDA E_GEN                   ; port: ok (MIN only: main memory, pf/ipc.6502)
+-    STA p_es_g,X
+     JSR TH_SPDRAW
+     LDX current_object
+     LDA skip_sprite_calculation_flags
+\ No newline at end of file
+@@ -4805,32 +4823,6 @@
+     LDA #1
+     STA p_es_st,X
+     BNE p_po_set                ; (always)    ; port: ok (always taken)
+-}
+-;   (P08: plot_object is here, fallen into: it was JMP plot_object ; (section 27, worklist item 33: its only caller; every return of it is JMP pon_cpx)
+-.pon_cpx
+-    CPX #$00                    ; SMC: operand = player_object_number (initially 0; patched wherever that byte is written)
+-    BEQ p_plot_player ; is it the player? (out of line: the 15 other objects fall through)
+-.next_object
+-    INX
+-    CPX #$10 ; sixteen objects
+-    BCS L1E18
+-    JMP L1A0D ; loop for next one
+-.L1E18
+-    JMP process_events          ; was RTS (the main loop's next call, tail-chained)
+-.p_plot_player
+-    LDX #&FF                    ; hottest site (a loop each): the JSR/RTS pairs gone; A, X, flags left as the calls left them)
+-    STX strip_length
+-    LDA can_we_scroll_screen
+-    BNE pp_nss                  ; (scroll_screen's guard: A and the flags as its early RTS left them)
+-    DEC can_we_scroll_screen    ; don't scroll again until we've redrawn objects (set_screen_start_address: nothing in MIN)
+-    JSR vs_wait                 ; (P59: the original's wait, restored: two vsyncs at least since the last time here)
+-.pp_nss
+-                                ; Port (PISO, the reference): no particles at all: nothing of theirs can reach the game's
+-                                ; logic.  The Electron's are its own affair (src/kq.6502), and are to leave no more trace.
+-IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a step each: the loop counted, the waterline given; all kept: min/part.6502)
+-    JSR consider_objects_on_secondary_stack
+-    LDX current_object
+-    JMP next_object
+ ; Area: cold
+ .vs_wait                        ; (P59, scroll_screen's .L1F60: `LDA palette_register_updating : CMP #2 : BCC` and the count zeroed; patch 030 took it
+     LDA LW_VS                   ;   out with the video code.  LW_VS: the display ends, counted by the stub (main/lwaft.6502) as the vsync interrupt
+\ No newline at end of file

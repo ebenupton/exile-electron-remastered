@@ -1,0 +1,372 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2655,7 +2655,20 @@
+ 
+ .focus_on_player_maybe
+     LSR consider_secondary_stack_objects            ; don't
+-    JSR get_object_centre                           ; get centre of player
++    LDA this_object_width+2        ; get centre of player: get_object_centre inlined (the cold bank's call went through the xh_get_object_centre far-call stub, two bank switches in main RAM)
++    LSR A
++    ADC this_object_x_low+2
++    STA this_object_x_centre_low_OR_particle_x_low+2
++    LDA this_object_x+2
++    ADC #$00
++    STA this_object_x_centre_OR_particle_x+2
++    LDA this_object_width
++    LSR A
++    ADC this_object_x_low
++    STA this_object_x_centre_low_OR_particle_x_low
++    LDA this_object_x
++    ADC #$00
++    STA this_object_x_centre_OR_particle_x
+     LDX #$00 ; first, x direction
+     JSR do_someting_in_one_direction_scrolls
+     STA zp_various_a2
+@@ -6735,7 +6748,11 @@
+ .L2DA2
+     RTS ; carry clear = weapon failed
+ .lookup_and_store_object_energy
+-    JSR convert_object_to_range_a
++    LDX #$0A                                        ; Port: convert_object_to_range_a inlined (A = object type, as at its one caller)
++.p_leo_rng
++    DEX
++    CMP object_type_ranges,X
++    BCC p_leo_rng
+     LDA energy_by_range,X
+     STA object_stack_energy,Y
+     RTS
+@@ -7442,11 +7459,20 @@
+     BEQ L3285 ; if so, leave
+     STA this_object_sprite
+     TAY
+-    LDX #$02 ; X = 2, y direction
+     LDA this_object_height
+     SEC
+     SBC sprite_height_lookup,Y
+-    JSR change_object_size                          ; move the object to reflect its new size
++    ROR A                                           ; Port: change_object_size inlined here (was JSR change_object_size)
++    EOR #$80
++    BPL cok_y_a                                       ; Port: move_object_in_one_direction_with_given_velocity inlined for X = 2 (y direction), absolute addressing
++    DEC this_object_y
++.cok_y_a
++    CLC
++    ADC this_object_y_low
++    STA this_object_y_low
++    BCC cok_y_nc
++    INC this_object_y
++.cok_y_nc
+ .change_object_width
+     LDA this_object_width                             ; X = 0, x direction
+     SEC
+@@ -7454,7 +7480,17 @@
+ .change_object_size
+     ROR A
+     EOR #$80
+-    JMP move_object_in_one_direction_with_given_velocity
++    BPL cok_x_a                                       ; Port: the same for X = 0 (x direction), as a tail (was JMP)
++    DEC this_object_x
++.cok_x_a
++    CLC
++    ADC this_object_x_low
++    STA this_object_x_low
++    BCC cok_x_nc
++    INC this_object_x
++.cok_x_nc
++    LDX #$FE                                          ; exit state as the routine's DEX:DEX left it (X=$FE, N=1, Z=0)
++    RTS
+ .pick_up_object
+     JSR can_we_pick_up_object
+     BMI L32C7 ; leave if not touching anything
+@@ -7818,7 +7854,13 @@
+ .give_minimum_energy
+     LDA this_object_energy
+     BEQ L3537 ; if the object has no energy, leave
+-    JSR get_biggest_of_a_and_y
++    STY zp_various_9d                                 ; inlined get_biggest_of_a_and_y
++    CMP zp_various_9d
++    BCS gme_store
++    TAY
++    LDA zp_various_9d
++    STY zp_various_9d
++.gme_store
+     STA this_object_energy                            ; otherwise give it at least its minimum
+ .L3537
+     RTS
+@@ -7834,7 +7876,14 @@
+     BCS give_minimum_energy_and_flash_if_damaged
+     JSR gain_one_energy_point_if_not_immortal        ; gain energy if < &c0
+ .give_minimum_energy_and_flash_if_damaged
+-    JSR give_minimum_energy
++    LDA this_object_energy                            ; inlined give_minimum_energy (Y = minimum energy)
++    BEQ gmf_none ; if the object has no energy, leave (A = 0)
++    STY zp_various_9d
++    CMP zp_various_9d
++    BCC gmf_swap
++.gmf_store
++    STA this_object_energy
++.gmf_none
+     ASL A
+     PHP                         ; (fix: the original's PHP ... PLP round flash_palette: the routine returns C = the
+     BCS L3554 ; is energy < &80 ?   ; energy's top bit, which handle_hovering_robot's BCC tests; not the CMP #$02's)
+@@ -7842,9 +7891,19 @@
+     AND #$07
+     CMP #$02
+ .L3554
+-    JSR flash_palette                               ; if so, flash palette every 8 cycles
++    LDY this_object_type                            ; inlined flash_palette (C set: no EOR)
++    LDA object_sprite_lookup+101,Y ; object_palette_lookup
++    AND #$7F ; use the object's default palette
++    BCS gmf_pal
++    EOR #$30
++.gmf_pal
++    STA this_object_palette
+     PLP
+     RTS
++.gmf_swap
++    STA zp_various_9d
++    TYA
++    BCC gmf_store    ; port: ok (always taken)
+ .get_object_distance_from_screen_centre
+     LDY current_object
+ .L355B
+@@ -8102,7 +8161,8 @@
+     STA square_is_mapped_data,X ; actually LDA &95|&97 square_[x|y]     ; preserve square_[x|y]
+     RTS
+ .do_player_stuff
+-    JSR double_acceleration
++    ASL acceleration_x                                ; Port: double_acceleration inlined (hot, every loop)
++    ASL acceleration_y
+     BIT loop_counter_every_10                         ; every &10 cycles,
+     BPL L37AC
+     LDA this_object_energy                            ; heal the player by &04 energy
+@@ -8152,7 +8212,9 @@
+     ORA player_crawling
+     STA player_crawling
+ .L37E6
+-    JSR compare_extra_with_a_and_f
++    LDA this_object_extra
++    AND #$0F
++    CMP #$0A
+     BCC L3810
+     BIT any_collision_top_bottom
+     BPL L37F8
+@@ -8162,10 +8224,24 @@
+ .L37F8
+     BIT player_can_move
+     BPL L3810
+-    JSR create_jetpack_thrust
+-    BEQ L3810
+-    LDA loop_counter_every_08
+-    ORA keys_pressed+boost_key_index ; @_pressed
++    LDA acceleration_x                          ; inlined create_jetpack_thrust
++    ORA acceleration_y
++    BEQ L3810 ; leave if we're not accelerating (original returned A=0 -> BEQ L3810)
++    LDA #$ED
++    LDY this_object_sprite
++    CPY #$02
++    BCS jt_flags
++    LDA #$EB
++.jt_flags
++    STA particle_flags_table+particles_jetpack_thrust ; set flags to &ed or &eb depending on orientation
++    LDY #$0B ; &0b = jetpack thrust particles
++    JSR add_particle                            ; jetpack thrust
++    LDA KB_BUF+3                ; (MIN: the booster key's column and bit, as bit 7)
++    AND #4
++    BEQ p_bo_n
++    LDA #$80
++.p_bo_n
++    ORA loop_counter_every_08
+     AND loop_counter_every_02
+     BPL L3810
+     LDX #$00
+@@ -8256,7 +8332,9 @@
+ .L389B
+     LDX #$00
+ .L389D
+-    JSR compare_extra_with_a_and_f
++    LDA this_object_extra
++    AND #$0F
++    CMP #$0A
+     TYA
+     BCS L38A9
+     BIT player_crawling
+@@ -8350,7 +8428,9 @@
+     }
+     LSR A
+     BEQ L3948
+-    JSR compare_extra_with_a_and_f
++    LDA this_object_extra
++    AND #$0F
++    CMP #$0A
+     LDA #$02
+     BCS L394B
+     LDA #$08
+@@ -8528,7 +8608,10 @@
+     STA acceleration_y
+     CLC
+ .L3A6A
+-    JMP or_extra_with_0f
++    LDA this_object_extra
++    ORA #$0F
++    STA this_object_extra
++    RTS
+ .L3A6D
+     BIT something_about_player_angle
+     BPL L3A6A
+@@ -8637,7 +8720,14 @@
+ .L3B07
+     RTS
+ .some_other_npc_stuff
+-    JSR L3B77
++    LDA this_object_ty          ; L3B77 inlined (its other caller, in recalc, keeps the shared copy)
++    CLC
++    SBC this_object_y
++    STA something_y_acc
++    LDA this_object_tx
++    SEC
++    SBC this_object_x
++    STA something_x_acc
+ .L3B0B
+     JSR L3A6D
+     AND #$0F
+@@ -8896,7 +8986,11 @@
+ .find_object_not_special
+     BIT find_second
+     BPL find_object_y_positive
+-    JSR convert_object_to_range_a                   ; returns object range in X
++    LDX #$0A                                        ; Port: convert_object_to_range_a inlined (loop of 4 insns)
++.find_object_rng
++    DEX
++    CMP object_type_ranges,X
++    BCC find_object_rng                             ; returns object range in X
+     TXA
+     ORA #$80 ; A = range | &80
+ .find_object_y_positive
+@@ -9042,7 +9136,21 @@
+     BNE choose_route_to_target_a
+ ;;  target &c0 = &00
+ .L3D68
+-    JSR possibly_get_speed_to_y_based_on_same_square_with_bit_1b
++    BIT wall_collision_top_or_bottom                  ; has it collided with a wall? (inline copy of possibly_get_speed_to_y_based_on_same_square_with_bit_1b)
++    BMI L3D68_y7
++    LDY #$3F
++    LDA this_object_ty                                ; are we at our target? (copy of compare_this_object_x_y_tx_ty)
++    CMP this_object_y
++    BNE L3D68_ne
++    LDA this_object_tx
++    CMP this_object_x
++.L3D68_ne
++    BNE L3D68_t
++.L3D68_y7
++    LDY #$07
++.L3D68_t
++    TYA
++    BIT current_object_rotator
+     BNE L3DA4 ; rotator
+     JSR increment_timers
+     AND #$07
+@@ -9720,17 +9828,28 @@
+ ;;  A = this_object_data
+ ;;  Y = this_object_supporting ; CPY #&00
+ .handle_grenade_inactive
+-    JSR keep_object_floating_until_disturbed
+-    JSR has_object_been_fired
++    LDY this_object_supporting                        ; (an inline copy of keep_object_floating_until_disturbed, which ended in RTS)
++    BMI L4BA5_hg
++    ASL this_object_energy
++    LSR this_object_energy
++.L4BA5_hg
++    BIT this_object_energy
++    BPL L4BA8_hg
++    JSR handle_bush
++.L4BA8_hg
++    LDA current_object
++    CMP object_being_fired
+     BEQ L416B
+     CMP object_held
+-    BNE L4167
+-    STA this_object_extra
++    BEQ L4165
++    LDA this_object_extra
++    BNE L416B
+ .L4166
++.p_stray_rts                    ; (section 92: a stray type's handler index whose original target has no equivalent here)
+     RTS
+-.L4167
+-    LDA this_object_extra
+-    BEQ L4166
++.L4165
++    STA this_object_extra
++    RTS
+ .L416B
+     LDA #$12 ; &12 = live grenade
+     JMP convert_object_to_another
+@@ -10104,7 +10223,8 @@
+ ;;  A = this_object_data
+ ;;  Y = this_object_supporting ; CPY #&00
+ .handle_remote_control
+-    JSR has_object_been_fired                      ; has the rcd been activated?
++    LDA current_object
++    CMP object_being_fired                         ; has the rcd been activated?
+     BNE L43A6
+     JSR play_sound
+     equb $57,$07,$C1,$D3; sound data
+@@ -11178,7 +11298,10 @@
+     LDA this_object_x
+     CMP #$76 ; if player_x >= &76
+     ROR player_east_of_76                           ; then set player_east_of_76
+-    JSR retrieve_object_if_marked
++    BIT retrieve_object_marker                      ; inlined retrieve_object_if_marked test
++    BMI rom_skip
++    JSR actually_retrieve_object
++.rom_skip
+     LDA object_held
+     PHA
+     JSR process_keys
+@@ -11413,8 +11536,44 @@
+ ;;  A = this_object_data
+ ;;  Y = this_object_supporting ; CPY #&00
+ .handle_bush
+-    JSR zero_velocities
+-    JMP copy_object_values_from_old
++    LDA #$00
++    STA this_object_vel_x
++    STA this_object_vel_y
++    LDA this_object_y_low_old
++    STA this_object_y_low
++    LDA this_object_y_old
++    STA this_object_y
++    LDA this_object_x_low_old
++    STA this_object_x_low
++    LDA this_object_x_old
++    STA this_object_x
++    RTS                                 ; Port: copy_object_values_from_old inlined (handle_bush is its hot caller)
++.o_c21                         ; (g84: outlined from lines 16384-16400 of the installed source: rare on every profile; a block of its own for the placement)
++    LDX #$04
++    JSR check_fireball_collision                    ; has it collided with anything?
++    JSR copy_object_values_from_old
++    LDA this_object_supporting
++    BEQ p_oc21_L4B35
++    JSR L414C
++.p_oc21_L4B35
++    JSR L4672
++    BIT underwater
++    BMI p_oc21_L4B44 ; is it underwater?
++    LDA #$FC ; if so, accelerate it upwards
++    STA acceleration_y
++    BIT this_object_water_level                       ; is it still underwater?
++    BMI p_oc21_t0 ; if so, cause it to fizzle and die
++.p_oc21_L4B44
++    JSR accelerate_object
++    JMP move_object
++.p_oc21_t0
++    JMP plasma_ball_in_water
++.hc_collect
++    LDX this_object_type
++    DEC background_objects_handler_lookup+199,X ; set the relevant collected byte
++    JSR play_sound
++    equb $72,$A5,$7B,$85; sound data
++    JMP mark_this_object_for_removal                 ; and remove it
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data

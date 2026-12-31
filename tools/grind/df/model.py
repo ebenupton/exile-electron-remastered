@@ -114,12 +114,33 @@ def cycles(mn, mode):
     return 2, ''
 
 
-# Exile (Electron): main RAM (low), the hot bank (slot 4: the common area &8100-COMMON_END
-# and the hot code), the cold bank (slot 5: the common area, as the hot bank's, then the cold
-# code), the kernel bank (slot 7: the common area, the cold bank's sprite sheet, the kernels)
-SEGFILE = {'elk-EXL': 'main', 'elk-EXH': 'H', 'elk-EXC': 'C', 'elk-EXK': 'K', 'elk-BOOT': 'BOOT'}
-SIDEWAYS = ('H', 'C', 'K')
-COMMON_END = [0x84F0]           # set from the symbols
+# The minimal port's Electron build (main/build.sh): everything is assembled once.  Segments by address:
+#   low   &0400-&04FF  main/low.6502 (main RAM: the interrupt stub, bank switches, calls out, the keyboard)
+#   cold  &0500-&2FFF  the cold area (main RAM: rarely run game code and rarely read data)
+#   bank  &8000-&BFDF  the game's sideways RAM bank (tables, the game's state, hot code, game/gfx.6502)
+#   BOOT  the loader (main/loader.6502, at &5D00: gone once the game runs)
+# The two other banks (playfield, sprites) are not assembled here: operands naming their entries
+# (PF_*, SP_* equates) or the gateway into them (GW) reach the pseudo-segment ENG.
+SEGFILE = {}
+SIDEWAYS = ('bank',)
+COMMON_END = [0]                # (no common area shared between banks here)
+EXT_PREFIXES = ('PF_', 'SP_', 'SPR_', 'SK_', 'AX_IQ', 'GW')     # (GW: the gateway at &BFEC, pf/ipc.6502; GW_HOME / GW_CUR are main RAM: not sideways, not ENG)
+IMGDIR = 'build/min/e'
+GAME_SAVES = ('SND', 'SND1', 'THUNKS', 'LOW', 'LOADER', 'GAME')     # the images of the game as it runs (main/layout.6502)
+STREAM = re.compile(r'^build/min/e/exile-\w+\.6502$')     # a stream file: line N is game/exile.6502's line N
+SRCFILE = 'game/exile.6502'
+# (first label, bytes): bank bytes that are variables
+VARBLOCKS = [('background_strip_cache_sprite', 0x383), ('keys_pressed', 39)]
+
+
+def segof(pc):
+    if 0x8000 <= pc < 0xC000:
+        return 'bank'
+    if pc < 0x0500:
+        return 'low'
+    if pc < 0x3000:
+        return 'cold'
+    return 'BOOT'
 
 
 def sideways(a):
@@ -154,7 +175,7 @@ class Source:
 class Insn:
     __slots__ = ('key', 'seg', 'addr', 'op', 'mn', 'mode', 'len', 'opnd', 'bytes',
                  'outer', 'inner', 'game', 'volatile', 'opvolatile', 'idx', 'cmos', 'skip',
-                 'opname', 'tseg')
+                 'opname', 'tseg', 'variant')
 
     def __repr__(self):
         return f"{self.mn} {self.mode} ${self.addr:04X}"
@@ -211,6 +232,7 @@ class Program:
     def _read_gmap(self):
         epoch = 0
         recs, labels, saves, copies, equs = [], [], [], [], []
+        sf = lambda f: SRCFILE if STREAM.match(f) else f
         with open(os.path.join(self.build, 'gmap.tsv'), encoding='latin-1') as fh:
             for ln in fh:
                 f = ln.rstrip('\n').split('\t')
@@ -218,15 +240,30 @@ class Program:
                 if k == 'C':
                     epoch += 1
                 elif k in ('I', 'D', 'S'):
-                    recs.append((k, int(f[1]), int(f[2]), f[3], int(f[4]), f[5], int(f[6]), epoch))
+                    recs.append((k, int(f[1]), int(f[2]), sf(f[3]), int(f[4]), sf(f[5]), int(f[6]), epoch))
                 elif k == 'L':
-                    labels.append((f[1], int(f[2]), f[3], int(f[4]), epoch))
+                    labels.append((f[1], int(f[2]), sf(f[3]), int(f[4]), epoch))
                 elif k == 'V':
                     saves.append((os.path.basename(f[1]).split('.')[0], int(f[2]), int(f[3]), epoch))
                 elif k == 'B':
                     copies.append((int(f[1]), int(f[2]), int(f[3]), epoch))
                 elif k == 'E':
                     equs.append((f[1], int(float(f[2])), f[3], int(f[4])))
+        # (2026-12-14) the UI overlays (min/uiaux.6502's AUXUI at &B000 in the AUX bank, min/super.6502's SUPER over the
+        # cold area at &1D00, min/boot.6502's BOOT over the loader) are assembled after the game's images, each after a
+        # CLEAR: their records share addresses with the game's and the image picker took the last save of each segment
+        # (7,520 records failed to decode).  Only the game's own images, and the records and labels assembled up to the
+        # last of them, are the program run at game time.
+        keep = [sv for sv in saves if sv[0] in GAME_SAVES]
+        if keep:
+            last = max(sv[3] for sv in keep)
+            later = sorted({sv[0] for sv in saves if sv[3] > last})
+            dropped = sum(1 for r in recs if r[-1] > last)
+            recs = [r for r in recs if r[-1] <= last]
+            labels = [l for l in labels if l[-1] <= last]
+            saves = keep
+            self.notes.append(f"images: {', '.join(sv[0] for sv in keep)}; {dropped} records of what is assembled after them "
+                              f"({', '.join(later)}) left out")
         self.grecs, self.glabels, self.gsaves, self.gcopies = recs, labels, saves, copies
         self.gequs = equs
 
@@ -241,13 +278,8 @@ class Program:
 
     def segname(self, pc, epoch):
         for name, s, e, ep in self.gsaves:
-            if ep == epoch and s <= pc < e:
-                return SEGFILE.get(name, name)
-        # assembled in one epoch, saved in a later one (a CLEAR between the code and its SAVE: the
-        # Electron's kernel bank, the kern area): the first later save that covers it
-        for name, s, e, ep in sorted(self.gsaves, key=lambda t: t[3]):
-            if ep > epoch and s <= pc < e:
-                return SEGFILE.get(name, name)
+            if s <= pc < e:
+                return segof(pc)
         return 'RAM'
 
     # ------------------------------------------------------------ segments
@@ -261,29 +293,29 @@ class Program:
         self.segs = {}
         imgs = {}
         for name, s, e, ep in self.gsaves:
-            seg = SEGFILE.get(name, name)
-            p = os.path.join(self.tree, 'build', name + '.bin')
+            # the bank as it is loaded: GAME.rom (min/mkgame.py: the game's first state over the state block)
+            p = os.path.join(self.tree, IMGDIR, 'GAME.rom' if name == 'GAME' else name + '.bin')
             try:
-                imgs[seg] = (s, open(p, 'rb').read())
+                b = open(p, 'rb').read()
             except OSError:
-                self.notes.append(f'image {p} unreadable')
+                self.notes.append(f'image {p} unreadable'); continue
+            for seg in {segof(s), segof(e - 1)}:
+                imgs.setdefault(seg, []).append((s, b))     # (several images may share a segment: SND, SND1, LOW)
         for seg, (lo, hi) in ext.items():
             data = None
             if seg in imgs:
-                s0, b = imgs[seg]
                 data = bytearray(hi - lo)
-                for a in range(lo, hi):
-                    if 0 <= a - s0 < len(b):
+                for s0, b in imgs[seg]:
+                    for a in range(max(lo, s0), min(hi, s0 + len(b))):
                         data[a - lo] = b[a - s0]
             self.segs[seg] = dict(name=seg, start=lo, size=hi - lo,
                                   data=bytes(data) if data is not None and seg != 'RAM' else None,
                                   bank=seg, oname=seg)
         self.segs.setdefault('RAM', dict(name='RAM', start=0, size=0, data=None, bank='RAM', oname=None))
-        # the engine (elkgame, bank 6): not assembled here; ENG_* operands reach it
+        # the playfield and sprite banks: not assembled here; PF_* / SP_* operands reach them
         self.segs['ENG'] = dict(name='ENG', start=0x8000, size=0x4000, data=None, bank='ENG', oname=None)
-        if 'COMMON_END' in self.gsym:
-            COMMON_END[0] = self.gsym['COMMON_END']
         # per segment: data offsets (D and S), SKIP offsets (bss), record source lines
+        self._icover = {(self.segname(pc, ep), a) for (k, pc, n, *_r, ep) in self.grecs if k == 'I' for a in range(pc, pc + n)}
         self.data_off = collections.defaultdict(set)
         self.bss = collections.defaultdict(set)
         self.datarec = collections.defaultdict(dict)       # seg -> addr -> (file, line)
@@ -297,6 +329,17 @@ class Program:
                 if k == 'S':
                     self.bss[seg].add(a)
             self.datarec[seg][pc] = (k, n, f, l, sf, sl)
+        # the game's state in the bank (the gated block, and the keys the keyboard read or the harness
+        # writes): variables, never link-time constants, whatever the analysis sees written
+        for lo_, hi_ in VARBLOCKS:
+            a0 = self.gsym.get(lo_); a1 = (a0 or 0) + hi_
+            if a0 is None:
+                self.notes.append(f'variable block {lo_}..{hi_}: label missing'); continue
+            n_ = 0
+            for a in range(a0, a1):
+                if ('bank', a) not in self._icover:
+                    self.bss['bank'].add(a); n_ += 1
+            self.notes.append(f"bank bytes &{a0:04X}-&{a1 - 1:04X} ({lo_}, {hi_} bytes): {n_} bytes taken as variables (never link-time constants)")
 
     # ------------------------------------------------------------ decoding
     def _decode(self):
@@ -333,7 +376,7 @@ class Program:
             i.outer = dict(file=sf, line=sl)
             i.game = True
             i.volatile = False; i.opvolatile = False; i.skip = False
-            i.opname = None; i.tseg = None
+            i.opname = None; i.tseg = None; i.variant = False
             insn_at[(seg, pc)] = i
         self.insns = insn_at
         self.bad = bad
@@ -351,7 +394,7 @@ class Program:
                               f"their length (counted as data)")
 
     def reorder(self):
-        segord = {s: n for n, s in enumerate(('main', 'H', 'C', 'K', 'BOOT'))}
+        segord = {s: n for n, s in enumerate(('low', 'cold', 'bank', 'BOOT'))}
         self.order = sorted(self.insns.values(), key=lambda i: (segord.get(i.seg, 9), i.addr))
         for n, i in enumerate(self.order):
             i.idx = n
@@ -364,12 +407,9 @@ class Program:
         return (addr - sg['start']) in self.data_off[seg]
 
     def paged(self, seg):
-        """the sideways bank code in seg sees at &8000-&BFFF (None: unknown)"""
-        if seg in SIDEWAYS:
-            return seg
-        if seg in ('main', 'RAM'):
-            return 'H'           # the game's main-RAM code runs with the hot bank paged
-        return None
+        """the sideways bank code in seg sees at &8000-&BFFF: always the game's (low's code that pages
+        another bank reaches it only through PF_* / SP_* operands: ENG)"""
+        return 'bank'
 
     def resolve(self, addr, from_seg, insn=None):
         """The instruction a JSR/JMP/branch to addr from code in from_seg reaches, or None"""
@@ -485,7 +525,7 @@ class Program:
                         break
                 elif nm in eq and 0 <= i.opnd - eq[nm] <= 255 and i.mode not in ('rel',):
                     v = eq[nm]
-                    if nm.startswith('ENG_') and sideways(i.opnd):
+                    if nm.startswith(EXT_PREFIXES) and sideways(i.opnd):
                         i.tseg = 'ENG'
                     i.opname = nm if i.opnd == v else f"{nm}+{i.opnd - v}"
                     break
@@ -567,6 +607,6 @@ class Program:
             s = fmt.format(nm(o))
         if i.mn in ('JSR', 'JMP') and i.mode == 'abs' or i.mode == 'rel':
             t = self.resolve(o, i.seg, i)
-            lab = self.label_of(t) if t else None
+            lab = self.label_of(t) if t else (i.opname if i.tseg == 'ENG' else None)
             s = lab if lab else f"${o:04X}"
         return (m + ' ' + s).strip()

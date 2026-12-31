@@ -126,7 +126,7 @@ class Fwd:
                     (IO_LO <= opnd <= IO_HI or (mode != 'abs' and opnd < IO_LO <= opnd + 255)):
                 kill_mem(st, lambda a: PAGED_LO <= a <= PAGED_HI)
 
-        if i.volatile:
+        if i.volatile or getattr(i, 'variant', False):
             return St()
         if mn in ('LDA', 'LDX', 'LDY'):
             v = read_val(); st.r[mn[2]] = v; setZN(st, v, mn[2])

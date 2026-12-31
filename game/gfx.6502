@@ -1,0 +1,281 @@
+\ gfx.6502 -- the minimal port's drawing and start-up, in the game bank (docs/minimal-port-plan.md sections 12, 13).
+\
+\ Exile's plotter does the drawing, against the real window, and everything of a plot that the game sees: it is in
+\ the sprite bank (hot/po.6502 and hot/plot.6502, reached from plot_object by the thunk TH_SPDRAW: section 17).
+\ Nothing waits: the window's target is given at the top of each loop (gfx_sync) and the playfield seeks it.  A
+\ jump (the start, a teleport: further than GF_FAR_X columns or GF_FAR_Y lines from the last target) starts both
+\ banks afresh at the new square; no slot then has an old view.  Its variables are in the bank.
+GF_FAR_X = 9                    \ a target this many byte columns from the last, or more, is a jump
+GF_FAR_Y = 33                   \ ... or this many lines
+
+cm_e = CM : cm_p = CM + 4       \ (E85) from the man to the aim; the window's aim: x low, x, y low, y, in the game's units
+cm_n = CM + 8                   \ (at 0 across, at 2 down) loops that the aim still follows him
+cm_d = CM + 9 : cm_t = CM + 12 : cm_m = CM + 13      \ which way T last went (0, &FF); ...; not 0: the aim has moved this loop
+TQ_X = cm_p + 1 : TQ_XL = cm_p : TQ_Y = cm_p + 3 : TQ_YL = cm_p + 2
+.gf_up      EQUB 0              \ 1 as usual; 0 no window yet: this loop jumps, to the game's camera; 2 the aim has gone far in this loop; &80 it had in the last: this loop jumps to it
+.gf_loops                       \ (the harness prints it: no count any more)
+.gf_t       EQUB 0
+.gf_jumps   EQUW 0
+
+\ ---- the start: the loader has put the game's first state in the bank and zero page, the three banks' numbers
+\ in low (lw_pf, lw_sp, lw_gm), and this bank is paged
+\ (fpl, plan section 71: min_start is in main memory, page 2: main/snd.6502, to make room for the sound tick)
+\ ---- pq_tick: once a loop (where the original moves its particles), for the sprite bank's particles
+\ (game/part.6502, hot/part.6502): the loop counted.  (wa: the waterline the particles read, PQ_WL with PQ_WSEL 0, is the playfield
+\ bank's now: its water split works the level at the window out every field, tile/water.6502.)  Everything of the game's kept but N
+\ and Z, which the caller's next instruction (a BIT) sets
+
+\ ---- gfx_sync: the top of the main loop: the window's target given to the playfield (not waited for)
+.gfx_sync
+                                                  \ (R4-05: the test runs in the bank\ mx_go, which pages the hot bank itself, MUST stay in the cold area)
+    LDA weapon_energy_h+5                         \ suit's if he has it and its energy is &200 or more (he then wears &33 at least half the
+    CMP #2                                        \ time: change_palettes_for_player_like_objects)
+    ROR A
+    AND protection_suit_collected
+    TAY
+    EOR MX_ST                   \ port: ok (P12: the man's hot block is in the other palette (bit 7): the hot bank turns it over)
+    BMI p_mx_j
+    LDA LW_WW                   \ port: ok (P12: no slot dirty: no op is outstanding, so none is two loops old and the loop's tag need
+    BEQ gs_mx                   \ not turn: the hot bank is not entered)
+.p_mx_j
+    JSR mx_go
+.gs_mx
+    \ (section 28, worklist item 38: the view's four bytes as they were at the last loop that came this far, and no jump put
+    \ off (gf_up): the target would be the last one, and nothing below would be done but making it: 63% of loops)
+    \ (cam, plan section 76: the target moves only at a refocus, by its velocities, or at a jump: gf_up 0, or VW_F set by the view
+    \ re-centred; so velocities of 0 at the last refocus are the target as it was.  The drivers, world/bed and gate/edgetest, which set
+    \ the target themselves, say so by vm_ec)
+    LDA gf_up                   \ 0 a start, a restored game: a jump, the aim the camera; &80 the aim went far in the loop before the last: a jump to where it is now
+    CMP #1                      \ (2: it went far in the last loop: a jump in the next (gs_far_c).  All these: gs_r, page 3)
+    BNE gs_r1
+    LDA vm_ec                   \ (the drivers, world/bed and gate/edgetest, which set the camera themselves, say so by vm_ec)
+    BEQ gs_er
+.gs_r1
+    JMP gs_r
+\ ---- gs_e (P97): the window's new target given to the playfield as soon as the man is plotted, not at the top of the next loop, one to three fields later: his new place and the window's step that goes with it are then shown in
+\ the same field.  Nothing if the aim has not moved, or a jump is coming
+.gs_e
+    LDA cm_m
+    BEQ gs_er
+    LDA gf_up
+    LSR A
+    BNE gs_er
+.gs_s
+    JSR gs_tg
+    JMP TH_PFTARGET             \ (pf_target, by its thunk: the target is lw_tg)
+.gs_er
+    RTS
+.gs_tg
+    \ the target: column = target_square_x * 8 + target_square_x_low >> 5; line =
+    \ target_square_y * 32 + target_square_y_low >> 3 (even)
+    LDA TQ_X
+    TAY
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    STA lw_tg+1
+    TYA
+    ASL A
+    ASL A
+    ASL A
+    STA gf_t
+    LDA TQ_XL
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    ORA gf_t
+    STA lw_tg
+    LDA TQ_Y
+    TAY
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    STA lw_tg+3                 \ (lw_tg+3 is the low byte's top bits for now)
+    TYA
+    LSR A
+    LSR A
+    LSR A
+    TAY
+    LDA TQ_YL
+    LSR A
+    LSR A
+    LSR A
+    AND #&1E
+    ORA lw_tg+3
+    STA lw_tg+2
+    STY lw_tg+3
+    RTS
+\ ---- vw_make (cam, plan section 76; win, section 67): from elk_soff_done (min/exile.6502), every refocus.  The game has no view of its
+\ own.  Its camera state, target_square_* (the TARGET T: read only by the scroll maths, gfx_sync and here), is published as the
+\ window's target; everything that used Exile's view reads the true screen S instead: the window the playfield bank last published
+\ (WP_X, WP_Y, read whole by WP_SEQ), W, carried forward to when what the game does now is drawn.  The window only ever moves toward T,
+\ so per axis, with d = T - W in the game's units (a square and 256ths): S = W + d with d limited to the lead m (VWMX columns, VWMY
+\ lines): T itself while the window is within m of it.  S is 7 x 4 squares, in VW_XL .. VW_Y (zero page), read by the plotter's views,
+\ the off-screen reject, the particles' cull, is_object_offscreen (simulation membership), L355B (sound distance, eviction),
+\ redraw_screen (the squares that enter) and the redraw's water; its motion since the last refocus, dS, is in VW_DV (the plotter's old
+\ view, redraw_screen).  (The original's copy of its view, screen_offset_*, is no longer written: nothing reads it.)
+\ vm_fz bit 7: S moved as the target did (S was T at the last refocus and is now, or forced): redraw_screen then follows the original's
+\ rule to the instruction.  VW_F bit 7 (a jump, a start, a restore, a far target, the view re-centred: the window is put onto the
+\ target first): S is T, its motion the target's (the refocus's velocities), until the window is within m of T on both axes.  VWM=1
+\ (measuring): S is T always.  E_GEN counted when S moves or moved at the last refocus (the old view becomes the whole view), and
+\ at every forced refocus.  Nothing worked out again when neither the window (WP_SEQ) nor the target (the velocities, vm_ec) moved and
+\ nothing is forced.  A, X, Y lost (the caller sets them after)
+VW_MX = VWMX * 32               \ (the leads in 256ths of a square: S_v's, S_s's)
+VW_MY = VWMY * 8
+VS_MX = VWSX * 32
+VS_MY = VWSY * 8
+\ cam (E85): the window's aim, cm_p, is not the game's camera T: that moves by nothing, eight or sixteen lines a loop, and so hunts: in a steady fall it stands, creeps, runs, and stands again, two seconds a turn, the man sliding
+\ down the view and back.  While T moves (and CMN loops more) the aim moves as the man does, cm_e from him, and cm_e goes an eighth of the way to T's each loop.  When T stands the aim stands, wherever it is: it does not drift
+\ back by itself.  Always the man is wholly in the window, unless the player has moved his view away (E90): cm_e from cm_l to 0.  T itself if that is two squares off or more (a teleport, a redraw: gs_far).  Both axes alike
+CMN = 7
+.vw_still                       \ T stands ...
+    LDA cm_n
+    ORA cm_n+2
+    BNE cm_0
+    BIT loop_counter_every_02   \ ... and nothing follows: is he still well in the view?  Looked at every other loop
+    BPL cm_0
+    JMP cm_7
+.vw_make
+.cm_0
+    LSR cm_m                    \ (1 to 0; E92: 2, his view keys', to 1: the views again)
+    LDX #2
+.cm_1
+    LDA cm_h,X                  \ (E90) he, and how far the player has moved his view from him (the view keys: up to four squares; E92: as far as the aim has gone): all that follows is from there
+    CMP #&80
+    ROR A
+    CLC
+    ADC this_object_x,X
+    STA cm_o
+    LDA cm_n,X
+    BEQ cm_3
+    DEC cm_n,X
+    LDA this_object_vel_x,X     \ (only the way T went: when he turns back he moves in the view: each step back is another on again, and paid for)
+    EOR cm_d,X
+    BMI cm_3
+    LDA #1
+    STA cm_m
+    JSR cm_pe                   \ with him ...
+    LDA scroll_square_x_velocity_low,X      \ ... and, while T moves, an eighth of what is left to it (not when it stands: a drift of its own, seen, and paid for)
+    ORA scroll_square_x_velocity_high,X
+    BEQ cm_3
+    SEC
+    LDA target_square_x_low,X
+    SBC cm_p,X
+    STA cm_t
+    LDA target_square_x,X
+    SBC cm_p+1,X
+    LDY #3
+.cm_2
+    CMP #&80
+    ROR A
+    ROR cm_t
+    DEY
+    BNE cm_2
+    TAY
+    CLC
+    LDA cm_t
+    ADC cm_p,X
+    STA cm_p,X
+    TYA
+    ADC cm_p+1,X
+    STA cm_p+1,X
+.cm_3
+    LDA scroll_square_x_velocity_low,X
+    ORA scroll_square_x_velocity_high,X
+    BEQ P% + 12
+    LDA #CMN
+    STA cm_n,X
+    LDA scroll_square_x_velocity_high,X
+    STA cm_d,X
+    SEC                         \ from him to the aim
+    LDA cm_p,X
+    SBC this_object_x_low,X
+    STA cm_e,X
+    LDA cm_p+1,X
+    SBC cm_o
+    STA cm_e+1,X
+    LDY #0                      \ is he a square or more from the window's top and left, and a square of his own from the others?
+    CMP cm_l,X
+    BCC cm_4
+    CMP #&FF
+    BEQ cm_4
+.cm_8
+    DEX
+    DEX
+    BMI cm_7
+    JMP cm_1
+.cm_l       EQUB &FA, &DB, &FD
+.cm_pe                          \ the aim = him + cm_e; a jump if that is a square or two from where it was, and more
+    CLC
+    LDA cm_e,X
+    ADC this_object_x_low,X
+    STA cm_p,X
+    LDA cm_e+1,X
+    ADC cm_o
+    STA cm_t
+    SEC
+    SBC cm_p+1,X
+    ADC #1                      \ (C = 1 if it is not less: 0 or 1 of it is 2 or 3 here, -1 is 0)
+    CMP #4
+    LDA cm_t
+    STA cm_p+1,X
+    BCC cm_9
+    LDA #2
+    STA gf_up
+.cm_9
+    RTS
+.cm_4
+    JMP cm_out                  \ (rare: page 3)
+.cm_7
+IF VWM = 0
+IF SUBSQ                        \ (the particles' measuring build, gate/pfid.sh, is 27 bytes short: always the long way)
+    JMP vm_go
+ELSE
+    LDA cm_m
+    ORA vm_ec                   \ (a driver's, a jump's: worked out again)
+    ORA VW_F
+    ORA E_VL                    \ (nor did it move at the last refocus: once more, for a motion of 0)
+    ORA vm_sm
+    BNE vm_go                   \ (E29: the long way, whole, is main/vwe.6502, in this bank)
+    LDA vm_b                    \ (both views the aim at the last work and the aim still: the window only nears it, so they stay so)
+    BEQ vm_q
+    LDA WP_SEQ                  \ (the window moved)
+    CMP vm_s
+    BNE vm_go
+.vm_q
+    LDA vm_pb                   \ (S_s is T if it was)
+ENDIF
+ELSE                            \ (the measuring build: the game's views are its own camera, as they were; only the window has the aim)
+    LDA scroll_square_x_velocity_low
+    ORA scroll_square_x_velocity_high
+    ORA scroll_square_y_velocity_low
+    ORA scroll_square_y_velocity_high
+    ORA vm_ec
+    ORA VW_F
+    ORA E_VL
+    ORA vm_sm
+    BNE vm_go
+    LDA vm_pb
+ENDIF
+.vm_s2
+    CMP #1                      \ vm_fz: S_s is T now and was at the last refocus (A = 0)
+    LDA #0
+    ROR A
+    EOR #&80
+    STA vm_fz
+    JMP vw_ret                  \ (vw_make has one caller, the refocus)
+vm_n = VM_N                     \ (E6: main memory, common/ipc.6502) (cam) S_v worked out (x low, x, y low, y)
+vm_m = VM_M                     \ (cam) S_s worked out (the same layout)
+vm_b = VM_B                     \ (cam) bit 7: S_v beyond its lead on an axis; bit 6: S_s (not T)
+.vm_ds      EQUD 0              \ (cam) S_s's motion at this refocus (x low, x, y low, y), for redraw_screen
+\ (E11: p_es_forget is in the cold area, main/gfxc.6502: it runs at a jump or a redraw)
+\ ---- the particles do not run in this version (docs/minimal-port-plan.md section 2); what is kept of theirs
+\ needs these names.  particle_rng: four bytes of the particle tables' unused row, as in the oracle (its &027F)
+particle_rng = particle_tables + &79
+\ (fpl, plan section 71: p_pt_a .. p_pt_zp, the dead wrappers' save area, are in main memory, page 2: main/snd.6502)

@@ -1,0 +1,93 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4196,11 +4196,43 @@
+     TXA                         ; (X = current_object here, as the object_times_17 lookup above relies on)
+     TAY
+     LDA this_object_x
+-    JSR get_water_level_for_x   ; calculate water_level
+-    LDY current_object
+-    CPY whistle2_played
+-    BNE not_being_used
++    CMP #$74                    ; inline fast path of get_water_level_for_x for its commonest range (A in &74..&9F, X=2)
++    BCC pwl_lo                  ; (A is still this_object_x: CMP leaves it)
++    CMP #$A0
++    BCS pwl_hi
++    LDA water_level_low_by_x_range+2   ; C=0 here, as the routine's L2CC4 expects
++    STA water_level_low
++    SBC water_level_low_by_x_range+1
++    LDA water_level_by_x_range+2
++    STA water_level
++    SBC water_level_by_x_range+1
++    BCC pwl_done                ; C=0: range 2's level stands (the routine's RTS path)
++.pwl_e1
++    LDX #$01                    ; the endgame level (range 1) is the lower: use it (the routine's wl_clc path)
++    EQUB &2C                    ; BIT abs skips the LDX #$03 below (operand &03A2, not I/O; N V Z dead)
++.pwl_hi
++    LDX #$03                    ; A >= &A0 (C=1 here, cleared below)
++    CLC
++.pwl_body                       ; X = range, C=0: the routine's L2CC4, inline (Y untouched; A, X, flags dead at pwl_done)
++    LDA water_level_low_by_x_range,X
++    STA water_level_low
++    SBC water_level_low_by_x_range+1
++    LDA water_level_by_x_range,X
++    STA water_level
++    SBC water_level_by_x_range+1
++    BCC pwl_done
++    BCS pwl_e1                  ; (always; X = 1 never comes back here: it leaves C=0)
++.pwl_lo
++    CMP #$54                    ; A < &74
++    BCS pwl_e1                  ; &54..&73: range 1
++    LDX #$00                    ; A < &54: range 0, C=0 from the CMP
++    BEQ pwl_body                ; always
++.p_pwl_wh                       ; out of line (never in the stimulus): reached only with CPY equal, so C=1 and the ROR sets bit 7 (N=1)
+     ROR whistle2_played         ; reset whistle2_played
++    BMI not_being_used          ; always (C=1 rotated into bit 7)
++.pwl_done
++    CPY whistle2_played
++    BEQ p_pwl_wh                ; (rare: the common path falls through at 2 cycles, not 3)
+ .not_being_used
+     LDA #$07                    ; get_object_gravity_flags inlined (hot caller, 7.8 a loop)
+     LDX object_stack_type,Y
+@@ -6989,22 +7021,33 @@
+     equb $B0,$24,$B6,$B3; sound data
+     RTS
+ .get_water_level_for_x
+-    LDX #$04
+-.L2CBE
+-    DEX
+-    CMP x_ranges,X
+-    BCC L2CBE
+-.L2CC4
++    LDX #$02                                       ; test the commonest range (X=2, A in &74..&9F) first, falling into L2CC4
++    CMP #$74
++    BCC wl_below_74
++    CMP #$A0
++    BCS wl_range3
++.L2CC4                                             ; entered with carry clear
+     LDA water_level_low_by_x_range,X               ; the water level depends on where we are
+     STA water_level_low
+-    CLC
+-    SBC water_level_low_by_x_range+1
++    SBC water_level_low_by_x_range+1               ; (C=0: SBC m = A-m-1, as CLC:SBC was)
+     LDA water_level_by_x_range,X
+     STA water_level
+     SBC water_level_by_x_range+1 ; water_level_by_x_range_range1               ; unless range 1 (the endgame water level)
+     LDX #$01 ; is above, in which case we use that
+-    BCS L2CC4
++    BCS wl_clc
+     RTS
++.wl_range3
++    INX                                            ; X = 3 (A >= &A0)
++    BNE wl_clc                                     ; always (X=3, Z0): wl_clc's CLC : BCC L2CC4
++.wl_below_74
++    DEX                                            ; X = 1
++    CMP #$54
++    BCS wl_clc
++    DEX                                            ; X = 0 (A < &54): carry is clear here
++    BEQ L2CC4                                      ; always
++.wl_clc
++    CLC
++    BCC L2CC4                                      ; always
+ .bullet_types
+     equb $00; (nothing)
+     equb $18; pistol bullet

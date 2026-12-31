@@ -1,0 +1,262 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -278,14 +278,171 @@
+     equb $00,$00,$00,$00,$10,$48,$68,$80
+ 
+ .process_keys
+-    LDX #num_keys-1
+-    STX key_number
+-.L01AC
+-    LDX key_number              ; index 
+-    LDA keys_pressed,X          ; bit 7 = pressed now
+-    BPL not_pressed             ; taken if not pressed now
+-    CMP #%11000000              ; C set if held; C clear if newly
+-                                ; pressed
++    ; (MIN, docs/minimal-port-plan.md sections 14 and 24: the keys' history is kept by column, and there is no decode.  The
++    ; interrupt's slot 7 (low's lw_kbd), when asked (KB_REQ), copies the fourteen columns it last read to KB_PREV and reads
++    ; the matrix into KB_BUF: once, between one process_keys and the next; then (the sprite bank's kp_kbd) it works out the
++    ; summary KB_SO and the eight few-keys way's keys packed, down (KB_PK) and held (KB_PKH).  A key is down if its bit is set
++    ; in its column of KB_BUF, and held (not newly pressed) if it is also set in KB_PREV.  The request is made at the end,
++    ; when everything has been read; a process_keys that finds it still there (no slot 7 since: a loop shorter than a field)
++    ; takes it back -- LSR, one instruction: the slot cannot answer it afterwards -- and makes the copy itself: what was down
++    ; is held.  The keys are taken in the original's order, 37 down to 0, each with its function's X and C = held; the fire
++    ; key keeps a history byte of its own, kb_fire, as the original's (the game shifts it itself for auto-fire: LSR, in the
++    ; player's update).  The key each game key is on: its column and bit of the Electron's matrix (min/h/kbtest.mjs has the
++    ; same map).  V at each key's function is what section 14's code left there (its BIT pk_q: the CLVs)
++    LSR KB_REQ
++    BCC pk_srv
++    LDX #13
++.pk_age
++    LDA KB_BUF,X
++    STA KB_PREV,X
++    DEX
++    BPL pk_age
++    LDA KB_PK                   ; (the packed keys too: all held)
++    STA KB_PKH
++.pk_srv
++    ; which keys can be down at all: the movement keys (33 to 37) are bits 1 and 2 of columns 3, 4, 11 and 12, with keys 20,
++    ; 21 and 31; every other key is in another column (KB_SO's high four bits), or is bit 0 or 3 of those four (its low four)
++    LDA KB_SO
++    CMP #$10
++    BCS pk_all                  ; a key in another column
++    BIT kb_fire
++    BMI pk_all
++    TAX
++    BNE pk_all                  ; bit 0 or 3 of a movement column
++    LDA KB_PK
++    BEQ pk_none                 ; no key of the game's is down
++    ; only keys 37 to 33, 31, 21 and 20 can be down: the others are not looked at.  Each by its bit of KB_PK, shifted out of A
++    ; (pk_dn8 keeps A in pk_t; a key's function returns here)
++    ASL A
++    BCC pk_y37
++.pk_d37
++    LDX #37
++    JSR pk_dn8
++    LDA pk_t
++.pk_y37
++    ASL A
++    BCC pk_y36
++.pk_d36
++    LDX #36
++    JSR pk_dn8
++    LDA pk_t
++.pk_y36
++    ASL A
++    BCC pk_y35
++.pk_d35
++    LDX #35
++    JSR pk_dn8
++    LDA pk_t
++.pk_y35
++    ASL A
++    BCC pk_y34
++.pk_d34
++    LDX #34
++    JSR pk_dn8
++    LDA pk_t
++.pk_y34
++    ASL A
++    BCC pk_y33
++.pk_d33
++    LDX #33
++    JSR pk_dn8
++    LDA pk_t
++.pk_y33
++
++    ASL A
++    BCC pk_y31
++.pk_d31
++    LDX #31
++    JSR pk_dn8
++    LDA pk_t
++.pk_y31
++
++    ASL A
++    BCC pk_y21
++.pk_d21
++    LDX #21
++    JSR pk_dn8
++    LDA pk_t
++.pk_y21
++    ASL A
++    BCC pk_y20
++.pk_d20
++    LDX #20
++    JSR pk_dn8
++.pk_y20
++.pk_none
++    JMP pk_exit
++.pk_all
++    ; (g85, plan section 85) every key, by tables, 37 down to 0: key K is down if its byte, KB_PREV + pk_dc(K) (its column of KB_BUF;
++    ; KB_PK for the eight; PK_F, the fire key's history copied there, for key 13), AND pk_m(K) is not 0; and held if its held byte,
++    ; KB_PREV + pk_hc(K) (its column of KB_PREV; KB_PKH; PK_FH, the history shifted left: bit 6 into bit 7), has the same bit.  The
++    ; functions read Y: it is kept in pk_y round the loop.  X, C and V at each function as the unrolled code had them (A and N/Z are
++    ; not read there; nothing here touches V).  A key function never writes kb_fire, so its copy is taken once
++    LDA kb_fire
++    STA PK_F
++    ASL A
++    STA PK_FH
++    STY pk_y
++    LDY #37
++    BNE pk_lp                   ; (always)
++.pk_hit
++    LDX pk_hc,Y                 ; its held byte (the cold area's table: read only for a key down)
++    AND KB_PREV,X
++    CMP #1                      ; C = held
++    STY pk_t
++    TYA
++    TAX                         ; X = the key
++    LDY pk_y
++.pk_call                        ; (the every-key way's one call: min/h/kbtest.mjs counts the calls in pk_down)
++    JSR pk_down
++    STY pk_y
++    LDY pk_t
++    DEY
++    BMI pk_out
++    TYA                         ; (the loop is two keys a pass: odd keys in its first half, even in its second)
++    LSR A
++    BCC pk_lp2
++.pk_lp
++    LDX pk_dc,Y                 ; the key's byte: KB_PREV + this
++    LDA KB_PREV,X
++    AND pk_m,Y
++    BNE pk_hit
++    DEY
++.pk_lp2
++    LDX pk_dc,Y
++    LDA KB_PREV,X
++    AND pk_m,Y
++    BNE pk_hit
++    DEY
++    BPL pk_lp
++.pk_out
++    LDY pk_y
++.pk_exit
++    LDA KB_BUF+0                ; the fire key's history: this read's bit in at the top
++    AND #8
++    CMP #8
++    ROR kb_fire
++    LDA #1                      ; the next read is asked for: the slot's copy and read, once
++    STA KB_REQ
++    LDX #$FF
++    STX key_number              ; = $FF, as the original's DEC left it (zp &AC is gated state)
++    INX                         ; X=0, as the original's last LDX key_number left it
++    RTS
++.kb_fire    EQUB 0              ; the fire key's history (process_keys)
++.pk_t       EQUB 0              ; (process_keys: the packed keys still to test, KB_PK shifted, across a key's function)
++.pk_hm      EQUB $01,$02,0,0,0,0,0,0,0,0,0,$04,0,$08,$10,$20,$40,$80   ; (pk_dn8: key 20 ... 37's bit in KB_PKH)
++.pk_y       EQUB 0              ; (g85: pk_all: Y, kept for the key functions)
++.pk_dc                          ; (g85: pk_all) each key's down byte, KB_PREV + this: KB_BUF + its column, KB_PK (&3F), PK_F (&4C)
++    EQUB $30, $33, $3C, $3B, $3A, $39, $38, $37, $36, $35, $34, $34, $38, $4C, $35, $31, $30, $32, $31, $35, $3F, $3F, $3D, $3D, $37, $36, $38, $39, $34, $36, $35, $3F, $39, $3F, $3F, $3F, $3F, $3F
++.pk_m                           ; (g85: pk_all) its bit
++    EQUB $02, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $04, $80, $02, $01, $01, $02, $02, $04, $01, $02, $04, $02, $02, $02, $02, $02, $08, $08, $08, $04, $08, $08, $10, $20, $40, $80
++.pk_dn8                         ; a key of the eight down (X): A, the packed keys after it, kept; C = held, by its bit of KB_PKH;
++    STA pk_t                    ; into pk_down (its function returns to process_keys, which takes A back from pk_t)
++    LDA KB_PKH
++    AND pk_hm-20,X
++.pk_cmp
++    CMP #1
++.pk_down
+     LDA function_table_h,X      ; get routine pointer MSB (plus
+                                 ; flag... see table)
+     ROR A                       ; put held flag into bit 7; put table
+@@ -5615,8 +5772,9 @@
+ ;; (nothing)
+ .change_to_weapon
+     DEX
+-    BIT keys_pressed+shift_key_index ; is SHIFT pressed?
+-    BMI transfer_energy                         ; if so, transfer energy
++    LDA KB_BUF+13               ; (MIN: Shift's column and bit; A is not used on either way: TXA follows)
++    AND #8
++    BNE transfer_energy
+     TXA
+     BEQ L2CF4 ; no need to test if the jetpack is present
+     CMP #$06
+@@ -6852,13 +7010,22 @@
+     LSR game_paused
+     JSR L3581 ; wait for COPY to be released
+ .L357C
+-    BIT keys_pressed+pause_key_index
+-    BPL L357C ; then pressed
++    JSR p_kb_read               ; (MIN: the wait asks for a read of the matrix and waits for the slot that makes it)
++    BEQ L357C
+ .L3581
+-    BIT keys_pressed+pause_key_index
+-    BMI L3581 ; then released again
++    JSR p_kb_read
++    BNE L3581
+     ROR game_paused
+     RTS
++.p_kb_read                      ; Z clear: the pause key (COPY: column 0, bit 1) is down, at a read made since this was called
++    LDA #1
++    STA KB_REQ
++.p_kb_w
++    LDA KB_REQ
++    BNE p_kb_w
++    LDA KB_BUF+0
++    AND #2
++    RTS
+ .player_can_move
+     equb $FF
+ .allow_screen_redrawing
+@@ -7109,7 +7276,13 @@
+     BNE L37E6
+     LDA object_onscreen
+     ORA collided_in_last_cycle
+-    ORA keys_pressed+ctrl_key_index
++    STA player_crawling         ; (MIN: Ctrl's column and bit: bit 7 as the original's history has it; only bit 7 of player_crawling is read)
++    LDA KB_BUF+13
++    AND #4
++    BEQ p_cr_n
++    LDA #$80
++.p_cr_n
++    ORA player_crawling
+     STA player_crawling
+ .L37E6
+     JSR compare_extra_with_a_and_f
+@@ -7658,10 +7831,13 @@
+     JSR compare_extra_with_a_and_f
+     CMP #$05
+     BCS L3BCC
+-    LDA #$F6
+-    BIT keys_pressed+boost_key_index ; @_pressed                                   ; is the booster pressed?
+-    BPL L3BA3
++    LDA KB_BUF+3                ; (MIN: the booster key's column and bit; C is kept for the ADC, as BIT kept it)
++    AND #4
++    BEQ p_bp_n
+     LDA #$F0
++    EQUB &2C
++.p_bp_n
++    LDA #$F6
+ .L3BA3
+     ADC this_object_weight
+     ASL A
+@@ -10020,7 +10196,7 @@
+ .L4A68
+     DEC autofire_timeout
+     BNE L4A70
+-    LSR keys_pressed+fire_key_index ; fire_pressed
++    LSR kb_fire                 ; (MIN: the fire key's own history: process_keys)
+ .L4A70
+     LDA player_bullet                                   ; has the player fired the discharge device?
+     BPL L4A87 ; if not, leave

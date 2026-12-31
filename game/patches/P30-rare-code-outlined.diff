@@ -1,0 +1,260 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2947,6 +2947,9 @@
+     EOR square_y
+     AND #$1A
+     BNE L1913
++    JMP o_y10                   ; (BY: rare, outlined to the cold area)
++; Area: cold
++.o_y10
+     TYA
+     LDY zp_various_9c
+     EOR background_lookup+7,Y
+\ No newline at end of file
+@@ -2956,6 +2959,9 @@
+     AND #$07
+     TAX
+     LDA background_lookup+17,X
++    JMP r_y10
++; Area: hot
++.r_y10
+ .p_g_bl7
+     EOR background_lookup+7,Y
+     JMP dbg_post
+\ No newline at end of file
+@@ -4097,6 +4103,9 @@
+ .not_player3
+     CMP #$10 ; half way through the teleport, change the square
+     BNE no_teleport_square_change
++    JMP o_y09                   ; (BY: rare, outlined to the cold area)
++; Area: cold
++.o_y09
+     LDX current_object
+     BNE not_player4                                 ; is it the player?
+     STX player_teleporting_flag
+\ No newline at end of file
+@@ -4105,6 +4114,9 @@
+ .p_ob8b_r                    ; (g84: o_b8b returns here)
+     JSR play_sound                                  ; teleporting noise
+     equb $33,$F3,$63,$F3; sound data
++    JMP r_y09
++; Area: hot
++.r_y09
+ .no_teleport_square_change
+     DEC this_object_timer                             ; decrement timer for teleporting object
+     JMP L1D2E
+\ No newline at end of file
+@@ -5228,6 +5240,9 @@
+ .process_screen_background_flash
+     LDY screen_background_flash_counter         ; is the background flashing?
+     BEQ p_rts_flash ; if not, leave
++    JMP o_y08                   ; (BY: rare, outlined to the cold area)
++; Area: cold
++.o_y08
+     DEC screen_background_flash_counter
+     BEQ L1FA6 ; if the counter has run out, use &07
+     JSR increment_timers
+\ No newline at end of file
+@@ -5239,6 +5254,9 @@
+     SBC #1                      ; takes it (min/lowfx.6502) for the next field, whose window then shows colour 8 white (pf/water.6502):
+     AND #16                     ; A = 0 -> $FF/$FE -> 16; A = 7 -> 6/5 -> 0 (either carry)
+     STA FL_W
++    RTS                         ; (BY: the bank's next instruction is an RTS)
++; Area: hot
++.r_y08                          ; (BY: a named label, so that the tag above starts a block)
+ .p_rts_flash
+     RTS
+ .is_it_supporting_anything_collidable
+\ No newline at end of file
+@@ -6181,6 +6199,9 @@
+     LDA current_object_rotator
+     AND #$3F
+     BNE npc_fast_absorb                              ; search for targets once every &40 cycles
++    JMP o_y07                   ; (BY: rare, outlined to the cold area)
++; Area: cold
++.o_y07
+     LDA npc_find_a,X
+     LDY npc_find_y,X
+     JSR find_target
+\ No newline at end of file
+@@ -6216,8 +6237,12 @@
+     LDX npc_type
+     LDA npc_absorb_lookup,X                        ; find out what it likes to eat
+     JSR absorb_object                           ; is it touching such an object?
+-    BNE L281E
++    BNE q_y07
+     INC npc_fed                                 ; if so, mark it as being fed
++.q_y07
++    JMP r_y07
++; Area: hot
++.r_y07
+ .L281E
+     LDX npc_type
+     LDY npc_bit_flags_lookup,X
+\ No newline at end of file
+@@ -6581,6 +6606,9 @@
+     LDX #$FE ; same exit X, N, Z as the old DEX:DEX loop exit
+     RTS
+ .dws_wrap                                       ; this_object_x = 0, 1, &FE or &FF: the original's rolled loop, as it was (the
++    JMP o_y06                   ; (BY: rare, outlined to the cold area)
++; Area: cold
++.o_y06
+     LDA this_object_x                           ; 8-bit sums wrap: x = 1 accepts 0..2; x = 0, &FE, &FF accept nothing)
+     CLC
+     ADC #$02
+\ No newline at end of file
+@@ -6609,6 +6637,7 @@
+     JMP dws_wn
+ .leave_supporting
+     JMP do_object_wall_collisions
++; Area: hot
+ .determine_what_supporting
+     LDY this_object_y
+     DEY
+\ No newline at end of file
+@@ -10205,11 +10234,15 @@
+     BNE avoiding_target                             ; are we avoiding the target?
+     JMP get_object_x_y_to_tx_ty                     ; if not, store its position in tx, ty
+ .avoiding_target
++    JMP o_y05                   ; (BY: rare, outlined to the cold area)
++; Area: cold
++.o_y05
+     JSR get_angle_between_objects                   ; get the angle between us and the target
+     EOR #$80 ; use the opposite direction
+     STA angle
+     LDA #$7F ; angle randomness = &7f
+     JMP choose_route_to_target_a
++; Area: hot
+ .target_too_far
+     LDA this_object_target
+     BPL L3D25 ; if &80 set, unflag both &80 and &40
+\ No newline at end of file
+@@ -10399,6 +10432,9 @@
+     ASL A
+     LDA background_objects_data,Y
+     BPL L3E4D ; is the object already present?
++    JMP o_y20                   ; (BY: rare, outlined to the cold area)
++; Area: cold
++.o_y20
+     PHP
+     TXA
+ .p_sx_3E33                    ; (section 92: a stray object type's handler index lands here, as in the original)
+\ No newline at end of file
+@@ -10413,7 +10449,12 @@
+     PLA
+     TAX
+     PLP
+-    BMI L3E4D
++    BPL q_y20                   ; (BY: in the cold area: the BMI L3E4D by a JMP)
++    JMP L3E4D
++.q_y20
++    JMP r_y20
++; Area: hot
++.r_y20
+ .L3E48
+     ADC timer_4                                       ; increment_timers inlined (hot caller)
+     ADC timer_1
+\ No newline at end of file
+@@ -10436,6 +10477,9 @@
+     BCC L3E88
+     AND #$06
+     BNE L3E88
++    JMP o_y04                   ; (BY: rare, outlined to the cold area)
++; Area: cold
++.o_y04
+     LDX new_object_type_pointer
+     LDA background_objects_type,X
+     LDY zp_various_a2
+\ No newline at end of file
+@@ -10454,6 +10498,9 @@
+     LSR A
+     STA object_stack_x_low,Y
+     CLC
++    RTS                         ; (BY: the bank's next instruction is an RTS)
++; Area: hot
++.r_y04                          ; (BY: a named label, so that the tag above starts a block)
+ .L3E87
+     RTS
+ .L3E88
+\ No newline at end of file
+@@ -10516,6 +10563,9 @@
+     CLC
+     ADC zp_various_9c ; door_type
+     JSR pull_objects_in_from_tertiary_stack
++    JMP o_y03                   ; (BY: rare, outlined to the cold area)
++; Area: cold
++.o_y03
+     PLA
+     ASL A
+     STA object_stack_ty,Y
+\ No newline at end of file
+@@ -10525,6 +10575,9 @@
+     STA object_stack_extra,Y
+     LDA zp_various_a3
+     JSR p_wbs_tx_y              ; (P19: STA object_stack_tx,Y, marked if Y is the object being processed: for the ty store above too)
++    RTS                         ; (BY: the bank's next instruction is an RTS)
++; Area: hot
++.r_y03                          ; (BY: a named label, so that the tag above starts a block)
+ .L3EE2
+     RTS
+ ;;  called with:
+\ No newline at end of file
+@@ -12346,18 +12399,25 @@
+     JSR chatter_subroutine                          ; absorb crystals and listen for whistle 1
+     LDA this_object_timer                             ; has whistle 1 been played?
+     BPL L48C0
++    JMP o_y21                   ; (BY: rare, outlined to the cold area)
++; Area: cold
++.o_y21
+     STA this_object_energy                            ; if so, give chatter energy
+     DEC chatter_energy_level                        ; reduce reserve energy
+-    BMI L48BD ; if no reserve energy, keep inactive
++    BPL q_y21                   ; (BY: in the cold area: the BMI L48BD by a JMP)
++    JMP L48BD ; if no reserve energy, keep inactive
++.q_y21
+     LDA #$01 ; &01 = active chatter
+     equb $2C; BIT &xxxx                                               ; otherwise activate chatter
+ .deactivate_chatter
+     LDA #$38 ; &38 = inactive chatter
+     JMP convert_object_to_another
++; Area: hot
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+ ;;  Y = this_object_supporting ; CPY #&00
++; Area: cold
+ .handle_chatter_active
+     JMP o_c36b                   ; (g84: outlined, rare: o_c36b)
+ .p_oc36b_r                    ; (g84: o_c36b returns here)
+\ No newline at end of file
+@@ -12391,6 +12451,7 @@
+     STA this_object_target
+ .L4954
+     JMP thrust_towards_player
++; Area: hot
+ ; Area: cold
+     ; (unreachable RTS after JMP removed)
+ .switch_effects_table
+\ No newline at end of file
+@@ -12966,6 +13027,9 @@
+     SEC
+     LDX object_being_fired
+     BMI L4CA8h                      ; no control fired: carry set, as the routine would leave it
++    JMP o_y01                   ; (BY: rare, outlined to the cold area)
++; Area: cold
++.o_y01
+     STA door_data_pointer_store
+     LDA #rcd_type
+     JSR has_object_been_hit_by_other
+\ No newline at end of file
+@@ -12974,6 +13038,9 @@
+     JSR toggle_door_locked_state                    ; if so, toggle its lock
+ .L4CA8
+     LDA door_data_pointer_store
++    JMP r_y01
++; Area: hot
++.r_y01
+ .L4CA8h
+     ROR A                           ; A = the data pointer, C = 1: the store's ROR done in the register
+     STA door_data_pointer_store
+\ No newline at end of file

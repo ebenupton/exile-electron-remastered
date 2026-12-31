@@ -1,0 +1,29 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -6480,7 +6480,7 @@
+ 
+ .zero_memory_and_loop_endlessly
+ .L28D4
+-    BMI L28D4 ; endless loop
++    BMI L28D4 ; endless loop ; port: ok (nothing falls through)
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+@@ -8713,7 +8713,7 @@
+     LDY current_object
+ .L355B
+     SEC
+-    LDA object_stack_x,Y
++    LDA object_stack_x,Y  ; port: ok
+     SBC #$04
+     SBC screen_offset_x                               ; (cam, plan section 76: the spawning view S_s, not the target)
+     {                               ; (INLX) make_positive in line: the same instructions, the RTS gone (C = 0 out is read below)
+@@ -8724,7 +8724,7 @@
+ .lg_inlx_p1
+     }
+     STA zp_various_9d ; tmp
+-    LDA object_stack_y,Y
++    LDA object_stack_y,Y  ; port: ok
+     SBC #$01
+     SBC screen_offset_y                               ; (cam)
+     {                               ; (INLX) make_positive in line: the same instructions, the RTS gone (C = 0 out is read below)

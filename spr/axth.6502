@@ -1,0 +1,32 @@
+\ axth.6502 (o5) -- the AUX thunks: assembled here at TH_AX in the sprite bank, the same bytes copied to AUX at TH_AX by
+\ main/mkbanks.py.  Each pages AUX (cur_bank first, so that a display end meanwhile pages it again: main/low2.6502 lw_iq), calls
+\ its routine there, and pages the sprite bank back the same way; the instruction after each STA &FE05 is fetched from the
+\ other bank, whose copy is the same.
+.th_span                        \ (the executor's, interrupts on, cur_bank the sprite bank's) A = the span's first line's place in
+    LDX AX_BANK                 \ its cell: AUX's ax_span
+    STX TH_CUR
+    STX &FE05
+    JSR ax_span
+    LDA TH_SPB
+    STA TH_CUR
+    STA &FE05
+    RTS
+ASSERT th_span = TH_SPAN
+.th_ct                          \ (the foreground's) A = the palette, X = the table, Y = across: AUX's ax_ct
+    PHA
+    LDA AX_BANK
+    STA TH_CUR
+    STA &FE05
+    PLA
+    JSR ax_ct
+    LDA TH_SPB
+    STA TH_CUR
+    STA &FE05
+    RTS
+ASSERT th_ct = TH_CT
+.th_act                         \ (port4, the foreground's: the spr bank's plot logic ends here) the hot bank paged and its sp_act entered:
+    LDA TH_SPB                  \ X = the act; its RTS returns into TH_SPDRAW (the same bytes in every bank)
+    STA TH_CUR
+    STA &FE05
+    JMP sp_act
+ASSERT th_act = TH_ACT

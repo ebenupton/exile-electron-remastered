@@ -1,5 +1,0 @@
-# routines copied to each of their call sites (tools/inline.py --clone): small, hot leaves.
-# A call and return costs 19 cycles on the Electron (tools/callprice.py prices them).
-make_positive           # 38 calls a loop, 35 sites, 7 bytes
-make_positive_cmp_0     # 20 calls a loop (it falls into make_positive)
-prevent_overflow        # 22 calls a loop, 12 sites, 6 bytes

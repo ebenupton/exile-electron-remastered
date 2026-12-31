@@ -1,0 +1,182 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -3551,6 +3551,22 @@
+     INC explosion_timer
+ .L19E7
+     JMP main_loop               ; go round the loop again
++.object_times_17                ; Port: current_object * 17 (current_object is 0..15), for current_object_rotator
++    equb 0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255
++.do_wind_motion_hot             ; Port: the particle part of do_wind_motion and add_wind_like_particles (copied: the
++    LDY #$6E                    ; original is in the cold bank); the call site tests the wind. &6e = wind particles
++    LDX #$02
++.p_dwm_loop
++    LDA this_object_x_low,X
++    SBC #$40
++    STA this_object_x_centre_low_OR_particle_x_low,X
++    LDA this_object_x,X
++    SBC #$00
++    STA this_object_x_centre_OR_particle_x,X
++    DEX
++    DEX
++    BEQ p_dwm_loop
++    JMP add_particle
+ .handle_background_object
+     TSX
+     STX copy_of_stack_pointer
+@@ -4434,7 +4450,13 @@
+     ROR this_object_offscreen
+     LDA this_object_flags
+     AND #$10 ; is the object teleporting?
+-    BEQ not_teleporting
++    BNE p_tele                                      ; Port: the rare teleporting block is out of line below, so the common case falls through
++.not_teleporting
++    LDA this_object_y
++    CMP #$4F ; is the object below y = &4f;
++    BCC p_nw_go                                     ; (Port: no_wind is out of a branch's reach now)
++    JMP no_wind                                     ; if so, there's no wind
++.p_tele
+     LDA this_object_timer
+     BEQ L1C3E
+     CMP #$11
+@@ -4473,18 +4495,35 @@
+     AND #$EF
+     STA this_object_flags
+     JSR gain_one_energy_point
+-.not_teleporting
+-    LDA this_object_y
+-    CMP #$4F ; is the object below y = &4f;
+-    BCS no_wind                                     ; if so, there's no wind
+-    LDA #$00
+-    STA velocity_x
+-    STA velocity_y
+-    LDA this_object_y                                 ; consider wind for (y - &4e) first
+-    SBC #$4E
++    BNE not_teleporting
++.p_nw_go
++    LDX #$00                                          ; A still = this_object_y (from the CMP #$4F test)
++    STX velocity_x
++    STX velocity_y
++    EOR #$FF                                          ; the y pass: y < &4F always, so y-&4F is always negative and make_positive always negated it: &4F-y = (y EOR &FF) + &50 (C=0 here from the BCC taken above; do this before the LSR, which would clobber C)
++    ADC #$50
++    LSR zp_various_9d                                 ; SBC #$4E with C=0 and y < &4F always borrowed, so the ROR was an LSR (this does not change A; CMP sets C next)
++    CMP #$1E
++    BCC wind_h1
+     LDX #$02
+-.wind_loop
+-    LDY this_object_weight
++    BCS wind_cold
++.wind_h1
++    LDA this_object_x                                 ; consider wind for (x - &9b) next (C = 0: the BCC was taken)
++    SBC #$9B
++.wind_loop                                          ; the x pass, X = 0
++    ROR zp_various_9d
++    TAY                             ; N, Z from A as CMP #$00 gave (Y is dead here, annotation w_0075 line 6323 out:AXN); make_positive then clears C
++    {                               ; make_positive inline, CLC moved into the negating path (carry is dead at the join: CMP follows)
++    BPL p_wind_pos
++    EOR #$FF
++    CLC
++    ADC #$01
++.p_wind_pos
++    }
++    CMP #$1E
++    BCC wind_h2
++.wind_cold
++    LDY this_object_weight                          ; loaded after the early exit: Y is dead on the L1C87 path
+     INY
+     ROR zp_various_9d
+     JSR make_positive_cmp_0
+@@ -4518,7 +4557,93 @@
+     DEX
+     DEX
+     BEQ wind_loop
+-    JSR do_wind_motion
++    BNE wind_wia                    ; X = $FE here, so always taken (cold path of the x pass only)
++.wind_h2
++    LDA velocity_y                  ; y pass writes velocity_y only), and with velocity_y 0 too the inlined calculate_angle below works on (0, 0)
++    BNE wind_h2s                    ; and leaves constants: some_kind_of_velocity 0, angle &1F (the quotient &8F rotated, angle_modification_table + 7 = 0),
++    STA some_kind_of_velocity       ; the three sign bits 7, V = 0 from its last SBC, and timer_2 / 2 >= 0 always skips the wind.  A, X, Y, C, N, Z
++    LDA #$1F                        ; are dead at no_wind (loaded there; CPY #0 before the handler); ca_tmp and wia_or + 1 are scratch written
++    STA angle                       ; before every read, so they are not stored)
++    LDA velocity_signs_OR_pixel_colour
++    ASL A
++    ASL A
++    ASL A
++    ORA #$07
++    STA velocity_signs_OR_pixel_colour
++    CLV
++    BVC no_wind                     ; (always)
++.wind_h2s
++    LDA this_object_x               ; Port: the x pass's hot exit: no DEX/DEX/BEQ (X is dead from here on: in: sets at wia exclude X)
++    SBC #$9B
++.wind_wia
++    SEC                             ; Port: calculate_angle_from_velocities (get_opposite_velocities + calculate_angle) inlined here: JSR/RTS gone
++    LDX #$06                        ; X (dead here) carries the three sign bits: bit2 = vy>=0, bit1 = vx>=0, bit0 = |x|>=|y|
++    LDA velocity_x+2
++    BPL wia_y
++    EOR #$FF
++    ADC #$00
++    DEX
++    DEX
++    DEX
++    DEX
++.wia_y
++    STA some_kind_of_velocity
++    SEC
++    LDA velocity_x
++    BPL wia_x
++    EOR #$FF
++    ADC #$00
++    DEX
++    DEX
++.wia_x
++    CMP some_kind_of_velocity
++    BCC wia_nsw
++    INX
++    TAY
++    LDA some_kind_of_velocity
++    STY some_kind_of_velocity
++.wia_nsw
++    ASL A
++    CMP some_kind_of_velocity
++    LDY #$10
++    BCC *+5
++    SBC some_kind_of_velocity
++    INY
++    STY ca_tmp
++    ASL A
++    CMP some_kind_of_velocity
++    BCC *+4
++    SBC some_kind_of_velocity
++    ROL ca_tmp
++    ASL A
++    CMP some_kind_of_velocity
++    BCC *+4
++    SBC some_kind_of_velocity
++    ROL ca_tmp
++    ASL A
++    CMP some_kind_of_velocity
++    BCC *+4
++    SBC some_kind_of_velocity
++    ROL ca_tmp
++    ASL A
++    CMP some_kind_of_velocity
++    LDA ca_tmp
++    ROL A
++    EOR angle_modification_table,X
++    STA angle
++    STX wia_or+1                    ; SMC: the sign bits become the ORA operand below
++    LDA velocity_signs_OR_pixel_colour
++    ASL A
++    ASL A
++    ASL A
++.wia_or
++    ORA #$00                        ; SMC: operand = the 3 sign bits (what three ROLs of the byte used to insert)
++    STA velocity_signs_OR_pixel_colour
++    LDA timer_2
++    LSR A
++    CMP some_kind_of_velocity
++    BCS no_wind
++    JSR do_wind_motion_hot      ; Port: a copy in this bank (do_wind_motion is in the cold bank, and
+ .no_wind
+     LDX this_object_data_pointer ; ; this_object_data_pointer
+     LDA background_objects_data,X ; object_data

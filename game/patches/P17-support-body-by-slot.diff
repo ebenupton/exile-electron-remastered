@@ -1,0 +1,257 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -6737,23 +6737,25 @@
+     STA L2A85+1 ; self modifying code
+     SBC #$02
+     STA L2A81+1 ; self modifying code
+-    LDY #$EF
++    LDY #$FF                                    ; (02: Y is the slot, 0..15)
+ .dws_wn
+     INY
++    CPY #$10
+     BEQ leave_supporting                        ; have we looked at all sixteen objects? if so, get out
+-    LDA background_objects_handler_lookup+179,Y
++    LDA object_stack_x,Y
+ .L2A81
+     CMP #$52 ; modified to be CMP #(this_object_x - 1)
+     BCC dws_wn ; is the other object near us? if not, continue loop
+ .L2A85
+     CMP #$54 ; modified to be CMP #(this_object_x + 2)
+     BCS dws_wn ; is the other object near us? if not, continue loop
+-    TYA                                         ; an object does not support itself! (the original's test, here before the y
+-    ADC #$10                                    ; test: neither has a side effect.  C = 0 from the BCS)
+-    SBC current_object
++    CPY current_object                          ; an object does not support itself! (02: the slot itself; A and the flags are dead: SEC and the body's LDA follow)
+     BEQ dws_wn
+     SEC                                         ; dws_body wants C = 1
+-    JSR dws_body                                ; comes back with Y kept (A and X are the unrolled scan's reloads: not used here)
++    JSR dws_body                                ; (02: comes back with Y the slot, or &F0 + slot after a collision's LDY)
++    TYA
++    AND #$0F
++    TAY
+     JMP dws_wn
+ .leave_supporting
+     JMP do_object_wall_collisions
+\ No newline at end of file
+@@ -6784,112 +6786,112 @@
+     BCS dws_n1
+     CMP object_stack_x+0                       ; (the opcode dws_unp and the patch above write: dws_chain+5+15*slot)
+     BCC dws_n1
+-    LDY #$F0
++    LDY #$00
+     JSR dws_body
+ .dws_n1
+     CPX object_stack_x+1
+     BCS dws_n2
+     CMP object_stack_x+1
+     BCC dws_n2
+-    LDY #$F1
++    LDY #$01
+     JSR dws_body
+ .dws_n2
+     CPX object_stack_x+2
+     BCS dws_n3
+     CMP object_stack_x+2
+     BCC dws_n3
+-    LDY #$F2
++    LDY #$02
+     JSR dws_body
+ .dws_n3
+     CPX object_stack_x+3
+     BCS dws_n4
+     CMP object_stack_x+3
+     BCC dws_n4
+-    LDY #$F3
++    LDY #$03
+     JSR dws_body
+ .dws_n4
+     CPX object_stack_x+4
+     BCS dws_n5
+     CMP object_stack_x+4
+     BCC dws_n5
+-    LDY #$F4
++    LDY #$04
+     JSR dws_body
+ .dws_n5
+     CPX object_stack_x+5
+     BCS dws_n6
+     CMP object_stack_x+5
+     BCC dws_n6
+-    LDY #$F5
++    LDY #$05
+     JSR dws_body
+ .dws_n6
+     CPX object_stack_x+6
+     BCS dws_n7
+     CMP object_stack_x+6
+     BCC dws_n7
+-    LDY #$F6
++    LDY #$06
+     JSR dws_body
+ .dws_n7
+     CPX object_stack_x+7
+     BCS dws_n8
+     CMP object_stack_x+7
+     BCC dws_n8
+-    LDY #$F7
++    LDY #$07
+     JSR dws_body
+ .dws_n8
+     CPX object_stack_x+8
+     BCS dws_n9
+     CMP object_stack_x+8
+     BCC dws_n9
+-    LDY #$F8
++    LDY #$08
+     JSR dws_body
+ .dws_n9
+     CPX object_stack_x+9
+     BCS dws_n10
+     CMP object_stack_x+9
+     BCC dws_n10
+-    LDY #$F9
++    LDY #$09
+     JSR dws_body
+ .dws_n10
+     CPX object_stack_x+10
+     BCS dws_n11
+     CMP object_stack_x+10
+     BCC dws_n11
+-    LDY #$FA
++    LDY #$0A
+     JSR dws_body
+ .dws_n11
+     CPX object_stack_x+11
+     BCS dws_n12
+     CMP object_stack_x+11
+     BCC dws_n12
+-    LDY #$FB
++    LDY #$0B
+     JSR dws_body
+ .dws_n12
+     CPX object_stack_x+12
+     BCS dws_n13
+     CMP object_stack_x+12
+     BCC dws_n13
+-    LDY #$FC
++    LDY #$0C
+     JSR dws_body
+ .dws_n13
+     CPX object_stack_x+13
+     BCS dws_n14
+     CMP object_stack_x+13
+     BCC dws_n14
+-    LDY #$FD
++    LDY #$0D
+     JSR dws_body
+ .dws_n14
+     CPX object_stack_x+14
+     BCS dws_n15
+     CMP object_stack_x+14
+     BCC dws_n15
+-    LDY #$FE
++    LDY #$0E
+     JSR dws_body
+ .dws_n15
+     CPX object_stack_x+15
+     BCS dws_n16
+     CMP object_stack_x+15
+     BCC dws_n16
+-    LDY #$FF
++    LDY #$0F
+     JSR dws_body
+ .dws_n16
+     JMP do_object_wall_collisions               ; (leave_supporting, for the unrolled scan)
+\ No newline at end of file
+@@ -6903,19 +6905,19 @@
+     RTS
+ .dws_body                                       ; Y = &F0 + slot, C = 1; the other's x is in range
+ .p_ws_body
+-    LDA background_objects_handler_lookup+214,Y
++    LDA object_stack_y,Y
+ .L2A8C
+     SBC #$53 ; modified to be SBC #(this_object_y - 1)
+     CMP #$03
+     BCS dws_ra ; is the other object near us? if not, continue loop (X is untouched: only A to reload)
+-    LDX background_objects_handler_lookup+146,Y
++    LDX object_stack_sprite,Y
+     LDA sprite_width_lookup,X
+     STA zp_various_9b ; supporting_object_width
+     LDA sprite_height_lookup,X
+     STA zp_various_9d ; supporting_object_height
+-    LDA background_objects_handler_lookup+214,Y
++    LDA object_stack_y,Y
+     STA temp_a_OR_supporting_object_xy
+-    LDA background_objects_handler_lookup+197,Y
++    LDA object_stack_y_low,Y
+ ;; the y direction, then the x direction, unrolled (Port): immediate granularities, direct zero page
+     ORA #$07                           ; (support_granularity_y_or)
+     SEC
+\ No newline at end of file
+@@ -6971,7 +6973,7 @@
+ .p_lg_inl_cns                    ; (INL) also the target of the BPL below sup_j2 for MIN (L2B2F is out of its reach)
+     JMP consider_next_support
+ .p_lb3
+-    LDA background_objects_handler_lookup+162,Y
++    LDA object_stack_x_low,Y
+     ORA #$0F                           ; (support_granularity_x_or)
+     TAX                                ; Port: X (dead here) holds A, so C1 can be re-made by CPX below (no PHP/PLP)
+     SEC
+\ No newline at end of file
+@@ -6980,7 +6982,7 @@
+     CLC
+     SBC #$0F
+     STA support_delta_x_low+0
+-    LDA background_objects_handler_lookup+179,Y
++    LDA object_stack_x,Y
+     STA temp_a_OR_supporting_object_xy ; Port: loaded after the low byte, so no reload of the temp (it is still stored: gated state at &98)
+     SBC #$00 ; is support_y > this_y_max ?
+     CPX this_object_x_max_low+0         ; C = (X >= x_max_low) = the carry the first SBC produced (was PLP)
+\ No newline at end of file
+@@ -7011,12 +7013,12 @@
+     STA support_overlap_x_OR_wall_y_start_lookup_pointer_4+0
+     ORA support_overlap_x_low_OR_wall_sprite+0
+     BEQ L2B2F ; (a JMP consider_next_support, in range)
+-    LDA background_objects_handler_lookup+179,Y
++    LDA object_stack_x,Y
+     STA temp_a_OR_supporting_object_xy
+     LDX current_object                          ; we've found two objects which overlap
+-    TYA ; X = current_object
+-    CLC
+-    ADC #$10 ; A = supporting_object
++    TYA                                         ; (02: Y is the slot)
++    SEC                                         ; A = supporting_object, with Z, N, C = 1 and V = 0 as the ADC #$10 of &F0 + slot left them
++    SBC #$00
+     BNE L2B03 ; is the player being supported
+     CPX object_held                                     ; by the object they're holding?
+     BEQ L2B2F ; if so, ignore this and continue loop
+\ No newline at end of file
+@@ -7051,12 +7053,12 @@
+     STA timer_2
+     ADC timer_4
+     STA timer_4
+-    ORA weapon_energy_h+2,Y
++    ORA object_stack_supporting,Y
+     BPL L2B27 ; only note the support in the stack half the time
+     LDA current_object
+-    STA weapon_energy_h+2,Y
++    STA object_stack_supporting,Y
+ .L2B27
+-    LDX background_objects_handler_lookup+130,Y
++    LDX object_stack_type,Y
+     LDA object_gravity_flags,X
+     BPL L2B32 ; is the other object intangible?
+ .L2B2F
+\ No newline at end of file
+@@ -7073,7 +7075,9 @@
+     ROR zp_various_9e ; support_weight_direction
+     JSR make_negative
+     STA other_object_weight_OR_support_weight_delta
+-    STY other_object_minus_10_OR_this_object_width_divided_32 ; other_object_minus_10
++    TYA                                         ; (02: zero page &AB keeps the original's &F0 + slot; A is dead: LDA #$FF below)
++    ORA #$F0
++    STA other_object_minus_10_OR_this_object_width_divided_32 ; other_object_minus_10
+     LDX #$06 ; in y direction first (X = 6), then x direction (X = 4)
+     LDA #$FF
+     STA zp_various_9c ; biggest_overlap
+\ No newline at end of file

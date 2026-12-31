@@ -1,0 +1,255 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -1495,16 +1495,6 @@
+     equb $FF
+ ; Area: cold
+ ; Area: low
+-.plot_sprite_screen_location_offsets_low
+-    equb $00
+-    equb $EA
+-    equb $00
+-    equb $EA
+-.plot_sprite_screen_location_offsets
+-    equb $00
+-    equb $EA
+-    equb $00
+-    equb $EA
+ .screen_offset_x_low
+     equb $EA
+ .screen_offset_x_low_old
+\ No newline at end of file
+@@ -1521,26 +1511,6 @@
+     equb $EA
+ .screen_offset_y_old
+     equb $EA
+-.plot_sprite_screen_address_offsets_low
+-    equb $00
+-    equb $EA
+-    equb $00
+-    equb $EA
+-.plot_sprite_screen_address_offsets
+-    equb VW                         ; Port: the view's width, in squares (8)
+-    equb $EA
+-    equb VH                         ; Port: and height (8; 4 in the standard version)
+-    equb $EA
+-.used_in_redraw_0ba1
+-    equb $F0
+-    equb $F0
+-    equb $F8
+-    equb $F8
+-.plot_sprite_when_to_flags_and
+-    equb $05
+-    equb $0A
+-    equb $00
+-    equb $00
+ first_bullet_type=$13
+ first_robot_type=$1c
+ first_clawed_robot_type=$22
+\ No newline at end of file
+@@ -2028,10 +1998,6 @@
+ .lookup_for_unmatched_hash
+     equb $1B,$5A,$19,$19,$1E,$13,$24,$2C,$19
+ ; Area: low
+-.wall_palette_three_lookup
+-    equb $B1,$97,$FD,$F3
+-.M1191
+-    equb $00
+ .sound_max_channels
+     equb $03                    ; 3 normally, or 2 when a sample is
+                                 ; playing
+\ No newline at end of file
+@@ -2040,78 +2006,8 @@
+     equb $00,$40,$84,$B6
+ .sound_data_11a0                ; read-only data
+     equb $E0,$10,$4A,$80
+-.sound_chip_frequency_commands
+-    ; used as the top 4 bits of values written to sound chip
+-    equb $E0                    ; 1 110 = noise control
+-    equb $C0                    ; 1 100 = tone 1 freq
+-    equb $A0                    ; 1 010 = tone 2 freq
+-    equb $80                    ; 1 000 = tone 3 freq
+-.sound_chip_volume_commands
+-    equb $F0                    ; 1 111 = noise volume
+-    equb $D0                    ; 1 101 = tone 1 volume
+-    equb $B0                    ; 1 011 = tone 2 volume
+-    equb $90                    ; 1 001 = tone 3 volume
+ .sound_channel_data_ls
+     equb $00,$00,$00,$00
+-.palette_register_updating
+-    equb $00
+-.palette_register_data
+-;;       0:black 1:red 2:green 3:yellow 4:blue 5:magenta 6:cyan 7:white
+-;;       8:black 9:red a:green b:yellow c:blue d:magenta e:cyan f:white
+-    equb $07,$16,$25,$34,$43,$52,$61,$70,$87,$96,$A5,$B4,$C3,$D2,$E1,$F0
+-.keys_processed
+-    equb $00
+-
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-
+-;; ##############################################################################
+-;; 
+-;;    Function Table
+-;;    ==============
+-;;    offset sym  h  l        key     address function
+-;;    00      69 6a 75        copy    &3576   pause               ; mapped as END in mess
+-;;    01      20 59 e1        f0      &2ce2   change_to_weapon
+-;;    02      71 59 e1        f1      &2ce2   change_to_weapon
+-;;    03      72 59 e1        f2      &2ce2   change_to_weapon
+-;;    04      73 59 e1        f3      &2ce2   change_to_weapon
+-;;    05      14 59 e1        f5      &2ce2   change_to_weapon
+-;;    06      74 59 e1        f5      &2ce2   change_to_weapon
+-;;    07      75 59 e1        f6      &2ce2   change_to_weapon
+-;;    08      16 59 e1        f7      &2ce2   change_to_weapon
+-;;    09      76 59 e1        f8      &2ce2   change_to_weapon
+-;;    0a      77 59 e1        f9      &2ce2   change_to_weapon
+-;;    0b      77 28 d5        f9      &14d6   f9_pressed
+-;;    0c      53 69 f7        g       &34f8   retrieve_object
+-;;    0d      62 5b 32        space   &2d33   fire_weapon
+-;;    0e      25 62 1f        i       &3120   reset_gun_aim
+-;;    0f      19 59 1c        left    &2c1d   scroll_viewpoint
+-;;    10      79 59 1c        right   &2c1d   scroll_viewpoint
+-;;    11      39 59 1c        up      &2c1d   scroll_viewpoint
+-;;    12      29 59 1c        down    &2c1d   scroll_viewpoint
+-;;    13      46 62 28        k       &3129   lower_gun_aim
+-;;    14      36 62 25        o       &3126   raise_gun_aim
+-;;    15      47 58 80        @       &2c81   use_booster         ; mapped as \ in mess
+-;;    16      01 58 79        ctrl    &2c80   (null)
+-;;    17      60 3d 18        tab     &1e19   swap_direction
+-;;    18      44 59 98        y       &2c99   play_whistle_1
+-;;    19      35 59 ab        u       &2cac   play_whistle_2
+-;;    1a      23 19 c0        t       &0cc1   teleport_player
+-;;    1b      33 59 3b        r       &2c3c   store_teleport
+-;;    1c      67 64 d8        .       &32d9   throw_object
+-;;    1d      65 64 c7        m       &32c8   drop_object
+-;;    1e      66 64 b5        ,       &32b6   pick_up_object
+-;;    1f      51 69 b0        s       &34b1   store_object
+-;;    20      63 25 99        v       &129a   volume_control
+-;;    21      10 58 6c        q       &2c6d   move_left
+-;;    22      21 58 69        w       &2c6a   move_right
+-;;    23      37 58 72        p       &2c73   move_up
+-;;    24      37 77 92        p       &3b93   p_pressed
+-;;    25      56 58 6f        l       &2c70   move_down
+-;;    26      00 28 9b        shift   &149c   (null)
+-;; 
+-;; ##############################################################################
+-
+ .function_table
+ equb LO(p_kf_pause)
+ equb LO(p_kf_change_to_weapon)
+\ No newline at end of file
+@@ -2194,46 +2090,6 @@
+ equb ((HI(key_just_rts) AND $7F)<<1) OR 0  ; Port: AND $7F
+ ; Area: cold
+ ; Area: low
+-.keys_pressed
+-equb $00 ; Copy (0, 0x0)
+-equb $00 ; f0 (1, 0x1)
+-equb $00 ; f1 (2, 0x2)
+-equb $00 ; f2 (3, 0x3)
+-equb $00 ; f3 (4, 0x4)
+-equb $00 ; f4 (5, 0x5)
+-equb $00 ; f5 (6, 0x6)
+-equb $00 ; f6 (7, 0x7)
+-equb $00 ; f7 (8, 0x8)
+-equb $00 ; f8 (9, 0x9)
+-equb $00 ; f9 (10, 0xA)
+-equb $00 ; f9 (11, 0xB)
+-equb $00 ; G (12, 0xC)
+-equb $00 ; Space bar (13, 0xD)
+-equb $00 ; I (14, 0xE)
+-equb $00 ; Left (15, 0xF)
+-equb $00 ; Right (16, 0x10)
+-equb $00 ; Up (17, 0x11)
+-equb $00 ; Down (18, 0x12)
+-equb $00 ; K (19, 0x13)
+-equb $00 ; O (20, 0x14)
+-equb $00 ; @ (21, 0x15)
+-equb $00 ; Ctrl (22, 0x16)
+-equb $00 ; Tab (23, 0x17)
+-equb $00 ; Y (24, 0x18)
+-equb $00 ; U (25, 0x19)
+-equb $00 ; T (26, 0x1A)
+-equb $00 ; R (27, 0x1B)
+-equb $00 ; . (28, 0x1C)
+-equb $00 ; M (29, 0x1D)
+-equb $00 ; , (30, 0x1E)
+-equb $00 ; S (31, 0x1F)
+-equb $00 ; V (32, 0x20)
+-equb $00 ; Q (33, 0x21)
+-equb $00 ; W (34, 0x22)
+-equb $00 ; P (35, 0x23)
+-equb $00 ; P (36, 0x24)
+-equb $00 ; L (37, 0x25)
+-equb $00 ; Shift (38, 0x26)
+ ctrl_key_index=22
+ shift_key_index=38
+ boost_key_index=21
+\ No newline at end of file
+@@ -2402,8 +2258,6 @@
+     RTS
+ .game_paused
+     equb $92
+-.palette_register_data_updated
+-    equb $01
+ .angle_modification_table
+     equb $BF,$80,$C0,$FF,$40,$7F,$3F,$00
+ .something_scrolly_x
+\ No newline at end of file
+@@ -2416,21 +2270,10 @@
+     equb $00
+ .player_object_number
+     equb $00
+-.always_zero
+-    equb $00
+-.call_object_handlers_when_redrawing_screen
+-    equb $00
+-.water_level_interrupt
+-    equb $00
+-.water_level_on_screen
+-    equb $00
+ .water_level_low
+     equb $00
+ .water_level
+     equb $00
+-.x_ranges
+-    equb $00,$54,$74,$A0
+-
+ ; Area: cold
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+\ No newline at end of file
+@@ -4632,9 +4475,7 @@
+     JSR stop_supporting_objects                     ; stop other objects resting on it
+     TAX
+     LDA #$00
+-    CPX player_object_number
+-    BNE L1D51 ; is it the player? if not
+-    STA always_zero
++    CPX player_object_number    ; (the flags kept; always_zero, which the man's removal cleared and nothing read, is gone)
+ .L1D51
+     STA this_object_x
+     STA this_object_y                                 ; remove it
+\ No newline at end of file
+@@ -5059,10 +4900,6 @@
+ .water_orientation_lookup
+     equb $00,$80,$07,$70
+ ; Area: low
+-.number_of_particles             ; (Port (KQ): main RAM: the game's cold bank and the kernel bank both use them)
+-    equb $FF
+-.number_of_particles_x8
+-    equb $F8
+ ; Area: hot
+ .reserve_object_high_priority
+     LDY #$00
+\ No newline at end of file
+@@ -5399,8 +5236,6 @@
+ .L1FA6
+     LDA #$07 ; &07 = colour 0 black; &00 = colour 0 white
+ .L1FA8
+-    STA palette_register_data                           ; and store it in the palette register table
+-    INC palette_register_data_updated           ; force it to be refreshed
+     SBC #1                      ; takes it (min/lowfx.6502) for the next field, whose window then shows colour 8 white (pf/water.6502):
+     AND #16                     ; A = 0 -> $FF/$FE -> 16; A = 7 -> 6/5 -> 0 (either carry)
+     STA FL_W
+\ No newline at end of file

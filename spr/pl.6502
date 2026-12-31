@@ -1,0 +1,586 @@
+\ pl.6502 -- the plot logic, in the spr bank (port4: it was in the sprite bank beside the blitter: hot/po.6502's sp_po, e_view and sp_eb,
+\ hot/plot.6502's plot_sprite).  This is the game's own plot_sprite cut to what the game's logic reads (per axis, for the object's old
+\ image and its new one: on the view or off it, and what the view's edges leave of its size: the skip flags, this_sprite_width,
+\ plotter_x), on the game's zero page by the game's names.  The game's plot_object calls it through the thunk TH_SPDRAW (common/ipc.6502):
+\ X = the object's slot; or X = &80, a loop's start (gfx_sync), which goes straight on to the hot bank (sp_dr).
+\ The drawing is the hot bank's: the plot ends with one of two acts on the slot, through the thunk TH_ACT: show (X = 0: the object's
+\ whole image at its place, or nothing if the plot left it off the view: dw_show) or ensure (X = 1: an unchanged object: dw_ensure).
+\ What the hot bank reads of this bank's work is in zero page: SH_FLIP (the new image's way round) and SH_TW, SH_TH, SH_TA, SH_TB (a
+\ teleporting object's shrunk rectangle); everything else it takes from the game's zero page.  ev_g is in zero page too (sp_init's
+\ po_init, in main memory with the hot bank paged, makes the views stale).
+\ Assembled with the hot bank (hot/sp.6502), after the particles: part of build/sp/PAX.bin, AUX &9800-&AFFF, which ld_run loads again
+\ after the Supervisor's overlay has been there.
+.pl_start
+\ ---- this bank's own bytes
+\ the views Exile's plotter clips to (e_view works them out), in the game's units (a square and its 256ths), by the plotter's own
+\ index: 0 across, the new image; 1 across, the old; 2 down, the new; 3 down, the old
+.P_VL       SKIP 4              \ first column / line
+.P_VH       SKIP 4
+.P_AL       SKIP 4              \ size
+.P_AH       EQUB 7, 0, 4, 0     \ (the new views' sizes, 7 and 4 squares, never written; P_AL's, P_LL's and P_LH's 0 and 2 are 0)
+.P_LL       SKIP 4              \ the old view's first column / line from the new one's (0 for the new)
+.P_LH       SKIP 4
+.pz         SKIP 16             \ the plotter's own sixteen bytes (the original's zero page &57-&66)
+.pl_lim     EQUB 0, 0, 0, 0     \ (C2) each view's whole squares less two (ev_m): 0 until the views are first worked out
+.pl_uir     EQUB &F0, &F0, &F8, &F8     \ (the game's used_in_redraw_0ba1)
+.pl_ebb     EQUB &0E, 0, &0B    \ (sp_eb: the skip flags with this axis on the screen: across (far down), -, down (far across); what it
+.pl_ebd     EQUB 0, 0, 3        \ adds, with the carry, off it (1, 4))
+INCLUDE "build/sp/swl.6502"     \ (pl_swl, pl_shl: the game's sprite_width_lookup and sprite_height_lookup: hot/mksp.py prep)
+ASSERT P% <= SPR_PO
+ORG SPR_PO
+.spr_po
+    LDA E_GEN                   \ the views, if the game's has moved
+    CMP ev_g
+    BEQ P% + 5
+    JSR e_view
+    LDX skip_sprite_calculation_flags
+    CPX #&A0
+    BEQ sp_eb
+.plot_sprite
+    TXA
+    BNE P% + 5
+    JMP ps_fast
+    JMP ps_slow
+\ e_view: the views from the game's zero page (above); A, X, Y used.  P_AL's 0 and 2 (0) and P_AH's 0 and 2 (7, 4), P_LL's
+\ and P_LH's 0 and 2 (0) are constants in the image
+.e_view
+    LDA E_GEN
+    STA ev_g
+    LDA VW_XL
+    STA P_VL
+    LDA VW_X
+    STA P_VH
+    LDA VW_YL
+    STA P_VL+2
+    LDA VW_Y
+    STA P_VH+2
+    LDX #2                      \ down, then across: the original's sums for the old view, instruction for instruction
+.ev_l
+    LDA #0                      \ its first from the new one's: the velocity's negative, if it is negative; else 0
+    SEC
+    SBC VW_DV,X
+    TAY
+    LDA #0
+    SBC VW_DV+1,X
+    BPL ev_1
+    LDA #0
+    TAY
+.ev_1
+    STA ev_h + 1
+    TYA
+    CLC
+    ADC P_VL,X
+    STA P_VL+1,X
+    LDA P_VH,X
+.ev_h
+    ADC #0
+    STA P_VH+1,X
+    LDA VW_DV,X                 \ its size: the view's less the motion's size
+    LDY VW_DV+1,X
+    CLC
+    BMI ev_2
+    EOR #&FF
+    SEC
+    DEY
+.ev_2
+    ADC #0
+    STA P_AL+1,X
+    TYA
+    ADC P_AH,X
+    STA P_AH+1,X
+    SEC
+    SBC #2
+    BCS P% + 4
+    LDA #0
+    STA pl_lim+1,X
+    DEX
+    DEX
+    BPL ev_l
+    RTS
+\ ---- sp_eb (section 38, worklist item 31 (b)): the dry plot of an object whose old image is not to be worked out (the
+\ skip flags &A0: it was off the screen at its last plot) and whose new image is off the screen for certain along one
+\ axis: its square is clear of the view whatever the low bytes are (the game's own test, min/exile.6502 plot_object:
+\ dy = y - the view's y in 6..&FE, or dx in 8..&FE; the game's dry plot has taken those that are far along both, or
+\ far along one and clear inside along the other).  Nothing of it is drawn (plot_sprite_after_calculations: the skip
+\ flags have a bit of 5 and both of &0A), and of what plot_sprite leaves that the game reads only the other axis is
+\ still to be worked out: is it on the screen (the skip flags' bit), and what a cut by the view's edge leaves of the
+\ width.  That axis is plot_sprite_continued's for the new image, instruction for instruction (X = 0 across, 2 down)
+\ less the screen position, which nothing reads when nothing is drawn; a teleporting object's rectangle is shrunk
+\ first by the plotter's own loop (tpr_loop: both axes, as ps_size has it done at X = 2; the shrunk rectangle is
+\ inside the whole one, so far is still off the screen: section 36).  The view is the plotter's (e_view when E_GEN
+\ has moved).  Neither axis
+\ far: the real plotter.  (Both axes worked out here when neither is far was built too, and measured no better: the
+\ real plotter is little more than that.)
+\ (pl_ebb, pl_ebd: the skip flags with this axis on the screen: across (far down), -, down (far across); what it adds, with the
+\ carry, off it (1, 4): in the inter-bank area's spare bytes, hot/sp.6502)
+.sp_eb
+    LDX #0                      \ far down: the axis to work out is across
+    LDA this_object_y
+    SEC
+    SBC P_VH+2
+    SEC
+    SBC #6
+    CMP #&F9
+    BCC eb_go
+    LDX #2                      \ far across: down
+    LDA this_object_x
+    SEC
+    SBC P_VH
+    SEC
+    SBC #8
+    CMP #&F7
+    BCC eb_go
+    LDA #&A1
+    STA skip_sprite_calculation_flags
+    JMP ps_size
+.eb_go
+    LDY this_object_sprite      \ ps_size's width and height
+    LDA pl_swl,Y
+    AND #%11110000
+    STA this_sprite_width
+    LDA pl_shl,Y
+    AND #%11111000
+    STA this_sprite_height
+    LDA this_object_flags
+    AND #&10
+    BEQ eb_c
+    STX eb_x + 1                \ teleporting: the shrink, down and across (this_sprite_a and _b 0, as ps_size leaves them: their
+    LDA #0                      \ sums' carries reach x low and y low)
+    STA this_sprite_a
+    STA this_sprite_b
+    LDX #2
+    JSR tpr_loop
+.eb_x
+    LDX #0
+.eb_c                           \ plot_sprite_continued (hot/plot.6502), X = 0 or 2
+    LDA this_object_y_low-2,X
+    AND pl_uir,X
+    SEC
+    SBC P_VL,X
+    TAY
+    LDA this_object_y-2,X
+    SBC P_VH,X
+    STA eb_h + 1
+    TYA
+    CLC
+    ADC this_sprite_height-2,X
+    TAY
+.eb_h
+    LDA #0                      \ (SMC)
+    ADC #&00
+    BMI eb_offs                 \ (L0E06: before the view)
+    BCS eb_cut                  \ (L0DF0: the view's first edge cuts it)
+    STA eb_g + 1
+    TYA
+    SEC
+    SBC P_AL,X                  \ (its size)
+    TAY
+.eb_g
+    LDA #0                      \ (SMC)
+    SBC P_AH,X
+    BEQ eb_d3
+    BCS eb_fl                   \ (BPL plot_sprite_skip_calculations: beyond the view; a positive difference borrowed nothing: C = 1)
+    BCC eb_on                   \ (L0DBC: inside)
+.eb_d3                          \ (L0DD3; C = 1)
+    TYA
+    SBC this_sprite_height-2,X
+    BCS eb_fl                   \ (it begins at the view's far edge or after)
+    EOR pl_uir,X   \ (the far edge cuts it)
+    BCC eb_w                    \ (always)
+.eb_cut
+    TYA
+.eb_w
+    STA this_sprite_height-2,X
+.eb_on
+    CLC
+    BCC eb_fl                   \ (always)
+.eb_offs
+    SEC
+.eb_fl                          \ C: off the screen along this axis
+    LDA pl_ebb,X
+    BCC eb_st
+    ADC pl_ebd,X
+.eb_st
+    STA skip_sprite_calculation_flags
+    RTS
+\ The plotter's own sixteen bytes of what was the game's zero page (&57-&66): written before they are read in every plot
+\ and read by nothing else (gate/h/elkrun.mjs's exceptions), so they are the bank's: 4 cycles an access, not 6
+\ (docs/minimal-port-plan.md section 26).  The same order: each is indexed as a pair or a four, by X
+\ (s48: pz is in hot/sp.6502's first page)
+this_object_screen_x_low = pz
+this_object_screen_x_low_old = pz + 1
+this_object_screen_y_low = pz + 2
+this_object_screen_y_low_old = pz + 3
+this_object_screen_x = pz + 4
+this_object_screen_x_old = pz + 5
+this_object_screen_y = pz + 6
+this_object_screen_y_old = pz + 7
+this_sprite_a = pz + 8
+this_sprite_a_old = pz + 9
+this_sprite_b = pz + 10
+this_sprite_b_old = pz + 11
+this_sprite_flipping_flags = SH_FLIP
+this_sprite_flipping_flags_old = SH_FLIP + 1
+this_sprite_partflip = pz + 14
+this_sprite_vertflip_old = pz + 15
+\ ---- if the object is teleporting, its rectangle is shrunk (the original's, as it is; section 38: the loop is a
+\ subroutine, tpr_loop, for the dry plot of hot/po.6502 too: X = 3 or 2 in, X = &FF or &FE out)
+.tpr_loop
+.L0D04
+    TXA
+    AND #&01
+    TAY
+    LDA this_object_timer,Y
+    CPX #&02
+    BCS L0D15
+    STA zp_various_9c
+    LSR A
+    LSR A
+    ADC zp_various_9c
+.L0D15
+    AND #&07
+    EOR #&07
+    STA tpr_br+1
+    LDA this_sprite_height-2,X
+    CLC
+.tpr_br
+    BCC L0D1B
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+.L0D1B
+    LDY #&FF
+    STA zp_various_9c
+    LDA this_sprite_height-2,X
+    SEC
+    SBC zp_various_9c
+    LSR A
+    AND pl_uir,X
+    PHA
+    CLC
+    ADC this_sprite_b-2,X
+    ADC #&00
+    STA this_sprite_b-2,X
+    PLA
+    ADC this_object_y_low-2,X
+    STA this_object_y_low-2,X
+    BCC L0D3B
+    INC this_object_y-2,X
+.L0D3B
+    LDA zp_various_9c
+    AND pl_uir,X
+    STA this_sprite_height-2,X
+    DEX
+    DEX
+    BPL L0D04
+    RTS
+
+\ ---- plot_sprite: the object's old image (X = 3 down, 1 across) and its new one (2, 0): its size, where it is on
+\ the screen, and what the view's edges leave of it
+\ ps_size: X = 3 or 2 (down): the image's size and way round (out of the loop's line, so that its branches reach)
+.ps_size
+    LDY this_object_sprite-2,X
+    LDA pl_swl,Y
+    AND #%11110000
+    STA this_sprite_width-2,X
+    LDA pl_shl,Y
+    AND #%11111000
+    STA this_sprite_height-2,X
+    LDA this_object_flags-2,X   \ (plot_sprite_resize_if_teleporting's test)
+    AND #&10
+    BEQ plot_sprite_continued
+.plot_sprite_resize_if_teleporting     \ (s48: here, after its test)
+    LDA #0
+    STA this_sprite_a-2,X
+    STA this_sprite_b-2,X
+    JSR tpr_loop
+    INX
+    INX
+    INX
+    INX
+    CPX #2                      \ (clip: the new image's shrunk rectangle, whole, for the drawing: dp_new)
+    BNE plot_sprite_continued
+    LDA this_sprite_width
+    STA SH_TW
+    LDA this_sprite_height
+    STA SH_TH
+    LDA this_sprite_a
+    STA SH_TA
+    LDA this_sprite_b
+    STA SH_TB
+    LDX #2
+.L0D4A
+    BNE plot_sprite_continued   \ (always: X = 2)
+\ (C1, C2) The fast accept.  All four calculations wanted (the skip flags 0), neither image teleporting, and each image's square clear
+\ inside its own view (the new image's in the new view, the old one's in the old: its square's place in the view 1 to the view's whole
+\ squares less two: 1..5 across and 1..2 down when the view has not moved).  Then each calculation below ends at L0DBC whatever the low bytes and the sizes are (the image begins at least a square after the
+\ view's first edge, and ends, less than a square on, at least a square before its last), so nothing is cut and all four are on the
+\ view: ps_size's sizes for both images and the new one's way round are stored (what the game, consider_whether_object_has_changed and
+\ the hot bank's dw_show read: this_sprite_a and _b, the old image's way round and the sums' scratch are read by nothing then), the
+\ skip flags stay 0, and the plot goes on at consider_whether_object_has_changed, as plot_sprite_after_calculations sends flags of 0
+.ps_slow
+    LDX #&03
+    ASL skip_sprite_calculation_flags
+.plot_sprite_calculation_loop
+    BCS plot_sprite_skip_calculations
+    CPX #&02
+    BCS ps_size
+.plot_sprite_continued           \ (clip: only what the logic reads: on or off the view along this axis, and what the view's edges leave
+    LDA this_object_y_low-2,X   \ of the size; no place on the screen is made: the drawing is the whole image's, dp_new)
+    AND pl_uir,X
+    SEC
+    SBC P_VL,X                  \ (the view: its first column or line)
+    TAY
+    LDA this_object_y-2,X
+    SBC P_VH,X
+    STA psc_h + 1
+    TYA
+    CLC
+    ADC this_sprite_height-2,X
+    TAY
+.psc_h
+    LDA #0                      \ (SMC)
+    ADC #&00
+    BMI L0E06
+    BCS L0DF0
+    STA psc_g + 1
+    TYA
+    SEC
+    SBC P_AL,X                  \ (its size)
+    TAY
+.psc_g
+    LDA #0                      \ (SMC)
+    SBC P_AH,X
+    BEQ L0DD3
+    BPL plot_sprite_skip_calculations
+.L0DBC
+    CLC                         \ (on the screen)
+.plot_sprite_skip_calculations
+    ROL skip_sprite_calculation_flags
+    DEX
+    BPL plot_sprite_calculation_loop
+.plot_sprite_after_calculations      \ (s48: one of 5 and &0A without the other: the op; both: nothing; neither: the test.  It
+    LDA skip_sprite_calculation_flags   \ follows the loop; the loop's rare cuts after it)
+    BEQ consider_whether_object_has_changed
+    AND #&0A
+    BEQ psf_no0
+    LDA skip_sprite_calculation_flags
+    AND #&05
+    BNE psf_rts
+.p_cw_rd0
+    JMP object_needs_redrawing
+.psf_rts
+    BCS psf_x
+    JMP pl_show                 \ (clip: Exile has nothing to do; the slot's image, if it has one, is taken off: dw_show)
+.L0DD3
+    TYA
+    SBC this_sprite_height-2,X
+    BCS plot_sprite_skip_calculations
+    EOR pl_uir,X
+    STA this_sprite_height-2,X
+    CLC
+    BCC plot_sprite_skip_calculations
+.L0DF0
+    TYA
+    STA this_sprite_height-2,X
+    CLC
+    BCC plot_sprite_skip_calculations
+.psf_x
+    RTS
+.L0E06
+    SEC
+    BCS plot_sprite_skip_calculations
+.psf_no0
+    LDA skip_sprite_calculation_flags
+    AND #&05
+    BNE p_cw_rd0
+.consider_whether_object_has_changed
+    LDA this_object_y_low
+    EOR this_object_y_low_old
+    AND #&F8
+    BNE p_cw_redo
+    LDA this_object_x_low
+    EOR this_object_x_low_old
+    AND #&F0
+    BNE p_cw_redo
+    LDA this_object_y
+    EOR this_object_y_old
+    BNE p_cw_redo
+    LDA this_object_x
+    EOR this_object_x_old
+    BNE p_cw_redo
+    LDA this_object_sprite
+    EOR this_object_sprite_old
+    BNE p_cw_redo
+    LDA this_object_palette
+    EOR this_object_palette_old
+    BNE p_cw_redo
+    LDA this_object_flags       \ (the way round: bits 7 and 6)
+    EOR this_object_flags_old
+    AND #&C0
+    BNE p_cw_redo
+    LDA this_object_flags
+    ORA this_object_flags_old
+    AND #&10
+    BNE p_cw_redo               \ (either is teleporting)
+    LDA this_sprite_width_old   \ (clip: Exile's strips, across or down, are the logic's alone: the object is unchanged, so its
+    CMP this_sprite_width       \ whole image is the slot's already.  What the game sees of a strip: the skip flags &0A, the
+    BCC p_cw_st                 \ strip's width across, plotter_x &FF)
+.redraw_object_resized_sprite
+    LDA this_sprite_height_old
+    CMP this_sprite_height
+    BCC p_cw_sd
+    JMP pl_ens
+.p_cw_st
+    LDA this_sprite_width
+    SEC
+    SBC this_sprite_width_old
+    SBC #&10
+    STA this_sprite_width
+.p_cw_sd
+    LDA #&0A
+    STA skip_sprite_calculation_flags
+    LDA #&FF
+    STA plotter_x
+    JMP pl_ens
+.p_cw_redo
+.object_needs_redrawing
+    LDA #&FF                    \ (the original's loop leaves plotter_x &FF)
+    STA plotter_x
+.pl_show                        \ the hot bank's dw_show: the slot shows the new image whole if the plot left it on the view, else nothing
+    LDX #0
+.pl_act                         \ the new image's way round (SH_FLIP), for the drawing
+    LDY this_object_sprite
+    LDA pl_shl,Y
+    LSR A
+    LDA pl_swl,Y
+    ROR A
+    AND #&80
+    ROR A
+    EOR this_object_flags       \ (its bits 7 and 6)
+    AND #&C0
+    STA this_sprite_flipping_flags
+    JMP TH_ACT
+.pl_ens                         \ the hot bank's dw_ensure (which goes on to dw_show if the slot's image is not there: the way round as it is)
+    LDX #1
+    BNE pl_act                  \ (always)
+.ps_fast
+    LDA this_object_flags
+    ORA this_object_flags_old
+    AND #&10
+    BNE ps_sj
+    LDA this_object_y           \ (C2: each image against its own view, moved or not: its square's place in the view, less one,
+    CLC                         \ under the view's whole squares less two (pl_lim, e_view's): then it is clear inside whatever
+    SBC P_VH + 2                \ the low bytes and sizes are.  WT8: down first, and an image clear along one axis only takes the
+    CMP #2              \ loop's two passes of the other: ps_xf, ps_yf)
+    BCS ps_yf
+    LDA this_object_y_old
+    SBC P_VH + 3                \ (C = 0)
+    CMP pl_lim + 3
+    BCS ps_yf
+    LDA this_object_x
+    LDX #1
+    SBC P_VH
+    CMP #5
+    BCS ps_xf
+    LDA this_object_x_old
+    SBC P_VH + 1
+    CMP pl_lim + 1
+    BCS ps_xf
+    DEX
+.ps_xf
+    LDY this_object_sprite
+    LDA pl_swl,Y
+    AND #%11110000
+    STA this_sprite_width
+    STA this_sprite_width_old
+    LDA #0
+    STA this_sprite_height
+    DEX
+    BEQ ps_x1
+    JMP consider_whether_object_has_changed
+.ps_x1
+    LDY this_object_sprite_old
+    LDA pl_swl,Y
+    AND #%11110000
+    STA this_sprite_width_old
+    INX
+    CLC
+    JMP plot_sprite_continued
+.ps_sj
+    JMP ps_slow
+.ps_yf                          \ (WT8) not clear down: across?  (the same two tests)
+    LDA this_object_x
+    CLC
+    SBC P_VH
+    CMP #5
+    BCS ps_sj
+    LDA this_object_x_old
+    SBC P_VH + 1
+    CMP pl_lim + 1
+    BCS ps_sj
+    LDX #3                      \ clear across: the loop's two passes down only (X = 3, 2: ps_size and plot_sprite_continued, instruction for
+.psy_l
+    LDY this_object_sprite-2,X
+    LDA pl_swl,Y
+    AND #%11110000
+    STA this_sprite_width-2,X
+    LDA pl_shl,Y
+    AND #%11111000
+    STA this_sprite_height-2,X
+    LDA this_object_y_low-2,X
+    AND pl_uir,X
+    SEC
+    SBC P_VL,X
+    TAY
+    LDA this_object_y-2,X
+    SBC P_VH,X
+    STA psy_h + 1
+    TYA
+    CLC
+    ADC this_sprite_height-2,X
+    TAY
+.psy_h
+    LDA #0                      \ (SMC)
+    ADC #&00
+    BMI psy_e06
+    BCS psy_df0
+    STA psy_g + 1
+    TYA
+    SEC
+    SBC P_AL,X                  \ (its size)
+    TAY
+.psy_g
+    LDA #0                      \ (SMC)
+    SBC P_AH,X
+    BEQ psy_dd3
+    BPL psy_r
+.psy_c
+    CLC
+.psy_r
+    ROL skip_sprite_calculation_flags
+    DEX
+    CPX #2
+    BCS psy_l
+    ASL skip_sprite_calculation_flags
+    ASL skip_sprite_calculation_flags
+    JMP plot_sprite_after_calculations
+.psy_dd3
+    TYA
+    SBC this_sprite_height-2,X
+    BCS psy_r
+    EOR pl_uir,X
+    STA this_sprite_height-2,X
+    BCC psy_r                   \ (always: C = 0)
+.psy_df0
+    TYA
+    STA this_sprite_height-2,X
+    BCS psy_c                   \ (always: C = 1 from the BCS to here)
+.psy_e06
+    SEC
+    BCS psy_r
+.pl_end

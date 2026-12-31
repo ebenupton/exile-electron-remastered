@@ -1,0 +1,37 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -9923,14 +9923,14 @@
+     JSR increment_timers
+     AND #$0F
+     STA zp_various_a3 ; rnd_0f                                        ; get a random number &00 - &0f
+-    LDY #$0F
++    LDX #$0F
+ .find_object_object_loop
+-    STY zp_various_9e ; y_store                                       ; starting at that random place
+-    TYA
++    TXA                                             ; Port: loop counter kept in X; zp_various_9e (y_store) written only for slots that exist
+     EOR zp_various_a3 ; rnd_0f
+     TAY
+     LDA object_stack_y,Y                           ; consider the objects in turn
+-    BEQ find_object_next_object                     ; does it exist? if not, move to next
++    BEQ find_object_skip                            ; does it exist? if not, move to next
++    STX zp_various_9e ; y_store                                       ; starting at that random place
+     CPY current_object
+     BEQ find_object_next_object                     ; don't consider the npc
+     LDA object_stack_type,Y
+@@ -9986,9 +9986,13 @@
+     ASL zp_various_a0 ; result
+     STX nearest_object
+ .find_object_next_object
+-    LDY zp_various_9e ; y_store                                       ; move on to considering the next object
+-    DEY
++    LDX zp_various_9e ; y_store                                       ; move on to considering the next object
++.find_object_skip
++    DEX
+     BPL find_object_object_loop                     ; until we've done all sixteen
++    INX                                             ; X = 0: the original left zp_various_9e = 0 (last y_store) and Y = $FF here
++    STX zp_various_9e
++    LDY #$FF
+     LSR zp_various_a0 ; result
+     LSR zp_various_a0 ; result                                        ; carry set to be result & &02
+     LDX nearest_object

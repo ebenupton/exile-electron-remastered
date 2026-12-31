@@ -1,0 +1,524 @@
+--- sp/sp.6502.orig0	2026-12-22 01:37:33
++++ sp/sp.6502	2026-12-22 01:51:19
+@@ -41,7 +41,7 @@
+ snd_n = &E2                     \ (pm) the sound driver's charge of its tick (min/sndz.6502: the same address and SND_C0)
+ SND_C0 = 8
+ TELEPORT = 1                    \ 1: teleporting objects are drawn (sp/plot.6502)
+-KP_TB   = &BCA3                 \ the timed code's first address
++KP_TB   = &BC91                 \ the timed code's first address
+ JQN     = 16                    \ (fj, plan section 72) the line-loop jobs' queue: entries (sp/dx.6502 qg_u; sp/part.6502 kj_go), a power of 2,
+                                 \ at least JQ_G (an entry is a byte column or more: never more queued than that)
+ JQ_G    = 16                    \ the jobs a tail may queue when the next long slot does not step: its units (KP_LN) and slots 6-8's (two, at least
+@@ -49,7 +49,9 @@
+ JQ_S    = 2                     \ (E12) a short cell row of the other objects' ops is queued too if it has JQ_S + 1 lines or more and
+ JQ_R    = 4                     \ JQ_R columns of the units' room are left after it
+ JQ_M    = 5                     \ a cell row of fewer lines than this + 1 is drawn, not queued (its loop is cheaper than the queuing)
+-JS_M    = 3                     \ (fpl, plan section 75) a sheet column of fewer lines than this + 1 is drawn, not queued
++JS_M    = 3                     \ (fpl, plan section 75; sj) a sheet column of fewer lines than this + 1 is drawn, not queued
++SQN     = 16                    \ (sj) the sheet jobs' queue in AUX (sq_*: sp/ax.6502, sp/sj.6502): entries, a power of 2, at least JQ_G
++CEN     = 4                     \ (sj) the colour tables that queued sheet jobs name (ce_t): entries
+ ORG &8000
+ GUARD IPC
+ .sp_start
+@@ -73,6 +75,23 @@
+ \ units (a square and its 256ths), by the plotter's own index: 0 across, the new image; 1 across, the old; 2 down, the
+ \ new; 3 down, the old
+ \ (port4: the views P_V*, P_A*, P_L* and the plotter's sixteen bytes pz are the spr bank's, with the plot logic: sp/pl.6502)
++\ cu_q (sj: ct_used's end, after the records' scan, so that a tail that came during the scan is seen): C = 1 if a queued sheet job
++\ names the table (ce_t: the tables x_span's sheet spans have queued jobs with since no sheet job was left); else C = 0.  X kept
++.cu_q
++    LDA jq_s
++    BEQ cu_f
++    LDY ce_n
++.cu_e
++    DEY
++    BMI cu_f
++    LDA ce_t,Y
++    CMP cu_c + 1
++    BNE cu_e
++    SEC
++    RTS
++.cu_f
++    CLC
++    RTS
+             SKIP &80F3 - P%     \ (spare)
+     ASSERT W_w = LW_WW
+     JMP sp_exec2                \ (T1: SP_EXEC2, the stub's entry in a tail-less field: sp/dx.6502)
+@@ -103,7 +122,34 @@
+     STY xz_cp + 1
+     LDY x_nc
+     STY xz_nc
+-    JMP TH_SPAN
++    LDY ce_n                    \ (sj) the room for sheet jobs staged (xm_g: AUX's a_p1 takes a column from it for each it queues; none
++    CPY #CEN                    \ while the list of their colour tables is full), and the count of those this span queues (xm_q)
++    LDY #0
++    STY xm_q
++    BCS P% + 5
++    LDY jq_g
++    STY xm_g
++    JSR TH_SPAN
++    LDX xm_q
++    BEQ xs_r
++    LDA xm_g                    \ (the room they left)
++    STA jq_g
++    LDY ce_n                    \ the colour table they name kept from ct_get (cu_q), unless it is the last one listed
++    BEQ xs_a
++    LDA ce_t - 1,Y
++    CMP x_ct
++    BEQ xs_q
++.xs_a
++    LDA x_ct
++    STA ce_t,Y
++    INC ce_n
++.xs_q
++    INC jq_s                    \ (the entries are whole in AUX already; jq_s before jq_n: a unit that takes one counts both down)
++    INC jq_n
++    DEX
++    BNE xs_q
++.xs_r
++    RTS
+ \ ct_used (T3: here from main memory (SPLOW2), 2 MHz, the table's number compared as an immediate): X = the table: C = 1 if a record
+ \ that may yet be drawn or taken off uses it.  X kept
+ .ct_used
+@@ -118,8 +164,7 @@
+ .cu_2
+     DEY
+     BPL cu_1
+-    CLC
+-    RTS
++    JMP cu_q                    \ (sj: or a queued sheet job names it)
+ .cu_3
+     LDA R_n,Y
+     BEQ cu_2
+@@ -138,6 +183,7 @@
+ .jq_rd      SKIP 1              \ units' end of the queue, the tail's; what this tail may still queue (sp_field, and every tail's end: JQ_G if
+ .jq_wr      SKIP 1              \ the next long slot does not step, else 0).  All four just after D_lp: sp_init's si_d clears them
+ .jq_g       SKIP 1
++.jq_s       SKIP 1              \ (sj) the sheet jobs among jq_n (AUX's queue sq_*: sp/sj.6502 ks_go draws them, sp/part.6502 kj_sh)
+ .xl_sv      SKIP 1
+ .xm_o       SKIP 1
+ .xm_y       SKIP 1
+@@ -147,6 +193,8 @@
+ .xr_lc      SKIP 1
+ .xr_nw      SKIP 1
+ .pm_n       SKIP 1              \ (pm, plan section 65) the tails the player's op has waited (sp/dx.6502 XB_PWN)
++.ce_n       SKIP 1              \ (sj) the colour tables queued sheet jobs name: how many, which (x_ct's values)
++.ce_t       SKIP CEN
+             SKIP (-P%) AND 15   \ (pa: x8, kx, ky are AUX's)
+ ASSERT jq_n = D_lp + NSLOT AND D_b = D_c + NSLOT AND D_lp = D_b + NSLOT
+ .jq_sl      SKIP JQN            \ (fj, plan section 72) the line-loop jobs, an entry each a cell row of a hot image (the line loop's operands,
+@@ -465,6 +513,7 @@
+     TAX                         \ (pa) the particles' thunks' immediates (sp/path.6502): AUX's number in this bank's copy, this bank's in
+     LDA AX_BANK                 \ AUX's (interrupts off: plain writes of the paging register)
+     STA pa_in + 1
++    STA th_ks + 1               \ (sj)
+     STA th_pfg + 1
+     STA th_pcl + 1
+     STA &FE05
+@@ -484,7 +533,7 @@
+     STA R_cs,X
+     DEX
+     BPL si_r
+-    LDX #NSLOT + 3              \ (fj: and jq_n, jq_rd, jq_wr, jq_g after D_lp: no job queued; none may be until the next tail's end or sp_field)
++    LDX #NSLOT + 4              \ (fj: and jq_n, jq_rd, jq_wr, jq_g, sj: jq_s after D_lp: no job queued; none may be until the next tail's end or sp_field)
+ .si_d
+     STA D_c,X
+     STA D_b,X
+@@ -610,6 +659,7 @@
+ INCLUDE "sp/pa.6502"
+ INCLUDE "sp/pl.6502"            \ (port4: the plot logic, after the particles)
+ INCLUDE "sp/vw.6502"            \ (E6: vw_make's long way, first part)
++INCLUDE "sp/sj.6502"            \ (sj: the sheet jobs: the queueing and the timed way ks_go)
+ PRINT "aux particles", ~pa_lo, "-", ~pa_end, "; timed", ~pa_tbeg, "-", ~pa_tend, "; plot logic", ~pl_start, "-", ~P%, " free", PA_HI - P%
+ SAVE "build/sp/PAX.bin", PA_LO, PA_HI
+ PRINT "sprite bank", ~sp_start, "-", ~sp_end, " free", KP_TB - sp_end, "and", GATE6 - 121 - kp_tend, "; timed code", ~kp_tbeg, "-", ~kp_tend
+--- sp/part.6502.orig0	2026-12-22 01:37:33
++++ sp/part.6502	2026-12-22 01:43:25
+@@ -151,8 +151,14 @@
+ \ cell row does not have padded (KJ_R a row); then the entry's next column (8 bytes on, round the ring's end; the image's rows on),
+ \ and the entry taken off the queue after its last.  No branch on the data is unbalanced; no indexed access crosses a page (the
+ \ screen's: within a cell; the image's: sp/mksp.py keeps no hot column across a page)
++.kj_sh                          \ (sj) a sheet column: AUX's ks_go (sp/sj.6502) by the thunk, counted off here
++    DEC jq_s
++    DEC jq_n
++    JMP TH_KS
+ .kj_go
+-    LDX jq_rd                   \ (o5: the sheet jobs gone with the sheet to AUX: 9 cycles less here, KJ_P 9 more)
++    LDA jq_s                    \ (sj: the sheet jobs first; the hot way 6 cycles longer, KJ_P 6 less)
++    BNE kj_sh
++    LDX jq_rd
+ .kj_h
+     LDA jq_il,X
+     STA kj_l1 + 1
+--- sp/path.6502.orig0	2026-12-22 01:37:33
++++ sp/path.6502	2026-12-22 01:42:59
+@@ -36,4 +36,8 @@
+     LDA #0                      \ (AUX's number: sp_init)
+     STA &FE05
+     JMP kp_unit                 \ (run in AUX)
+-ASSERT kj_first = TH_PU AND pa_in = TH_PI AND P% = TH_PA_END AND HI(kj_t) = HI(kj_first + 5)
++.th_ks                          \ (sj) a sheet job: AUX paged (its number: sp_init), its ks_go (sp/sj.6502), which ends by TH_PO as a particles' unit
++    LDA #0
++    STA &FE05
++    JMP ks_go                   \ (run in AUX)
++ASSERT kj_first = TH_PU AND pa_in = TH_PI AND th_ks = TH_KS AND P% = TH_PA_END AND HI(kj_t) = HI(kj_first + 5)
+--- sp/ax.6502.orig0	2026-12-22 01:37:33
++++ sp/ax.6502	2026-12-22 01:42:59
+@@ -180,15 +180,7 @@
+     AND #3
+     TAX
+     BEQ a_px
+-    LDA a_op - 1,X
+-    STA a_hf
+-    LDA #&BD                    \ (LDA abs,X)
+-    STA a_cd
+-    LDA a_cw
+-    STA a_cd + 1
+-    LDA a_cw + 1
+-    STA a_cd + 2
+-    JMP a_y
++    JMP a_p1                    \ (sj: the one-read column's set-up, or its queueing as a job: sp/sj.6502, which comes back at a_y or a_qn)
+ .a_px
+     LDA #&4C                    \ (JMP)
+     STA a_cd
+@@ -290,6 +282,7 @@
+     DEX
+     DEY
+     BPL a_cd
++.a_qn                           \ (sj: a queued column goes on from here)
+     DEC a_cc
+     BEQ a_nc
+     CLC                         \ the next column: 8 bytes on (round the ring's end)
+@@ -320,6 +313,21 @@
+ .a_ctp      SKIP 256            \ the colour tables: sixteen of sixteen, interleaved (a_xt, a_x)
+ .ax_data    SKIP SP_CDATA       \ the sheet's images (sp/mksp.py: AX_DATA)
+ .ax_dend
++\ (sj) the sheet jobs' queue (sp/sj.6502): a one-read byte column of a cell row each: its screen operand (the cell + the first line), the
++\ stored column at the first line, the lines less one, the colour table (a_ct's operand), the pair's shift (a_hf's opcode)
++.sq_sl      SKIP SQN
++.sq_sh      SKIP SQN
++.sq_il      SKIP SQN
++.sq_ih      SKIP SQN
++.sq_m       SKIP SQN
++.sq_ct      SKIP SQN
++.sq_hf      SKIP SQN
++.sq_rd      SKIP 1              \ the units' end, the tail's
++.sq_wr      SKIP 1
++.ks_m       SKIP 1              \ (ks_go's: the lines less one)
++FOR a, sq_sl, sq_hf, SQN : ASSERT HI(a) = HI(a + SQN - 1) : NEXT
++ASSERT SQN >= JQ_G AND (SQN AND (SQN - 1)) = 0
++.ax_qend
+ .ax_hi
+-PRINT "aux cold area", ~ax_lo, "-", ~ax_dend, " free", AX_HI - ax_dend
++PRINT "aux cold area", ~ax_lo, "-", ~ax_qend, " free", AX_HI - ax_qend
+ SAVE "build/sp/AXC.bin", AX_LO, AX_HI
+--- sp/pa.6502.orig0	2026-12-22 01:37:33
++++ sp/pa.6502	2026-12-22 01:42:59
+@@ -229,6 +229,8 @@
+     STX cr_n
+     STX cr_ph
+     STX p_hold
++    STX sq_rd                   \ (sj) no sheet job queued (sp_init zeroes jq_s)
++    STX sq_wr
+ .pi_1
+     LDA #0
+     STA kp_c+2,X
+--- sp/dx.6502.orig0	2026-12-22 01:37:33
++++ sp/dx.6502	2026-12-22 01:42:59
+@@ -104,6 +104,9 @@
+     CLI
+ \ xe_run: every queued slot, in order, up to the one the foreground owns (if any: it and those after wait for the next tail)
+ .xe_run
++    LDA jq_s                    \ (sj) no sheet job left: none names a colour table (ce_t emptied)
++    BNE P% + 5
++    STA ce_n
+     LDA xl_f                    \ (s47) an L job: the drawn records that meet it (the column brought in among their columns, or
+     BEQ xr_q                    \ their lines a strip's, by xl_rt's low bytes) listed in xl_h; no job if none; and nothing to do at
+     LDA #0                      \ all without one and with the queue empty
+--- sp/costs.6502.orig0	2026-12-22 01:37:33
++++ sp/costs.6502	2026-12-22 01:44:16
+@@ -20,5 +20,5 @@
+ KP_LQ = 50
+ KP_LI = 0
+ KP_LP = 102
+-KJ_P = 33
+-KS_P = 21
++KJ_P = 27
++KS_P = 13
+--- sp/papads.6502.orig0	2026-12-22 01:37:33
++++ sp/papads.6502	2026-12-22 01:43:36
+@@ -1,5 +1,5 @@
+ \ sp/papads.6502: written by sp/paplace.py: the pads before AUX's timed blocks (sp/pa.6502)
+-PAD_unit = 161
++PAD_unit = 155
+ PAD_new = 0
+ PAD_open2 = 0
+ PAD_make = 0
+--- sp/tcheck.py.orig0	2026-12-22 01:37:33
++++ sp/tcheck.py	2026-12-22 01:42:59
+@@ -25,7 +25,7 @@
+ SND_W1 = int(re.search(r'^SND_W1\s*=\s*&(\w+)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'pf', 'ipc.6502')).read(), re.M).group(1), 16)   # (st: the sound driver's fixed-time write, one way through, no branch, in main memory: min/sndl.6502)
+ maxidx = lambda a: 0xFF
+ _ipc = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'pf', 'ipc.6502')).read()
+-TPA = (int(re.search(r'^TH_PA\s*=\s*&(\w+)', _ipc, re.M).group(1), 16), int(re.search(r'^TH_PA\s*=\s*&(\w+)', _ipc, re.M).group(1), 16) + 50) if re.search(r'^TH_PA\s', _ipc, re.M) else (0, 0)     # (the greatest index: taken as any; bases must then be page starts, or listed below)
++TPA = (int(re.search(r'^TH_PA\s*=\s*&(\w+)', _ipc, re.M).group(1), 16), int(re.search(r'^TH_PA\s*=\s*&(\w+)', _ipc, re.M).group(1), 16) + 58) if re.search(r'^TH_PA\s', _ipc, re.M) else (0, 0)     # (the greatest index: taken as any; bases must then be page starts, or listed below)
+ # indexed bases that are not page starts: the greatest index each is ever given (sp/part.6502)
+ OKBASE = {}
+ for k in range(8): OKBASE[Y['kp_s'] + k] = 0xF8; OKBASE[Y['kp_c'] + k] = 0xF8
+--- sp/patcheck.py.orig0	2026-12-22 01:37:33
++++ sp/patcheck.py	2026-12-22 01:43:36
+@@ -21,6 +21,7 @@
+ ABSX = {c for c in range(256) if (c & 0x1F) in (0x1D, 0x1E)} | {0xBC}
+ ABSY = {c for c in range(256) if (c & 0x1F) == 0x19} | {0xBE}
+ lo, hi = Y['pa_tbeg'], Y['pa_tend']
++KS = (Y['ks_tbeg'], Y['ks_tend']) if 'ks_go' in Y else (0, 0)     # (sj: the sheet jobs' way, sp/sj.6502, after the plot logic: followed from ks_go)
+ OKBASE = {}
+ for k in range(8): OKBASE[Y['kp_s'] + k] = 0xF8; OKBASE[Y['kp_c'] + k] = 0xF8
+ for k in range(11): OKBASE[Y['kp_tab'] + k] = 110
+@@ -29,13 +30,16 @@
+ for k in ('pa_rol3', 'pa_rol2', 'pa_fa', 'pa_fb'): OKBASE[Y[k]] = 255
+ for k in range(16): OKBASE[0x2F80 + k] = 0x70
+ OKBASE[0x2F74] = 1; OKBASE[0x2F76] = 1
++if 'ks_go' in Y:                                 # (sj: the queue by entry; ks_go's operands' first values: the sheet (a stored column's rows in a page: a_p1), a cell; the colour tables' page; the pad's table)
++    for k in ('sq_sl', 'sq_sh', 'sq_il', 'sq_ih', 'sq_m', 'sq_ct', 'sq_hf'): OKBASE[Y[k]] = 15
++    OKBASE[Y['ax_data']] = 7; OKBASE[0x3000] = 7; OKBASE[Y['a_ctp']] = 255; OKBASE[Y['ks_pt']] = 7
+ for k, v in OKBASE.items(): assert ((k + v) >> 8) == (k >> 8) or k in (0x2F80 + j for j in range(16)), f'&{k:04X} + {v} crosses a page'
+-branches = []; seen = set(); todo = [Y['kp_unit']]; bad = []; nbr = 0; nidx = 0
++branches = []; seen = set(); todo = [Y['kp_unit']] + ([Y['ks_go']] if 'ks_go' in Y else []); bad = []; nbr = 0; nidx = 0
+ def at(a): return img[a - BASE]
+ while todo:
+     a = todo.pop()
+     while a not in seen:
+-        if not lo <= a < hi:
++        if not (lo <= a < hi or KS[0] <= a < KS[1]):
+             if a != TH_PO: bad.append(f'&{a:04X}: the timed code leaves its region')
+             break
+         seen.add(a); c = at(a)
+@@ -43,7 +47,7 @@
+         n = LEN[c]; w = at(a + 1) | (at(a + 2) << 8 if n == 3 else 0)
+         if n == 2 and c not in BR and (c & 0x1F) != 0x09 and c not in (0xA0, 0xA2, 0xC0, 0xE0): bad.append(f'&{a:04X}: a zero-page access (opcode &{c:02X})')
+         if c in BR:
+-            t = a + 2 + (w - 256 if w >= 128 else w); nbr += 1; branches.append((a, t))
++            t = a + 2 + (w - 256 if w >= 128 else w); nbr += 1; (branches.append((a, t)) if lo <= a < hi else None)     # (sj: paplace places the particles' blocks only)
+             if (t >> 8) != ((a + 2) >> 8): bad.append(f'&{a:04X}: branch to &{t:04X} ({N.get(t, "")}) crosses a page')
+             todo.append(t)
+         elif c == 0x4C: a = w; continue
+--- sp/mkvars.py.orig0	2026-12-22 01:37:33
++++ sp/mkvars.py	2026-12-22 01:42:59
+@@ -89,6 +89,8 @@
+ x_kw 1
+ x_cw 2
+ x_ct @&0123  (o5) the sheet record's colour table (main memory: AUX's sheet loop reads it)
++xm_g @&012F  (sj) a sheet span's room for jobs (staged from jq_g by xs_stg; AUX's a_p1 counts it down)
++xm_q @&0130  (sj) the sheet jobs the span queued
+ D_ln 1      (s47) the drawn list's length; the L job
+ xl_f 1
+ xl_m 1
+--- pf/ipc.6502.orig0	2026-12-22 01:37:33
++++ pf/ipc.6502	2026-12-22 01:42:59
+@@ -73,7 +73,8 @@
+ TH_KJ       = TH_PA + 34        \ (the sprite bank's kj_t: JMP kj_go)
+ TH_PU       = TH_PA + 37        \ kj_first: LDA jq_n : BNE kj_t : (pa_in) LDA #AUX : STA &FE05 : (AUX's) JMP kp_unit
+ TH_PI       = TH_PU + 5         \ pa_in (ss_mv: a unit, no job)
+-TH_PA_END   = TH_PU + 13
++TH_KS       = TH_PU + 13        \ (sj) a sheet job's unit: LDA #AUX : STA &FE05 : (AUX's) JMP ks_go (sp/sj.6502)
++TH_PA_END   = TH_KS + 8
+ PA_IQ       = &0124             \ (pa) main memory (the stack page's foot, after x_ct): kp_forget's inputs: iq, iq + 1 (the step), w_x, w_y (2);
+ PA_WX       = &0126             \ the clip's: cl_x, cl_w, cl_r, cl_n, w_pa (2)
+ PA_WY       = &0127
+--- min/mkbanks.py.orig0	2026-12-22 01:37:33
++++ min/mkbanks.py	2026-12-22 01:42:59
+@@ -68,7 +68,7 @@
+ axc = open(os.path.join(sd, 'AXC.bin'), 'rb').read(); axb = open(os.path.join(sd, 'AXB.bin'), 'rb').read()
+ # (pa) and the particles (sp/pa.6502: PAX.bin, &9800-&AFFF) and their thunks TH_PA (&BF35-&BF66, sp/path.6502) byte for byte as the sprite bank's
+ _ipc = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'pf', 'ipc.6502')).read(); _g = lambda n: int(re.search(rf'^{n}\s*=\s*&(\w+)', _ipc, re.M).group(1), 16)
+-tpa = _g('TH_PA'); tpe = tpa + 50; pax = open(os.path.join(sd, 'PAX.bin'), 'rb').read() if os.path.exists(os.path.join(sd, 'PAX.bin')) else b''
++tpa = _g('TH_PA'); tpe = tpa + 58; pax = open(os.path.join(sd, 'PAX.bin'), 'rb').read() if os.path.exists(os.path.join(sd, 'PAX.bin')) else b''
+ for lo, data in ((0x8A67, axc), (0xB900, axb), (0xBEE0, s[0x3EE0:0x3F1F]), (0xBFDB, s[0x3FDB:0x4000])) + (((0x9800, pax), (tpa, s[tpa - 0x8000:tpe - 0x8000])) if pax else ()):
+     assert not any(xa[lo - 0x8000:lo - 0x8000 + len(data)]), f'AUX at &{lo:04X} is not free for the cold path'
+     xa[lo - 0x8000:lo - 0x8000 + len(data)] = data
+--- min/h/jcal.mjs.orig0	2026-12-22 01:37:33
++++ min/h/jcal.mjs	2026-12-22 01:43:58
+@@ -6,6 +6,8 @@
+ // strip and step may rewrite a cell: a few bytes off the model a run, on section 74's build as well); their model: the two pixels' colour from sp_ct, then as a hot row; jq_c 0 after.  Checked: every unit of the long slot as long as a particle unit
+ // with the test (lspan kj_first -> its return: UNIT, 506), every slot its length (espan; up to 16 columns: slots 6-8 take the rest), by way (job / entry not done / no job); the screen bytes as the model says (each row: the byte
+ // exclusive-or the image's, kept if bit 7 of the result is set, else as it was); the queue emptied (jq_n 0, jq_rd on by the entries).
++// (sj: the sheet entries are AUX's queue sq_* now, counted by jq_s and jq_n; their images AUX's sheet (ax_data), their colour tables AUX's a_ctp;
++// drawn by AUX's ks_go, before the hot entries; after: jq_s 0, sq_rd on by them.)
+ // In a tree: PROOT=tree BUILD=tree/build/min/e SPSYM=... PFSYM=... PFENG=... node min/h/jcal.mjs N (JUD=0: no up-down entries).  Exit 0: all so.
+ import { boot, h, Rn } from "./plib.mjs";
+ const N = +(process.argv[2] || 40); const C = await boot(), S = C.S, P = C.P; await C.cmd("fields 300");
+@@ -16,7 +18,8 @@
+ const names = (bits) => MARK.filter((m, i) => bits >> i & 1).join(",") || "?";
+ const lens = {}; let bad = 0, wrong = 0, checked = 0, qbad = 0, sbad = 0;
+ const lo = S.sp_data, hi = S.sp_dend; const XT = [...await C.sp(S.sp_xt, 16)];
+-if (process.env.SHEET !== "0") await C.spw(S.sp_ct, Array.from({ length: 256 }, () => Rn(256)));   // (the colour tables random: every byte's way tried)
++const SJ = S.sq_rd !== undefined, SQN = 16, alo = S.ax_data, ahi = S.ax_dend;
++if (process.env.SHEET !== "0") await (SJ ? C.paw(S.a_ctp, Array.from({ length: 256 }, () => Rn(256))) : C.spw(S.sp_ct, Array.from({ length: 256 }, () => Rn(256))));   // (the colour tables random: every byte's way tried)
+ for (let t = 0; t < N; t++) {
+   const m = t % 8; const K = 1 + Rn(4); const wp = await C.sp(S.w_pa, 2); const WP = process.env.WIN === "0" ? null : wp[0] | wp[1] << 8; const ents = []; let cols = 0; const used = new Set();
+   for (let k = 0; k < K; k++) {
+@@ -26,7 +29,7 @@
+     const hgt = 1 + Rn(24); let ia; for (;;) { ia = lo + Rn(hi - lo - 200); let ok = true; for (let c = 0; c < n; c++) { const b = ia + c * hgt; if ((b >> 8) !== ((b + m) >> 8)) ok = false; } if (ok) break; }
+     const SH = process.env.SHEET ?? "1"; const sheet = SH === "2" || (SH === "1" && Rn(2) === 1);
+     if (sheet) { if (n > 1) { for (let c = 1; c < n; c++) used.delete(wrap(sa, c) >> 3); cols -= n - 1; }
+-      let ja; for (;;) { ja = lo + Rn(hi - lo - 200); if ((ja >> 8) === ((ja + m) >> 8)) break; }
++      let ja; for (;;) { ja = SJ ? alo + Rn(ahi - alo - 8) : lo + Rn(hi - lo - 200); if ((ja >> 8) === ((ja + m) >> 8)) break; }
+       ents.push({ sa, ia: ja, n: 1, m, hgt: 0, ud: 0, sheet: 1, ct: XT[Rn(16)], op: [0x4A, 0xEA, 0x0A][Rn(3)] }); continue; }
+     ents.push({ sa, ia, n, m, hgt, ud: process.env.JUD === "0" ? 0 : Rn(2) });
+   }
+@@ -34,13 +37,17 @@
+   await C.cmd(`bp ${h(P.lw_de)} 99`); const r = await C.cmd("run 50"); if (!r.startsWith("@hit")) throw new Error("no interrupt: " + r);
+   const r0 = Rn(JQN); const arr = { jq_sl: [], jq_sh: [], jq_il: [], jq_ih: [], jq_m: [], jq_h: [], jq_c: [] };
+   const cur = {}; for (const k in arr) cur[k] = [...await C.sp(S[k], JQN)];
+-  ents.forEach((e, k) => { const i = (r0 + k) % JQN; cur.jq_sl[i] = e.sa & 255; cur.jq_sh[i] = e.sa >> 8; cur.jq_il[i] = e.ia & 255; cur.jq_ih[i] = e.ia >> 8; cur.jq_m[i] = e.m | (e.ud ? 0x80 : 0) | (e.sheet ? 0x40 : 0); cur.jq_h[i] = e.sheet ? e.ct : e.hgt; cur.jq_c[i] = e.sheet ? e.op : e.n; });
++  const hots = SJ ? ents.filter((e) => !e.sheet) : ents, shs = SJ ? ents.filter((e) => e.sheet) : []; const q0 = Rn(SQN);
++  if (SJ) { const sa = { sq_sl: [], sq_sh: [], sq_il: [], sq_ih: [], sq_m: [], sq_ct: [], sq_hf: [] }; for (const k in sa) sa[k] = [...await C.pa(S[k], SQN)];
++    shs.forEach((e, k) => { const i = (q0 + k) % SQN; sa.sq_sl[i] = e.sa & 255; sa.sq_sh[i] = e.sa >> 8; sa.sq_il[i] = e.ia & 255; sa.sq_ih[i] = e.ia >> 8; sa.sq_m[i] = e.m; sa.sq_ct[i] = e.ct; sa.sq_hf[i] = e.op; });
++    for (const k in sa) await C.paw(S[k], sa[k]); await C.paw(S.sq_rd, [q0, (q0 + shs.length) % SQN]); await C.spw(S.jq_s, [shs.length]); }
++  hots.forEach((e, k) => { const i = (r0 + k) % JQN; cur.jq_sl[i] = e.sa & 255; cur.jq_sh[i] = e.sa >> 8; cur.jq_il[i] = e.ia & 255; cur.jq_ih[i] = e.ia >> 8; cur.jq_m[i] = e.m | (e.ud ? 0x80 : 0) | (e.sheet ? 0x40 : 0); cur.jq_h[i] = e.sheet ? e.ct : e.hgt; cur.jq_c[i] = e.sheet ? e.op : e.n; });
+   for (const k in arr) await C.spw(S[k], cur[k]);
+   await C.spw(S.jq_rd, [r0]); await C.spw(S.jq_n, [ents.length]);
+   // the model, from the screen and the bank as they are now
+-  const expect = []; const bank = await C.sp(lo, hi - lo); const CT = S.sp_ct === undefined ? null : await C.sp(S.sp_ct, 256);   // (o5: no colour tables in the sprite bank, nor sheet entries)
++  const expect = []; const bank = await C.sp(lo, hi - lo); const CT = SJ ? await C.pa(S.a_ctp, 256) : S.sp_ct === undefined ? null : await C.sp(S.sp_ct, 256); const abank = SJ ? await C.pa(alo, ahi - alo) : null;   // (o5: no colour tables in the sprite bank, nor sheet entries)
+   for (const e of ents) for (let c = 0; c < e.n; c++) { const a = wrap(e.sa, c); const b = await C.mem(a, e.m + 1);
+-    for (let y = 0; y <= e.m; y++) { const x = e.ud ? e.m - y : y; let i = bank[e.ia + c * e.hgt + x - lo];
++    for (let y = 0; y <= e.m; y++) { const x = e.ud ? e.m - y : y; let i = SJ && e.sheet ? abank[e.ia + x - alo] : bank[e.ia + c * e.hgt + x - lo];
+       if (e.sheet) { const v = e.op === 0x4A ? i >> 1 : e.op === 0x0A ? (i << 1) & 255 : i; i = CT[(v & 0x66) | e.ct]; }
+       const s = b[y]; const rr = s ^ i; expect.push([a + y, (rr & 0x80) ? rr : s]); } }
+   const before = await C.lspanlog(); await C.slot(); const after = await C.lspanlog();
+@@ -48,8 +55,9 @@
+     (lens[key] ??= {})[len] = (lens[key][len] || 0) + d; if (+len !== UNIT) bad += d; }
+   const sl = await C.espanlog(); for (const k in sl) { const [sp, , len] = k.split(":"); const want = [6821, 1171, 1273, 1235, null][+sp]; if (want && +len !== want) { if (sbad++ < 5) console.log(`trial ${t}: span ${sp} ${len} cycles`); } } await C.espan([]);
+   for (const [a, v] of expect) { const b = (await C.mem(a, 1))[0]; checked++; if (b !== v) { if (wrong++ < 8) console.log(`trial ${t}: &${h(a)} = &${h(b)}, model &${h(v)}`); } }
+-  const jc = await C.sp(S.jq_c, JQN); ents.forEach((e, k) => { if (e.sheet && jc[(r0 + k) % JQN] !== 0) { if (qbad++ < 5) console.log(`trial ${t}: a sheet entry's jq_c not 0`); } });
+-  const q = await C.sp(S.jq_n, 2); if (q[0] !== 0 || q[1] !== (r0 + ents.length) % JQN) { if (qbad++ < 5) console.log(`trial ${t}: jq_n ${q[0]} jq_rd ${q[1]} (want 0, ${(r0 + ents.length) % JQN})`); }
++  if (SJ) { const js = (await C.sp(S.jq_s, 1))[0], qr = (await C.pa(S.sq_rd, 1))[0]; if (js !== 0 || qr !== (q0 + shs.length) % SQN) { if (qbad++ < 5) console.log(`trial ${t}: jq_s ${js} sq_rd ${qr} (want 0, ${(q0 + shs.length) % SQN})`); } }
++  const jc = await C.sp(S.jq_c, JQN); if (!SJ) ents.forEach((e, k) => { if (e.sheet && jc[(r0 + k) % JQN] !== 0) { if (qbad++ < 5) console.log(`trial ${t}: a sheet entry's jq_c not 0`); } });
++  const q = await C.sp(S.jq_n, 2); if (q[0] !== 0 || q[1] !== (r0 + hots.length) % JQN) { if (qbad++ < 5) console.log(`trial ${t}: jq_n ${q[0]} jq_rd ${q[1]} (want 0, ${(r0 + hots.length) % JQN})`); }
+ }
+ function wrap(sa, c) { let a = sa + 8 * c; if (a >= 0x8000) a -= 0x5000; return a; }
+ for (const [k, o] of Object.entries(lens).sort()) console.log(`${k.padEnd(30)} ${Object.entries(o).map(([l, n]) => `${l} x${n}`).join(", ")}`);
+--- /dev/null	2026-12-22 01:56:56
++++ sp/sj.6502	2026-12-22 01:43:20
+@@ -0,0 +1,119 @@
++\ sj.6502 (sj: "sheet jobs", plan section 75 again, with the sheet in AUX) -- AUX, after the plot logic (part of build/sp/PAX.bin): a cold
++\ (sheet) image's one-read byte column of a cell row drawn by a fixed-time unit instead of the tail.
++\   a_p1    the sheet loop's one-read column head (sp/ax.6502 a_ph jumps here: X = the pair's place, 1 to 3): the column queued (sq_*,
++\           sp/ax.6502) if the span has room (xm_g: staged from jq_g by the hot bank's xs_stg), the image is upright, the cell row has
++\           JS_M + 1 lines or more and the stored column's rows are in one page; else the loop's operands set as before (a_y).
++\           The hot bank counts the entries (xm_q) into jq_s and jq_n when the span returns: no unit takes one before it is whole.
++\   ks_go   a unit's sheet way (the hot bank's kj_go: jq_s not 0; by the thunk TH_KS, sp/path.6502): the queue's head drawn: each row
++\           the stored byte, the pair's shift, the two pixels' colour from the table (a table's entry for no pixels is 0: no test),
++\           exclusive-or the screen's byte, stored if the result is the sprites' (BG8: bit 7 set) else stored back as it was (both ways
++\           store at the same cycle); the rows it does not have padded (KS_N turns of 7 cycles); KS_P (sp/costs.6502: measured,
++\           min/h/jcal.mjs) makes the unit, from kj_first's JSR to TH_PO's RTS, as long as every other (506).  No branch crosses a
++\           page and no indexed access reaches across one (sp/patcheck.py follows it; the ASSERTs below)
++.a_p1
++    LDA a_op - 1,X
++    STA a_hf
++    LDA xm_g                    \ a job: room, upright, JS_M + 1 lines or more, the stored column's rows in one page
++    BEQ a_dw
++    LDA xz_ud
++    BNE a_dw
++    LDA a_m
++    CMP #JS_M
++    BCC a_dw
++    ADC a_cw                    \ (C = 1)
++    BCS a_dw
++    DEC xm_g
++    LDY sq_wr
++    LDA a_m
++    STA sq_m,Y
++    LDA a_eor + 1
++    STA sq_sl,Y
++    LDA a_eor + 2
++    STA sq_sh,Y
++    LDA a_cw
++    STA sq_il,Y
++    LDA a_cw + 1
++    STA sq_ih,Y
++    LDA a_ct + 1
++    STA sq_ct,Y
++    LDA a_hf
++    STA sq_hf,Y
++    INY
++    TYA
++    AND #SQN - 1
++    STA sq_wr
++    INC xm_q
++    JMP a_qn
++.a_dw
++    LDA #&BD                    \ (LDA abs,X)
++    STA a_cd
++    LDA a_cw
++    STA a_cd + 1
++    LDA a_cw + 1
++    STA a_cd + 2
++    JMP a_y
++\ ==== fixed time (sp/patcheck.py: from ks_tbeg to ks_tend)
++.ks_tbeg
++.ks_go
++    LDX sq_rd
++    LDA sq_il,X
++    STA ks_l + 1
++    LDA sq_ih,X
++    STA ks_l + 2
++    LDA sq_sl,X
++    STA ks_e + 1
++    STA ks_s + 1
++    LDA sq_sh,X
++    STA ks_e + 2
++    STA ks_s + 2
++    LDA sq_ct,X
++    STA ks_o + 1
++    LDA sq_hf,X
++    STA ks_hf
++    LDA sq_m,X
++    STA ks_m
++    TAY
++    INX
++    TXA
++    AND #SQN - 1
++    STA sq_rd
++.ks_r
++.ks_l
++    LDA ax_data,Y
++.ks_hf
++    NOP
++    AND #&66
++.ks_o
++    ORA #0
++    TAX
++    LDA a_ctp,X
++.ks_e
++    EOR &3000,Y
++IF BG8
++    BMI ks_b
++ELSE
++    BPL ks_b
++ENDIF
++    EOR a_ctp,X                 \ (the background's: the byte as it was)
++    JMP ks_s
++.ks_b
++    NOP
++    NOP
++    NOP
++.ks_s
++    STA &3000,Y
++    DEY
++    BPL ks_r
++    LDY ks_m                    \ the rows it does not have: 7 x KS_N cycles each
++    LDA ks_pt,Y
++    TAY
++.ks_pd
++    NOP
++    DEY
++    BNE ks_pd
++    KD KS_P
++    JMP TH_PO
++.ks_pt
++    FOR m, 0, 7 : EQUB KS_N * (7 - m) + 1 : NEXT
++.ks_tend
++ASSERT HI(ks_r) = HI(ks_pd) AND HI(ks_go) = HI(ks_pt + 7) AND LO(a_ctp) = 0

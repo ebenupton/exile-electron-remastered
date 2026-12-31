@@ -1,0 +1,1341 @@
+\ dbg2.6502 -- the glitch recorder, 2 (gate/glitch/dbg/mk2.py): a fifth sideways bank beside fin24's four.  No timer: the ElkSD128 has none (recorder 1 was blind on the real machine).
+\ - in the game, at every window's exit: every field whose start's high byte changed (only such a one can be torn), the last 128 of them; the margins blue for four fields after one that can tear
+\ - RETURN: the report; there 6: the latch test: on a still picture held twice in memory, the start switched every field from one copy to the other, its two bytes written at a chosen time about the last line's sync.
+\   A pair that a ULA takes between its two bytes shows the picture 64 pixels (8 characters) aside.  The time is counted from a stalled read in the same field: exact, by the raster itself
+\ It writes nothing to the card and asks nothing of the OS but its character set.
+INCLUDE "build/dbg/syms.6502"
+DV = &031A : DV_R = DV + 38 : DV_M = DV + 39 : DV_X = DV + 40 : DV_V = DV + 41
+VO = &8AD9                      \ (the tile bank's: &FE02's and &FE03's values, the window, the step ...: copied to DV)
+V_FE02 = DV + ENG_FE02V - VO : V_FE03 = DV + ENG_FE03V - VO : V_PAR = DV + ENG_FPAR - VO : V_X = DV + pf_x - VO : V_Y = DV + pf_y - VO : V_JOB = DV + pf_job - VO : V_TV = DV + pf_tv - VO : V_HOLD = DV + pf_hold - VO
+S1 = &012F : S2 = &0371 : MR = &0C00 : zp = &70
+SA = &3000 : SB = &5840         \ the test's two pictures: &FE03 &18, &FE02 0; &FE03 &2C, &FE02 &20
+NVIEW = 6                       \ (five pages of changes, then the last fields)
+ORG &8000
+    JMP rec
+    JMP rep
+    JMP ini
+.my     EQUB 0
+.vnum   EQUS "fin24+recorder 2"
+\ ---- X = this bank: at the game's entry (main/loader.6502), interrupts off
+.ini
+    STX my
+    STX st2b + 1
+    STX st1b + 1
+    LDA lw_pf_a
+    STA back + 1
+    LDX #st1e - st1 - 1
+.in_1
+    LDA st1,X
+    STA S1,X
+    DEX
+    BPL in_1
+    LDX #st2e - st2 - 1
+.in_2
+    LDA st2,X
+    STA S2,X
+    DEX
+    BPL in_2
+    LDX #41
+    LDA #0
+.in_3
+    STA DV,X
+    DEX
+    BPL in_3
+    LDA #&FF
+    STA DV_X
+    JSR clr
+    LDA #3
+    STA skip
+    RTS
+.clr
+    LDX #cl_e - cl_s
+    LDA #0
+.in_4
+    STA cl_s - 1,X
+    DEX
+    BNE in_4
+    LDX #127
+.in_5
+    STA v_c,X
+    DEX
+    BPL in_5
+    RTS
+\ ---- stub 1 (main memory): main_loop's first call
+.st1
+    LDA DV_R
+    BNE s1_r
+    JMP gfx_sync
+.s1_r
+    SEI
+.st1b
+    LDA #0
+    STA &FE05
+    JSR &8003
+    LDA lw_gm_a
+    STA &FE05
+    LDA #0
+    STA gf_up
+    JMP gfx_sync
+.st1e
+ASSERT st1e - st1 <= 33
+\ ---- stub 2 (main memory): the window's exit, the tile bank paged, interrupts off
+.st2
+    LDX DV_X                    \ the mark: the palette line's value for &FE08 that this field's kind of water has, colour 0 (the margins') blue in it: put back, and set again
+    BMI s2_a
+    LDA DV_V
+    STA pw_p8,X
+    LDA #&FF
+    STA DV_X
+.s2_a
+    LDA DV_M
+    BEQ s2_b
+    DEC DV_M
+    LDX pw_b4
+    STX DV_X
+    LDA pw_p8,X
+    STA DV_V
+    AND #&EF
+    STA pw_p8,X
+.s2_b
+    LDY #33
+.s2_l
+    LDA VO,Y
+    STA DV,Y
+    DEY
+    BPL s2_l
+.st2b
+    LDA #0
+    STA &FE05
+    JMP &8000
+.st2e
+ASSERT st2e - st2 <= 75
+\ ---- a field taken down
+.rec
+    INC nf
+    BNE P% + 5
+    INC nf + 1
+    LDX n
+    LDY n
+    INY
+    STY n
+    LDA V_FE02
+    STA r_f2,Y
+    LDA V_FE03
+    STA r_f3,Y
+    LDA V_X
+    STA r_x,Y
+    LDA V_Y
+    STA r_y,Y
+    LDA V_HOLD
+    AND #&80
+    LDY V_PAR
+    BEQ P% + 4
+    ORA #&40
+    ORA V_JOB
+    LDY n
+    STA r_j,Y
+    LDA V_TV
+    ASL A
+    ASL A
+    ASL A
+    ORA r_j,Y
+    STA r_j,Y
+    LDA LW_PRE
+    STA r_p,Y
+    LDA &FB
+    STA r_b,Y
+    LDA PQ_LOOP
+    STA r_l,Y
+    LDA skip                    \ (a start, a report: nothing before it)
+    BEQ rc_0
+    DEC skip
+    JMP rc_k
+.rc_0
+    LDA r_f3,Y
+    CMP r_f3,X
+    BEQ rc_k
+    LDA r_f3,X                  \ the high byte changed: taken down
+    PHA
+    LDA r_f2,X
+    PHA
+    LDX vn
+    INX
+    TXA
+    AND #127
+    STA vn
+    TAX
+    PLA
+    STA v_o2,X
+    PLA
+    STA v_o3,X
+    LDA r_f2,Y
+    STA v_n2,X
+    LDA r_f3,Y
+    STA v_n3,X
+    LDA nf
+    STA v_fl,X
+    LDA nf + 1
+    STA v_fh,X
+    LDA V_PAR                   \ bit 7: a 312-line field was its last (the pair on its last line, without the cure); bit 6: there is one here; bit 0: the cure
+    CMP #1
+    LDA #&40
+    BCS P% + 4
+    LDA #&C0
+    ORA con
+    STA v_c,X
+    BPL rc_n
+    LDX con
+    INC c_l0,X
+    BNE P% + 5
+    INC c_h0,X
+    LDA con
+    BNE rc_k
+    LDA moff
+    BNE rc_k
+    LDA #4
+    STA DV_M
+    BNE rc_k
+.rc_n
+    INC c_l0 + 2
+    BNE P% + 5
+    INC c_h0 + 2
+.rc_k
+    LDA KB_BUF + 1              \ RETURN: a report, once a press
+    AND #4
+    CMP kh
+    STA kh
+    BEQ rc_x
+    TAX
+    BEQ rc_x
+    STX DV_R
+.rc_x
+    JMP back
+\ ---- the report: interrupts off, the game's loop at its start; the game bank's number and the picture are the caller's to put back
+.rep
+    LDA #0
+    STA &FE00
+    STA DV_R
+    LDX #7
+.rp_z
+    LDA zp,X
+    STA zs,X
+    DEX
+    BPL rp_z
+    LDX #mre - mrs - 1          \ the pieces that page another bank run in main memory (what was there put back at the end)
+.rp_m
+    LDA MR,X
+    STA ms,X
+    LDA mrs,X
+    STA MR,X
+    DEX
+    BPL rp_m
+    LDA my
+    STA MR + mr_my1 + 1 - mrs
+    STA MR + mr_my2 + 1 - mrs
+    LDA #0
+    STA view
+    STA &FE06
+.rp_md
+    LDA #&60
+    STA rwb + 1
+    LDA #&32                    \ MODE 6, the sound's divider 0 (not heard); &6000; white on black
+    STA &FE07
+    LDA #0
+    STA &FE02
+    LDA #&30
+    STA &FE03
+    LDA #&BB
+    STA &FE08
+    LDA #&FB
+    STA &FE09
+.rp_up
+    JSR kbw
+.rp_dr
+    JSR draw
+.rp_k
+    JSR keys                    \ RETURN, 1 to 7
+    TXA
+    BMI rp_k
+    BEQ rp_x
+    ASL A
+    TAX
+    LDA rp_t - 2,X
+    STA zp
+    LDA rp_t - 1,X
+    STA zp + 1
+    JMP (zp)
+.rp_t   EQUW rp_cu, rp_qu, rp_so, rp_cl, rp_vw, rp_lt, rp_ma
+.rp_vw
+    LDX view
+    INX
+    CPX #NVIEW
+    BCC P% + 4
+    LDX #0
+    STX view
+    JMP rp_up
+.rp_cu
+    JSR cure
+    JMP rp_up
+.rp_qu
+    LDA qoff
+    EOR #1
+    STA qoff
+    LDX lw_sp_a                 \ the images' queue: its room 0
+    LDA #LO(QIMM)
+    STA zp
+    LDA #HI(QIMM)
+    STA zp + 1
+    LDA #0
+    LDY qoff
+    BNE P% + 4
+    LDA #QVAL
+    JSR MR + mr_pk - mrs
+    JMP rp_up
+.rp_so
+    LDA soff
+    EOR #1
+    STA soff
+    JMP rp_up
+.rp_ma
+    LDA moff
+    EOR #1
+    STA moff
+    JMP rp_up
+.rp_cl
+    JSR clr
+    JMP rp_up
+.rp_lt
+    JSR lt
+    JMP rp_md
+.rp_x
+    JSR kbw
+    LDX #mre - mrs - 1
+.rp_n
+    LDA ms,X
+    STA MR,X
+    DEX
+    BPL rp_n
+    LDX #7
+.rp_y
+    LDA zs,X
+    STA zp,X
+    DEX
+    BPL rp_y
+    LDA #0
+    STA DV_M
+    LDA #3
+    STA skip
+    LDA #4
+    STA kh
+    LDA soff
+    STA snd_susp
+    RTS
+.keys                           \ X = the first of our keys that is down, or &FF
+    LDX #7
+.ke_1
+    LDA kt_h,X
+    LDY kt_l,X
+    JSR key
+    AND kt_m,X
+    BNE ke_2
+    DEX
+    BPL ke_1
+.ke_2
+    RTS
+.kbw                            \ until no key of ours is down
+    LDX #7
+.kw_1
+    LDA kt_h,X
+    LDY kt_l,X
+    JSR key
+    AND kt_m,X
+    BNE kbw
+    DEX
+    BPL kw_1
+    LDX #0
+.kw_2
+    DEX
+    BNE kw_2
+    RTS
+.key                            \ A, Y = a column's address, high, low: A = its keys.  X kept
+    STA MR + mr_kb + 2 - mrs
+    STY MR + mr_kb + 1 - mrs
+    JMP MR
+.kt_h   EQUB &BF, &AF, &B7, &BB, &BD, &BE, &BF, &BF
+.kt_l   EQUB &FD, &FF, &FF, &FF, &FF, &FF, &7F, &BF
+.kt_m   EQUB 4, 1, 1, 1, 1, 1, 1, 1
+\ the cure on or off: the tile bank's bytes that differ
+.cure
+    LDA con
+    EOR #1
+    STA con
+    LDY #0
+    STY cx
+.cu_1
+    LDY cx
+    CPY #CN
+    BEQ cu_r
+    LDA c_l,Y
+    STA zp
+    LDA c_h,Y
+    STA zp + 1
+    LDA con
+    BNE P% + 7
+    LDA c_o,Y
+    BCC cu_2
+    LDA c_n,Y
+.cu_2
+    LDX lw_pf_a
+    JSR MR + mr_pk - mrs
+    INC cx
+    JMP cu_1
+.cu_r
+    RTS
+\ (run in main memory at MR)
+.mrs
+    LDA #8
+    STA &FE05
+.mr_kb
+    LDA &FFFF
+    PHA
+    LDA #&0C
+    STA &FE05
+.mr_my1
+    LDA #0
+    STA &FE05
+    PLA
+    RTS
+.mr_pk                          \ A into bank X, at (zp)
+    STX &FE05
+    LDY #0
+    STA (zp),Y
+.mr_my2
+    LDA #0
+    STA &FE05
+    RTS
+.mre
+\ ---- the page.  zp: the string or a number; zp+2: the screen; zp+4: a character's shape
+.draw
+    LDA #&60
+    STA zp + 3
+    LDA #0
+    STA zp + 2
+    TAY
+.dr_c
+    STA (zp + 2),Y
+    INY
+    BNE dr_c
+    INC zp + 3
+    LDX zp + 3
+    CPX #&80
+    BNE dr_c
+    LDA #LO(page)
+    LDX #HI(page)
+    JSR text
+    JMP list
+.text                           \ the text at X, A: characters; 1, r: row r; 2 on: a number of nm; 0: the end
+    STA tx_p + 1
+    STX tx_p + 2
+.dr_1
+    JSR tx_g
+    BNE P% + 3
+    RTS
+    CMP #32
+    BCC dr_n
+    JSR out
+    JMP dr_1
+.dr_n
+    CMP #1
+    BNE dr_m
+    JSR tx_g
+    JSR row
+    JMP dr_1
+.dr_m
+    SEC
+    SBC #2
+    ASL A
+    TAX
+    LDA nm,X
+    STA zp
+    LDA nm + 1,X
+    STA zp + 1
+    JMP (zp)
+.tx_g
+.tx_p
+    LDA page
+    PHP
+    INC tx_p + 1
+    BNE P% + 5
+    INC tx_p + 2
+    PLP
+    RTS
+.nm EQUW n_f, n_c0, n_c1, n_c2, n_cu, n_qu, n_so, n_ma, n_vw, n_sw, n_sl, n_wd
+.n_f
+    LDX nf
+    LDA nf + 1
+    JMP nd
+.n_c0
+    LDX c_l0
+    LDA c_h0
+    JMP nd
+.n_c1
+    LDX c_l0 + 1
+    LDA c_h0 + 1
+    JMP nd
+.n_c2
+    LDX c_l0 + 2
+    LDA c_h0 + 2
+.nd
+    JSR dec5
+    JMP dr_1
+.n_cu
+    LDA con
+    JMP oo
+.n_qu
+    LDA qoff
+    EOR #1
+    JMP oo
+.n_so
+    LDA soff
+    EOR #1
+    JMP oo
+.n_ma
+    LDA moff
+    EOR #1
+    JMP oo
+.n_sw
+    LDA lt_sw
+.oo
+    TAX
+    LDY #o_off - o_on
+    CPX #0
+    BEQ P% + 4
+    LDY #0
+.oo_1
+    LDA o_on,Y
+    BEQ oo_2
+    STY ty
+    JSR out
+    LDY ty
+    INY
+    BNE oo_1
+.oo_2
+    JMP dr_1
+.o_on   EQUS "ON ", 0
+.o_off  EQUS "OFF", 0
+.w_0    EQUS "after 312-line fields", 0
+.w_1    EQUS "after 313-line fields", 0
+.w_2    EQUS "after both kinds     ", 0
+.g_0    EQUS "5 us before it ", 0
+.g_1    EQUS "6.6 ms before  ", 0
+.v_0    EQUS "THE LAST FIELDS", 0
+.v_1    EQUS "START CHANGES, newest first", 0
+.n_sl
+    LDX lt_s
+    LDA w_t,X
+    TAY
+    JMP oo_1
+.w_t    EQUB w_0 - o_on, w_1 - o_on, w_2 - o_on
+.n_wd
+    LDY #g_0 - o_on
+    LDA lt_w
+    BEQ oo_1
+    LDY #g_1 - o_on
+    BNE oo_1
+.n_vw
+    LDY #v_1 - o_on
+    LDA view
+    CMP #NVIEW - 1
+    BCC oo_1
+    LDY #v_0 - o_on
+    BNE oo_1
+ASSERT v_1 - o_on < 256
+\ the list: fourteen lines
+.list
+    LDA #11
+    STA lr
+    LDA #0
+    STA li
+    LDA view
+    CMP #NVIEW - 1
+    BCC ls_v
+    JMP ls_f
+.ls_v                           \ the changes: 14 view on, from the newest
+    LDA #10
+    LDX #HI(h_v)
+    LDY #LO(h_v)
+    JSR ls_h
+.lv_1
+    LDA lr
+    JSR row
+    LDX view
+    LDA vn
+    SEC
+    SBC m14,X
+    SBC li                      \ (C = 1 but for a round trip of 128: masked)
+    AND #127
+    TAX
+    LDA v_c,X
+    BNE P% + 5
+    JMP lv_n
+    STX lx
+    SEC                         \ how long ago: fields x 2, a point before the last two places
+    LDA nf
+    SBC v_fl,X
+    STA t
+    LDA nf + 1
+    SBC v_fh,X
+    ASL t
+    ROL A
+    LDX t
+    JSR dec5s
+    JSR sp
+    LDX lx
+    LDA v_fh,X
+    PHA
+    LDA v_fl,X
+    TAX
+    PLA
+    JSR dec5
+    JSR sp
+    LDX lx
+    LDA v_c,X                   \ 312, a star: it can tear.  313
+    ASL A
+    LDA #'3'
+    PHP
+    JSR out
+    LDA #'1'
+    JSR out
+    PLP
+    LDA #'3'
+    BCC P% + 4
+    LDA #'2'
+    JSR out
+    JSR sp
+    LDX lx
+    LDA v_o3,X
+    JSR hex
+    LDX lx
+    LDA v_o2,X
+    JSR hex
+    JSR sp
+    LDX lx
+    LDA v_n3,X
+    JSR hex
+    LDX lx
+    LDA v_n2,X
+    JSR hex
+    JSR sp
+    LDX lx
+    LDA v_c,X
+    LSR A
+    LDY #0
+    BCS P% + 4
+    LDY #o_off - o_on
+    LDX #3
+.lv_o
+    LDA o_on,Y
+    JSR out
+    INY
+    DEX
+    BNE lv_o
+    LDX lx
+    LDA v_c,X
+    AND #&81
+    CMP #&80
+    BNE lv_n
+    JSR sp
+    LDA #'*'
+    JSR out
+.lv_n
+    INC lr
+    INC li
+    LDA li
+    CMP #14
+    BEQ P% + 5
+    JMP lv_1
+    RTS
+.m14 EQUB 0, 14, 28, 42, 56
+.ls_h                           \ a heading: X, Y its text, A its row
+    STY zp + 6
+    STX zp + 7
+    JSR row
+    LDY #0
+.lh_1
+    LDA (zp + 6),Y
+    BEQ lh_2
+    STY ty
+    JSR out
+    LDY ty
+    INY
+    BNE lh_1
+.lh_2
+    RTS
+.ls_f                           \ the last fields, oldest first
+    LDA #10
+    LDX #HI(h_f)
+    LDY #LO(h_f)
+    JSR ls_h
+.lf_1
+    LDA lr
+    JSR row
+    LDA n
+    SEC
+    SBC #13
+    CLC
+    ADC li
+    STA lx
+    TAX
+    LDA r_l,X
+    JSR hex
+    JSR sp
+    LDX lx
+    LDA r_f3,X
+    JSR hex
+    LDX lx
+    LDA r_f2,X
+    JSR hex
+    JSR sp
+    LDX lx
+    LDA r_x,X
+    JSR hex
+    LDX lx
+    LDA r_y,X
+    JSR hex
+    JSR sp
+    LDX lx
+    LDA r_j,X
+    JSR hex
+    JSR sp
+    LDX lx
+    LDA r_p,X
+    JSR hex
+    JSR sp
+    LDX lx
+    LDA r_b,X
+    JSR hex
+    INC lr
+    INC li
+    LDA li
+    CMP #14
+    BNE lf_1
+    RTS
+.h_v    EQUS "   ago field len from to   cure", 0
+.h_f    EQUS "lp start x y  jb ps xb", 0
+.sp
+    LDA #' '
+    BNE out
+.hex
+    PHA
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    JSR hx_1
+    PLA
+    AND #15
+.hx_1
+    CMP #10
+    BCC P% + 4
+    ADC #6
+    ADC #'0'
+.out                            \ A = a character, at zp + 2, on by one.  X kept
+    STX ox
+    SEC
+    SBC #32
+    STA zp + 4
+    LDA #0
+    ASL zp + 4
+    ASL zp + 4
+    ROL A
+    ASL zp + 4
+    ROL A
+    CLC
+    ADC #&C0
+    STA zp + 5
+    LDY #7
+.ou_1
+    LDA (zp + 4),Y
+    STA (zp + 2),Y
+    DEY
+    BPL ou_1
+    LDA zp + 2
+    CLC
+    ADC #8
+    STA zp + 2
+    BCC P% + 4
+    INC zp + 3
+    LDX ox
+    RTS
+.row                            \ A = a row, 0 to 24: the picture (rwb: its page) + 320 A
+    STA ox
+    LSR A
+    LSR A
+    CLC
+    ADC ox
+.rwb
+    ADC #&60
+    STA zp + 3
+    LDA ox
+    AND #3
+    LSR A
+    ROR A
+    ROR A
+    STA zp + 2
+    RTS
+.dec5s                          \ dec5 with a point before the last two places
+    LDY #&80
+    BNE P% + 4
+.dec5
+    LDY #0
+    STY d5p
+    \                           \ X, A = a number (low, high): five places
+    STX zp
+    STA zp + 1
+    LDY #4
+.d5_1
+    CPY #1
+    BNE P% + 12
+    BIT d5p
+    BPL P% + 7
+    LDA #'.'
+    JSR d5_o
+    LDX #0
+.d5_2
+    LDA zp
+    SEC
+    SBC p10l,Y
+    PHA
+    LDA zp + 1
+    SBC p10h,Y
+    BCC d5_3
+    STA zp + 1
+    PLA
+    STA zp
+    INX
+    BNE d5_2
+.d5_3
+    PLA
+    STY ty
+    TXA
+    JSR hx_1
+    LDY ty
+    DEY
+    BPL d5_1
+    RTS
+.d5_o
+    STY ty
+    JSR out
+    LDY ty
+    RTS
+.p10l   EQUB LO(1), LO(10), LO(100), LO(1000), LO(10000)
+.p10h   EQUB HI(1), HI(10), HI(100), HI(1000), HI(10000)
+\ ---- the latch test.  Keys: 1 earlier, 2 later (1 us), 3 the sweep (-12 to +28, a second each), 4 which fields, 5 the first byte far before, RETURN back
+LT_LO = -60 : LT_HI = 40 : LT_K = 70
+.lt
+    LDA #0
+    STA lt_sw
+    STA lt_s
+    STA lt_w
+    LDA #LO(-10)
+    STA lt_o
+    LDA #HI(SA)
+    STA rwb + 1
+    LDA #&FF                    \ (black while it is drawn: both colours)
+    STA &FE08
+    STA &FE09
+    LDA #&30                    \ both pictures and all about them cleared
+    STA zp + 3
+    LDA #0
+    STA zp + 2
+    TAY
+.lt_c
+    STA (zp + 2),Y
+    INY
+    BNE lt_c
+    INC zp + 3
+    LDX zp + 3
+    CPX #&80
+    BNE lt_c
+    LDA #&22                    \ MODE 4
+    STA &FE07
+    JSR lt_a
+    JSR lt_dr
+    LDA #&BB
+    STA &FE08
+    LDA #&FB
+    STA &FE09
+.lt_1                           \ ---- begun again: the raster found; the keys as they are
+    JSR lt_sy
+.lt_f                           \ ---- a field.  lt_p: 0 its length 312, 1 313.  Here: after the last one's writes, well before line 99
+    LDA #0
+    STA lt_d
+    JSR keys
+    CPX lt_kh
+    STX lt_kh
+    BEQ lt_nk
+    TXA
+    BMI lt_nk
+    BNE P% + 3
+    RTS                         \ RETURN
+    CMP #6
+    BCS lt_nk
+    TAY
+    LDA #1
+    STA lt_d
+    STA lt_n
+    DEY
+    BEQ lt_k1
+    DEY
+    BEQ lt_k2
+    DEY
+    BEQ lt_k3
+    DEY
+    BEQ lt_k4
+    LDA lt_w
+    EOR #1
+    STA lt_w
+    JMP lt_nk
+.lt_k1
+    LDA lt_o
+    CMP #LO(LT_LO)
+    BEQ lt_nk
+    DEC lt_o
+    JMP lt_nk
+.lt_k2
+    LDA lt_o
+    CMP #LT_HI
+    BEQ lt_nk
+    INC lt_o
+    JMP lt_nk
+.lt_k3
+    LDA #LO(-12)
+    STA lt_o
+    LDA #50
+    STA lt_n
+    LDA lt_sw
+    EOR #1
+    STA lt_sw
+    JMP lt_nk
+.lt_k4
+    LDX lt_s
+    INX
+    CPX #3
+    BCC P% + 4
+    LDX #0
+    STX lt_s
+.lt_nk
+    LDA lt_sw
+    BEQ lt_ns
+    DEC lt_n
+    BNE lt_ns
+    LDA #50
+    STA lt_n
+    STA lt_d
+    INC lt_o
+    LDA lt_o
+    CMP #29
+    BNE lt_ns
+    LDA #LO(-12)
+    STA lt_o
+.lt_ns
+    LDA lt_d
+    BEQ lt_go
+    JSR lt_a                    \ (the first picture shown, still, while both are drawn)
+    JSR lt_dr
+    JMP lt_1
+.lt_go
+    \ the pair to be written: the other picture's; when: the chosen time, or (this field not one that is tried) 60 us before
+    LDA lt_t
+    EOR #1
+    STA lt_t
+    TAX
+    LDA lt_2,X
+    STA lt_v2 + 1
+    LDA lt_3,X
+    STA lt_v3 + 1
+    LDY lt_w                    \ the byte written at line 208: the new one (far before), or the old one again
+    BNE P% + 6
+    TXA
+    EOR #1
+    TAX
+    LDA lt_2,X
+    STA lt_v1 + 1
+    LDA #LO(LT_LO + LT_K)
+    LDX lt_s
+    CPX #2
+    BEQ lt_g1
+    CPX lt_p
+    BEQ lt_g1
+    LDX lt_t                    \ (not tried: no byte far before either)
+    PHA
+    TXA
+    EOR #1
+    TAX
+    LDA lt_2,X
+    STA lt_v1 + 1
+    PLA
+    BNE lt_g2                   \ (always)
+.lt_g1
+    LDA lt_o
+    CLC
+    ADC #LT_K
+.lt_g2
+    LDX #&FF                    \ in turns of 5 us, and 0 to 4 left
+    SEC
+.lt_g3
+    INX
+    SBC #5
+    BCS lt_g3
+    ADC #5
+    STX lt_q
+    EOR #&FF                    \ (4 less it: how far into the four NOPs)
+    CLC
+    ADC #5 + LO(lt_nop)
+    STA lt_j + 1
+    ASL lt_q                    \ (turns of 2.5 us; none is one of 256: LT_K sees to it)
+    LDA my
+    ORA #&30
+    STA &FE05
+    STA lt_cl + 1
+.lt_w1
+    LDA &FE00                   \ the RTC: line 99, or half way along it in the field of 313
+    AND #8
+    BEQ lt_w1
+    LDA lt_p
+    BNE lt_w2
+    LDY #12
+    DEY
+    BNE P% - 1
+    NOP
+    NOP
+.lt_w2
+    LDX #LTD1X                  \ to line 207's end
+    LDY #LTD1Y
+    JSR lt_dl
+    LDA #&0A                    \ MODE 1 for line 208: its fetches hold the read up until they end, S, 7.5 us before the sync
+    STA &FE07
+    LDY #9
+    DEY
+    BNE P% - 1
+    LDA SA
+    LDA #&22
+    STA &FE07
+\ ---- from here every cycle counts
+.lt_v1
+    LDA #0
+    STA &FE02
+.lt_cl
+    LDA #0
+    STA &FE05
+    LDA lt_p
+    BEQ lt_l1                   \ (a line more: 128 cycles)
+    LDY #25
+    DEY
+    BNE P% - 1
+    JMP lt_l1
+.lt_l1
+    LDX #LTD2X
+    LDY #LTD2Y
+    JSR lt_dl
+FOR a, 1, LTD2N
+    NOP
+NEXT
+    LDY lt_q
+    LDX #0
+    DEY
+    BNE P% - 1
+.lt_j
+    JMP lt_nop
+.lt_nop
+    NOP
+    NOP
+    NOP
+    NOP
+.lt_v2
+    LDA #0
+.lt_v3
+    LDX #0
+    STA &FE02
+    NOP
+    NOP
+    STX &FE03
+\ ----
+    LDY #40                     \ (on into the next field, whatever the time was)
+    DEY
+    BNE P% - 1
+    LDA lt_p
+    EOR #1
+    STA lt_p
+    JMP lt_f
+ASSERT HI(lt_nop) = HI(lt_v2) AND HI(lt_l1) = HI(lt_v3)
+.lt_dl                          \ X, Y: 1284 X + 5 Y - 1281 cycles and the call's 12, 2 of LDX, 2 of LDY
+    DEY
+    BNE lt_dl
+    DEX
+    BNE lt_dl
+    RTS
+ASSERT HI(lt_dl) = HI(P% - 1)
+.lt_a                           \ the first picture's start, whole, away from the field's end
+    LDA #0
+    STA lt_t
+    STA &FE02
+    LDA #HI(SA) / 2
+    STA &FE03
+    RTS
+.lt_2   EQUB (SA / 2) AND &E0, (SB / 2) AND &E0
+.lt_3   EQUB SA DIV 512, SB DIV 512
+\ lt_sy: the raster found.  RTC to display end (line 255 in MODE 4, 768): 156 lines and three quarters; half a line less if the RTC came half way along its line: a field of 313.  Back after display end; lt_p: the next field's
+.lt_sy
+    LDA my
+    ORA #&30
+    TAY
+    STY &FE05
+.ls_1
+    LDA &FE00
+    AND #8
+    BEQ ls_1
+    LDX #16
+    LDY #110
+    JSR lt_dl
+    LDA my
+    ORA #&30
+    STA &FE05
+    LDX #0
+.ls_2
+    INX
+    LDA &FE00
+    AND #4
+    BEQ ls_2
+    STX lt_m
+    CPX #LTTH                   \ (more turns: the RTC at the line's start: this field has 312, the next 313)
+    LDA #0
+    ROL A
+    STA lt_p
+    RTS
+\ lt_dr: the picture drawn in the first place, then copied to the second
+.lt_dr
+    LDA #LO(lpage)
+    LDX #HI(lpage)
+    JSR text
+    LDA lt_o
+    BPL lr_1
+    EOR #&FF
+    CLC
+    ADC #1
+    LDX #'-'
+    BNE lr_2
+.lr_1
+    LDX #'+'
+.lr_2
+    PHA
+    TXA
+    LDX #0
+    JSR big
+    PLA
+    LDX #'0' - 1
+    SEC
+.lr_3
+    INX
+    SBC #10
+    BCS lr_3
+    ADC #10 + '0'
+    PHA
+    TXA
+    LDX #4
+    JSR big
+    PLA
+    LDX #8
+    JSR big
+    LDA #3                      \ the bar: rows 3 to 13 and 18 to 24, columns 30 and 31
+    STA lr
+.lr_4
+    LDA lr
+    JSR row
+    LDY #240 + 15
+    LDA #&FF
+.lr_5
+    STA (zp + 2),Y
+    DEY
+    CPY #239
+    BNE lr_5
+    INC lr
+    LDA lr
+    CMP #14
+    BNE P% + 6
+    LDA #18
+    STA lr
+    CMP #25
+    BNE lr_4
+    LDA #HI(SA)
+    STA zp + 3
+    LDA #LO(SA)
+    STA zp + 2
+    LDA #LO(SB)
+    STA zp + 4
+    LDA #HI(SB)
+    STA zp + 5
+    LDX #32                     \ (8,000 bytes and 192 more, clear ones)
+    LDY #0
+.lr_6
+    LDA (zp + 2),Y
+    STA (zp + 4),Y
+    INY
+    BNE lr_6
+    INC zp + 3
+    INC zp + 5
+    DEX
+    BNE lr_6
+    RTS
+\ big: A = a character, X = its column of the number (0, 4, 8), four times as large, at row 9, column 2 + X
+.big
+    PHA
+    TXA
+    ASL A
+    ASL A
+    ASL A
+    ADC #16
+    STA bg_c
+    PLA
+    SEC
+    SBC #32
+    STA zp + 4
+    LDA #0
+    ASL zp + 4
+    ASL zp + 4
+    ROL A
+    ASL zp + 4
+    ROL A
+    CLC
+    ADC #&C0
+    STA zp + 5
+    LDA #0
+    STA bg_l
+.bg_1
+    LDA bg_l
+    LSR A
+    CLC
+    ADC #9
+    JSR row
+    LDY bg_l
+    LDA (zp + 4),Y
+    STA bg_s
+    LDA #4
+    STA bg_n
+    LDA bg_c
+    STA bg_d
+.bg_2
+    LDA #0                      \ two of its dots: a byte
+    ASL bg_s
+    BCC P% + 4
+    LDA #&F0
+    ASL bg_s
+    BCC P% + 4
+    ORA #&0F
+    PHA
+    LDA bg_l
+    LSR A
+    LDA bg_d
+    BCC P% + 5
+    CLC
+    ADC #4
+    TAY
+    PLA
+    LDX #4
+.bg_3
+    STA (zp + 2),Y
+    INY
+    DEX
+    BNE bg_3
+    LDA bg_d
+    CLC
+    ADC #8
+    STA bg_d
+    DEC bg_n
+    BNE bg_2
+    INC bg_l
+    LDA bg_l
+    CMP #8
+    BNE bg_1
+    RTS
+.lpage
+    EQUB 1, 0 : EQUS "LATCH TEST: when does the ULA take the"
+    EQUB 1, 1 : EQUS "screen's start?  Good: it stands still."
+    EQUB 1, 2 : EQUS "TORN: a second copy 8 letters aside."
+    EQUB 1, 14 : EQUS "us: the start's 2nd byte is written so"
+    EQUB 1, 15 : EQUS "long after the last line's sync begins,"
+    EQUB 1, 16 : EQUS "its 1st ", 13, 1, 17, 12
+    EQUB 1, 19 : EQUS "1 earlier  2 later"
+    EQUB 1, 20 : EQUS "3 sweep ", 11
+    EQUB 1, 21 : EQUS "4 which fields"
+    EQUB 1, 22 : EQUS "5 1st byte far"
+    EQUB 1, 23 : EQUS "RETURN back", 0
+
+.page
+    EQUB 1, 0 : EQUS "EXILE GLITCH RECORDER 2  (NO TIMER)"
+    EQUB 1, 1 : EQUS "This card has no clock: a late or lost"
+    EQUB 1, 2 : EQUS "field is NOT seen here."
+    EQUB 1, 3 : EQUS "Fields ", 2, "  starts changed:"
+    EQUB 1, 4 : EQUS "can tear ", 3, " cured ", 4, " safe ", 5
+    EQUB 1, 5 : EQUS "1 cure ", 6, " 2 queue ", 7, " 3 sound ", 8
+    EQUB 1, 6 : EQUS "4 clear  5 more   7 blue margins ", 9
+    EQUB 1, 7 : EQUS "6 LATCH TEST      RETURN go on"
+    EQUB 1, 9 : EQUB 10, 0
+\ ---- the cure's bytes (mk2.py: address, as fin24 has it, as cured)
+INCLUDE "build/dbg/cure.6502"
+\ ---- what is kept
+.cl_s
+.nf         SKIP 2
+.c_l0       SKIP 3              \ starts changed: can tear; the same with the cure; in the other fields
+.c_h0       SKIP 3
+.vn         SKIP 1
+.cl_v       SKIP 0
+.cl_e
+.n          EQUB 0
+.skip       EQUB 0
+.kh         EQUB 0
+.t          EQUW 0
+.view       EQUB 0
+.con        EQUB 0
+.qoff       EQUB 0
+.soff       EQUB 0
+.moff       EQUB 0
+.cx         EQUB 0
+.ty         EQUB 0
+.ox         EQUB 0
+.lr         EQUB 0
+.li         EQUB 0
+.lx         EQUB 0
+.d5p        EQUB 0
+.lt_o       EQUB 0              \ the time: the second byte's write, us after the last line's sync
+.lt_s       EQUB 0              \ which fields: 0 312, 1 313, 2 both
+.lt_w       EQUB 0
+.lt_sw      EQUB 0
+.lt_n       EQUB 0
+.lt_d       EQUB 0
+.lt_t       EQUB 0              \ the picture that is shown
+.lt_p       EQUB 0
+.lt_q       EQUB 0
+.lt_kh      EQUB &FF
+.lt_m       EQUB 0
+.bg_c       EQUB 0
+.bg_l       EQUB 0
+.bg_s       EQUB 0
+.bg_n       EQUB 0
+.bg_d       EQUB 0
+.zs         SKIP 8
+.ms         SKIP 64
+.dbg_end
+ASSERT mre - mrs <= 64 AND P% <= &A000
+ORG &A000
+.r_f2 SKIP 256 : .r_f3 SKIP 256 : .r_x SKIP 256 : .r_y SKIP 256 : .r_j SKIP 256 : .r_p SKIP 256 : .r_b SKIP 256 : .r_l SKIP 256
+.v_c SKIP 128 : .v_fl SKIP 128 : .v_fh SKIP 128 : .v_o2 SKIP 128 : .v_o3 SKIP 128 : .v_n2 SKIP 128 : .v_n3 SKIP 128
+\ ---- back to the tile bank: the byte after the write is the tile bank's PF_AFT
+ORG PF_AFT - 5
+.back
+    LDA #0
+    STA &FE05
+ORG &BFFF
+    EQUB &DB                    \ (the loader's sign)
+SAVE "build/dbg/DBG.bin", &8000, &C000
+PRINT "recorder", ~dbg_end

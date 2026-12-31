@@ -1,0 +1,52 @@
+# zero-page bytes the state compare leaves out as DEAD SCRATCH (docs/audits/dead-scratch.md has each one's proof): address, patch, name
+24 P52 object_static
+0f P52 f3_xy
+10 P52 f2_xy
+a4 P52 map_address
+a5 P52 map_address_high
+be P52 new_object_type_pointer
+3f P53 this_object_target_old
+a0 P53 zp_various_a0
+ab P53 other_object_minus_10_OR_this_object_width_divided_32
+98 P53 temp_a_OR_supporting_object_xy
+a2 P53 zp_various_a2
+bd P53 new_object_data_pointer
+9a P62 zp_various_9a
+9f P67 number_particles_OR_this_object_gravity_flags
+2c P67 object_affected_by_gravity
+9d P67 zp_various_9d
+44 P67 this_object_vel_x_old
+46 P67 this_object_vel_y_old
+72 P67 this_object_flipping_flags_old
+7b P61 support_delta_x_low
+00 P68 square_is_mapped_data
+af P70 strip_length
+31:7f P67 player_crawling (bits 0-6: other objects' collisions, shifted down; only bit 7 is ever tested)
+14 P80 this_object_tx
+16 P80 this_object_ty
+88 P92 stack_object_x_centre_low
+8a P92 stack_object_y_centre_low
+8c P92 stack_object_x_centre
+8e P92 stack_object_y_centre
+09 P93 g3a.md: wall and support scratch, written before every read
+1a P93 g3a.md: wall and support scratch, written before every read
+77 P93 g3a.md: wall and support scratch, written before every read
+78 P93 g3a.md: wall and support scratch, written before every read
+79 P93 g3a.md: wall and support scratch, written before every read
+7a P93 g3a.md: wall and support scratch, written before every read
+7c P93 g3a.md: wall and support scratch, written before every read
+7e P93 g3a.md: wall and support scratch, written before every read
+7f P93 g3a.md: wall and support scratch, written before every read
+80 P93 g3a.md: wall and support scratch, written before every read
+81 P93 g3a.md: wall and support scratch, written before every read
+82 P93 g3a.md: wall and support scratch, written before every read
+83 P93 g3a.md: wall and support scratch, written before every read
+84 P93 g3a.md: wall and support scratch, written before every read
+85 P93 g3a.md: wall and support scratch, written before every read
+a3 P93 g3a.md: wall and support scratch, written before every read
+b4 P93 g3a.md: wall and support scratch, written before every read
+b6 P93 g3a.md: wall and support scratch, written before every read
+17:7f P93 g3a.md: only bit 7 is read
+6e g4a skip_sprite_calculation_flags: written by every object (p_wb_clean, p_po_sp) before its plot reads it; not kept after the off-screen and the unchanged ends
+71 g4a this_object_flipping_flags: no byte any more (this_object_flags' bits 7 and 6)
+7d:ff g4a support_delta_y_low / the walls' pointer: a constant, HI(wall_base_y_lookup), but inside p_dws_dl (masked, not listed plain: it is read without a write)

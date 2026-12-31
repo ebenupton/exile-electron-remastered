@@ -1,0 +1,76 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -3324,27 +3324,56 @@
+     INC loop_counter            ; increment loop counter
+     LDA loop_counter
+     LDY #$FF
+-    LDX #$05
+     ;;  loop_counter_every_loop                                                     ; calculate loop_counter_every_* based on bits of loop_counter
+-.L19C0
+     LSR A
+-    BCC L19C4
++    BCC p_lce1
+     INY                   ; loop_counter_every_X is &ff every X counts
+-.L19C4
+-    STY loop_counter_every_40,X
+-    DEX
+-    BPL L19C0 ; loop_counter_every_loop
++.p_lce1
++    STY loop_counter_every_02
++    LSR A
++    BCC p_lce2
++    INY
++.p_lce2
++    STY loop_counter_every_04
++    LSR A
++    BCC p_lce3
++    INY
++.p_lce3
++    STY loop_counter_every_08
++    LSR A
++    BCC p_lce4
++    INY
++.p_lce4
++    STY loop_counter_every_10
++    LSR A
++    BCC p_lce5
++    INY
++.p_lce5
++    STY loop_counter_every_20
++    LSR A
++    BCC p_lce6
++    INY
++.p_lce6
++    STY loop_counter_every_40
+     JSR process_screen_background_flash
+-    JSR process_objects
+-    JSR process_events
+-    LDX #$02
+-.L19D4
+-    LDA red_mushroom_daze-1,X   ; decrease mushroom_daze if not zero
+-    BEQ L19DC
+-    DEC red_mushroom_daze-1,X
+-.L19DC
+-    DEX ; for both red and blue dazes
+-    BPL L19D4
++    JSR process_objects         ; Port: process_objects' two exits JMP process_events, whose RTS returns here
++    LDA red_mushroom_daze+1     ; Port: all four timers zero (the common case): straight back to the loop (A = 0, Z = 1 as the L19E7 path leaves them)
++    ORA red_mushroom_daze
++    ORA red_mushroom_daze-1
++    ORA explosion_timer
++    BEQ main_loop
++    LDA red_mushroom_daze+1     ; decrease mushroom_daze if not zero (unrolled: X = 2, 1, 0 as before,
++    BEQ p_md1                   ; the third address red_mushroom_daze-1 is door_timer, as in the loop)
++    DEC red_mushroom_daze+1
++.p_md1
++    LDA red_mushroom_daze
++    BEQ p_md2
++    DEC red_mushroom_daze
++.p_md2
++    LDA red_mushroom_daze-1
++    BEQ p_md3
++    DEC red_mushroom_daze-1
++.p_md3
+     LDA explosion_timer         ; increase explosion_timer if not zero
+     BEQ L19E7
+     INC explosion_timer

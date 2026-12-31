@@ -1,0 +1,126 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -7648,51 +7648,72 @@
+     AND #$F8
+     ORA #$04
+     STA this_object_y_max_low_bumped                  ; and y_max_low_bumped
+-                                ; (P62) both squares open and none beside them: no wall can touch it: all nine results 0, and out
+-    LDA support_delta_x_OR_wall_y_start_lookup_pointer
+-    ORA support_overlap_x_OR_wall_y_start_lookup_pointer_4
+-    BNE p_osq_no
+-    BIT object_spans_two_squares_x
+-    BMI p_osq_no
+-    LDA support_delta_y_OR_wall_y_start_base
+-    BEQ p_osq_t0
+-    CMP #$FF
+-    BNE p_osq_no
++                                ; (P62) every square open: no wall can touch it: all nine results 0, and out.  Open: the pointer's low byte
++                                ; 0, and base 0 if the wall sprite's bit 7 is set, &FF if not.  X is kept
++    LDY #$00                    ; 0: the first squares; 1: those to the right (from L300B)
++.p_osq
+     LDA support_overlap_x_low_OR_wall_sprite
+-    BMI p_osq_no
+-    BPL p_osq_b
+-.p_osq_t0
+-    LDA support_overlap_x_low_OR_wall_sprite
+-    BPL p_osq_no
+-.p_osq_b
++    ASL A
++    LDA #$00
++    SBC #$00
++    EOR support_delta_y_OR_wall_y_start_base
++    ORA support_delta_x_OR_wall_y_start_lookup_pointer
++    BNE p_osq_no
+     BIT object_spans_two_squares_y
+-    BPL p_osq_open
+-    LDX support_overlap_y_OR_wall_y_start_base_4
+-    INX
+-    CPX #$02
+-    BCS p_osq_no
+-    LDA support_overlap_y_OR_wall_y_start_base_4
+-    EOR distance_OR_wall_sprite_4
+-    BPL p_osq_no
+-.p_osq_open
+-    LDA support_overlap_y_OR_wall_y_start_base_4
+-    EOR #$FF
+-    AND this_object_y_max_low_bumped
+-    STA find_carry
++    BPL p_osq_1
++    LDA distance_OR_wall_sprite_4
++    ASL A
+     LDA #$00
+-    STA zp_various_a3
++    SBC #$00
++    EOR support_overlap_y_OR_wall_y_start_base_4
++    ORA support_overlap_x_OR_wall_y_start_lookup_pointer_4
++    BNE p_osq_no
++.p_osq_1                        ; A = 0
+     STA wall_collision_count_left
+-    STA wall_collision_count_right
+     STA wall_collision_count_top
+     STA wall_collision_count_bottom
++    BIT object_spans_two_squares_x
++    BMI p_osq_x
++.p_osq_out                      ; A = 0
++    STA zp_various_a3
++    STA wall_collision_count_right
+     STA velocity_x
+     STA velocity_y
+     STA wall_collision_top_minus_bottom
+     STA wall_collision_bottom_minus_top
+     LSR wall_collision_top_or_bottom
++    LDA support_overlap_y_OR_wall_y_start_base_4
++    EOR #$FF
++    AND this_object_y_max_low_bumped
++    STA find_carry
+     SEC
+     JMP dws_ret
++.p_osq_x                        ; open, and an x edge crossed: would the width loop reach the squares to the right (column + width / 32 >= 8)?
++    LDA this_object_x_low
++    AND #$E0
++    STA osq_t+1
++    LDA this_object_width
++    AND #$E0
++    CLC
++.osq_t
++    ADC #$00                    ; SMC
++    BCC p_osq_z
++    LSR A
++    LSR A
++    LSR A
++    LSR A
++    LSR A
++    TAX                         ; X = the chunks of the width left there, as the loop would have it
++    JMP p_lg_cwo_next           ; (the lookups must be made: they run the squares' handlers)
++.p_osq_z
++    LDA #$00
++    BEQ p_osq_out               ; (always)
+ .p_osq_no
++    TYA
++    BEQ p_osq_go
++    LDY #$00                    ; the squares to the right are not open: the loop goes on in them
++    JMP collision_width_loop_with_recalc
++.p_osq_go
+     LDA this_object_x_low
+     LSR A
+     LSR A
+\ No newline at end of file
+@@ -7838,8 +7859,16 @@
+     LDA distance_OR_wall_sprite_4
+     STA support_overlap_x_low_OR_wall_sprite
+ .L300B
++    LDA wall_collision_count_left
++    ORA wall_collision_count_top
++    ORA wall_collision_count_bottom
++    BEQ L300C                   ; nothing touched so far: perhaps these squares are open
+     LDY #$00
+-    BEQ collision_width_loop_with_recalc
++    BEQ collision_width_loop_with_recalc ; (always)
++.L300C
++    LSR object_spans_two_squares_x ; (only bit 7 is read, and only at p_osq_1: clear for these squares, the last there can be)
++    LDY #$01
++    JMP p_osq
+ .cwld_open                      ; (P04) both counts 0 (A = 0): what the block below leaves for 0 and 0
+     STA velocity_x
+     STA wall_collision_top_minus_bottom
+\ No newline at end of file

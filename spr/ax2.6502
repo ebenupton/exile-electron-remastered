@@ -1,0 +1,290 @@
+\ ax2.6502 (worst-ten 5): the sheet X/Y loop and its column step, in the room after the plot logic
+.ax2_lo
+.d_pg
+    LDA a_eor + 2              \ (C = 1)
+    ADC #0
+    BPL P% + 4
+    LDA #&30
+    STA a_eor + 2
+    STA a_st + 2
+    JMP d_col                   \ (C = 0)
+.d_nx
+    DEC a_cc                    \ the next byte column: the screen 8 bytes on (round the ring's end)
+    BNE P% + 5
+    JMP a_nc
+    CLC
+    LDA a_eor + 1
+    ADC #8
+    STA a_eor + 1
+    STA a_st + 1
+    BCS d_pg
+.d_col
+    LDA a_kw                    \ (C = 0) its pair two pixels on (across: back)
+.d_kd
+    ADC #2
+    STA a_kw
+    AND #2
+.d_wr
+    BNE d_nw                    \ (SMC a span: BNE going on, BEQ across) a new stored column when the pair's place has gone round:
+    CLC                         \ the image's operand moved in place
+    LDA a_cd + 1
+.d_dl
+    ADC #0
+    STA a_cd + 1
+    LDA a_cd + 2
+.d_dh
+    ADC #0
+    STA a_cd + 2
+.d_nw
+    LDA a_kw
+.d_ent
+    AND #3                      \ A = the pair's place: 1 to 3 one read (a_hf by a_op); 0 the two-read body
+    TAX
+    BEQ d_e2
+    LDA a_op - 1,X
+    STA a_hf
+    CPX #2                      \ (only place 2 follows a two-read column)
+    BNE P% + 7
+    LDA #LO(a_cd - (d_bk + 2))
+    STA d_bk + 1
+    LDY a_m
+    LDX a_x0
+.a_cd
+    LDA &FFFF,X
+.a_hf
+    NOP
+    AND #&66
+    BEQ a_s
+.a_ct
+    ORA #0
+    STA a_cv + 1
+.a_cv
+    LDA a_ctp
+.a_eor
+    EOR &FFFF,Y
+IF BG8
+    BPL a_s
+ELSE
+    BMI a_s
+ENDIF
+.a_st
+    STA &FFFF,Y
+.a_s
+.a_dir
+    DEX                         \ (SMC a span: DEX upright, INX up-down)
+    DEY
+.d_bk
+    BPL a_cd                    \ (SMC: a_cd or d_two)
+    BMI d_nx                    \ (always)
+.d_re
+    INY                         \ (ax_iq: an interrupted store's byte again: Y and X as they were, then a_s)
+.d_ru
+    INX                         \ (SMC a span: a_dir's opposite)
+    JMP a_s
+.d_two
+    LDA &FFFF,X                 \ the two-read column: the last pixel of one stored byte and the first of the next
+    LSR A
+    LSR A
+    AND #&22
+    STA d_xo + 1
+.d_xp
+    LDA &FFFF,X
+    ASL A
+    ASL A
+    AND #&44
+.d_xo
+    ORA #0
+    BNE a_ct
+    BEQ a_s                      \ (always)
+ASSERT d_two - (d_bk + 2) < 128 AND (d_bk + 2) - a_cd <= 128
+.d_e2
+    LDA #LO(d_two - (d_bk + 2))
+    STA d_bk + 1
+    SEC
+    LDA a_cd + 1
+    STA d_two + 1
+.d_h2
+    SBC #0                      \ (SMC a span: the image's rows: the stored column before)
+    STA d_xp + 1
+    LDA a_cd + 2
+    STA d_two + 2
+    SBC #0
+    STA d_xp + 2
+    LDY a_m
+    LDX a_x0
+    JMP d_two
+.aq_2
+IF AX_U
+    CPY #HI(u_st)
+    BNE aq_d
+    CMP #LO(u_eor + 3)
+    BEQ aq_u
+    CMP #LO(u_st)
+    BNE aq_d
+.aq_u
+    LDA #LO(u_re)
+    BNE aq_s                    \ (always)
+ENDIF
+.aq_d
+    CPY #HI(a_st)
+    BNE aq_x
+    CMP #LO(a_eor + 3)
+    BEQ aq_b
+    CMP #LO(a_st)
+    BNE aq_x
+.aq_b
+    LDA #LO(d_re)
+.aq_s
+    STA &0102,X
+.aq_x
+    JMP LOW2_ORG
+ASSERT HI(d_re) = HI(a_eor + 3) AND HI(d_re) = HI(a_st) AND LO(d_re) <> 0
+IF AX_U
+ASSERT HI(u_re) = HI(u_eor + 3) AND HI(u_re) = HI(u_st) AND LO(u_re) <> 0
+ENDIF
+\ ax_bf (E42, hot/bf.6502): two byte columns of a sheet image, coloured, in the screen's bytes, for the hot bank, on the stack (64 bytes at the most), line by
+\ line from the first to the last, and above them their two addresses and bf_rt.  Y = 2: the first: what the image is is on the stack.  The columns go by pairs
+\ from the end where the image's first pixels are; a pair is made in one pass from one stored column: its places 1 and 3, or its place 2 and the place 0 after
+\ it (the last pixel of this column and the first of the next).  An odd one out, the last, is a pair whose other one is written under it.
+\ Foreground, cur_bank this bank's; the tail may draw from the sheet meanwhile: nothing here is its
+.ax_bf
+    PLA                         \ (the thunk's return)
+    PLA
+    CPY #2
+    BNE ab_go
+    PLA
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    TAX
+    INX
+    STX ab_n                    \ the byte columns
+    PLA
+    STA ab_f                    \ across
+    PLA
+    STA ab_c1 + 1               \ the colour table
+    STA ab_c2 + 1
+    STA ab_c3 + 1
+    STA ab_c4 + 1
+    PLA
+    STA ab_h                    \ the rows
+    PLA
+    STA ab_1 + 2                \ the sheet's image
+    STA ab_2 + 2
+    STA ab_3 + 2
+    STA ab_5 + 2
+    TAY
+    PLA
+    STA ab_1 + 1
+    STA ab_2 + 1
+    STA ab_3 + 1
+    STA ab_5 + 1
+    CLC
+    ADC ab_h
+    STA ab_4 + 1
+    BCC P% + 3
+    INY
+    STY ab_4 + 2
+    PLA
+    AND #1
+    STA ab_t                    \ 1: places 1 and 3
+    PLA
+    STA ab_dh
+    PLA
+    LDX ab_f                    \ the address of the image's first pixels: across, its last column
+    BEQ P% + 5
+    JMP ab_ac
+    STA ab_dl
+    LDA ab_h
+.ab_i3
+    STA ab_sl + 1               \ a column on, in the hot image
+    STX ab_sh + 1
+    LDA #0
+    STA ab_go + 1
+.ab_go
+    LDY #0                      \ (SMC: the stored column)
+    CLC
+    TYA
+    ADC ab_h
+    STA ab_e1 + 1
+    STA ab_e2 + 1
+    STA ab_go + 1
+    LDA ab_t
+    BEQ ab_3
+.ab_1
+    LDA &FFFF,Y
+    LSR A
+    AND #&66
+    TAX
+.ab_c1
+    LDA a_ctp,X
+    PHA
+.ab_2
+    LDA &FFFF,Y
+    ASL A
+    AND #&66
+    TAX
+.ab_c2
+    LDA a_ctp,X
+    PHA
+    INY
+.ab_e1
+    CPY #0
+    BNE ab_1
+    BEQ ab_o                    \ (always)
+.ab_3
+    LDA &FFFF,Y
+    AND #&66
+    TAX
+.ab_c3
+    LDA a_ctp,X
+    PHA
+.ab_4
+    LDA &FFFF,Y
+    LSR A
+    LSR A
+    AND #&22
+    STA ab_r + 1
+.ab_5
+    LDA &FFFF,Y
+    ASL A
+    ASL A
+    AND #&44
+.ab_r
+    ORA #0
+    TAX
+.ab_c4
+    LDA a_ctp,X
+    PHA
+    INY
+.ab_e2
+    CPY #0
+    BNE ab_3
+.ab_o
+    LDX #2                      \ the address of the pass's first bytes, then of its second ones (the same if there is one column)
+.ab_o1
+    LDA ab_dh
+    PHA
+    LDA ab_dl
+    PHA
+    DEC ab_n
+    BEQ ab_o2
+    CLC
+.ab_sl
+    ADC #0
+    STA ab_dl
+    LDA ab_dh
+.ab_sh
+    ADC #0
+    STA ab_dh
+.ab_o2
+    DEX
+    BNE ab_o1
+    LDA #HI(bf_rt - 1)
+    PHA
+    LDA #LO(bf_rt - 1)
+    PHA
+    LDX ab_n
+    JMP TH_CT + 14              \ (the thunk's way back)
+.ax2_end

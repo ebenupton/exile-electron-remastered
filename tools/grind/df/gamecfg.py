@@ -71,6 +71,12 @@ class _C:
     VOLATILE_AS_WRITTEN_FILES = ()  # (Exile) files whose opcode-patched instructions are analysed as written
     SMC_SCREEN_FILES = ()   # (Exile) files whose patched absolute operands and pointer accesses reach only the screen/sheets
     SMC_NOMEM_LABELS = ()   # (Exile) patched instructions (by label) that reach no variable
+    EXT_READS = ()          # (min) bytes a call into the other banks reads / writes (the gateway's)
+    EXT_WRITES = ()
+    GATE_AT = None          # (min) label where the gate reads the state; GATE_RANGES, GATE_EXCEPT
+    GATE_RANGES = ()
+    GATE_EXCEPT = ()
+    OPCODE_VARIANTS = {}    # (min) label of an instruction whose opcode is toggled -> the mnemonics it can be
     PATCHED_TARGETS = {}    # (Exile) label of a patched JSR/JMP -> labels it can reach   # D = 0 on every entry (SED regions are local)
 
 

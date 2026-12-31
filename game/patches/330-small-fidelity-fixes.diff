@@ -1,0 +1,35 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -6748,8 +6748,8 @@
+ .give_minimum_energy_and_flash_if_damaged
+     JSR give_minimum_energy
+     ASL A
+-    PHP
+-    BCS L3554 ; is energy < &80 ?
++    PHP                         ; (fix: the original's PHP ... PLP round flash_palette: the routine returns C = the
++    BCS L3554 ; is energy < &80 ?   ; energy's top bit, which handle_hovering_robot's BCC tests; not the CMP #$02's)
+     LDA current_object_rotator
+     AND #$07
+     CMP #$02
+@@ -7442,7 +7442,7 @@
+     STA this_object_extra
+     RTS
+ .L3A8F
+-    LDA #$1F
++    LDA #$1F                    ; (plan 87: the original's npc_speed = &1F on every way out, L3AA7's too; 0 only when acceleration_x is)
+     STA npc_speed
+     LDA current_object_rotator_low
+     CMP #$02
+@@ -9546,7 +9546,11 @@
+     EOR #$80 ; 180 degrees
+     STA angle                                         ; away from bullet's direction of travel
+     LDX this_object_type
+-    LDA bullet_particle_colour_table-first_bullet_type,X
++    TXA                         ; (fix: a bullet that has just become an explosion, type &44, reads past the 4-byte
++    AND #$40                    ; table: the original's byte there is &40; made explicit, so no layout changes it.  Bit 6
++    BNE p_bullet_col_set        ; is set only in &44 of the types that come here (&13-&17, &44): A = &40.  TXA, AND and BNE
++    LDA bullet_particle_colour_table-first_bullet_type,X   ; leave C and V as the original's LDA does: add_particle (an RTS, or
++.p_bullet_col_set               ; pq_push, which PHP/PLPs) hands the caller's carry back, which target_processing's ADC reads; plan 87)
+     STA particle_colour_table+particles_icer ; set the particle colour to match bullet
+     LDY #particles_icer                      ; &2c = bullet particles
+ .p_sx_46E9                    ; (section 92: a stray object type's handler index lands here, as in the original)

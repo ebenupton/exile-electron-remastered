@@ -1,35 +1,29 @@
 #!/usr/bin/env python3
-"""analyse -- static analysis of the Elite port for the micro-optimisation grind.
+"""analyse -- static analysis of the minimal port's Electron build (the GAME code) for the grind.
 
-    python3 tools/grind/analyse.py [--root DIR] [--build DIR] [--out DIR]
-                                   [--no-build] [--no-ranges] [--budget N]
+    python3 tools/grind/analyse.py [--root PORT] [--out DIR] [--no-build] [--no-ranges] [--budget N]
 
-1. builds <root> (default: the grind worktree /Users/ebenupton/elite-grind, else this
-   repo) in a private copy with the provenance-recording BeebAsm (mkbuild.sh -> --build,
-   default scratch/grind/build);
-2. models the program (df/model.py: segments main/B4/HZ/B5/B6/B7, instructions with
-   their source file:line, data, labels, equates);
-3. runs the beebgame dataflow analyses adapted to it (df/analysis.py: CFG, routine
-   summaries, liveness of A X Y N Z C V and of memory; df/forward.py: constants;
-   df/ranges.py: value ranges by abstract interpretation; df/findings.py: mechanical
-   byte-saving findings);
-4. writes (--out, default scratch/grind):
-     insns.json          one record per instruction (below)
-     annotated/<f>.txt   each source file, line for line, code lines prefixed with
-                         their annotation (see README)
-     findings.md/json    dataflow.py's cycle-neutral findings
-     summary.md          model notes, assumptions, unresolved exits, coverage
-
-insns.json: {"meta": {...}, "insns": [{seg, addr, file, line, mfile?, mline?, text,
-  disasm, bytes, cycles, cycles_extra, routine, label, live_in, live_out, known,
-  ranges: {A, X, Y, C, Z, N, V, eq: {reg: mem}, mem, branch}, pseudo?}]}
+1. the provenance build (mkbuild.sh: a private copy of PORT/min built in DIR/port, assembled again with the
+   patched BeebAsm; images checked identical) -- DIR defaults to PORT/build/stage/grind;
+2. the model (df/model.py: segments low / cold / bank / BOOT, instructions with their source file:line --
+   the stream files' lines are game/exile.6502's --, data, labels, equates; min_config.py: the interrupt,
+   patched jumps, the calls out to the playfield and sprite banks);
+3. the beebgame dataflow analyses (df/analysis.py: CFG, routine summaries, liveness of A X Y N Z C V and of
+   memory; df/forward.py: constants; df/ranges.py: value ranges; df/findings.py: mechanical findings);
+4. writes DIR/insns.json, DIR/annotated/<file>.txt (line N is source line N), findings.md/json, summary.md.
 """
 import os, sys, json, time, argparse, collections, subprocess
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'df'))
 import gamecfg
-gamecfg.load(os.path.join(HERE, 'exile_config.py'))
+_o = [sys.argv[k + 1] for k, v in enumerate(sys.argv[:-1]) if v == '--out']
+_r = [sys.argv[k + 1] for k, v in enumerate(sys.argv[:-1]) if v == '--root']
+# (the config reads the handler tables from the source: the root's, which the provenance build copies; with
+# --no-build, the copy made before)
+os.environ['GRIND_TREE'] = os.path.join(_o[0] if _o else os.path.join(os.path.dirname(os.path.dirname(HERE)), 'build', 'stage', 'grind'), 'port') \
+    if '--no-build' in sys.argv else (_r[0] if _r else os.path.dirname(os.path.dirname(HERE)))
+gamecfg.load(os.path.join(HERE, 'min_config.py'))
 import model, analysis, ranges, findings, dom
 from analysis import rf_str, RF
 from ranges import collapse, vjoin, vfmt
@@ -42,7 +36,6 @@ RANGES_DEFAULTS = dict(RANGES_CLONE_MAX='40', RANGES_PARTS='16', RANGES_VISITS='
                        RANGES_PTR_READ_MAX='16')
 for _k, _v in RANGES_DEFAULTS.items():
     os.environ.setdefault(_k, _v)
-WT = '/Users/ebenupton/elite-grind'
 
 
 def log(*a):
@@ -53,8 +46,9 @@ def run_ranges(P, an, notes, budget=None):
     sc = {P.find(n) for n in gamecfg.C.SCREEN_POINTERS} - {None}
     hints = dict(op=None, O_TYPE=None, screen_ptrs=sc, soa=False)
     mos = gamecfg.C.MOS_LO
-    engs = {v for k, v in P.equ.items() if k.startswith('ENG_')}
-    ext = lambda a: frozenset() if (mos is not None and a >= mos) or a in engs else None
+    engs = {v for k, v in P.equ.items() if k.startswith(model.EXT_PREFIXES) and model.sideways(v)}
+    extw = frozenset(v for v in (P.find(n) for n in getattr(gamecfg.C, 'EXT_WRITES', ())) if v is not None)
+    ext = lambda a: (extw if a in engs else frozenset()) if (mos is not None and a >= mos) or a in engs else None
 
     def make():
         r = ranges.Ranges(P, an, [0], objst=None, iread={}, notes=notes, hints=hints, external=ext)
@@ -70,23 +64,33 @@ def run_ranges(P, an, notes, budget=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--root', default=WT if os.path.isdir(WT) else REPO)
-    ap.add_argument('--build', default=os.path.join(REPO, 'scratch', 'grind', 'build'))
-    ap.add_argument('--out', default=os.path.join(REPO, 'scratch', 'grind'))
+    ap.add_argument('--root', default=REPO)
+    ap.add_argument('--out', default=os.path.join(REPO, 'build', 'stage', 'grind'))
     ap.add_argument('--no-build', action='store_true')
     ap.add_argument('--no-ranges', action='store_true')
     ap.add_argument('--budget', type=int, default=None)
+    ap.add_argument('--memlive', default=None, help='labels (a,b,c): write OUT/memlive.txt, the zero-page bytes live at each '
+                    '(before the labelled instruction); with GRIND_GATE_EXCEPT=addr,addr (hex) those bytes are taken as not compared by the gate')
     a = ap.parse_args()
+    a.build = a.out
     T = {}
     t0 = time.time()
     if not a.no_build:
-        subprocess.run(['sh', os.path.join(HERE, 'mkbuild.sh'), a.root, a.build], check=True)
+        subprocess.run(['sh', os.path.join(HERE, 'mkbuild.sh'), a.build, a.root], check=True)
     T['build'] = time.time() - t0
     t = time.time()
     P = model.Program(a.root, a.build)
     an = analysis.Analysis(P)
     T['liveness'] = time.time() - t
     log(f"model+liveness: {len(P.insns)} instructions, {T['liveness']:.1f}s")
+    if a.memlive:
+        with open(os.path.join(a.out, 'memlive.txt'), 'w') as fh:
+            for lab in a.memlive.split(','):
+                for v, sg in P.lab_by.get(lab, []):
+                    if (sg, v) in P.insns:
+                        zp = sorted(x for x in an.names_of(an.live_in[(sg, v)]) if x < 0x100)
+                        fh.write(f"{lab}: " + ' '.join(f"{x:02X}" for x in zp) + "\n")
+        log(f"-> {a.out}/memlive.txt")
     t = time.time()
     F = findings.find(an)
     T['findings'] = time.time() - t
@@ -173,11 +177,65 @@ def ann_text(rec):
     return ' | '.join(p)
 
 
+CONSERVATIVE = """
+## What is unknown or conservative in this model
+
+Sound but pessimistic (more live, fewer constants) unless it says ASSUMPTION:
+
+- **Routines with an unknown summary** (the list below): the plot's and the background's stack-pointer protocol (TSX /
+  STX copy_of_stack_pointer ... restore_stack_pointer's TXS unwinds to it), handle_imp's extra pull, scan_keys (the
+  fourteen keyboard columns come back on the stack from low's kb_read), gfx_sync and gf_put (parameters pushed for the
+  gateway and dropped by TSX / TXS). A JSR to one is taken to read and clobber every register, flag and byte.
+- **The handler dispatch** (dispatch_jmp, hco_typed_jsr) reaches any handler of object_handler_lo/_hi (hco_typed_jsr: from
+  entry &14 on); cf_jmp any routine of function_table; tpr_br any of its eight targets. The value a call site sees after
+  them is the join over all. Handlers and key functions are address-taken: they return with every register and flag live.
+- **Patched operands** (SMC, "Self-modified instructions" below) are unknown values, and a patched address may be any
+  byte. **Opcode toggles** (below) are analysed as either instruction. **Patched opcodes not listed as toggles** are
+  barriers: everything live before them, the value analysis stops (the particles' L2122 / L215A, never run in this build;
+  L161C's BRKs are data).
+- **Calls into the playfield and sprite banks** (PF_* in main/low.6502; `JSR TH_PFTARGET` / `JMP TH_SPDRAW`, the thunks at the bank's top, in
+  game/gfx.6502): read A X Y, may change every register and flag, read and write no game memory but the gateway's
+  cur_bank (written) and lw_gm (read) (ASSUMPTION, from those banks' design: no zero page, no main RAM but the stack and
+  the screen). Because they page other banks, bytes at &8000-&BFFF are never treated as dead across such a call or any
+  store to ROMSEL (gfx_sync, pf_start, kb_read and so scan_keys): pessimistic, the bank is in fact always the game's
+  when game code runs.
+- **low's reads with another bank paged** (kb_read's LDA &BF00,Y; kb_o's patched read) are the keyboard's, not the bank's:
+  the first is taken as a read of bank bytes &BF00-&BFFF (pessimistic), the second as reading nothing.
+- **The game's state block in the bank and keys_pressed** are variables whatever the analysis sees written to them
+  (the loader's image has the first state there; the harness or the keyboard writes the keys): never link-time constants.
+  Other bank bytes that nothing stores to directly or by an indexed store, and that no pointer can reach, are constants.
+- **The gate** reads zero page &00-&DF and the state block (less the excepted bytes) at every entry to process_keys: a
+  store to one of them is never dead across the top of the loop.
+- **play_sound / play_sound2** (inline data after the JSR, return address games): not interpreted; their callers use the
+  contract in min_config.py (A X Y preserved, C set, N Z V and any memory may change). Their own bodies have liveness and
+  constants but no value ranges.
+- **Stores through pointers** the range analysis could not bound (list below): ASSUMPTION that they do not hit a byte
+  whose range is tracked. Liveness makes no such assumption (an indirect store may write anything).
+- **Annotations show registers and flags only.** Memory liveness is computed (dead stores in findings.md use it) but
+  not printed: a store to memory is never shown as dead in a window.
+- **Cycles** in insns.json are the NMOS 6502's nominal counts; what an instruction really costs on the Electron (1 MHz
+  main RAM, zero page and stack included) is in the profile, per line.
+- Not modelled: decimal mode (assumed clear: the game has no SED), NMI (none), the loader (main/loader.6502 is analysed
+  as code but is gone when the game runs), the insides of the two other banks.
+"""
+
+
 def write_all(a, P, an, F, R, rnotes, T):
     out = a.out
     os.makedirs(os.path.join(out, 'annotated'), exist_ok=True)
     by, nodes = (range_rows(P, R) if R is not None else ({}, {}))
     recs = []
+    # the bodies of the config's opaque helpers (play_sound: its return address games are not interpreted; its
+    # callers take its contract instead): everything reachable from their entries
+    opaque = set()
+    st = [k for k, labs in P.code_label.items() if any(s_['name'] in gamecfg.C.HELPER_OPAQUE for s_ in labs)]
+    while st:
+        k = st.pop()
+        if k in opaque:
+            continue
+        opaque.add(k)
+        st.extend(t.key for (t, e) in an.succ.get(k, []))
+        st.extend(t.key for t in an.call.get(k) or [])
     for i in P.order:
         c, cx = model.cycles(i.mn, i.mode)
         rec = dict(seg=i.seg, addr=f"{i.addr:04X}", file=i.outer['file'], line=i.outer['line'],
@@ -195,6 +253,8 @@ def write_all(a, P, an, F, R, rnotes, T):
             rec['smc'] = 'operand'
         if i.volatile:
             rec['smc'] = 'opcode'
+        if getattr(i, 'variant', False):
+            rec['variant'] = True      # an opcode toggled between two instructions of one shape
         if i.key in an.entries:
             rec['entry'] = an.entries[i.key]
         # transfer targets ("seg:ADDR"): JSR callees, JMP / taken-branch destinations
@@ -210,12 +270,21 @@ def write_all(a, P, an, F, R, rnotes, T):
         if R is not None:
             rec['ranges_run'] = True
             rec['ranges'] = rstate(P, R, by, nodes, i)
+            if rec['ranges'] is None and i.key in opaque:
+                rec['ranges_run'] = False      # an opaque helper's body (play_sound): not interpreted, not "unreached"
+                rec['opaque'] = True
         rec['ann'] = ann_text(rec)
         recs.append(rec)
+    opaque_keys = {k for k in opaque if R is not None and k not in R.reached}
     meta = dict(root=a.root, build=a.build, n=len(recs), notes=an.notes + rnotes,
                 timings=T, ranges=R is not None,
                 ranges_sound=bool(R is not None and getattr(R, 'converged', False)),
                 head=_git_head(a.root))
+    # every source line that assembled to anything (code, data, SKIP): windows.py marks the others
+    asm = collections.defaultdict(set)
+    for (k, pc, n, f, l, sf, sl, ep) in P.grecs:
+        asm[f].add(l); asm[sf].add(sl)
+    meta['assembled'] = {f: sorted(v) for f, v in asm.items()}
     with open(os.path.join(out, 'insns.json'), 'w') as fh:
         json.dump(dict(meta=meta, insns=recs), fh)
     # annotated sources
@@ -265,10 +334,23 @@ def write_all(a, P, an, F, R, rnotes, T):
         for r in recs:
             segb[r['seg']] += r['len']
         fh.write('| segment | instructions | code bytes |\n|---|---:|---:|\n')
-        for s in ('main', 'H', 'C', 'K', 'BOOT'):
+        for s in ('low', 'cold', 'bank', 'BOOT'):
             if segc[s]:
                 fh.write(f"| {s} | {segc[s]} | {segb[s]} |\n")
         fh.write('\n## Model notes\n\n' + ''.join(f'- {n}\n' for n in an.notes + rnotes))
+        nm = lambda a_: P.name(a_, 'low')
+        if getattr(an, 'isr_rw_names', None):
+            fh.write(f"\n## The interrupt (main/low.6502 lw_irq), exactly\n\nIt may run between any two instructions. "
+                     f"It reads {', '.join(nm(a_) for a_ in an.isr_rw_names[0])} and writes {', '.join(nm(a_) for a_ in an.isr_rw_names[1])} "
+                     f"(and I/O: reads &FE00, writes ROMSEL &FE05); A X Y and the flags come back as they were. Its call, PF_FRAME "
+                     f"(the playfield bank, which calls the sprite bank's field itself), touches no game memory, no zero page and no "
+                     f"main RAM but the stack (below the foreground's stack pointer) and the screen (&3000-&7FFF). So: the bytes read "
+                     f"are live everywhere, the bytes written are never constants, and nothing else of the game's is affected by it.\n")
+        fh.write(CONSERVATIVE)
+        mosn = [P.insns[k] for k in sorted(an.mos | an.mosjmp, key=lambda k: P.insns[k].idx)]
+        fh.write("\n## Calls out of the analysed program\n\n" + ''.join(
+            f"- {P.where(i)} `{P.disasm(i)}` ({i.seg}): " + ("another bank's entry or the gateway (reads A X Y; may change A X Y and every flag; no game memory but cur_bank)" if i.tseg == 'ENG' else "the OS (the loader only)") + "\n" for i in mosn))
+        fh.write(f"\n## Opcode toggles (analysed as either instruction of the pair)\n\n" + ''.join(f"- {P.where(P.insns[k])} `{P.disasm(P.insns[k])}`\n" for k in an.variants))
         fh.write('\n## Unresolved exits (everything live there; the range analysis stops)\n\n')
         for k in sorted(an.unk, key=lambda k: P.insns[k].idx):
             i = P.insns[k]
@@ -287,7 +369,10 @@ def write_all(a, P, an, F, R, rnotes, T):
             for k, c in sorted(R.ptr_unknown.items(), key=lambda x: P.insns[x[0]].idx):
                 i = P.insns[k]
                 fh.write(f"- {P.where(i)} `{P.disasm(i)}` ({P.routine_of(i)})\n")
-            ur = [i for i in P.order if i.key not in R.reached]
+            ur = [i for i in P.order if i.key not in R.reached and i.key not in opaque_keys]
+            fh.write(f"\n## Opaque helpers\n\n{len(opaque_keys)} instructions are the bodies of {', '.join(gamecfg.C.HELPER_OPAQUE)} "
+                     f"and what only they reach: liveness and constants are computed there, value ranges are not (their callers "
+                     f"use the contract in min_config.py: A X Y preserved, N Z C V and any memory clobbered).\n")
             fh.write(f"\n## Range coverage\n\n{len(P.order) - len(ur)} of {len(P.order)} "
                      f"instructions reached.  Unreached (first 400):\n\n")
             for i in ur[:400]:
@@ -299,7 +384,7 @@ def _git_head(root):
     try:
         h = subprocess.run(['git', '-C', root, 'rev-parse', '--short', 'HEAD'], capture_output=True,
                            text=True).stdout.strip()
-        d = subprocess.run(['git', '-C', root, 'status', '--porcelain', 'src'], capture_output=True,
+        d = subprocess.run(['git', '-C', root, 'status', '--porcelain', 'min'], capture_output=True,
                            text=True).stdout.strip()
         return h + (' +uncommitted src changes' if d else '')
     except Exception:

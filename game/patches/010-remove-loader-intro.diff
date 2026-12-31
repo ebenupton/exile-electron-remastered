@@ -1,0 +1,418 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -302,23 +302,6 @@
+     RTS
+ 
+ .intro2
+-    CLI
+-    LDA #screen_base_page
+-    STA screen_address+1
+-    LDA #$00
+-    STA screen_address
+-    TAY
+-.L01DA
+-    STA (screen_address),Y ; screen_address
+-    INY
+-    BNE L01DA
+-    INC screen_address+1
+-    BPL L01DA
+-    LDA #$01
+-    LDX #screen_width
+-    STA $FE00 ; write to video controller (register number)
+-    STX $FE01 ; write to video controller (register value)
+-    JMP main_loop
+ 
+ ;;  &01ff and descending is the 6502 stack
+ .unused_stack
+@@ -6594,19 +6577,6 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+ .zero_memory_and_loop_endlessly
+-    LDA #$00
+-    TAY
+-    DEY
+-    STA $7F08,Y
+-    INY
+-.L28C3
+-    STA $01C4,Y ; actually STA &xxc4,Y; modified by 28c9
+-    INY
+-    BNE L28C3
+-    INC L28C3+2 ; self modifying code
+-    CMP L28C3 ; zero memory &01c4 - &28c3
+-    BNE L28C3
+-    ROR object_sprite_lookup+4
+ .L28D4
+     BMI L28D4 ; endless loop
+ 
+@@ -12869,371 +12839,3 @@
+     equb $72,$C0,$00,$20,$00,$E0,$00,$18,$11,$E1,$C0,$C8,$51,$B1,$78,$00 ; 5
+     equb $2A,$00,$02,$02,$00,$00,$70,$00,$60,$E0,$4A,$0A,$B1,$99,$99,$99 ; 6
+     equb $99,$72,$C9,$61,$59,$C1,$D0,$11,$88,$89,$90,$E8,$90 ;             7
+-
+-if SRAM=0
+-if P%>&6000:ERROR "encroaching on screen RAM":endif
+-else
+-.sram_rom_end
+-endif
+-
+-.program_top
+-
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-;;
+-;; screen starts here; anything past this point has to be init stuff
+-;; only
+-;;
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-
+-if SRAM
+-org sram_ram_end+(sram_rom_end-sram_rom_begin)
+-.sram_init2_begin
+-else
+-org program_top
+-endif
+-
+-; 12 bytes of junk???
+-equb $16,$16,$16,$16,$16,$16,$16,$16,$06,$06,$06,$06
+-.intro1
+-    LDA #$01
+-    LDX #$28
+-    STA $FE00                   ; r1=40
+-    STX $FE01 
+-    LDA #$0C
+-    LDX #$28
+-    STA $FE00                   ; r12=$28 ($7c00 Mode 7)
+-    STX $FE01 
+-    LDA #$0D
+-    LDX #$00
+-    STA $FE00                   ; R13=$28 ($7c00 Mode 7)
+-    STX $FE01 
+-    LDX #$83
+-    LDY #$FC
+-    LDA #$00
+-.L6030
+-    EOR background_strip_cache_sprite+2 ; actually EOR &xxyy
+-    INC L6030+1 ; self modifying code
+-    BNE L603B
+-    INC L6030+2 ; self modifying code
+-.L603B
+-    INX
+-    BNE L6030
+-    INY
+-    BNE L6030
+-    STA L6084+1 ; self modifying code
+-    SEC
+-    SED
+-    LDA #$82
+-    STA intro_two
+-    LDA #$FC
+-    STA intro_three
+-    LDY #$00
+-    LDA #$6E
+-    STA intro_one
+-    LDA #$92
+-.L6056
+-    ADC intro_one
+-    ADC #$15
+-    STA intro_one
+-.L605C
+-    EOR background_strip_cache_sprite+2,Y ; actually EOF &xxf8,Y
+-.L605F
+-    STA background_strip_cache_sprite+2,Y ; actually STA &xxf8,Y
+-    EOR intro_one
+-    INY
+-    BNE L606D
+-    INC L605C+2 ; self modifying code
+-    INC L605F+2 ; self modifying code
+-.L606D
+-    INC intro_two
+-    BNE L6056
+-    INC intro_three
+-    BNE L6056
+-    CLD
+-.teleport_fallback_wrong
+-    LDA teleport_fallback_x
+-    CMP #$99
+-    BNE teleport_fallback_wrong
+-    LDA teleport_fallback_y
+-    CMP #$3C
+-    BNE teleport_fallback_wrong                 ; loop until teleport_fallback_x,y are correct
+-.L6084
+-    LDA #$64 ; actually LDA #A from &6041
+-    EOR maybe_another_checksum
+-    EOR #$9F
+-    STA possible_checksum
+-    LDA #$43
+-    STA maybe_another_checksum
+-    LDY #$07
+-.restore_zero_page_loop
+-    LDA background_strip_cache_sprite+1,Y ; copy &7f8 - &7fe
+-    STA timer_1-1,Y ; to &d9 - &df 
+-    DEY
+-    BNE restore_zero_page_loop
+-    LDY #$0F
+-.L60A0
+-    LDA object_stack_flags,Y
+-    ORA #$01
+-    STA object_stack_flags,Y
+-    DEY
+-    BNE L60A0
+-    LDA #$0F
+-    STA $FE42 ; system via
+-
+-; Write to addressable latch to select screen base address.
+-    LDA #4 OR ((latch_b4!=0) AND (1<<3))
+-    STA $FE40 ; system via
+-    LDA #5 OR ((latch_b5!=0) AND (1<<3))
+-    STA $FE40 ; system via
+-
+-    LDA #%0000
+-    STA $FE4B ; system via
+-    LDA #$00
+-    STA $FE6B ; user via Auxiliary Control Register
+-    LDA #$04
+-    STA $FE4C ; system via
+-    LDA #$0E
+-    STA $FE6C ; user via Peripheral Control Register
+-    LDA #$7F
+-    STA $FE4E ; system VIA interrupt enable register
+-    STA $FE6E ; user VIA interrupt enable register
+-    LDA #%11000010              ; T1 + CA1(vsync)
+-    STA $FE4E ; system VIA interrupt enable register
+-    LDX #$0A
+-    LDY #$09
+-.video_controller_write_loop
+-    LDA crtc_data,X
+-    STY $FE00 ; write to video controller
+-    STA $FE01 ; write to video controller
+-    DEX
+-    DEY
+-    BPL video_controller_write_loop
+-    LDA crtc_data,X ; push &14 to
+-    STA $FE20 ; video ULA control register (20 columns, 2Mhz)
+-    JMP intro2
+-.crtc_data
+-equb $14                        ; ula
+-equb $7F                        ; r0
+-equb $00                        ; r1
+-;equb $5B                       ; r2
+-equb 98-(80-screen_width) DIV 2+1
+-equb $28                        ; r3
+-equb $26                        ; r4
+-equb $00                        ; r5
+-equb (screen_size_pages*256)/(screen_width*8) ; r6
+-equb $1B                        ; r7
+-equb $00                        ; r8
+-equb $07                        ; r9
+-.main_end
+-
+-
+-if SRAM=0 AND P%>&6100:PRINT ~P%:ERROR "too much code!":ENDIF
+-PRINT &6000-program_top,"byte(s) free"
+-
+-; PRINT ~P%
+-; PRINT ~(main_end-main_begin)
+-
+-; ExileMC=7690
+-
+-org load_address+(P%-base_address)
+-
+-
+-.intro
+-    SEI
+-    CLD
+-    LDA #$7F
+-    STA $FE4E ; system VIA interrupt enable register
+-    STA $FE6E ; user VIA interrupt enable register
+-    STA $FE4D ; set system VIA interrupt flag register
+-    STA $FE6D ; user VIA interrupt flag register
+-    LDA #$00
+-    LDX #$DF
+-.L7214
+-    STA 0,X
+-    DEX
+-    BNE L7214
+-    LDA #$28
+-    STA sucking_distance
+-    LDA #$C0
+-    STA player_angle
+-    DEC object_held
+-    LDX #$FF
+-    TXS
+-    LDA #$82
+-    STA intro_two
+-    LDA #$FC
+-    STA intro_three
+-    LDY #$FF
+-.L7230
+-lda $67e,Y                      ; presumably $67e is where EXILEL
+-                                ; leaves the save data
+-.L7233                                    
+-sta background_objects_type+5-base_address+load_address,Y ; $1b76
+-    DEY
+-    CPY #$FF
+-    BNE L7242
+-    CLC
+-    DEC L7230+2
+-    DEC L7233+2
+-.L7242
+-    INC intro_two
+-    BNE L7230
+-    INC intro_three
+-    BNE L7230
+-.L724A
+-lda load_address
+-.L724D
+-sta base_address
+-    INC L724A+1
+-    INC L724D+1
+-    BNE L724A
+-    INC L724A+2
+-    INC L724D+2
+-    LDA L724A+2
+-    CMP #HI(intro_end+255)
+-    BNE L724A
+-    LDA #$FF
+-    STA $FE43
+-    LDX #$03
+-.L726C
+-    LDA startup_sound,X
+-    JSR push_sound_to_chip
+-    DEX
+-    BPL L726C
+-    JMP intro1
+-.startup_sound
+-    equb $FF,$DF,$BF,$9F,$00
+-if SRAM
+-    skip 10
+-endif
+-    equb $14,$01,$89
+-.intro_end
+-
+-
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-
+-IF (change_to_weapon AND $8000)<>0:ERROR "bad top bit for change_to_weapon":ENDIF
+-IF (drop_object AND $8000)<>0:ERROR "bad top bit for drop_object":ENDIF
+-IF (f9_pressed AND $8000)<>0:ERROR "bad top bit for f9_pressed":ENDIF
+-IF (fire_weapon AND $8000)<>0:ERROR "bad top bit for fire_weapon":ENDIF
+-IF (just_rts AND $8000)<>0:ERROR "bad top bit for just_rts":ENDIF
+-IF (lower_gun_aim AND $8000)<>0:ERROR "bad top bit for lower_gun_aim":ENDIF
+-IF (move_down AND $8000)<>0:ERROR "bad top bit for move_down":ENDIF
+-IF (move_left AND $8000)<>0:ERROR "bad top bit for move_left":ENDIF
+-IF (move_right AND $8000)<>0:ERROR "bad top bit for move_right":ENDIF
+-IF (move_up AND $8000)<>0:ERROR "bad top bit for move_up":ENDIF
+-IF (or_extra_with_0f AND $8000)<>0:ERROR "bad top bit for or_extra_with_0f":ENDIF
+-IF (p_pressed AND $8000)<>0:ERROR "bad top bit for p_pressed":ENDIF
+-IF (pause AND $8000)<>0:ERROR "bad top bit for pause":ENDIF
+-IF (pick_up_object AND $8000)<>0:ERROR "bad top bit for pick_up_object":ENDIF
+-IF (play_whistle_1 AND $8000)<>0:ERROR "bad top bit for play_whistle_1":ENDIF
+-IF (play_whistle_2 AND $8000)<>0:ERROR "bad top bit for play_whistle_2":ENDIF
+-IF (raise_gun_aim AND $8000)<>0:ERROR "bad top bit for raise_gun_aim":ENDIF
+-IF (reset_gun_aim AND $8000)<>0:ERROR "bad top bit for reset_gun_aim":ENDIF
+-IF (retrieve_object AND $8000)<>0:ERROR "bad top bit for retrieve_object":ENDIF
+-IF (scroll_viewpoint AND $8000)<>0:ERROR "bad top bit for scroll_viewpoint":ENDIF
+-IF (store_object AND $8000)<>0:ERROR "bad top bit for store_object":ENDIF
+-IF (store_teleport AND $8000)<>0:ERROR "bad top bit for store_teleport":ENDIF
+-IF (swap_direction AND $8000)<>0:ERROR "bad top bit for swap_direction":ENDIF
+-IF (teleport_player AND $8000)<>0:ERROR "bad top bit for teleport_player":ENDIF
+-IF (throw_object AND $8000)<>0:ERROR "bad top bit for throw_object":ENDIF
+-IF (use_booster AND $8000)<>0:ERROR "bad top bit for use_booster":ENDIF
+-IF (volume_control AND $8000)<>0:ERROR "bad top bit for volume_control":ENDIF
+-
+-;; the handlers table appears to be two tables in one - or is this the
+-;; disassembly being incorrect/unclear? Earlier entries have more
+-;; space for flags...
+-
+-IF ((handle_background_door-handlers_start) AND $f000)<>0:ERROR "handle_background_door out of range":ENDIF
+-IF ((handle_background_engine_thruster-handlers_start) AND $f000)<>0:ERROR "handle_background_engine_thruster out of range":ENDIF
+-IF ((handle_background_invisible_switch-handlers_start) AND $f000)<>0:ERROR "handle_background_invisible_switch out of range":ENDIF
+-IF ((handle_background_mushrooms-handlers_start) AND $f000)<>0:ERROR "handle_background_mushrooms out of range":ENDIF
+-IF ((handle_background_object_fixed_wind-handlers_start) AND $f000)<>0:ERROR "handle_background_object_fixed_wind out of range":ENDIF
+-IF ((handle_background_object_from_data-handlers_start) AND $f000)<>0:ERROR "handle_background_object_from_data out of range":ENDIF
+-IF ((handle_background_object_from_type-handlers_start) AND $f000)<>0:ERROR "handle_background_object_from_type out of range":ENDIF
+-IF ((handle_background_object_random_wind-handlers_start) AND $f000)<>0:ERROR "handle_background_object_random_wind out of range":ENDIF
+-IF ((handle_background_object_water-handlers_start) AND $f000)<>0:ERROR "handle_background_object_water out of range":ENDIF
+-IF ((handle_background_stone_door-handlers_start) AND $f000)<>0:ERROR "handle_background_stone_door out of range":ENDIF
+-IF ((handle_background_switch-handlers_start) AND $f000)<>0:ERROR "handle_background_switch out of range":ENDIF
+-IF ((handle_background_teleport_beam-handlers_start) AND $f000)<>0:ERROR "handle_background_teleport_beam out of range":ENDIF
+-IF ((handlers_start-handlers_start) AND $f000)<>0:ERROR "handlers_start out of range":ENDIF
+-
+-IF ((L43AD-handlers_start) AND $c000)<>0:ERROR "L43AD out of range":ENDIF
+-IF ((handle_active_grenade-handlers_start) AND $c000)<>0:ERROR "handle_active_grenade out of range":ENDIF
+-IF ((handle_big_fish-handlers_start) AND $c000)<>0:ERROR "handle_big_fish out of range":ENDIF
+-IF ((handle_bird-handlers_start) AND $c000)<>0:ERROR "handle_bird out of range":ENDIF
+-IF ((handle_bird_invisible-handlers_start) AND $c000)<>0:ERROR "handle_bird_invisible out of range":ENDIF
+-IF ((handle_bird_red-handlers_start) AND $c000)<>0:ERROR "handle_bird_red out of range":ENDIF
+-IF ((handle_bush-handlers_start) AND $c000)<>0:ERROR "handle_bush out of range":ENDIF
+-IF ((handle_cannon-handlers_start) AND $c000)<>0:ERROR "handle_cannon out of range":ENDIF
+-IF ((handle_cannonball-handlers_start) AND $c000)<>0:ERROR "handle_cannonball out of range":ENDIF
+-IF ((handle_chatter_active-handlers_start) AND $c000)<>0:ERROR "handle_chatter_active out of range":ENDIF
+-IF ((handle_chatter_inactive-handlers_start) AND $c000)<>0:ERROR "handle_chatter_inactive out of range":ENDIF
+-IF ((handle_clawed_robot-handlers_start) AND $c000)<>0:ERROR "handle_clawed_robot out of range":ENDIF
+-IF ((handle_collectable-handlers_start) AND $c000)<>0:ERROR "handle_collectable out of range":ENDIF
+-IF ((handle_coronium_boulder-handlers_start) AND $c000)<>0:ERROR "handle_coronium_boulder out of range":ENDIF
+-IF ((handle_coronium_crystal-handlers_start) AND $c000)<>0:ERROR "handle_coronium_crystal out of range":ENDIF
+-IF ((handle_crew_member-handlers_start) AND $c000)<>0:ERROR "handle_crew_member out of range":ENDIF
+-IF ((handle_death_ball_blue-handlers_start) AND $c000)<>0:ERROR "handle_death_ball_blue out of range":ENDIF
+-IF ((handle_destinator-handlers_start) AND $c000)<>0:ERROR "handle_destinator out of range":ENDIF
+-IF ((handle_door-handlers_start) AND $c000)<>0:ERROR "handle_door out of range":ENDIF
+-IF ((handle_energy_capsule-handlers_start) AND $c000)<>0:ERROR "handle_energy_capsule out of range":ENDIF
+-IF ((handle_engine_fire-handlers_start) AND $c000)<>0:ERROR "handle_engine_fire out of range":ENDIF
+-IF ((handle_engine_thruster-handlers_start) AND $c000)<>0:ERROR "handle_engine_thruster out of range":ENDIF
+-IF ((handle_explosion-handlers_start) AND $c000)<>0:ERROR "handle_explosion out of range":ENDIF
+-IF ((handle_explosion_type_00-handlers_start) AND $c000)<>0:ERROR "handle_explosion_type_00 out of range":ENDIF
+-IF ((handle_explosion_type_40-handlers_start) AND $c000)<>0:ERROR "handle_explosion_type_40 out of range":ENDIF
+-IF ((handle_explosion_type_80-handlers_start) AND $c000)<>0:ERROR "handle_explosion_type_80 out of range":ENDIF
+-IF ((handle_explosion_type_c0-handlers_start) AND $c000)<>0:ERROR "handle_explosion_type_c0 out of range":ENDIF
+-IF ((handle_fireball-handlers_start) AND $c000)<>0:ERROR "handle_fireball out of range":ENDIF
+-IF ((handle_flask-handlers_start) AND $c000)<>0:ERROR "handle_flask out of range":ENDIF
+-IF ((handle_flask_full-handlers_start) AND $c000)<>0:ERROR "handle_flask_full out of range":ENDIF
+-IF ((handle_fluffy-handlers_start) AND $c000)<>0:ERROR "handle_fluffy out of range":ENDIF
+-IF ((handle_frogman_cyan-handlers_start) AND $c000)<>0:ERROR "handle_frogman_cyan out of range":ENDIF
+-IF ((handle_frogman_green-handlers_start) AND $c000)<>0:ERROR "handle_frogman_green out of range":ENDIF
+-IF ((handle_frogman_red-handlers_start) AND $c000)<>0:ERROR "handle_frogman_red out of range":ENDIF
+-IF ((handle_gargoyle-handlers_start) AND $c000)<>0:ERROR "handle_gargoyle out of range":ENDIF
+-IF ((handle_giant_wall-handlers_start) AND $c000)<>0:ERROR "handle_giant_wall out of range":ENDIF
+-IF ((handle_green_slime-handlers_start) AND $c000)<>0:ERROR "handle_green_slime out of range":ENDIF
+-IF ((handle_grenade_inactive-handlers_start) AND $c000)<>0:ERROR "handle_grenade_inactive out of range":ENDIF
+-IF ((handle_hover_ball-handlers_start) AND $c000)<>0:ERROR "handle_hover_ball out of range":ENDIF
+-IF ((handle_hover_ball_invisible-handlers_start) AND $c000)<>0:ERROR "handle_hover_ball_invisible out of range":ENDIF
+-IF ((handle_hovering_robot-handlers_start) AND $c000)<>0:ERROR "handle_hovering_robot out of range":ENDIF
+-IF ((handle_icer_bullet-handlers_start) AND $c000)<>0:ERROR "handle_icer_bullet out of range":ENDIF
+-IF ((handle_imp-handlers_start) AND $c000)<>0:ERROR "handle_imp out of range":ENDIF
+-IF ((handle_maggot-handlers_start) AND $c000)<>0:ERROR "handle_maggot out of range":ENDIF
+-IF ((handle_maggot_machine-handlers_start) AND $c000)<>0:ERROR "handle_maggot_machine out of range":ENDIF
+-IF ((handle_moving_fireball-handlers_start) AND $c000)<>0:ERROR "handle_moving_fireball out of range":ENDIF
+-IF ((handle_mushroom_ball-handlers_start) AND $c000)<>0:ERROR "handle_mushroom_ball out of range":ENDIF
+-IF ((handle_mysterious_weapon-handlers_start) AND $c000)<>0:ERROR "handle_mysterious_weapon out of range":ENDIF
+-IF ((handle_nest-handlers_start) AND $c000)<>0:ERROR "handle_nest out of range":ENDIF
+-IF ((handle_nest_dweller-handlers_start) AND $c000)<>0:ERROR "handle_nest_dweller out of range":ENDIF
+-IF ((handle_pistol_bullet-handlers_start) AND $c000)<>0:ERROR "handle_pistol_bullet out of range":ENDIF
+-IF ((handle_placeholder-handlers_start) AND $c000)<>0:ERROR "handle_placeholder out of range":ENDIF
+-IF ((handle_plasma_ball-handlers_start) AND $c000)<>0:ERROR "handle_plasma_ball out of range":ENDIF
+-IF ((handle_player_object-handlers_start) AND $c000)<>0:ERROR "handle_player_object out of range":ENDIF
+-IF ((handle_red_bullet-handlers_start) AND $c000)<>0:ERROR "handle_red_bullet out of range":ENDIF
+-IF ((handle_red_drop-handlers_start) AND $c000)<>0:ERROR "handle_red_drop out of range":ENDIF
+-IF ((handle_red_slime-handlers_start) AND $c000)<>0:ERROR "handle_red_slime out of range":ENDIF
+-IF ((handle_remote_control-handlers_start) AND $c000)<>0:ERROR "handle_remote_control out of range":ENDIF
+-IF ((handle_robot-handlers_start) AND $c000)<>0:ERROR "handle_robot out of range":ENDIF
+-IF ((handle_robot_blue-handlers_start) AND $c000)<>0:ERROR "handle_robot_blue out of range":ENDIF
+-IF ((handle_sucker-handlers_start) AND $c000)<>0:ERROR "handle_sucker out of range":ENDIF
+-IF ((handle_sucker_deadly-handlers_start) AND $c000)<>0:ERROR "handle_sucker_deadly out of range":ENDIF
+-IF ((handle_switch-handlers_start) AND $c000)<>0:ERROR "handle_switch out of range":ENDIF
+-IF ((handle_teleport_beam-handlers_start) AND $c000)<>0:ERROR "handle_teleport_beam out of range":ENDIF
+-IF ((handle_tracer_bullet-handlers_start) AND $c000)<>0:ERROR "handle_tracer_bullet out of range":ENDIF
+-IF ((handle_triax-handlers_start) AND $c000)<>0:ERROR "handle_triax out of range":ENDIF
+-IF ((handle_turret-handlers_start) AND $c000)<>0:ERROR "handle_turret out of range":ENDIF
+-IF ((handle_worm-handlers_start) AND $c000)<>0:ERROR "handle_worm out of range":ENDIF
+-IF ((handle_yellow_ball-handlers_start) AND $c000)<>0:ERROR "handle_yellow_ball out of range":ENDIF
+-IF ((unused_object_handler-handlers_start) AND $c000)<>0:ERROR "unused_object_handler out of range":ENDIF
+-
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-
+-  SAVE "B.MAIN",main_begin,main_end,intro,load_address
+-  SAVE "B.INTRO",intro,intro_end

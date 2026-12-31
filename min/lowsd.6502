@@ -1,9 +1,0 @@
-\ lowsd.6502 -- (rhw, plan section 70) the display end's clear, apart from the playfield's paging.  The ElkSD128 (the user's machine: SD
-\ card and 128K of sideways RAM) latches the bank only from a write to &FE05 whose bits 4-7 are all clear: a write that also clears
-\ an interrupt (lw_b30, the playfield's OR &30) leaves its bank paged.  So the stub pages the playfield by a plain write, as before
-\ in the same cycles (min/low2.6502 lw_de: LDA lw_pf), and the interrupts are cleared here, after the window (interrupts still off:
-\ nothing enables them before this), by lw_b30 (on any machine the playfield's number again, already paged), then pf_fl
-.lw_clr
-    LDA lw_b30                  \ display end and RTC cleared (the playfield, paged, written again)
-    STA ROMSEL
-    JMP PF_FL                   \ (fx) the flash for the next window (its Z is the caller's)

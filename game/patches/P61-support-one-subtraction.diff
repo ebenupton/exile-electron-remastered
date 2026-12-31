@@ -1,0 +1,232 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4803,7 +4803,7 @@
+     STA p_es_w,X
+     LDA #1
+     STA p_es_st,X
+-    BNE p_po_set
++    BNE p_po_set                ; (always)    ; port: ok (always taken)
+ }
+ ;   (P08: plot_object is here, fallen into: it was JMP plot_object ; (section 27, worklist item 33: its only caller; every return of it is JMP pon_cpx)
+ .pon_cpx
+\ No newline at end of file
+@@ -6824,122 +6824,106 @@
+ ASSERT dws_n16 = dws_chain + 15 * 16
+ .dws_off                                        ; the offset of each slot's CMP in dws_chain
+     equb $05,$14,$23,$32,$41,$50,$5F,$6E,$7D,$8C,$9B,$AA,$B9,$C8,$D7,$E6
+-.consider_next_support                          ; every exit of the body: back to the scan that called it (Y = &F0 + slot still,
+-.dws_rx                                         ; as the original's INY needed)
+-    LDX #$00                                    ; (self-modified) this_object_x - 2
+-.dws_ra
+-    LDA #$00                                    ; (self-modified) this_object_x + 1
++; (P61) each axis: the other object's near edge less this one's far edge, one 16-bit subtraction (on if not above 0), then the two sizes added (on if above 0)
++.consider_next_support
++.dws_rx
++    LDX #$00
++.dws_ra
++    LDA #$00
+     RTS
+-.dws_body                                       ; Y = &F0 + slot, C = 1; the other's x is in range
++.p_lg_lo_y
++    BNE consider_next_support
++    LDA sup_lo+1
++    BEQ sup_in
++    BNE consider_next_support
++.sup_c0                         ; the sizes add to 256 or more (sup_hi's operand is wanted as it is, at p_dws_dl)
++    CLC
++    ADC sup_lo+1
++    STA support_overlap_x_low_OR_wall_sprite+2
++    LDA sup_hi+1
++    ADC #$01
++    BCC sup_j                   ; (C is dead)
++    BCS sup_j
++.dws_body
+ .p_ws_body
+     LDA object_stack_y,Y
+ .L2A8C
+-    SBC #$53 ; modified to be SBC #(this_object_y - 1)
++    SBC #$53
+     CMP #$03
+-    BCS dws_ra ; is the other object near us? if not, continue loop (X is untouched: only A to reload)
+-    LDX object_stack_sprite,Y
+-                                                ; (R4-01: the width is loaded at p_lb3's one use of it, not here)
+-    LDA sprite_height_lookup,X
+-    STA zp_various_9d ; supporting_object_height
+-    LDA object_stack_y,Y
+-    STA temp_a_OR_supporting_object_xy
++    BCS dws_ra
+     LDA object_stack_y_low,Y
+-;; the y direction, then the x direction, unrolled (Port): immediate granularities, direct zero page
+-    ORA #$07                           ; (support_granularity_y_or)
++    ORA #$07
+     SEC
+     SBC this_object_x_max_low+2
+-    BCC sup_b2                          ; C1 = carry of the SBC above, kept in the branch instead of PHP/PLP
+     AND #$F8
+-    SBC #$08
+-    STA support_delta_x_low+2
+-    LDA temp_a_OR_supporting_object_xy
+-    SBC #$00 ; is support_y > this_y_max ?
+-    SEC                                 ; C1 = 1 on this path (what PLP restored)
++    STA sup_lo+1
++    LDA object_stack_y,Y
+     SBC this_object_x_max+2
+-    BPL consider_next_support
+-    BMI sup_c2
+-.sup_b2                                 ; C1 = 0 path: same as above with CLC in place of SEC (falls into sup_c2: the common path)
+-    AND #$F8
+-    SBC #$07
+-    STA support_delta_x_low+2
+-    LDA temp_a_OR_supporting_object_xy
+-    SBC #$00
+-    CLC                                 ; C1 = 0 on this path
+-    SBC this_object_x_max+2
+-    BPL consider_next_support
+-.sup_c2
+-    STA support_delta_x_OR_wall_y_start_lookup_pointer+2
+-    LDA zp_various_9b+2
++    BPL p_lg_lo_y
++.sup_in
++    STA sup_hi+1
++    LDX object_stack_sprite,Y
++    LDA sprite_height_lookup,X
+     ORA #$07
+     SEC
+     ADC this_object_width+2
+-    BCS sup_c0                          ; C = c0 (carry of the add above), no PHP/PLP; c0 = 1 is the rare case, out of line
+-.sup_a2
+-    ORA #$07                            ; c0 = 0: high byte = ptr+2 + c1
+-    SEC
+-    ADC support_delta_x_low+2
++    AND #$F8                    ; (its own size may not be a whole number of lines or columns: the sum rounded as it always was)
++    BCS sup_c0
++.sup_lo
++    ADC #$00
+     STA support_overlap_x_low_OR_wall_sprite+2
+-    LDA support_delta_x_OR_wall_y_start_lookup_pointer+2
+-    ADC #$00 ; is (this_y_max - support_y) > (this_size + support_size)?
+-.sup_j2
+-    BPL p_lb1                ; (Port: BMI consider_next_support: out of a branch's reach)
++.sup_hi
++    LDA #$00
++    ADC #$00
++.sup_j
+     BMI consider_next_support
+-.sup_c0
+-    ORA #$07                            ; c0 = 1: high byte = ptr+2 + c1 + 1 (ADC #1 adds c1 and the 1)
+-
+-    ADC support_delta_x_low+2
+-    STA support_overlap_x_low_OR_wall_sprite+2
+-    LDA support_delta_x_OR_wall_y_start_lookup_pointer+2
+-    ADC #$01
+-    JMP sup_j2
+-.p_lb1
+     STA support_overlap_x_OR_wall_y_start_lookup_pointer_4+2
+     ORA support_overlap_x_low_OR_wall_sprite+2
+-    BNE p_lb3                ; (Port: BEQ consider_next_support: out of a branch's reach)
+-.p_lg_inl_cns                    ; (INL) also the target of the BPL below sup_j2 for MIN (L2B2F is out of its reach)
+-    JMP consider_next_support
+-.p_lb3
++    BEQ consider_next_support
+     LDA object_stack_x_low,Y
+-    ORA #$0F                           ; (support_granularity_x_or)
+-    TAX                                ; Port: X (dead here) holds A, so C1 can be re-made by CPX below (no PHP/PLP)
++    ORA #$0F
+     SEC
+     SBC this_object_x_max_low+0
+     AND #$F0
+-    CLC
+-    SBC #$0F
+-    STA support_delta_x_low+0
++    STA sux_lo+1
+     LDA object_stack_x,Y
+-                                ; (P53) &98 is not kept here: its readers follow the store above, and play_sound its own
+-    SBC #$00 ; is support_y > this_y_max ?
+-    CPX this_object_x_max_low+0         ; C = (X >= x_max_low) = the carry the first SBC produced (was PLP)
+     SBC this_object_x_max+0
+-    BPL p_lg_inl_cns         ; (INL) the JMP consider_next_support above: L2B2F is out of reach once increment_timers is in line
+-    STA support_delta_x_OR_wall_y_start_lookup_pointer+0
+-    LDX object_stack_sprite,Y           ; (R4-01) the supporting object's width, here where the y test and the first x test have passed
+-    LDA sprite_width_lookup,X           ; (X is free: its last use was the CPX above; zero page &9B, which held this, is not written: nothing else reads it)
++    BPL p_lg_lo_x
++.sux_in
++    STA sux_hi+1
++    LDX object_stack_sprite,Y
++    LDA sprite_width_lookup,X
+     ORA #$0F
+     SEC
+     ADC this_object_width+0
+-    BCC sup_a0                          ; C = c0 (carry of the add above), no PHP/PLP
+-    ORA #$0F                            ; c0 = 1: high byte = ptr+0 + c1 + 1 (ADC #1 adds c1 and the 1)
+-
+-    ADC support_delta_x_low+0
++    AND #$F0
++    BCS sux_c0
++.sux_lo
++    ADC #$00
+     STA support_overlap_x_low_OR_wall_sprite+0
+-    LDA support_delta_x_OR_wall_y_start_lookup_pointer+0
+-    ADC #$01
+-    JMP sup_j0
+-.sup_a0
+-    ORA #$0F                            ; c0 = 0: high byte = ptr+0 + c1
+-    SEC
+-    ADC support_delta_x_low+0
+-    STA support_overlap_x_low_OR_wall_sprite+0
+-    LDA support_delta_x_OR_wall_y_start_lookup_pointer+0
+-    ADC #$00 ; is (this_y_max - support_y) > (this_size + support_size)?
+-.sup_j0
+-    BMI L2B2F ; (a JMP consider_next_support, in range)
++.sux_hi
++    LDA #$00
++    ADC #$00
++.sux_j
++    BMI p_cns2
+     STA support_overlap_x_OR_wall_y_start_lookup_pointer_4+0
+     ORA support_overlap_x_low_OR_wall_sprite+0
+-    BEQ L2B2F ; (a JMP consider_next_support, in range)
++    BNE p_sup_found
++.p_cns2
++    JMP consider_next_support
++.p_lg_lo_x
++    BNE p_cns2
++    LDA sux_lo+1
++    BEQ sux_in
++    BNE p_cns2
++.sux_c0
++    CLC
++    ADC sux_lo+1
++    STA support_overlap_x_low_OR_wall_sprite+0
++    LDA sux_hi+1
++    ADC #$01
++    JMP sux_j
++.p_sup_found
+     LDX current_object                          ; we've found two objects which overlap
+     TYA                                         ; (02: Y is the slot)
+     SEC                                         ; A = supporting_object, with Z, N, C = 1 and V = 0 as the ADC #$10 of &F0 + slot left them
+\ No newline at end of file
+@@ -7003,7 +6987,22 @@
+     TYA                                         ; (02: zero page &AB keeps the original's &F0 + slot; A is dead: LDA #$FF below)
+     ORA #$F0
+     STA other_object_minus_10_OR_this_object_width_divided_32 ; other_object_minus_10
+-    LDX #$06 ; in y direction first (X = 6), then x direction (X = 4)
++.p_dws_dl                       ; (P61) the loop below runs over four distances: the two overlaps and, for X = 2 and 0, how far the other's near edge is
++    SEC                         ; inside this one's far edge, less a line or a column: worked out here, for the few that collide
++    LDA sup_lo+1
++    SBC #$08
++    STA support_delta_x_low+2
++    LDA sup_hi+1
++    SBC #$00
++    STA support_delta_x_OR_wall_y_start_lookup_pointer+2
++    SEC
++    LDA sux_lo+1
++    SBC #$10
++    STA support_delta_x_low+0
++    LDA sux_hi+1
++    SBC #$00
++    STA support_delta_x_OR_wall_y_start_lookup_pointer+0
++    LDX #$06 ; over the four: y, x (X = 6, 4: the overlaps), y, x (X = 2, 0: from the other side)
+     LDA #$FF
+     STA zp_various_9c ; biggest_overlap
+ .L2B51
+\ No newline at end of file

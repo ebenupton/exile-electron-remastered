@@ -1,0 +1,124 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4098,7 +4098,8 @@
+     JSR calculate_object_maxes
+     BIT object_affected_by_gravity ; is the object static?
+     BMI static_object
+-    JSR determine_what_supporting
++    JMP determine_what_supporting       ; returns (after csr's tail, L306B, L30FB) are JMP dws_ret; flags pass as they did)
++.dws_ret
+     LDY current_object
+     BNE not_player2             ; is this the player?
+     LDA wall_collision_angle
+@@ -4468,21 +4469,84 @@
+     LDX #$00
+     STX can_we_scroll_screen
+ .L1DFA
+-    JSR plot_object
+-    CPX player_object_number
+-    BNE next_object ; is it the player?
+-    JSR plot_background_strip_from_cache            ; if so, process some other things too
+-    JSR scroll_screen
+-    JSR particle_evolution
+-    JSR consider_objects_on_secondary_stack
+-    LDX current_object
++    JMP plot_object             ; (section 27, worklist item 33: its only caller; every return of it is JMP pon_cpx)
++.pon_cpx
++    CPX #$00                    ; SMC: operand = player_object_number (initially 0; patched wherever that byte is written)
++    BEQ p_plot_player ; is it the player? (out of line: the 15 other objects fall through)
+ .next_object
+     INX
+     CPX #$10 ; sixteen objects
+     BCS L1E18
+     JMP L1A0D ; loop for next one
+ .L1E18
+-    RTS
++    JMP process_events          ; was RTS (the main loop's next call, tail-chained)
++.p_plot_player
++    LDX #&FF                    ; hottest site (a loop each): the JSR/RTS pairs gone; A, X, flags left as the calls left them)
++    STX strip_length
++    LDA can_we_scroll_screen
++    BNE pp_nss                  ; (scroll_screen's guard: A and the flags as its early RTS left them)
++    DEC can_we_scroll_screen    ; don't scroll again until we've redrawn objects (set_screen_start_address: nothing in MIN)
++.pp_nss
++                                ; Port (PISO, the reference): no particles at all: nothing of theirs can reach the game's
++                                ; logic.  The Electron's are its own affair (src/kq.6502), and are to leave no more trace.
++IF MIN:JSR pq_tick:ENDIF        ; (MIN: the sprite bank's particles are due a step each: the loop counted, the waterline given; all kept: min/part.6502)
++    JSR consider_objects_on_secondary_stack
++    LDX current_object
++    JMP next_object
++.o_b3                         ; (g84: outlined from lines 7077-7098 of the installed source: rare on every profile; a block of its own for the placement)
++    CMP #$32
++    BCC p_ob3_L1C6F
++    DEY
++    CMP #$3C
++    BCC p_ob3_L1C6F
++    DEY
++.p_ob3_L1C6F
++    SBC #$08
++    ASL A
++    BPL p_ob3_L1C78
++    DEY
++    DEY
++    LDA #$7F
++.p_ob3_L1C78
++    INY
++    BPL p_ob3_L1C7D
++    LDY #$00
++.p_ob3_L1C7D
++    BIT zp_various_9d
++    JSR make_positive
++    STA velocity_x,X ; # X = 2, &b6 velocity_y; X = 0, &b4 velocity_x
++    JSR L3F94
++    JMP L1C87                   ; (g84: back)
++.o_b8b                         ; (g84: outlined from lines 7017-7028 of the installed source: rare on every profile; a block of its own for the placement)
++    LDX #$02 ; in y direction first (X = 2), then x direction (X = 0)
++.p_ob8b_L1C20
++    LDA this_object_width,X ; X = 2, &3c = this_object_height ; X = 0, &3a = this_object_width
++    EOR #$FF
++    LSR A
++    STA this_object_x_low,X ; X = 2, &51 = this_object_y_low ; X = 0, &4f = this_object_x_low
++    LDA this_object_tx,X ; X = 2, &16 = this_object_ty ; X = 0, &14 = this_object_tx
++    STA this_object_x,X ; X = 2, &55 = this_object_y ; X = 0, &53 = this_object_x
++    DEX
++    DEX
++    BPL p_ob8b_L1C20
++    JSR zero_velocities
++    JMP p_ob8b_r                   ; (g84: back)
++.o_b11                         ; (g84: outlined from lines 6914-6925 of the installed source: rare on every profile; a block of its own for the placement)
++    SEC
++    ROR collided_in_last_cycle                      ; set if a collision occurred last cycle
++    LDX #$00
++    LDA wall_collision_count_right
++    CMP wall_collision_count_left
++    BEQ p_ob11_t0                               ; have there been side collisions?
++    PHP
++    LDA #$10
++    PLP
++    JSR make_positive                               ; if so, alter x velocity accordingly
++    JSR move_object_in_one_direction_with_given_velocity
++    JSR calculate_object_maxes
++    JMP static_object                   ; (g84: back)
++.p_ob11_t0
++    JMP static_object
+ .swap_direction
+     LDA #$80
+     EOR player_facing
+@@ -6622,7 +6686,7 @@
+     STX wall_collision_count_top
+     STX wall_collision_count_bottom
+ .L306B
+-    RTS
++    JMP dws_ret                 ; (item 33: determine_what_supporting's one caller's return)
+ .do_wall_collision
+     JSR calculate_angle_from_velocities
+     STA wall_collision_angle
+@@ -6708,7 +6772,7 @@
+     LDA velocity_x
+     STA this_object_vel_x
+ .L30FB
+-    RTS
++    JMP dws_ret                 ; (item 33: determine_what_supporting's one caller's return)
+ .process_gun_aim
+     LDA gun_aim_acceleration
+     BEQ L3108 ; reset the gun aim speed if no acceleration

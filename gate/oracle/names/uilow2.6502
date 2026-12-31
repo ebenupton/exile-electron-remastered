@@ -1,0 +1,7 @@
+\ uilow2.6502 -- (ui, main/ui.6502) SHIFT+f9's first piece in main memory, after the sprite bank's SPLOW2 (&0509-&0517 was free)
+.f9_arm                         \ (from f9_pressed, in process_keys, the game bank paged): the next loop's first call is f9_save's
+    LDA #LO(f9_save)
+    STA main_loop + 1
+    LDA #HI(f9_save)
+    STA main_loop + 2
+    RTS

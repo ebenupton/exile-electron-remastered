@@ -1,0 +1,53 @@
+\ pot.6502 (E39) -- mx_go's turn of the man's hot block from one of his palettes' colours to the other's, in main memory (with sp_init, SPLOW:
+\ hot/sp.6502), called with the hot bank paged: it runs twice in the hundred thousand loops of the playthrough, and its bytes in the
+\ bank are images'.  The turn needs no table: of a pixel's three colour bits (4, 2, 0 of a screen byte's right pixel, 5, 3, 1 of the
+\ left's) &3E's and &33's colours are 0 0, &11 &01, &15 &14, &05 &05: bit 4 turns over where bit 0 is set and bit 2 is not, bit 0 where bits 2 and
+\ 4 are; both pixels at once.  hot/mksp.py checks it for all sixteen pairs
+.mx_turn
+    LDA #HI(MX_LO)
+    STA mx_rd + 2
+    STA mx_wr + 2
+    LDX #LO(MX_LO)
+.mx_rd
+    LDA &FF00,X
+    TAY
+    LSR A
+    LSR A
+    STA mx_b2 + 1
+    LSR A
+    LSR A
+.mx_b2
+    AND #0                      \ (SMC) bit 2 and bit 4
+    AND #3
+    STA mx_b0 + 1
+    TYA
+    ORA #&FC                    \ bit 0 and not bit 2: (v >> 2) EOR 3, AND v
+    STA mx_v + 1
+    LDA mx_b2 + 1
+    EOR #3
+.mx_v
+    AND #0
+    AND #3
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+.mx_b0
+    ORA #0
+    STA mx_x + 1
+    TYA
+.mx_x
+    EOR #0
+.mx_wr
+    STA &FF00,X
+    INX
+    BNE mx_e
+    INC mx_rd + 2
+    INC mx_wr + 2
+.mx_e
+    CPX #LO(MX_HI)
+    BNE mx_rd
+    LDA mx_rd + 2
+    CMP #HI(MX_HI)
+    BNE mx_rd
+    RTS

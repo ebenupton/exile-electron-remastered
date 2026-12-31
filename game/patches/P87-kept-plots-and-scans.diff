@@ -1,0 +1,419 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4314,16 +4314,19 @@
+ .p_acx_36i
+     STY this_object_vel_x+0
+     JMP p_acx_endi
+-.p_inv_sec                      ; (is_player: invisible: C set; section 20)
++.p_inv_sec                      ; an object that has made itself invisible, once: the branch and the byte put back, C made (A kept)
++    TAY
++    LDA #p_sk_s-p_sk_z-2
++    STA p_sk_z+1
+     LDA #$FF
+     STA object_is_invisible
+-    BCS L1D61
+     LDA timer_4
+     LSR A
+     LSR A
+     ORA #$01
+     CMP red_mushroom_daze
+-    JMP L1D61
++    TYA
++    JMP p_sk_z
+ .p_acx_ovfi                             ; Port: prevent_overflow moved off the hot path (CMP keeps V from the ADC below)
+     BVC p_acx_pbigi                     ; no overflow: A is &40..&FF, the rare tail as before
+     LDA #$7F                            ; positive overflow (carry out is 0): saturate; &7F >= &40 so the tail is taken as before
+\ No newline at end of file
+@@ -4370,10 +4373,12 @@
+     BNE L1D5B ; were we holding it?
+     ROR object_held                                   ; if so, forget it
+ .L1D5B
++    LDA #p_sk_s-p_sk_z-2        ; (removed: whatever it made of itself is forgotten)
++    STA p_sk_z+1
++    LDA #$FF
++    STA object_is_invisible
+     SEC
+ .is_player
+-    BIT object_is_invisible
+-    BPL p_inv_sec               ; is the object invisible? (section 20, branch sense: the rare way out of line)
+ .L1D61
+     LDA this_object_flags_old   ; (P12) the skip flags: &A0 if the old flags' bit 0 is set, &50 if C is (invisible, or removed)
+     AND #$01
+\ No newline at end of file
+@@ -4394,8 +4399,7 @@
+     LDA this_object_flags
+     AND #$33
+     ORA this_object_flipping_flags
+-    STA this_object_flags
+-    STA object_stack_flags,X                          ; A already holds the new flags (was reloaded below)
++    STA this_object_flags                             ; (object_stack_flags,X is stored by plot_object's three ends, each once)
+ ;;  Push the object's details back into the object stack
+     LDA this_object_y
+     STA object_stack_y,X
+\ No newline at end of file
+@@ -4516,7 +4520,7 @@
+ .p_rj_fin
+     LDA #0
+     STA p_es_st,X               ; (not as it was: section 20)
+-    LDA object_stack_flags,X
++    LDA this_object_flags
+     ORA #$01
+     STA object_stack_flags,X
+     JMP pon_cpx                 ; (section 27, worklist item 33: plot_object has one caller, entered by JMP; A is dead there)
+\ No newline at end of file
+@@ -4525,6 +4529,9 @@
+     ; own count of its view's changes, clip section) is given what that plot left (the skip flags, this_sprite_width), and its on-screen flag
+     ; is left as it is.  Forgotten (p_es_st 0) at the slot's off-screen dry plot, at a jump (gfx.6502 gs_jump) and at
+     ; a redraw (narrow_clear_screen), where the sprite bank used to forget it
++.p_po_ng                        ; the view has changed: A = E_GEN
++    STA p_es_g,X
++    JMP p_po_no
+ .p_po_sp
+     LDA this_object_flags_old
+     AND #$C0
+\ No newline at end of file
+@@ -4532,75 +4539,77 @@
+     LDA E_GEN                   ; port: ok (MIN only: main memory, pf/ipc.6502)
+     CMP p_es_g,X
+     BNE p_po_ng
+-    LDA this_object_x_low       ; (section 27, worklist item 29: the low bytes compared as the plotter reads them: sp/plot.6502
+-    EOR this_object_x_low_old   ; takes them only through used_in_redraw_0ba1 (&F0 across, &F8 down) when nothing is teleporting,
+-    AND #$F0                    ; and consider_whether_object_has_changed compares the same bits: a move within a pixel is no change)
+-    BNE p_po_no
+-    LDA this_object_flags       ; (06: third of the three tests that all go to p_po_no: the rarest last)
+-    ORA this_object_flags_old
+-    AND #&10
+-    BNE p_po_no
+-    LDA this_object_x_low
+-    EOR p_es_xl,X
++    LDA p_es_st,X
++    BNE p_po_kp                 ; its last plot was kept: what it holds now against what was kept is the whole test (nothing but
++    LDA this_object_x_low       ; its own turn changes a slot's place, sprite, palette or way round while it lives)
++    EOR this_object_x_low_old
+     AND #$F0
+-    BNE p_po_f1
++    BNE p_po_n2
+     LDA this_object_y_low
+     EOR this_object_y_low_old
+     AND #$F8
+-    BNE p_po_no
+-    LDA this_object_y_low
+-    EOR p_es_yl,X
+-    AND #$F8
+-    BNE p_po_f1
++    BNE p_po_n2
+     LDA this_object_x
+     CMP this_object_x_old
+-    BNE p_po_no
+-    CMP p_es_x,X
+-    BNE p_po_f1
++    BNE p_po_n2
+     LDA this_object_y
+     CMP this_object_y_old
+-    BNE p_po_no
+-    CMP p_es_y,X
+-    BNE p_po_f1
++    BNE p_po_n2
+     LDA this_object_sprite
+     CMP this_object_sprite_old
+-    BNE p_po_no
+-    CMP p_es_s,X
+-    BNE p_po_f1
++    BNE p_po_n2
+     LDA this_object_palette
+     CMP this_object_palette_old
+-    BNE p_po_no
+-    CMP p_es_p,X
+-    BNE p_po_f1
++    BNE p_po_n2
+     LDA this_object_flipping_flags
+     CMP this_object_flipping_flags_old
++    BNE p_po_n2
++    LDA this_object_flags
++    ORA this_object_flags_old
++    AND #$10
++    BNE p_po_n2
++    BEQ p_po_f1                 ; (always)    ; port: ok (always taken)
++.p_po_kp
++    LDA this_object_x_low
++    EOR p_es_xl,X
++    AND #$F0
+     BNE p_po_no
++    LDA this_object_y_low
++    EOR p_es_yl,X
++    AND #$F8
++    BNE p_po_no
++    LDA this_object_x
++    CMP p_es_x,X
++    BNE p_po_no
++    LDA this_object_y
++    CMP p_es_y,X
++    BNE p_po_no
++    LDA this_object_sprite
++    CMP p_es_s,X
++    BNE p_po_no
++    LDA this_object_palette
++    CMP p_es_p,X
++    BNE p_po_no
++    LDA this_object_flags       ; the way round (bits 7, 6: as this_object_flipping_flags) and not teleporting (bit 4: 0 when kept)
++    AND #$D0
+     CMP p_es_f,X
+-    BNE p_po_f1
++    BNE p_po_no
+     LDA skip_sprite_calculation_flags   ; (as process_object set them, from the object's old flags)
+     CMP p_es_e,X
+-    BNE p_po_f1
+-    LDA p_es_st,X
+-    BEQ p_po_f1
+-    LDA p_es_k,X                ; the hit: nothing is worked out; the flags and the width the plot left
+-    STA skip_sprite_calculation_flags
+-    LDA p_es_w,X
+-    STA this_sprite_width
+-    JMP pon_cpx
++    BEQ p_po_hit
+ .p_po_f1
+     JMP p_po_first              ; (out of a branch's reach)
+-.p_po_ng                        ; (P65) the view has changed: A = E_GEN (on every other way here p_es_g,X was found equal to it)
+-    STA p_es_g,X
+ .p_po_no                        ; the real plotter (sp/po.6502), by the thunk
+     LDA #0
+     STA p_es_st,X
++.p_po_n2                        ; (p_es_st is 0 already)
+     JSR TH_SPDRAW
+     LDX current_object
+ .p_po_set
+     LDA skip_sprite_calculation_flags
+     AND #$05
+     CMP #$01                    ; C = (skip flags & 5) <> 0
+-    LDA object_stack_flags,X
++    LDA this_object_flags
+     AND #$FE
+     ADC #$00                    ; bit 0 := C (bit 0 is clear: no carry goes further)
+     STA object_stack_flags,X
+\ No newline at end of file
+@@ -4622,6 +4631,14 @@
+     JSR consider_objects_on_secondary_stack
+     LDX current_object
+     JMP po_nx
++.p_po_hit
++    LDA this_object_flags       ; (as loaded: its on-screen bit too)
++    STA object_stack_flags,X
++    LDA p_es_k,X                ; the hit: nothing is worked out; the flags and the width the plot left
++    STA skip_sprite_calculation_flags
++    LDA p_es_w,X
++    STA this_sprite_width
++    JMP pon_cpx
+ .p_po_first                     ; unchanged and unscrolled: worked out in full, and what it leaves is kept
+     LDA skip_sprite_calculation_flags
+     STA p_es_e,X
+\ No newline at end of file
+@@ -5190,10 +5207,10 @@
+                                 ; pass 2 overwrites it before any read; Y = 0 after, as the loop leaves it)
+     LDA stack_object_y_centre_low                       ; &8a (C from the caller, as before)
+     SBC this_object_y_centre_low_OR_particle_y_low      ; &89
+-    STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4 ; &7d
++    STA ha_yl ; &7d
+     LDA stack_object_y_centre                           ; &8e
+     SBC this_object_y_centre_OR_particle_y              ; &8d
+-    STA support_delta_y_OR_wall_y_start_base            ; &7e
++    STA ha_yh            ; &7e
+     SEC
+     BPL *+6                     ; make_positive in line (N = 1 here): C = 1 from the SEC, so EOR #$FF : ADC #$00 is its
+     EOR #$FF                    ; CLC : EOR #$FF : ADC #$01 (same A, C = 0, V, N, Z)
+\ No newline at end of file
+@@ -5202,10 +5219,10 @@
+     STA some_kind_of_velocity ; tmp
+     LDA stack_object_x_centre_low                       ; &88
+     SBC this_object_x_centre_low_OR_particle_x_low      ; &87
+-    STA support_delta_x_low                             ; &7b
++    STA ha_xl                             ; &7b
+     LDA stack_object_x_centre                           ; &8c
+     SBC this_object_x_centre_OR_particle_x              ; &8b
+-    STA support_delta_x_OR_wall_y_start_lookup_pointer  ; &7c
++    STA ha_xh  ; &7c
+     SEC
+     BPL *+6
+     EOR #$FF
+\ No newline at end of file
+@@ -5215,27 +5232,31 @@
+     ORA some_kind_of_velocity ; tmp                   ; A = support_delta_y | support_delta_x, ie largest of the two
+     ASL A
+ .L2323
+-    LSR support_delta_x_OR_wall_y_start_lookup_pointer
+-    ROR support_delta_x_low ; halve support_delta_x
+-    LSR support_delta_y_OR_wall_y_start_base
+-    ROR support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4 ; halve support_delta_y
++    LSR ha_xh
++    ROR ha_xl ; halve support_delta_x
++    LSR ha_yh
++    ROR ha_yl ; halve support_delta_y
+     INY ; for each halving, increase Y
+     LSR A
+     BNE L2323 ; keep having A until zero
+     STY delta_magnitude
+-    LDA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4
++    LDA ha_yl
+     BPL lg_inl_cd
+     EOR #$FF
+     ADC #$00                    ; C = 1: the halving loop ends on the LSR that shifted out A's last 1
+ .lg_inl_cd
+     STA some_kind_of_velocity
+-    LDA support_delta_x_low
++    LDA ha_xl
+     BPL cocd_p                  ; make_positive in line (its C is dead: calculate_angle starts with a CMP)
+     EOR #$FF
+     CLC
+     ADC #$01
+ .cocd_p
+     JMP calculate_angle
++.ha_yl EQUB 0                  ; the two deltas while they are halved: an RMW is 6 cycles here, 8.3 in zero page
++.ha_yh EQUB 0
++.ha_xl EQUB 0
++.ha_xh EQUB 0
+ .calculate_angle_from_this_object_velocities
+     LDA this_object_vel_x
+     STA velocity_x
+\ No newline at end of file
+@@ -6702,13 +6723,11 @@
+     LDA sux_lo+1
+     BEQ sux_in
+     BNE consider_next_support
+-.sux_c0
+-    CLC
+-    ADC sux_lo+1
+-    STA support_overlap_x_low_OR_wall_sprite+0
+-    LDA sux_hi+1
+-    ADC #$01
+-    JMP sux_j
++.sc_l                           ; (C = 0) it is
++    LDX object_stack_sprite,Y
++    LDA sprite_width_lookup,X
++    ADC object_stack_x_low,Y
++    BCS sc_nl
+ .consider_next_support
+ .dws_rx
+     LDX #$00
+\ No newline at end of file
+@@ -6722,6 +6741,10 @@
+     SBC #$53
+     CMP #$FD
+     BCC dws_ra
++    LDA object_stack_x,Y        ; in the square to the left?  Then only if its width takes it over the edge
++    CMP this_object_x
++    BCC sc_l
++.sc_nl
+     LDA object_stack_y_low,Y
+     ORA #$07
+     SEC
+\ No newline at end of file
+@@ -6779,7 +6802,7 @@
+     BMI consider_next_support
+     STA support_overlap_x_OR_wall_y_start_lookup_pointer_4+0
+     ORA support_overlap_x_low_OR_wall_sprite+0
+-    BEQ consider_next_support
++    BEQ L2B2F                   ; (a JMP consider_next_support: rare)
+ .p_sup_found
+     LDX current_object                          ; we've found two objects which overlap
+     TYA                                         ; (02: Y is the slot)
+\ No newline at end of file
+@@ -6828,6 +6851,13 @@
+     BPL L2B32 ; is the other object intangible?
+ .L2B2F
+     JMP consider_next_support                       ; if so, continue loop
++.sux_c0
++    CLC
++    ADC sux_lo+1
++    STA support_overlap_x_low_OR_wall_sprite+0
++    LDA sux_hi+1
++    ADC #$01
++    JMP sux_j
+ .L2B32
+     AND #$07 ; otherwise, consider it
+     STA other_object_weight_OR_support_weight_delta ; other_object_weight
+\ No newline at end of file
+@@ -7698,27 +7728,22 @@
+     LDA #$00
+     BIT object_spans_two_squares_y
+     BMI cw2_set
++    BIT support_overlap_x_low_OR_wall_sprite        ; one square down: one look at the wall a column for both edges, a loop for each way up
++    BPL cw3_set
+     STA cw1_a+1
+     LDA find_carry
+     STA cw1_b+1
+-    LDA support_overlap_x_low_OR_wall_sprite        ; one square down: one look at the wall a column for both edges.  Wall where the byte is less, or
+-    AND #$80                    ; (bit 7 set) not less than y less the base: the two branches are made BCS (&B0) or BCC (&90)
+-    LSR A
+-    LSR A
+-    EOR #$B0
+-    STA cw1_c
+-    STA cw1_d
+ .cw1_l
+     LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y
+ .cw1_a
+     CMP #$00                    ; SMC: y_low less the wall's base
+ .cw1_c
+-    BCS P%+4
++    BCC P%+4
+     DEC wall_collision_count_top
+ .cw1_b
+     CMP #$00                    ; SMC: y_max less the wall's base
+ .cw1_d
+-    BCS P%+4
++    BCC P%+4
+     DEC wall_collision_count_bottom
+     DEX
+     BMI collision_width_loop_done                   ; leave when we've considered our entire width (X = &FF)
+\ No newline at end of file
+@@ -7726,6 +7751,28 @@
+     CPY #$08 ; does the object span a x square boundary?
+     BCC cw1_l
+     BCS p_lg_cwo_next           ; (always)
++.cw3_set
++    STA cw3_a+1
++    LDA find_carry
++    STA cw3_b+1
++.cw3_l
++    LDA (support_delta_x_OR_wall_y_start_lookup_pointer),Y
++.cw3_a
++    CMP #$00                    ; SMC: y_low less the wall's base
++.cw3_c
++    BCS P%+4
++    DEC wall_collision_count_top
++.cw3_b
++    CMP #$00                    ; SMC: y_max less the wall's base
++.cw3_d
++    BCS P%+4
++    DEC wall_collision_count_bottom
++    DEX
++    BMI collision_width_loop_done                   ; leave when we've considered our entire width (X = &FF)
++    INY
++    CPY #$08 ; does the object span a x square boundary?
++    BCC cw3_l
++    BCS p_lg_cwo_next           ; (always)
+ .cw2_set
+     STA smc_cmp_a0+1 ; SMC: patch the CMP operand below
+     LDA find_carry
+\ No newline at end of file
+@@ -11785,6 +11832,10 @@
+ ;;  Y = this_object_supporting ; CPY #&00
+ .handle_frogman_cyan
+     LSR object_is_invisible                           ; cyan frogman is invisible
++    PHA
++    LDA #(p_inv_sec-p_sk_z-2) AND &FF                         ; (SMC: the write-back's BCC goes to p_inv_sec, once)
++    STA p_sk_z+1
++    PLA
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file
+@@ -12095,6 +12146,9 @@
+ ;;  A = this_object_data
+ ;;  Y = this_object_supporting ; CPY #&00
+     LSR object_is_invisible                           ; invisible bird is invisible
++    LDA #(p_inv_sec-p_sk_z-2) AND &FF                         ; (SMC: as the cyan frogman's)
++    STA p_sk_z+1
++    LDA #$00                                        ; (this_object_extra: 0 here)
+ ;;  called with:
+ ;;  X = this_object_data
+ ;;  A = this_object_data
+\ No newline at end of file

@@ -1,0 +1,143 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -6931,136 +6931,11 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+ .redraw_screen
+-    LDA allow_screen_redrawing ; should we redraw the screen? (constant)
+-    BPL L3683                  ; if not, leave
+-    LDA scroll_x_direction
+-    BEQ not_scrolling_x
+-
+-; scrolling in X
+-
+-    LDY scroll_square_x_velocity_high
+-    INY                         ; Y = &00 left, Y = &01 right
+-    LDA scroll_square_offset_x_low,Y
+-    CLC
+-    ADC screen_start_square_x_low
+-    LDA scroll_square_offset_x,Y
+-    ADC screen_start_square_x
+-    STA square_x           ; find the square on the edge of the screen
+-    LDA screen_start_square_y
+-    STA square_y
+-    LDA scroll_square_x_velocity_low
+-    BIT scroll_square_x_velocity_high
+-    JSR make_positive
+-    LSR A
+-    LSR A
+-    STA scroll_width            ; get the width of the scrolled area
+-    LDX #$11
+-    SEC
+-    LDA screen_offset
+-    BIT scroll_square_x_velocity_high
+-    BMI L36B7
+-    SBC scroll_width
+-.L36B7
+-    STA screen_address
+-    LDA screen_offset_h
+-    SBC #$00
+-    CLC
+-    ADC #screen_base_page ; calculate the screen address for the edge
+-    SEC
+-    DEC scroll_width
+-    BIT scroll_square_x_velocity_high
+-    BMI L36D4
+-    BPL L36D6
+-.L36C9
+-    LDA #$00
+-    LDY scroll_width
+-.clear_edge_loop
+-    STA (screen_address),Y ; clear the screen memory for the edge
+-    DEY
+-    BPL clear_edge_loop
+-    LDA screen_address+1
+-.L36D4
+-    SBC #$02
+-.L36D6
+-    ORA #screen_base_page
+-    STA screen_address+1
+-    DEX
+-    BNE L36C9 ; repeat until we've cleared the edge
+-    LDY #$04 ; strip length = 4 squares
+-    LDA #square_y ; when redrawing strip, increase &97 square_y
+-    LDX #$02 ; scroll in X
+-    BNE L375B ; done_scrolling
++.p_redraw_go
++    ; (cam, plan section 76: not called in the Electron build: its callers call rd_go, min/redraw.6502)
++.elk_cleared_column
+ .not_scrolling_x
+-    LDX scroll_y_direction
+-    BEQ L375B
+-
+-; scrolling in Y
+-
+-    LDY scroll_square_y_velocity_high
+-    INY
+-    LDA scroll_square_offset_y_low,Y               ; Y = &00 up, Y = &01 down
+-    CLC
+-    ADC screen_start_square_y_low
+-    LDA scroll_square_offset_y,Y
+-    ADC screen_start_square_y
+-    STA square_y                                      ; find the square on the edge of the screen
+-    LDA screen_start_square_x
+-    STA square_x
+-    TYA
+-    BEQ L3702 ; are we scrolling down?
+-    LDY scroll_y_direction                            ; if so, Y = scroll_y_velocity
+-.L3702
+-    LDA screen_offset
+-    CLC
+-    STA screen_address_two
+-    LDA screen_offset_h
+-    ADC scroll_screen_address_offsets,Y
+-    AND #screen_size_pages-1    ; ok
+-    ORA #screen_base_page       ; ok
+-    STA screen_address_two_h
+-    LDA scroll_y_direction
+-    JSR make_positive
+-    STA scroll_height           ; get the height of the scrolled area
+-.L3719
+-    LDA screen_address_two_h
+-    STA screen_address+1
+-    LDX #$02
+-    LDY screen_address_two
+-    LDA #$00
+-    STA screen_address
+-.L3725
+-    STA (screen_address),Y ; clear the screen memory for left part of edge
+-    INY
+-    BNE L3725
+-    INC screen_address+1
+-    BPL L3734
+-    LDA #screen_base_page
+-    STA screen_address+1
+-    LDA #$00
+-.L3734
+-    DEX
+-    BNE L3725
+-    DEC screen_address+1
+-    DEC screen_address
+-    LDY screen_address_two
+-    BEQ L3746
+-    LDA #$00
+-.L3741
+-    STA (screen_address),Y ; clear the screen memory for right part of edge
+-    DEY
+-    BNE L3741
+-.L3746
+-    LDA screen_address_two_h
+-    CLC
+-    ADC #$02
+-    AND #screen_size_pages-1
+-    ORA #screen_base_page
+-    STA screen_address_two_h
+-    DEC scroll_height
+-    BNE L3719
+-    LDA #$95 ; when redrawing strip, increase &95 square_x
+-    LDY #$08 ; strip length = 8 squares
+-    LDX #$00
++.elk_cleared_rows
+ ;;  done_scrolling                                                                ; X = 0 for y scrolling, X = 2 for x scrolling
+ .L375B
+     STA L10EB+1 ; self modifying code                   ; use square_[x|y] variable depending on direction

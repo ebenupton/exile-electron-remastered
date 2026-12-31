@@ -1,0 +1,24 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -6797,8 +6797,7 @@
+     CMP #$03
+     BCS dws_ra ; is the other object near us? if not, continue loop (X is untouched: only A to reload)
+     LDX object_stack_sprite,Y
+-    LDA sprite_width_lookup,X
+-    STA zp_various_9b ; supporting_object_width
++                                                ; (R4-01: the width is loaded at p_lb3's one use of it, not here)
+     LDA sprite_height_lookup,X
+     STA zp_various_9d ; supporting_object_height
+     LDA object_stack_y,Y
+\ No newline at end of file
+@@ -6875,7 +6874,8 @@
+     SBC this_object_x_max+0
+     BPL p_lg_inl_cns         ; (INL) the JMP consider_next_support above: L2B2F is out of reach once increment_timers is in line
+     STA support_delta_x_OR_wall_y_start_lookup_pointer+0
+-    LDA zp_various_9b+0
++    LDX object_stack_sprite,Y           ; (R4-01) the supporting object's width, here where the y test and the first x test have passed
++    LDA sprite_width_lookup,X           ; (X is free: its last use was the CPX above; zero page &9B, which held this, is not written: nothing else reads it)
+     ORA #$0F
+     SEC
+     ADC this_object_width+0
+\ No newline at end of file

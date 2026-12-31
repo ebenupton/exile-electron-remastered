@@ -1,0 +1,118 @@
+\ jump.6502 (jump) -- the window drawn whole, at a start, a restore or a jump (pf_init): the 9 x 6 squares of its cells, gap columns
+\ included, that its twenty cell rows (two above its top line's) lie in.  Its first cell is always &5800, its first line and column a
+\ square's, so the twenty rows are &5380-&7FFF, unwrapped, and square (c, s) starts at &4F00 + 64 c + 2304 s (its rows outside the twenty
+\ left out: pj_put).  Few squares differ (a mean of five of the 42): each is made once, by the column step's own cj_seg, half
+\ (four columns) at a time, its four cell rows one after the other in the strip buffer (cj_rn's step patched, and put back),
+\ and copied to every place that shows it, up to seven at a time
+.pj_draw
+    LDA #32                     \ (the kernel's step from a cell to the next below it: a row of four)
+    STA cj_rn + 2
+    LDA pf_x
+    LSR A
+    LSR A
+    LSR A
+    STA pf_t+1                  \ the grid's column of the window's first square
+    LDA pf_y
+    LSR A
+    ADC #&40                    \ ... and its row (x 16) of the last of the six (C = 0: pf_y is even)
+    AND #&70
+    STA pf_t+2
+    LDA #&7C                    \ that row's first page
+    STA pf_t+3
+    LDX #53
+.pj_1
+    LDY #8
+.pj_2
+    TYA
+    LSR A
+    LSR A
+    CLC
+    ADC pf_t+3
+    STA PJ_DH,X
+    TYA
+    ROR A
+    ROR A
+    ROR A
+    AND #&C0
+    STA PJ_DL,X
+    TYA
+    CLC
+    ADC pf_t+1
+    AND #15
+    ORA pf_t+2
+    CPY #7                      \ (columns 7 and 8 are the gap)
+    BCC P% + 4
+    LDA #&FF
+    STA PJ_G,X
+    DEX
+    DEY
+    BPL pj_2
+    LDA pf_t+3                  \ (C = 0: CPY #7)
+    SBC #9 - 1
+    STA pf_t+3
+    LDA pf_t+2
+    SEC
+    SBC #16
+    AND #&70
+    STA pf_t+2
+    TXA
+    BPL pj_1
+    LDX #127                    \ the gaps first: zeros
+    INY
+    STY pf_t                    \ (pf_t: how many are listed)
+    TYA
+.pj_3
+    STA HB,X
+    DEX
+    BPL pj_3
+    LDX #53
+.pj_4
+    LDY PJ_G,X
+    BPL pj_5
+    STY cj_gi                   \ (bit 7: nothing to make)
+    LDY pf_t
+    JSR pj_add
+.pj_5
+    DEX
+    BPL pj_4
+    JSR pj_type
+    LDX #53                     \ then each square not yet drawn, with every other that is the same
+.pj_6
+    LDY PJ_G,X
+    BMI pj_9
+    STX pf_t+1
+    STY cj_gi
+    LDA gr_t,Y
+    STA pj_x1+1
+    LDA gr_pl,Y
+    STA pj_x2+1
+    LDA gr_ph,Y
+    STA pj_x3+1
+.pj_7
+    LDY PJ_G,X
+    BMI pj_8
+    LDA gr_t,Y
+.pj_x1
+    CMP #0
+    BNE pj_8
+    LDA gr_pl,Y
+.pj_x2
+    CMP #0
+    BNE pj_8
+    LDA gr_ph,Y
+.pj_x3
+    CMP #0
+    BNE pj_8
+    LDY pf_t
+    JSR pj_add
+.pj_8
+    DEX
+    BPL pj_7
+    JSR pj_type
+    LDX pf_t+1
+.pj_9
+    DEX
+    BPL pj_6
+    LDA #8
+    STA cj_rn + 2
+    RTS

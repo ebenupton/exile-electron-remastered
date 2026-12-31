@@ -1,0 +1,75 @@
+\ low2.6502 -- the display-end interrupt's stub (s44: moved here from main/low.6502, which had no room left, in the free main
+\ memory below the square memo's tables; docs/irq-sprites-design.md).  Its exit comes first, at fixed places the sprite
+\ bank knows (common/ipc.6502: LW_RXI, LW_RYI, the foreground's X and Y; LW_EP, the end of the tail's drawing)
+ORG LOW2_ORG
+\ (s48: lw_hold, which nothing called since the foreground drawing (s44's sp/ex.6502) went, is gone)
+.lw_ix
+.lw_rx
+    LDX #0                      \ (SMC: the foreground's X and Y: lw_irq)
+.lw_ry
+    LDY #0
+    LDA &FC
+    RTI
+\ lw_ep: the end of the sprite bank's tail drawing (hot/dx.6502 sp_exec), interrupts on: pf_hold lowered (the playfield
+\ paged, cur_bank first, so that a display end meanwhile pages it again), the foreground's bank, Y, X and A (kept on the
+\ stack there) and back.  A display end that comes after the store is a whole one: it keeps its own context, and pages
+\ cur_bank when it is done
+.lw_ep
+    LDA #6                      \ (the playfield's number, as lw_pf: the loader writes both)
+    STA cur_bank
+    STA ROMSEL
+    LDA #0
+    STA PF_HOLD
+    PLA
+    STA cur_bank
+    STA ROMSEL
+    PLA
+    TAY
+    PLA
+    TAX
+    PLA
+    RTI
+ASSERT lw_rx + 1 = LW_RXI AND lw_ry + 1 = LW_RYI AND lw_ep = LW_EP
+\ ---- the interrupt (IRQ1V: the OS has saved A in &FC).  Only display end is ever enabled (main/low.6502's account)
+.lw_irq
+    STX lw_rx + 1               \ (section 27, worklist item 36: X and Y kept in the exit's immediates, not on the stack)
+    STY lw_ry + 1
+.lw_de
+    LDA lw_pf                   \ the playfield paged, by a plain write (section 70: the ElkSD128 ignores a write to &FE05 with any of
+    STA ROMSEL                  \ bits 4-7 set); display end and RTC are cleared after the window (lw_clr, main/lowsd.6502)
+    JSR PF_FIRQ                 \ the engine's frame: the slot, the window; back at the window's exit
+.lw_l
+LO_ST = lw_l + 6
+    LDA LOSTF                   \ (E101) the engine's last status read before this window: bit 3, the RTC's flag, cleared after every window: line 99 has gone by since the last one: a field was lost
+    AND #8
+    ORA #0                      \ (SMC, LO_ST: 8 a field was lost and the next good one is to be measured; 4 it has been, and the field that took has set the flag again)
+    BNE lw_lo                   \ (main/lost.6502)
+    JMP PF_AFT                  \ (AF) the rest of the stub's work with this bank paged is the tile bank's own, at 2 MHz (main/lwaft.6502: the
+                                \ interrupts cleared, the flash, the window published, the field's kind, the playfield's tail and the hot bank's
+                                \ field); it comes back to one of: lw_nst, lw_nxi and lw_nxw (main/lowsd.6502), lw_dx
+.lw_dr                          \ (the name kept for the harnesses: gate/h/plib.mjs)
+.lw_dx                          \ a field with a tail: the hot bank's committed ops drawn (hot/dx.6502 sp_exec: it leaves by lw_ep); pf_hold is raised
+    STA ROMSEL                  \ (A = its number: main/lwaft.6502)
+    JMP SP_EXEC
+.lw_nst
+    JSR snd_run                 \ (st) a field that is only its frame: its sound tick here, I set (owed to the one under way if this
+                                \ display end came during it: main/snd.6502); the game's bank paged, which lw_iq puts right
+    JSR pm_nst                  \ (counted: LW_PRE.  pm, plan section 65: and the tail's time left, xb, zeroed: the tail goes on in the next
+                                \ field's time, how far into it unknown, so it starts no op that must finish before display end: main/snd.6502)
+\ After it: if the foreground (or the tail's drawing, interrupted) was in the sprite bank between a screen byte's read
+\ and its store (the line loops' read-modify-writes: q?_eor .. q?_st, the sheet loop's q_eor .. q_st), the return
+\ address is put back to the start of that byte's work (main/low.6502's account, section 16)
+.lw_iq
+    LDA cur_bank                \ the foreground's bank again
+    STA ROMSEL
+    CMP lw_sp                   \ the sprite bank's: was a read-modify-write of the screen interrupted?
+    BEQ lw_isp
+    CMP AX_BANK                 \ (o5) AUX's: its sheet loop's, the same question (spr/ax.6502 ax_iq, AUX paged here: back by lw_ix)
+    BEQ lw_iqa
+.lw_ix2
+    JMP lw_ix
+.lw_iqa
+    JMP AX_IQ
+.lw_isp
+    JMP SP_IQ                   \ (E49: the hot bank's own, at 2 MHz, beside its loops: hot/ln.6502; back by lw_ix)
+.low2_end

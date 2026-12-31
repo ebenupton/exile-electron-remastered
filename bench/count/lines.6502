@@ -1,0 +1,48 @@
+\ lines.6502: the coordinator's line-ordered loop, assembled only to be counted (count2.py): a block a column, unrolled; Y the image's row, and the screen operands set so
+\ that it is the screen's line too; the rows that have anything in them by a next-row table
+ORG &8000
+.start
+.cell                           \ one cell row: scr (lo, hi) the first column's screen address less its row; patched in every block (the ring's end)
+    LDA #0
+.c_lo
+    LDX #0
+.c_hi
+FOR k, 0, 8
+    STA blk + k * 11 + 4
+    STA blk + k * 11 + 9
+    STX blk + k * 11 + 5
+    STX blk + k * 11 + 10
+IF k < 8
+    ADC #8                      \ (C = 0)
+    BCC P% + 5
+    JSR carry
+ENDIF
+NEXT
+.first
+    LDY #0
+.blk
+FOR k, 0, 8
+    LDA &9000 + 32 * k,Y
+    EOR &3000 + 8 * k,Y
+    BPL P% + 5
+    STA &3000 + 8 * k,Y
+NEXT
+    LDA next,Y                  \ the next row that has anything
+    TAY
+    CPY #0                      \ (the cell's last row + 1)
+.lim
+    BCC blk_j
+    RTS
+.blk_j
+    JMP blk
+.carry
+    INX                         \ (the ring's end: &80 to &30)
+    BPL c_ok
+    LDX #&30
+.c_ok
+    CLC
+    RTS
+.next
+    SKIP 64
+.end
+SAVE "lines.bin", start, end

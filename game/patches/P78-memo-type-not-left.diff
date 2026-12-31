@@ -1,0 +1,125 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2490,8 +2490,6 @@
+     STA mm_y,Y
+     LDA square_is_mapped_data
+     STA mm_m,Y
+-    LDA zp_various_9d
+-    STA mm_d,Y
+     LDA #0                      ; (get_wall_start's bytes for the place were another square's)
+     STA mm_wv,Y
+     STA mm_h,Y                  ; (and the hash search's index: bg_lt16)
+\ No newline at end of file
+@@ -2633,11 +2631,7 @@
+     LDA square_y
+     CMP mm_y,Y
+     BNE mm_miss
+-    LDA mm_m,Y                  ; the hit: what calculate_background would leave, and its result to dbg_post
+-    STA square_is_mapped_data   ; (P68: for determine_background alone: the stars read it; the wall lookups come in below)
+ .p_gwb_h                        ; (GWMB) gw_slow's known square comes here (via p_gwb_e)
+-    LDA mm_d,Y
+-    STA zp_various_9d
+     LDA mm_r,Y
+     JMP dbg_hit
+ .mm_i       EQUB 0              ; the place of the square being worked out
+\ No newline at end of file
+@@ -4142,7 +4136,7 @@
+     STX velocity_y
+     EOR #$FF                                          ; the y pass: y < &4F always, so y-&4F is always negative and make_positive always negated it: &4F-y = (y EOR &FF) + &50 (C=0 here from the BCC taken above; do this before the LSR, which would clobber C)
+     ADC #$50
+-    LSR zp_various_9d                                 ; SBC #$4E with C=0 and y < &4F always borrowed, so the ROR was an LSR (this does not change A; CMP sets C next)
++    STX zp_various_9d                                 ; (X = 0: the y pass's bit; the older bits, which an LSR kept, are not read)  SBC #$4E with C=0 and y < &4F always borrowed, so the ROR was an LSR (this does not change A; CMP sets C next)
+     CMP #$1E
+     BCC wind_h1
+     LDX #$02
+\ No newline at end of file
+@@ -5576,8 +5570,6 @@
+ .gw_pl
+                                 ; (section 20: an ASL A here was dead: A and every flag are dead to the exit)
+                                 ; (P53) new_object_data_pointer: determine_background sets it before any reader
+-    LDA mm_d,Y
+-    STA zp_various_9d
+     LDA mm_w0,Y
+     STA support_delta_y_OR_wall_y_start_base,X
+     LDA mm_w1,Y
+\ No newline at end of file
+@@ -5642,7 +5634,7 @@
+     CMP #$10
+     BCC gw_kh                   ; a background object's: its handler has run, or has none for this pass
+     LDA new_object_data_pointer ; a plain sprite's is, but for a door's (its handler puts it there)
+-    BEQ gw_kp                   ; no hash entry (a found one's pointer is never 0)
++    BEQ gw_k2                   ; no hash entry (a found one's pointer is never 0)
+     LDA mm_h,Y                  ; the entry's index + 1
+     TAY
+     LDA background_objects_handler_lookup-1,Y
+\ No newline at end of file
+@@ -5650,9 +5642,6 @@
+     AND #$3F
+     CMP #$10
+     BCC gw_x                    ; a door
+-.gw_kp
+-    LDA zp_various_9d
+-    STA mm_d,Y
+ .gw_k2
+     LDA square_sprite
+     ORA square_orientation
+\ No newline at end of file
+@@ -6001,8 +5990,16 @@
+     LDA #$00
+     STA this_object_y_centre_low_OR_particle_y_low
+     STA this_object_x_centre_low_OR_particle_x_low
++    LDA square_y                ; the square's place in the memo: determine_background, above, put it there or found it there
++    ASL A
++    ASL A
++    ASL A
++    ASL A
++    EOR square_x
++    AND #$7F
++    TAY
+     LDA player_teleporting_flag                     ; no stars while player teleporting
+-    ORA square_is_mapped_data                         ; no stars inside the spaceships
++    ORA mm_m,Y                                      ; no stars inside the spaceships
+     BMI no_stars
+     LDY #$4D ; &4d = stars
+     JSR add_particle                            ; create star particle
+\ No newline at end of file
+@@ -7471,8 +7468,6 @@
+     CMP #$10
+     BCC p_wl_hs                 ; a background object's square, kept: its handler, then the three bytes
+                                 ; (P53) new_object_data_pointer: as in get_wall_start_7c_7f
+-    LDA mm_d,Y
+-    STA zp_various_9d
+ .p_wl_wb
+     LDA mm_w0,Y
+     STA support_delta_y_OR_wall_y_start_base
+\ No newline at end of file
+@@ -7554,8 +7549,6 @@
+     CMP #$10
+     BCC p_w2_h
+                                 ; (P53) new_object_data_pointer: as in get_wall_start_7c_7f
+-    LDA mm_d,Y
+-    STA zp_various_9d
+     LDA mm_w0,Y
+     STA support_overlap_y_OR_wall_y_start_base_4
+     LDA mm_w1,Y
+\ No newline at end of file
+@@ -9263,7 +9256,7 @@
+     CMP #$00                    ; SMC
+     BNE p_ls_m
+ .p_ls_0
+-    LDA #$00                    ; SMC, and the six below
++    LDA #$00                    ; SMC, and the four below
+     STA support_delta_x_OR_wall_y_start_lookup_pointer
+     LDA #$00
+     STA support_delta_y_OR_wall_y_start_base
+\ No newline at end of file
+@@ -9273,8 +9266,6 @@
+     STA square_sprite
+     LDA #$00
+     STA square_orientation
+-    LDA #$00
+-    STA zp_various_9d
+     LDA #HI(wall_base_y_lookup)
+     STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4
+     BNE p_ls_n                  ; (always)
+\ No newline at end of file

@@ -243,6 +243,8 @@ class Ranges:
             self.volatile_used = an._volatile_used
             return
         self.volatile_used = an._volatile_used = []
+        return        # (min: a patched opcode is a real patch here, not a boot-time copy: it stays a barrier,
+                      #  unless the config names it an opcode toggle -- analysis._variant)
         for i in P.insns.values():
             if not i.volatile or an.succ.get(i.key):
                 continue
@@ -673,6 +675,15 @@ class Ranges:
         else:
             st.mir.pop(loc[1], None)
 
+    def _variant_store(self, st, i):
+        """(min) INC or DEC of memory, whichever is patched in: the byte is unknown afterwards"""
+        A_, via = self.addrs(st, i)
+        if A_ is None:
+            self._unknown_store(st, i)
+        else:
+            self.mwrite(st, A_, TOP, i, via)
+        self.setzn(st, TOP, None)
+
     def setreg(self, st, r, v):
         st.r[r] = v
         self._kill_loc(st, ('r', r))
@@ -808,6 +819,19 @@ class Ranges:
         f = st.f
         if i.volatile and i.key not in self.volatile_used:
             return None
+        if getattr(i, 'variant', False):
+            # (min) an opcode toggled between two of a pair (INX/DEX, INC/DEC m, SEC/CLC; the branches are
+            # in branch()): what it defines is unknown
+            if mn in ('INX', 'DEX', 'INY', 'DEY'):
+                self.setreg(st, mn[2], TOP); self.setzn(st, TOP, ('r', mn[2]))
+            elif mn in ('INC', 'DEC'):
+                if mode == 'acc':
+                    self.setreg(st, 'A', TOP); self.setzn(st, TOP, ('r', 'A'))
+                else:
+                    self._variant_store(st, i)
+            elif mn in ('SEC', 'CLC'):
+                f['C'] = None
+            return st
         if mn in ('LDA', 'LDX', 'LDY'):
             r = mn[2]
             v = self.read_operand(st, i)
@@ -995,6 +1019,8 @@ class Ranges:
         mn = i.mn
         if mn == 'BRA':
             return st if taken else None
+        if getattr(i, 'variant', False):
+            return st.clone()              # (min) BCS or BCC, whichever is patched in: both edges, nothing learnt
         fl, tv = {'BPL': ('N', 0), 'BMI': ('N', 1), 'BVC': ('V', 0), 'BVS': ('V', 1),
                   'BCC': ('C', 0), 'BCS': ('C', 1), 'BNE': ('Z', 0), 'BEQ': ('Z', 1)}[mn]
         want = tv if taken else 1 - tv

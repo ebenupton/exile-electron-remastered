@@ -1,0 +1,31 @@
+\ costs.6502 -- the sprite bank's timing constants: pads, in 2 MHz cycles, found by measurement on the emulated
+\ Electron (gate/h/pcal.mjs writes this file; gate/h/pslot_t.mjs proves it).  The previous version's: sp/costs-noparticles.6502
+KP_NONE = 428
+KP_NEW = 384
+KP_STEP = 2
+KP_DEAD = 140
+KP_XOUT = 74
+KP_YOUT = 2
+KP_O1 = 0
+KP_O2 = 4
+KP_MAKE = 2
+KP_S6 = 4
+KP_S7 = 222
+KP_S7K = 0
+KP_S7KE = 21
+KP_S7S = 194
+KP_S8 = 0
+KP_MV = 2
+KP_LN = 11
+KP_LQ = 50
+KP_LI = 0
+KP_LP = 10
+RQ0 = 290                       \ (rq) the long slot's ledger, quanta of 20 cycles; a unit in it (a particles', a sound item's); a page's end inside a row
+UQ = 28
+PGQ = 6
+PGO = 3                         \ ... and its pads (hot/rqtest.py)
+PGP = 0
+RWP = 6
+SXP = 12
+UP = 8
+SEP = 6

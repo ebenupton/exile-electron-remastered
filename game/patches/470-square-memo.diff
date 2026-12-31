@@ -1,0 +1,242 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2929,15 +2929,35 @@
+ ; 0-63)
+ ;
+ ; Stores orientation flags (%xx000000) in square_orientation.
+-.determine_background
+-    LDX #$00
+-    STX new_object_data_pointer
+-    STX square_is_mapped_data
+-    JSR calculate_background
+-    STA square_sprite
++; (MIN, docs/minimal-port-plan.md section 14: every way out of calculate_background comes here with its result in A:
++; the result, and what calculate_background leaves that is read afterwards, are kept for the square (min/memo.6502);
++; determine_background's hit comes in at dbg_hit)
++.dbg_post
++    LDY mm_i
++    STA mm_r,Y
++    LDA square_x
++    STA mm_x,Y
++    LDA square_y
++    STA mm_y,Y
++    LDA square_is_mapped_data
++    STA mm_m,Y
++    LDA zp_various_9d
++    STA mm_d,Y
++    LDA #0                      ; (get_wall_start's bytes for the place were another square's)
++    STA mm_wv,Y
++    STA mm_h,Y                  ; (and the hash search's index: bg_lt16)
++    LDA mm_r,Y
++.dbg_hit
++    STA dbg_eor+1               ; SMC: calculate_background's result, carried in the EOR # operand below (square_sprite is rewritten on every path before the RTS, see the other stores)
+     AND #$C0
+     STA square_orientation      ; 
+-    EOR square_sprite           ; = calculate_background &3f
++.dbg_eor
++    EOR #$00                    ; SMC: operand = calculate_background's result: A = result &3f
++    CMP #$10
++    BCC bg_lt16
++    STA square_sprite           ; A >= &10: no_background_object's store, its CMP #$10 and its taken BCS, done here (flags as CMP #$10 left them)
++    RTS
++.bg_lt16
+     CMP #$09
+     BCS no_background_object
+ 
+@@ -3025,6 +3045,37 @@
+ .no_objects_to_create
+     RTS
+     
++.determine_background
++    LDX #$00
++    STX new_object_data_pointer
++    LDA square_y
++    ASL A
++    ASL A
++    ASL A
++    ASL A
++    EOR square_x
++    AND #$7F
++    TAY
++.p_lg_gwm_k                     ; (GWM-lite) entered here by gw_slow with Y = the place, X = 0, new_object_data_pointer = 0 (C, N, Z: dead, the CMP below)
++    LDA square_x
++    CMP mm_x,Y
++    BNE mm_miss
++    LDA square_y
++    CMP mm_y,Y
++    BNE mm_miss
++.p_gwb_h                        ; (GWMB) gw_slow's known square comes here (via p_gwb_e)
++    LDA mm_m,Y                  ; the hit: what calculate_background would leave, and its result to dbg_post
++    STA square_is_mapped_data
++    LDA mm_d,Y
++    STA zp_various_9d
++    LDA mm_r,Y
++    JMP dbg_hit
++.mm_i       EQUB 0              ; the place of the square being worked out
++.p_gwb_e                        ; (GWMB) gw_slow's entry: Y = the place, X = 0, new_object_data_pointer = 0; C = 1: the probe
++    BCS p_gwb_h                 ; matched x and y (a hit); C = 0: it did not (a miss, falls into mm_miss)
++.mm_miss
++    STY mm_i
++    STX square_is_mapped_data
+ ;;  First, determine whether we should use mapped data or not
+ .calculate_background
+     LDA square_y
+@@ -3097,7 +3148,8 @@
+ .L17EC
+     JMP L1937
+ .via_return_background_empty
+-    JMP return_background_empty
++    LDA background_lookup
++    JMP dbg_post
+     
+ ;  If not mapped data, are we on or above the surface?
+ ;
+@@ -3187,7 +3239,7 @@
+     BEQ L1878
+ .L1875
+     LDA #$08 ; return hash point 8
+-    RTS
++    JMP dbg_post
+ .L1878
+     CPX #$52
+     BCS L187F
+@@ -3247,13 +3299,13 @@
+     BNE L18D7
+     EOR #$40
+ .L18D7
+-    RTS
++    JMP dbg_post
+ .return_background_empty
+     LDY #$00
+ .background_is_114f_lookup_with_y
+     SEC
+     LDA background_lookup,Y
+-    RTS
++    JMP dbg_post
+ .L18DF
+     JSR some_background_calc_thing
+     BCS background_is_114f_lookup_with_top_of_9d
+@@ -3284,7 +3336,7 @@
+     TAX
+     LDA background_lookup+17,X
+     EOR background_lookup+7,Y
+-    RTS
++    JMP dbg_post
+ .L1913
+     LDA background_lookup+13,Y
+     LDY zp_various_9c
+@@ -3300,7 +3352,8 @@
+     ADC #$01
+     TAY
+ .via_background_is_114f_lookup_with_y
+-    JMP background_is_114f_lookup_with_y
++    LDA background_lookup,Y
++    JMP dbg_post
+ .L192A
+     ADC square_x
+     ROL A
+@@ -3309,7 +3362,8 @@
+     AND #$02
+     ADC #$19
+     TAY
+-    JMP background_is_114f_lookup_with_y
++    LDA background_lookup,Y
++    JMP dbg_post
+ .L1937
+     LDY #$19
+     LDA square_x
+@@ -3319,7 +3373,7 @@
+     BNE L192A
+     ROR zp_various_9d
+     ROR A
+-    RTS
++    JMP dbg_post
+ .some_background_calc_thing
+     TXA
+     LSR A
+@@ -5484,6 +5538,59 @@
+     equb $2C; BIT &xxxx
+ .get_wall_start_7c_7f
+     LDA #$00
++    ; (MIN, docs/minimal-port-plan.md section 14: the square memo, min/memo.6502.  For a plain square -- one whose
++    ; calculate_background result is &10 or more in its low six bits: dbg_post does nothing for it but split the byte --
++    ; the three bytes worked out below are a function of that result alone, by tables nothing writes: they are kept
++    ; with the square, and a hit leaves all that determine_background and the code below leave that is read
++    ; afterwards.  A background object's square (a door, a switch...: below &10) always goes the long way: its
++    ; determine_background searches the hash table and may run its handler.  o3-memo: but not one with no hash entry, whose
++    ; sprite is lookup_for_unmatched_hash's, &10 or more: no handler runs, and its outcome is the square's alone; kept with
++    ; the square's final byte in mm_wv and the type in mm_d.  The kept test is the outcome's, below)
++    STX L248F+1
++    TAX
++    LDA square_y
++    ASL A
++    ASL A
++    ASL A
++    ASL A
++    EOR square_x
++    AND #$7F
++    TAY
++    LDA square_x
++    CMP mm_x,Y
++    BNE p_gwb_m
++    LDA square_y
++    CMP mm_y,Y
++    BNE p_gwb_m
++    LDA mm_wv,Y
++    BEQ gw_slow                 ; (GWMB: C = 1 here, the CMP above was equal)
++                                ; (section 20: an ASL A here was dead: A and every flag are dead to the exit)
++    LDA #0
++    STA new_object_data_pointer
++    LDA mm_m,Y
++    STA square_is_mapped_data
++    LDA mm_d,Y
++    STA zp_various_9d
++    LDA mm_wv,Y                 ; (o3-memo: the square's final byte)
++    AND #$C0
++    STA square_orientation
++    EOR mm_wv,Y
++    STA square_sprite
++    LDA mm_w0,Y
++    STA support_delta_y_OR_wall_y_start_base,X
++    LDA mm_w1,Y
++    STA support_overlap_x_low_OR_wall_sprite,X
++    LDA mm_w2,Y
++    STA support_delta_x_OR_wall_y_start_lookup_pointer,X
++    LDA #HI(wall_base_y_lookup)
++    STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4,X
++    JMP L248F
++.gw_i       EQUB 0
++.p_gwb_m                        ; (GWMB) the probe failed on x or y: C = 0 (a miss); a known square comes in below with C = 1
++    CLC
++.gw_slow                        ; (GWMB: C = 1, x and y matched; C = 0, not.  Nothing below changes C before p_gwb_e)
++    STY gw_i
++    TXA
+     PHA
+     STX L248F+1 ; self modifying code - preserve X
+     JSR determine_background                        ; find out background in this square
+@@ -5518,6 +5625,25 @@
+     STA support_delta_x_OR_wall_y_start_lookup_pointer,X ; X = 0, &7c wall_y_start_lookup_pointer; X = 4, &80 wall_y_start_lookup_pointer_4
+     LDA #HI(wall_base_y_lookup) ; Port: was LDA #$01 (the table was at &0100)
+     STA support_delta_y_low_OR_wall_y_start_lookup_pointer_h_4,X ; X = 0, &7d wall_y_start_lookup_pointer_h; X = 4, &81 wall_y_start_lookup_pointer_h_4
++    LDA new_object_data_pointer ; (o3-memo) the outcome a function of the square alone?  No hash entry found (a found entry's
++    BNE gw_x                    ; pointer is never 0) and a sprite of &10 or more (no handler ran): a plain square, or a
++    LDA square_sprite           ; background object's with no entry (lookup_for_unmatched_hash's sprite)
++    CMP #$10
++    BCC gw_x
++    LDA zp_various_9d           ; (f_xy for a plain square, as kept; the type for a background object's)
++    LDY gw_i                    ; (the square's place: determine_background has just put it there, or found it there)
++    STA mm_d,Y
++    LDA square_sprite
++    ORA square_orientation
++    STA mm_wv,Y                 ; the final square byte: not 0
++    LDA support_delta_y_OR_wall_y_start_base,X
++    STA mm_w0,Y
++    LDA support_overlap_x_low_OR_wall_sprite,X
++    STA mm_w1,Y
++    LDA support_delta_x_OR_wall_y_start_lookup_pointer,X
++    STA mm_w2,Y
++.gw_x
++    LDA #HI(wall_base_y_lookup)
+ .L248F
+     LDX #$00 ; modified by &2456; actually LDX #X
+     RTS

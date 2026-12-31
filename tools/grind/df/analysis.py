@@ -37,7 +37,7 @@ Soundness rules (unknown means everything live, every value unknown):
     patch makes its operand unknown, an opcode patch makes it a barrier.
 """
 import bisect, collections, re
-from model import BRANCHES, LEN, Insn, operand_text, strip_comment, sideways, _IDENT, _FUNCS
+from model import BRANCHES, LEN, Insn, operand_text, strip_comment, sideways, _IDENT, _FUNCS, OPS, CMOS
 
 A, X, Y, N, Z, C, V = (1 << k for k in range(7))
 REGS = A | X | Y
@@ -92,6 +92,7 @@ class Analysis:
         self.isr_names = isr_roots or tuple(gamecfg.C.ISR_ROOTS)
         self._skips()
         self._universe()
+        self._gate()
         self._smc()
         self._cfg()
         self._entries()
@@ -146,6 +147,7 @@ class Analysis:
         # a transfer into the middle of an instruction whose byte there is an RTS
         # (Elite's `BNE zZ+1`, zZ: LDA #&60): that RTS, as an instruction of its own
         nh = 0
+        self.hid_hosts = set()       # instructions whose operand byte is entered as an instruction
         for i in list(P.insns.values()):
             if not (i.mode == 'rel' or i.mn in ('JSR', 'JMP') and i.mode == 'abs'):
                 continue
@@ -157,19 +159,27 @@ class Analysis:
                         (not sideways(a) and c.seg not in (i.seg, i.tseg) and len(P.cover.get(a)) > 1):
                     continue
                 sg = P.segs[c.seg]
-                if sg['data'][a - sg['start']] != 0x60 or (c.seg, a) in P.insns:
+                hop = sg['data'][a - sg['start']]
+                hent = OPS.get(hop)
+                # (min: any one-byte instruction hidden in an operand -- Exile's `BPL p+1` where p is
+                # CMP #$88: the &88 is a DEY -- provided the host instruction ends there, so that it
+                # falls into a real instruction; never an opcode that is patched)
+                if hent is None or hent[1] not in ('imp', 'acc') or hop in CMOS or (c.seg, a) in P.insns:
+                    continue
+                if hop != 0x60 and (a != c.addr + c.len - 1 or (c.seg, a + 1) not in P.insns or c.opvolatile or c.volatile):
                     continue
                 j = Insn()
-                j.key = (c.seg, a); j.seg = c.seg; j.addr = a; j.op = 0x60
-                j.mn = 'RTS'; j.mode = 'imp'; j.len = 1; j.bytes = bytes([0x60]); j.opnd = None
+                j.key = (c.seg, a); j.seg = c.seg; j.addr = a; j.op = hop
+                j.mn = hent[0]; j.mode = hent[1]; j.len = 1; j.bytes = bytes([hop]); j.opnd = None
                 j.cmos = False; j.volatile = False; j.opvolatile = False
                 j.inner = c.inner; j.outer = c.outer; j.game = True; j.skip = True
                 j.opname = None; j.tseg = None
                 P.insns[j.key] = j; P.by_addr[a].append(j); P.cover[a].append((j, 0))
+                self.hid_hosts.add(c.key)
                 nh += 1
         if nh:
-            self.notes.append(f"{nh} transfers into an instruction's operand byte that is an RTS "
-                              f"(`BNE zZ+1`): that byte modelled as an RTS")
+            self.notes.append(f"{nh} transfers into an instruction's operand byte that is a one-byte "
+                              f"instruction (`BPL p+1`, p: CMP #$88 = DEY): that byte modelled as that instruction")
         self.skip_keys = {k for k, i in P.insns.items() if getattr(i, 'skip', False)}
         if n:
             self.notes.append(f"{n} BIT-skip bytes (EQUB &2C/&24) modelled as BIT")
@@ -184,12 +194,26 @@ class Analysis:
             if tl:
                 out = []
                 for n in tl:
+                    n, _, off = n.partition('+')        # ('label+N': N bytes after the label)
                     for v, sg in P.lab_by.get(n, []):
-                        t = P.insns.get((sg, v))
+                        t = P.insns.get((sg, v + int(off or 0)))
                         if t is not None:
                             out.append(t)
                 return out
         return None
+
+    _VPAIRS = [{'INX', 'DEX'}, {'INY', 'DEY'}, {'BCS', 'BCC'}, {'BEQ', 'BNE'}, {'BPL', 'BMI'}, {'BVS', 'BVC'},
+               {'INC', 'DEC'}, {'SEC', 'CLC'}]
+
+    def _variant(self, i):
+        """the config's OPCODE_VARIANTS entry for a patched opcode (by its label), checked: the written
+        mnemonic and the listed ones are one of the pairs liveness cannot tell apart"""
+        V = getattr(gamecfg.C, 'OPCODE_VARIANTS', {})
+        for s_ in self.P.code_label.get(i.key, []):
+            v = V.get(s_['name'])
+            if v and any(i.mn in p and set(v) <= p for p in self._VPAIRS):
+                return True
+        return False
 
     def _helper_ops(self, i):
         """For a JSR to an inline helper: (spec, operand bytes) or None."""
@@ -269,6 +293,32 @@ class Analysis:
                 out.append(self.U[k])
             m >>= 1; k += 1
         return out
+
+    def _gate(self):
+        """(min) the gate (min/h/elkrun.mjs) compares the game's state with the oracle's at every entry to
+        GATE_AT: those bytes are read there, so a store whose value survives to the top of the loop is never
+        dead, whether or not the game reads it again.  Config: GATE_AT (label), GATE_RANGES [(label or
+        address, offset, bytes)], GATE_EXCEPT (addresses the gate does not compare)."""
+        P = self.P
+        self.gate_key, self.gate_bits = None, 0
+        at = getattr(gamecfg.C, 'GATE_AT', None)
+        if not at:
+            return
+        for v, sg in P.lab_by.get(at, []):
+            if (sg, v) in P.insns:
+                self.gate_key = (sg, v)
+        exc = set(getattr(gamecfg.C, 'GATE_EXCEPT', ()))
+        n = 0
+        for base, off, ln in getattr(gamecfg.C, 'GATE_RANGES', ()):
+            b = P.find(base) if isinstance(base, str) else base
+            if b is None:
+                self.notes.append(f'gate: {base} not found'); continue
+            for a_ in range(b + off, b + off + ln):
+                if a_ not in exc:
+                    self.gate_bits |= self.mb(a_); n += 1
+        self.notes.append(f"the gate: {n} bytes (zero page and the state block, less the excepted ones) are read at "
+                          f"{at} ({'found' if self.gate_key else 'NOT FOUND'}): {bin(self.gate_bits).count('1')} of them "
+                          f"are bytes the code names; a store to one is never dead across the top of the loop")
 
     # ------------------------------------------------------------ SMC
     def _smc(self):
@@ -390,11 +440,27 @@ class Analysis:
         self.mos = set()      # JSR into the MOS (>= MOS_LO): the MOS summary
         self.mosjmp = set()   # JMP into the MOS: a tail call (MOS summary, then RTS)
         MOS_LO = gamecfg.C.MOS_LO
+        self.variants = []
         for i in P.insns.values():
             S = []
             nxt = P.insns.get((i.seg, i.addr + i.len))
+            if i.volatile and self._variant(i):
+                # (min) an opcode toggled between two instructions of one shape (INX/DEX, BCS/BCC, INC/DEC
+                # zp: OPCODE_VARIANTS): the same registers, flags and memory read and written and the same
+                # successors either way, so liveness takes it as written; the value analyses havoc what it
+                # defines and take both edges of such a branch (ranges.py, forward.py: i.variant)
+                i.variant = True; i.volatile = False
+                self.variants.append(i.key)
             if i.volatile and i.inner['file'] not in getattr(gamecfg.C, 'VOLATILE_AS_WRITTEN_FILES', ()):
                 self.unk.add(i.key)
+            elif i.mode == 'rel' and i.opvolatile:
+                # (min) a branch whose displacement is patched: the config's targets, or unresolved
+                ts = self._ptargets(i)
+                if ts:
+                    for t in ts:
+                        S.append((t, None))
+                else:
+                    self.unk.add(i.key)
             elif i.volatile and i.mn not in ('JMP', 'JSR', 'RTS', 'RTI', 'BRK') and i.mode != 'rel' and nxt is not None:
                 S.append((nxt, None))     # (Exile's kernels: an opcode toggled LDA <-> JMP; as written)
             elif i.mn in ('RTS', 'RTI'):
@@ -432,7 +498,7 @@ class Analysis:
                 ts = self._ptargets(i) or ([] if i.opvolatile else P.resolve_all(i.opnd, i.seg, i))
                 if i.key in self.cross:
                     ts = [self.cross[i.key]]
-                if not ts and not i.opvolatile and (i.tseg == 'ENG' or MOS_LO is not None and i.opnd >= MOS_LO):
+                if not ts and (i.tseg == 'ENG' or not i.opvolatile and MOS_LO is not None and i.opnd >= MOS_LO):   # (min: sc_j, JSR SP_INIT with its low byte patched to another entry of the sprite bank's table)
                     self.mos.add(i.key)
                 self.call[i.key] = ts
                 h = self._helper_ops(i)
@@ -657,6 +723,7 @@ class Analysis:
                               ', '.join(f"{P.where(P.insns[k])} {P.disasm(P.insns[k])}" for k in getattr(self, 'isr_unknown', [])[:12]))
             r = w = self.MALL
         self.isr_r, self.isr_w = r, w
+        self.isr_rw_names = (sorted(self.names_of(r)), sorted(self.names_of(w))) if not (calls_unknown or not roots) else None
         self.notes.append(f"interrupt roots {[P.disasm(P.insns[k]) and P.code_label[k][0]['name'] for k in roots]}: "
                           f"{len(seen)} instructions, reads {bin(r).count('1')} and writes "
                           f"{bin(w).count('1')} universe bytes")
@@ -665,6 +732,8 @@ class Analysis:
         """(may-read bits, may-write bits) of one instruction's memory access."""
         mn, mode, o = i.mn, i.mode, i.opnd
         r = w = 0
+        if i.tseg == 'ENG':
+            return 0, 0          # (min: an operand naming the playfield or sprite bank: not the game's memory)
         scr = i.inner['file'] in getattr(gamecfg.C, 'SMC_SCREEN_FILES', ()) or \
             any(s_['name'] in getattr(gamecfg.C, 'SMC_NOMEM_LABELS', ()) for s_ in self.P.code_label.get(i.key, []))
         if scr and i.opvolatile and mode in ('abs', 'abx', 'aby'):
@@ -767,6 +836,8 @@ class Analysis:
             side = True                      # an indexed/indirect write: never "dead"
         if i.volatile or i.opvolatile:
             side = True
+        if i.key == self.gate_key:
+            r |= self.gate_bits; side = True     # (min) the gate reads the game's state here, every loop
         return use, d, d, r, wmust, w, side
 
     # ------------------------------------------------------------ summaries
@@ -846,8 +917,18 @@ class Analysis:
                         mr=mr, mw=mw, mwm=mwm)
         if jk in self.mos or jk in self.mosjmp:
             if self.P.insns[jk].tseg == 'ENG':
-                # (Exile: the engine, bank 6, keeps its variables in its own bank)
-                return dict(use=A | X | Y, mustdef=0, maydef=RF, mr=0, mw=0, mwm=0, io=True)
+                # (min: the playfield or sprite bank, directly from low or through the gateway GW: its own
+                # variables are in its bank; the gateway reads GW_HOME and writes GW_CUR: config EXT_READS / EXT_WRITES)
+                er = ew = 0
+                for nm in getattr(gamecfg.C, 'EXT_READS', ()):
+                    v = self.P.find(nm)
+                    er |= self.mb(v) if v is not None else 0
+                for nm in getattr(gamecfg.C, 'EXT_WRITES', ()):
+                    v = self.P.find(nm)
+                    ew |= self.mb(v) if v is not None else 0
+                if getattr(gamecfg.C, 'EXT_ALL', False):      # (port4: the plot logic is another bank's and reads and writes the game's zero page and tables: a call out may read and write anything)
+                    er, ew = self.BAD['mr'], self.BAD['mw']
+                return dict(use=A | X | Y, mustdef=0, maydef=RF, mr=er, mw=ew, mwm=0, io=True)
             return self.mos_eff()
         ts = self.call.get(jk)
         if not ts:

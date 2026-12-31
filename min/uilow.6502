@@ -1,9 +1,0 @@
-\ uilow.6502 -- (ui, min/ui.6502) SHIFT+f9's second piece in main memory, in what SPLOW left free (pan: fx's lw_fx before it is gone)
-.f9_save                        \ (main_loop's first instruction, as JSR gfx_sync was: the loop's boundary) to the AUX bank's way out
-    SEI
-    LDA #&0C
-    STA ROMSEL
-.f9_ax
-    LDA #7                      \ (AUX's number: written by ld_go)
-    STA ROMSEL
-    JMP AUX_F9

@@ -1,0 +1,102 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -3952,8 +3952,8 @@
+     equb LO(handle_explosion_type_c0)
+ ; Area: hot
+ .process_objects
+-    CLC                         ; (08: the scan leaves C = 0 at p_found on every other way in already)
+-    LDX #$00 ; start with object 0
++    JMP p_dws_first             ; (R3-06) SMC, once: becomes CLC : LDX #$00 (what stood here: the scan leaves C = 0 at p_found on every other way in already; start with object 0)
++.p_po_scan
+ .L1A0D
+     LDA object_stack_y,X        ; is there an object here?
+     BNE p_found                 ; if so, process it (current_object is stored there: an empty slot's store is skipped)
+\ No newline at end of file
+@@ -4738,6 +4738,11 @@
+ .L1D51
+     STA this_object_x
+     STA this_object_y                                 ; remove it
++    TXA                         ; (R3-06) the slot is empty with x = 0 from this write-back on: its block of the support scan is a JMP until the
++    ORA #$10                    ; slot is reserved again (store_object_x_y_in_stack).  A is dead; Y is dead here (the next use of Y is a load on
++    TAY                         ; every way: p_rj_r, the sprite bank, process_object)
++    JSR p_dws_set
++    LDX current_object          ; (X is the slot again)
+     CPX object_held
+     BNE L1D5B ; were we holding it?
+     ROR object_held                                   ; if so, forget it
+\ No newline at end of file
+@@ -6554,6 +6559,7 @@
+     JMP p_wb_mark_y             ; (P19: slot Y's tx and ty are written; was RTS)
+ ; Area: hot
+ .store_object_x_y_in_stack
++    JSR p_dws_set               ; (R3-06) slot Y is reserved: its block of the support scan compares again (A is loaded below; X is reserve_object_in_this_slot's, reloaded there)
+     LDA this_object_x
+     STA object_stack_x,Y
+     LDA this_object_y
+\ No newline at end of file
+@@ -6566,6 +6572,46 @@
+     LDA object_stack_y,X
+     STA this_object_ty
+     JMP p_wb_mark               ; (P19: tx and ty are written; was RTS)
++.p_dws_o                        ; (R3-06) p_dws_set's tables, by slot (compare) and slot + 16 (JMP): the block's offset + 5, and its first three bytes
++    equb 5, 20, 35, 50, 65, 80, 95, 110, 125, 140, 155, 170, 185, 200, 215, 230
++    equb 5, 20, 35, 50, 65, 80, 95, 110, 125, 140, 155, 170, 185, 200, 215, 230
++.p_dws_a
++    equb &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC, &EC
++    equb &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C, &4C
++.p_dws_b
++    equb LO(object_stack_x+0), LO(object_stack_x+1), LO(object_stack_x+2), LO(object_stack_x+3), LO(object_stack_x+4), LO(object_stack_x+5), LO(object_stack_x+6), LO(object_stack_x+7), LO(object_stack_x+8), LO(object_stack_x+9), LO(object_stack_x+10), LO(object_stack_x+11), LO(object_stack_x+12), LO(object_stack_x+13), LO(object_stack_x+14), LO(object_stack_x+15)
++    equb LO(dws_chain+15), LO(dws_chain+30), LO(dws_chain+45), LO(dws_chain+60), LO(dws_chain+75), LO(dws_chain+90), LO(dws_chain+105), LO(dws_chain+120), LO(dws_chain+135), LO(dws_chain+150), LO(dws_chain+165), LO(dws_chain+180), LO(dws_chain+195), LO(dws_chain+210), LO(dws_chain+225), LO(dws_chain+240)
++.p_dws_c
++    equb HI(object_stack_x+0), HI(object_stack_x+1), HI(object_stack_x+2), HI(object_stack_x+3), HI(object_stack_x+4), HI(object_stack_x+5), HI(object_stack_x+6), HI(object_stack_x+7), HI(object_stack_x+8), HI(object_stack_x+9), HI(object_stack_x+10), HI(object_stack_x+11), HI(object_stack_x+12), HI(object_stack_x+13), HI(object_stack_x+14), HI(object_stack_x+15)
++    equb HI(dws_chain+15), HI(dws_chain+30), HI(dws_chain+45), HI(dws_chain+60), HI(dws_chain+75), HI(dws_chain+90), HI(dws_chain+105), HI(dws_chain+120), HI(dws_chain+135), HI(dws_chain+150), HI(dws_chain+165), HI(dws_chain+180), HI(dws_chain+195), HI(dws_chain+210), HI(dws_chain+225), HI(dws_chain+240)
++.p_dws_sync                     ; (R3-06) every block made to agree with the stack: for a start or a restored position (min_start: min/snd.6502)
++    LDY #$0F
++.p_dws_s1
++    LDA object_stack_x,Y
++    ORA object_stack_y,Y
++    BNE p_dws_s2
++    TYA                         ; empty and x = 0: the JMP
++    ORA #$10
++    TAY
++.p_dws_s2
++    JSR p_dws_set
++    TYA
++    AND #$0F
++    TAY
++    DEY
++    BPL p_dws_s1
++    RTS
++.p_dws_first                    ; (R3-06) the first process_objects after the bank is loaded (a start, a restored position): the blocks made to agree
++    JSR p_dws_sync              ; with the stack as it was loaded, then process_objects' own first two instructions put back over the JMP that came here
++    LDA #$18                    ; CLC
++    STA process_objects
++    LDA #$A2                    ; LDX #$00
++    STA process_objects+1
++    LDA #$00
++    STA process_objects+2
++    CLC
++    LDX #$00
++    JMP p_po_scan
+ .p_wb_mark_y                    ; (P19) a store to slot Y's row of a group table (sprite, type, data_pointer, tx, ty): a mark if Y is
+     PHP                         ; the object being processed.  Every register and flag is kept
+     CPY current_object
+\ No newline at end of file
+@@ -6982,6 +7028,16 @@
+     JSR dws_body
+ .dws_n16
+     JMP do_object_wall_collisions               ; (leave_supporting, for the unrolled scan)
++.p_dws_set                      ; (R3-06) Y = a slot: its block of dws_chain compares again (CPX abs); Y = slot + 16: the block is a JMP to the next
++    LDX p_dws_o,Y               ; one (an empty slot with x = 0 can never be in range: 4 cycles less a scan).  Keeps Y; A, X, N, Z lost
++    LDA p_dws_a,Y
++    STA dws_chain-5,X
++    LDA p_dws_b,Y
++    STA dws_chain-4,X
++    LDA p_dws_c,Y
++    STA dws_chain-3,X
++    RTS
++ASSERT dws_n16 = dws_chain + 15 * 16
+ .dws_off                                        ; the offset of each slot's CMP in dws_chain
+     equb $05,$14,$23,$32,$41,$50,$5F,$6E,$7D,$8C,$9B,$AA,$B9,$C8,$D7,$E6
+ .consider_next_support                          ; every exit of the body: back to the scan that called it (Y = &F0 + slot still,
+\ No newline at end of file

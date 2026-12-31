@@ -1,0 +1,377 @@
+\ bf.6502 (E42, E43) -- the pool: a sheet image is made a hot one when it is published: coloured, at the alignment and way round it is wanted, in the
+\ pool among the hot images, by the game (2,900 to 16,000 cycles); from then on it is a hot image to the executor: its rows go to the units.  Found again
+\ while nothing else has taken its place.
+\ The pool (hot/mksp.py): 544 bytes from a page's start.  Each of its two pages holds two medium images (40 to 133 bytes: the first place, 7 bytes in, 133,
+\ the second 116), or one large one (16 x 32 pixels: the boulder): at the even alignment (256 bytes) in the first page, at the odd one (288) in the second
+\ and the 32 bytes after it.  Only a column must not cross a page (the units' indexed read, hot/part.6502 kj_go): a large image's are 32 bytes.
+\ mksp marks the sprites (sp_sh's bit 6).  A place is taken when no record shows what is in it and no queued job reads its page; first come, first
+\ served; none to be had: the sheet's image, as before.
+\ R_k of a record: &80 + its place, 0 to 3; a large one's &84 + its page's first place, 0 or 2; &7F a hot image not in the pool.
+BF_N = 4
+                                \ pair begins only in a tail with 172 or more, which is one with nothing in it before
+.bk_p       SKIP BF_N
+.bk_a       SKIP BF_N
+.bk_g       SKIP BF_N                   \ bit 7: a large image, in the page's first place
+.bk_l       SKIP BF_N                   \ its address (hot/mksp.py): within a page
+.bk_h       SKIP BF_N
+.bk_k       SKIP BF_N                   \ (pool A) its image as the sheet has it: the first pair, the stored column (qc_s, at the fill)
+.bk_cl      SKIP BF_N
+.bk_ch      SKIP BF_N
+\ bf_get: X = the record: C = 0: the image is in a buffer, its address in R_cpl, R_cph, R_k the buffer's mark; C = 1: none.  X kept
+.bg_hit
+    TYA
+    ORA bf_g
+    STA R_k,X
+    LDA q_ctv                   \ (pool A) its colour table stays its own (ct_used): it may have to be drawn from the sheet yet
+    STA R_ct,X
+    JSR bf_lo
+    STA R_cpl,X
+    LDA bk_h,Y
+    STA R_cph,X
+    CLC
+    RTS
+.bf_lo                          \ (rq) A = the place Y's low address: a large image's is its page's start, a medium one's 7 on (up-down images: hot/plot.6502 dc_q)
+    LDA bf_g
+    LSR A
+    LSR A
+    LSR A
+    LDA bk_l,Y
+    BCC P% + 4
+    LDA #0
+    RTS
+.dw_cs                          \ (E54) A = an image's cost ready-made: from the sheet: twice that and 2 (hot/mksp.py sees that it covers every sprite), &FF at the most
+    ASL A
+    BCS P% + 6
+    ADC #2                      \ (C = 0)
+    BCC P% + 4
+    LDA #&FF
+    RTS
+.bf_get
+    LDY #0
+    STY bf_pg
+    STY bf_m
+    TYA                         \ (pool A) this record's mark is the one of two ops ago: it shows no place
+    STA R_k,X
+    LDY #&80                    \ a large one?  (16 x 32: mksp: no other marked has 32 rows and more than 8 pixels across)
+    LDA q_w
+    BPL bg_m
+    LDA q_h
+    CMP #32
+    BNE bg_m
+    LDY #&84
+.bg_m
+    STY bf_g
+    LDA q_odd
+    ORA q_ka
+    STA bf_t
+    LDY #BF_N - 1
+.bg_1
+    LDA bk_s,Y
+    CMP q_ks
+    BNE bg_2
+    LDA bk_p,Y
+    CMP q_kp
+    BNE bg_2
+    LDA bk_a,Y
+    CMP bf_t
+    BEQ bg_hit
+.bg_2
+    DEY
+    BPL bg_1
+.bg_ag                          \ (E96) does an op wait or a job, before this look?  (After it is too late: the tail may have done them between the look, which found their pages
+    LDA q_rd                    \ read, and the question: then the sheet was taken with a place free: two explosions, 142 and 152 units: a field of flicker)
+    EOR q_wr
+    ORA D_c
+    ORA jq_n
+    STA bg_w + 1
+    LDA bf_g
+    AND #4
+    BEQ bg_md
+    LDA q_odd                   \ not there, a large one: its page's two places, both free
+    BEQ bg_lg
+    LDX bk_h + 2
+    INX
+    STX bf_pg
+.bg_lg
+    LSR A
+    LSR A
+    LSR A
+    TAY
+    INY
+    JSR bg_fr
+    BCS bg_no
+    LDA #&FF
+    STA bk_s,Y
+    DEY
+    JSR bg_fr
+    BCC bf_fill
+.bg_no                          \ (pool A) no place free: again, sending back to the sheet what stands still (bf_m)
+    LDA bf_m
+    BMI bg_n0
+    DEC bf_m
+    BMI bg_ag                   \ (always)
+.bg_n0                          \ (E68) still none.  A large one at the even alignment may go in the second page too, where it is as the odd one is: queued by rows, not whole (from the
+    LDA bf_g                    \ sheet it takes 265 units, more than any tail has: piece 75000, the man teleporting in the first page).  (E88) Only now, not before the first page was
+    AND #4                      \ asked for: there it is in its own odd image's way, which has no other place: then every step of a pixel is drawn from the sheet, and 84 and 198
+    BEQ bg_w                    \ units are more than a tail has (52718: six fields of flicker, once the window showed it)
+    CPY #2
+    BCS bg_w
+    LDA #&10
+    BNE bg_lg                   \ (always)
+\ then again after each op still waiting
+.bg_w
+    LDA #0                      \ nothing waited, no job was queued: what holds the places keeps them: the sheet
+    BEQ bg_x
+    LDX #0                      \ the man's op, else the ring's oldest (none, and only jobs to wait for: a slot with no op: back at once)
+    LDA D_c
+    BNE bg_w1
+    LDY q_rd
+    LDX D_q,Y
+.bg_w1
+    JSR sd_wt
+    BEQ bg_ag                   \ (Z = 0: interrupts off: no tail can come)
+.bg_x
+    LDX q_ri
+    SEC
+    RTS
+.bg_md
+    LDA #BF_N                   \ a medium one: the first place free after the last one filled
+    STA bf_c
+    LDY bf_i
+.bg_3
+    DEY
+    TYA
+    AND #BF_N - 1
+    TAY                         \ (133 bytes, &17 at the odd alignment, and 117, &5D at it: not in a second place)
+    LSR A
+    BCC bg_4a
+    LDA q_ks
+    CMP #&17
+    BEQ P% + 6
+    CMP #&5D
+    BNE bg_4a
+    LDA q_odd
+    BNE bg_8
+.bg_4a
+    JSR bg_fr
+    BCC bg_9
+.bg_8
+    DEC bf_c
+    BNE bg_3
+    BEQ bg_no                   \ (always)
+.bg_9
+    TYA                         \ (a second place: if its page held a large one, that is gone)
+    AND #2
+    TAX
+    LDA bk_g,X
+    BPL bf_fill
+    LDA #&FF
+    STA bk_s,X
+.bf_fill
+    STY bf_i
+    LDA q_ks
+    STA bk_s,Y
+    LDA q_kp
+    STA bk_p,Y
+    LDA bf_t
+    STA bk_a,Y
+    LDA bf_g
+    CMP #&84
+    ROR A
+    STA bk_g,Y                  \ (bit 7: a large one)
+    LDX q_ri                    \ the sheet's first pair and stored column for the whole image (the record's own fields: made again after)
+    LDA q_c0
+    PHA
+    LDA #0
+    STA q_c0
+    JSR qc_s
+    PLA
+    STA q_c0
+    LDY bf_i                    \ what ax_bf wants, on the stack: the place, ...
+    JSR bf_lo
+    PHA
+    LDA bk_h,Y
+    PHA
+    LDA R_cpl,X
+    STA bk_cl,Y
+    LDA R_cph,X
+    STA bk_ch,Y
+    LDA R_k,X
+    STA bk_k,Y
+    PHA                         \ ... the first pair (odd, even), the sheet's image, its rows, the colour table, across, (pixels + alignment - 1) / 2
+    LDA q_b
+    PHA
+    LDA q_b + 1
+    PHA
+    LDA q_h
+    PHA
+    LDA q_ctv
+    PHA
+    LDA q_ka
+    PHA
+    LDA q_w
+    CLC
+    ADC q_odd
+    ROR A
+    PHA
+    LDY #2                      \ (2: the first time; then 1)
+.bf_1
+    JMP TH_CT
+.bf_rt                           \ two byte columns come back on the stack, line by line from the first, under their two addresses; X = the byte columns still to do (0, &FF: none)
+    PLA
+    STA bf_a + 1
+    PLA
+    STA bf_a + 2
+    PLA
+    STA bf_b + 1
+    PLA
+    STA bf_b + 2
+    LDY q_h
+    DEY
+.bf_2
+    PLA
+.bf_a
+    STA &FFFF,Y
+    PLA
+.bf_b
+    STA &FFFF,Y
+    DEY
+    BPL bf_2
+    DEX                         \ (0, or &FF after an odd one out: done)
+    BPL bf_1                    \ (Y = &FF)
+    LDY bf_i
+    LDA bf_g
+    AND #4
+    BEQ P% + 5
+    JSR ln_mk                   \ (E49: a large one: the table of its lines that have anything)
+    LDX q_ri
+    JMP bg_hit
+\ bg_fr: Y = a place: C = 0: free: no record shows it, nor a large image in its page, and no queued job reads its page (nor the 32 bytes after the
+\ pool's second page: another large image may be going there).  Y kept
+.bg_fr
+    TYA
+    ORA #&80
+    STA bf_x + 1
+    AND #2
+    ORA #&84
+    STA bf_z + 1
+    LDX #31
+.bg_4
+    LDA R_k,X                   \ (a sheet image's pair, or &7F: bit 7 clear)
+    BPL bg_6
+.bf_x
+    CMP #0
+    BEQ bg_5
+.bf_z
+    CMP #0
+    BEQ bg_5
+.bg_6
+    DEX
+    BPL bg_4
+    LDA jq_n                    \ (its last record may be gone but its jobs still queued: by the page)
+    BEQ bg_f
+    LDX jq_rd
+.bg_7
+    LDA jq_ih,X
+    CMP bk_h,Y
+    BEQ bg_u
+    CMP bf_pg
+    BEQ bg_u
+    INX
+    TXA
+    AND #JQN - 1
+    TAX
+    CPX jq_wr
+    BNE bg_7
+.bg_f
+    CLC
+    RTS
+.bg_u
+    SEC
+    RTS
+.bg_5
+    LDA R_n,X
+    BEQ bg_6
+    BIT bf_m                    \ (pool A) the second time round: record X sent back to the sheet, if its slot has no op waiting
+    BPL bg_u
+    LDA R_k,X                   \ (never a large image; nor a teleporting object's, cut: its columns do not begin with the place's)
+    CMP #&84
+    BCS bg_u
+    LDA R_cpl,X
+    CMP bk_l,Y
+    BNE bg_u
+    STX bf_r
+    TXA
+    LSR A
+    TAX
+    CPX W_own                   \ (nor the slot being published: its other record is the new image's: so its old image stays ready too)
+    BEQ bg_u
+    LDA D_c,X
+    BNE bg_u
+    STY bf_y
+    LDX bf_r                    \ (a tail may have drawn the slot's op since R_n was read, and taken this record off: only now that no op waits is it certain)
+    LDA R_n,X
+    BEQ bg_6                    \ its fields into the slot's other record, which nothing reads while the slot has no op: R_cl to R_ct ...
+.bd_1
+    TXA
+    EOR #1
+    TAY
+    LDA R_cl,X
+    STA R_cl,Y
+    TXA
+    CLC
+    ADC #32
+    TAX
+    BCC bd_1
+    EOR #1                      \ (X = the record again)
+    TAY
+    LDA R_cs,X                  \ (E54) its cost from the sheet
+    JSR dw_cs
+    STA R_cs,Y
+    LDA #0                      \ (rq: and never queued)
+    STA R_q,Y
+    LDA R_f,X
+    AND #&40
+    LDX bf_y                    \ ... and the sheet's own: across, pair, column
+    LSR bk_a,X
+    BCC P% + 4
+    ORA #1
+    ROL bk_a,X
+    STA R_f,Y
+    LDA bk_k,X
+    STA R_k,Y
+    LDA bk_cl,X
+    STA R_cpl,Y
+    LDA bk_ch,X
+    STA R_cph,Y
+    TYA                         \ the drawn record is the other one now; then its entry in the drawn list, one store: a tail before it reads the pool's record, one
+    LSR A                       \ after it the sheet's.  A tail between the reading of the entry's place and that store may take a hidden slot out of the list and move
+    TAX                         \ the last entry into its place: so every slot's entry is written, and all of them again if a place has changed meanwhile
+    TYA
+    AND #1
+    STA D_b,X
+.bd_2
+    LDX #15
+.bd_3
+    LDY D_lp,X
+    BEQ bd_4
+    TXA
+    ASL A
+    ORA D_b,X
+    STA D_l - 1,Y
+    TXA                         \ (nor may the slot's op have been drawn between those two: its entry made again and compared)
+    ASL A
+    ORA D_b,X
+    CMP D_l - 1,Y
+    BNE bd_2
+    TYA
+    CMP D_lp,X
+    BNE bd_2
+.bd_4
+    DEX
+    BPL bd_3
+    LDX bf_r
+    LDA #0
+    STA R_n,X
+    LDY bf_y
+    JMP bg_6

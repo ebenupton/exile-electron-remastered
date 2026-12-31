@@ -1,0 +1,43 @@
+\ lost.6502 (E101) -- a field was lost: the engine's bit for the longer field put right.  The machine's fields are 312 and 313 lines by turns, and the engine (elkgame) turns one bit a frame (ENG_FPAR, 1 in the 313-line field) and never asks again: a
+\ stretch of an odd number of fields with interrupts off leaves it the wrong way round, the window a line too low and too high by turns until the next jump (tile/jsync.6502 measures it).  Here: from the stub (main/low2.6502 lw_l), I set, the playfield
+\ paged, X and Y in the stub's immediates.  The first good frame with the bit 0 is measured: from the window's exit to display end 97 lines if it is right, 99 if it is the 313-line field after all.  That waits the field's tail away and PF_AFT clears the
+\ display end waited for: the field after has no window (black), and the engine turns the bit once for the two of them, so it is made what it has to be for that: turned if it was right, left if it was wrong
+LO_TH   = 231                   \ (54 cycles, 27 us, a turn: 228 or 229 with the bit right, 233 with it wrong)
+.lw_lo
+    LDA LO_ST
+    CMP #4
+    BEQ lo_0
+    TAX
+    BNE lo_1
+    LDA #8                      \ this frame was not at its place itself: the next
+    BNE lo_s                    \ (always)
+.lo_1
+    LDA LOSTF
+    AND #8
+    BNE lo_9                    \ (late again)
+    LDA LO_FPAR
+    BNE lo_9                    \ (a line's difference only: the next)
+    LDA lw_b30                  \ display end and RTC cleared, as after every window
+    STA ROMSEL
+    LDX #0
+.lo_c
+    LDY #3
+.lo_d
+    DEY
+    BNE lo_d
+    INX
+    LDA &FE00
+    AND #4
+    BEQ lo_c
+    CPX #LO_TH
+    BCS lo_w
+    INC LO_FPAR
+.lo_w
+    LDA #4
+    BNE lo_s                    \ (always)
+.lo_0
+    LDA #0
+.lo_s
+    STA LO_ST
+.lo_9
+    JMP PF_AFT

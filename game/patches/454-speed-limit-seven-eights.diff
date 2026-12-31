@@ -1,0 +1,229 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -7160,7 +7160,15 @@
+     BCS L30EF
+     LDA #$00
+ .L30EF
+-    JSR seven_eights
++    STA zp_various_9c ; velocity (specialised copy of seven_eights for A >= 0: no JSR/RTS, no CMP #0/BMI)
++    ADC #$06 ; C=1 from BCS L30EF (A+7); the LDA #0 path has C=0 and gives 6, and 6>>3 = 0 = 7>>3
++    LSR A
++    LSR A
++    LSR A ; velocity / 8, rounded up
++    STA zp_various_9b ; velocity/8
++    EOR #$FF
++    SEC
++    ADC zp_various_9c ; velocity
+     JSR determine_velocities_from_angle         ; A = velocity_y
+     STA this_object_vel_y
+     LDA velocity_x
+@@ -7176,16 +7184,28 @@
+     JSR keep_within_range                           ; limit the velocity to +/- 10
+ .L3108
+     STA gun_aim_velocity
++    LDY #$3F
++    STY zp_various_9c                               ; as keep_within_range leaves them
+     CLC
+     ADC gun_aim_value                                 ; add the velocity to the gun aim value
+-    LDY #$3F
+-    JSR keep_within_range                           ; limit the value to +/- &3f
++    STA zp_various_9d
++    BPL gp_pos                                      ; inline keep_within_range(A, Y=$3F): clamp to +/- &3f, C=0
++    CMP #$C2
++    BCS gp_done
++    LDA #$C1
++    BMI gp_done
++.gp_pos
++    CMP #$3F
++    BCC gp_ok                                       ; C=0 from the CMP, so the CLC below is not needed
++    TYA
++.gp_done
++    CLC
++.gp_ok
+     STA gun_aim_value
+     BIT this_object_angle                             ; which way is the player facing?
+     BPL L311D
+     EOR #$7F
+-    CLC
+-    ADC #$01
++    ADC #$01                                          ; (C is already clear from gp_done's CLC)
+ .L311D
+     STA firing_angle                                  ; set the firing angle to match
+     RTS
+@@ -7325,29 +7345,84 @@
+ .speed_up
+     SEC
+     SBC this_object_vel_x,X ; X = 2, &45 this_object_vel_y ; X = 0, &43 this_object_vel_x
+-    JSR speed_limit
++    BVC su_nv                         ; speed_limit inlined (its other caller keeps the JSR)
++    LDA #$7F
++    ADC #$00
++.su_nv
++    BMI su_neg
++.su_p1
++    DEY
++    BMI su_p2                         ; shift count k: k LSRs (was k+1 LSRs then ROL A, same result)
++.su_p3
++    LSR A
++    DEY
++    BPL su_p3
++.su_p2
++    CMP zp_various_9c ; maximum_speed
++    BCC su_pok
++    LDA zp_various_9c ; maximum_speed
++    CLC
++.su_pok
+     ADC this_object_vel_x,X ; X = 2, &45 this_object_vel_y ; X = 0, &43 this_object_vel_x
+     STA this_object_vel_x,X ; X = 2, &45 this_object_vel_y ; X = 0, &43 this_object_vel_x
+     RTS
++.su_neg
++    CLC
++    EOR #$FF
++    ADC #$01
++.su_n1
++    DEY
++    BMI su_n2                         ; k LSRs (was k+1 LSRs then ROL A, same result)
++.su_n3
++    LSR A
++    DEY
++    BPL su_n3
++.su_n2
++    CMP zp_various_9c ; maximum_speed
++    BCC su_nok
++    LDA zp_various_9c ; maximum_speed
++    CLC
++.su_nok
++    EOR #$FF
++    ADC #$01
++    CLC
++    BCC su_pok
+ .speed_limit
+-    JSR prevent_overflow
+-    PHP
+-    JSR make_positive
+-.L3208
++    BVC spl_nv                        ; inline prevent_overflow
++    LDA #$7F
++    ADC #$00
++.spl_nv
++    BMI spl_neg                       ; N is A's sign on every path (SBC/ADC result, or the clamp's ADC)
++.spl_p1
+     LSR A
+     DEY
+-    BPL L3208
++    BPL spl_p1
+     ROL A
+     CMP zp_various_9c ; maximum_speed                                   ; limit the speed to maximum_speed
+-    BCC L3213
++    BCC spl_pok
+     LDA zp_various_9c ; maximum_speed
+-.L3213
+-    PLP
+-    JSR make_positive
++    CLC
++.spl_pok
++    RTS
++.spl_neg
++    CLC                               ; make_positive of the negative value
++    EOR #$FF
++    ADC #$01
++.spl_n1
++    LSR A
++    DEY
++    BPL spl_n1
++    ROL A
++    CMP zp_various_9c ; maximum_speed
++    BCC spl_nok
++    LDA zp_various_9c ; maximum_speed
++    CLC                               ; negate again (the PLP'd sign was negative)
++.spl_nok
++    EOR #$FF
++    ADC #$01
+     CLC
+     RTS
+-    JSR L3222 ; dampen_this_object_vel_xy                   ; this entrance unused
+-    JSR L3222 ; dampen_this_object_vel_xy
++    \ unused dampen entrances removed (6 bytes)
+ ;;  dampen_this_object_vel_xy_twice                                             ; this_object_vel_[x|y] *= 49/64
+ .L321F
+     JSR L3222 ; dampen_this_object_vel_xy
+@@ -7357,7 +7432,30 @@
+ ;;  dampen_this_object_vel_y                                                    ; this_object_vel_y *= 7/8
+ .L3225
+     LDA this_object_vel_y
+-    JSR seven_eights
++    STA zp_various_9c ; velocity (specialised copy of seven_eights: no JSR/RTS, LDA's N replaces CMP #0)
++    BMI L3225_neg
++    CLC
++    ADC #$07
++    LSR A
++    LSR A
++    LSR A
++    STA zp_various_9b ; velocity/8
++    EOR #$FF                    ; v - q = ~q + v + 1 (same sum as SBC, same flags)
++    SEC
++    ADC zp_various_9c
++.L3225_st
++    STA this_object_vel_y
++    RTS
++.L3225_neg
++    EOR #$FF ; ~v = |v| - 1 (0..127)
++    LSR A
++    LSR A
++    LSR A    ; (|v| - 1) >> 3 = q - 1, where q = (|v| + 7) >> 3
++    EOR #$FF ; ~(q - 1) = -q
++    STA zp_various_9b ; velocity/8 (se_tail inlined)
++    EOR #$FF
++    SEC
++    ADC zp_various_9c ; velocity
+     STA this_object_vel_y
+     RTS
+ ;;  dampen_this_object_vel_x                                                    ; this_object_vel_x *= 7/8
+@@ -7368,18 +7466,28 @@
+     RTS
+ .seven_eights
+     STA zp_various_9c ; velocity
+-    JSR make_positive_cmp_0
+-    ADC #$07
++    CMP #$00
++    BMI se_neg
++    ADC #$06 ; carry is 1 from CMP #0, so this adds 7
+     LSR A
+     LSR A
+     LSR A ; velocity / 8, rounded up
+-    BIT zp_various_9c ; velocity                                        ; keep the sign
+-    JSR make_positive
++.se_tail
+     STA zp_various_9b ; velocity/8
+-    LDA zp_various_9c ; velocity
++    EOR #$FF                    ; v - q = ~q + v + 1: the same sum as SBC, so N Z C V come out identical
+     SEC
+-    SBC zp_various_9b ; velocity/8
++    ADC zp_various_9c ; velocity
+     RTS
++.se_neg
++    EOR #$FF
++    ADC #$07 ; ~v + 8 = |v| + 7
++    LSR A
++    LSR A
++    LSR A
++    EOR #$FF
++    CLC
++    ADC #$01 ; -(velocity / 8)
++    JMP se_tail
+ .make_negative
+     CLC
+     BMI L3253
+@@ -7417,7 +7525,11 @@
+     BCC L326F
+     TYA
+     BIT zp_various_9d
+-    JMP make_positive
++    BPL keep_within_range_rts
++    EOR #$FF
++    ADC #$00
++.keep_within_range_rts
++    RTS
+ .L326F
+     LDA zp_various_9d
+     RTS

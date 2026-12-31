@@ -1,0 +1,30 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -301,9 +301,8 @@
+     LDA KB_SO
+     CMP #$10
+     BCS pk_all                  ; a key in another column
+-    BIT kb_fire
+-    BMI pk_all
+-    TAX
++    BIT kb_fire                 ; (WT10: V = bit 6, as the every-key way has it at its first function; the fire key no longer sends this way to pk_all:
++    TAX                         ; kp_kbd leaves it out of KB_SO, and it is taken at pk_none, in its place in the order: after key 20)
+     BNE pk_all                  ; bit 0 or 3 of a movement column
+     LDA KB_PK
+     BEQ pk_none                 ; no key of the game's is down
+\ No newline at end of file
+@@ -367,6 +366,13 @@
+     JSR pk_dn8
+ .pk_y20
+ .pk_none
++    LDA kb_fire                 ; (WT10) key 13, the fire key: down (bit 7), held (bit 6: PK_FH's bit 7).  LDA, ASL: V untouched
++    BPL pk_nf
++    ASL A
++    ASL A                       ; C = held
++    LDX #13
++    JSR pk_down
++.pk_nf
+     JMP pk_exit
+ .pk_all
+     ; (g85, plan section 85) every key, by tables, 37 down to 0: key K is down if its byte, KB_PREV + pk_dc(K) (its column of KB_BUF;
+\ No newline at end of file

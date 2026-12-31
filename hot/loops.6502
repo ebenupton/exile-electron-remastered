@@ -1,0 +1,164 @@
+\ loops.6502 -- the plotter's line loops (hot/plot.6502 q_span: hot images upright and up-down, the sheet's), with their column steps,
+\ at the start of the images' area (&8400, a fixed place whatever the hot set): both loops' screen read-modify-writes
+\ and restarts in one page, so that low's lw_iq (main/low.6502) tells an interrupted one by a page and a low byte
+\ ---- hot images: a stored column is a byte column's rows; the sheet's walk without the colours, a loop for each
+\ way up.  Upright (qu_*): Y counts the cell's lines up from the last and indexes the image's rows with them (the
+\ image operand at the row for the cell's first line).  Up-down (qd_*): X counts the image's rows the other way.
+\ Per column the screen operands 8 bytes on (round the ring's end), the image operand the image's rows on; the
+\ cell row ends when the screen's low byte reaches x_n8 (8 x the columns) on from its first (q?_end's operand).
+\ The screen's read-modify-writes are q?_eor .. q?_st: an interrupt that lands inside one (its return address the
+\ BMI or the STA, 8 and 10 on from q?_ld) is sent back to q?_ld by low's lw_iq (X, Y and the operands are the
+\ byte's own until q?_s)
+.qu_y
+    LDY #0
+.qu_ld
+    LDA &FFFF,Y
+    BEQ qu_s                    \ (nothing of the image in this byte)
+.qu_eor
+    EOR &FFFF,Y
+IF BG8
+    BPL qu_s                    \ (the background's: left alone.  BG8, section 50: its bit flipped, so the test is)
+ELSE
+    BMI qu_s                    \ (the background's: left alone)
+ENDIF
+.qu_st
+    STA &FFFF,Y
+.qu_s
+    DEY
+    BPL qu_ld
+    LDA qu_eor + 1               \ (C = 0 throughout the loop) the next column: 8 bytes on (round the ring's end)
+    ADC #8
+    STA qu_eor + 1
+    STA qu_st + 1
+    BCS qu_pg
+.qu_end
+    EOR #0                      \ (C = 0) the cell row's last column done?
+    BEQ qh_nc
+    LDA qu_ld + 1               \ the image's next stored column (qu_h: the image's rows, patched a span)
+.qu_h
+    ADC #0
+    STA qu_ld + 1
+    BCC qu_y
+    INC qu_ld + 2
+    CLC
+    BCC qu_y                    \ (always)
+.qu_pg
+    LDA qu_eor + 2              \ (C = 1)
+    ADC #0
+    BPL P% + 4
+    LDA #&30
+    STA qu_eor + 2
+    STA qu_st + 2
+    LDA qu_eor + 1
+    CLC
+    BCC qu_end                  \ (always)
+.qd_y
+    LDY #0
+    LDX #0
+.qd_ld
+    LDA &FFFF,X
+    BEQ qd_s                    \ (nothing of the image in this byte)
+.qd_eor
+    EOR &FFFF,Y
+IF BG8
+    BPL qd_s                    \ (the background's: left alone.  BG8, section 50: its bit flipped, so the test is)
+ELSE
+    BMI qd_s                    \ (the background's: left alone)
+ENDIF
+.qd_st
+    STA &FFFF,Y
+.qd_s
+    INX
+    DEY
+    BPL qd_ld
+    LDA qd_eor + 1               \ (C = 0 throughout the loop) the next column: 8 bytes on (round the ring's end)
+    ADC #8
+    STA qd_eor + 1
+    STA qd_st + 1
+    BCS qd_pg
+.qd_end
+    EOR #0                      \ (C = 0) the cell row's last column done?
+    BEQ qh_nc
+    LDA qd_ld + 1               \ the image's next stored column (qd_h: the image's rows, patched a span)
+.qd_h
+    ADC #0
+    STA qd_ld + 1
+    BCC qd_y
+    INC qd_ld + 2
+    CLC
+    BCC qd_y                    \ (always)
+.qd_pg
+    LDA qd_eor + 2              \ (C = 1)
+    ADC #0
+    BPL P% + 4
+    LDA #&30
+    STA qd_eor + 2
+    STA qd_st + 2
+    LDA qd_eor + 1
+    CLC
+    BCC qd_end                  \ (always)
+.qh_nc
+    CLC                         \ the next cell row: 576 bytes on, the ring wrapped (down: only its end)
+    LDA x_cnt
+    SBC x_m
+    BEQ qh_rt
+    STA x_cnt
+    LDA x_a
+    AND #&F8
+    CLC
+    ADC #&40
+    STA x_a
+    LDA x_a + 1
+    ADC #2
+    BPL P% + 4
+    SBC #&4F                    \ (C = 0)
+    STA x_a + 1
+    LDA #0
+    DEC x_kr                    \ (rq) the rows to be drawn before the rest is queued (hot/plot.6502 sj_put)
+    BNE qh_cell
+    JMP sj_q
+.qh_rt
+    RTS
+\ (o5) the sheet's loop is AUX's now (spr/ax.6502), with the sheet
+.qh_cell
+    TAY
+    ORA x_a
+    STA x_a
+    TYA
+    EOR #7
+    CMP x_cnt
+    BCC P% + 7
+    LDA x_cnt
+    SBC #1
+    TAY
+    LDX x_ud
+    BNE qd_n
+    JMP qu_n1
+.qd_n
+    STY x_m
+    TYA
+    EOR #&FF
+    SEC
+    ADC x_r
+    TAX
+    DEX
+    STX x_r
+    CLC
+    ADC x_cp
+    STA qd_ld + 1
+    LDA x_cp + 1
+    ADC #0
+    STA qd_ld + 2
+    STY qd_y + 1
+    LDA x_a
+    STA qd_eor + 1
+    STA qd_st + 1
+    CLC
+    ADC x_n8
+    STA qd_end + 1
+    LDA x_a + 1
+    STA qd_eor + 2
+    STA qd_st + 2
+    CLC
+    JMP qd_y
+ASSERT HI(qu_ld) = HI(qu_st + 2) AND HI(qu_ld) = HI(qd_st + 2)  \ (low's lw_iq: one page)

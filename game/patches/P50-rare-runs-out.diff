@@ -1,0 +1,89 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -5669,6 +5669,7 @@
+     LDA support_delta_x_OR_wall_y_start_lookup_pointer,X
+     STA mm_w2,Y
+     RTS
++; Area: cold
+ .scream_if_damaged
+     JSR is_this_object_damaged                      ; is the object damaged?
+     BCC L24A5 ; if not, leave
+\ No newline at end of file
+@@ -5679,7 +5680,6 @@
+     equb $33,$03,$2B,$25; sound data
+ .L24A5
+     RTS
+-; Area: cold
+ ;;  A = damage, Y = object to damage
+ .take_damage
+     CPY #$00 ; is it the player being damaged?
+\ No newline at end of file
+@@ -7217,10 +7217,11 @@
+     ASL acceleration_y
+ .L2C98
+     RTS
++; Area: cold
+ ;;  (activate)
+ .play_whistle_2
+     BIT whistle2_collected                          ; have we got the whistle?
+-    BPL L2C98 ; if not, leave
++    BPL p_wh_x ; if not, leave (P50: its own RTS, in reach)
+ .whistle_sound
+     JSR play_sound                                  ; sound a note
+     equb $B0,$24,$B6,$E2; sound data
+\ No newline at end of file
+@@ -7230,13 +7231,15 @@
+ ;;  (deactivate)
+ .play_whistle_1
+     BIT whistle1_collected                              ; have we got the whistle?
+-    BPL L2C98 ; if not, leave
++    BPL p_wh_x ; if not, leave (P50: its own RTS, in reach)
+     SEC
+     ROR whistle1_played                               ; mark the whistle as being played
+ .play_whistle_sound
+     JSR play_sound                                  ; sound a note
+     equb $B0,$24,$B6,$B3; sound data
++.p_wh_x
+     RTS
++; Area: hot
+ .get_water_level_for_x
+     LDX #$02                                       ; test the commonest range (X=2, A in &74..&9F) first, falling into L2CC4
+     CMP #$74
+\ No newline at end of file
+@@ -7374,6 +7377,7 @@
+ .L2D91
+     RTS
+ ; Area: hot
++; Area: cold
+ .make_firing_erratic_at_low_energy
+     LDA weapon_energy_h,X
+     CMP #$04 ; does the weapon have &400 of energy?
+\ No newline at end of file
+@@ -7387,6 +7391,7 @@
+     CMP timer_2                                       ; random probability of it not working
+ .L2DA2
+     RTS ; carry clear = weapon failed
++; Area: hot
+ .lookup_and_store_object_energy
+     LDX #$0A                                        ; Port: convert_object_to_range_a inlined (A = object type, as at its one caller)
+ .p_leo_rng
+\ No newline at end of file
+@@ -10969,7 +10974,7 @@
+ ;;  Y = &bd new_object_data_pointer; CPY #&00
+ .handle_background_switch
+     LDA #$42 ; &42 = switch
+-    BNE pull_objects_in_from_tertiary_stack
++    JMP pull_objects_in_from_tertiary_stack
+ ;;  called with:
+ ;;  A, X = &bc this_object_data
+ ;;  Y = &bd new_object_data_pointer; CPY #&00
+\ No newline at end of file
+@@ -11041,6 +11046,7 @@
+     LDA #$FF
+ .L4041
+     RTS
++; Area: cold
+ .pull_objects_in_from_tertiary_stack
+     LDY #$00
+     equb $2C; BIT &xxxx
+\ No newline at end of file

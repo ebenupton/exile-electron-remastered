@@ -1,0 +1,15 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2091,6 +2091,12 @@
+     ADC zp_various_9d
+     CLC
+     ADC zp_various_9b ; radius                                        ; is (screen_size + screen_offset - object + radius) < 0
++ELSE                            ; (section 77: whole squares only, as the 1988 Electron original: no carry from the view's sub-square
++    TYA                         ; part; (VH-1) + d + (R+2) = d + R + VH+1, the same byte; C = 0 after the ADC #: R + VH+1 < 256)
++    CLC
++    ADC #VH+1
++    ADC zp_various_9d
++ENDIF
+     BMI object_is_offscreen                         ; if so, object is offscreen
+     DEC zp_various_9b ; radius
+     DEC zp_various_9b ; radius                                        ; smaller radius in x direction

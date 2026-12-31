@@ -1,0 +1,67 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -199,6 +199,7 @@
+ sprite_dest_offset=find_carry
+ zp_various_a2=&A2
+ zp_various_a3=&A3
++map_data=&21D7                  ; (the map's bytes' old address in main memory: see rd_map)
+ map_address=&A4
+ map_address_high=&A5
+ current_object=&AA
+\ No newline at end of file
+@@ -3156,9 +3157,7 @@
+     AND #$03
+     ADC #HI(map_data)
+     STA map_address_high        ; a5 = (A & 3) + &4f;
+-    LDY #LO(map_data)           ; $EC ; &4fec - &53ec
+-    LDA (map_address),Y         ; use mapped data
+-    JMP dbg_post
++    JMP rd_map                  ; use mapped data: the map's bytes are the spr bank's (rd_map reads the byte and goes on to dbg_post)
+ .cb_hi
+ ; before: square_y = 0x79 ... 0xff (C=1)
+     CMP #$BF
+\ No newline at end of file
+@@ -13456,7 +13455,32 @@
+     JMP mark_this_object_for_removal
+     
+ ; Area: cold
+-.map_data
++; The map's 1,024 bytes are not here: the spr bank holds them for the playfield's map lookup (pf/aux.6502, AUX_MAPD), and one
++; copy serves both.  map_data is the address the bytes had in main memory: nothing is there now; only the pointer's page in zero
++; page (map_address_high, which the trace compares) comes from it.  rd_map reads the byte the pointer names from the spr bank's
++; copy: A = the byte, N and Z as its load left them, C = 0 and V = 0 as the original's ADC #HI(map_data) left them.
++.rd_map
++    LDA map_address
++    CLC
++    ADC #LO(AUX_MAPD + LO(map_data) - map_data)
++    STA p_rm_r+1
++    LDA map_address_high
++    ADC #HI(AUX_MAPD + LO(map_data) - map_data)
++    STA p_rm_r+2
++    LDA AX_BANK                 ; port: ok (main memory: the spr bank's number)
++    STA TH_CUR                  ; port: ok
++    STA $FE05
++.p_rm_r
++    LDA $FFFF                   ; SMC: operand = the byte's address in the spr bank
++    PHA
++    LDA TH_HOME                 ; port: ok
++    STA TH_CUR                  ; port: ok
++    STA $FE05
++    PLA
++    CLV
++    JMP dbg_post
++; Area: none
++.map_data_bytes                 ; (the bytes, for min/mkbanks.py's check of the spr bank's copy)
+     equb $95,$B6,$19,$EF,$6F,$6E,$70,$5E,$D4,$A9,$A9,$57,$6D,$06,$6E,$ED
+     equb $2D,$6E,$6E,$06,$CA,$70,$AD,$07,$5E,$5E,$53,$62,$53,$9B,$35,$9E
+     equb $15,$16,$E9,$22,$57,$97,$0C,$CC,$8C,$78,$3F,$BD,$05,$ED,$E2,$0A
+\ No newline at end of file
+@@ -13668,6 +13692,7 @@
+ ;; at the end of process_keys (scan_keys), not by the next vsync IRQ, so where the IRQ
+ ;; lands -- the CPU's speed -- no longer changes the inputs: the harness's sample point is
+ ;; scan_keys_read.  (Assembled in both builds; only DEFERRED calls it.)
++; Area: cold
+ .port_deferred_helpers          ; (a label, so that the IFs below are this area's)
+ .particles_update               ; (Port: this must be the cold bank's label in every build: a main-RAM routine of this name in
+     RTS
+\ No newline at end of file

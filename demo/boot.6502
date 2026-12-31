@@ -1,0 +1,307 @@
+\ boot.6502 -- the automatic playthrough's disc: DEMO, *RUN by its !BOOT (the product's EXILE is on the disc as well, unchanged).
+\ As main/boot.6502 (MODE 6; the sideways RAM banks found: 16K of RAM, no ROM image, each counted once), but it wants SIX: the
+\ product's four (playfield, sprites, game, AUX: loaded from the same files) and the two playback banks (PB1, PB2: the reader
+\ and the stream, demo/reader.6502), and says plainly if they are not there.  Then as the product: *RUN SUPER, the loading
+\ screen and the Supervisor's menu, with one thing more: the hook page (HK, &0A00): an OS event handler and the reader's 23
+\ bytes.  The interval timer fires TCS centiseconds after the boot's end (the menu is up for about ten seconds by then) and,
+\ if no key has been pressed (event 2 disarms it), puts "0" in the keyboard's buffer, the Supervisor's start key, and marks
+\ the page (HK_SIG = &A5).  The disc's GO (demo/mkgo.py: the product's loader with ld_run's last JMP ld_go sent through 37
+\ bytes of its own) then puts the reader's bytes over lw_kbd's place in LOW's image, unmarks the page and goes to ld_go.  A key
+\ before the timer: no playback, the menu and the game are the player's, as on the playable disc.
+\ Assembled by demo/build.sh: -D TCS (the timer, centiseconds).
+OSWRCH = &FFEE
+OSCLI  = &FFF7
+OSBYTE = &FFF4
+LOAD_BUF = &1D00
+UI_ZB = &70 : UI_ENTRY = &74 : lm_t = &7B
+HK = &0A00
+OSWORD = &FFF1
+ORG &5D00
+GUARD &6000
+.bt_start
+    LDX #bt_q0 - bt_txt
+    JSR bt_pr
+    SEI
+    LDX #0
+    STX bt_n
+.bt_next
+    LDA bt_banks,X
+    BMI bt_alias
+    JSR bt_page
+    LDY &8007
+    LDA &8000,Y
+    BNE bt_try
+    LDA &8001,Y
+    CMP #'('
+    BNE bt_try
+    LDA &8002,Y
+    CMP #'C'
+    BEQ bt_skip
+.bt_try
+    JSR bt_rw
+    BNE bt_skip
+    LDY bt_n
+    LDA bt_banks,X
+    STA bt_cand,Y
+    INC bt_n
+.bt_skip
+    INX
+    BNE bt_next
+.bt_alias
+    LDY #0
+.bt_at
+    CPY bt_n
+    BEQ bt_ar
+    LDA bt_cand,Y
+    JSR bt_page
+    STY &BFF0
+    INY
+    BNE bt_at
+.bt_ar
+    LDY #0
+    STY lm_t
+.bt_ar1
+    CPY bt_n
+    BEQ bt_ad
+    LDA bt_cand,Y
+    JSR bt_page
+    CPY &BFF0
+    BNE bt_ar2
+    LDX lm_t
+    STA bt_bank,X
+    CPX #4
+    BCS bt_ar3
+    STA UI_ZB,X
+.bt_ar3
+    INC lm_t
+.bt_ar2
+    INY
+    BNE bt_ar1
+.bt_ad
+    LDA &F4
+    JSR bt_page
+    CLI
+    LDX #bt_q1 - bt_txt
+    JSR bt_pr
+    LDY #0
+.bt_pb
+    CPY lm_t
+    BEQ bt_pd
+    LDA bt_bank,Y
+    CMP #10
+    BCC bt_pb1
+    ADC #6
+.bt_pb1
+    ADC #'0'
+    JSR OSWRCH
+    LDA #' '
+    JSR OSWRCH
+    INY
+    BNE bt_pb
+.bt_pd
+    LDA lm_t
+    CMP #6
+    BCS bt_load
+    LDX #bt_q2 - bt_txt         \ (fewer than six)
+    JMP bt_pr
+.bt_load
+    LDX #bt_q3 - bt_txt
+    JSR bt_pr
+    LDA #150                    \ (main/boot.6502: the MOS's boot beep let finish first, at most 3 s)
+    STA bt_i
+.bt_bw
+    LDA &0820
+    AND #6
+    BEQ bt_bd
+    LDA #19
+    JSR OSBYTE
+    DEC bt_i
+    BNE bt_bw
+.bt_bd
+    SEI
+    LDA &0282
+    AND #&F9
+    STA &0282
+    STA &FE07
+    CLI
+    LDX #5                      \ PB2, PB1, AUX, GAME, SP, PF: each loaded at LOAD_BUF, then copied into its bank
+.bt_file
+    JSR bt_one
+    DEX
+    BPL bt_file
+    LDX #hk_end - hk_start - 1  \ the hook page
+.bt_hc
+    LDA hk_img,X
+    STA HK,X
+    DEX
+    BPL bt_hc
+    LDA bt_bank+4               \ (the reader's bytes: the first playback bank in the trampoline)
+    STA HK_PATCH + 1
+    SEI
+    LDA #LO(hk_ev)
+    STA &0220                   \ EVNTV
+    LDA #HI(hk_ev)
+    STA &0221
+    CLI
+    LDA #4                      \ OSWORD 4: the interval timer to -TCS (it counts up; event 5 as it crosses zero)
+    LDX #LO(bt_tm)
+    LDY #HI(bt_tm)
+    JSR OSWORD
+    LDA #14                     \ events 5 (the timer) and 2 (a key) on
+    LDX #5
+    JSR OSBYTE
+    LDA #14
+    LDX #2
+    JSR OSBYTE
+    LDA #0
+    STA UI_ENTRY                \ (the Supervisor's first entry: the title)
+    LDX #LO(bt_super)
+    LDY #HI(bt_super)
+    JMP OSCLI
+.bt_tm      EQUB LO(-TCS), HI(-TCS), &FF, &FF, &FF
+.bt_rw
+    LDA &8000
+    STA lm_t
+    EOR #&FF
+    STA &8000
+    CMP &8000
+    PHP
+    LDA lm_t
+    STA &8000
+    PLP
+    BNE bt_rr
+    LDA &BFFF
+    STA lm_t
+    EOR #&FF
+    STA &BFFF
+    CMP &BFFF
+    PHP
+    LDA lm_t
+    STA &BFFF
+    PLP
+.bt_rr
+    RTS
+.bt_one                         \ file X (0 PF, 1 SP, 2 GAME, 3 AUX, 4 PB1, 5 PB2) loaded and copied into its bank; X kept
+    STX bt_i
+    LDA #'.'
+    JSR OSWRCH
+    LDX bt_i
+    LDY bt_nh,X
+    LDA bt_nl,X
+    TAX
+    JSR OSCLI
+    LDX bt_i
+    CPX #4
+    BNE bt_o1
+    LDA bt_bank+5               \ (PB1's first byte: the other playback bank's number, for its switch)
+    STA LOAD_BUF
+.bt_o1
+    SEI
+    LDA bt_bank,X
+    JSR bt_page
+    LDA #HI(LOAD_BUF)
+    STA bt_c1+2
+    LDA #&80
+    STA bt_c2+2
+    LDY #0
+.bt_c1
+    LDA LOAD_BUF,Y
+.bt_c2
+    STA &8000,Y
+    INY
+    BNE bt_c1
+    INC bt_c1+2
+    INC bt_c2+2
+    LDA bt_c2+2
+    CMP #&C0
+    BNE bt_c1
+    LDA &F4
+    JSR bt_page
+    CLI
+    LDX bt_i
+    RTS
+.bt_pr
+    LDA bt_txt,X
+    CMP #&FF
+    BEQ bt_rts
+    JSR OSWRCH
+    INX
+    BNE bt_pr
+.bt_rts
+    RTS
+.bt_page
+    PHA
+    LDA #&0C
+    STA &FE05
+    PLA
+    STA &FE05
+    RTS
+\ ---- the hook page, run at HK (page &0A: the cassette and RS423 input buffer, not used with a disc)
+.hk_img
+ORG HK
+.hk_start
+.HK_SIG     EQUB 0              \ &A5: the timer has started the game (the disc's GO installs the reader and clears it)
+.hk_arm     EQUB 1              \ 1 until a key is pressed or the timer has fired
+.HK_PATCH   INCBIN "patch.bin"  \ the reader's 23 bytes for lw_kbd (byte 1: the first playback bank)
+.hk_ev                          \ EVNTV: A the event
+    CMP #2
+    BEQ hk_key
+    CMP #5
+    BNE hk_rts
+    PHA
+    TXA
+    PHA
+    TYA
+    PHA
+    LDA hk_arm
+    BEQ hk_done
+    LDA #0
+    STA hk_arm
+    LDA #&A5
+    STA HK_SIG
+    LDA #'0'                    \ the start key, into the keyboard's buffer (INSV: A the byte, X the buffer)
+    LDX #0
+    JSR hk_ins
+.hk_done
+    PLA
+    TAY
+    PLA
+    TAX
+    PLA
+.hk_rts
+    RTS
+.hk_key                         \ a key: the player has it (no playback)
+    PHA
+    LDA #0
+    STA hk_arm
+    PLA
+    RTS
+.hk_ins
+    JMP (&022A)
+.hk_end
+COPYBLOCK hk_start, hk_end, hk_img
+ORG hk_img + hk_end - hk_start
+PRINT "HK_SIG", ~HK_SIG, "HK_PATCH", ~HK_PATCH
+.bt_banks   EQUB 4, 5, 6, 7, 0, 1, 2, 3, 12, 13, 14, 15, &FF
+.bt_bank    SKIP 12
+.bt_n       EQUB 0
+.bt_i       EQUB 0
+.bt_cand    SKIP 12
+.bt_nl      EQUB LO(bt_f0), LO(bt_f1), LO(bt_f2), LO(bt_f4), LO(bt_f5), LO(bt_f6)
+.bt_nh      EQUB HI(bt_f0), HI(bt_f1), HI(bt_f2), HI(bt_f4), HI(bt_f5), HI(bt_f6)
+.bt_f0      EQUS "LOAD PF", 13
+.bt_f1      EQUS "LOAD SP", 13
+.bt_f2      EQUS "LOAD GAME", 13
+.bt_f4      EQUS "LOAD AUX", 13
+.bt_f5      EQUS "LOAD PB1", 13
+.bt_f6      EQUS "LOAD PB2", 13
+.bt_super   EQUS "RUN SUPER", 13
+.bt_txt
+.bt_q0      EQUB 22, 6, 23, 1, 0, 0, 0, 0, 0, 0, 0, 0, 10
+            EQUS "EXILE, played by itself", 13, 10, "Any key takes over", 13, 10, &FF
+.bt_q1      EQUS 13, 10, "RAM banks: ", &FF
+.bt_q2      EQUS 13, 10, "Needs six sideways RAM banks", 13, 10, &FF
+.bt_q3      EQUS 13, 10, "Loading", &FF
+.bt_end
+SAVE "DEMO.bin", bt_start, bt_end
+PRINT "demo boot", ~bt_start, "-", ~bt_end, " free", &6000 - bt_end, " hook", ~hk_start, "-", ~hk_end

@@ -1,0 +1,75 @@
+\ jki.6502 (jump) -- more of pf_init's work, in three runs of pf_ki's entries that nothing looks up: a palette byte below &4A, from &4B to
+\ &63 or from &65 to &7F is no square's (the map is fixed: tile/data/squares.bin holds all 65,536; tile/mkpf.py asserts it)
+\ pj_mk: a cell row made at (pj_s+1): the cells of its sheet columns' left halves, then of their right, four each, sixteen bytes apart
+.pj_mk
+.pj_pg
+    LDA #0
+    EOR #8
+    STA pj_pg+1
+    JSR pj_kh
+    LDA pj_pg+1
+.pj_mx
+    EOR #0
+    AND #8
+    ADC pj_s+1                  \ (C = 0: pj_kh)
+    TAX
+.pj_rw
+    LDY #0
+.pj_m1
+    STY pj_my+1
+    TYA
+.pj_e3
+    EOR #0
+    TAY
+    LDA PJ_IDS,Y
+    JMP pj_k
+.pj_m2
+    TXA                         \ (C = 0 but after the last)
+    ADC #16
+    TAX
+.pj_my
+    LDY #0
+    INY
+    TYA
+    AND #3
+    BNE pj_m1
+    LDA pj_pg+1
+    AND #8
+    BEQ pj_mk
+    JMP pj_v
+ASSERT P% <= pf_ki + &4A
+    SKIP pf_ki + &4B - P%
+\ pj_fl: a square all of A: the strip buffer filled with it, to copy from
+.pj_fl
+    LDX #63
+.pj_f1
+    STA HB,X
+    DEX
+    BPL pj_f1
+    INX
+    STX pj_s+1                  \ (LO(HB))
+    LDA #HI(HB)
+    STA pj_s+2
+    LDA #1                      \ (up to seven places at once, from the first)
+    JMP pj_put
+ASSERT LO(HB) = 0 AND P% <= pf_ki + &64
+    SKIP pf_ki + &65 - P%
+\ pj_pt: the kernel's palette table
+.pj_pt
+    LDX #0
+.pj_p2
+.pj_pl
+    LDA #0
+    STA PJ_K + 4,X
+    STA PJ_K + 13,X
+.pj_ph
+    LDA #0
+    STA PJ_K + 5,X
+    STA PJ_K + 14,X
+    TXA
+    CLC
+    ADC #64
+    TAX
+    BNE pj_p2
+    RTS
+ASSERT P% <= pf_ki + &80

@@ -1,37 +1,30 @@
 #!/usr/bin/env python3
-"""retag.py SRC NAME=AREA ...  -- set the area of the blocks that define NAME, by
-inserting `; Area:` tags before the block and restoring the previous area after it
-(uses build/xrefs.json from the last streams run for the block boundaries)."""
-import json, sys
-src = sys.argv[1]
-import os, subprocess, tempfile
-# the source's own blocks, as it is now (a stale build/xrefs0.json once put tags on the wrong blocks)
-_t = tempfile.mkdtemp()
-subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), 'streams.py'), src, _t] +
-               ['src/' + g for g in ('glue.6502', 'glue-common.6502', 'deferred.6502', 'kernels.6502', 'elk.6502',
-                                     'fused.6502', 'kq.6502', 'kqk.6502')], env=dict(os.environ, KERN='1'),
-               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-d = json.load(open(os.path.join(_t, 'xrefs.json')))
-B = d['blocks']
-L = open(src).read().split('\n')
-ins = []                       # (line index, text)
-drop = set()                   # stray tags inside a retagged block (the last tag in a block wins)
-for arg in sys.argv[2:]:
-    name, area = arg.split('=')
-    k = next(i for i, b in enumerate(B) if name in b['names'])
-    b = B[k]
-    at = b['start'] - 1
-    while not L[at].lstrip().startswith('.'):     # just before the label: the last tag in a block wins
-        at += 1
-    ins.append((at, 0, f'; Area: {area}'))
-    for j in range(at, b['end']):
-        if L[j].startswith('; Area:'):
-            drop.add(j)
-    if k + 1 < len(B):
-        ins.append((B[k + 1]['start'] - 1, 1, f'; Area: {b["area"]}'))
-for j in sorted(drop, reverse=True):
-    L[j] = None
-ins = [(at, pr, text) for at, pr, text in ins]
-for at, pr, text in sorted(ins, key=lambda t: (-t[0], t[1])):   # (at one line: the new tag first, so the
-    L.insert(at, text)                                            # restore of the block before ends up above it)
-open(src, 'w').write('\n'.join(l for l in L if l is not None))
+"""retag.py SRC STREAMS_TXT OUT [COLDLIST]: SRC with its `; Area:` tags written afresh from a block list: one sticky tag at each
+change of area (hot: the game bank; cold: main memory; low: the original's tables and state, in the game bank in its order; common:
+the page-aligned tables at the bank's start; none: not assembled).  STREAMS_TXT is game/streams.py's list of SRC's blocks (their
+lines and areas as they are now).  With COLDLIST (a file of block names) the hot/cold choice is the list's instead: a hot or cold
+block is cold if its first name is in the list (the re-pick: tools/hotset.py writes the list)."""
+import re, sys
+src, st, out = sys.argv[1:4]
+cold = set(open(sys.argv[4]).read().split()) if len(sys.argv) > 4 else None
+raw = open(src, encoding='latin-1').read().split('\n')
+blocks = []
+for l in open(st):
+    m = re.match(r'\s*(\d+)\s+(\d+)-\s*(\d+)\s+(\w+)\s+(code|data)\s+(falls)?\s*(.*)$', l)
+    if not m: continue
+    s, e, a, names = int(m.group(2)) - 1, int(m.group(3)), m.group(4), m.group(7).split()
+    a = {'lowhot': 'cold'}.get(a, a)
+    if cold is not None and a in ('hot', 'cold') and names: a = 'cold' if names[0] in cold else 'hot'
+    blocks.append((s, a))
+start = {s: a for s, a in blocks}
+res, cur = [], None
+istag = lambda l: re.match(r'^\s*;+\s*Area:\s*\w+\s*$', l)
+pend = None
+for i, l in enumerate(raw):
+    if i in start and start[i] != cur: pend = start[i]; cur = start[i]
+    if istag(l): continue
+    if pend and l.strip():          # the tag goes straight before the block's first line that is not blank
+        res.append('; Area: ' + pend); pend = None
+    res.append(l)
+open(out, 'w', encoding='latin-1').write('\n'.join(res))
+print(len(blocks), 'blocks;', sum(1 for l in res if istag(l)), 'tags')

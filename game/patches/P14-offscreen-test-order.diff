@@ -1,0 +1,37 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4277,23 +4277,26 @@
+     BPL L1BDB
+     LDX #$0C                        ; (section 92: X = 4 * 3, for the original's INX from 2)
+ .L1BDB
+-    LDY p_gfh4t-4,X                 ; (section 92: funny_table_19a7's bytes at X = 4, 8, 12)
++    LDA this_object_flags           ; (05: the three tests' order is free; the flags' first, so that the others know bit 4 is clear)
++    AND #$14
++    BNE p_l1bdb_t                   ; teleporting or bit 2: by L1BF9 with Y from the table, as before
+     LDA current_object_rotator_low
+     AND #$03
+     CMP #$03
+-    BCC L1BF9
+-    LDA this_object_flags
+-    AND #$14
+-    BNE L1BF9
++    BCC not_teleporting             ; (bit 4 clear: L1BF9's test would fall through; Y is dead there)
+     LDA number_particles_OR_this_object_gravity_flags
+     AND #$08
+     AND player_teleporting_flag
+-    BNE L1BF9
++    BNE not_teleporting
++    LDY p_gfh4t-4,X                 ; (section 92: funny_table_19a7's bytes at X = 4, 8, 12: the radius, for the call only)
+     JSR is_object_offscreen
+-    BCC L1BF9                       ; onscreen: bit 7 stays clear
++    BCC not_teleporting             ; onscreen: bit 7 stays clear
+     LDA this_object_offscreen
+     ORA #$80                        ; offscreen: set bit 7 (the old ROR with C=1)
+     STA this_object_offscreen
++    BNE not_teleporting             ; (always: bit 7 is set)
++.p_l1bdb_t
++    LDY p_gfh4t-4,X                 ; (Y as it was on this way: the teleport block's play_sound keeps it in zero page)
+ .L1BF9
+     LDA this_object_flags
+     AND #$10 ; is the object teleporting?
+\ No newline at end of file

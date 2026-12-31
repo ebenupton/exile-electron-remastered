@@ -1,0 +1,87 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -12698,16 +12698,24 @@
+     LDA #$FF
+     STA this_object_x_low,X
+     LDA this_object_data_pointer ; ; this_object_data_pointer
++    SEC
++    LDX object_being_fired
++    BMI L4CA8h                      ; no control fired: carry set, as the routine would leave it
+     STA door_data_pointer_store
+-    JSR has_object_been_hit_by_rcd_beam
++    LDA #rcd_type
++    JSR has_object_been_hit_by_other
+     BCS L4CA8 ; has it been hit by the rcd beam?
+     LDA #$40
+     JSR toggle_door_locked_state                    ; if so, toggle its lock
+ .L4CA8
+-    ROR door_data_pointer_store
++    LDA door_data_pointer_store
++.L4CA8h
++    ROR A                           ; A = the data pointer, C = 1: the store's ROR done in the register
++    STA door_data_pointer_store
++.L4CA8d
+     LDA this_object_data
+     ORA #$04
+-    PHA
++    STA dd_data+1                       ; SMC: data|4 kept in the code below, not on the stack (main RAM)
+     LSR A
+     ROR A
+     ROR A
+@@ -12717,7 +12725,10 @@
+     STA zp_various_9e
+     AND #$03
+     TAX
+-    PHP
++    LDY unknown_doors_two,X             ; C = bit 3 of data is still live from the LSR A above (LDY and TAX leave C alone)
++    BCC L4CD3
++    LDY #$01                            ; Y = 1 iff bit 3 set (the table holds $20,$10,$08,$20, never 1)
++.L4CD3
+     LDA this_object_energy
+     CMP unknown_doors_lookup,X
+     LDA #$FF
+@@ -12734,11 +12745,7 @@
+     BCS L4CD7
+ .L4CD5
+     STA this_object_energy
+-.L4CD7
+-    LDA unknown_doors_two,X
+-    PLP
+-    BCC L4CDF
+-    LDA #$01
++    TYA
+ .L4CDF
+     BIT number_particles_OR_this_object_gravity_flags
+     BMI L4CEC
+@@ -12754,7 +12761,8 @@
+     SEC
+     SBC zp_various_9c
+     BVC L4D3B
+-    JSR prevent_overflow
++    LDA #$7F                            ; prevent_overflow inlined: V is known set here
++    ADC #$00
+     TAY
+     BPL L4D09
+     TXA
+@@ -12764,9 +12772,9 @@
+     BCS L4D0D
+     BCC L4D22
+ .L4D09
+-    PLA
++    LDA dd_data+1
+     AND #$FB
+-    PHA
++    STA dd_data+1
+ .L4D0D
+     BIT this_object_supporting
+     BMI L4D3A
+@@ -12809,7 +12817,8 @@
+     LDA this_object_extra
+     ADC #$00
+     STA this_object_x,X
+-    PLA
++.dd_data
++    LDA #$00                            ; SMC: operand = the saved data (PLA's replacement)
+     LDY this_object_energy
+     BNE L4D5D
+     ORA #$04

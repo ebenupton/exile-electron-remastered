@@ -1,0 +1,249 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -1685,8 +1685,7 @@
+ STA this_object_x
+ LDY #$04 ; radius 4
+ STX zp_various_9e ; tmp_9e
+-JSR is_object_offscreen
+-LDX zp_various_9e ; tmp_9e
++JSR is_object_offscreen         ; (X is untouched by it: no reload from tmp_9e)
+ BCS L0C6A
+ LDY #$01                        ; if this object is near the screen
+ JSR move_secondary_object_into_primary_stack ; push it into the
+@@ -2752,7 +2751,7 @@
+     LDA #$01
+     BIT target_square_y_low
+     BVS L157D
+-    LDA #$02
++    TXA
+ .L157D
+     CPY #$00
+     JSR make_positive
+@@ -4349,22 +4348,21 @@
+     JSR damage_object        ; take damage from colliding with scenery
+     STA this_object_energy
+ .not_player2
+-    LDA wall_collision_bottom_minus_top
+-.L1B74
+-    ORA object_collision_with_other_object_top_bottom
+-    STA any_collision_top_bottom
++    LSR collided_in_last_cycle
++    LDA this_object_flags
++    AND #$FD
++    STA this_object_flags
+     LDA object_collision_with_other_object_top_bottom
++    TAX
+     ASL A
+     ORA wall_collision_top_minus_bottom ; wall_collision_count_bottom
+     STA wall_collision_top_minus_bottom ; wall_collision_count_bottom
+-    LSR collided_in_last_cycle
+-    LDA this_object_flags
+-    AND #$FD
+-    STA this_object_flags
+-    BIT wall_collision_top_minus_bottom ; wall_collision_count_bottom
+-    BMI L1B98
+-    BIT any_collision_top_bottom
++    BMI L1B98                       ; (N is the stored byte's bit 7: no BIT needed)
++    TXA
++    ORA wall_collision_bottom_minus_top
++    STA any_collision_top_bottom    ; (N is any's bit 7: no BIT needed)
+     BPL static_object
++    LDA this_object_flags
+     ORA #$02 ; set flags & &02 if a collision has occurred
+     STA this_object_flags
+     BNE static_object
+@@ -4377,6 +4375,9 @@
+     SEC
+     BCS p_nhx_b
+ .L1B98
++    TXA                             ; (the any_collision_top_bottom the BMI skipped)
++    ORA wall_collision_bottom_minus_top
++    STA any_collision_top_bottom
+     LDA this_object_flags_old
+     AND #$02
+     BEQ static_object
+@@ -4385,7 +4386,7 @@
+     LDY this_object_type
+     LDA object_gravity_flags,Y      ; (section 92: no copies by type, so a stray type reads past it as the original)
+     STA number_particles_OR_this_object_gravity_flags
+-    ASL A
++    AND #$7F                        ; offscreen byte = flags with bit 7 clear (what ASL A / ROR with C=0 left); the JSR path ORs its carry in below
+     STA this_object_offscreen
+     AND #$30                        ; (section 92) X = 4 * ((flags >> 4) AND 3): 0, 4, 8, 12; C = 0 (the bits shifted out are 0)
+     LSR A
+@@ -4432,15 +4433,17 @@
+     BCC L1BF9
+     LDA this_object_flags
+     AND #$14
+-    CLC
+     BNE L1BF9
+     LDA number_particles_OR_this_object_gravity_flags
+     AND #$08
+     AND player_teleporting_flag
+     BNE L1BF9
+     JSR is_object_offscreen
++    BCC L1BF9                       ; onscreen: bit 7 stays clear
++    LDA this_object_offscreen
++    ORA #$80                        ; offscreen: set bit 7 (the old ROR with C=1)
++    STA this_object_offscreen
+ .L1BF9
+-    ROR this_object_offscreen
+     LDA this_object_flags
+     AND #$10 ; is the object teleporting?
+     BNE p_tele                                      ; Port: the rare teleporting block is out of line below, so the common case falls through
+@@ -4830,8 +4833,9 @@
+     BPL is_player
+     BVS not_marked_for_removal
+     JSR copy_object_onto_secondary_stack            ; move it to the secondary stack
++    LDX current_object
+ .not_marked_for_removal
+-    LDA current_object
++    TXA
+     JSR stop_supporting_objects                     ; stop other objects resting on it
+     TAX
+     LDA #$00
+@@ -4872,6 +4876,7 @@
+     EOR this_object_flipping_flags
+     AND #$F3
+     STA this_object_flags
++    STA object_stack_flags,X                          ; A already holds the new flags (was reloaded below)
+ ;;  Push the object's details back into the object stack
+     LDA this_object_y
+     STA object_stack_y,X
+@@ -4883,8 +4888,6 @@
+     STA object_stack_vel_y,X
+     LDA this_object_vel_x
+     STA object_stack_vel_x,X
+-    LDA this_object_flags
+-    STA object_stack_flags,X
+     LDA this_object_y_low
+     STA object_stack_y_low,X
+     LDA this_object_sprite
+@@ -5907,12 +5910,10 @@
+ .is_damaged_a
+     LDA #$00                                        ; SMC: operand = A on entry (restore A; N and Z as PLA left them)
+     RTS
+-.L2545
+-    DEC this_object_energy
+-    BNE L254D
+ .gain_one_energy_point
+     INC this_object_energy
+-    BEQ L2545
++    BNE L254D
++    DEC this_object_energy
+ .L254D
+     RTS
+ .gain_one_energy_point_if_not_immortal
+@@ -9205,6 +9206,12 @@
+     ADC player_angle
+     STA player_angle
+     JMP L38B9
++.L3882r
++    SBC #$74
++    CMP #$18
++    BCS L3893
++    LDY #$00
++    BEQ L389B
+ .L3859
+     LDY acceleration_y
+     STY velocity_y
+@@ -9232,15 +9239,11 @@
+     SBC player_angle
+     TAY
+     CPX #$02
+-    BNE L3893
+-    SBC #$74
+-    CMP #$18
+-    BCS L3893
+-    LDY #$00
+-    BEQ L389B
++    BEQ L3882r
+ .L3893
+-    LDA acceleration_x
+-    BEQ L389B
++    TXA
++    LSR A
++    BCC L389B
+     BIT something_about_player_angle
+     BMI L389D
+ .L389B
+@@ -9563,8 +9566,8 @@
+     EOR this_object_extra
+     CMP #$0F
+     BCS L3A6A
+-    INC this_object_extra
+     LDA this_object_extra
++    ADC #$01
+ .L3A8C
+     STA this_object_extra
+     RTS
+@@ -9576,7 +9579,25 @@
+     LDA this_object_weight
+     SBC #$05
+     TAY
+-    BCC L3ABD
++    BCS L3A9C
++    LDA #$09 ; what the loop below yields when Y is negative: 1 iteration, A=7, C=1, ADC #1 = 9
++.L3AC5
++    LDY acceleration_x
++    STY something_x_acc
++    BNE L3AD0
++    STY npc_speed
++    LDA #$01
++.L3AD0
++    STA unknown_lookup_3969
++    LDX #$00
++    LDA this_object_extra
++    AND #$0F
++    CMP #$0A
++    BCS L3B0B
++    STX acceleration_x
++.L3ADC
++    BCC L3B0B
++.L3A9C
+     JSR compare_extra_with_a_and_f
+     BCC L3ABD
+     BIT any_collision_top_bottom
+@@ -9605,19 +9626,7 @@
+     DEY
+     BPL L3AC0
+     ADC #$01
+-    LDY acceleration_x
+-    STY something_x_acc
+-    BNE L3AD0
+-    STY npc_speed
+-    LDA #$01
+-.L3AD0
+-    STA unknown_lookup_3969
+-    LDX #$00
+-    JSR compare_extra_with_a_and_f
+-    BCS L3ADC
+-    STX acceleration_x
+-.L3ADC
+-    JMP L3B0B
++    BCC L3AC5
+ ;;  commenting this out stops slime from moving
+ ;;  turret x = &04 a = &18
+ ;;  slime  x = &03 a = &0c
+@@ -9705,7 +9714,7 @@
+     ASL A
+     LDA something_x_acc
+     BNE L3B3E
+-    LDY #$00
++    TAY
+ .L3B3E
+     LDA #$10
+     BCC L3B44
+@@ -12986,9 +12995,10 @@
+     LDY this_object_type
+     LDA object_sprite_lookup+101,Y ; object_palette_lookup
+     AND #$7F ; use the object's default palette
+-    BCS L4DEA
++    BCS p_gfp_st
++.flash_palette_eor
+     EOR #$30 ; eor &30 if carry is set
+-.L4DEA
++.p_gfp_st
+     STA this_object_palette
+     RTS
+ ;;  called with:

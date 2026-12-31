@@ -1,0 +1,93 @@
+game OPCODE L161C
+game OPCODE L161C+2
+game OPCODE L3634
+game OPCODE L3642
+game OPCODE L3670
+game OPCODE dws_n*
+game OPCODE process_objects
+game aimed-elsewhere screen_offset_y by screen_offset_x/screen_offset_x_low/secondary_object_stack_energy_and_low
+game aimed-elsewhere screen_offset_y_low by screen_offset_x_low/secondary_object_stack_energy_and_low/secondary_object_stack_type
+game aimed-elsewhere scroll_offset_y by scroll_offset_x
+game operand dws_n*
+game operand game_end+1
+game operand game_end+16
+game operand game_end+27
+hot OPCODE eu_c
+hot OPCODE ln_b*
+hot OPCODE ln_e*
+hot nostore qd_n
+hot operand ipc_back+22
+hot operand ipc_back+33
+hot operand ipc_back+7
+hot operand ln_b*
+main OPCODE w1_w
+main aimed-elsewhere lw_b30 by gs_fr
+main aimed-elsewhere lw_gm by gs_fr
+main aimed-elsewhere lw_pf by gs_fr
+main operand f9_ax+1
+main operand lw_ep+1
+spr OPCODE a_hf
+spr OPCODE a_s
+spr OPCODE d_ru
+spr OPCODE d_wr
+spr OPCODE u_hf
+spr OPCODE u_wr
+spr aimed-elsewhere a_t by a_pal
+spr nostore ab_o2
+spr nostore aux_end
+spr operand aux_end+10
+tile OPCODE cj_step
+tile OPCODE pf_jf_j
+tile OPCODE pf_jf_j+2
+tile OPCODE pf_tails*
+tile OPCODE vj_step
+tile aimed-elsewhere pf_ep by pf_tgx/pf_x
+tile aimed-elsewhere pf_tgy by pf_tgx/pf_x
+tile aimed-elsewhere pj_c9l by pj_c3l/pj_ca/pj_hi
+tile nostore pj_1st
+tile operand eq_add0+12
+tile operand ipc_here+13
+tile operand ipc_here+28
+tile operand ipc_here+39
+tile operand pf_gb7+1
+tile operand pf_jf_j+1
+tile operand pf_jq_i+1
+tile operand pf_tails*
+tile operand pf_ucol+1
+tile operand pf_uv+1
+tile operand pgu_j+1
+tile operand pgu_j+2
+tile operand pi_p+128
+tile operand pi_p+129
+tile operand pi_p+137
+tile operand pi_p+138
+tile operand pi_p+192
+tile operand pi_p+193
+tile operand pi_p+201
+tile operand pi_p+202
+tile operand pi_p+256
+tile operand pi_p+257
+tile operand pi_p+265
+tile operand pi_p+266
+tile operand pi_p+64
+tile operand pi_p+65
+tile operand pi_p+73
+tile operand pi_p+74
+tile operand pj_d+1
+tile operand pj_d+10
+tile operand pj_d+11
+tile operand pj_d+13
+tile operand pj_d+14
+tile operand pj_d+16
+tile operand pj_d+17
+tile operand pj_d+19
+tile operand pj_d+2
+tile operand pj_d+20
+tile operand pj_d+4
+tile operand pj_d+5
+tile operand pj_d+7
+tile operand pj_d+8
+tile operand pw_haj+1
+tile operand pw_haj+2
+tile operand pw_hcj+1
+tile operand pw_hcj+2

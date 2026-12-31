@@ -1,0 +1,130 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -8343,17 +8343,15 @@
+ ;;  dampen_this_object_vel_y                                                    ; this_object_vel_y *= 7/8
+ .L3225
+     LDA this_object_vel_y
+-    STA zp_various_9c ; velocity (specialised copy of seven_eights: no JSR/RTS, LDA's N replaces CMP #0)
+     BMI L3225_neg
+     CLC
+     ADC #$07
+     LSR A
+     LSR A
+     LSR A
+-    STA zp_various_9b ; velocity/8
+-    EOR #$FF                    ; v - q = ~q + v + 1 (same sum as SBC, same flags)
++    EOR #$FF
+     SEC
+-    ADC zp_various_9c
++    ADC this_object_vel_y
+ .L3225_st
+     STA this_object_vel_y
+     RTS
+\ No newline at end of file
+@@ -8362,11 +8360,8 @@
+     LSR A
+     LSR A
+     LSR A    ; (|v| - 1) >> 3 = q - 1, where q = (|v| + 7) >> 3
+-    EOR #$FF ; ~(q - 1) = -q
+-    STA zp_various_9b ; velocity/8 (se_tail inlined)
+-    EOR #$FF
+-    SEC
+-    ADC zp_various_9c ; velocity
++    SEC
++    ADC this_object_vel_y
+     STA this_object_vel_y
+     RTS
+ ;;  dampen_this_object_vel_x                                                    ; this_object_vel_x *= 7/8
+\ No newline at end of file
+@@ -8384,7 +8379,6 @@
+     LSR A
+     LSR A ; velocity / 8, rounded up
+ .se_tail
+-    STA zp_various_9b ; velocity/8
+     EOR #$FF                    ; v - q = ~q + v + 1: the same sum as SBC, so N Z C V come out identical
+     SEC
+     ADC zp_various_9c ; velocity
+\ No newline at end of file
+@@ -8395,10 +8389,9 @@
+     LSR A
+     LSR A
+     LSR A
+-    EOR #$FF
+     CLC
+-    ADC #$01 ; -(velocity / 8)
+-    JMP se_tail
++    ADC zp_various_9c
++    RTS
+ ; Area: common
+ .make_negative
+     CLC
+\ No newline at end of file
+@@ -9963,14 +9956,6 @@
+ .no_wall_underneath
+     DEC acceleration_y                                ; and float somewhat
+     JMP L3225 ; dampen_this_object_vel_y
+-.L3A46
+-    BIT loop_counter_every_04
+-    CLC
+-    BPL L3A53 ; once every four cycles
+-    JSR recalc_called_from_bob_up_and_down
+-    SEC
+-    BEQ L3A53
+-    CMP #$FF
+ .L3A53
+     RTS
+ .L3A54
+\ No newline at end of file
+@@ -10072,8 +10057,15 @@
+     STA npc_speed
+ .L3AE1
+     JSR some_other_npc_stuff
+-    JSR L3A46
++    BIT loop_counter_every_04
++    CLC
++    BPL L3AFC
++    JSR recalc_called_from_bob_up_and_down
++    SEC
++    BEQ L3AE1_i
++    CMP #$FF
+     BCC L3AFC
++.L3AE1_i
+     JSR increment_timers
+     CMP unknown_lookup_3969+14,X ; unknown_lookup_3977
+     BCC L3B04
+\ No newline at end of file
+@@ -10108,9 +10100,32 @@
+     SBC this_object_x
+     STA something_x_acc
+ .L3B0B
+-    JSR L3A6D
++    BIT something_about_player_angle
++    BPL L3B0B_a
++    LDA wall_collision_top_or_bottom
++    ORA object_collision_with_other_object_top_bottom
++    SEC
++    BPL L3B0B_c
++    JSR compare_wall_collision_angle_with_3962
++.L3B0B_c
++    LDA this_object_extra
++    AND #$F0
++    BCC L3B0B_s
++    EOR this_object_extra
++    CMP #$0F
++    BCS L3B0B_a
++    LDA this_object_extra
++    ADC #$01
++.L3B0B_s
++    STA this_object_extra
+     AND #$0F
+     BEQ snp_go                  ; (the common case returns here: L3B85 is only an RTS, and out of a BNE's reach)
++    RTS
++.L3B0B_a
++    LDA this_object_extra
++    ORA #$0F
++    STA this_object_extra
++    LDA #$0F
+     RTS
+ ; Area: cold
+ .o_b20                         ; (g84: outlined from lines 13323-13332 of the installed source: rare on every profile; a block of its own for the placement)
+\ No newline at end of file

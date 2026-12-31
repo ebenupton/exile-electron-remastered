@@ -1,0 +1,184 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -2638,7 +2638,13 @@
+     LDX #$00 ; first, x direction
+     JSR do_someting_in_one_direction_scrolls
+     STA zp_various_a2
+-    JSR make_positive_cmp_0
++    {                               ; make_positive_cmp_0 inlined without its CLC: the CMP #0 leaves C=1, so ADC #0 adds the +1
++    CMP #$00
++    BPL focus_pos
++    EOR #$FF
++    ADC #$00
++.focus_pos
++    }
+     STA zp_various_9d
+     CMP #$0C
+     BCS L158E
+@@ -2659,12 +2665,24 @@
+     TYA
+ .L1558
+     BIT zp_various_a2
+-    JSR make_positive
++    {                               ; make_positive inline, CLC moved into the negating path (carry is dead at the join)
++    BPL scp_x
++    EOR #$FF
++    CLC
++    ADC #$01
++.scp_x
++    }
+     STA scroll_x_direction
+     LDX #$02
+     JSR do_someting_in_one_direction_scrolls        ; then y direction
+     TAY
+-    JSR make_positive
++    {                               ; make_positive inline, CLC moved into the negating path (carry is dead at the join: CMP follows)
++    BPL scp_y
++    EOR #$FF
++    CLC
++    ADC #$01
++.scp_y
++    }
+     CMP zp_various_9d
+     BCC L1589
+     CMP #$0C
+@@ -2742,7 +2760,12 @@
+     CMP #$80
+     ROR A
+ .L15EE
+-    JSR shift_right_three_while_keeping_sign
++    CMP #$80                    ; shift_right_three_while_keeping_sign, inlined
++    ROR A
++    CMP #$80
++    ROR A
++    CMP #$80
++    ROR A
+     CMP L161C,X
+     BEQ L1601
+     BPL L15FE
+@@ -2750,9 +2773,14 @@
+     DEC L161C,X
+ .L15FE
+     INC L161C,X
+-.L1601
+     LDA L161C,X
+-    JSR shift_right_three_while_keeping_sign
++.L1601                          ; (the BEQ path enters here: A already equals L161C,X, the CMP found them equal)
++    CMP #$80                    ; shift_right_three_while_keeping_sign, inlined
++    ROR A
++    CMP #$80
++    ROR A
++    CMP #$80
++    ROR A
+     ADC scroll_offset_x,X
+     CLC
+     ADC this_object_x_centre_OR_particle_x,X ; this_object_centre_x
+@@ -4105,7 +4133,13 @@
+     LDA wall_collision_angle
+     SBC player_angle
+     SBC #$40
+-    JSR make_positive
++    {
++    CLC
++    BPL mp_p
++    EOR #$FF
++    ADC #$01
++.mp_p
++    }
+     LSR A
+     LSR A
+     ADC #$C0
+@@ -6092,7 +6126,9 @@
+ .L2BD4
+     BIT zp_various_9e ; support_weight_direction
+     BMI L2BE0
+-    JSR make_negative
++    EOR #$FF                    ; make_negative, inlined (N = 0 here: the BMI above was not taken)
++    CLC
++    ADC #$01
+     DEX
+     BEQ L2BE0
+     LDX #$01
+@@ -7890,7 +7926,10 @@
+     BMI L38A9
+     LDA #$00
+ .L38A9
+-    JSR shift_right_two_while_keeping_sign
++    CMP #$80
++    ROR A
++    CMP #$80
++    ROR A
+     ADC player_angle
+     STA player_angle
+     EOR acceleration_x
+@@ -7966,7 +8005,12 @@
+     CMP #$02
+     BNE L394B
+     LDA this_object_vel_x
+-    JSR make_positive
++    {
++    BPL mp_p
++    EOR #$FF
++    ADC #$00
++.mp_p
++    }
+     LSR A
+     BEQ L3948
+     JSR compare_extra_with_a_and_f
+@@ -8270,8 +8314,11 @@
+     LDA npc_speed
+     BCC L3B5B
+     BIT something_x_acc
+-    JSR make_positive
+-    SEC
++    BPL snp_pos                     ; make_positive inline: C is already 1 here (BCC L3B5B not taken), so no CLC and ADC #0 adds the +1
++    EOR #$FF
++    ADC #$00
++    SEC                             ; (the ADC may have cleared C; the SBC below needs it set)
++.snp_pos
+     SBC this_object_vel_x
+     JSR speed_limit
+     TAY
+@@ -8365,10 +8412,22 @@
+     RTS                         ; enhanced binary): a copy of them
+ .get_biggest_velocity
+     LDA this_object_vel_y
+-    JSR make_positive
++    {                               ; make_positive inline, CLC moved into the negating path (carry is dead at the join)
++    BPL gbv_py
++    EOR #$FF
++    CLC
++    ADC #$01
++.gbv_py
++    }
+     TAY
+     LDA this_object_vel_x
+-    JSR make_positive
++    {
++    BPL gbv_px
++    EOR #$FF
++    CLC
++    ADC #$01
++.gbv_px
++    }
+ .get_biggest_of_a_and_y
+     STY zp_various_9d
+     CMP zp_various_9d
+@@ -11332,9 +11391,14 @@
+ .stationary_beam
+     STA this_object_extra                               ; this_object_extra = beam position
+     BIT this_object_flags_lefted
+-    JSR make_negative
+-    STA this_object_y_low
+-    DEC this_object_y_low
++    CLC                         ; make_negative, inlined (N from the BIT)
++    BMI mn_s3
++    EOR #$FF
++    ADC #$01
++.mn_s3
++    TAX
++    DEX
++    STX this_object_y_low
+ .no_beam_motion
+     JSR has_object_been_hit_by_rcd_beam             ; has the beam been hit by the rcd beam?
+     BCS rotate_colour_6

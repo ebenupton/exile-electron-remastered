@@ -1,0 +1,569 @@
+\ part.6502 -- the particles (the sprite bank's, hot/sp.6502): made and moved in the three fixed-time slots above
+\ the window, which are theirs alone.  docs/minimal-port-plan.md section 10; the previous version: src/kq.6502.
+\
+\ The game asks (pq_push, game/part.6502: a ring of eight requests in main memory, common/ipc.6502's PQ_*) and counts
+\ its loops (PQ_LOOP); nothing of the game's is written.  A slot is one or two UNITS (kp_unit: slots 6 and 8 two,
+\ slot 7 one: five a field), each exactly the same length whatever it does.  What a unit does, most pressing first:
+\   a particle's step (kp_step), while the pass in hand has particles left: its old pixel off, gravity or buoyancy,
+\     colour, life, its move, its new pixel on inside the clip (what the window holds whichever way it is stepping)
+\     unless it meets background; a particle that has died or left is taken out there and then (the last takes
+\     its place); one that meets background is not put on, and dies at its next step;
+\   a particle made (kp_make) of the request that is open;
+\   a request opened, in two halves (kp_open1: where, the angle, the speed; kp_open2: the speeds along the angle,
+\     the object's size);
+\   a new loop's pass begun (ku_new: every particle is due a step, from the last);
+\   nothing due.
+\ A unit that finds sp_draw at the screen (p_hold) does nothing: a pixel put on between sp_draw's read of a byte
+\ and its store would be lost.
+\ No time depends on the data: balanced pairs of branches, none across a page (hot/tcheck.py; hot/place.py orders
+\ the code so), masks, and no indexed read across a page.  Main-memory accesses (the screen, the requests, the
+\ stack) are on the 1 MHz clock: the pads (hot/costs.6502) are measured, not counted (gate/h/pcal.mjs), and each
+\ way through is proved (gate/h/pslot_t.mjs); the step and the making are tested against models
+\ (gate/h/pstep_t.mjs, gate/h/pmake_t.mjs).
+\ A kept pixel (kp_c: address, bits) is on the screen exactly while its bits are not 0: sp_field's step forgets
+\ those whose cells the step takes (kp_forget, hot/partf.6502), so a pixel is only ever taken off where it still is.
+
+MACRO KRND                      \ A = the next random number (the original's sum, on cr_rng); C its carry
+    CLC
+    LDA cr_rng+3
+    ADC cr_rng+0
+    STA cr_rng+0
+    ADC cr_rng+2
+    STA cr_rng+2
+    ADC cr_rng+1
+    STA cr_rng+1
+    ADC cr_rng+3
+    STA cr_rng+3
+ENDMACRO
+MACRO KABS                      \ A = |A| (11 cycles more), C = it was negative
+    CMP #&80
+    BCS P% + 8
+    NOP
+    NOP
+    NOP
+    JMP P% + 9
+    EOR #&FF
+    ADC #0
+    SEC
+    NOP
+ENDMACRO
+MACRO KSAT                      \ prevent_overflow (9 cycles): a sum that overflowed is the largest of its sign
+    BVC P% + 9
+    LDA #&7F
+    ADC #0
+    JMP P% + 6
+    NOP
+    NOP
+    NOP
+ENDMACRO
+MACRO KMOVE v, lo, hi           \ a place moved by a velocity (31 cycles); A = its high byte
+    LDA v,X
+    BMI P% + 20
+    CLC
+    ADC lo,X
+    STA lo,X
+    LDA hi,X
+    ADC #0
+    STA hi,X
+    JMP P% + 19
+    CLC
+    ADC lo,X
+    STA lo,X
+    LDA hi,X
+    ADC #&FF
+    STA hi,X
+    NOP
+ENDMACRO
+MACRO KMOVE0 v, lo, hi          \ KMOVE with C = 0 on entry (29 cycles)
+    LDA v,X
+    BMI P% + 19
+    ADC lo,X
+    STA lo,X
+    LDA hi,X
+    ADC #0
+    STA hi,X
+    JMP P% + 18
+    ADC lo,X
+    STA lo,X
+    LDA hi,X
+    ADC #&FF
+    STA hi,X
+    NOP
+ENDMACRO
+MACRO KDS n                     \ exactly n cycles (0, or 2 to 11): NOPs, and for an odd number a JMP
+    IF n AND 1
+        JMP P% + 3
+        IF n > 3
+            FOR q, 1, (n - 3) DIV 2
+                NOP
+            NEXT
+        ENDIF
+    ELIF n > 0
+        FOR q, 1, n DIV 2
+            NOP
+        NEXT
+    ENDIF
+ENDMACRO
+MACRO KD n                      \ exactly n cycles (0, or 2 to 1,280); from 12 on, Y is spoilt: a DEY loop of 1 + 5 k cycles, then
+    IF n < 12                   \ what is over.  (Not common/espad.6502's ESPAD, which is two cycles more than it is asked for
+        KDS n                   \ when its FOR runs once for none.)  hot/tcheck.py sees that the loop is within a page
+    ELIF (n - 1) MOD 5 = 1
+        LDY #(n - 1) DIV 5 - 1
+        DEY
+        BNE P% - 1
+        KDS 6
+    ELSE
+        LDY #(n - 1) DIV 5
+        DEY
+        BNE P% - 1
+        KDS (n - 1) MOD 5
+    ENDIF
+ENDMACRO
+MACRO KBOX n                    \ a way's end: its pad, and out
+    KD n
+    RTS
+ENDMACRO
+MACRO KBOXJ n                   \ a slot's end: its pad, and back to the playfield bank (the inter-bank area's last three instructions)
+    KD n
+    JMP ipc_back
+ENDMACRO
+
+\ (rq) the queued images' engine: its operands' first values (a cell, an image's page: tcheck's bases)
+KJ_SCR = &3000
+KJ_IMG = sp_data AND &FF00
+UKL = 11                        \ (rq) a line of the engine, bytes; the ledger's constants, in quanta of 20 cycles (the slot's: hot/costs.6502 RQ0's pads) and cycles
+KMV_N = 45                      \ (fpl, plan section 73) a particles' unit in a stepped long slot's burn: 12 x KMV_N cycles of it
+KMV_F = 8                       \ ... the first unit's pad (sets the parity of its main-memory read)
+KMV_P = 9                       \ ... each unit's pad
+\ ==== fixed time ===========================================================================================
+.kp_tbeg                        \ (hot/tcheck.py: from here to kp_tend no branch may cross a page; the blocks, marked #BLOCK, are in the
+                                \ order hot/place.py found to make that so: any order is right)
+\ #BLOCK eng
+.kb_eng
+\ ---- (rq, docs/render-queue.md) the queued images' engine: a hot image, or what is left of one, drawn in the long slot at 20 cycles a line and 20 a column, stored or not, whatever its bytes.
+\ The queue's entries (jq_*) are the tail's (hot/plot.6502 sj_put): its first cell (with the first line), its image's operand and rows, 8 x its columns, its lines, its cost in quanta of 20 cycles,
+\ columns x (lines + cell rows) + 9 a cell row + 9 (and PGQ for each page's end inside a row, charged here): the slot's ledger (lq_r, lq_h: RQ0 quanta) is exact by it.
+\ Eight lines, unrolled, last first: X the screen's low byte (the cell's + the row's first line), Y the image's; an image never has bits 6 and 7, so the order of images does not matter.
+\ No access crosses a page: the screen's operand is its page + the line, an image lies in one page (hot/mksp.py); a row over a page's end goes on in the next (eu_pg)
+.uk
+FOR i, 7, 0, -1
+    LDA KJ_IMG + i,Y            \ 4
+    EOR KJ_SCR + i,X            \ 5 (6 out of phase)
+    BPL eu_st + (7 - i) * 5      \ 2; 3 to its stub (the background's: left alone)
+    STA KJ_SCR + i,X            \ 8
+NEXT
+    TXA                         \ the column's end (C = 0): 8 bytes on, the image's rows on
+    ADC #8
+    TAX
+.eu_e
+    EOR #0                      \ (SMC: the row's end, low byte)
+    BEQ eu_r
+    BCS eu_pg
+    TYA
+.eu_h
+    ADC #0                      \ (SMC: the image's rows; C = 0 after: the column is in the image's page)
+    TAY
+.eu_b
+    BCC uk                      \ (SMC: to the row's first line)
+.eu_st
+FOR i, 7, 0, -1
+    NOP                         \ (as long as the store)
+    NOP
+    JMP uk + (8 - i) * UKL
+NEXT
+.eu_ste
+ASSERT eu_e < uk + 110
+.eu_r
+    JMP eu_rn
+\ a page's end inside the row: the row's second page (round the ring), PGQ quanta charged
+.eu_pg
+    TYA                         \ (C = 1)
+    CLC
+    KDS PGO
+    ADC eu_h + 1
+    TAY
+    LDA lq_r                    \ (C = 0)
+    SBC #PGQ - 1
+    STA lq_r
+    LDA lq_h
+    SBC #0
+    STA lq_h                    \ (C = 1: never under 0)
+    LDA eu_p + 1
+    ADC #0
+    BPL P% + 4
+    LDA #&30
+.eu_zp
+    CMP &E8                     \ (a main-memory read: the two ways' one cycle is gone)
+    KDS PGP
+    JMP eu_p2
+\ #BLOCK span
+.kb_span
+.rq_go                          \ the slot's way in when images are queued
+    BIT TH_HOME                 \ (a main-memory read: from here on the slot is at one phase of the 1 MHz clock, a unit's and an image's end's, so that a slot with room for no unit is as long)
+    LDA #LO(RQ0)
+    STA lq_r
+    LDA #HI(RQ0)
+    STA lq_h
+.sj_go
+    LDX jq_rd
+    LDA lq_r
+    SEC
+    SBC jq_q,X
+    STA lq_r
+    LDA lq_h
+    SBC #0
+    STA lq_h
+    LDA jq_sl,X
+    STA eu_x + 1
+    LDA jq_sh,X
+    STA eu_p + 1
+    LDA jq_il,X
+    STA eu_y + 1
+    LDA jq_h,X
+    STA eu_h + 1
+    LDA jq_w,X
+    STA eu_w + 1
+    LDA jq_l,X                  \ (the lines less one; bit 7: upright)
+    AND #&1F
+    STA eu_l
+    LDA jq_l,X                  \ up-down: each line's image operand one less than the last's (7 - i); upright: i
+    ASL A
+    LDA #0
+    SBC #0                      \ (0 upright, &FF up-down)
+    STA eu_u + 1
+    AND #&20                    \ (SEC &38 upright, CLC &18 up-down)
+    EOR #&38
+    STA eu_c
+    LDA eu_u + 1
+    AND #7
+    STA uk + 7 * UKL + 1
+FOR i, 1, 7
+    EOR #i EOR (i - 1)
+    STA uk + (7 - i) * UKL + 1
+NEXT
+    LDA jq_ih,X
+FOR i, 0, 7
+    STA uk + i * UKL + 2
+NEXT
+\ ---- a row
+.eu_row
+.eu_x
+    LDA #0                      \ (SMC) the row's first byte's low address
+    TAX
+    AND #7
+    EOR #7
+    CMP eu_l
+    BCC eu_m1                    \ (3 + 3, or 2 + 4)
+    LDA eu_l
+.eu_m
+    STA eu_n                     \ its lines less one
+    TAY
+    LDA eu_en,Y
+    STA eu_b + 1
+    TXA
+    CLC
+.eu_w
+    ADC #0                      \ (SMC)
+    STA eu_e + 1
+.eu_y
+    LDY #0                      \ (SMC)
+.eu_p
+    LDA #0                      \ (SMC) its high address
+.eu_p2
+FOR i, 0, 7
+    STA uk + i * UKL + 5
+    STA uk + i * UKL + 10
+NEXT
+    CLC
+    KDS RWP
+    JMP eu_b
+.eu_m1
+    JMP eu_m
+.eu_en
+FOR i, 0, 7
+    EQUB (uk + (7 - i) * UKL - eu_b - 2) AND &FF
+NEXT
+.eu_ene
+.eu_rn                           \ the row done: the next, 576 on
+    LDA eu_l
+    CLC
+    SBC eu_n
+    BCC eu_sx                    \ (the image's last)
+    STA eu_l
+    LDA eu_n
+.eu_u
+    EOR #0                      \ (SMC)
+.eu_c
+    SEC                         \ (SMC: SEC, CLC)
+    ADC eu_y + 1
+    STA eu_y + 1
+    LDA eu_x + 1
+    AND #&F8
+    CLC
+    ADC #&40
+    STA eu_x + 1
+    LDA eu_p + 1
+    ADC #2
+    BPL P% + 4
+    SBC #&4F                    \ (C = 0)
+    STA eu_p + 1
+    JMP eu_row
+.eu_sx
+    KD SXP                      \ (Y is not wanted)
+    LDA jq_rd
+    CLC
+    ADC #1
+    AND #JQN - 1
+    STA jq_rd
+    DEC jq_n
+\ ---- the ledger: the images, then the sound tick's items and the particles' units while UQ quanta are left, then the rest burnt, 20 cycles a quantum
+.sr_1
+    LDA jq_n
+    BEQ P% + 5
+    JMP sj_go
+.sr_u
+    LDA lq_r
+    SEC
+    SBC #UQ
+    TAX
+    LDA lq_h
+    SBC #0
+    BCC sr_b
+    STA lq_h
+    STX lq_r
+    KDS UP
+    LDX SQ_N
+    BNE sr_it
+    KDS 6
+    JSR pa_in
+    JMP sr_u
+.sr_it
+    DEC SQ_N
+    NOP
+    JSR sq_in
+    JMP sr_u
+.sr_b
+    LDX lq_r
+.sr_b1
+    DEX
+    BMI sr_f
+    LDY #2
+    DEY
+    BNE P% - 1
+    NOP
+    BEQ sr_b1                   \ (always)
+.sr_f
+    KD SEP
+    JMP sl_e
+.eu_l    EQUB 0
+.eu_n    EQUB 0
+\ #BLOCK keys
+.kb_keys
+\ kp_kbd: slot 7's keyboard way, after low's lw_kbd has read the columns (docs/minimal-port-plan.md section 24): what the game's
+\ process_keys tests first, worked out here, once a read, in main memory for the game (common/ipc.6502): KB_SO, the summary (high
+\ four bits: the OR of the columns that hold no movement key, 0-2 and 5-10, and column 13's bits 1 and 2 -- Shift, its bit 3, has
+\ no function; low four: the OR of the movement columns 3, 4, 11 and 12, AND 9: their keys that are not among the eight below);
+\ KB_PK, the eight keys the game's few-keys way tests, down, one bit each in its order (37 L, 36 P, 35 P, 34 W, 33 Q, 31 S,
+\ 21 ;, 20 O: bit 7 to 0; P is two of the game's keys); KB_PKH, those held: down in this read and the one before (KB_PK as it
+\ was).  One way through, no branch: the slot stays one length (832 from the inter-bank area's JSR: gate/h/pslot_t.mjs)
+.ss_7su
+    JSR kj_first
+    JSR kj_first
+    KBOXJ KP_S7S
+.ss_7s                          \ (section 32: slot 7 of a field whose window has not moved: the strip was built in the slot below the
+    LDA KB_REQ                  \ window, and its 399 cycles are this slot's: a second unit; or a unit and the keyboard's read, which
+    BEQ ss_7su                  \ fits with four cycles over: so here, and falling into kp_kbd)
+    JSR kj_first
+.kp_kbc                         \ (the keyboard's way of both kinds of field from here: ss_7k jumps in)
+    LDA #0                      \ the game's request answered
+    STA KB_REQ
+    LDA KB_BUF+13               \ the columns as they were read before, for the keys' history (section 38: here): two in line, twelve by a loop of two:
+    STA KB_PREV+13              \ 54 bytes less than all in line, for the 62 cycles KP_S7K's pad had (all by the loop would be ten more)
+    LDA KB_BUF+12
+    STA KB_PREV+12
+    LDX #11
+.kb_cp
+    LDA KB_BUF,X
+    STA KB_PREV,X
+    LDA KB_BUF-1,X
+    STA KB_PREV-1,X
+    DEX
+    DEX
+    BPL kb_cp
+    JSR LW_KBD
+.kp_kbd
+    LDA KB_BUF+3                \ the eight keys: columns 3 and 4 (bits 1 and 2 each), by kb_tk's interleaved tables
+    AND #6
+    TAX
+    LDA KB_BUF+4
+    AND #6
+    TAY
+    LDA kb_tk,X
+    ORA kb_tk+1,Y
+    STA kb_p
+    LDA KB_BUF+11               \ ... columns 11 (bits 1, 2) and 12 (bit 1)
+    AND #6
+    TAX
+    LDA KB_BUF+12
+    AND #2
+    TAY
+    LDA kb_t2,X
+    ORA kb_t2+1,Y
+    ORA kb_p
+    TAX
+    AND KB_PK                   \ held: down now and at the read before
+    STA KB_PKH
+    STX KB_PK
+    LDA KB_BUF+13               \ the summary: the columns with no movement key, into the high four bits
+    AND #6
+    ORA KB_BUF+0
+    ASL A                       \ (WT10: column 0's bit 3, the fire key, to bit 4: lost by the four shifts below; its other keys and column 13's
+    ORA KB_BUF+1                \ two stay in bits 1-3.  Only "the high four bits are 0" is read: process_keys' CMP #&10)
+    ORA KB_BUF+2
+    ORA KB_BUF+5
+    ORA KB_BUF+6
+    ORA KB_BUF+7
+    ORA KB_BUF+8
+    ORA KB_BUF+9
+    ORA KB_BUF+10
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    STA kb_p
+    LDA KB_BUF+3                \ ... the movement columns' other keys (bits 0 and 3), the low four
+    ORA KB_BUF+4
+    ORA KB_BUF+11
+    ORA KB_BUF+12
+    AND #9
+    ORA kb_p
+    STA KB_SO
+    KBOXJ KP_S7K
+\ #BLOCK slot
+.kb_slot
+\ The playfield's fixed-time slots (section 32: each has its own gate in the inter-bank area, common/ipc.6502, which pages this bank
+\ and jumps here; each ends JMP ipc_back).  The three above the window (ss_6, ss_7, ss_8) are the particles'.  The slot below
+\ the window is burnt: ss_lq when the playfield has not stepped; ss_lf the same when it has worked the strip's idle cells out
+\ again (KP_LQ cycles of it there); ss_mv when it has stepped, X = the units of 12 cycles it has left (more, the more blank
+\ cells it met).  Each is exactly as long as the engine's frame wants, from the engine's JSR to its return (elkx espan:
+\ gate/h/pslot_t.mjs, gate/h/pcal.mjs; gate/h/elkrun.mjs with ESPAN)
+.ss_mv                          \ (fpl, plan section 73) while the step left more than KMV_N units of 12 cycles, a particles' unit in them
+    CPX #KMV_N + 1              \ (kp_unit: no job here, the jobs' room is the tail's count), then the burn as before.  The way with no unit
+    BCS sm_u0                   \ is as long as it was: the compare and its untaken branch (4 cycles) are the old INX and KP_MV's pad; the burn
+.sm_1                           \ counts X + 1 turns by DEX / BMI (X is under KMV_N + 1 there).  A unit's way: a main-memory read (BIT TH_HOME)
+    DEX                         \ first sets the 1 MHz clock's phase, so each unit is entered at the slots' phase and is as long as there; the
+    BMI sm_2                    \ first way's pad KMV_F puts that read at the parity the old burn's end had, KMV_P makes each way of a unit
+    NOP                         \ 12 x KMV_N cycles (measured: build/min/stage/fpl/scal, elkx espan by entry and X)
+    JMP P% + 3
+    JMP sm_1
+.sm_u0                          \ (the first unit takes one 12-cycle unit more: its way's own cycles are more than a repeat's)
+    DEX
+    KDS KMV_F
+.sm_u
+    TXA
+    SBC #KMV_N                  \ (C = 1)
+    STA sl_n
+    BIT TH_HOME
+    JSR pa_in                   \ (pa: AUX's unit, by the thunk's second half: spr/path.6502)
+    LDX sl_n
+    KDS KMV_P
+    CPX #KMV_N + 1
+    BCS sm_u
+.sm_3
+    DEX
+    BMI sm_2
+    NOP
+    JMP P% + 3
+    JMP sm_3
+.ss_lq
+    KD KP_LQ
+.ss_lf                          \ (pt: the burn is KP_LN particle units: with every particle given its life, the five or six units of
+    LDA jq_n                    \ the slots above the window could not step them all once a loop)
+    BNE sl_rq                   \ (rq: images queued: the ledger's way, as long.  Six cycles here, an even number: the units keep their phase)
+    LDA #KP_LN
+    STA sl_n
+.sl_0
+    LDX SQ_N                    \ (TK) the sound tick's items first, when the tail or the stub left the tick to this slot (main/sndl.6502 sq_end): a unit each,
+    BNE sl_it                   \ in the spr bank (spr/sndk.6502); they are done before snd_w1 below writes the divider they work out
+.sl_1
+    JSR kj_first                \ (its test finds nothing: the slot was entered with no image queued)
+.sl_r
+    KD KP_LI
+    DEC sl_n
+    BNE sl_0
+.sl_e
+    JSR SND_W1                  \ (st, plan section 58: the sound driver's divider written, a field whose window has not moved: here, at the
+                                \ slot's end, out of its burn; slot 7 when it has)
+\ ---- the pads (hot/costs.6502), last: what comes before them is where it is whatever they are
+    KBOXJ KP_LP
+.sl_rq
+    JMP rq_go
+.sm_2
+    JMP ipc_back                \ (fpl, plan section 73: KP_MV's pad is in the compare's time)
+.sl_it                          \ (TK) a unit that is one of the sound tick's items: as long as any other (the items' end pads: spr/sndk.6502 SK_PC, SK_PD)
+    DEC SQ_N
+    JSR sq_in
+    JMP sl_r
+.ss_6
+    JSR kj_first
+    JSR kj_first
+    KBOXJ KP_S6
+.ss_7                           \ (a field whose window has moved: the playfield's gate has called the strip build first)
+    JSR SND_W1                  \ (st, plan section 58: the sound driver's divider written, out of this slot's pads, KP_S7 and KP_S7KE; in a
+                                \ field whose window has not moved, at the end of the slot below the window)
+    LDA KB_REQ                  \ the game has begun a loop: the keyboard's matrix read (low's lw_kbd: main memory; back
+    BNE ss_7k                   \ in this bank when it returns), in place of this slot's unit; the slot as long either way
+    JSR kj_first
+.ss_7r
+    KBOXJ KP_S7
+.ss_7k
+    KD KP_S7KE                  \ (the keyboard's way has one pad at its end, kp_kbd's, for both kinds of field: what this kind has more)
+    JMP kp_kbc                  \ (the request answered, the columns' copy, the read, the summary and the packed keys: kp_kbd ends the slot)
+.ss_8
+    JSR kj_first
+    JSR kj_first
+    KBOXJ KP_S8
+.kp_tend
+ASSERT P% <= TH_AX
+CLEAR P%, IPC
+ORG TH_AX                       \ (o5) the AUX thunks: the same bytes in AUX (main/mkbanks.py copies them there)
+INCLUDE "spr/axth.6502"
+ASSERT P% <= &BF1F              \ (main/mkbanks.py copies &BEE0-&BF1E to AUX: from &BF1F to TH_PA the bytes are this bank's alone)
+ORG &BF1F
+\ (w10, finding 7: the scroll job's scan, hot/dx.6502 xe_run: its class test, here for the room; not timed code)
+\ xl_tc: A = a class (0-7): C = 1 if the record Y has a byte column of it: ((R_cl - 8 (A + 1)) AND 63) + R_n >= 57.  X, Y kept
+.xl_tc
+    ASL A
+    ASL A
+    ASL A
+    ADC #7                      \ (C = 0)
+    EOR #&FF
+    ADC R_cl,Y                  \ (C = 0)
+    AND #&3F
+    CLC
+    ADC R_n,Y
+    CMP #57
+    RTS
+.xl_t2n
+    CLC
+    RTS
+.kp_x1
+ASSERT P% <= TH_PA
+ORG TH_PA                       \ (pa) the particles' thunks: the same bytes in AUX (main/mkbanks.py)
+INCLUDE "spr/path.6502"
+\ (w10, finding 7) xl_t2: C = 1 if the record Y's lines meet the second strip's sixteen and it has a column of that strip's class
+.xl_t2
+    LDA xl_w2
+    SEC
+    SBC R_wl,Y
+    CMP R_hc,Y
+    BCC xl_t2c
+    LDA R_wl,Y
+    SBC xl_w2                   \ (C = 1)
+    CMP #16
+    BCS xl_t2n
+.xl_t2c
+    LDA xl_k2
+    BCC xl_tc                   \ (always)
+.kp_x2
+ASSERT P% <= GATE6

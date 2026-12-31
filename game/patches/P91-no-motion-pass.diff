@@ -1,0 +1,12 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -9344,6 +9344,8 @@
+ .not_scrolling_x
+ .elk_cleared_rows
+ ;;  done_scrolling                                                                ; X = 0 for y scrolling, X = 2 for x scrolling
++.L375B_0                        ; (P91) the pass with no motion: the byte it counts up and puts back, for want of an axis: the axis itself, which nothing else
++    LDA #strip_axis             ; reads (it was &00, dead scratch by P68, and so read here)
+ .L375B
+     STA strip_axis              ; Port: (was STA L10EB+1: the strip plotter is in the other bank now)
+     STA L378A+1 ; self modifying code                   ; use square_[x|y] variable depending on direction
+\ No newline at end of file

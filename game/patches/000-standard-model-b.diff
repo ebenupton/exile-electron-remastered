@@ -1,0 +1,893 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4,11 +4,7 @@
+ base_address=$100
+ 	
+ screen_width=64
+-IF SRAM
+-screen_size_pages=$40
+-ELSE
+ screen_size_pages=$20
+-ENDIF
+ 
+ IF screen_size_pages=$20:latch_b4=1:latch_b5=0
+ ELIF screen_size_pages=$28:latch_b4=0:latch_b5=1
+@@ -251,9 +247,6 @@
+ 
+ org base_address
+ 
+-IF SRAM
+-.sram_ram_begin
+-ENDIF
+ .main_begin
+ .wall_base_y_lookup
+     equb $00,$00,$00,$00,$00,$00,$00,$00
+@@ -370,11 +363,7 @@
+     equb $07,$0A,$03,$06,$97,$41,$01,$00,$00,$0F,$03; + &63 # water splashes
+     equb $07,$0A,$0F,$28,$97,$41,$00,$FF,$FF,$03,$03; + &6e # wind
+     equb $00,$00,$00,$00,$00,$00,$00,$00,$4C
+-IF SRAM
+-    equb                                     $F4
+-ELSE
+     equb                                     $DF
+-ENDIF
+     equb                                         $14 ; + &79 # (unused)
+     
+ particle_life_randomness_table=particle_tables+0
+@@ -1095,29 +1084,16 @@
+     equb $7A; seventeenth slot = target
+ .object_stack_x
+     equb $9B,$99,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-IF SRAM
+-    equb $B8
+-ELSE
+     equb $BC
+-ENDIF
+     equb     $65; eighteenth slot = waterfall (&65, &dc), for sound
+     
+ .object_stack_y_low
+ ;;  [TOM object_stack_y_low - 80 was 20]
+-IF SRAM
+-    equb $80,$20,$a1,$48,$5C,$5A,$AE,$0F,$4B,$6E,$Df,$46,$EF,$13,$13,$DC
+-ELSE
+     equb $80,$20,$94,$48,$5C,$5A,$AE,$0F,$4B,$6E,$D2,$46,$EF,$06,$06,$DC
+-ENDIF
+     equb $A4
+ .object_stack_y
+-IF SRAM
+     equb $3B,$3B,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+-    equb $02,$DC
+-ELSE
+-    equb $3B,$3B,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+     equb $04,$DC
+-ENDIF
+ .object_stack_flags
+ ;;  80 set = horizontal invert (facing left)
+ ;;  40 set = vertical invert (upside down)
+@@ -1129,23 +1105,11 @@
+     equb $81,$11,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01
+ .object_stack_palette
+ ;;  10 set = damaged
+-IF SRAM
+-    equb $7E,$39,$A2,$18,$81,$07,$75,$75,$75,$75,$9b,$78,$7e,$92,$8e,$92
+-ELSE
+     equb $7E,$39,$A6,$0B,$81,$FA,$68,$68,$68,$68,$8E,$6B,$82,$92,$81,$92
+-ENDIF
+ .object_stack_vel_x
+-IF SRAM
+-    equb $00,$00,$84,$56,$59,$45,$8C,$93,$36,$36,$3D,$7a,$7a,$7a,$7a,$AF
+-ELSE
+     equb $00,$00,$84,$49,$59,$45,$8C,$93,$36,$36,$3D,$6D,$6D,$6D,$6D,$AF
+-ENDIF
+ .object_stack_vel_y
+-IF SRAM
+-    equb $00,$10,$A7,$7a,$7a,$7a,$7a,$7a,$7a,$7a,$7a,$7a,$7a,$7a,$92,$20
+-ELSE
+     equb $00,$10,$A7,$6D,$6D,$6D,$6D,$6D,$6D,$6D,$6D,$6D,$6D,$6D,$92,$20
+-ENDIF
+ .object_stack_target
+ ;;  [TOM object_stack_target - 02 was 20]
+     equb $B0,$00,$F0,$F0,$B1,$B1,$B1,$B1,$B0,$B0,$31,$90,$31,$30,$31,$02
+@@ -1158,11 +1122,7 @@
+ .object_stack_supporting
+ ;;  [TOM object_stack_supporting - c9 was 09]
+     equb $86,$88,$88,$88,$88,$02,$08,$08,$09,$C9,$0C,$0A,$0D,$05
+-IF SRAM
+-    equb                                                         $0E
+-ELSE
+     equb                                                         $0D
+-ENDIF
+     equb                                                             $CE
+ .object_stack_timer
+     equb $CE,$0E,$CE,$0D,$0F,$CB,$05,$11,$05,$02,$43,$03,$0D,$05,$85,$05
+@@ -1566,11 +1526,7 @@
+ .plot_sprite_screen_address_offsets
+     equb $08
+     equb $EA
+-IF SRAM
+-    equb 8
+-ELSE
+     equb $04
+-ENDIF
+     equb $EA
+ .used_in_redraw_0ba1
+     equb $F0
+@@ -2742,11 +2698,7 @@
+     equb $07
+     equb $EA; (unused)
+ .screen_size_y
+-IF SRAM
+-    equb $07
+-ELSE
+     equb $03
+-ENDIF
+ 
+ ;; (unused)
+ ;; (unused)
+@@ -2754,10 +2706,8 @@
+ ;;  returns carry clear if onscreen, carry set if offscreen
+ .is_object_offscreen
+     STY zp_various_9b ; radius
+-IF SRAM=0
+     INC zp_various_9b ; radius
+     INC zp_various_9b ; radius
+-ENDIF
+     LDX #$02 ; in y direction first (X = 2), then x direction (X = 0)
+ .L1125
+     LDA screen_offset_x,X ; X = 2, &0b97 screen_offset_y; X = 0, &0b95 ; screen_offset_x
+@@ -2775,10 +2725,8 @@
+     CLC
+     ADC zp_various_9b ; radius                                        ; is (screen_size + screen_offset - object + radius) < 0
+     BMI object_is_offscreen                         ; if so, object is offscreen
+-IF SRAM=0
+     DEC zp_various_9b ; radius
+     DEC zp_various_9b ; radius                                        ; smaller radius in x direction
+-ENDIF
+     DEX
+     DEX
+     BEQ L1125 ; and do it again for x direction
+@@ -3121,26 +3069,7 @@
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-
+-IF SRAM
+-.M129B
+-    bit $fe6d                   ; test user VIA IFR
+-    bvc M12B8                   ; branch taken if not T1 interrupt
+ 
+-; set T1 to smp_next_delay<<7. 
+-
+-    lda #0                      ; 
+-    lsr smp_next_delay          ; C = smp_next_delay bit 0
+-    ror a                       ; LO(smp_next_delay<<7)
+-    sta $fe64                   
+-    lda smp_next_delay          ; HI(smp_next_delay<<7) 
+-    sta $fe65
+-    lda smp_next_volume_cmd     ; get next value to write - either
+-                                ; silence or appropriate volume command
+-    jsr push_sound_to_chip      ; do it
+-    jsr smp_next_byte           ; prepare next byte
+-.M12B8
+-ENDIF
+ .L12A3
+     JMP leave_interrupt
+ .irq_routine
+@@ -3151,11 +3080,7 @@
+     TXA
+     PHA
+     BIT $FE4D ; get system VIA interrupt flag register
+-IF SRAM
+-    bpl M129B
+-ELSE
+     BPL L12A3 ; has the VIA caused an interrupt? if not, leave
+-ENDIF
+     LDA #$7F
+     STA $FE4D ; set system VIA interrupt flag register
+     BVC L12C8
+@@ -3545,18 +3470,11 @@
+ .scroll_offset_x
+     equb $00
+ .something_scrolly_y
+-IF SRAM
+-    equb $04
+-ELSE
+     equb $02
+-ENDIF
+ .scroll_offset_y
+     equb $00
+ .player_object_number
+     equb $00
+-IF SRAM
+-.M14E1
+-ENDIF
+ .always_zero
+     equb $00
+ .call_object_handlers_when_redrawing_screen
+@@ -3630,16 +3548,6 @@
+ 
+ .focus_on_player_maybe
+     LSR consider_secondary_stack_objects            ; don't
+-IF SRAM
+-    lsr M1191
+-    bit M1191
+-    bvc focus_on_player_maybe2
+-    lda #0
+-    sta scroll_x_direction
+-    sta scroll_y_direction
+-    rts
+-.focus_on_player_maybe2
+-ENDIF
+     JSR get_object_centre                           ; get centre of player
+     LDX #$00 ; first, x direction
+     JSR do_someting_in_one_direction_scrolls
+@@ -3700,11 +3608,7 @@
+     STA screen_start_square_y_low
+     LDA this_object_y_centre_OR_particle_y
+     SEC
+-IF SRAM
+-    sbc #$03
+-ELSE
+     SBC #$01
+-ENDIF
+     STA screen_start_square_y
+     LDA this_object_x_centre_OR_particle_x
+     SBC #$04
+@@ -3717,17 +3621,9 @@
+     JSR set_screen_start_address
+     LDA screen_start_square_y
+     CLC
+-IF SRAM
+-    adc #$08
+-ELSE
+     ADC #$04
+-ENDIF
+     STA screen_start_square_y
+-IF SRAM
+-    ldx #$10
+-ELSE
+     LDX #$08
+-ENDIF
+ .L15B8
+     STX other_object_minus_10_OR_this_object_width_divided_32
+     JSR refocus_on_player
+@@ -3849,18 +3745,10 @@
+     ASL zp_various_9c
+     ROL A
+     BCS L167F
+-IF SRAM
+-    cmp #$00
+-ELSE
+     CMP #$80
+-ENDIF
+     BCC L1681
+ .L167F
+-IF SRAM
+-    sbc #$00
+-ELSE
+     SBC #$80
+-ENDIF
+ .L1681
+     DEY
+     BNE L1676
+@@ -3919,11 +3807,7 @@
+     LDA water_level
+     SBC screen_start_square_y
+     BCC L1711
+-IF SRAM
+-    cmp #$08
+-ELSE
+     CMP #$04
+-ENDIF
+     BCS L1710
+     STA zp_various_9d
+     LDA zp_various_9c
+@@ -3938,11 +3822,7 @@
+     SEI
+     STA water_level_interrupt
+     LDA zp_various_9d
+-IF SRAM
+-    adc #$07
+-ELSE
+     ADC #$17
+-ENDIF
+     STA water_level_on_screen
+     CLI
+     RTS
+@@ -5003,15 +4883,6 @@
+     STA object_stack_timer,X
+     CPX player_object_number
+     BNE L1DFA
+-IF SRAM
+-    cpx M14E1
+-    beq M1E1F
+-    lda M14E1
+-    sta player_object_number
+-    sec
+-    ROR M1191
+-.M1E1F
+-ENDIF
+     JSR focus_on_player_maybe
+     JSR refocus_on_player
+     JSR redraw_screen
+@@ -5414,11 +5285,7 @@
+     BMI L2077
+     RTS
+ .L2057
+-IF SRAM
+-    cmp #$08
+-ELSE
+     CMP #$04
+-ENDIF
+     BCC L2063
+     BNE L207D
+     CPY #$00
+@@ -5619,11 +5486,7 @@
+     SBC screen_start_square_y
+     CLC
+     ADC #$01
+-IF SRAM
+-    cmp #$0a
+-ELSE
+     CMP #$06
+-ENDIF
+     BCS L218B
+     BIT zp_various_a0 ; particle_flags
+     BPL L21D7 ; if flags & &80, then:
+@@ -6121,18 +5984,10 @@
+     JSR is_this_object_damaged                      ; is the object damaged?
+     BCC L24A5 ; if not, leave
+ .scream
+-IF SRAM
+-    jsr increment_timers
+-    and #3
+-    tax
+-    inx                         ; 1,2,3,4 - various sounds of pain
+-    jsr smp_play
+-ELSE
+     JSR play_sound
+     equb $33,$03,$2D,$24; sound data
+     JSR play_sound                                  ; scream!
+     equb $33,$03,$2B,$25; sound data
+-ENDIF
+ .L24A5
+     RTS
+ ;;  A = damage, Y = object to damage
+@@ -6745,15 +6600,7 @@
+     STA $7F08,Y
+     INY
+ .L28C3
+-IF SRAM
+-; $f3-$c4=$2f 47
+-;
+-; Stuff between $24a6 and $313e in ExileB is 47 bytes offset in
+-; ExileMC, so this is probably from that...
+-    STA $01f3,Y
+-ELSE
+     STA $01C4,Y ; actually STA &xxc4,Y; modified by 28c9
+-ENDIF
+     INY
+     BNE L28C3
+     INC L28C3+2 ; self modifying code
+@@ -7179,17 +7026,9 @@
+ .maximum_scroll_x_offset
+     equb $02
+ .minimum_scroll_y_offset
+-IF SRAM
+-    equb $fe
+-ELSE
+     equb $FC
+-ENDIF
+ .maximum_scroll_y_offset
+-IF SRAM
+-    equb $02
+-ELSE
+     equb $04
+-ENDIF
+ .scroll_viewpoint
+     TXA
+     SEC
+@@ -7875,39 +7714,7 @@
+     EOR #$80
+     STA this_object_angle
+     RTS
+-IF SRAM
+-.M316C
+-ENDIF
+     equb $00; (unused)
+-IF SRAM
+-.M316D
+-    lda gun_aim_value
+-    eor #$3f
+-    bne M31A4
+-    lda keys_pressed+shift_key_index
+-    and keys_pressed+boost_key_index
+-    bpl M31A4
+-    lda keys_pressed+f8_key_index
+-    and #$e0
+-    beq M31A4
+-    lda keys_pressed+f8_key_index
+-    and #$18
+-    bne M31A4
+-    lda keys_pressed+f8_key_index
+-    and #7
+-    beq M31A4
+-.M3190
+-    inc M316C
+-    lda M316C
+-    and #$f
+-    tax
+-    lda object_stack_y,x
+-    beq M3190
+-    stx M14E1
+-    jsr play_middle_beep
+-.M31A4:
+-    rts
+-ENDIF
+ 
+ ;;  unused code
+     LDA switch_effects_table,Y
+@@ -8571,11 +8378,7 @@
+     JSR make_positive
+     STA zp_various_9d ; tmp
+     LDA object_stack_y,Y
+-IF SRAM
+-    sbc #$03
+-ELSE
+     SBC #$01
+-ENDIF
+     SBC screen_start_square_y                         ; object_y - 1 - screen_y
+     JSR make_positive
+     ADC zp_various_9d ; tmp
+@@ -8604,17 +8407,9 @@
+     equb $00,$C0
+ .scroll_square_offset_y
+     equb $00
+-IF SRAM
+-    equb $07
+-ELSE
+     equb $03
+-ENDIF
+ .scroll_screen_address_offsets
+-IF SRAM
+-    equb $00,$3E,$3C,$3A
+-ELSE
+     equb $00,$1E,$1C,$1A
+-ENDIF
+ .los_consider_water
+     equb $00
+ .door_data_pointer_store
+@@ -8791,11 +8586,7 @@
+     LSR A
+     LSR A
+     STA scroll_width            ; get the width of the scrolled area
+-IF SRAM
+-    ldx #$21
+-ELSE
+     LDX #$11
+-ENDIF
+     SEC
+     LDA screen_offset
+     BIT scroll_square_x_velocity_high
+@@ -8827,11 +8618,7 @@
+     STA screen_address+1
+     DEX
+     BNE L36C9 ; repeat until we've cleared the edge
+-IF SRAM
+-    ldy #$08
+-ELSE
+     LDY #$04 ; strip length = 4 squares
+-ENDIF
+     LDA #square_y ; when redrawing strip, increase &97 square_y
+     LDX #$02 ; scroll in X
+     BNE L375B ; done_scrolling
+@@ -9200,14 +8987,9 @@
+     RTS
+ ;;  (unused)
+     equb $00
+-IF SRAM
+-    equb $00
+-ENDIF
+     equs "(C) 1989BEEBSOFT"
+     equb $00
+-IF SRAM=0
+     equb $00
+-ENDIF
+ .unknown_lookup_3962
+     equb $32,$80,$80,$20,$20,$20,$80
+ .unknown_lookup_3969
+@@ -9926,203 +9708,13 @@
+     STA this_object_ty
+ .L3E0D
+     RTS
+-IF SRAM=0
+     RTS
+-ENDIF
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-
+-IF SRAM
+-.sram_ram_end
+-org $99ec
+-.sram_rom_begin
+-ENDIF
+-
+-IF SRAM
+-
+-; X = sound to play
+-.smp_play
+-    PHP 
+-    TYA 
+-    PHA 
+-    CPX smp_current_sound       ; compare to existing sound being
+-                                ; played, if any
+-    BCS M3EC7                   ; branch taken if new sound id is g/e
+-                                ; (so I guess sound ID encodes
+-                                ; priority too...)
+-    JSR get_object_distance_from_screen_centre
+-    CMP #$20
+-    BCS M3EC7                   ; cull by distance - branch taken if
+-                                ; object is too far away
+-    LSR A                       ; scale to 0-15 to get volume - 0
+-                                ; (near)=max, 15 (far)=silence
+-    ORA #$90                    ; mask in sound chip command: set tone
+-                                ; 3 volume
+-    STA smp_default_volume_cmd  ; save this
+-    STX smp_current_sound       ; save playing sound id
+-    TXA 
+-    ASL A                       ; sound id * 2
+-    TAX                         ; X = sound id * 2
+-    SEI
+-
+-;; book channel 3 for the sample playback
+-
+-    LDA #$02
+-    STA sound_max_channels
+-    LDA #$00
+-    STA sound_duration_low+3
+ 
+-;; get address of sample data and pop it in M3EE4. (TOC is 7 words at
+-;; $8100.)
+ 
+-    CLC 
+-    LDA $8100,X
+-    ADC #$00
+-    STA smp_prepare_byte+1
+-    LDA $8101,X
+-    ADC #$81
+-    STA smp_prepare_byte+2
+ 
+-;; set up user VIA
+-
+-    LDA #%11000000              ; enable T1
+-    STA $FE6E                   ; enable user VIA T1
+-
+-;; a frequency of 1 sets the chip constantly outputting +1 on that
+-;; channel - the volume is then be tweaked to get the desired
+-;; waveform. It's only 1 byte to change the volume.
+-
+-    LDA #$81                    ; tone 3 frequency = xxxxxx001
+-    JSR push_sound_to_chip
+-    LDA #$00                    ; tone 3 frequency = 000000001
+-    JSR push_sound_to_chip
+-
+-;; set T1 to $0001 to get an IRQ just after the PHP below.
+-
+-    LDX #$01
+-    STX $FE64
+-    DEX 
+-    STX $FE65
+-    JSR smp_prepare_byte                        ; get first sample data byte
+- .M3EC7
+-    PLA
+-    TAY
+-    PLP
+-    RTS
+-
+-.smp_next_delay
+-    equb $00
+-
+-;; Volume command to set on next T1 IRQ
+-.smp_next_volume_cmd
+-    equb $00
+-
+-;; Last byte retrieved from the sample data
+-.smp_byte
+-    equb $00
+-
+-;; If bit 7 is set, the high nybble of smp_byte has been processed (N
+-;; samples of silence) and the low nybble (N samples of noise) needs
+-;; doing. Otherwise, fetch a new byte.
+-.smp_do_low_nybble
+-    equb $00
+-
+-;; Default volume command to use, based on object distance
+-.smp_default_volume_cmd
+-    equb $00
+-
+-;; Seemingly unused
+-.M9A47
+-    equb $00
+-
+-;; Current sound being played, or $ff for none
+-.smp_current_sound
+-    equb $ff
+-
+-
+-;; Sample data format is a series of bytes, arranged as two nybbles
+-;; each, encoding a ~7812Hz sample.
+-;;
+-;; If the byte is 0, that's the end of the data.
+-;;
+-;; If the low nybble is 15, the entire byte encodes 15-255 samples of
+-;; silence.
+-;;
+-;; Otherwise, the high nybble encodes the number of samples of
+-;; silence, and the low nybble encodes the number of samples of
+-;; non-silence.
+-
+-.smp_next_byte
+-    BIT game_paused
+-    BPL smp_prepare_byte        ; taken if game paused
+-    BIT smp_do_low_nybble               ; do next nybble, or advance to next byte
+-    BMI smp_low_nybble                  ; branch taken if doing next nybble
+-    
+-;; fetch next byte of data with preincrement
+-
+-    INC smp_prepare_byte+1
+-    BNE smp_prepare_byte
+-    INC smp_prepare_byte+2
+-.smp_prepare_byte LDA $8100     ; filled in with actual address of next byte
+-
+-    BEQ smp_playback_done       ; if data byte was 0, sample is done
+-    STA smp_byte                ; save data byte
+-    AND #$0F                    ; get low nybble
+-    CMP #$0F
+-    LDA smp_byte                ; get data byte
+-    BCS smp_silence             ; taken if low nybble 15 - it's
+-                                ; silence, and entire data byte is the
+-                                ; delay
+-
+-;; get high nybble
+-
+-    LSR A                       ; >>1
+-    LSR A                       ; >>2
+-    LSR A                       ; >>3
+-    LSR A                       ; >>4
+-    BEQ smp_low_nybble          ; taken if high nybble is 0
+-
+-;; (data&15)<15&&(data&0xf0)!=0
+-
+-    SEC 
+-    ROR smp_do_low_nybble       ; do low nybble next time
+-    
+-.smp_silence
+-    LDY #$9F                    ; silence (tone 3 volume = %1111)
+-    JMP M3F0F                   ; tut... why not BNE?
+-    
+-.smp_low_nybble
+-    LDA smp_byte                ; get data byte
+-    AND #$0F                    ; get bottom 4 bits
+-    LSR smp_do_low_nybble       ; fetch a new byte next time
+-    LDY smp_default_volume_cmd  ; get volume command to use
+-.M3F0F
+-    STA smp_next_delay          ; 
+-    BIT volume                  ; sound on?
+-    BMI M3F19                   ; taken if so
+-    LDY #$9F                    ; volume command = silence
+-.M3F19
+-    STY smp_next_volume_cmd     ; save volume command
+-    RTS
+-    
+-.smp_playback_done
+-    LDA #$7F                    ; disable all user VIA interrupts
+-    STA $FE6E                   ; disable all user VIA interrupts
+-
+-;; back to 3 channels again
+-
+-    LDA #$00
+-    STA sound_duration+3
+-    STA sound_duration_low+3
+-    LDA #$03
+-    STA sound_max_channels
+-    LDA #$FF
+-    STA smp_current_sound
+-    RTS 
+-
+-ENDIF
+-
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+@@ -11771,13 +11363,8 @@
+     LDA timer_4
+     LSR A
+     BNE L4815 ; once every &80 cycles
+-IF SRAM
+-    ldx #6                      ; ALIEN DIE
+-    jsr smp_play
+-ELSE
+     JSR play_sound                                  ; make a noise
+     equb $33,$F3,$63,$E3; sound data
+-ENDIF
+ .L4815
+     LDA timer_1
+     CMP #$40 ; three out of four times,
+@@ -11817,13 +11404,8 @@
+     JSR increment_timers
+     LSR A
+     BNE L485F
+-IF SRAM
+-    ldx #5                      ; DESTROY
+-    jsr smp_play
+-ELSE
+     JSR play_sound
+     equb $17,$03,$68,$A3; sound data
+-ENDIF
+ .L485F
+     LDA #$13 ; &13 = icer bullet
+ .gain_energy_fire_and_thrust_towards_player
+@@ -12071,16 +11653,6 @@
+     STY object_held                                   ; if so, it jumps into the player's hands
+ .not_supporting_fluffy
+     ROR object_being_fired                          ; clear object_being_fired
+-IF SRAM
+-.M4B41
+-    lda #$fe
+-    beq M4B4F
+-    inc M4B41+1
+-    bne M4B4F
+-    ldx #0                      ; welcome to the land of the exile
+-    jsr smp_play
+-.M4B4F
+-ENDIF
+     LDA this_object_x
+     CMP #$76 ; if player_x >= &76
+     ROR player_east_of_76                           ; then set player_east_of_76
+@@ -12130,9 +11702,6 @@
+     equb $17,$03,$11,$04; sound data
+     JSR handle_explosion                                ; create particles for discharge device
+ .L4A87
+-IF SRAM
+-    JSR M316D
+-ENDIF
+     RTS
+ 
+ 
+@@ -12957,12 +12526,7 @@
+ .explosion_remove_object
+     JMP mark_this_object_for_removal
+ 
+-IF SRAM
+-; I have no idea what this is.
+-incbin "exilemc_data.dat"
+-ELSE
+     equb $F3,$97,$52,$4A; (unused?)
+-ENDIF
+     
+ .map_data
+     equb $95,$B6,$19,$EF,$6F,$6E,$70,$5E,$D4,$A9,$A9,$57,$6D,$06,$6E,$ED
+@@ -13449,10 +13013,6 @@
+     LDA crtc_data,X ; push &14 to
+     STA $FE20 ; video ULA control register (20 columns, 2Mhz)
+     JMP intro2
+-IF SRAM
+-    equb $00
+-    equb $00
+-ENDIF
+ .crtc_data
+ equb $14                        ; ula
+ equb $7F                        ; r0
+@@ -13463,19 +13023,11 @@
+ equb $26                        ; r4
+ equb $00                        ; r5
+ equb (screen_size_pages*256)/(screen_width*8) ; r6
+-IF SRAM
+-equb $23                        ; r7
+-ELSE
+ equb $1B                        ; r7
+-ENDIF
+ equb $00                        ; r8
+ equb $07                        ; r9
+ .main_end
+ 
+-IF SRAM
+-align 16
+-.sram_init2_end
+-ENDIF
+ 
+ if SRAM=0 AND P%>&6100:PRINT ~P%:ERROR "too much code!":ENDIF
+ PRINT &6000-program_top,"byte(s) free"
+@@ -13487,9 +13039,6 @@
+ 
+ org load_address+(P%-base_address)
+ 
+-IF SRAM
+-.sram_init_begin
+-ENDIF
+ 
+ .intro
+     SEI
+@@ -13553,58 +13102,7 @@
+     JSR push_sound_to_chip
+     DEX
+     BPL L726C
+-IF SRAM
+-    ldx #$0f
+-.M7707
+-    lda #$0f
+-    sta $fe62
+-    stx $fe60
+-    stx $fe32
+-    stx $fe30
+-    ldy #$00
+-    sty intro_two
+-    lda #$a0
+-    sta intro_three
+-.M771D
+-    lda #$aa
+-    sta (intro_two),Y
+-    cmp (intro_two),Y
+-    bne M7758
+-    lda #$55
+-    sta (intro_two),Y
+-    cmp (intro_two),Y
+-    bne M7758
+-    iny
+-    bne M771D
+-    inc intro_two+1
+-    lda intro_two+1
+-    cmp #$c0
+-    bcc M771D
+-    tya
+-.M7739
+-    sta $8000,Y
+-    dey
+-    bne M7739
+-.M773F
+-    lda sram_ram_end,Y          ; the files are concatenated...
+-.M7742
+-    sta sram_rom_begin,Y
+-    iny
+-    bne M773F
+-    inc M773F+2
+-    inc M7742+2
+-    lda M773F+2
+-    cmp #HI(sram_rom_end-sram_rom_begin+sram_ram_end+255)
+-    bcc M773F
+-ENDIF
+     JMP intro1
+-IF SRAM
+-.M7758
+-    dex
+-    bpl M7707
+-.M775B
+-    jmp M775B
+-ENDIF
+ .startup_sound
+     equb $FF,$DF,$BF,$9F,$00
+ if SRAM
+@@ -13613,9 +13111,6 @@
+     equb $14,$01,$89
+ .intro_end
+ 
+-IF SRAM
+-.sram_init_end
+-ENDIF
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+@@ -13740,12 +13235,5 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-IF SRAM
+-  SAVE "S.RAM",sram_ram_begin,sram_ram_end,intro,load_address
+-  SAVE "S.ROM",sram_rom_begin,sram_rom_end
+-  SAVE "S.INIT2",sram_init2_begin,sram_init2_end
+-  SAVE "S.INIT",sram_init_begin,sram_init_end
+-ELSE
+   SAVE "B.MAIN",main_begin,main_end,intro,load_address
+   SAVE "B.INTRO",intro,intro_end
+-ENDIF

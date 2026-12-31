@@ -1,0 +1,300 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -1857,6 +1857,7 @@
+     STA this_object_tx   ; set the player's teleport position to match
+     LDA teleports_y,Y
+     STA this_object_ty
++    JSR p_wb_mark               ; (P19: this_object_tx and _ty are written: the write-back must store its group)
+     JSR play_teleport_noise
+     ;; Fall through to mark_this_object_as_teleporting
+ }
+\ No newline at end of file
+@@ -4750,31 +4751,37 @@
+     STA object_stack_vel_x,X
+     LDA this_object_y_low
+     STA object_stack_y_low,X
+-    LDA this_object_sprite
+-    STA object_stack_sprite,X
+     LDA this_object_palette
+     STA object_stack_palette,X
+-    LDA this_object_type
+-    STA object_stack_type,X
+-    LDA this_object_data_pointer ; ; this_object_data_pointer
+-    STA object_stack_data_pointer,X
+     LDA this_object_target
+     AND #$E0
+     ORA this_object_target_object
+     STA object_stack_target,X
+-    LDA this_object_tx
+-    STA object_stack_tx,X
+     LDA this_object_energy
+     STA object_stack_energy,X
+-    LDA this_object_ty
+-    STA object_stack_ty,X
+-    LDA this_object_supporting
+-    ORA #$80
+-    STA object_stack_supporting,X
+     LDA this_object_extra
+     STA object_stack_extra,X
+     LDA this_object_timer
+     STA object_stack_timer,X
++    LDA this_object_supporting
++    ORA #$80
++    STA object_stack_supporting,X                     ; (P19: last, so that N = 1 from the ORA: the branch below is always taken)
++.p_wb_j
++    BMI p_wb_clean              ; SMC: the offset.  p_wb_clean - p_wb_grp as assembled; 0 (on into p_wb_grp) once p_wb_mark or an in-line mark has run
++.p_wb_grp                       ; (P19) the five fields that only marked stores change: sprite, type, data_pointer, tx, ty
++    LDA this_object_sprite
++    STA object_stack_sprite,X
++    LDA this_object_type
++    STA object_stack_type,X
++    LDA this_object_data_pointer
++    STA object_stack_data_pointer,X
++    LDA this_object_tx
++    STA object_stack_tx,X
++    LDA this_object_ty
++    STA object_stack_ty,X
++    LDA #p_wb_clean-p_wb_grp
++    STA p_wb_j+1                ; (the group is written: clean again)
++.p_wb_clean
+     CPX player_object_number
+     BNE L1DFA
+     JSR focus_on_player_maybe
+\ No newline at end of file
+@@ -5229,6 +5236,10 @@
+     TYA
+     STA object_stack_target,Y                     ; store target = object's own number
+     LDA #$00
++    CPY current_object          ; (P19: this routine writes slot Y's sprite, data_pointer and type: a mark if Y is the object being
++    BNE p_rsv_n                 ; processed; A = 0 is the mark; the flags are dead: TXA, the range search's CMP and CLC follow)
++    STA p_wb_j+1
++.p_rsv_n
+     STA object_stack_data_pointer,Y
+     STA object_stack_extra,Y
+     STA object_stack_timer,Y                       ; store timer = 0
+\ No newline at end of file
+@@ -6509,7 +6520,7 @@
+     LDA square_y
+     STA object_stack_y,Y
+     STA object_stack_ty,Y
+-    RTS
++    JMP p_wb_mark_y             ; (P19: slot Y's tx and ty are written; was RTS)
+ ; Area: hot
+ .store_object_x_y_in_stack
+     LDA this_object_x
+\ No newline at end of file
+@@ -6523,7 +6534,46 @@
+     STA this_object_tx
+     LDA object_stack_y,X
+     STA this_object_ty
++    JMP p_wb_mark               ; (P19: tx and ty are written; was RTS)
++.p_wb_mark_y                    ; (P19) a store to slot Y's row of a group table (sprite, type, data_pointer, tx, ty): a mark if Y is
++    PHP                         ; the object being processed.  Every register and flag is kept
++    CPY current_object
++    BEQ p_wb_mk
++    PLP
+     RTS
++.p_wb_mark                      ; (P19) a group field of the object being processed has been written: its write-back stores the group
++    PHP
++.p_wb_mk
++    PHA
++    LDA #$00
++    STA p_wb_j+1                ; SMC: the write-back's BMI goes on into p_wb_grp (which puts the offset back)
++    PLA
++    PLP
++    RTS
++.p_wbs_type                     ; (P19) the stubs: the store a hot site made, then the mark
++    STA this_object_type
++    JMP p_wb_mark
++.p_wbs_dp
++    STA this_object_data_pointer
++    JMP p_wb_mark
++.p_wbd_dp
++    DEC this_object_data_pointer
++    JMP p_wb_mark               ; (the PHP is after the DEC: its N and Z go back)
++.p_wbs_tx
++    STA this_object_tx
++    JMP p_wb_mark
++.p_wbs_ty
++    STA this_object_ty
++    JMP p_wb_mark
++.p_wbs_type_y
++    STA object_stack_type,Y
++    JMP p_wb_mark_y
++.p_wbs_dp_y
++    STA object_stack_data_pointer,Y
++    JMP p_wb_mark_y
++.p_wbs_tx_y
++    STA object_stack_tx,Y
++    JMP p_wb_mark_y
+ ; Area: hot
+ .store_object_tx_ty_to_seventeenth_stack_slot
+     LDX #$10 ; seventeenth slot is used for targetting
+\ No newline at end of file
+@@ -8525,7 +8575,7 @@
+     RTS
+ ;;  A = object type
+ .convert_object_to_another
+-    STA this_object_type                              ; store new object type
++    JSR p_wbs_type              ; (P19: STA this_object_type, marked) store new object type
+     TAY
+     LDA object_sprite_lookup+101,Y ; object_palette_lookup
+     AND #$7F
+\ No newline at end of file
+@@ -8542,6 +8592,8 @@
+     BEQ L3285 ; if so, leave
+     STA this_object_sprite
+     TAY
++    LDA #$00                    ; (P19: the sprite is written: the mark, in line; A is dead: loaded below)
++    STA p_wb_j+1
+     LDA this_object_height
+     SEC
+     SBC sprite_height_lookup,Y
+\ No newline at end of file
+@@ -9939,7 +9991,7 @@
+     BIT something_x_acc
+     JSR make_negative
+     ADC this_object_x
+-    STA this_object_tx
++    JSR p_wbs_tx                ; (P19: STA this_object_tx, marked; A and C are kept for the ADC below)
+ .L3AFC
+     ADC timer_4                                       ; increment_timers inlined (hot caller)
+     ADC timer_1
+\ No newline at end of file
+@@ -10520,7 +10572,7 @@
+     LDA square_x
+     STA this_object_tx
+     LDA square_y
+-    STA this_object_ty
++    JSR p_wbs_ty                ; (P19: STA this_object_ty, marked: for the tx store above too)
+ .L3E0D
+     RTS
+ 
+\ No newline at end of file
+@@ -10684,7 +10736,7 @@
+     SBC #$00
+     STA object_stack_extra,Y
+     LDA zp_various_a3
+-    STA object_stack_tx,Y
++    JSR p_wbs_tx_y              ; (P19: STA object_stack_tx,Y, marked if Y is the object being processed: for the ty store above too)
+ .L3EE2
+     RTS
+ ;;  called with:
+\ No newline at end of file
+@@ -10857,7 +10909,7 @@
+     JSR pull_objects_in_from_tertiary_stack
+     LDA #$49 ; &49 = placeholder
+     STA object_stack_type,Y
+-    RTS
++    JMP p_wb_mark_y             ; (P19: slot Y's type is written; was RTS)
+ ; Area: hot
+ ;;  called with:
+ ;;  A, X = &bc this_object_data
+\ No newline at end of file
+@@ -10972,7 +11024,7 @@
+ .L407E
+     STA object_stack_y_low,Y
+     LDA new_object_data_pointer
+-    STA object_stack_data_pointer,Y
++    JSR p_wbs_dp_y              ; (P19: STA object_stack_data_pointer,Y, marked if Y is the object being processed)
+     TAX
+     LDA background_objects_data,X                    ; mark the object as being onscreen
+     AND #$7F
+\ No newline at end of file
+@@ -11056,6 +11108,7 @@
+     STA this_object_data_pointer ; this_object_supporting                       ; store damage in this_object_supporting
+     LDA #$44 ; &44 = explosion
+     STA this_object_type                              ; change to an explosion
++    JSR p_wb_mark               ; (P19: data_pointer and type are written)
+ .explode_without_sound_or_damage
+     LDA #$CE
+     STA explosion_timer
+\ No newline at end of file
+@@ -12340,8 +12393,7 @@
+     RTS
+ .convert_to_coronium_boulder
+     LDA #$55 ; &55 = coronium boulder
+-    STA object_stack_type,Y
+-    RTS
++    JMP p_wbs_type_y            ; (P19: STA object_stack_type,Y : RTS, marked if Y is the object being processed)
+ ; Area: cold
+ ;;  called with:
+ ;;  X = this_object_data
+\ No newline at end of file
+@@ -12379,6 +12431,7 @@
+     ADC #$1C
+     TAY
+     STA this_object_sprite
++    JSR p_wb_mark               ; (P19: the sprite is written)
+     ; (X = 0 not needed: dead)
+     JMP change_object_width
+     
+\ No newline at end of file
+@@ -12465,7 +12518,7 @@
+     BPL L48C0 ; if so, leave
+     JMP o_c28a                   ; (g84: outlined, rare: o_c28a)
+ .teleport_away
+-    STA this_object_ty
++    JSR p_wbs_ty                ; (P19: STA this_object_ty, marked)
+     JMP mark_this_object_as_teleporting
+ ; Area: cold
+ .clawed_robot_minimum_energy_lookup
+\ No newline at end of file
+@@ -12570,6 +12623,7 @@
+     JSR can_object_trigger_switch                   ; is that something sufficiently heavy?
+ .L49A3
+     ROR this_object_tx                                ; if so, mark the switch as touched
++    JSR p_wb_mark               ; (P19: tx is written; N for the BPL is kept)
+     BPL switch_not_pressed
+     LDA this_object_tx
+     ASL A ; has the switch been recently touched?
+\ No newline at end of file
+@@ -12746,7 +12800,7 @@
+     INC player_bullet
+     JSR explode_without_sound_or_damage         ; discharge device
+     LDA #$0A
+-    STA this_object_data_pointer                        ; damage ?
++    JSR p_wbs_dp                ; (P19: STA this_object_data_pointer, marked) damage ?
+     JSR play_sound2                                     ; play sound for discharge device
+     equb $17,$03,$11,$04; sound data
+     JSR handle_explosion                                ; create particles for discharge device
+\ No newline at end of file
+@@ -12905,7 +12959,7 @@
+     BCS handle_bush                                 ; if set, remain stationary
+ .L4B7F
+     LDA this_object_data
+-    STA this_object_type
++    JSR p_wbs_type              ; (P19: STA this_object_type, marked)
+     LDA #$FF
+     STA this_object_energy
+     RTS
+\ No newline at end of file
+@@ -13215,6 +13269,8 @@
+     STA this_object_vel_x,X
+     TYA
+     STA this_object_tx
++    LDY #$00                    ; (P19: tx is written: the mark, in line; Y is dead to dd_data's LDY, the flags to the ADC)
++    STY p_wb_j+1
+     CLC
+     ADC #$10
+     STA this_object_x_low,X
+\ No newline at end of file
+@@ -13338,6 +13394,7 @@
+     STA object_stack_tx,Y                            ; start teleporting the object
+     LDA teleport_destinations_y,X
+     STA object_stack_ty,Y
++    JSR p_wb_mark_y             ; (P19: slot Y's tx and ty are written)
+     JSR mark_stack_object_as_teleporting
+     JSR set_object_velocities                   ; set the object velocities to those of the beam
+     JSR play_teleport_noise
+\ No newline at end of file
+@@ -13627,7 +13684,7 @@
+     JSR add_particles
+     LDA this_object_data_pointer                      ; data_pointer is used as a timer
+     BEQ explosion_remove_object                     ; when it runs out, remove the explosion
+-    DEC this_object_data_pointer
++    JSR p_wbd_dp                ; (P19: DEC this_object_data_pointer, marked)
+     LDA timer_4
+     AND #$07
+     CMP this_object_data_pointer                      ; towards the end of the explosion,
+\ No newline at end of file

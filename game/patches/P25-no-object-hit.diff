@@ -1,0 +1,34 @@
+--- a/exile.6502
++++ b/exile.6502
+@@ -4231,18 +4231,25 @@
+     STA this_object_flags
+     LDA object_collision_with_other_object_top_bottom
+     TAX
+-    ASL A
+-    ORA wall_collision_top_minus_bottom ; wall_collision_count_bottom
+-    STA wall_collision_top_minus_bottom ; wall_collision_count_bottom
++    BNE p_np2_c                     ; (R3-05) another object was hit (rare): the sums, out of line below
++    LDA wall_collision_top_minus_bottom ; none: the byte is as it was (ASL of 0, ORA, STA: nothing), and N is its bit 7
+     BMI L1B98                       ; (N is the stored byte's bit 7: no BIT needed)
+-    TXA
+-    ORA wall_collision_bottom_minus_top
++    LDA wall_collision_bottom_minus_top ; (TXA : ORA with X = 0)
++.p_np2_j
+     STA any_collision_top_bottom    ; (N is any's bit 7: no BIT needed)
+     BPL static_object
+     LDA this_object_flags
+     ORA #$02 ; set flags & &02 if a collision has occurred
+     STA this_object_flags
+     BNE static_object
++.p_np2_c                            ; (R3-05) out of line: A = X = the object collision byte, not 0
++    ASL A
++    ORA wall_collision_top_minus_bottom ; wall_collision_count_bottom
++    STA wall_collision_top_minus_bottom ; wall_collision_count_bottom
++    BMI L1B98                       ; (N is the stored byte's bit 7: no BIT needed)
++    TXA
++    ORA wall_collision_bottom_minus_top
++    JMP p_np2_j                     ; (N is the ORA's: STA and JMP keep it)
+ .p_nhy_c                            ; out of line: carry out of the y_max_low add (A = this_object_y)
+     ADC #$00
+     SEC
+\ No newline at end of file
