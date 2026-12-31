@@ -8,6 +8,8 @@ display's interrupt, so the picture is smooth and does not flicker.
 
 ![A few seconds of play](docs/img/play.gif)
 
+The pictures show the Electron's whole screen. The game's window is the middle 128 lines.
+
 ## The discs
 
 | Disc | What it does |
