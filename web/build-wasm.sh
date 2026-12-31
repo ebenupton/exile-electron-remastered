@@ -4,14 +4,14 @@
 #   - the core: CLK_SRC (default ../third_party/CLK, the submodule, fetched if it is empty: the core emu/build/elkx, the
 #     harness emulator and the recording's, is built from), copied to .build/clk, src/clk-patch applied (a task queue
 #     without threads; a 32-bit overflow in disc writing);
-#   - the compiler: EMSDK (default port/web/tools/emsdk), used read only: its cache is copied to .build/emcache once and
+#   - the compiler: EMSDK, the root of an Emscripten SDK (the committed wasm was built with Emscripten 7.0.3), used read only: its cache is copied to .build/emcache once and
 #     EM_CACHE points there; no Python bytecode is written into it.
 set -e
 cd "$(dirname "$0")"
 WEB=$PWD
 CLK_SRC=${CLK_SRC:-$WEB/../third_party/CLK}
 [ -f "$CLK_SRC/cmake/CLK_SOURCES.cmake" ] || (cd .. && git submodule update --init --depth 1 third_party/CLK)
-EMSDK=${EMSDK:-/Users/ebenupton/exile/port/web/tools/emsdk}
+[ -n "${EMSDK:-}" ] && [ -d "$EMSDK/upstream/emscripten" ] || { echo "build-wasm.sh: set EMSDK to an Emscripten SDK (7.0.3 made the committed wasm)"; exit 1; }
 mkdir -p .build
 [ -d .build/emcache/sysroot ] || rsync -a "$EMSDK/upstream/emscripten/cache/" .build/emcache/
 export EM_CACHE="$WEB/.build/emcache" EM_CONFIG="$EMSDK/.emscripten" PYTHONDONTWRITEBYTECODE=1

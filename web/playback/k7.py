@@ -70,5 +70,6 @@ def proto_split(ops, U=6):
         fa = bank_bytes(a, ta, U); fb = bank_bytes(b, tb, U)
         if best is None or max(fa, fb) < max(best[0], best[1]): best = (fa, fb, a, b, ta, tb, cut)
     return best
-def steps():
-    return json.load(open('/Users/ebenupton/exile/autoplay/runs-pin7/stream/steps.json'))
+def steps(path):
+    """The playthrough's kept steps with their loop ranges (the stream study's steps.json)."""
+    return json.load(open(path))

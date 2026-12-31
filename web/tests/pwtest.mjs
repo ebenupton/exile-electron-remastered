@@ -1,8 +1,8 @@
-// pwtest.mjs URL SHOTDIR: the page in headless Chromium (port/web/tools/pw's Playwright, used read only): the demo boots and plays;
+// pwtest.mjs URL SHOTDIR: the page in headless Chromium (Playwright: npm install playwright, then npx playwright install chromium): the demo boots and plays;
 // a click starts the sound (no take-over); the title and the menu show "demo" (armed), the game starts by itself; the speaker's samples reach the audio path; a key hands the game over and the bar says so.
 //   (add decline as a third argument: a key in the menu, so no playback)
-//   PLAYWRIGHT_BROWSERS_PATH=/Users/ebenupton/exile/port/web/tools/pw/browsers node web/tests/pwtest.mjs http://127.0.0.1:8651/ DIR
-import { chromium } from "/Users/ebenupton/exile/port/web/tools/pw/node_modules/playwright/index.mjs";
+//   node web/tests/pwtest.mjs http://127.0.0.1:8651/ DIR
+import { chromium } from "playwright";
 const [URL, SHOTS, MODE] = process.argv.slice(2);   // MODE decline: a key during the title or the menu (no playback)
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
