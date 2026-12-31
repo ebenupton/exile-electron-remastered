@@ -7,9 +7,9 @@
 #   3. the oracle's trace of the first 300 loops (gate/oracle/oracle.mjs) must have md5 8933636da00d3bebad8efc6400885b22;
 #   4. gate/h/elkrun.mjs N (default 3000) on the Electron build: state identical to the reference trace every loop
 #      (zero page &00-&DF and the state block, less elkrun's listed exceptions), the picture every PIC loops (50).
-#      (st, plan section 58: the reference is GATETRACE, default build/min/stage/clip/tn-c12/tn.trace: the port's own
+#      (st, plan section 58: the reference is GATETRACE, default build/data/tn-c12.trace (check/data): the port's own
 #      timing-neutral trace of the whole recording, plan section 53, which tracecmp proves identical to the oracle's
-#      variant otrace-p1b.bin under section 53's exemptions; build/min/otrace.bin is the oracle's own, which the port
+#      variant otrace-p1b.bin under section 53's exemptions; build/data/otrace.bin is the oracle's own, which the port
 #      has differed from at loop 0 since section 53 in bytes elkrun does not except (tracecmp's EXTRA: &0F &10 &A4 &A5 &93
 #      &94 &B0-&B3 &71 &72, and &31 bit 7).
 #      PASS needs elkrun's own success line, "elkrun: N loops; against the oracle's trace: identical throughout", and
@@ -43,7 +43,7 @@ if [ -z "$SPSYM" ] && [ -f "$ROOT/build/min/grind/spsym-installed.txt" ]; then S
 fail() { echo "GATE FAIL $1"; exit 1; }
 if [ -n "$TREE" ]; then T=$TREE; else T=$(sh "$HERE/snap.sh" "$WORK" "$ROOT") || fail "snapshot"; fi
 ( cd "$T" && ORACLE=1 sh main/build.sh ) > "$WORK/oracle-build.log" 2>&1
-if [ $? -ne 0 ] || grep -qiE "error|assert" "$WORK/oracle-build.log" || [ ! -s "$T/build/min/o/exile.ssd" ]; then
+if [ $? -ne 0 ] || grep -qiE "error|assert" "$WORK/oracle-build.log" || [ ! -s "$T/build/min/o/EXL.bin" ]; then
   grep -iE -A2 "error|assert" "$WORK/oracle-build.log" | head -6 | cut -c1-200; fail "oracle build ($WORK/oracle-build.log)"; fi
 ( cd "$T" && VWM=1 sh main/build.sh && rm -rf build/min/ev && cp -a build/min/e build/min/ev ) > "$WORK/elk-build-vwm.log" 2>&1
 if [ $? -ne 0 ] || grep -qiE "error|assert" "$WORK/elk-build-vwm.log" || [ ! -s "$T/build/min/ev/GAME.rom" ]; then
@@ -64,21 +64,27 @@ P
 if cmp -s "$WORK/oracle.md5" "$HERE/oracle.md5"; then echo "oracle binaries: unchanged"
 elif [ "$BOTH" = 1 ]; then echo "oracle binaries: CHANGED (BOTH=1: allowed; the trace must still be the oracle's)"
 else diff "$HERE/oracle.md5" "$WORK/oracle.md5" | head -8; echo "$SIZES"; fail "oracle binaries changed (the oracle's side of an IF MIN was touched; BOTH=1 if that is meant)"; fi
-O=$(cd "$ROOT" && BUILDO="$T/build/min/o" node "$HERE/oracle.mjs" 300 2> "$WORK/oracle-run.log" | tail -1)
-case "$O" in *"$MD5"*) echo "oracle trace: 300 loops, md5 $MD5 (right)";; *) echo "oracle trace: $O (want $MD5)"; echo "$SIZES"; fail "oracle trace md5";; esac
+if [ -s "$T/build/min/o/exile.ssd" ]; then   # (the oracle's disc: made only with the original disc (main/build.sh ORIGDISC); run on beebjit, gate/h/pbj.mjs)
+  O=$(cd "$ROOT" && BUILDO="$T/build/min/o" node "$HERE/oracle.mjs" 300 2> "$WORK/oracle-run.log" | tail -1)
+  case "$O" in *"$MD5"*) echo "oracle trace: 300 loops, md5 $MD5 (right)";; *) echo "oracle trace: $O (want $MD5)"; echo "$SIZES"; fail "oracle trace md5";; esac
+else   # (no original disc, so no oracle run: the committed oracle trace (check/data, OTRACE) is checked instead: its first 300 loops' md5 is this
+  #    step's; the binaries that made it are those of step 2)
+  OT=${OTRACE:-$ROOT/build/data/otrace.bin}; O=$(head -c $((300 * 0x459)) "$OT" 2>/dev/null | python3 -c "import hashlib, sys; print(hashlib.md5(sys.stdin.buffer.read()).hexdigest())")
+  [ "$O" = "$MD5" ] && echo "oracle trace: not run (no original disc); the committed oracle trace's first 300 loops: md5 $MD5 (right)" || { echo "oracle trace: the committed one's first 300 loops: md5 $O (want $MD5)"; echo "$SIZES"; fail "oracle trace md5"; }
+fi
 # KB=1: the keyboard test first (gate/h/kbtest.mjs: the gate's run cannot see the keyboard).  It needs an elkx with the
 # `key` command (gate/h/mkelkx.sh): ELKXKB, else build/min/grind/elkx-kb if there is one, else elkrun's
 if [ "$KB" = 1 ]; then
-  KX=${ELKXKB:-$ROOT/build/min/grind/elkx-kb}; [ -x "$KX" ] || KX=${ELKX:-$ROOT/build/min/elkx}
+  KX=${ELKXKB:-$ROOT/build/min/grind/elkx-kb}; [ -x "$KX" ] || KX=${ELKX:-$ROOT/emu/build/elkx}
   K=$(cd "$ROOT" && ELKX="$KX" BUILD="$T/build/min/e" node gate/h/kbtest.mjs 2> "$WORK/kbtest.err" | tee "$WORK/kbtest.log" | tail -4)
   echo "$K" | cut -c1-240
   case "$K" in *"0 wrong: PASS"*) ;; *) echo "$SIZES"; fail "keyboard test ($WORK/kbtest.log)";; esac
 fi
-GT=${GATETRACE:-$ROOT/build/min/stage/clip/tn-c12/tn.trace}; [ -f "$GT" ] || fail "step 4's reference trace $GT is missing"
+GT=${GATETRACE:-$ROOT/build/data/tn-c12.trace}; [ -f "$GT" ] || fail "step 4's reference trace $GT is missing"
 # (hot, plan section 81: the reference is a port's trace, whose pointers' pages (zero page &7D, &81, &A5: wall_base_y_lookup's and
 # map_data's) follow that port's placement, not the oracle's: elkrun takes them from TRACESYM, the reference build's symbols; default
 # the default reference's own build)
-GTS=${TRACESYM:-$ROOT/build/min/stage/clip/tree-c12/build/min/e/symbols.txt}; [ -f "$GTS" ] || fail "step 4's reference symbols $GTS are missing"
+GTS=${TRACESYM:-$ROOT/build/data/tn-c12.symbols.txt}; [ -f "$GTS" ] || fail "step 4's reference symbols $GTS are missing"
 ( cd "$ROOT" && TRACE="$GT" TRACESYM="$GTS" BUILD="$T/build/min/ev" PICTMP="$WORK" PIC=${PIC:-50} node gate/h/elkrun.mjs "$N" ) > "$WORK/elkrun.log" 2> "$WORK/elkrun.err"; RC=$?
 echo "(step 4: the VWM=1 build against the reference)"
 grep -E "^loop [0-9]+: " "$WORK/elkrun.log" | head -4 | cut -c1-240

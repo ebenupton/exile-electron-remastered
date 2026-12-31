@@ -14,7 +14,8 @@ if [ "${ORACLE:-0}" = 1 ]; then
   sed -e "s#build/exile-#$B/exile-#g" -e "s#\"build/EX#\"$B/EX#g" -e "s#gate/oracle/loader.6502#$B/loader.6502#" gate/oracle/layout.6502 > $B/layout.6502
   $BEEBASM $D -D ELK=0 -i $B/layout.6502 -v > $B/compile.txt 2>&1 || { grep -B3 -A6 -i "error" $B/compile.txt | head -30; exit 1; }
   $BEEBASM $D -D ELK=0 -i $B/layout.6502 -d 2>/dev/null | grep "^\[{" > $B/symbols.txt
-  python3 tools/mkdisc.py ../disc/Exile.ssd $B $B/exile.ssd
+  OD=${ORIGDISC-../disc/Exile.ssd}   # (the original disc, for the oracle's own disc: optional; ORIGDISC= leaves it out)
+  if [ -n "$OD" ] && [ -f "$OD" ]; then python3 tools/mkdisc.py "$OD" $B $B/exile.ssd; else rm -f $B/exile.ssd; echo "main/build.sh: no original disc (${OD:-none given}): the oracle's binaries only, no exile.ssd"; fi
   grep -E "^(low|common|hot|cold)" $B/compile.txt
   exit 0
 fi
