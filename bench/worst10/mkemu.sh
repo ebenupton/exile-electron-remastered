@@ -1,8 +1,8 @@
 #!/bin/sh
 # mkemu.sh: the worst-ten bench's two emulators -> build/stage/an-worst/emu/{elkx-w10,elkx-w10tn}
-#   elkx-w10   = the real-time emulator the benches use (elkx-o4: port/build/min/stage/o4-drawn/emu/elkx-o4.cpp) on a private copy of
+#   elkx-w10   = the real-time emulator the benches use (elkx-o4: emu/variants/o4-elkx.cpp) on a private copy of
 #                Clock Signal's Electron with bus counters, plus three commands (below);
-#   elkx-w10tn = the timing-neutral emulator the benches use (port/build/min/stage/s43/tn: Electron-tn.cpp, elkx.cpp) with the same.
+#   elkx-w10tn = the timing-neutral emulator the benches use (emu/variants/build.sh tn43: Electron-tn.cpp, elkx.cpp) with the same.
 # Nothing outside build/stage/an-worst is written; emu/ and third_party/CLK are read.
 # The commands (each answers "@ok"; all work on opcode fetches, so they can be given by ELKCMDS before the run):
 #   itr FILE SLOT HEXPC N1 N2   one text line per executed instruction from the N1-th fetch of HEXPC (SLOT paged; counted from 0 from
@@ -25,7 +25,7 @@
 #   mdump FILE SLOT HEXPC N     at the N-th fetch of HEXPC: main memory (32K) and sideways slots 4-7 (64K) written to FILE, then
 #                               A X Y S P slot depth (7 bytes), u32 fields, u64 cycle
 set -e; REPO=$(cd "$(dirname "$0")/../.." && pwd); . "$REPO/emu/env.sh"
-R=/Users/ebenupton/exile/port4; O=$R/build/stage/an-worst/emu; PS=/Users/ebenupton/exile/port/build/min/stage
+R=$REPO; O=$R/build/stage/an-worst/emu; sh "$REPO/emu/variants/build.sh" tn43 > /dev/null; PS=$EMU_DIR
 mkdir -p $O/rt $O/tn
 python3 - "$O" "$EMU_DIR" "$PS" <<'P'
 import sys
@@ -42,7 +42,7 @@ s = rep(s, "\t\treturn cycles;\n\t}\n\n\tvoid flush_output(int outputs) final {"
 s = rep(s, D, MEM + D)
 open(O + '/rt/Electron-w10.cpp', 'w').write(s)
 # ---- the machine: timing-neutral (s43's patched copy)
-s = open(PS + '/s43/tn/Electron-tn.cpp').read()
+s = open(PS + '/build/tn43/Electron-tn.cpp').read()
 s = rep(s, "\t\treturn tn_free ? Cycles(1) : cycles;\n", CNT + "\t\treturn tn_free ? Cycles(1) : cycles;\n")
 s = rep(s, D, MEM + D)
 open(O + '/tn/Electron-w10.cpp', 'w').write(s)
@@ -107,8 +107,8 @@ CMDS = r'''		else if(cmd == "itr") { std::string f, a; in >> f >> itr_slot >> a 
 '''
 H = "\tm.opcode_hook = [&](uint16_t pc, uint8_t slot, uint8_t sp) {\n"
 C = '\t\telse if(cmd == "romm")'
-for d, src, defs in (('rt', PS + '/o4-drawn/emu/elkx-o4.cpp', "#include <array>\n#define W10_STALLED false\n#define W10_STALLNOW false\n#define W10_CYC dc\n#define W10_ECYC ec\n"),
-                     ('tn', PS + '/s43/tn/elkx.cpp', "#include <array>\n#define W10_STALLED (m.tn_stall_pc >= 0)\n#define W10_STALLNOW false\n#define W10_CYC (db + ds)\n#define W10_ECYC (7 + es)\n")):
+for d, src, defs in (('rt', PS + '/variants/o4-elkx.cpp', "#include <array>\n#define W10_STALLED false\n#define W10_STALLNOW false\n#define W10_CYC dc\n#define W10_ECYC ec\n"),
+                     ('tn', PS + '/variants/tn43-elkx.cpp', "#include <array>\n#define W10_STALLED (m.tn_stall_pc >= 0)\n#define W10_STALLNOW false\n#define W10_CYC (db + ds)\n#define W10_ECYC (7 + es)\n")):
     x = open(src).read()
     if d == 'tn':   # (s43's source names a switch of the video core that the core of 7 Dec no longer has: always on there)
         x = rep(x, "\tElectron::VideoOutput::real_m5_phase = true;\n", "")

@@ -7,13 +7,13 @@
 #   outb SLOT LO HI FILE         (2026-12-25, gate/memaudit.py) every store by anyone into LO..HI (a bank: with SLOT paged; or main memory), the first 4,000: who, where, the registers
 #   outw NAME LO HI CHANGES      an event at each store by the game (I clear) into LO..HI (main memory): its value; CHANGES 1: only a value that is not the last at that address
 set -e; REPO=$(cd "$(dirname "$0")/../.." && pwd); . "$REPO/emu/env.sh"
-R=/Users/ebenupton/exile/port4; O=$R/build/stage/outs; PS=/Users/ebenupton/exile/port/build/min/stage; mkdir -p $O
+R=$REPO; O=$R/build/stage/outs; sh "$REPO/emu/variants/build.sh" tn43 > /dev/null; PS=$EMU_DIR; mkdir -p $O
 python3 - "$O" "$EMU_DIR" "$PS" <<'P'
 import sys
 O, E, PS = sys.argv[1:4]
 def rep(s, a, b, n=1):
     assert s.count(a) == n, (a, s.count(a)); return s.replace(a, b)
-open(O + '/Electron-tn.cpp', 'w').write(open(PS + '/s43/tn/Electron-tn.cpp').read())
+open(O + '/Electron-tn.cpp', 'w').write(open(PS + '/build/tn43/Electron-tn.cpp').read())
 open(O + '/machine.hpp', 'w').write(rep(open(E + '/machine.hpp').read(), '#include "Machines/Acorn/Electron/Electron.cpp"', '#include "Electron-tn.cpp"'))
 # addressing modes: 0 none, 1 zp, 2 zp,X, 3 zp,Y, 4 abs, 5 abs,X, 6 abs,Y, 7 (zp,X), 8 (zp),Y, 9 JMP (abs); access: 1 read, 2 write, 3 both
 mode = [0] * 256; acc = [0] * 256
@@ -52,7 +52,7 @@ CMD = r'''		else if(cmd == "outs") { std::string a; in >> o_file >> o_ssl >> a; 
 		else if(cmd == "outb") { std::string a, b, f; in >> b_sl >> a >> b >> f; b_lo = int(std::stoul(a, nullptr, 16)); b_hi = int(std::stoul(b, nullptr, 16)); b_f = std::fopen(f.c_str(), "w"); std::printf("@ok\n"); }
 		else if(cmd == "outq") { o_dump(); std::printf("@ok\n"); }
 '''
-x = open(PS + '/s43/tn/elkx.cpp').read()
+x = open(PS + '/variants/tn43-elkx.cpp').read()
 x = rep(x, "\tElectron::VideoOutput::real_m5_phase = true;\n", ""); x = rep(x, 'Electron::VideoOutput::real_m5_phase = v != 0; ', '')
 H = "\tm.opcode_hook = [&](uint16_t pc, uint8_t slot, uint8_t sp) {\n"; C = '\t\telse if(cmd == "romm")'
 x = rep(x, H, STATE.replace('%%', '%') + H + HOOK.replace('%%', '%')); x = rep(x, C, CMD + C)

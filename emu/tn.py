@@ -6,8 +6,10 @@
 #   OUTDIR/machine.hpp      MACHINE_HPP, including Electron-tn.cpp in place of the stock Electron
 #   OUTDIR/elkx-tn.cpp      ELKX_CPP (emu/elkx.cpp) with the commands tn, tnz and tnlog (gate/h/mkelkx-tn.sh documents them)
 # The patches are gate/h/mkelkx-tn.sh's, unchanged; that script now builds through here.
+# A sixth argument, inirq, writes the Electron as the gates' timing-neutral emulator had it (emu/variants/build.sh tn43): in a stall,
+# from the interrupt's entry until the stalled instruction is fetched again, a cycle made with I clear takes no time either.
 import os, sys
-CLK, ELKX, MACH, T = sys.argv[1:5]
+CLK, ELKX, MACH, T = sys.argv[1:5]; INIRQ = sys.argv[5:6] == ['inirq']
 os.makedirs(T, exist_ok=True)
 s = open(CLK + '/Machines/Acorn/Electron/Electron.cpp').read()
 a = "\t\tconst auto [cycles, video_interrupts] = run_for_access(address);\n"
@@ -25,6 +27,10 @@ s = s.replace(c, "\t\treturn tn_free ? Cycles(1) : cycles;\n\t}\n\n\tvoid flush_
 d = "\tstd::function<void(uint16_t, uint8_t, uint8_t)> opcode_hook;"
 assert s.count(d) == 1
 s = s.replace(d, "\tbool tn_on = false; int tn_stall_pc = -1, tn_stall_slot = 0; long tn_free_cycles = 0;\n" + d)
+if INIRQ:
+    e = "const bool tn_free = tn_on && tn_stall_pc < 0 && "
+    assert s.count(e) == 1
+    s = s.replace(e, "const bool tn_free = tn_on && (tn_stall_pc < 0 || tn_inirq) && ").replace("\tbool tn_on = false; int tn_stall_pc", "\tbool tn_on = false, tn_inirq = false; int tn_stall_pc")
 open(T + '/Electron-tn.cpp', 'w').write(s)
 m = open(MACH).read()
 i = '#include "Machines/Acorn/Electron/Electron.cpp"'

@@ -1,5 +1,5 @@
 #!/bin/sh
-# mktaint.sh: the timing-neutral emulator (port/build/min/stage/s43/tn, as bench/worst10/mkemu.sh takes it) with a taint check on main
+# mktaint.sh: the timing-neutral emulator (emu/variants/build.sh tn43: the stage's s43/tn, as bench/worst10/mkemu.sh takes it) with a taint check on main
 # memory bytes -> build/stage/taint/elkx-taint.  Nothing outside build/stage/taint is written.  One command more:
 #   taint LOG SLOT HEXPC ADDR,ADDR,...   (hex, below &8000) at every opcode fetch of HEXPC with SLOT paged (process_keys: the trace's
 #       sampling point) every listed byte is TAINTED, whatever it holds.  A write to it clears the taint; a read of a tainted byte is a
@@ -12,13 +12,13 @@
 #       the next read or write of its byte (main memory and the paged bank; an instruction's own bytes count as read when it runs): FILE,
 #       rewritten every 1000 process_keys samples (give `taint` too), has a line per storing instruction: slot PC writes dead
 set -e; REPO=$(cd "$(dirname "$0")/../.." && pwd); . "$REPO/emu/env.sh"
-R=/Users/ebenupton/exile/port4; O=$R/build/stage/taint; PS=/Users/ebenupton/exile/port/build/min/stage; mkdir -p $O
+R=$REPO; O=$R/build/stage/taint; sh "$REPO/emu/variants/build.sh" tn43 > /dev/null; PS=$EMU_DIR; mkdir -p $O
 python3 - "$O" "$EMU_DIR" "$PS" <<'P'
 import sys
 O, E, PS = sys.argv[1:4]
 def rep(s, a, b, n=1):
     assert s.count(a) == n, (a, s.count(a)); return s.replace(a, b)
-open(O + '/Electron-tn.cpp', 'w').write(open(PS + '/s43/tn/Electron-tn.cpp').read())
+open(O + '/Electron-tn.cpp', 'w').write(open(PS + '/build/tn43/Electron-tn.cpp').read())
 open(O + '/machine.hpp', 'w').write(rep(open(E + '/machine.hpp').read(), '#include "Machines/Acorn/Electron/Electron.cpp"', '#include "Electron-tn.cpp"'))
 # addressing modes: 0 none, 1 zp, 2 zp,X, 3 zp,Y, 4 abs, 5 abs,X, 6 abs,Y, 7 (zp,X), 8 (zp),Y, 9 JMP (abs); access: 1 read, 2 write, 3 both
 mode = [0] * 256; acc = [0] * 256
@@ -66,7 +66,7 @@ CMD = r'''		else if(cmd == "dead") { in >> d_n; const size_t z = 0x8000 + 16 * 0
 		else if(cmd == "taint") { std::string a, l; in >> t_log >> t_slot >> a >> l; t_pc = int(std::stoul(a, nullptr, 16)); std::memset(t_is, 0, sizeof t_is); std::memset(t_ta, 0, sizeof t_ta); t_list.clear(); std::stringstream ls(l); std::string z; bool ok = true;
 			while(std::getline(ls, z, ',')) { const int q = int(std::stoul(z, nullptr, 16)); if(q < 0 || q >= 0x8000) { ok = false; continue; } t_list.push_back(q); t_is[q] = 1; } t_dump(); std::printf(ok && !t_list.empty() ? "@ok\n" : "@err taint\n"); }
 '''
-x = open(PS + '/s43/tn/elkx.cpp').read()
+x = open(PS + '/variants/tn43-elkx.cpp').read()
 x = rep(x, "\tElectron::VideoOutput::real_m5_phase = true;\n", ""); x = rep(x, 'Electron::VideoOutput::real_m5_phase = v != 0; ', '')
 H = "\tm.opcode_hook = [&](uint16_t pc, uint8_t slot, uint8_t sp) {\n"; C = '\t\telse if(cmd == "romm")'
 x = rep(x, H, STATE.replace('%%', '%') + H + HOOK.replace('%%', '%')); x = rep(x, C, CMD + C)
