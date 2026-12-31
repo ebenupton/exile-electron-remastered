@@ -1,5 +1,17 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
+**00:05, 31 Dec, branch `demo`: THE FINAL AUTOMATIC PLAYTHROUGH DISC, `dist/exile-electron-demo.ssd`** (md5 de0942704d45725de8c23c863836d4c5; `dist/exile-electron.ssd` is still fin40, untouched).
+- **Source.** The final key log: 113,218 loops, md5 24e26f4b; its record run.loops.bin, sha1 451d9c2b. Both are copied into `playthrough/` with SOURCES.txt and the routes' provenance (provenance.tar.gz). Built by `demo/build.sh` (CUT 70000, TCS 2200) in build/demo-final.
+- **It boots as the playable disc does** (the user's request): the loading screen, the Supervisor's menu for about ten seconds, then the start key is given by the OS's interval timer (event 5), with an event handler in page &0A.
+  - A key before that (event 2) means no playback: the menu and the game are the player's. Tested: "0" pressed on the menu by hand gives the plain scan at lw_kbd and no reader.
+  - The disc's GO is the product's loader with ld_run's last JMP ld_go sent through 35 bytes (demo/mkgo.py). That is the one changed file. Every other fin40 file is byte-identical, and EXILE still plays normally.
+- **Proofs.**
+  - THE FINAL DISC booted with SHIFT+BREAK and the keyboard empty, through the title and the menu: IDENTICAL to run.loops.bin at all 113,218 loops. All 271 checks passed, enforcing. It handed over at the end (cause 3) and the scan was back.
+  - The start moved by 4 fields (TCS 2207, on the 110,695-loop log): IDENTICAL as well, so the moment of the start key does not matter.
+  - Audit PASS.
+  - Every read's start time against plain fin40 (110,669 reads): the same, or one line later, by the field parity (the 312/313-line fields start the other way round from a disc boot). The records are identical, as the plan's parity proof said.
+- Banks: 29,276 of 32,768 bytes used (bank 1 1,498 free, bank 2 1,994).
+
 **23:10, 30 Dec, branch `demo`: THE AUTOMATIC PLAYTHROUGH DISC, proven on the key log to date** (110,695 loops, autoplay/runs-pin7/p20/run.keys.bin as copied at 22:23, md5 0274dfbe; work in build/stage/demo).
 - **What it is.** `demo/` (README there; `docs/playback-plan.md` is the plan). fin40's disc with every file unchanged, plus `!BOOT` -> `*RUN DEMO`, `DEMO` (demo/boot.6502), PB1 and PB2.
   - DEMO finds six RAM banks and says so plainly when it can't. It loads the four banks, then PB1 and PB2. It starts the game the harness's way, with no Supervisor: LOW and GO, GO's bank list, the reader's 23 bytes into LOW's image at lw_kbd, CT_DIRTY, ld_go.

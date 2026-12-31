@@ -8,6 +8,7 @@
 export const CYCLES_PER_FIELD = 40000;   // (2 MHz; a field is 312.5 lines of 64 us)
 export const LW_KBD = 0x040c;            // fin40's lw_kbd (symbols.txt 'lw_kbd':1036): the reader's trampoline LDA #bank : STA &FE05 : JMP
 export const PROCESS_KEYS = 0x8784;      // fin40's process_keys, in the game bank
+export const HK_GO = 0x0a00, HK_ARM = 0x0a01;   // the demo disc's hook page: &A5 once the timer fired; 1 while armed
 export const FRAME_W = 1024, FRAME_H = 313, ACTIVE_W = 640, ACTIVE_H = 256;
 
 // the Electron's keys (CLK's codes: column * 16 + bit)
@@ -34,16 +35,33 @@ export class Elk {
   takeAudio() { const n = this.audio_take(this.abuf, 65536); return new Int16Array(this.heap().buffer, this.abuf, n).slice(); }
 
   // files: { os, basic, dfs, disc } as bytes.  The demo disc's machine (the ElkSD128's layout; the boot finds banks 4 5 6 0 1 2)
-  bootDisc(files, fsSlot = 7, ramSlots = "0123456") {
+  bootDisc(files, fsSlot = 7, ramSlots = "0123456") { this.powerOn(files, fsSlot, ramSlots); this.shiftbreak(); }
+  // power on without SHIFT: the "Acorn Electron" banner and BASIC's prompt (then shiftBreak() as a user would)
+  powerOn(files, fsSlot = 7, ramSlots = "0123456") {
     this.writeFile("/roms/os.rom", files.os); this.writeFile("/roms/basic.rom", files.basic); this.writeFile("/roms/dfs.rom", files.dfs);
     this.writeFile("/disc.ssd", files.disc);
     const r = this.create(1, fsSlot, this.str(ramSlots)); if (r) throw new Error(`elk_create failed (${r})`);
-    this.shiftbreak(); this.pb = -1;   // (the reader's first bank: latched by readerState(), which must be called while the demo plays)
+    this.pb = -1; this.seenArm = false; this.seenGo = false;   // (the reader's first bank, and whether the demo was seen armed: latched by readerState(), which must be called while the demo runs)
   }
+  // SHIFT+BREAK as a user does it: SHIFT down, BREAK down then up, SHIFT up a moment later (call press(), then step fields)
+  key2(name, down) { this.key(EK[name], down ? 1 : 0); }
   // one field's worth (to the end of the field in progress); returns true if the breakpoint was hit on the way
   runField() { const F = this.fields(); let hit = false;
     for (let g = 0; g < 8; g++) { const r = this.run(CYCLES_PER_FIELD * 2, 3); if (r & 2) hit = true; if (this.fields() !== F) break; }
     return hit; }
+  // the demo's state, for the indicator.  The hook page in main memory: HK_ARM (&0A01) is 1 while the demo is armed (the title and
+  // the menu: the OS interval timer will put "0" into the keyboard buffer), HK_GO (&0A00) is &A5 once it has fired and the game
+  // starts with playback; a key before that disarms it (no playback).  In the game, the reader's mode byte.
+  //   returns { state: "loading" | "armed" | "declined" | "demo" | "control", cause?, reader? }
+  demoState() {
+    const r = this.ramView(), arm = !this.seenGo && r[HK_ARM] === 1;
+    if (arm) this.seenArm = true;
+    if (r[HK_GO] === 0xa5 || this.pb >= 0) this.seenGo = true;   // (latched: the game may use the page later)
+    const go = this.seenGo;
+    if (go) { const st = this.readerState(); if (!st) return { state: "armed" }; return st.mode ? { state: "control", cause: st.cause, reader: st } : { state: "demo", reader: st }; }
+    if (arm) return { state: "armed" };
+    return { state: this.seenArm ? "declined" : "loading" };
+  }
   // the reader's state (demo/reader.6502: bytes &8000-&800B of each playback bank).  The first playback bank is the one the
   // trampoline at lw_kbd pages (LDA #pb : STA &FE05); it is remembered, since the take-over puts the scan's own bytes back there.
   readerState() {

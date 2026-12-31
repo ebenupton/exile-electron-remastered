@@ -31,13 +31,13 @@ if (cmd === "still") {
   const put = (b) => (py.stdin.write(b) ? null : new Promise((r) => py.stdin.once("drain", r)));
   let p = put(g0.rgb); if (p) await p;
   for (let i = 1; i < n; i++) { for (let k = 0; k < every; k++) run.step(); p = put(grab().rgb); if (p) await p; }
-  py.stdin.end(); const code = await new Promise((r) => py.on("close", r));
+  py.stdin.end(); const code = await new Promise((r) => py.on("exit", r));
   console.error(`${pos[3]}: ${n} frames, loops ${L0}-${run.loop}, ${2 * every} cs a frame; gif.py exit ${code}`);
 } else if (cmd === "sheet") {
   const L0 = +pos[1], L1 = +pos[2], ST = +pos[3]; const shots = [];
   for (let l = L0; l <= L1; l += ST) { run.toLoop(l); run.step(); const g = grab(); shots.push({ l: run.loop, ...g }); }
   console.error(`${shots.length} pictures in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   const py = spawn("python3", ["-I", path.join(HERE, "gif.py"), "--sheet", String(shots[0].w), String(shots[0].h), String(shots.length), shots.map((s) => s.l).join(","), pos[4]], { stdio: ["pipe", "inherit", "inherit"] });
-  for (const s of shots) py.stdin.write(s.rgb); py.stdin.end(); await new Promise((r) => py.on("close", r));
+  for (const s of shots) py.stdin.write(s.rgb); py.stdin.end(); await new Promise((r) => py.on("exit", r));
 } else { console.error("usage: cut.mjs still LOOP OUT.png | gif LOOP SECONDS OUT.gif | sheet L0 L1 STEP OUT.png  [--crop game|full] [--scale AxB] [--every K] [--disc SSD]"); process.exit(1); }
 process.exit(0);
