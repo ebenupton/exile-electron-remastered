@@ -5,7 +5,7 @@
 . "$(dirname "$0")/../bench/env.sh"; cd $R; sh emu/variants/build.sh y > /dev/null || exit 1; N=$1; J=${2:-2}; T=$BS/tree-$N; S=$R/build/stage/enter-$N; mkdir -p $S; [ -f $T/build/min/e/symbols.txt ] || { echo "no tree-$N"; exit 1; }
 one() { s=$1; d=$2; q=$3; V=$S/$s-$q; [ -f $V/done ] && return; mkdir -p $V; python3 gate/enter/keys.py $s $V/keys.bin; python3 bench/mkpos.py $T/build/min/e bench/$d/$q.pos $V/img; python3 gate/enter/blog.py $T $V > $V/cmds.txt
   ELKCMDS=$V/cmds.txt KEYS=$V/keys.bin KEYOFF=0 BUILD=$V/img SPSYM=$T/build/sp/symbols.txt PFSYM=$T/build/pf/symbols.txt ELKX=$R/build/stage/jank/elkx-y PIC=0 MAXBAD=0 PICTMP=$V TRACEOUT=$V/trace FIELDSOUT=$V/fields.bin nice -n 10 node bench/h/elkrun.mjs 290 > $V/log 2> $V/err
-  rm -f $V/trace $V/img/*; rmdir $V/img; [ $(stat -f %z $V/fields.bin 2>/dev/null || echo 0) -ge 500 ] && touch $V/done; }
+  rm -f $V/trace $V/img/*; rmdir $V/img; [ $(wc -c < $V/fields.bin 2>/dev/null || echo 0) -ge 500 ] && touch $V/done; }
 for s in pan1 pan2 pan3 walkr walkl creepr creepl flyr flyl driftr diagup diagdown fall fallslow climb walkr+pan1 flyl+pan1 flyr+pan3; do for p in pos-b2:43000 pos-b2:1000 pos-b2:25000; do
   while [ $(jobs -rp | wc -l) -ge $J ] || [ "$(emu 1)" = 0 ]; do sleep 0.3; done; one $s ${p%:*} ${p#*:} & sleep 0.2; done; done
 for s in pan1 pan3 walkl flyr; do for p in pos-b4:95071 pos-b4:97321; do while [ $(jobs -rp | wc -l) -ge $J ] || [ "$(emu 1)" = 0 ]; do sleep 0.3; done; one $s ${p%:*} ${p#*:} & sleep 0.2; done; done; wait

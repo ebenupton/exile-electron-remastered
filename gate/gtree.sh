@@ -8,5 +8,6 @@ mkdir -p $T/build; cd $R
 for d in game tile spr hot main common tools gate bench; do cp -R $d $T/; done
 for d in min pf sp world; do cp -R build/$d $T/build/; done
 cp build/elk-*.bin build/elk-symbols.txt build/sprite-combos.json $T/build/ 2>/dev/null
-grep -rlI "$(cd "$(dirname "$0")/.." && pwd)" $T --exclude-dir=stage 2>/dev/null | while read f; do sed -i '' "s#$(cd "$(dirname "$0")/.." && pwd)#$T#g" "$f"; done
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+grep -rlI "$ROOT" $T --exclude-dir=stage 2>/dev/null | while read f; do sed -i.gt "s#$ROOT#$T#g" "$f" && rm -f "$f.gt"; done
 echo $T

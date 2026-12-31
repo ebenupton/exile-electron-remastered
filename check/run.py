@@ -5,8 +5,9 @@ TIER is quick (minutes) or full (everything; hours). NAME restricts the run to t
 command run from the repository's root; it passes when it exits 0. Its output goes to build/check/NAME.log.
 The list of checks, with what each proves, is check/README.md. Needs: python3 >= 3.9, node >= 18.
 """
-import os, subprocess, sys, time
+import os, shutil, subprocess, sys, time
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if not shutil.which('md5'): os.environ['PATH'] = os.path.join(R, 'tools', 'compat') + os.pathsep + os.environ['PATH']   # (the scripts' md5, where the system has none)
 E = 'emu/build/elkx'   # (the harness emulator: make emu)
 # (name, tier, what it proves, command)
 CHECKS = [

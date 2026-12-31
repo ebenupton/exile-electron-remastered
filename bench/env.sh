@@ -3,6 +3,7 @@
 # built here if they are not): ELKX_RT the real-time one with the loggers (o4), ELKX_TN the timing-neutral one (tn43).
 # (How many emulators at once, at what priority: bench/limit.sh)
 R=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)
+command -v md5 > /dev/null || PATH=$R/tools/compat:$PATH   # (md5 where the system has none)
 . "$R/bench/limit.sh"
 BS=$R/build/stage/bench; D=$R/build/data
 ELKX_RT=$R/emu/build/elkx-o4; ELKX_TN=$R/emu/build/elkx-tn43

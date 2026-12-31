@@ -3,6 +3,7 @@
 | Tool | What |
 |---|---|
 | `beebasm-path.sh`, `build-beebasm.sh`, `build-cc65.sh` | The assemblers, built from `third_party/` into `build/tools/`. |
+| `compat/md5` | The macOS `md5` command, for Linux: put on `PATH` by `check/run.py` and `bench/env.sh` only where `md5` is missing. |
 | `series.py` | The game as the original plus its patch series: `check`, `new`, `doc` (`docs/patches.md`). |
 | `mkdisc.py` | The oracle build's disc. |
 | `mapreport.py` | The sizes of every bank and of main memory, from the last build. |

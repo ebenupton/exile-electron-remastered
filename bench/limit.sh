@@ -10,6 +10,6 @@ renice $NICE -p $$ > /dev/null 2>&1
 mkdir -p "$LIMR/build/stage"; EMUL=$LIMR/build/stage/emu.lock
 emu() { local m=$EMU q=0 now f u; while ! mkdir "$EMUL" 2>/dev/null; do sleep 0.05; q=$((q+1)); [ $q -gt 100 ] && { rmdir "$EMUL" 2>/dev/null; q=0; }; done; now=$(date +%s); mkdir -p "$EMUL.d"
   u=$(ps -Ao state=,command= | awk -v r="$LIMR/" '$1 !~ /^T/ && $2 ~ /\/elkx[^\/]*$/ && index($2, r) == 1 { n++ } END { print n + 0 }')
-  for f in "$EMUL.d"/g*; do [ -f "$f" ] || continue; if [ $((now - $(stat -f %m "$f" 2>/dev/null || stat -c %Y "$f"))) -ge 3 ]; then rm -f "$f"; else u=$((u+1)); fi; done
+  for f in "$EMUL.d"/g*; do [ -f "$f" ] || continue; if [ $((now - $(stat -c %Y "$f" 2>/dev/null || stat -f %m "$f"))) -ge 3 ]; then rm -f "$f"; else u=$((u+1)); fi; done
   if [ $u -ge $m ]; then echo 0; else : > "$EMUL.d/g$$-$RANDOM"; echo ${1:-$m}; fi; rmdir "$EMUL"; }
 lim() { while [ $(jobs -rp | wc -l) -ge $(emu) ]; do sleep 0.5; done; sleep 0.2; }
