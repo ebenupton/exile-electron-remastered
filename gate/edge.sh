@@ -11,3 +11,4 @@ one() { sd=$1; python3 gate/edgetest/etrun.py --seed $sd --particles 0.5 --field
 for sd in $(seq $A $B); do while [ $(jobs -rp | wc -l) -ge $(emu $J) ]; do sleep 0.5; done; one $sd & done; wait
 n=$(wc -l < $O); bad=$(grep -cv "^[0-9]* 0 0 'G': 0, 'g': 0$" $O)
 echo "edge $A-$B: $n seeds, $bad not clean"
+if [ $bad -gt 0 ]; then sd=$(grep -v "^[0-9]* 0 0 'G': 0, 'g': 0$" $O | head -1 | cut -d' ' -f1); echo "the first not clean, seed $sd: its log's end ($G/et/et-$sd.log):"; tail -8 $G/et/et-$sd.log | cut -c1-300; fi
