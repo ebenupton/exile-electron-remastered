@@ -50,21 +50,21 @@ are those of the runs that proved the port here (an Apple M-series machine, at m
 | edge test (`gate/edge.sh`) | edge (full); edge-2 (quick) | ported, not yet proved here (about 90 min) | `EDGE_SEEDS="A B"` picks the seeds; the full tier runs the install's 301-480. |
 | late updates (`gate/late.sh`) | late (full) | ported, PASS, 11 min (output identical to fin40's) | |
 | zero flicker (`gate/flick.sh`) | flick (full) | ported, PASS, 14 min | |
-| the slot's ledger (`gate/ledger.sh`) | ledger (full) | ported, not yet proved here (about 20 min) | |
-| camera (`gate/camera.sh`) | camera (full) | ported, not yet proved here (about 5 min) | fin24, its reference, rebuilt from its tag (`check/reftree.sh`). |
-| &7E07 and page 3 (`gate/leak.sh`) | leak (full) | ported, not yet proved here (seconds) | Over the sets this tier makes (whole, late's, flick's); the install also had its benches' lag and like sets, which are not ported (below). |
+| the slot's ledger (`gate/ledger.sh`) | ledger (full) | ported, PASS, 30 min (221 runs, 79,883 slots: fin40's figures) | |
+| camera (`gate/camera.sh`) | camera (full) | ported, PASS, 1.5 min | fin24, its reference, rebuilt from its tag (`check/reftree.sh`). |
+| &7E07 and page 3 (`gate/leak.sh`) | leak (full) | ported, PASS, seconds (297 runs) | Over the sets this tier makes (whole, late's, flick's); the install also had its benches' lag and like sets, which are not ported (below). |
 | outputs (`gate/outs/run.sh`, outs.py cmp) | outs (full) | ported, data committed, PASS, 11 min | The install compared with fin13's and reported two channels apart (plot, target: OUTS FAIL 2, by design since fin13); here that report is shown and the verdict is fin40's outputs exactly. |
 | particle requests (`gate/reqs.sh`, reqs.py) | reqs (full) | ported, data committed, PASS, 11 min | fin25's run (the reference) and fin27's (the control, which has to fail) committed. |
 | the display's start (`gate/glitch/start.sh`) | start (full) | ported, PASS, 4 min | |
-| memory and paths audit (`gate/audit.sh`) | audit (full) | ported, not yet proved here (about 50 min) | |
+| memory and paths audit (`gate/audit.sh`) | audit (full) | ported, PASS, 20 min | |
 | the oracle run on beebjit (gate/oracle/gate.sh step 3, gate/h/oracle.mjs) | (in whole) | not portable | Needs the original disc (copyrighted) and beebjit. The committed trace's md5 is checked instead; the binaries' md5s still are. |
 | BBC particle reference (gate/h/pfid-bbc.mjs), loopkeys and otrace regeneration (keysrec.mjs, oracle.mjs), the first state (initstate.mjs) | none | not portable; their outputs committed | They run the original game on beebjit. pfid-ref.json, loopkeys.bin, otrace.bin and main/init.bin are their outputs. |
 | the sound against the original (gate/snd/fxcap.py elk) | none | not portable | Needs the original's tape (ELKORIG). |
 | the benches against earlier builds (more31.sh, post36.sh: lag, part, like, long, same, allpairs, excset, audio, pdrops, jank, b1, worst10, table) | none | not portable | Each compares with builds whose trees are not in this history (m4, e28, jk11, fin12, fin13, the lag and like sets of fin24 among them) and has no pass line of its own (a report read by people), except the pdrops gate, against REF's runs. Their outputs at fin40's install are not committed. |
 
-Not yet proved here (ported; run them with `python3 check/run.py full ledger audit camera edge leak`): ledger,
-audit, camera, edge, leak. edge-2 (the quick tier's) is edge on two seeds.
+Not yet proved here (ported): edge, the 180 seeds (`python3 check/run.py full edge`); edge-2, the quick tier's, is the
+same on two seeds.
 
-The full tier, as proved here, took about 4 hours of gates at three emulators (whole 16 min, tn 15, proofs 48,
-taint, tools, late, flick, outs and reqs about 10 each, the rest a few minutes), plus the unproved five (about
-3 hours more, the edge test the most of it).
+The full tier, as proved here, took about 5 hours of gates at three emulators (whole 16 min, tn 15, proofs 48, ledger 30, audit 20,
+taint, tools, late, flick, outs and reqs about 10 each, the rest a few minutes), plus the edge test (about
+1.5 hours).

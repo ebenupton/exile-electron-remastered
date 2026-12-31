@@ -34,7 +34,7 @@ viewkeys) # the view keys from a standing man: the window goes where they ask an
 enter)    # every square that enters the spawning view gets its objects
   gate/enter.sh cur 2 | tee $O; grep -q "^ENTER PASS" $O && pass; fail;;
 edge)     # the edge test: seeds EDGE_SEEDS ("A B", default the install's "301 480"), 6,000 fields each: all clean
-  set -- ${EDGE_SEEDS:-301 480}; gate/edge.sh cur $1 $2 | tee $O; grep -qE "^edge $1-$2: $(($2 - $1 + 1)) seeds, 0 not clean" $O && pass; fail;;
+  set -- ${EDGE_SEEDS:-301 480}; gate/edge.sh cur $1 $2 | tee $O; grep -qE "^edge $1-$2: *$(($2 - $1 + 1)) seeds, 0 not clean" $O && pass; fail;;
 late)     # updates always drawn, none more than one loop late: 108 windows, 112 B2, 30 B4 in real time
   gate/late.sh cur | tee $O; grep -q "^LATE PASS" $O && pass; fail;;
 flick)    # zero flicker: no display inside a sprite op (late's sets, B1, the playthrough in pieces)
