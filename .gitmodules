@@ -1,0 +1,5 @@
+[submodule "third_party/CLK"]
+	path = third_party/CLK
+	url = https://github.com/ebenupton/CLK.git
+	shallow = true
+	branch = elk-headless
