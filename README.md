@@ -88,6 +88,9 @@ repository: the reference traces and the previous build's emulators.
 
 ## Known limits
 
+- `dist/` holds the two current discs only. Earlier builds, trial discs and debug discs are in the history; all of them
+  have faults that the current build cures, so use the current discs.
+
 - The playthrough has three blind stretches, where the man moves while the view keys hold the view away from him. They are
   at about 15:43-15:52, 36:48-37:06 and 58:00-58:29 of game time (loops 16,851, 41,011 and 63,474, for 185, 348 and 576
   loops). The disc and the video show them as they are.
@@ -103,6 +106,7 @@ repository: the reference traces and the previous build's emulators.
   loading screen, Supervisor and font are theirs. This repository contains them, in the disassembly and in the disc images.
 - **The disassembly** (`game/orig.6502`) is by Tom Seddon.
 - **Clock Signal** (Thomas Harte) is the Electron emulator behind the tests and the web page.
-- **BeebAsm** is the assembler.
+- **BeebAsm** is the assembler. `tools/beebasm` is a macOS arm64 build of it, included for convenience. BeebAsm is free
+  software under the GNU General Public License v3; its source is at https://github.com/stardot/beebasm.
 - The Acorn MOS, BASIC and the ACP 1770 DFS ROMs are Acorn's and ACP's. They are used by the web page.
 - The Electron port, the engine and the playthrough: Eben Upton, with Claude.
