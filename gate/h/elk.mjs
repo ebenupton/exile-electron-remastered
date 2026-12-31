@@ -3,7 +3,7 @@
 // common area, the engine), stashes the low image at &4000 and CALLs the boot stub, which copies
 // it down and starts (src/elk.6502 elk_start).
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline";
-const ROOT = "/Users/ebenupton/exile/port4";
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
 export const WORLD = !!process.env.WORLD; export const SPR = !!process.env.SPR; export const PF = !!process.env.PF || SPR;   // (PF: the playfield bank's demo, port/pf)
 const symf = (f) => JSON.parse(fs.readFileSync(f, "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];
 export const elkSyms = () => PF ? { ...symf(`${ROOT}/build/pf/symbols.txt`), ...symf(SPR ? `${ROOT}/build/sp/driver-symbols.txt` : `${ROOT}/build/pf/demo-symbols.txt`), ...Object.fromEntries(fs.readFileSync(`${ROOT}/build/pf/engine.6502`, "utf8").split("\n").map((l) => /^(\w+) = &(\w+)/.exec(l)).filter(Boolean).map((m) => [m[1], parseInt(m[2], 16)])) } : JSON.parse(fs.readFileSync(WORLD ? `${ROOT}/build/world/symbols.txt` : `${ROOT}/build/elk-symbols.txt`, "utf8").replace(/(\d+)L\b/g, "$1").replace(/'/g, '"'))[0];

@@ -1,7 +1,7 @@
 """etlib.py -- the edge-thrash test's shared pieces: the emulator (private elkx-et), its set-up with the installed images
 and the driver, the FIELD record reader, the sprite images, the exact map cache.  See gate/edgetest/README.md."""
 import json, os, random, struct, subprocess, threading, numpy as np
-ROOT = '/Users/ebenupton/exile/port4'; E = os.environ.get('ET_E', f'{ROOT}/build/min/e'); O = f'{ROOT}/build/min/edgetest'
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')); E = os.environ.get('ET_E', f'{ROOT}/build/min/e'); O = f'{ROOT}/build/min/edgetest'
 SY = json.load(open(os.environ.get('ET_SYMS', f'{O}/syms.json')))   # (ET_E, ET_SYMS: another build's images and its mkdrv.py syms.json, e.g. the build before a change)
 G, S, D, ZP = SY['G'], SY['S'], SY['D'], SY['ZP']
 PFB, SPB, GMB = 6, 5, 4
@@ -136,7 +136,7 @@ def obj_bytes(s, pal, x, xl, y, yl, flip):
     return a, ((px - odd) >> 1) & 2047, py & 8191
 
 # ---- the map: exact bytes where the harvest has seen them (MAPC: build/min/edgetest/mapcache.npz), else world.bin's colours
-WORLD = np.frombuffer(open('/Users/ebenupton/exile/map/world.bin', 'rb').read(), dtype=np.uint8).reshape(8192, 4096)
+WORLD = np.frombuffer(open(f'{ROOT}/build/data/world.bin', 'rb').read(), dtype=np.uint8).reshape(8192, 4096)
 def phys2(b):
     b = np.asarray(b, dtype=np.uint8)
     l = ((b >> 5) & 1) << 2 | ((b >> 3) & 1) << 1 | ((b >> 1) & 1)

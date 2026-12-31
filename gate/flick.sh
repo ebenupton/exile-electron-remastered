@@ -1,7 +1,7 @@
 #!/bin/bash
 # gate/flick.sh NAME: ZERO FLICKER (round eight, part A), a standing gate: no display may fall inside a sprite op, on the windows, B2, B4 (gate/late.sh's sets), the whole of B1 and the
 # playthrough in pieces.  Makes the last two if they are not there.  MAXF: fields allowed (0).  "FLICK PASS"
-R=/Users/ebenupton/exile/port4; . $R/bench/env.sh; N=$1; cd $R
+. "$(dirname "$0")/../bench/env.sh"; N=$1; cd $R
 [ -f $BS/w-$N/tree ] && [ -d $BS/b2-$N-log ] || gate/late.sh $N
 [ -f $BS/fb1-$N/done ] || bench/flb1.sh $N & 
 [ -f $BS/pc-$N/done ] || bench/pieces.sh $N $((EMU - 1)) > /dev/null

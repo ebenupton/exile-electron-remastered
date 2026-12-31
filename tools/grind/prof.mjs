@@ -8,12 +8,12 @@
 // oracle's trace once, so that a profile of a run that has left the trace is not taken for a good one.
 import { keycmds, keysetup } from "../h/keys.mjs";
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline";
-const ROOT = "/Users/ebenupton/exile/port", R = `${ROOT}/build/min`, OUT = process.env.OUT || `${R}/grind`, B = process.env.BUILD || `${OUT}/port/build/min/e`;
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/\/$/, ""), R = `${ROOT}/build/min`, OUT = process.env.OUT || `${R}/grind`, B = process.env.BUILD || `${OUT}/port/build/min/e`;
 const LOOPS = +(process.argv[2] || 20000);
 const symf = (f) => Object.fromEntries([...fs.readFileSync(f, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]]));
 const P = symf(`${B}/symbols.txt`); const h = (n) => n.toString(16);
 const PFB = 6, SPB = 5, GMB = 4; const SPV = symf(process.env.SPSYM || `${ROOT}/build/sp/symbols.txt`);   // (the sprite bank's: "sprite" is the thunk TH_SPDRAW into Exile's plotter there, "blit" its line loop)
-const ep = spawn(process.env.ELKX || `${R}/elkx`, [new URL("../../emu/build/roms", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"] });
+const ep = spawn(process.env.ELKX || new URL("../../emu/build/elkx", import.meta.url).pathname, [new URL("../../emu/build/roms", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"] });
 const kill = () => { try { ep.kill("SIGKILL"); } catch (e) { } }; process.on("exit", kill); for (const s of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(s, () => { kill(); process.exit(1); });
 const waiters = [], lines = [];
 readline.createInterface({ input: ep.stdout }).on("line", (l) => { if (!l.startsWith("@")) return; if (l.startsWith("@err")) console.error("elkx:", l); const w = waiters.shift(); if (w) w(l); else lines.push(l); });
@@ -31,7 +31,7 @@ await cmd(`rom ${PFB} 0 ${B}/PF.bin`); await cmd(`rom ${SPB} 0 ${B}/SP.bin`); aw
 const GWJ = 0x8bf7;   // (pf_target: pf/ipc.6502 PF_TARGET)
 for (const [n, a, s] of [["irq", P.lw_irq, 99], ["pf_init", 0x8000, PFB], ["pf_frame", 0x8003, PFB], ["pf_link", 0x800c, PFB], ["pf_target", GWJ, PFB],
   ["sprite", 0xbfdb, GMB], ["blit", SPV.q_blit, SPB], ["kb_read", P.lw_kbd, 99], ...(P.kb_back === undefined ? [] : [["kb_back", P.kb_back, GMB]])]) await cmd(`pmark ${n} ${h(a)} ${s}`);
-const T = fs.openSync(process.env.TRACE || `${R}/otrace.bin`, "r"), K = fs.readFileSync(process.env.KEYS || `${R}/loopkeys.bin`), REC = 0x459;
+const T = fs.openSync(process.env.TRACE || new URL("../../build/data/otrace.bin", import.meta.url).pathname, "r"), K = fs.readFileSync(process.env.KEYS || new URL("../../build/data/loopkeys.bin", import.meta.url).pathname), REC = 0x459;
 const N = Math.min(LOOPS, Math.floor(fs.fstatSync(T).size / REC), K.length / 39);
 await cmd(`bp ${h(P.process_keys)} ${GMB}`); for (const q of keysetup(P, GMB)) await cmd(q);
 { const r0 = Buffer.alloc(REC); fs.readSync(T, r0, 0, REC, 0); const want = r0[0xc0];

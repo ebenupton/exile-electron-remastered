@@ -1,7 +1,7 @@
 """gate/enter/keys.py SCENE OUT (gate/enter.sh): 300 loops of keys (39 bytes a loop: bit 7 down, bit 6 down the loop before).  pan1: the view keys only: RIGHT, LEFT by turns every 40 loops (one square each);
 pan2, pan3: two, three squares each way (three taps, 4 loops apart); walkr/walkl/flyr/flyl/creepr: bench/motion.py's, with the same pans on top"""
-import sys, importlib.util
-sp = importlib.util.spec_from_file_location('m', '/Users/ebenupton/exile/port4/bench/motion.py'); m = importlib.util.module_from_spec(sp); _a = sys.argv; sys.argv = ['m', 'list']
+import os, sys, importlib.util
+sp = importlib.util.spec_from_file_location('m', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'bench', 'motion.py')); m = importlib.util.module_from_spec(sp); _a = sys.argv; sys.argv = ['m', 'list']
 import io, contextlib
 with contextlib.redirect_stdout(io.StringIO()): sp.loader.exec_module(m)
 sys.argv = _a

@@ -1,6 +1,6 @@
 #!/bin/bash
 # sacrifice.sh NAME: what may not be given for speed (round eight), NAME against fin13 (its tree is m4 too): the scroll's lag and judder, the particles scene by scene, the input's latency, lateness, sound
-cd /Users/ebenupton/exile/port4; N=$1; B=build/stage/bench
+cd "$(dirname "$0")/.."; N=$1; B=build/stage/bench
 echo "== the scroll (bench/lagset.sh, windows and B2)"; python3 bench/lagcmp.py $B/lag-m4 $B/lag-$N 6 | cut -c1-150; tail -4 build/stage/log/$N.lag | cut -c1-200
 echo "== particles (bench/partset.sh, fin13 the mean of its two twins)"; python3 - $N <<'P'
 import sys,os; sys.path.insert(0,'bench'); from flick import bl

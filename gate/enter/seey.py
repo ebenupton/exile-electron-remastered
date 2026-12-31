@@ -1,5 +1,5 @@
 """gate/enter/seey.py DIR... (gate/enter.sh): as see.py, for the rows of squares that entered S down and up (4 high)"""
-import sys, os, numpy as np; sys.path.insert(0, '/Users/ebenupton/exile/port4/bench'); from flick import bl
+import sys, os, numpy as np; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'bench')); from flick import bl
 tot = {}
 for d in sys.argv[1:]:
     r = bl(d + '/r.bin', 15); s = bl(d + '/s.bin', 5)

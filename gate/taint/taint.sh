@@ -2,7 +2,7 @@
 # gate/taint/taint.sh NAME [whole|pos|all] [ADDR,...]: the dead-scratch check (docs/audits/dead-scratch.md) on tree-NAMEv: every byte of
 # gate/dead-scratch.txt (or those given) is tainted at every sample of the trace (process_keys), a write clears it, a read before the
 # next write is a FAULT.  whole: the 115,570 loops; pos: the 112 underground (B2) and 30 endgame (B4) positions.  "TAINT PASS" is the gate.
-R=/Users/ebenupton/exile/port4; . $R/bench/env.sh; N=$1; W=${2:-all}; A=$3; cd $R; T=$BS/tree-${N}v; O=$R/build/stage/taint/$N; mkdir -p $O; rm -f $O/*.log; bad=0
+. "$(dirname "$0")/../../bench/env.sh"; N=$1; W=${2:-all}; A=$3; cd $R; T=$BS/tree-${N}v; O=$R/build/stage/taint/$N; mkdir -p $O; rm -f $O/*.log; bad=0
 [ -x build/stage/taint/elkx-taint ] || gate/taint/mktaint.sh > /dev/null || exit 1
 if [ $W != pos ]; then
   python3 gate/taint/mkcmd.py $T/build/min/e $O/whole.log $A > $O/cmds.txt; [ -s $O/cmds.txt ] || { echo "TAINT: nothing listed"; exit 0; }

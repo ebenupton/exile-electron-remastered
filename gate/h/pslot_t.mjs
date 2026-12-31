@@ -28,7 +28,7 @@ for (const slot of [7, "7s", 6, 8]) for (const name of slot === 7 ? WAYS : PAIRS
 // (each key's bit in its column's low four), KB_REQ = 0; and (section 24, hot/part.6502 kp_kbd) KB_SO, KB_PK, KB_PKH as gate/h/keys.mjs's
 // kbsum, kbpack work them out from the columns read, KB_PKH from the KB_PK (random) before.  (A build that has no KB_PREV: the length alone.)
 let kn = 0, kbad = 0;
-{ const ipc = (await import("fs")).readFileSync("/Users/ebenupton/exile/port4/common/ipc.6502", "utf8"), eq = (nm) => { const m = new RegExp(`^${nm}\\s*=\\s*&([0-9A-Fa-f]+)`, "m").exec(ipc); return m ? parseInt(m[1], 16) : null; };
+{ const ipc = (await import("fs")).readFileSync(new URL("../../common/ipc.6502", import.meta.url), "utf8"), eq = (nm) => { const m = new RegExp(`^${nm}\\s*=\\s*&([0-9A-Fa-f]+)`, "m").exec(ipc); return m ? parseInt(m[1], 16) : null; };
   const KB_BUF = eq("KB_BUF"), KB_REQ = eq("KB_REQ"), KB_PREV = eq("KB_PREV"), Rn = (q) => Math.random() * q | 0;
   const KB_SO = eq("KB_SO"), KB_PK = eq("KB_PK"), KB_PKH = eq("KB_PKH"), { kbsum, kbpack } = await import("./keys.mjs");   // (section 24: the slot's summary and packed keys, hot/part.6502 kp_kbd)
   const S7 = { pk: 0, so: 0, pkh: 0 }; const MOVC = [3, 4, 11, 12].flatMap((c) => [1, 2, 4, 8].map((b) => c * 16 + b));

@@ -1,5 +1,5 @@
 """gate/enter/see.py DIR... (gate/enter.sh): every column of squares that entered the spawning view S (7 across) at a refocus, and whether a strip with the handlers was run for it"""
-import sys, os, numpy as np; sys.path.insert(0, '/Users/ebenupton/exile/port4/bench'); from flick import bl
+import sys, os, numpy as np; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'bench')); from flick import bl
 tot = {}
 for d in sys.argv[1:]:
     r = bl(d + '/r.bin', 15); s = bl(d + '/s.bin', 5)

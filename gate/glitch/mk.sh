@@ -20,7 +20,7 @@
 #       parity 0 0         the field's length changes over (312 for 313)
 #       spurious R V       &FE0R gets V (hex) once, at line 120
 # ELKFERR=1 (environment): mode value 7 wraps at &8000 to &5800, as a Ferranti ULA's does (tile/ek/docs/ULA-NOTES.md 15.2), not to &3000.  BIN: the name to build (elkx-g)
-set -e; REPO=$(cd "$(dirname "$0")/../.." && pwd); . "$REPO/emu/env.sh"; BIN=${BIN:-elkx-g}; R=/Users/ebenupton/exile/port4; O=$R/build/stage/glitch; PS=/Users/ebenupton/exile/port/build/min/stage; mkdir -p $O
+set -e; REPO=$(cd "$(dirname "$0")/../.." && pwd); . "$REPO/emu/env.sh"; BIN=${BIN:-elkx-g}; R=$(cd "$(dirname "$0")/../.." && pwd); O=$R/build/stage/glitch; PS=/Users/ebenupton/exile/port/build/min/stage; mkdir -p $O
 python3 - $O $PS <<'P'
 import os, sys
 O, PS = sys.argv[1:]

@@ -1,6 +1,6 @@
 #!/bin/bash
 # faults.sh TREE: one fault at a time, a clean run and a faulted one of the same seconds of play (B2's 3000: the man falling; the window goes down two to four lines a field), fetched addresses of twelve fields each -> build/stage/glitch/f/K/{a.bin,g.txt}; then faults.py
-R=/Users/ebenupton/exile/port4; . $R/bench/env.sh; cd $R; T=$BS/tree-$1; O=$R/build/stage/glitch/f; L=${L:-3000}; W=${W:-400}; N=${LOOPS:-260}; S=$(python3 -c "import re;s={m[1]:int(m[2]) for m in re.finditer(r\"'(\w+)':(\d+)L?\",open('$T/build/min/e/symbols.txt').read())};print('%x'%s['lw_irq'])")
+. "$(dirname "$0")/../../bench/env.sh"; cd $R; T=$BS/tree-$1; O=$R/build/stage/glitch/f; L=${L:-3000}; W=${W:-400}; N=${LOOPS:-260}; S=$(python3 -c "import re;s={m[1]:int(m[2]) for m in re.finditer(r\"'(\w+)':(\d+)L?\",open('$T/build/min/e/symbols.txt').read())};print('%x'%s['lw_irq'])")
 one() { local k=$1; shift; while [ $(jobs -rp | wc -l) -ge $(emu 4) ]; do sleep 0.2; done; gate/glitch/run.sh $O/$k $T $R/bench/pos-b2 $L $N "fields $((W - 2))" "gaddr $O/$k/a.bin 12" "$@" & }
 mkdir -p $O; one clean
 for n in 2 8 16 24 30 36 40 44 50 60 80 120 128 256; do one irq$n "fault 2 stall $S $n"; done

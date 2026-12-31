@@ -6,7 +6,7 @@ figures from the loggers: positions never shown (a publish that found its slot's
 the man's; ops half drawn (a display end during the op); lateness of each shown publish (publish -> the end of the op that drew it) in loop
 boundaries (gfx_sync) and in fields; the waits (dw_bw publish waits, sp_dr loop-start drains): count and cycles a loop."""
 import sys, os, re, numpy as np
-S0 = '/Users/ebenupton/exile/port4/build/stage/bench'; H = '/Users/ebenupton/exile/port4/bench'
+H = os.path.dirname(os.path.abspath(__file__)); S0 = os.path.join(os.path.dirname(H), 'build', 'stage', 'bench')
 SETS = sys.argv[1:]; KIND = os.environ.get('KIND', 'w')   # (w: the 108 windows; b2, b4: those positions, lateness only: LATE=1)
 def sy(p): return {m.group(1): int(m.group(2)) for m in re.finditer(r"'(\w+)':(\d+)L?", open(p).read())}
 SZ = dict(j=1, m=5, p=17, s=3, e=2, g=1, i=1, w=1, v=1, d=1, x=1)

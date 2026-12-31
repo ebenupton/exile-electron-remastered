@@ -1,6 +1,6 @@
 #!/bin/bash
 # mkshots.sh: the real-time emulator with the loggers (bench/worst10/mkemu.sh's), and one command more: shots FILE: from now on every field as displayed is added to FILE: the time as the loggers have it (8 bytes), then lines 20 to 172, 1,024 places of a byte each -> build/stage/jank/elkx-shots (bench/janksee.py)
-set -e; REPO=$(cd "$(dirname "$0")/.." && pwd); . "$REPO/emu/env.sh"; R=/Users/ebenupton/exile/port4; O=$R/build/stage/jank; S=$R/build/stage/an-worst/emu/rt; mkdir -p $O
+set -e; REPO=$(cd "$(dirname "$0")/.." && pwd); . "$REPO/emu/env.sh"; R=$(cd "$(dirname "$0")/.." && pwd); O=$R/build/stage/jank; S=$R/build/stage/an-worst/emu/rt; mkdir -p $O
 python3 - $S/elkx-w10.cpp $O/elkx-shots.cpp <<'P'
 import sys, re
 s = open(sys.argv[1]).read(); i = s.index("	auto run_slice = [&]() {"); j = s.index("\n	};", i) + 4; body = s[i:j]

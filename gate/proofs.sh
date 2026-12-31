@@ -2,7 +2,7 @@
 # gate/proofs.sh NAME [LOOPS...]: the save-and-restore proof (the last study's proof.sh) on the build as it stands, at loops 3000 20000
 # 60000 100000 (to the end of the recording), four at once -> build/stage/gate/NAME/proof-L/proof.txt; "PROOF PASS" at each is the gate.
 # The reference for the informational "never saved" comparison is bench's tn-NAME (the product build's own TN run) if it exists, else tn-NAMEv.
-R=/Users/ebenupton/exile/port4; PS=/Users/ebenupton/exile/port/build/min/stage; G=$R/build/stage/gate/$1; BS=$R/build/stage/bench; N0=$1; shift; mkdir -p $G; cd $R
+R=$(cd "$(dirname "$0")/.." && pwd); PS=/Users/ebenupton/exile/port/build/min/stage; G=$R/build/stage/gate/$1; BS=$R/build/stage/bench; N0=$1; shift; mkdir -p $G; cd $R
 T=$BS/tree-$N0; [ -d $T ] || { echo "no tree-$N0: bench/snap.sh first"; exit 1; }
 one() { L=$1; N=${PROOFN:-$((115570 - L - 1))};   # (PROOFN: a short one, for finding a fault: never the gate)
   O=$G/proof-$L; mkdir -p $O; cp $T/build/min/e/exile-min.ssd $O/d.ssd
@@ -22,4 +22,4 @@ PY
   n=$(grep -c 'IDENTICAL at every loop' $O/proof.txt)   # (and over every loop there is: two empty traces are identical too)
   m=$(grep -oE "[0-9]+ loops compared" $O/proof.txt | awk '{print $1}' | sort -n | head -1); [ "$n" = 2 ] && [ "${m:-0}" -ge $((N - 2)) ] && echo "PROOF PASS: restore = save-and-continue (trace and game_time)" >> $O/proof.txt || echo "PROOF FAIL: restore differs from save-and-continue" >> $O/proof.txt
   rm -f $O/a.trace $O/cont.trace $O/rest.trace; echo "proof $L: $(tail -1 $O/proof.txt)"; }
-for L in ${@:-3000 20000 60000 100000}; do . /Users/ebenupton/exile/port4/bench/limit.sh; lim; one $L & done; wait
+for L in ${@:-3000 20000 60000 100000}; do . "$(dirname "$0")/../bench/limit.sh"; lim; one $L & done; wait

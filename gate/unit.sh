@@ -1,6 +1,6 @@
 #!/bin/bash
 # gate/unit.sh: the unit timing and bank tools on the live tree's build, two lines each (0 wrong / 0 not of their length everywhere is the gate)
-R=/Users/ebenupton/exile/port4; cd $R; export BUILD=$R/build/min/e SPSYM=$R/build/sp/symbols.txt PFSYM=$R/build/pf/symbols.txt
+R=$(cd "$(dirname "$0")/.." && pwd); cd $R; export BUILD=$R/build/min/e SPSYM=$R/build/sp/symbols.txt PFSYM=$R/build/pf/symbols.txt
 while read -r c; do echo "== $c"; $c 2>&1 | tail -2 | cut -c1-${W:-220}; done <<'L'
 python3 hot/tcheck.py
 python3 spr/patcheck.py
@@ -14,5 +14,5 @@ python3 hot/lwtest.py
 python3 hot/ebtest.py
 python3 hot/mxtest.py
 python3 spr/fatest.py
-env ELKX=/Users/ebenupton/exile/port/build/min/grind/elkx-kb node gate/h/kbtest.mjs
+env ELKX=emu/build/elkx node gate/h/kbtest.mjs
 L

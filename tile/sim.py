@@ -13,7 +13,7 @@ here = os.path.dirname(os.path.abspath(__file__)); B = os.path.join(here, '..', 
 Y = ast.literal_eval(re.sub(r'(\d+)L\b', r'\1', open(f'{B}/symbols.txt').read()))[0]
 E = {m.group(1): int(m.group(2), 16) for m in re.finditer(r'^(\w+) = &([0-9A-F]+)', open(f'{B}/engine.6502').read(), re.M)}
 bank = open(f'{B}/PF.bin', 'rb').read()
-W = open('/Users/ebenupton/exile/map/world.bin', 'rb').read(); MW, MH = 4096, 8192
+W = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build', 'data', 'world.bin'), 'rb').read(); MW, MH = 4096, 8192
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 2000; rng = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 1)
 KMASK = int(os.environ.get('KMASK', '15')); DET = os.environ.get('DET')
 class Mem(list):   # (jump: the ULA's status reads as the RTC and display end, always: pj_sync)

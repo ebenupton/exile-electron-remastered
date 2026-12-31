@@ -6,7 +6,7 @@ displayed row (the margin), a byte of a held but hidden row.  Each must be repor
 until the end (nothing redraws a still window's cells)."""
 import sys, os, json, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-os.environ.setdefault('ELKXET', '/Users/ebenupton/exile/port4/build/min/edgetest/elkx-et-new')
+os.environ.setdefault('ELKXET', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'build', 'min', 'edgetest', 'elkx-et-new'))
 import etlib as L, etscen, etoracle
 
 def run(pokes, tag, n=1200):

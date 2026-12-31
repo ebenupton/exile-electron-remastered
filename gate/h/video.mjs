@@ -3,11 +3,11 @@
 // 640 x 256 display area with its borders), each line doubled.  STILL=file.ppm: the frame at the end as well.
 import { keycmds, keysetup } from "./keys.mjs";
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline";
-const ROOT = "/Users/ebenupton/exile/port4", R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/\/$/, ""), R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
 const out = process.argv[2], FIELDS = +(process.argv[3] || 15000), LOOP0 = +(process.argv[4] || 0);
 const symf = (f) => Object.fromEntries([...fs.readFileSync(f, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]]));
 const P = symf(`${B}/symbols.txt`); const h = (n) => n.toString(16); const PFB = 6, SPB = 5, GMB = 4;
-const ep = spawn(process.env.ELKX || `${R}/elkx`, [new URL("../../emu/build/roms", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"] });
+const ep = spawn(process.env.ELKX || new URL("../../emu/build/elkx", import.meta.url).pathname, [new URL("../../emu/build/roms", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"] });
 process.on("exit", () => { try { ep.kill("SIGKILL"); } catch (e) { } });
 const waiters = [], lines = [];
 readline.createInterface({ input: ep.stdout }).on("line", (l) => { if (!l.startsWith("@")) return; const w = waiters.shift(); if (w) w(l); else lines.push(l); });
@@ -18,7 +18,7 @@ await cmd("boot 2.5");
 await cmd(`rom ${PFB} 0 ${B}/PF.bin`); await cmd(`rom ${SPB} 0 ${B}/SP.bin`); await cmd(`rom ${GMB} 0 ${B}/GAME.rom`); await cmd(`rom 7 0 ${B}/AUX.bin`);
 fs.writeFileSync(tmp, Buffer.from([PFB, SPB, GMB, 7])); await cmd(`ram 1d00 ${B}/LOWIMG`); await cmd(`ram ${h(P.ld_start)} ${B}/LOADER.bin`); await cmd(`ram ${h(P.ld_bank)} ${tmp}`);
 await cmd(`type CALL&${h(P.ld_go).toUpperCase()}\\n`);
-const T = fs.openSync(`${R}/otrace.bin`, "r"), K = fs.readFileSync(process.env.KEYS || `${R}/loopkeys.bin`), REC = 0x459;
+const T = fs.openSync(new URL("../../build/data/otrace.bin", import.meta.url).pathname, "r"), K = fs.readFileSync(process.env.KEYS || new URL("../../build/data/loopkeys.bin", import.meta.url).pathname), REC = 0x459;
 await cmd(`bp ${h(P.process_keys)} ${GMB}`); for (const q of keysetup(P, GMB)) await cmd(q);
 if (process.env.KEYS) { const r = await cmd("run 3000"); if (!r.startsWith("@hit")) throw new Error("no first process_keys"); } else   // (a stimulus of min/stim: its loop 0 is the first process_keys, as min/stim/ctl.mjs starts)
 { const r0 = Buffer.alloc(REC); fs.readSync(T, r0, 0, REC, 0); const want = r0[0xc0];

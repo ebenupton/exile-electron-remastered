@@ -2,7 +2,7 @@
 # gate/enter.sh NAME [J]: (E102) every square that enters the spawning view S gets its objects: scripted pans of one to three squares each way, walks, creeps, flights,
 # diagonals, falls, climbs, from three B2 places and two of the endgame's (B4: the earthquake), on tree-NAME; each strip and its handlers logged (gate/enter/blog.py);
 # every column and row that entered S must have had a strip with the handlers (gate/enter/see.py, seey.py).  "ENTER PASS": none missed.  J at a time (2)
-. "$(dirname "$0")/../bench/env.sh"; cd $R; N=$1; J=${2:-2}; T=$BS/tree-$N; S=$R/build/stage/enter-$N; mkdir -p $S; [ -f $T/build/min/e/symbols.txt ] || { echo "no tree-$N"; exit 1; }
+. "$(dirname "$0")/../bench/env.sh"; cd $R; sh emu/variants/build.sh y > /dev/null || exit 1; N=$1; J=${2:-2}; T=$BS/tree-$N; S=$R/build/stage/enter-$N; mkdir -p $S; [ -f $T/build/min/e/symbols.txt ] || { echo "no tree-$N"; exit 1; }
 one() { s=$1; d=$2; q=$3; V=$S/$s-$q; [ -f $V/done ] && return; mkdir -p $V; python3 gate/enter/keys.py $s $V/keys.bin; python3 bench/mkpos.py $T/build/min/e bench/$d/$q.pos $V/img; python3 gate/enter/blog.py $T $V > $V/cmds.txt
   ELKCMDS=$V/cmds.txt KEYS=$V/keys.bin KEYOFF=0 BUILD=$V/img SPSYM=$T/build/sp/symbols.txt PFSYM=$T/build/pf/symbols.txt ELKX=$R/build/stage/jank/elkx-y PIC=0 MAXBAD=0 PICTMP=$V TRACEOUT=$V/trace FIELDSOUT=$V/fields.bin nice -n 10 node bench/h/elkrun.mjs 290 > $V/log 2> $V/err
   rm -f $V/trace $V/img/*; rmdir $V/img; [ $(stat -f %z $V/fields.bin 2>/dev/null || echo 0) -ge 500 ] && touch $V/done; }

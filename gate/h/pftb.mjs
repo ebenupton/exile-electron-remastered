@@ -9,7 +9,7 @@
 //        PICEVERY (0: none), PICTMP (directory for the frame dump)
 import { ELK } from "./elk.mjs"; import fs from "fs"; import * as WA from "./water.mjs";
 const FIELDS = +(process.argv[2] || 2000), SHOW = +(process.env.SHOW || 5), PICEVERY = +(process.env.PICEVERY ?? 5);
-const W = fs.readFileSync("/Users/ebenupton/exile/map/world.bin"), MW = 4096, MH = 8192;
+const W = fs.readFileSync(new URL("../../build/data/world.bin", import.meta.url)), MW = 4096, MH = 8192;
 const h = (n) => n.toString(16);
 const C = await ELK.create({}); const P = C.P; await C.cmd("fields 60"); const EB = (await C.mem(P.d_bank, 1))[0];
 let seed = +(process.env.SEED || 12345); const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) >> 8;

@@ -14,10 +14,10 @@
 //        per-address profile of the run), SHOWZ (list the ignored bytes that differed), TRACEOUT (file: this run's
 //        own trace, in the oracle's format), ELKX, BUILD, FORCEPAN ("x,y": the pan held there, the cursor keys not given), PVIS (file: at every process_keys the player (slot 0) against the
 //        window as it is and as targeted, a line of numbers a loop: gate/h/pvis.py sums it)
-import { keycmds, keysetup } from "../../gate/h/keys.mjs"; import * as WA from "/Users/ebenupton/exile/port/harness/water.mjs";
+import { keycmds, keysetup } from "../../gate/h/keys.mjs"; import * as WA from "../../gate/h/water.mjs";
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline"; import crypto from "crypto";
 const RINGDIG = process.env.RINGDIG ? fs.openSync(process.env.RINGDIG, "w") : null;   // (section 50: a digest of the window's and the gap's bytes at each picture check)
-const ROOT = "/Users/ebenupton/exile/port", R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/\/$/, ""), R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
 const LOOPS = +(process.argv[2] || 1e9), PIC = +(process.env.PIC ?? 5), MAXBAD = +(process.env.MAXBAD || 3), FROM = +(process.env.FROM || 0);
 const symf = (f) => Object.fromEntries([...fs.readFileSync(f, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]]));
 const vsm = (P, b) => P.vs_wait === undefined ? "" : ` ${h(P.vs_wait)}:${P.vs_wait < 0x8000 ? 0 : b}:1` + (P.pqp_wait === undefined ? "" : ` ${h(P.pqp_wait)}:${b}:1`);   // (pqp_wait, the trial held7: a full ring of particle requests waited for)   // (P59: the two-field minimum's wait (game/exile.6502 vs_wait): display ends fall there)
@@ -31,7 +31,7 @@ const PFSYMF = process.env.PFSYM || `${B}/../../pf/symbols.txt`, BG8 = fs.exists
 const procs = new Set(); const killAll = () => { for (const p of procs) { try { p.kill("SIGKILL"); } catch (e) { } } procs.clear(); };
 process.on("exit", killAll); for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { killAll(); process.exit(1); });
 const BOOTDISC = process.env.BOOTDISC;   // (ui, section 51: BOOTDISC=X.ssd: the game from a real boot of the disc (SHIFT+BREAK, the title, the Supervisor, F0) on ELKX with a filing system (ELKDISC); LOADPOS=NAME: the Supervisor's F4 first; TNRNG: the TN sequence's state set before F0)
-const ep = spawn(process.env.ELKX || `${R}/elkx`, [new URL("../../emu/build/roms", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"], env: BOOTDISC ? { ...process.env, ELKDISC: BOOTDISC } : (() => { const e = { ...process.env }; delete e.ELKDISC; return e; })() }); procs.add(ep);
+const ep = spawn(process.env.ELKX || new URL("../../emu/build/elkx", import.meta.url).pathname, [new URL("../../emu/build/roms", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"], env: BOOTDISC ? { ...process.env, ELKDISC: BOOTDISC } : (() => { const e = { ...process.env }; delete e.ELKDISC; return e; })() }); procs.add(ep);
 const waiters = [], lines = [];
 readline.createInterface({ input: ep.stdout }).on("line", (l) => { if (!l.startsWith("@")) return; if (l.startsWith("@err")) console.error("elkx:", l); const w = waiters.shift(); if (w) w(l); else lines.push(l); });
 const cmd = (l) => { ep.stdin.write(l + "\n"); return new Promise((r) => { if (lines.length) r(lines.shift()); else waiters.push(r); }); };
@@ -87,7 +87,7 @@ const DELTA = new Map([
   [0x81, [(P.wall_base_y_lookup >> 8) - (O.wall_base_y_lookup >> 8), "wall_y_start_lookup_pointer_4's page; shares the byte with support_overlap_y_low"]],
   [0xa5, [(P.map_data >> 8) - (O.map_data >> 8), "map_address's page (map_data's)"]],
 ]);
-const T = fs.openSync(process.env.TRACE || `${R}/otrace.bin`, "r"), K = fs.readFileSync(process.env.KEYS || `${R}/loopkeys.bin`), REC = 0x459;
+const T = fs.openSync(process.env.TRACE || new URL("../../build/data/otrace.bin", import.meta.url).pathname, "r"), K = fs.readFileSync(process.env.KEYS || new URL("../../build/data/loopkeys.bin", import.meta.url).pathname), REC = 0x459;
 const N = Math.min(LOOPS, Math.floor(fs.fstatSync(T).size / REC) - +(process.env.KEYOFF || 0), K.length / 39 - +(process.env.KEYOFF || 0));
 const FOUT = process.env.FIELDSOUT ? fs.openSync(process.env.FIELDSOUT, "w") : null;
 const tout = process.env.TRACEOUT ? fs.openSync(process.env.TRACEOUT, "w") : null;
@@ -95,7 +95,7 @@ const GTOUT = process.env.GTOUT ? fs.openSync(process.env.GTOUT, "w") : null;   
 const FORCEPAN = process.env.FORCEPAN ? process.env.FORCEPAN.split(",").map(Number) : null;   // ("x,y": the pan (scroll_offset_x, _y) held there every loop)
 const PVIS = process.env.PVIS ? fs.openSync(process.env.PVIS, "w") : null;   // (loop, player x in pixels, y in lines, width, height, window column, line, target column, line, pan x, y, velocity x, y, lead x, y (L161C), flags, sprite)
 // ---- the picture
-const W = fs.readFileSync("/Users/ebenupton/exile/map/world.bin"), MW = 4096, MH = 8192;
+const W = fs.readFileSync(new URL("../../build/data/world.bin", import.meta.url)), MW = 4096, MH = 8192;
 const SPR = JSON.parse(fs.readFileSync(`${R}/sprites.json`));
 const phys = (b) => [(((b >> 5) & 1) << 2 | ((b >> 3) & 1) << 1 | ((b >> 1) & 1)), (((b >> 4) & 1) << 2 | ((b >> 2) & 1) << 1 | (b & 1))];
 const okpix = (p, e) => p === e || (e === 4 && p === 0);   // (the map's render shows colour 0 as 4 under water)
