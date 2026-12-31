@@ -1,13 +1,12 @@
 // play.mjs DIR N OUT [--tlog] [--key L] [--learn CHECKS.json]: the automatic playthrough's banks (DIR: mkdemo.py's output) played
-// on the harness's start (autoplay's emu.mjs, APIN: fin40's pin), the keyboard empty: the banks in slots 3 and 2, the patch at
+// on the harness's start (emu/js/emu.mjs: the game's build on emu/build/elkx), the keyboard empty: the banks in slots 3 and 2, the patch at
 // lw_kbd, at loop 0 (no read is made before the first process_keys).  Writes OUT: record5.mjs's ten bytes a loop.
 //   --tlog: every read's time from lw_kbd to lw_ks, by the reader's path (DIR/paths.json)
 //   --key L: SPACE held from loop L for 8 loops (the take-over by a key)
 //   --learn F: the values the checks saw, by read, into F (a learning run: banks made with --learn)
 // Prints the reader's latch (why and at which check it handed over) at the end.
 import fs from "fs"; import crypto from "crypto";
-process.env.APIN = process.env.APIN || "pin7";
-const { Game, P, SCR } = await import("/Users/ebenupton/exile/autoplay/emu.mjs"); const ARGV = process.argv; process.argv = [ARGV[0], "play.mjs", "/dev/null"]; const { recordLoops } = await import("/Users/ebenupton/exile/autoplay/record5.mjs"); process.argv = ARGV;   // (record5 reads its arguments as it loads)
+const { Game, P, SCR } = await import("../emu/js/emu.mjs"); const ARGV = process.argv; process.argv = [ARGV[0], "play.mjs", "/dev/null"]; const { recordLoops } = await import("../emu/js/record5.mjs"); process.argv = ARGV;   // (record5 reads its arguments as it loads)
 const a = process.argv.slice(2); const D = a[0], N = +a[1], OUT = a[2]; const opt = (k) => { const i = a.indexOf(k); return i < 0 ? null : a[i + 1] ?? true; };
 const L = JSON.parse(fs.readFileSync(`${D}/layout.json`, "utf8")); const h = (n) => n.toString(16); const B1 = 3, B2 = 2;
 const g = await Game.create(); const PLAIN = opt("--plain");   // (--plain KEYS: no banks: fin40 itself with the key log through the matrix, as recorded)

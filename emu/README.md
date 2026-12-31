@@ -47,6 +47,11 @@ the DFS (slot `ELKFS`, default 7; sideways RAM in the slots `ELKRAM`, default `0
   `tnz` and `tnlog` commands) into the build directory.
 - `env.sh`: paths and flags for scripts that compile their own variants against `libclkcore.a`.
 - `CMakeLists.txt`, `build.sh`: the build.
+- `js/`: the playthrough's JavaScript harness (from autoplay/): `emu.mjs` (the game booted on elkx from the game's build,
+  `build/min/e`, made by `./build.sh`; one loop a step, keys through the keyboard's matrix, `fork`), `keys.mjs` (the
+  matrix injection) and `record5.mjs` (`node emu/js/record5.mjs KEYS OUT [N]`: ten bytes a loop, as
+  `playthrough/run.loops.bin` has them). `demo/play.mjs` and `demo/bootdemo.mjs` use them. ELKX, ELKROMS and
+  EXILE_BUILD choose another emulator, ROM directory and build.
 
 ## Platforms
 

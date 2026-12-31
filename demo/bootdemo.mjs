@@ -1,17 +1,18 @@
 // bootdemo.mjs SSD N OUT [REF] [--key L]: the automatic playthrough's disc booted as a user boots it (SHIFT+BREAK; the Plus 3's
-// 1770 DFS in slot 7, sideways RAM in slots 0-6: the ElkSD128's layout and the web page's), the keyboard EMPTY, on fin40's
-// emulator (autoplay/pin7/elkx: port4's gate emulator, Clock Signal's core); from the game's first process_keys, record5.mjs's
+// 1770 DFS in slot 7, sideways RAM in slots 0-6: the ElkSD128's layout and the web page's), the keyboard EMPTY, on the harness
+// emulator (emu/build/elkx, Clock Signal's core; ELKX: another binary, e.g. autoplay/pin7/elkx; ELKROMS:
+// its ROM directory, default emu/build/roms); from the game's first process_keys, record5.mjs's
 // ten bytes a loop for N loops into OUT, compared loop by loop with REF (the recording) if given.  --key L: SPACE held from
 // loop L for 8 loops (the take-over on the disc).  Prints the banks the boot found and the reader's latch at the end.
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline"; import crypto from "crypto";
-process.env.APIN = process.env.APIN || "pin7";
-const { Game, P } = await import("/Users/ebenupton/exile/autoplay/emu.mjs");
-const ARGV = process.argv; process.argv = [ARGV[0], "bootdemo.mjs", "/dev/null"]; const { recordLoops } = await import("/Users/ebenupton/exile/autoplay/record5.mjs"); process.argv = ARGV;
+const { Game, P } = await import("../emu/js/emu.mjs");
+const ARGV = process.argv; process.argv = [ARGV[0], "bootdemo.mjs", "/dev/null"]; const { recordLoops } = await import("../emu/js/record5.mjs"); process.argv = ARGV;
 const a = process.argv.slice(2); const [SSD, NN, OUT, REF] = a.filter((x, i) => !x.startsWith("--") && !(i > 0 && a[i - 1] === "--key")); const N = +NN;
 const ki = a.indexOf("--key"); const KL = ki >= 0 ? +a[ki + 1] : -1;
-const PIN = `/Users/ebenupton/exile/autoplay/${process.env.APIN}/`; const h = (n) => n.toString(16);
+const h = (n) => n.toString(16);
 const g = Object.create(Game.prototype); g.procs = new Set(); g.waiters = []; g.lines = [];
-g.ep = spawn(`${PIN}elkx`, [`${PIN}roms-disc`], { stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, ELKDISC: SSD, ELKRAM: process.env.ELKRAM || "0123456", ELKFS: process.env.ELKFS || "7" } }); g.procs.add(g.ep);
+const EMU = new URL("../emu/build/", import.meta.url).pathname;
+g.ep = spawn(process.env.ELKX || `${EMU}elkx`, [process.env.ELKROMS || `${EMU}roms`], { stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, ELKDISC: SSD, ELKRAM: process.env.ELKRAM || "0123456", ELKFS: process.env.ELKFS || "7" } }); g.procs.add(g.ep);
 readline.createInterface({ input: g.ep.stdout }).on("line", (l) => { if (!l.startsWith("@")) return; const w = g.waiters.shift(); if (w) w(l); else g.lines.push(l); });
 process.on("exit", () => g.kill());
 await g.cmd("shiftbreak"); await g.cmd("boot 3");

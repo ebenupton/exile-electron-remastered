@@ -5,22 +5,22 @@
 #   (demo/mkgo.py: the product's with the reader's hook at ld_run's end), PB1, PB2.
 #   WORK (default build/demo): the record, the learning banks, the checks' values, the final banks, the proof.
 # Steps (three emulator runs, one at a time, nice 10):
-#   1 the record: the key log replayed on fin40's harness start (autoplay/record5.mjs, APIN=pin7): ten bytes a loop
+#   1 the record: the key log replayed on fin40's harness start (emu/js/record5.mjs: build/min/e on emu/build/elkx): ten bytes a loop
 #   2 the learning banks (enf 0) played on the harness start with the keyboard empty: the values the checks see
 #   3 the final banks (the values in), the boot, the disc
 #   4 THE PROOF: the disc booted with SHIFT+BREAK, the keyboard empty: the record must be the recording's at every loop
-# env: FIN (fin40's build directory: symbols.txt; default the bench tree it was installed from), BASE (the product disc),
+# env: FIN (fin40's build directory: symbols.txt; default build/min/e, ./build.sh's, which is fin40's), BASE (the product disc),
 #      CUT (the bank switch's read; default 70000), TCS (the start key's timer, centiseconds from the boot's end: 2200, the menu up
 #      about ten seconds), SKIPREC=1 (WORK/rec.loops.bin kept), NOPROOF=1
 set -e
-HERE=$(cd "$(dirname "$0")" && pwd); P4=$(dirname "$HERE"); A=/Users/ebenupton/exile/autoplay
+HERE=$(cd "$(dirname "$0")" && pwd); P4=$(dirname "$HERE")
 KEYS=$(cd "$(dirname "$1")" && pwd)/$(basename "$1"); OUT=$2; W=${3:-$P4/build/demo}
-FIN=${FIN:-/Users/ebenupton/exile/port4/build/stage/bench/tree-ec3/build/min/e}; BASE=${BASE:-$P4/dist/exile-electron.ssd}; CUT=${CUT:-70000}; TCS=${TCS:-2200}
+FIN=${FIN:-$P4/build/min/e}; BASE=${BASE:-$P4/dist/exile-electron.ssd}; CUT=${CUT:-70000}; TCS=${TCS:-2200}
 mkdir -p "$W"; W=$(cd "$W" && pwd)
 [ "$(md5 -q "$BASE")" = 7b4a5334986f439746ac105831c03f24 ] || { echo "BASE is not fin40's disc"; exit 1; }
 N=$(( $(wc -c < "$KEYS") / 39 ))
 echo "1 the record of $N loops"
-[ "${SKIPREC:-0}" = 1 ] && [ -f "$W/rec.loops.bin" ] || ( cd $A && APIN=pin7 nice -n 10 node record5.mjs "$KEYS" "$W/rec.loops.bin" > "$W/rec.txt" ); tail -1 "$W/rec.txt"
+[ "${SKIPREC:-0}" = 1 ] && [ -f "$W/rec.loops.bin" ] || ( nice -n 10 node "$P4/emu/js/record5.mjs" "$KEYS" "$W/rec.loops.bin" > "$W/rec.txt" ); tail -1 "$W/rec.txt"
 echo "2 the learning banks"
 python3 "$HERE/mkdemo.py" "$KEYS" "$W/rec.loops.bin" 0 "$W/learn" --syms "$FIN/symbols.txt" --pads "$HERE/pads.json" --cut $CUT --learn > "$W/learn.txt"; cat "$W/learn.txt"
 nice -n 10 node "$HERE/play.mjs" "$W/learn" $((N + 60)) "$W/learn/play.bin" --learn "$W/checks.json" > "$W/learn/play.txt"; tail -3 "$W/learn/play.txt"
