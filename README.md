@@ -52,41 +52,35 @@ provenance of every step.
 recorded playthrough from boot; press any key at any time and you have the game from where it is. See
 [`web/README.md`](web/README.md).
 
+## Build and check
+
+    git clone https://github.com/ebenupton/exile-electron-remastered && cd exile-electron-remastered
+    make            # build/exile-electron.ssd, byte for byte the committed exile-electron.ssd
+    make check      # the quick checks (a few minutes): a PASS/FAIL table
+    make check-full # every check (hours)
+
+`make` fetches the pinned tools the first time (shallow git submodules in [`third_party/`](third_party/README.md):
+BeebAsm, cc65, Clock Signal) and builds them. It needs git, make, a C and C++ compiler, cmake and zlib (for the
+emulator), python3 (3.9 or later) and node (18 or later); it runs on macOS (arm64) and Linux (CI runs `make check` on
+every push). Other targets: `make emu` (the harness emulator, [`emu/`](emu/README.md)), `make web` (the browser
+player's site, [`web/`](web/README.md)), `make explainer` (the memory map page). [`check/`](check/README.md) lists every
+check and what it proves.
+
 ## How it is made
 
 - **The game** is the original source plus a numbered series of patches. The source is `game/orig.6502`, Tom Seddon's
-  disassembly, untouched. The patches are in `game/patches/` and listed in `docs/patches.md`. The result is
-  `game/exile.6502`.
-- **The engine** is elkgame: a scrolling tiled playfield, sprite slots in the display's interrupt, and exact cycle
-  budgets. It is in `tile/ek/`, `tile/`, `spr/` and `hot/`.
-  - `docs/engine-api.md` is its interface.
-  - `docs/memory-map.md` shows what is in each bank.
-  - `docs/engine-patches.md` lists every change.
-- **The banks.** The game runs in four 16K sideways RAM banks by role: the game, the tiles, the sprites and the hot
-  blitter. Main memory, at 1 MHz, keeps the cold code.
-- **The checks.** `gate/` holds every gate the builds pass: state against the BBC Micro original, flicker, timing, the
-  memory audit and others. `docs/history/REPORT.md` has the measurements and `docs/history/NOTES.md` is the working log.
-- `docs/tree.md` is the guide to the tree (formerly this README).
-
-Building needs make and a C++ compiler (for the assembler), python3 with numpy, and node. The assembler, BeebAsm, is a
-submodule; fetch it shallow, then build:
-
-    git submodule update --init --depth 1 third_party/beebasm
-    ./build.sh
-
-The build makes `build/tools/beebasm` from the submodule with BeebAsm's own makefile (`tools/build-beebasm.sh`, a few
-seconds, once) and every script runs it through `tools/beebasm-path.sh`. `BEEBASM=path` chooses another assembler;
-with no submodule checked out, `beebasm` on PATH is used.
-
-The tests and proofs run on elkx, Clock Signal's Electron driven over stdin, built from source in `emu/` (cmake, a C++20
-compiler and zlib; about a minute). Its core is the submodule `third_party/CLK`:
-
-    git submodule update --init --depth 1 third_party/CLK
-    sh emu/build.sh                  # or: make emu
-
-That writes `emu/build/elkx`, `emu/build/elkx-tn` (the timing-neutral emulator) and `emu/build/roms`; `emu/README.md`
-has the details. The gates also need instruments that are not in this repository: the reference traces and the
-previous build's emulators.
+  disassembly, untouched; the patches are in `game/patches/` and listed in [`docs/patches.md`](docs/patches.md); the
+  result is `game/exile.6502`, which the build assembles.
+- **The engine** is elkgame (a scrolling tiled playfield, in `tile/ek/`) and the banks built on it: the playfield
+  (`tile/`), the sprites and their render queue in the display's interrupt (`hot/`), and the support bank (`spr/`), with
+  exact cycle budgets. [`docs/engine-api.md`](docs/engine-api.md) is its interface and
+  [`docs/engine-patches.md`](docs/engine-patches.md) lists every change.
+- **The banks.** The game runs in four 16K sideways RAM banks by role: the game, the playfield, the sprites and the
+  support bank; main memory, at 1 MHz, keeps the cold code. [The memory map](docs/explainer-memory/index.html) draws
+  every byte; [`docs/memory-map.md`](docs/memory-map.md) describes it.
+- **The checks** in `check/` and `gate/`: the state against the BBC Micro original, flicker, timing, the memory audit
+  and others. [`docs/`](docs/README.md) is the documentation's index; [`docs/history/`](docs/history/) keeps the working
+  log, the measurements of each build and the design history.
 
 ## Known limits
 
@@ -118,5 +112,8 @@ software in `third_party/` (under its own licences) or the ROMs. [`NOTICE.md`](N
 - **BeebAsm** is the assembler, built from its source: the submodule `third_party/beebasm` is
   https://github.com/stardot/beebasm at commit ca2cc5f (version 1.11 and two later fixes). BeebAsm is free software under
   the GNU General Public License v3.
-- The Acorn MOS, BASIC and the ACP 1770 DFS ROMs are Acorn's and ACP's. They are used by the web page and, copied at build time, by the harness emulator.
+- **cc65** (its ca65 and ld65) assembles the playfield engine, built from its source: the submodule `third_party/cc65`
+  is https://github.com/cc65/cc65 at V2.19, under the zlib licence.
+- The Acorn MOS, BASIC and the ACP 1770 DFS ROMs are Acorn's and ACP's. They are used by the web page and, copied at
+  build time, by the harness emulator.
 - The Electron port, the engine and the playthrough: Eben Upton, with Claude.
