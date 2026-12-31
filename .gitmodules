@@ -7,3 +7,7 @@
 	path = third_party/beebasm
 	url = https://github.com/stardot/beebasm.git
 	shallow = true
+[submodule "third_party/cc65"]
+	path = third_party/cc65
+	url = https://github.com/cc65/cc65.git
+	shallow = true

@@ -46,6 +46,8 @@ states no licence of its own; for its terms, see Tom Seddon's own repository of 
   `web/site/elkweb.mjs`.
 - **BeebAsm** (GNU General Public License v3): the git submodule `third_party/beebasm`
   (https://github.com/stardot/beebasm, pinned). It is only built and run; nothing of it is linked into the port.
+- **cc65** (ca65 and ld65; the zlib licence): the git submodule `third_party/cc65` (https://github.com/cc65/cc65, pinned
+  at V2.19). Only built and run.
 
 ## ROMs
 

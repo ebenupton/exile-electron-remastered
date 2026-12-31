@@ -19,6 +19,7 @@ discs: game demo
 # the pinned third-party sources (third_party/README.md), fetched shallow the first time
 submodules:
 	@test -f third_party/beebasm/src/Makefile || git submodule update --init --depth 1 third_party/beebasm
+	@test -f third_party/cc65/src/Makefile || git submodule update --init --depth 1 third_party/cc65
 	@test -f third_party/CLK/cmake/CLK_SOURCES.cmake || git submodule update --init --depth 1 third_party/CLK
 
 # the harness emulator (emu/README.md): emu/build/elkx, elkx-tn and roms
