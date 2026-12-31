@@ -13,18 +13,15 @@ The disc is `--disc SSD`, by default `build/stage/demo/demo.ssd` (the preliminar
   Electron" banner and BASIC's prompt for 3 s (`--prompt S`). Then comes SHIFT+BREAK as a user does it: SHIFT down, BREAK
   pressed and released, SHIFT up 0.6 s later. After that, the disc's boot, the title, the menu (about ten seconds, then the
   game starts by itself) and the whole game. It ends 6 s (`--tail S`) after the reader hands over at the end of the stream.
-- Scaling is by whole numbers with nearest neighbour, in a 1920 x 1080 frame:
-  - before the game's first loop, the 640 x 256 active picture x2 across and x4 down (1280 x 1024);
-  - from then on, the game's window x4 across and x8 down (1792 x 1024). The window is 448 x 128 at (128, 30) of the
-    picture, and it is all the game draws.
-
-  The game window fills the frame: the full picture would show the play at a quarter of the area, with black below it.
-  Each Electron pixel row becomes 4 or 8 lines, so the shape is about 8% wider than a PAL screen's (1.25 or 1.75 against
-  1.15 or 1.62). Every offset is even, so 4:2:0 chroma never mixes two source pixels and the colours stay exact. A field
-  with anything lit outside the window is counted and reported. In the first five minutes there were two: the screen
-  changing mode as the game starts, and a single glitched field at loop 716. `--frame full` keeps the whole picture at
-  x2/x4 throughout. `--size 2160` doubles everything (3840 x 2160). YouTube streams 4K uploads at a higher bit rate, so
-  the pixels stay sharper there, but the file is larger and slower to encode.
+- The framing is the Electron's whole active display, the 640 x 256 picture a monitor shows, black border included. It is
+  scaled x2 across and x4 down with nearest neighbour to 1280 x 1024, at one scale from power-on to the end, and centred in
+  1920 x 1080 with black bars (28 lines top and bottom, 320 columns each side). These are the largest whole-number factors
+  that fit 1080 lines. Each Electron pixel row becomes four lines, so the shape is close to a PAL screen's (1.25 against
+  1.15). A 4:3 1440 x 1080 file would hold the same 1280 x 1024 picture with narrower bars, but 1920 x 1080 is the standard
+  16:9 frame, which YouTube and players show without reprocessing. Every offset is even, so 4:2:0 chroma never mixes two
+  source pixels and the colours stay exact. The capture outside the 640 x 256 picture is checked every 5th field, and any
+  lit pixel there would be reported (none in the samples). `--size 2160` doubles everything (2560 x 2048 in 3840 x 2160).
+  `--frame game` is the earlier crop to the game's 448 x 128 window at x4/x8.
 - The sound is the emulator's own speaker at 48 kHz, kept at 960 samples a field through a small queue, high-passed at
   10 Hz (the speaker's output sits at a DC offset of about 0.23 of full scale), and encoded as AAC at 192 kbit/s.
 - Frames go to ffmpeg's stdin and sound to its fd 3. Nothing is written to disk except the mp4.
@@ -36,6 +33,14 @@ The disc is `--disc SSD`, by default `build/stage/demo/demo.ssd` (the preliminar
     node video/cut.mjs gif LOOP SECONDS OUT.gif        # every 2nd field (25 fps); --every 1 for all 50
     node video/cut.mjs sheet L0 L1 STEP OUT.png        # a labelled contact sheet, for choosing a loop
 
-These tools run to the loop without making pictures (about 500 fields a second), then capture. By default they crop to the
-game's window (448 x 128 at (128, 30) of the capture), scaled 2x4; `--crop full` keeps the whole 640 x 256 picture. GIF frames
+These tools run to the loop without making pictures (about 500 fields a second), then capture. By default they show the
+whole 640 x 256 picture scaled 2x4 (1280 x 1024); `--crop game` crops to the game's 448 x 128 window. GIF frames
 are mapped exactly onto the Electron's eight colours, with no dithering (`gif.py`, PIL).
+
+## The opening's timeline
+
+    nice -n 10 node video/timeline.mjs 3200 [--stills DIR]
+
+This boots as the render does and prints each stage with its field and video time: the screen mode the OS keeps (&0282), the
+demo's armed state and the game's first loop. On the final disc: the prompt from 0:00, SHIFT+BREAK at 0:03, the title from
+0:23.9 to 0:33.5, the menu from 0:33.5 to 0:47.3, and the first game field at 0:51.94 (field 2,598).

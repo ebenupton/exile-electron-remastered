@@ -1,4 +1,4 @@
-// fidelity.mjs SSD N [REC] [--wasm DIR]: the wasm core against the recording.  Boots SSD as a user does (SHIFT+BREAK; the 1770
+// fidelity.mjs SSD N [REC] [--wasm DIR] [--prompt] [--out F]: the wasm core against the recording.  Boots SSD as a user does (SHIFT+BREAK from power-on, or with --prompt as the video does it: power on, 3 s of BASIC, a user's SHIFT+BREAK; the 1770
 // DFS in slot 7, sideways RAM in 0-6), the keyboard empty; breakpoint at process_keys in slot 6 (the game bank the boot finds:
 // banks 4 5 6 0 1 2); from the first hit, the fields of each of N loops, compared with byte 0 of REC's 10-byte records
 // (default: the recording, build/stage/demo/rec/rec.loops.bin).  Prints the reader's state at the end (mode 0: still playing).
@@ -12,7 +12,10 @@ const { default: ElkModule } = await import(path.join(WD, "elkweb.mjs"));
 const { loadElk, PROCESS_KEYS } = await import(path.join(SITE, "elkdemo.mjs"));
 const elk = await loadElk(ElkModule, { locateFile: (f) => path.join(WD, f) });
 const rd = (f) => new Uint8Array(fs.readFileSync(path.join(SITE, "roms", f)));
-elk.bootDisc({ os: rd("os.rom"), basic: rd("basic.rom"), dfs: rd("dfs.rom"), disc: new Uint8Array(fs.readFileSync(SSD)) });
+const files = { os: rd("os.rom"), basic: rd("basic.rom"), dfs: rd("dfs.rom"), disc: new Uint8Array(fs.readFileSync(SSD)) };
+if (a.includes("--prompt")) {   // (as video/render.mjs boots: power on, 150 fields of BASIC's prompt, SHIFT down, BREAK down 4 fields later, up 4 later, SHIFT up 30 later)
+  elk.powerOn(files); for (let f = 0; f < 190; f++) { if (f === 150) elk.key2("SHIFT", 1); if (f === 154) elk.key2("BREAK", 1); if (f === 158) elk.key2("BREAK", 0); if (f === 188) elk.key2("SHIFT", 0); elk.runField(); }
+} else elk.bootDisc(files);
 elk.bp(PROCESS_KEYS, 6);
 const t0 = Date.now();
 const toHit = () => { for (let g = 0; g < 4000; g++) if (elk.run(160000, 2) & 2) return true; return false; };

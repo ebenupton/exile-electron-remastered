@@ -8,7 +8,7 @@ export const PRELIM_DISC = "/Users/ebenupton/exile/port4/build/stage/demo/full/p
 export const pickDisc = (d) => d || (fs.existsSync(DEFAULT_DISC) ? DEFAULT_DISC : PRELIM_DISC);
 const { default: ElkModule } = await import(path.join(SITE, "elkweb.mjs"));
 const D = await import(path.join(SITE, "elkdemo.mjs"));
-export const { ACTIVE_W, ACTIVE_H, FRAME_W, PROCESS_KEYS } = D;
+export const { ACTIVE_W, ACTIVE_H, FRAME_W, FRAME_H, PROCESS_KEYS } = D;
 
 // the machine, booted (SHIFT+BREAK) on the disc, the breakpoint at process_keys in the game bank (slot 6: the boot finds 4 5 6 0 1 2)
 // prompt: power on without SHIFT (the banner and BASIC's prompt); the caller does SHIFT+BREAK with Run.shiftBreakAt()
