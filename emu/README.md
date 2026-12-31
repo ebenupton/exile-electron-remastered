@@ -53,6 +53,27 @@ the DFS (slot `ELKFS`, default 7; sideways RAM in the slots `ELKRAM`, default `0
   `playthrough/run.loops.bin` has them). `web/playback/play.mjs` and `web/playback/bootplay.mjs` use them. ELKX, ELKROMS and
   EXILE_BUILD choose another emulator, ROM directory and build.
 
+## Variants
+
+The gates ran on emulators of their own: the harness's driver as it was when each gate was written, or with
+instruments added. `emu/variants/build.sh NAME...` builds each from the source the gates ran (copied here, or made
+by a patch whose output was checked byte for byte against the install's source), against `emu/build/libclkcore.a`:
+
+| name | binary | what |
+| --- | --- | --- |
+| tn43 | `emu/build/elkx-tn43` | the timing-neutral emulator the gates and benches ran (`bench/env.sh` ELKX_TN): `variants/tn43-elkx.cpp` on `tn.py`'s Electron in its `inirq` form |
+| o4 | `emu/build/elkx-o4` | the benches' real-time emulator, with the loggers `blog` and `blogend` (ELKX_RT): `variants/o4-elkx.cpp` |
+| fs, tnfs | `emu/build/elkx-fs`, `elkx-tnfs` | the UI tests' disc machine (gate/ui), and its timing-neutral form (gate/proofs.sh) |
+| sd | `emu/build/elkx-sd` | the ElkSD128's own paging latch (`ELKSD128=1`): the Electron with `variants/sd-electron.patch`, driver o4's |
+| snd | `emu/build/elkx-snd` | the sound effects' capture (gate/snd) |
+| w10, y | `build/stage/an-worst/emu/elkx-w10*`, `build/stage/jank/elkx-y` | bus counters (bench/worst10/mkemu.sh); y adds the loggers' Y item (gate/enter.sh) |
+| (glitch) | `build/stage/glitch/elkx-g`, `elkx-s` | gate/glitch/mk.sh: sd's Electron and tnfs's driver with the display's registers logged and faults injected (gate/glitch/start.sh) |
+| taint, outs, et | `build/stage/taint/elkx-taint`, `build/stage/outs/elkx-outs`, `build/min/edgetest/elkx-et` | gate/taint/mktaint.sh, gate/outs/mkouts.sh, gate/edgetest/mkelkx-et.sh |
+
+The sources these were copied from were written for a core that still had a switch for the ULA's lead-in phase
+(`realula`); this core has the real phase only, and the build takes the switch's two lines out, as
+gate/taint/mktaint.sh always did.
+
 ## Platforms
 
 Tested on macOS arm64. On Apple platforms Clock Signal's FIR filter uses Accelerate, which
