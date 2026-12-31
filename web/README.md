@@ -31,6 +31,7 @@ Sound starts at the first click or key press, because browsers allow audio only 
 
 ## Serve
 
+    make web                        # puts the two discs built from source into site/disc/
     python3 web/serve.py            # http://127.0.0.1:8651/   (http://127.0.0.1:8651/?play for the plain disc)
 
 ## The site (`site/`)

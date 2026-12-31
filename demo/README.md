@@ -23,7 +23,7 @@ not count: it must be let go first.
 
 ## What is on the disc
 
-Every file of fin40's disc (`dist/exile-electron.ssd`) but GO is carried over byte for byte, and `*RUN EXILE` still plays the
+Every file of the game's disc (`exile-electron.ssd`) but GO is carried over byte for byte, and `*RUN EXILE` still plays the
 game normally (the hook page is not marked on that path). The disc adds or changes:
 
 - `!BOOT`: `*RUN DEMO`.

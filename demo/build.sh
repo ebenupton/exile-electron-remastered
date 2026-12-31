@@ -1,7 +1,7 @@
 #!/bin/sh
 # demo/build.sh KEYS OUT.ssd [WORK]: the automatic playthrough's disc from a key log, in one go (docs/playback-plan.md; demo/README).
 #   KEYS: the playthrough's key log (39 bytes a loop: autoplay's run.keys.bin), recorded on fin40 through the keyboard's matrix.
-#   OUT: fin40's disc (dist/exile-electron.ssd, every other file unchanged) with !BOOT -> *RUN DEMO, DEMO (demo/boot.6502), GO
+#   OUT: the game's disc (exile-electron.ssd, every other file unchanged) with !BOOT -> *RUN DEMO, DEMO (demo/boot.6502), GO
 #   (demo/mkgo.py: the product's with the reader's hook at ld_run's end), PB1, PB2.
 #   WORK (default build/demo): the record, the learning banks, the checks' values, the final banks, the proof.
 # Steps (three emulator runs, one at a time, nice 10):
@@ -15,9 +15,9 @@
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd); P4=$(dirname "$HERE")
 KEYS=$(cd "$(dirname "$1")" && pwd)/$(basename "$1"); OUT=$2; W=${3:-$P4/build/demo}
-FIN=${FIN:-$P4/build/min/e}; BASE=${BASE:-$P4/dist/exile-electron.ssd}; CUT=${CUT:-70000}; TCS=${TCS:-2200}
+FIN=${FIN:-$P4/build/min/e}; BASE=${BASE:-$P4/exile-electron.ssd}; CUT=${CUT:-70000}; TCS=${TCS:-2200}
 mkdir -p "$W"; W=$(cd "$W" && pwd)
-[ "$(md5 -q "$BASE")" = 7b4a5334986f439746ac105831c03f24 ] || { echo "BASE is not fin40's disc"; exit 1; }
+[ "$(python3 -c "import hashlib,sys; print(hashlib.md5(open(sys.argv[1],'rb').read()).hexdigest())" "$BASE")" = 7b4a5334986f439746ac105831c03f24 ] || { echo "BASE is not fin40's disc"; exit 1; }
 N=$(( $(wc -c < "$KEYS") / 39 ))
 echo "1 the record of $N loops"
 [ "${SKIPREC:-0}" = 1 ] && [ -f "$W/rec.loops.bin" ] || ( nice -n 10 node "$P4/emu/js/record5.mjs" "$KEYS" "$W/rec.loops.bin" > "$W/rec.txt" ); tail -1 "$W/rec.txt"

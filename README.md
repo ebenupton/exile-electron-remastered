@@ -111,7 +111,7 @@ previous build's emulators.
 
 ## Known limits
 
-- `dist/` holds the two current discs only. Earlier builds, trial discs and debug discs are in the history; all of them
+- Only the two current discs are in the tree. Earlier builds, trial discs and debug discs are in the history; all of them
   have faults that the current build cures, so use the current discs.
 
 - The playthrough has three blind stretches, where the man moves while the view keys hold the view away from him. They are

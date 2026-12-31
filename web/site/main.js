@@ -25,7 +25,7 @@ elk.bootDisc(files);
 let shown = "";
 function indicator() {
   let cls, text, detail;
-  if (PLAY) { cls = "you"; text = "you have control"; detail = "fin40's disc (dist/exile-electron.ssd)"; }
+  if (PLAY) { cls = "you"; text = "you have control"; detail = "fin40's disc (exile-electron.ssd)"; }
   else {
     const d = elk.demoState();
     if (d.state === "loading") { cls = ""; text = "loading"; detail = "the demo disc is booting"; }

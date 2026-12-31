@@ -2,13 +2,14 @@
 #
 #   make              both discs from source: build/exile-electron.ssd and build/exile-electron-demo.ssd
 #   make emu          the harness emulator, emu/build/elkx (emu/README.md)
+#   make web          the web page's site with both discs (web/site; serve it with python3 web/serve.py)
 #   make check        the quick checks (minutes): see check/README.md
 #   make check-full   every check (hours)
 #   make clean        remove build/
 #
 # Needs: python3 (3.9 or later), node (18 or later), a C++ compiler and make (and for the emulator cmake and zlib); see README.md.
 
-.PHONY: all discs game demo emu check check-full clean submodules
+.PHONY: all discs game demo emu web check check-full clean submodules
 
 all: discs
 
@@ -29,6 +30,11 @@ game: submodules
 
 demo: game
 	sh demo/mkdisc.sh build/exile-electron-demo.ssd
+
+web: discs
+	mkdir -p web/site/disc
+	cp build/exile-electron.ssd web/site/disc/exile-electron.ssd
+	cp build/exile-electron-demo.ssd web/site/disc/demo.ssd
 
 check: discs emu
 	python3 check/run.py quick
