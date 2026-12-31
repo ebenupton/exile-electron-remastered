@@ -3,7 +3,7 @@
 # particles, no sound; banked as the staging build is) -> build/min/o; else the Electron's game bank -> build/min/e
 set -e
 cd "$(dirname "$0")/.."
-BEEBASM=${BEEBASM:-tools/beebasm}
+BEEBASM=${BEEBASM:-$(sh tools/beebasm-path.sh)}
 D="-D KQCHK=0 -D DEFERRED=0 -D NARROW=1 -D NOSOUND=1 -D SYNCKEYS=1 -D RTC=0 -D NVH=4 -D KQ=0 -D KQFL=0 -D PISO=1 -D NOPART=1 -D KPSTAT=0 -D KPC=0 -D SQVERIFY=0 -D TESTBED=0 -D TB_FPL=4 -D TB_VMAX=4 -D TB_DUMP=0 -D TBCAL=0 -D TB_CONST=0 -D ROWS=0 -D TB_DY=0 -D STRIP=0 -D ESDBG=0 -D TB_OBJ=1 -D WORLD=0"
 if [ "${ORACLE:-0}" = 1 ]; then
   D="$D -D MIN=0 -D SUBSQ=1"                  # (section 77: the oracle keeps the sub-square term: it is the original)

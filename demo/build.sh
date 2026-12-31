@@ -28,7 +28,8 @@ python3 "$HERE/cmprec.py" "$W/learn/play.bin" "$W/rec.loops.bin" $N
 echo "3 the final banks and the disc"
 python3 "$HERE/mkdemo.py" "$KEYS" "$W/rec.loops.bin" 0 "$W/final" --syms "$FIN/symbols.txt" --pads "$HERE/pads.json" --cut $CUT --checks "$W/checks.json" > "$W/final.txt"; cat "$W/final.txt"
 S() { python3 -c "import re,sys; d={m[0]:int(m[1]) for m in re.findall(r\"'(\w+)':(\d+)L?\", open('$FIN/symbols.txt').read())}; print(d['$1'])"; }
-( cd "$W/final" && "$P4/tools/beebasm" -i "$HERE/boot.6502" -D TCS=$TCS -v > asm.txt 2>&1 ) || { tail -5 "$W/final/asm.txt"; exit 1; }
+BEEBASM=${BEEBASM:-$(sh "$P4/tools/beebasm-path.sh")}
+( cd "$W/final" && "$BEEBASM" -i "$HERE/boot.6502" -D TCS=$TCS -v > asm.txt 2>&1 ) || { tail -5 "$W/final/asm.txt"; exit 1; }
 python3 "$HERE/mkgo.py" "$FIN/LOADER.bin" "$W/final/GO.bin" "$FIN/symbols.txt"
 grep "demo boot" "$W/final/asm.txt"
 printf '*RUN DEMO\r' > "$W/final/BOOT.txt"
