@@ -30,11 +30,11 @@ game: submodules
 demo: game
 	sh demo/mkdisc.sh build/exile-electron-demo.ssd
 
-check: discs
+check: discs emu
 	python3 check/run.py quick
 
-check-full: discs
+check-full: discs emu
 	python3 check/run.py full
 
 clean:
-	rm -rf build
+	rm -rf build emu/build

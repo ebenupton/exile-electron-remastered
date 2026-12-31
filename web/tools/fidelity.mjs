@@ -1,12 +1,12 @@
 // fidelity.mjs SSD N [REC] [--wasm DIR] [--prompt] [--out F]: the wasm core against the recording.  Boots SSD as a user does (SHIFT+BREAK from power-on, or with --prompt as the video does it: power on, 3 s of BASIC, a user's SHIFT+BREAK; the 1770
 // DFS in slot 7, sideways RAM in 0-6), the keyboard empty; breakpoint at process_keys in slot 6 (the game bank the boot finds:
 // banks 4 5 6 0 1 2); from the first hit, the fields of each of N loops, compared with byte 0 of REC's 10-byte records
-// (default: the recording, build/stage/demo/rec/rec.loops.bin).  Prints the reader's state at the end (mode 0: still playing).
+// (default: the recording, playthrough/run.loops.bin).  Prints the reader's state at the end (mode 0: still playing).
 import fs from "fs"; import path from "path"; import crypto from "crypto"; import { fileURLToPath } from "url";
 const HERE = path.dirname(fileURLToPath(import.meta.url)), SITE = path.join(HERE, "../site");
 const a = process.argv.slice(2); const opt = (k) => { const i = a.indexOf(k); return i < 0 ? null : a[i + 1]; };
 const pos = a.filter((x, i) => !x.startsWith("--") && !(i > 0 && a[i - 1].startsWith("--")));
-const SSD = pos[0], N = +pos[1], REC = pos[2] || "/Users/ebenupton/exile/port4/build/stage/demo/rec/rec.loops.bin";
+const SSD = pos[0], N = +pos[1], REC = pos[2] || path.join(HERE, "../../playthrough/run.loops.bin");
 const WD = opt("--wasm") || SITE;
 const { default: ElkModule } = await import(path.join(WD, "elkweb.mjs"));
 const { loadElk, PROCESS_KEYS } = await import(path.join(SITE, "elkdemo.mjs"));

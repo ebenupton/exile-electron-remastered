@@ -16,6 +16,18 @@ CHECKS = [
      'python3 tools/series.py check'),
     ('demo-audit', 'quick', "the reader's stores and bank numbers (static audit of both playback banks)",
      'python3 demo/audit.py build/demo/final'),
+    ('harness', 'quick', 'the key log on the game built here, from the harness start: the recording, first 5,000 loops',
+     'sh check/harness.sh 5000'),
+    ('replay', 'quick', 'the demo disc booted from SHIFT+BREAK replays the recording, first 5,000 loops',
+     'sh check/replay.sh 5000'),
+    ('timing', 'quick', "the playback reader: 248 cycles on every path (3,000 loops)",
+     'sh check/timing.sh 3000'),
+    ('wasm', 'quick', "the web page's emulator gives the recording's fields, first 3,000 loops",
+     'sh check/wasm.sh 3000'),
+    ('replay-all', 'full', 'the demo disc booted from SHIFT+BREAK replays the whole recording, all 113,218 loops',
+     'sh check/replay.sh 0'),
+    ('timing-all', 'full', "the playback reader: 248 cycles on every path, over the whole playthrough",
+     'sh check/timing.sh 113278'),
 ]
 def main():
     if len(sys.argv) < 2 or sys.argv[1] not in ('quick', 'full'):
