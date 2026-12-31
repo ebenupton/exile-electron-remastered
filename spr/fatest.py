@@ -15,7 +15,7 @@ Z = {m[1]: int(m[2], 16) for m in re.finditer(r'^(\w+)=&(\w+)', open(f'{R}/build
 ipc = open(f'{R}/common/ipc.6502').read(); eq = lambda n: int(re.search(rf'^{n}\s*=\s*&(\w+)', ipc, re.M).group(1), 16)
 E_GEN = eq('E_GEN'); EVG = eq('ev_g'); SHF = eq('SH_FLIP'); VW_DV = eq('VW_DV')
 IGN = {0x4c, 0x4d, 0x4e, 0x26, 0x6a, 0x6b, 0x67, 0x68, 0x8f, 0x90, 0x9b, 0x9c, 0x57, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5e, 0x5f, 0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66}
-sprs = json.load(open(f'{R}/build/sprite-combos.json'))['sprites']
+sprs = json.load(open(f'{R}/hot/sprites/sprite-combos.json'))['sprites']
 class M:
     def __init__(s, mv):
         s.mem = bytearray(65536); s.mem[0x9800:0xB000] = open(f'{R}/build/sp/PAX.bin', 'rb').read(); s.mpu = MPU(memory=s.mem); s.mv = mv

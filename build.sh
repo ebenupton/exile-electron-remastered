@@ -3,6 +3,7 @@
 # memory, the loader and the disc -> build/min/e (exile-min.ssd).  Logs in build/b-*.log
 set -e
 cd "$(dirname "$0")"
+mkdir -p build build/world
 sh hot/build.sh > build/b-sp.log 2>&1 || { echo "hot/build.sh FAILED"; tail -12 build/b-sp.log; exit 1; }
 ELKGAME=$PWD/tile/ek sh tile/build.sh > build/b-pf.log 2>&1 || { echo "tile/build.sh FAILED"; tail -12 build/b-pf.log; exit 1; }
 PFBIN=build/pf/PF.bin SPBIN=build/sp/SP.bin sh main/build.sh > build/b-min.log 2>&1 || { echo "main/build.sh FAILED"; tail -12 build/b-min.log; exit 1; }

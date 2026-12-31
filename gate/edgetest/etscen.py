@@ -17,7 +17,7 @@ Objects (6-16 slots, re-dealt at each segment): each slot a behaviour:
   mover    a steady velocity, bounced inside the target's surround
   blink    static, invisible every few loops (appears, disappears)
 and at random: the sprite, palette or flipping changed; the state held unchanged for 1-6 loops; particles asked for
-at the object's place.  Sprites: the 86 the game draws (build/sprite-combos.json: the sprite bank keeps sheet images for
+at the object's place.  Sprites: the 86 the game draws (hot/sprites/sprite-combos.json: the sprite bank keeps sheet images for
 these only), with the largest (16 x 24 and more) often; the hot pairs (sprite, palette) a third of the time, the game's own
 (sprite, palette) combinations a third, any palette the rest; mirrored both ways.
 Options (keyword): pool='bigsheet' (only the largest sprites, in palettes no hot pair has: sheet images, the longest plots),
@@ -34,7 +34,7 @@ BIGF = os.environ.get('ETBIG')
 LARGE = (0x23, 0x24, 0x39, 0x47)
 GAMEBIG = [(0x39, 0x0C)] * 4 + [(0x47, p) for p in (0x52, 0x62, 0, 1, 2, 3, 16, 17, 18, 19)]
 import json as _j
-_SC = _j.load(open('/Users/ebenupton/exile/port4/build/sprite-combos.json'))
+_SC = _j.load(open(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), '..', '..', 'hot', 'sprites', 'sprite-combos.json')))
 SPRITES = list(_SC['sprites'])             # (the sprites the game draws: the sprite bank keeps a sheet image only for these: hot/mksp.py)
 COMBOS = [(c[0], c[1]) for c in _SC['combos'] if c[0] in SPRITES and c[1] < 128]   # (sprite, palette) as the game uses them (not those with a top-bit colour: see PALS)
 PALS = sorted({p for _, p in COMBOS if p < 128})   # (a palette's high nibble 8-15 gives image bytes a top bit, which the plotter treats as background: the game uses none)
