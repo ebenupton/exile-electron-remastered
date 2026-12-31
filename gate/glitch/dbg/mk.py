@@ -7,6 +7,7 @@ def ed(f, *ab):
     s = subprocess.check_output(['git', '-C', R, 'show', 'fin24:' + f]).decode('latin-1').replace(R, D)
     for a, b in ab: assert s.count(a) == 1, (f, a, s.count(a)); s = s.replace(a, b)
     open(f, 'w', encoding='latin-1').write(s)
+ASM = subprocess.run(['sh', os.path.join(R, 'tools', 'beebasm-path.sh')], capture_output=True, text=True, check=True).stdout.strip()
 def sh(c, **k):
     r = subprocess.run(c, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **k); o = r.stdout.decode('latin-1')
     if r.returncode: print(o[-2500:]); sys.exit('FAILED: ' + c)
@@ -74,8 +75,8 @@ for n in ('pf_x', 'pf_y', 'pf_job', 'pf_tv', 'pf_hold', 'ENG_FE02V', 'ENG_FE03V'
 open('build/dbg/syms.6502', 'w').write(''.join(f'{n} = &{x:04X}\n' for n, x in v.items()) + f'CN = {len(dif)}\n')
 tab = lambda n, x: ''.join(('.' + n if not i else '') + ' EQUB ' + ', '.join(f'&{y:02X}' for y in x[i:i + 24]) + '\n' for i in range(0, len(x), 24))
 open('build/dbg/cure.6502', 'w').write(tab('c_l', [(0x8000 + i) & 255 for i in dif]) + tab('c_h', [(0x8000 + i) >> 8 for i in dif]) + tab('c_o', [PO[i] for i in dif]) + tab('c_n', [PC[i] for i in dif]))
-open('build/dbg/dbg.6502', 'w').write(open(H + '/dbg.6502').read()); print(sh('tools/beebasm -i build/dbg/dbg.6502 -v | grep recorder').strip())
-sh('tools/beebasm -i build/dbg/dbg.6502 -d 2>/dev/null | grep "^\\[{" > build/dbg/symbols.txt')
+open('build/dbg/dbg.6502', 'w').write(open(H + '/dbg.6502').read()); print(sh(f'"{ASM}" -i build/dbg/dbg.6502 -v | grep recorder').strip())
+sh(f'"{ASM}" -i build/dbg/dbg.6502 -d 2>/dev/null | grep "^\\[{{" > build/dbg/symbols.txt')
 # the disc: the build's own, its files in their order, with DBG
 d = open('build/min/e/exile-min.ssd', 'rb').read(); fs = []
 for i in range(d[256 + 5] // 8):
