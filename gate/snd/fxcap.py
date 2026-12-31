@@ -9,7 +9,7 @@ import sys, os, re, json
 sys.path.insert(0, os.path.dirname(__file__))
 from elk import Elk
 import render_ula
-S = '/Users/ebenupton/exile/port/build/min/stage/sfx'   # (the effects' list: read only)
+S = os.path.dirname(os.path.abspath(__file__))   # (the effects' list, effects.json: the stage's sfx/effects.json)
 GAP = 260
 def syms(p): return {m[1]: int(m[2]) for m in re.finditer(r"'(\w+)':(\d+)L?", open(p).read())}
 eff = json.load(open(f'{S}/effects.json'))
@@ -30,7 +30,7 @@ if which == 'ours':
               c4=d['sound_data_11c4'], dist=d['sound_channel_distances'])
     flag = None
 else:
-    e = Elk('/Users/ebenupton/exile/disc/elk-orig/Exile_Elk.uef')
+    e = Elk(os.environ.get('ELKORIG', os.path.join(S, '..', '..', '..', 'disc', 'elk-orig', 'Exile_Elk.uef')))   # (the original's tape: not in this repository)
     e.cmd('boot 3'); e.cmd('type CHAIN""\\n'); e.cmd('fields 5000')
     e.cmd('key d2 1'); e.cmd('fields 20'); e.cmd('key 31 1'); e.cmd('fields 50'); e.cmd('key 31 0'); e.cmd('fields 20'); e.cmd('key d2 0')
     e.cmd('fields 9000'); e.cmd('ramw 73e9 01'); e.cmd('type XYZ\\n'); e.cmd('fields 3000')   # the protection: one wrong word -> the demo version

@@ -1,0 +1,611 @@
+[
+ {
+  "entry": "play_sound",
+  "data": [
+   23,
+   227,
+   47,
+   114
+  ],
+  "name": "",
+  "label": "play_middle_beep",
+  "sites": [
+   "play_middle_beep"
+  ],
+  "line": 4884
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   23,
+   130,
+   19,
+   242
+  ],
+  "name": "",
+  "label": "play_high_beep",
+  "sites": [
+   "play_high_beep"
+  ],
+  "line": 4888
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   93,
+   4,
+   255,
+   5
+  ],
+  "name": "",
+  "label": "play_low_beep",
+  "sites": [
+   "play_low_beep"
+  ],
+  "line": 4892
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   51,
+   3,
+   45,
+   132
+  ],
+  "name": "",
+  "label": "play_squeal",
+  "sites": [
+   "play_squeal"
+  ],
+  "line": 4896
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   51,
+   243,
+   99,
+   243
+  ],
+  "name": "teleporting noise",
+  "label": "L1C20",
+  "sites": [
+   "L1C20"
+  ],
+  "line": 6908
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   51,
+   3,
+   45,
+   36
+  ],
+  "name": "",
+  "label": "scream",
+  "sites": [
+   "scream"
+  ],
+  "line": 8876
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   51,
+   3,
+   43,
+   37
+  ],
+  "name": "scream!",
+  "label": "scream",
+  "sites": [
+   "scream"
+  ],
+  "line": 8878
+ },
+ {
+  "entry": "play_sound2",
+  "data": [
+   112,
+   194,
+   110,
+   163
+  ],
+  "name": "make a noise if it's close enough",
+  "label": "L2619",
+  "sites": [
+   "L2619",
+   "L4C34"
+  ],
+  "line": 9144
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   35,
+   227,
+   130,
+   18
+  ],
+  "name": "",
+  "label": "L2A11",
+  "sites": [
+   "L2A11"
+  ],
+  "line": 9695
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   61,
+   4,
+   17,
+   212
+  ],
+  "name": "",
+  "label": "scroll_viewpoint",
+  "sites": [
+   "scroll_viewpoint",
+   "L49A3"
+  ],
+  "line": 10173
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   176,
+   36,
+   182,
+   226
+  ],
+  "name": "sound a note",
+  "label": "whistle_sound",
+  "sites": [
+   "whistle_sound",
+   "L423E",
+   "L42BE"
+  ],
+  "line": 10236
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   176,
+   36,
+   182,
+   179
+  ],
+  "name": "sound a note",
+  "label": "play_whistle_sound",
+  "sites": [
+   "play_whistle_sound"
+  ],
+  "line": 10248
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   61,
+   4,
+   61,
+   211
+  ],
+  "name": "sound for icer",
+  "label": "fire_icer",
+  "sites": [
+   "fire_icer"
+  ],
+  "line": 10375
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   61,
+   4,
+   61,
+   4
+  ],
+  "name": "sound for pistol",
+  "label": "fire_pistol",
+  "sites": [
+   "fire_pistol"
+  ],
+  "line": 10379
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   148,
+   100,
+   186,
+   196
+  ],
+  "name": "",
+  "label": "L31CE",
+  "sites": [
+   "L31CE"
+  ],
+  "line": 11226
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   23,
+   130,
+   19,
+   194
+  ],
+  "name": "",
+  "label": "actually_retrieve_object",
+  "sites": [
+   "actually_retrieve_object"
+  ],
+  "line": 11929
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   51,
+   243,
+   29,
+   3
+  ],
+  "name": "",
+  "label": "L3FF9",
+  "sites": [
+   "L3FF9"
+  ],
+  "line": 13947
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   87,
+   7,
+   67,
+   246
+  ],
+  "name": "something that squeals and explodes",
+  "label": "handle_explosion_type_40",
+  "sites": [
+   "handle_explosion_type_40",
+   "handle_bird"
+  ],
+  "line": 14074
+ },
+ {
+  "entry": "play_sound2",
+  "data": [
+   23,
+   3,
+   17,
+   4
+  ],
+  "name": "",
+  "label": "explode_object",
+  "sites": [
+   "explode_object",
+   "L4A70"
+  ],
+  "line": 14095
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   199,
+   129,
+   193,
+   243
+  ],
+  "name": "",
+  "label": "L42C9",
+  "sites": [
+   "L42C9"
+  ],
+  "line": 14448
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   87,
+   7,
+   203,
+   130
+  ],
+  "name": "sound the grenade claxon",
+  "label": "grenade_still_ticking",
+  "sites": [
+   "grenade_still_ticking"
+  ],
+  "line": 14491
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   87,
+   7,
+   193,
+   211
+  ],
+  "name": "",
+  "label": "handle_remote_control",
+  "sites": [
+   "handle_remote_control"
+  ],
+  "line": 14536
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   5,
+   242,
+   255,
+   197
+  ],
+  "name": "make a noise when flashing",
+  "label": "handle_energy_capsule",
+  "sites": [
+   "handle_energy_capsule"
+  ],
+  "line": 14549
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   145,
+   2,
+   133,
+   71
+  ],
+  "name": "",
+  "label": "handle_destinator",
+  "sites": [
+   "handle_destinator"
+  ],
+  "line": 14562
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   51,
+   3,
+   133,
+   18
+  ],
+  "name": "",
+  "label": "L4389",
+  "sites": [
+   "L4389"
+  ],
+  "line": 14571
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   51,
+   3,
+   133,
+   2
+  ],
+  "name": "",
+  "label": "handle_hover_ball_invisible",
+  "sites": [
+   "handle_hover_ball_invisible"
+  ],
+  "line": 14653
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   41,
+   194,
+   55,
+   243
+  ],
+  "name": "",
+  "label": "play_teleport_noise",
+  "sites": [
+   "play_teleport_noise"
+  ],
+  "line": 14665
+ },
+ {
+  "entry": "play_sound2",
+  "data": [
+   23,
+   3,
+   27,
+   2
+  ],
+  "name": "",
+  "label": "L4425",
+  "sites": [
+   "L4425",
+   "handle_red_drop"
+  ],
+  "line": 14683
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   156,
+   5,
+   166,
+   165
+  ],
+  "name": "",
+  "label": "L4609",
+  "sites": [
+   "L4609"
+  ],
+  "line": 14987
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   51,
+   243,
+   99,
+   227
+  ],
+  "name": "make a noise",
+  "label": "handle_hovering_robot",
+  "sites": [
+   "handle_hovering_robot"
+  ],
+  "line": 15399
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   23,
+   3,
+   104,
+   163
+  ],
+  "name": "",
+  "label": "L484D",
+  "sites": [
+   "L484D"
+  ],
+  "line": 15442
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   51,
+   243,
+   205,
+   130
+  ],
+  "name": "sing chatter's song",
+  "label": "no_enemies_for_chatter",
+  "sites": [
+   "no_enemies_for_chatter"
+  ],
+  "line": 15580
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   199,
+   195,
+   193,
+   3
+  ],
+  "name": "",
+  "label": "L49F3",
+  "sites": [
+   "L49F3",
+   "L4D33"
+  ],
+  "line": 15707
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   23,
+   227,
+   47,
+   130
+  ],
+  "name": "",
+  "label": "not_holding_anything",
+  "sites": [
+   "not_holding_anything"
+  ],
+  "line": 15759
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   114,
+   165,
+   123,
+   133
+  ],
+  "name": "",
+  "label": "hc_collect",
+  "sites": [
+   "hc_collect"
+  ],
+  "line": 15980
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   51,
+   243,
+   79,
+   53
+  ],
+  "name": "",
+  "label": "p_lb6",
+  "sites": [
+   "p_lb6",
+   "L4F57"
+  ],
+  "line": 16015
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   199,
+   195,
+   193,
+   19
+  ],
+  "name": "",
+  "label": "L4D22",
+  "sites": [
+   "L4D22"
+  ],
+  "line": 16219
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   87,
+   7,
+   87,
+   151
+  ],
+  "name": "",
+  "label": "L4E29",
+  "sites": [
+   "L4E29"
+  ],
+  "line": 16382
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   51,
+   243,
+   9,
+   180
+  ],
+  "name": "make a noise",
+  "label": "L4E94",
+  "sites": [
+   "L4E94"
+  ],
+  "line": 16448
+ },
+ {
+  "entry": "play_sound",
+  "data": [
+   51,
+   243,
+   7,
+   181
+  ],
+  "name": "",
+  "label": "L4E94",
+  "sites": [
+   "L4E94"
+  ],
+  "line": 16450
+ }
+]

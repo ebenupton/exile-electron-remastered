@@ -1,6 +1,6 @@
 """elk.py: drive sfx's elkx over its pipe (one command a line, answers start '@')."""
 import os, subprocess
-ELKX = '/Users/ebenupton/exile/port/build/min/stage/sfx/elkx/elkx'
+ELKX = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'emu', 'build', 'elkx-snd')   # (emu/variants/build.sh snd: the stage's sfx/elkx/elkx)
 class Elk:
     def __init__(s, media=None, elkx=ELKX):
         args = [elkx, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../emu/build/roms')] + ([media] if media else [])
