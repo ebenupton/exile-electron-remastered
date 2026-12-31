@@ -3,7 +3,7 @@
 #   elkx-w10   = the real-time emulator the benches use (elkx-o4: port/build/min/stage/o4-drawn/emu/elkx-o4.cpp) on a private copy of
 #                Clock Signal's Electron with bus counters, plus three commands (below);
 #   elkx-w10tn = the timing-neutral emulator the benches use (port/build/min/stage/s43/tn: Electron-tn.cpp, elkx.cpp) with the same.
-# Nothing outside build/stage/an-worst is written; ~/elkgame is read.
+# Nothing outside build/stage/an-worst is written; emu/ and third_party/CLK are read.
 # The commands (each answers "@ok"; all work on opcode fetches, so they can be given by ELKCMDS before the run):
 #   itr FILE SLOT HEXPC N1 N2   one text line per executed instruction from the N1-th fetch of HEXPC (SLOT paged; counted from 0 from
 #                               when the command is given) to the N2-th (not included).  Line:
@@ -24,10 +24,10 @@
 #                               (ITEMS as blog's: S:HEXADDR:HEXLEN,... S a slot in hex, or r for main memory)
 #   mdump FILE SLOT HEXPC N     at the N-th fetch of HEXPC: main memory (32K) and sideways slots 4-7 (64K) written to FILE, then
 #                               A X Y S P slot depth (7 bytes), u32 fields, u64 cycle
-set -e
-R=/Users/ebenupton/exile/port4; O=$R/build/stage/an-worst/emu; E=$HOME/elkgame; PS=/Users/ebenupton/exile/port/build/min/stage
+set -e; REPO=$(cd "$(dirname "$0")/../.." && pwd); . "$REPO/emu/env.sh"
+R=/Users/ebenupton/exile/port4; O=$R/build/stage/an-worst/emu; PS=/Users/ebenupton/exile/port/build/min/stage
 mkdir -p $O/rt $O/tn
-python3 - "$O" "$E" "$PS" <<'P'
+python3 - "$O" "$EMU_DIR" "$PS" <<'P'
 import sys
 O, E, PS = sys.argv[1:4]
 def rep(s, a, b, n=1):
@@ -37,7 +37,7 @@ CNT = ("\t\t{ const int wc_ = cycles.template as<int>(); w_cyc += wc_; ++w_bus; 
 MEM = "\tlong w_cyc = 0, w_bus = 0, w_ram = 0, w_io = 0; uint8_t w_last[8] = {0, 0, 0, 0, 0, 0, 0, 0}; unsigned w_li = 0;\n"
 D = "\tstd::function<void(uint16_t, uint8_t, uint8_t)> opcode_hook;"
 # ---- the machine: real time
-s = open(E + '/emu/clk/Machines/Acorn/Electron/Electron.cpp').read()
+s = open(E + '/../third_party/CLK/Machines/Acorn/Electron/Electron.cpp').read()
 s = rep(s, "\t\treturn cycles;\n\t}\n\n\tvoid flush_output(int outputs) final {", CNT + "\t\treturn cycles;\n\t}\n\n\tvoid flush_output(int outputs) final {")
 s = rep(s, D, MEM + D)
 open(O + '/rt/Electron-w10.cpp', 'w').write(s)
@@ -46,7 +46,7 @@ s = open(PS + '/s43/tn/Electron-tn.cpp').read()
 s = rep(s, "\t\treturn tn_free ? Cycles(1) : cycles;\n", CNT + "\t\treturn tn_free ? Cycles(1) : cycles;\n")
 s = rep(s, D, MEM + D)
 open(O + '/tn/Electron-w10.cpp', 'w').write(s)
-m = open(E + '/emu/machine.hpp').read()
+m = open(E + '/machine.hpp').read()
 m = rep(m, '#include "Machines/Acorn/Electron/Electron.cpp"', '#include "Electron-w10.cpp"')
 for d in ('rt', 'tn'): open(f'{O}/{d}/machine.hpp', 'w').write(m)
 # ---- the harness emulator
@@ -119,8 +119,8 @@ for d, src, defs in (('rt', PS + '/o4-drawn/emu/elkx-o4.cpp', "#include <array>\
     open(f'{O}/{d}/elkx-w10.cpp', 'w').write(x)
 P
 for d in rt tn; do
-  c++ -O3 -DNDEBUG -arch arm64 -std=c++20 -DCLK_HEADLESS -Wno-everything -I$O/$d -I$E/emu/clk/Machines/Acorn/Electron -I$E/emu -I$E/emu/clk -I$R/gate/elkemu $O/$d/elkx-w10.cpp -o $O/$d/elkx.new \
-    $E/build-emu/libclkcore.a -lz -framework Accelerate
+  c++ -O3 -DNDEBUG $EMU_ARCH -std=c++20 -DCLK_HEADLESS -Wno-everything -I$O/$d -I$EMU_CLK/Machines/Acorn/Electron -I$EMU_DIR -I$EMU_CLK -I$R/gate/elkemu $O/$d/elkx-w10.cpp -o $O/$d/elkx.new \
+    $EMU_LIB $EMU_SYSLIBS
 done
 mv $O/rt/elkx.new $O/elkx-w10; mv $O/tn/elkx.new $O/elkx-w10tn
 echo built $O/elkx-w10 $O/elkx-w10tn

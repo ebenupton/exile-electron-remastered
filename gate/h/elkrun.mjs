@@ -31,7 +31,7 @@ const PFSYMF = process.env.PFSYM || `${B}/../../pf/symbols.txt`, BG8 = fs.exists
 const procs = new Set(); const killAll = () => { for (const p of procs) { try { p.kill("SIGKILL"); } catch (e) { } } procs.clear(); };
 process.on("exit", killAll); for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { killAll(); process.exit(1); });
 const BOOTDISC = process.env.BOOTDISC;   // (ui, section 51: BOOTDISC=X.ssd: the game from a real boot of the disc (SHIFT+BREAK, the title, the Supervisor, F0) on ELKX with a filing system (ELKDISC); LOADPOS=NAME: the Supervisor's F4 first; TNRNG: the TN sequence's state set before F0)
-const ep = spawn(process.env.ELKX || `${R}/elkx`, [BOOTDISC ? "/Users/ebenupton/exile/port4/build/min/stage/ui/roms" : "/Users/ebenupton/elkgame/roms"], { stdio: ["pipe", "pipe", "inherit"], env: BOOTDISC ? { ...process.env, ELKDISC: BOOTDISC } : (() => { const e = { ...process.env }; delete e.ELKDISC; return e; })() }); procs.add(ep);
+const ep = spawn(process.env.ELKX || `${R}/elkx`, [new URL("../../emu/build/roms", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"], env: BOOTDISC ? { ...process.env, ELKDISC: BOOTDISC } : (() => { const e = { ...process.env }; delete e.ELKDISC; return e; })() }); procs.add(ep);
 const waiters = [], lines = [];
 readline.createInterface({ input: ep.stdout }).on("line", (l) => { if (!l.startsWith("@")) return; if (l.startsWith("@err")) console.error("elkx:", l); const w = waiters.shift(); if (w) w(l); else lines.push(l); });
 const cmd = (l) => { ep.stdin.write(l + "\n"); return new Promise((r) => { if (lines.length) r(lines.shift()); else waiters.push(r); }); };

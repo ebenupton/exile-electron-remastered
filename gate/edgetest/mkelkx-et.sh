@@ -39,7 +39,7 @@ cmds = r'''		else if(cmd == "et") { std::string kv; while(in >> kv) { auto q = k
 s = s.replace(e, cmds + e)
 open(O + '/elkx-et.cpp', 'w').write(s)
 P
-E=$HOME/elkgame
-c++ -O3 -DNDEBUG -arch arm64 -std=c++20 -DCLK_HEADLESS -Wno-everything -I$E/emu -I$E/emu/clk -Igate/elkemu $O/elkx-et.cpp -o ${ETOUT:-$O/elkx-et} \
-  $E/build-emu/libclkcore.a -lz -framework Accelerate
+REPO=$PWD; . "$REPO/emu/env.sh"
+c++ -O3 -DNDEBUG $EMU_ARCH -std=c++20 -DCLK_HEADLESS -Wno-everything -I$EMU_DIR -I$EMU_CLK -Igate/elkemu $O/elkx-et.cpp -o ${ETOUT:-$O/elkx-et} \
+  $EMU_LIB $EMU_SYSLIBS
 echo built ${ETOUT:-$O/elkx-et}

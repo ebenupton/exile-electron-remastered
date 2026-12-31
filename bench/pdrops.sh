@@ -1,7 +1,8 @@
 #!/bin/bash
 # pdrops.sh NAME [v]: every particle request the game makes in REAL time over B2's 112 positions, taken or refused at a full ring, with its kind, its place and the view (bench/pdrops.py): tree-NAME, the product, as played; or v: tree-NAMEv, the measuring build, whose game is the same loop for loop in every build -> build/stage/bench/pd-NAME[v]
+REPO=$(cd "$(dirname "$0")/.." && pwd); . "$REPO/emu/env.sh"
 . "$(dirname "$0")/env.sh"; cd $R; N=$1$2; T=$BS/tree-$N; S=$BS/pd-$N${TAG:+-$TAG}; X=$R/build/stage/jank/${EY:-elkx-y}; mkdir -p $S; echo $T > $S/tree
-if [ ! -x $X ]; then E=$HOME/elkgame; W=$R/build/stage/an-worst/emu/rt; mkdir -p $R/build/stage/jank; python3 - $W/elkx-w10.cpp $X.cpp <<'P'
+if [ ! -x $X ]; then W=$R/build/stage/an-worst/emu/rt; mkdir -p $R/build/stage/jank; python3 - $W/elkx-w10.cpp $X.cpp <<'P'
 import sys
 s = open(sys.argv[1]).read(); a = 'b.it.push_back({s0 == "r" ? -1 : '; assert s.count(a) == 1; s = s.replace(a, 'b.it.push_back({s0 == "r" ? -1 : s0 == "y" ? -2 : ')      # (y:0:1: the Y register)
 a = 'for(auto &q : b.it) { if(q[0] < 0) {'; assert s.count(a) == 1; s = s.replace(a, 'for(auto &q : b.it) { if(q[0] == -2) std::fputc(int(m.m6502_.value_of(CPU::MOS6502::Register::Y)) & 255, b.f); else if(q[0] < 0) {'); # (policy N S LEFT N_ NEW O2 SQEND, 2026-12-25: a policy tried in the emulator, for no time at all, before it is written: at the tail's end (sq_end), with N requests or more waiting, the pass of steps in hand is put by, taken up where it was by the next pass; with S or more, the sound tick is run there and not in the slots)
@@ -16,7 +17,7 @@ s = s.replace(H, "\tstatic int po_n = -1, po_s = 99, po_l = 0, po_k = 0, po_new 
 """)
 open(sys.argv[2], 'w').write(s)
 P
-c++ -O3 -DNDEBUG -arch arm64 -std=c++20 -DCLK_HEADLESS -Wno-everything -I$W -I$E/emu/clk/Machines/Acorn/Electron -I$E/emu -I$E/emu/clk -I$R/gate/elkemu $X.cpp -o $X $E/build-emu/libclkcore.a -lz -framework Accelerate || exit 1; fi
+c++ -O3 -DNDEBUG $EMU_ARCH -std=c++20 -DCLK_HEADLESS -Wno-everything -I$W -I$EMU_CLK/Machines/Acorn/Electron -I$EMU_DIR -I$EMU_CLK -I$R/gate/elkemu $X.cpp -o $X $EMU_LIB $EMU_SYSLIBS || exit 1; fi
 C=$(python3 - $T <<'P'
 import sys, re
 S = {a: int(b) for a, b in re.findall(r"'(\w+)':(\d+)L?", open(sys.argv[1] + '/build/min/e/symbols.txt').read())}

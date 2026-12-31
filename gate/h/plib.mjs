@@ -20,7 +20,7 @@ export const KTAB = [0x0F,0x1E,0x0F,0x0A,0x91,0x02,0xA0,0x1F,0x1F,0x03,0x03, 0x0
 export async function boot() {
   const P = symf(`${B}/symbols.txt`), S = symf(process.env.SPSYM || `${ROOT}/build/sp/symbols.txt`), F = symf(process.env.PFSYM || `${ROOT}/build/pf/symbols.txt`);
   const EN = Object.fromEntries(fs.readFileSync(process.env.PFENG || `${ROOT}/build/pf/engine.6502`, "utf8").split("\n").map((l) => /^(\w+) = &(\w+)/.exec(l)).filter(Boolean).map((m) => [m[1], parseInt(m[2], 16)]));
-  const ep = spawn(process.env.ELKX || `${R}/elkx`, ["/Users/ebenupton/elkgame/roms"], { stdio: ["pipe", "pipe", "inherit"] });
+  const ep = spawn(process.env.ELKX || `${R}/elkx`, [new URL("../../emu/build/roms", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"] });
   const kill = () => { try { ep.kill("SIGKILL"); } catch (e) { } }; process.on("exit", kill);
   const waiters = [], lines = [];
   readline.createInterface({ input: ep.stdout }).on("line", (l) => { if (!l.startsWith("@")) return; if (l.startsWith("@err")) console.error("elkx:", l); const w = waiters.shift(); if (w) w(l); else lines.push(l); });

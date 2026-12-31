@@ -1,9 +1,9 @@
 """elk.py: drive sfx's elkx over its pipe (one command a line, answers start '@')."""
-import subprocess
+import os, subprocess
 ELKX = '/Users/ebenupton/exile/port/build/min/stage/sfx/elkx/elkx'
 class Elk:
     def __init__(s, media=None, elkx=ELKX):
-        args = [elkx, '/Users/ebenupton/elkgame/roms'] + ([media] if media else [])
+        args = [elkx, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../emu/build/roms')] + ([media] if media else [])
         s.p = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
     def cmd(s, l):
         s.p.stdin.write(l + '\n'); s.p.stdin.flush()

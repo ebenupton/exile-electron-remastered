@@ -2,7 +2,7 @@
 """leakrun.py OUT [N]: the leak test's disc booted on elkx-g (the card's paging latch) under each guess of what a write shows (ELKLEAK, ELKNOALIAS), the first N addresses (3): OUT/GUESS-n.png"""
 import os, subprocess, sys
 R = os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + '/../../..'); O = os.path.abspath(sys.argv[1]); N = int(sys.argv[2]) if len(sys.argv) > 2 else 3; os.makedirs(O, exist_ok=True)
-src = open(R + '/gate/h/elkrun.mjs').read(); ROMS = R + '/build/min/stage/ui/roms'; ROMS = ROMS if os.path.isdir(ROMS) else '/Users/ebenupton/exile/port/build/min/stage/ui/roms'
+src = open(R + '/gate/h/elkrun.mjs').read(); ROMS = R + '/emu/build/roms'   # (emu/: os.rom, basic.rom, DFS-1770-2.20.rom)
 for g, e in (('none', {}), ('own', {'ELKLEAK': 'own'}), ('base', {'ELKLEAK': 'base'}), ('noalias', {'ELKLEAK': 'own', 'ELKNOALIAS': '1'})):
     p = subprocess.Popen([R + '/build/stage/glitch/elkx-g', ROMS], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env={**os.environ, 'ELKSD128': '1', 'ELKDISC': R + '/dist/debug/exile-leaktest.ssd', **e})
     def cmd(c):

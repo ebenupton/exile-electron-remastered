@@ -17,7 +17,7 @@ const ROOT = "/Users/ebenupton/exile/port4", R = `${ROOT}/build/min`, B = proces
 const symf = (f) => Object.fromEntries([...fs.readFileSync(f, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]]));
 const P = symf(`${B}/symbols.txt`); const h = (n) => n.toString(16);
 const PFB = 6, SPB = 5, GMB = 4;
-const ep = spawn(process.env.ELKX || `${R}/elkx`, ["/Users/ebenupton/elkgame/roms"], { stdio: ["pipe", "pipe", "inherit"] });
+const ep = spawn(process.env.ELKX || `${R}/elkx`, [new URL("../../emu/build/roms", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"] });
 const kill = () => { try { ep.kill("SIGKILL"); } catch (e) { } }; process.on("exit", kill);
 const waiters = [], lines = [];
 readline.createInterface({ input: ep.stdout }).on("line", (l) => { if (!l.startsWith("@")) return; const w = waiters.shift(); if (w) w(l); else lines.push(l); });

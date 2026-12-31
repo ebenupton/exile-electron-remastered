@@ -57,7 +57,7 @@ class Emu:
         for p in (self.sf, self.of):
             if os.path.exists(p): os.unlink(p)
             os.mkfifo(p)
-        self.p = subprocess.Popen([os.environ.get('ELKXET', f'{O}/elkx-et'), '/Users/ebenupton/elkgame/roms'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+        self.p = subprocess.Popen([os.environ.get('ELKXET', f'{O}/elkx-et'), os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../emu/build/roms')], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         self.recs = {}; self.scen_iter = scen_iter; self.stop = False
         c = self.cmd
         c('boot 2.5')

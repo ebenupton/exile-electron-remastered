@@ -3,7 +3,7 @@
 import { spawn } from "child_process"; import fs from "fs"; import readline from "readline";
 const R = "/Users/ebenupton/exile/port4/build/min", B = `${R}/e`;
 const P = Object.fromEntries([...fs.readFileSync(`${B}/symbols.txt`, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]])); const h = (n) => n.toString(16);
-const ep = spawn(`${R}/elkx`, ["/Users/ebenupton/elkgame/roms"], { stdio: ["pipe", "pipe", "inherit"] }); process.on("exit", () => ep.kill("SIGKILL"));
+const ep = spawn(`${R}/elkx`, [new URL("../../emu/build/roms", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"] }); process.on("exit", () => ep.kill("SIGKILL"));
 const waiters = [], lines = []; readline.createInterface({ input: ep.stdout }).on("line", (l) => { if (!l.startsWith("@")) return; const w = waiters.shift(); if (w) w(l); else lines.push(l); });
 const cmd = (l) => { ep.stdin.write(l + "\n"); return new Promise((r) => { if (lines.length) r(lines.shift()); else waiters.push(r); }); };
 await cmd("boot 2.5"); await cmd(`rom 6 0 ${B}/PF.bin`); await cmd(`rom 5 0 ${B}/SP.bin`); await cmd(`rom 4 0 ${B}/GAME.rom`);

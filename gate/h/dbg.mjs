@@ -4,7 +4,7 @@ const ROOT = "/Users/ebenupton/exile/port4", R = `${ROOT}/build/min`, B = `${R}/
 const symf = (f) => Object.fromEntries([...fs.readFileSync(f, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]]));
 const P = symf(`${B}/symbols.txt`); const h = (n) => n.toString(16); const names = Object.entries(P).filter(([n, a]) => a >= 0x400).sort((a, b) => a[1] - b[1]);
 const near = (a) => { let best = null; for (const [n, v] of names) { if (v > a) break; best = [n, v]; } return best ? `${best[0]}+${a - best[1]}` : h(a); };
-const ep = spawn(`${R}/elkx`, ["/Users/ebenupton/elkgame/roms"], { stdio: ["pipe", "pipe", "inherit"] }); process.on("exit", () => ep.kill("SIGKILL"));
+const ep = spawn(`${R}/elkx`, [new URL("../../emu/build/roms", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"] }); process.on("exit", () => ep.kill("SIGKILL"));
 const waiters = [], lines = []; let multi = [];
 readline.createInterface({ input: ep.stdout }).on("line", (l) => { if (!l.startsWith("@")) return; if (l.startsWith("@tr") || l.startsWith("@w ")) { multi.push(l); return; } const w = waiters.shift(); if (w) w(l); else lines.push(l); });
 const cmd = (l) => { ep.stdin.write(l + "\n"); return new Promise((r) => { if (lines.length) r(lines.shift()); else waiters.push(r); }); };

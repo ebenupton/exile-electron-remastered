@@ -20,9 +20,9 @@
 #       parity 0 0         the field's length changes over (312 for 313)
 #       spurious R V       &FE0R gets V (hex) once, at line 120
 # ELKFERR=1 (environment): mode value 7 wraps at &8000 to &5800, as a Ferranti ULA's does (tile/ek/docs/ULA-NOTES.md 15.2), not to &3000.  BIN: the name to build (elkx-g)
-set -e; BIN=${BIN:-elkx-g}; R=/Users/ebenupton/exile/port4; O=$R/build/stage/glitch; E=$HOME/elkgame; PS=/Users/ebenupton/exile/port/build/min/stage; mkdir -p $O
+set -e; REPO=$(cd "$(dirname "$0")/../.." && pwd); . "$REPO/emu/env.sh"; BIN=${BIN:-elkx-g}; R=/Users/ebenupton/exile/port4; O=$R/build/stage/glitch; PS=/Users/ebenupton/exile/port/build/min/stage; mkdir -p $O
 python3 - $O $PS <<'P'
-import sys
+import os, sys
 O, PS = sys.argv[1:]
 def rep(s, a, b, n=1): assert s.count(a) >= 1, a; return s.replace(a, b, n)
 x = open(PS + '/rhw/clkov/Machines/Acorn/Electron/Electron.cpp').read()
@@ -70,7 +70,7 @@ x = rep(x, "	forceinline Cycles perform_bus_operation(const CPU::MOS6502::BusOpe
 		if(g_via && (address & 0xfff0) == 0xfcb0) { if(is_read(operation)) *value = via_rd(address & 15); else via_wr(address & 15, *value); return cycles; }
 """)
 open(O + '/Electron-g.cpp', 'w').write(x)
-h = open('/Users/ebenupton/elkgame/emu/machine.hpp').read(); open(O + '/machine.hpp', 'w').write(rep(h, '#include "Machines/Acorn/Electron/Electron.cpp"', '#include "Electron-g.cpp"'))
+h = open(os.environ['EMU_DIR'] + '/machine.hpp').read(); open(O + '/machine.hpp', 'w').write(rep(h, '#include "Machines/Acorn/Electron/Electron.cpp"', '#include "Electron-g.cpp"'))
 x = open(PS + '/ui/elkx/elkx-tnfs.cpp').read(); x = x.replace("\tElectron::VideoOutput::real_m5_phase = true;\n", "").replace('Electron::VideoOutput::real_m5_phase = v != 0; ', '')
 import re; x = re.sub(r'#include "Electron[^"]*"', '', x)
 H = "\tm.opcode_hook = [&](uint16_t pc, uint8_t slot, uint8_t sp) {\n"; assert H in x
@@ -118,5 +118,5 @@ x = rep(x, C, """		else if(cmd == "glog") { std::string f, a; in >> f >> a; if(g
 """ + C)
 open(O + '/elkx-g.cpp', 'w').write('#include <cstring>\n#include <map>\n#include <array>\n#include <set>\n' + x)
 P
-c++ -O3 -DNDEBUG -arch arm64 -std=c++20 -DCLK_HEADLESS -Wno-everything -I$O -I$E/emu/clk/Machines/Acorn/Electron -I$E/emu -I$E/emu/clk -I$R/gate/elkemu $O/elkx-g.cpp -o $O/$BIN.new $E/build-emu/libclkcore.a -lz -framework Accelerate
+c++ -O3 -DNDEBUG $EMU_ARCH -std=c++20 -DCLK_HEADLESS -Wno-everything -I$O -I$EMU_CLK/Machines/Acorn/Electron -I$EMU_DIR -I$EMU_CLK -I$R/gate/elkemu $O/elkx-g.cpp -o $O/$BIN.new $EMU_LIB $EMU_SYSLIBS
 mv $O/$BIN.new $O/$BIN; echo built $O/$BIN

@@ -6,15 +6,15 @@
 #   outr NAME FILE               (2026-12-25, gate/reqs.sh) channel NAME's events (an outp's) written out too, a line each: the loop (process_keys passed), the items' bytes
 #   outb SLOT LO HI FILE         (2026-12-25, gate/memaudit.py) every store by anyone into LO..HI (a bank: with SLOT paged; or main memory), the first 4,000: who, where, the registers
 #   outw NAME LO HI CHANGES      an event at each store by the game (I clear) into LO..HI (main memory): its value; CHANGES 1: only a value that is not the last at that address
-set -e
-R=/Users/ebenupton/exile/port4; O=$R/build/stage/outs; E=$HOME/elkgame; PS=/Users/ebenupton/exile/port/build/min/stage; mkdir -p $O
-python3 - "$O" "$E" "$PS" <<'P'
+set -e; REPO=$(cd "$(dirname "$0")/../.." && pwd); . "$REPO/emu/env.sh"
+R=/Users/ebenupton/exile/port4; O=$R/build/stage/outs; PS=/Users/ebenupton/exile/port/build/min/stage; mkdir -p $O
+python3 - "$O" "$EMU_DIR" "$PS" <<'P'
 import sys
 O, E, PS = sys.argv[1:4]
 def rep(s, a, b, n=1):
     assert s.count(a) == n, (a, s.count(a)); return s.replace(a, b)
 open(O + '/Electron-tn.cpp', 'w').write(open(PS + '/s43/tn/Electron-tn.cpp').read())
-open(O + '/machine.hpp', 'w').write(rep(open(E + '/emu/machine.hpp').read(), '#include "Machines/Acorn/Electron/Electron.cpp"', '#include "Electron-tn.cpp"'))
+open(O + '/machine.hpp', 'w').write(rep(open(E + '/machine.hpp').read(), '#include "Machines/Acorn/Electron/Electron.cpp"', '#include "Electron-tn.cpp"'))
 # addressing modes: 0 none, 1 zp, 2 zp,X, 3 zp,Y, 4 abs, 5 abs,X, 6 abs,Y, 7 (zp,X), 8 (zp),Y, 9 JMP (abs); access: 1 read, 2 write, 3 both
 mode = [0] * 256; acc = [0] * 256
 def op(c, m, a): mode[c] = m; acc[c] = a
@@ -58,6 +58,6 @@ H = "\tm.opcode_hook = [&](uint16_t pc, uint8_t slot, uint8_t sp) {\n"; C = '\t\
 x = rep(x, H, STATE.replace('%%', '%') + H + HOOK.replace('%%', '%')); x = rep(x, C, CMD + C)
 open(O + '/elkx-outs.cpp', 'w').write(x)
 P
-c++ -O3 -DNDEBUG -arch arm64 -std=c++20 -DCLK_HEADLESS -Wno-everything -I$O -I$E/emu/clk/Machines/Acorn/Electron -I$E/emu -I$E/emu/clk -I$R/gate/elkemu $O/elkx-outs.cpp -o $O/elkx.new \
-  $E/build-emu/libclkcore.a -lz -framework Accelerate
+c++ -O3 -DNDEBUG $EMU_ARCH -std=c++20 -DCLK_HEADLESS -Wno-everything -I$O -I$EMU_CLK/Machines/Acorn/Electron -I$EMU_DIR -I$EMU_CLK -I$R/gate/elkemu $O/elkx-outs.cpp -o $O/elkx.new \
+  $EMU_LIB $EMU_SYSLIBS
 mv $O/elkx.new $O/elkx-outs; echo built $O/elkx-outs

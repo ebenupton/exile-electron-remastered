@@ -10,7 +10,7 @@ const K = fs.readFileSync(`${R}/loopkeys.bin`); const T = fs.openSync(`${R}/otra
 // the oracle
 const A = await PBJ.create({ disc: `${R}/o/exile.ssd`, swram: [6, 7], bank: 6, scan: O.scan_keys_read, loop: O.main_loop });
 // the Electron
-const ep = spawn(`${R}/elkx`, ["/Users/ebenupton/elkgame/roms"], { stdio: ["pipe", "pipe", "inherit"] }); process.on("exit", () => ep.kill("SIGKILL"));
+const ep = spawn(`${R}/elkx`, [new URL("../../emu/build/roms", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"] }); process.on("exit", () => ep.kill("SIGKILL"));
 const waiters = [], lines = []; readline.createInterface({ input: ep.stdout }).on("line", (l) => { if (!l.startsWith("@")) return; const w = waiters.shift(); if (w) w(l); else lines.push(l); });
 const cmd = (l) => { ep.stdin.write(l + "\n"); return new Promise((r) => { if (lines.length) r(lines.shift()); else waiters.push(r); }); }; const hex = async (c) => Buffer.from((await cmd(c)).slice(3), "hex");
 await cmd("boot 2.5"); await cmd(`rom 6 0 ${B}/PF.bin`); await cmd(`rom 5 0 ${B}/SP.bin`); await cmd(`rom 4 0 ${B}/GAME.rom`);

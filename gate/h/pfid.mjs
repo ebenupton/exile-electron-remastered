@@ -12,7 +12,7 @@ import { spawn } from "child_process"; import fs from "fs"; import readline from
 const ROOT = new URL("../..", import.meta.url).pathname.replace(/\/$/, ""), R = `${ROOT}/build/min`, B = process.env.BUILD || `${R}/e`;
 const symf = (f) => Object.fromEntries([...fs.readFileSync(f, "utf8").matchAll(/'(\w+)':(\d+)L?/g)].map((m) => [m[1], +m[2]]));
 const P = symf(`${B}/symbols.txt`), SPV = symf(process.env.SPSYM || `${ROOT}/build/sp/symbols.txt`), h = (n) => n.toString(16), PFB = 6, SPB = 5, GMB = 4;
-const ep = spawn(process.env.ELKX || `${R}/elkx`, ["/Users/ebenupton/elkgame/roms"], { stdio: ["pipe", "pipe", "inherit"], env: (() => { const e = { ...process.env }; delete e.ELKDISC; return e; })() });
+const ep = spawn(process.env.ELKX || `${R}/elkx`, [new URL("../../emu/build/roms", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"], env: (() => { const e = { ...process.env }; delete e.ELKDISC; return e; })() });
 process.on("exit", () => { try { ep.kill("SIGKILL"); } catch (e) { } });
 const waiters = [], lines = []; readline.createInterface({ input: ep.stdout }).on("line", (l) => { if (!l.startsWith("@")) return; const w = waiters.shift(); if (w) w(l); else lines.push(l); });
 const cmd = (l) => { ep.stdin.write(l + "\n"); return new Promise((r) => { if (lines.length) r(lines.shift()); else waiters.push(r); }); };
