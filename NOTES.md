@@ -1,5 +1,18 @@
 # HANDOVER (2026-12-23) - read this first; you need no memory of the earlier conversation
 
+**01:30, 31 Dec: THE VIDEO, THE SITE, THE RELEASE BRANCH** (the helper's work, on branch `demo`; then branch `release`).
+- **The video.** video/out/exile-electron-playthrough.mp4: 321,398,788 bytes, 106:02, 1920x1080, 50 fps, H.264 CRF 16 + AAC. Not in git (video/out is ignored).
+  - One take from power-on on the final disc (de094270): the prompt, SHIFT+BREAK at 0:03, the title 0:23.9-0:33.5, the menu 0:33.5-0:47.3 (13.8 s with its drawing; the coordinator: keep it), the first game field 0:51.9, the destinator delivered 105:01.2, the stream's end 105:10.7, the still Perseus from 105:54.
+  - Framing: the whole 640x256 screen at x2/x4, centred in 1920x1080, one scale throughout (the user approved the sample).
+  - Command: `node video/render.mjs OUT --fields 318100`. Stills and GIFs: video/cut.mjs.
+- **The site.** web/ on the final disc. The wasm core is rebuilt from elkgame's clk at 32e9aa9f9 and is IDENTICAL to run.loops.bin at all 113,218 loops. `python3 web/serve.py` serves http://127.0.0.1:8651/ (the demo) and /?play (fin40). The indicator shows demo or "you have control", with the reason.
+- **The release branch** (port4 `release`): demo and r8 merged, the public README.md (the old one is docs/tree.md), the two discs at the root, docs/img.
+  - The clone for the GitHub repository: /Users/ebenupton/exile/release-exile-electron-remastered, branch release-v2. It is a merge of the old main (5968c52, tag v1-minimal-port) with port4's release, so it fast-forwards from GitHub's main 303cf1c. NOT pushed.
+- **Left for the user to delete** (all mine, all under build/, which is ignored):
+  - build/stage/demo/{t1,t2,t3,t4,c19,c21,dbg,full,menu,plain}: calibration and trial runs, about 25 MB;
+  - build/stage/demo/full/learn-bad: a failed first build;
+  - build/stage/demo/prelim-demo.ssd and demo.ssd: interim discs.
+
 **00:05, 31 Dec, branch `demo`: THE FINAL AUTOMATIC PLAYTHROUGH DISC, `dist/exile-electron-demo.ssd`** (md5 de0942704d45725de8c23c863836d4c5; `dist/exile-electron.ssd` is still fin40, untouched).
 - **Source.** The final key log: 113,218 loops, md5 24e26f4b; its record run.loops.bin, sha1 451d9c2b. Both are copied into `playthrough/` with SOURCES.txt and the routes' provenance (provenance.tar.gz). Built by `demo/build.sh` (CUT 70000, TCS 2200) in build/demo-final.
 - **It boots as the playable disc does** (the user's request): the loading screen, the Supervisor's menu for about ten seconds, then the start key is given by the OS's interval timer (event 5), with an event handler in page &0A.
