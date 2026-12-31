@@ -10,12 +10,12 @@
 #   3 the final banks (the values in), the boot, the disc
 #   4 THE PROOF: the disc booted with SHIFT+BREAK, the keyboard empty: the record must be the recording's at every loop
 # env: FIN (fin40's build directory: symbols.txt; default the bench tree it was installed from), BASE (the product disc),
-#      CUT (the bank switch's read; default 68000), TCS (the start key's timer, centiseconds from the boot's end: 2200, the menu up
+#      CUT (the bank switch's read; default 70000), TCS (the start key's timer, centiseconds from the boot's end: 2200, the menu up
 #      about ten seconds), SKIPREC=1 (WORK/rec.loops.bin kept), NOPROOF=1
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd); P4=$(dirname "$HERE"); A=/Users/ebenupton/exile/autoplay
 KEYS=$(cd "$(dirname "$1")" && pwd)/$(basename "$1"); OUT=$2; W=${3:-$P4/build/demo}
-FIN=${FIN:-$P4/build/stage/bench/tree-ec3/build/min/e}; BASE=${BASE:-$P4/dist/exile-electron.ssd}; CUT=${CUT:-68000}; TCS=${TCS:-2200}
+FIN=${FIN:-/Users/ebenupton/exile/port4/build/stage/bench/tree-ec3/build/min/e}; BASE=${BASE:-$P4/dist/exile-electron.ssd}; CUT=${CUT:-70000}; TCS=${TCS:-2200}
 mkdir -p "$W"; W=$(cd "$W" && pwd)
 [ "$(md5 -q "$BASE")" = 7b4a5334986f439746ac105831c03f24 ] || { echo "BASE is not fin40's disc"; exit 1; }
 N=$(( $(wc -c < "$KEYS") / 39 ))

@@ -1,0 +1,6 @@
+keys.bin md5 24e26f4bb0ad51d29bb7a6f90606ee46 (autoplay/runs-pin7/p20/run.keys.bin, 113,218 loops)
+rec.loops.bin sha1 451d9c2b0e477fbfc065e7afefadaf75d14f83a4 (run.loops.bin)
+(the record of 110,695 loops made here at 22:29 agrees at every loop)
+provenance.tar.gz: autoplay/runs-pin7/p1..p20/manifest.json and every step's *.prov.json (the routes, the steps, their tools and inputs), as at 31 Dec 00:03
+The log was made on fin40 (pin7: autoplay/pin7, exile-min.ssd md5 7b4a5334986f439746ac105831c03f24) through the keyboard's matrix (autoplay/pin7/keys.mjs).
+run.loops.bin: record5.mjs's ten bytes a loop: fields, matrix reads, core-state hash (4), whole-state hash (4).
