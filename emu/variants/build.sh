@@ -10,6 +10,14 @@
 #   y      build/stage/jank/elkx-y (gate/enter.sh, bench/pdrops.sh): elkx-w10's real-time source with the loggers' "y" item (the Y
 #          register), on w10's real-time Electron (the stage's jank/elkx-y.cpp)
 #   taint  gate/taint/mktaint.sh -> build/stage/taint/elkx-taint;  outs  gate/outs/mkouts.sh -> build/stage/outs/elkx-outs
+#   fs     emu/build/elkx-fs: the UI tests' disc machine (the stage's ui/elkx/elkx-fs.cpp, as emu/variants/fs-elkx.cpp; gate/ui/elk.py)
+#   tnfs   emu/build/elkx-tnfs: the same with the timing-neutral commands, on tn43's Electron (ui/elkx/elkx-tnfs.cpp; gate/proofs.sh)
+#   sd     emu/build/elkx-sd: the ElkSD128's own paging latch (ELKSD128=1; the stage's rhw/elkx-sd: Clock Signal's Electron with
+#          emu/variants/sd-electron.patch, rhw/clkov's change); its driver o4's (elkx-sd's, the gate's of 7 Dec with mkelkx.sh's
+#          commands, plus fork, exit and the loggers)
+#   snd    emu/build/elkx-snd: the sound effects' capture (wav, sndlog, pcs, pclog, romw, ramw, spmin; argv[2] media), the stage's
+#          sfx/elkx/elkx.cpp as emu/variants/snd-elkx.cpp, on the stock Electron (whose sound generator has had sfx's
+#          SoundGeneratorFix.cpp period since the core's fixes); gate/snd
 #   et     gate/edgetest/mkelkx-et.sh -> build/min/edgetest/elkx-et (emu/elkx.cpp with the edge test's block)
 # An emulator already built is left alone unless its sources are newer.
 set -e
@@ -49,5 +57,24 @@ P
 taint) [ -x build/stage/taint/elkx-taint ] && [ build/stage/taint/elkx-taint -nt gate/taint/mktaint.sh ] || sh gate/taint/mktaint.sh;;
 outs) [ -x build/stage/outs/elkx-outs ] && [ build/stage/outs/elkx-outs -nt gate/outs/mkouts.sh ] || sh gate/outs/mkouts.sh;;
 et) [ -x build/min/edgetest/elkx-et ] && [ build/min/edgetest/elkx-et -nt gate/edgetest/et_block.cpp ] && [ build/min/edgetest/elkx-et -nt emu/elkx.cpp ] || sh gate/edgetest/mkelkx-et.sh;;
+fs|tnfs|snd) X=$EMU_DIR/build/elkx-$n; [ -x "$X" ] && [ "$X" -nt emu/variants/$n-elkx.cpp ] && continue; O=$EMU_DIR/build/$n; mkdir -p "$O"
+  I=; [ $n = tnfs ] && { sh emu/variants/build.sh tn43; I=-I$EMU_DIR/build/tn43; }
+  python3 - emu/variants/$n-elkx.cpp "$O/elkx-$n.cpp" <<'P'
+import sys
+x = open(sys.argv[1]).read()
+for a in ("\tElectron::VideoOutput::real_m5_phase = true;\n", 'Electron::VideoOutput::real_m5_phase = v != 0; '):   # (as tn43's)
+    assert x.count(a) == 1, a; x = x.replace(a, '')
+open(sys.argv[2], 'w').write(x)
+P
+  c++ -O3 -DNDEBUG $EMU_ARCH -std=c++20 -DCLK_HEADLESS -Wno-everything $I -I"$EMU_CLK/Machines/Acorn/Electron" -I"$EMU_DIR" -I"$EMU_CLK" \
+    "$O/elkx-$n.cpp" -o "$X.new" "$EMU_LIB" $EMU_SYSLIBS
+  mv "$X.new" "$X"; echo "built $X";;
+sd) X=$EMU_DIR/build/elkx-sd; [ -x "$X" ] && [ "$X" -nt emu/variants/sd-electron.patch ] && [ "$X" -nt emu/variants/o4-elkx.cpp ] && continue; O=$EMU_DIR/build/sd; mkdir -p "$O"
+  cp "$EMU_CLK/Machines/Acorn/Electron/Electron.cpp" "$O/Electron-sd.cpp"; patch -s "$O/Electron-sd.cpp" emu/variants/sd-electron.patch
+  python3 -c "import sys; m = open(sys.argv[1]).read(); a = '#include \"Machines/Acorn/Electron/Electron.cpp\"'; assert m.count(a) == 1; open(sys.argv[2], 'w').write(m.replace(a, '#include \"Electron-sd.cpp\"'))" emu/machine.hpp "$O/machine.hpp"
+  cp emu/variants/o4-elkx.cpp "$O/elkx-sd.cpp"
+  c++ -O3 -DNDEBUG $EMU_ARCH -std=c++20 -DCLK_HEADLESS -Wno-everything -I"$O" -I"$EMU_CLK/Machines/Acorn/Electron" -I"$EMU_DIR" -I"$EMU_CLK" \
+    "$O/elkx-sd.cpp" -o "$X.new" "$EMU_LIB" $EMU_SYSLIBS
+  mv "$X.new" "$X"; echo "built $X";;
 *) echo "emu/variants/build.sh: no variant $n"; exit 1;;
 esac; done

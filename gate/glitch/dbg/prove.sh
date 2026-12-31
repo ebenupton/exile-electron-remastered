@@ -1,6 +1,6 @@
 #!/bin/bash
 # prove.sh: the recorder's disc with one fault put in at a time (nine seconds in), each run's report read from its bank: what it counted
-R=/Users/ebenupton/exile/port4; cd $R; . bench/limit.sh; O=$R/build/stage/glitch/v; I=29e7
+R=$(cd "$(dirname "$0")/../../.." && pwd); cd $R; . bench/limit.sh; O=$R/build/stage/glitch/v; I=29e7
 C=$(python3 -c "import re;s={m[1]:int(m[2]) for m in re.finditer(r\"'(\w+)':(\d+)L?\",open('$R/build/stage/glitch/dt/build/dbg/symbols.txt').read())};print('%x'%s['cl_s'])")
 one() { local k=$1; shift; while [ $(jobs -rp | wc -l) -ge $(emu 4) ]; do sleep 0.2; done; END="romm 1 $C 20" gate/glitch/dbg/play.sh $O/$k ${LOOPS:-500} "$@" & }
 one none; for n in 20 40 60; do one lateA$n "fault 900 stall $I $n"; one lateB$n "fault 901 stall $I $n"; done

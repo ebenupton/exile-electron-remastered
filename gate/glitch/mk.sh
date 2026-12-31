@@ -20,12 +20,12 @@
 #       parity 0 0         the field's length changes over (312 for 313)
 #       spurious R V       &FE0R gets V (hex) once, at line 120
 # ELKFERR=1 (environment): mode value 7 wraps at &8000 to &5800, as a Ferranti ULA's does (tile/ek/docs/ULA-NOTES.md 15.2), not to &3000.  BIN: the name to build (elkx-g)
-set -e; REPO=$(cd "$(dirname "$0")/../.." && pwd); . "$REPO/emu/env.sh"; BIN=${BIN:-elkx-g}; R=$(cd "$(dirname "$0")/../.." && pwd); O=$R/build/stage/glitch; PS=/Users/ebenupton/exile/port/build/min/stage; mkdir -p $O
+set -e; REPO=$(cd "$(dirname "$0")/../.." && pwd); . "$REPO/emu/env.sh"; BIN=${BIN:-elkx-g}; R=$(cd "$(dirname "$0")/../.." && pwd); O=$R/build/stage/glitch; sh "$REPO/emu/variants/build.sh" sd > /dev/null; PS=$EMU_DIR; mkdir -p $O
 python3 - $O $PS <<'P'
 import os, sys
 O, PS = sys.argv[1:]
 def rep(s, a, b, n=1): assert s.count(a) >= 1, a; return s.replace(a, b, n)
-x = open(PS + '/rhw/clkov/Machines/Acorn/Electron/Electron.cpp').read()
+x = open(PS + '/build/sd/Electron-sd.cpp').read()   # (the stage's rhw/clkov Electron: emu/variants/build.sh sd)
 x = rep(x, "	forceinline Cycles perform_bus_operation(const CPU::MOS6502::BusOperation operation, const uint16_t address, uint8_t *const value) {\n		const auto [cycles, video_interrupts] = run_for_access(address);\n		signal_interrupt(video_interrupts);\n",
 """	std::function<int(uint16_t, bool, uint8_t, bool &)> g_pre;	// (glitch) before an access to &FExx: cycles lost, or the write lost
 	bool tn_on = false, tn_inirq = false; int tn_stall_pc = -1, tn_stall_slot = 0; long tn_free_cycles = 0;	// (the harness's: not used here: real time)
@@ -71,7 +71,7 @@ x = rep(x, "	forceinline Cycles perform_bus_operation(const CPU::MOS6502::BusOpe
 """)
 open(O + '/Electron-g.cpp', 'w').write(x)
 h = open(os.environ['EMU_DIR'] + '/machine.hpp').read(); open(O + '/machine.hpp', 'w').write(rep(h, '#include "Machines/Acorn/Electron/Electron.cpp"', '#include "Electron-g.cpp"'))
-x = open(PS + '/ui/elkx/elkx-tnfs.cpp').read(); x = x.replace("\tElectron::VideoOutput::real_m5_phase = true;\n", "").replace('Electron::VideoOutput::real_m5_phase = v != 0; ', '')
+x = open(PS + '/variants/tnfs-elkx.cpp').read(); x = x.replace("\tElectron::VideoOutput::real_m5_phase = true;\n", "").replace('Electron::VideoOutput::real_m5_phase = v != 0; ', '')
 import re; x = re.sub(r'#include "Electron[^"]*"', '', x)
 H = "\tm.opcode_hook = [&](uint16_t pc, uint8_t slot, uint8_t sp) {\n"; assert H in x
 x = rep(x, H, """	// (glitch)

@@ -1,0 +1,61 @@
+--- a/Machines/Acorn/Electron/Electron.cpp
++++ b/Machines/Acorn/Electron/Electron.cpp
+@@ -331,6 +331,11 @@
+ 						}
+ 						// The ULA latches the paging bits on every write (FPGA ElectronULA.vhd
+ 						// L823-833); while 8-11 is selected only values with bit 3 set are honoured.
++						// (rhw: the ElkSD128's own latch, as MAME's elksd128.cpp: a write with any of bits 4-7 set is ignored)
++						if(!(*value & 0xf0)) exp_rom_ = *value & 0xf;
++						else if(elksd_log_ && (*value & 0xf) != exp_rom_ && (active_rom_ & 0xc) != 0x8 && !((*value) & 8 && (*value & 0xf) != 12 && (*value & 0xc) == 8)) {
++							std::fprintf(stderr, "@sd pc=%04x slot=%d val=%02x latch=%d\n", last_pc_, last_slot_, *value, exp_rom_);
++						}
+ 						if((active_rom_ & 0xc) != 0x8 || (*value & 0x08)) {
+ 							active_rom_ = *value & 0xf;
+ 							keyboard_is_active_ = (active_rom_ & 0xe) == 0x8;
+@@ -487,7 +492,7 @@
+ 						}
+ 					} else {
+ 						if(is_read(operation)) {
+-							*value = roms_[active_rom_][address & 16383];
++							*value = roms_[eff_rom()][address & 16383];
+ 							if(keyboard_is_active_) {
+ 								*value = 0x00;		// FPGA: "0000" & (kbd xor "1111")
+ 								for(int address_line = 0; address_line < 14; address_line++) {
+@@ -497,20 +502,21 @@
+ 							if(basic_is_active_) {
+ 								*value &= roms_[int(ROM::BASIC)][address & 16383];
+ 							}
+-						} else if(rom_write_masks_[active_rom_]) {
++						} else if(rom_write_masks_[eff_rom()]) {
+ #ifdef CLK_HEADLESS
+-							if(swram_write_hook) swram_write_hook(uint8_t(active_rom_), address, *value);
++							if(swram_write_hook) swram_write_hook(uint8_t(eff_rom()), address, *value);
+ #endif
+-							roms_[active_rom_][address & 16383] = *value;
++							roms_[eff_rom()][address & 16383] = *value;
+ 						}
+ 					}
+ 				break;
+ 			}
+ 		}
+ 
++		if(operation == CPU::MOS6502::BusOperation::ReadOpcode) { last_pc_ = address; last_slot_ = eff_rom(); }
+ #ifdef CLK_HEADLESS
+ 		if(opcode_hook && operation == CPU::MOS6502::BusOperation::ReadOpcode) {
+-			opcode_hook(address, uint8_t(active_rom_), uint8_t(m6502_.value_of(CPU::MOS6502::Register::StackPointer)));
++			opcode_hook(address, uint8_t(eff_rom()), uint8_t(m6502_.value_of(CPU::MOS6502::Register::StackPointer)));
+ 		}
+ 		if(os_trap && operation == CPU::MOS6502::BusOperation::ReadOpcode && address >= 0xff00) {
+ 			if(os_trap(address, uint8_t(m6502_.value_of(CPU::MOS6502::Register::A)),
+@@ -750,6 +756,11 @@
+ 
+ 	// Paging
+ 	int active_rom_ = int(ROM::Slot0);
++	int exp_rom_ = int(ROM::Slot0);		// (rhw) the ElkSD128's latch
++	bool elksd_ = std::getenv("ELKSD128") != nullptr;
++	bool elksd_log_ = std::getenv("ELKSDLOG") != nullptr;
++	int last_pc_ = 0, last_slot_ = 0;
++	int eff_rom() const { return (elksd_ && (active_rom_ & 0xc) != 0x8) ? exp_rom_ : active_rom_; }
+ 	bool keyboard_is_active_ = false;
+ 	bool basic_is_active_ = false;
+ 
