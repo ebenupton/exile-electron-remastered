@@ -17,7 +17,7 @@ and the stack above S are compared (the new scan's JSR leaves two dead bytes bel
 import sys, random, subprocess, re, os, collections
 from py65.devices.mpu6502 import MPU
 HERE = os.path.dirname(os.path.abspath(__file__))
-ASM = '/Users/ebenupton/exile/port4/tools/beebasm'
+ASM = subprocess.run(['sh', os.path.join(HERE, '..', '..', 'tools', 'beebasm-path.sh')], capture_output=True, text=True, check=True).stdout.strip()
 def build(name):
     out = subprocess.run([ASM, '-i', name + '.6502'], cwd=HERE, capture_output=True, text=True)
     if out.returncode: sys.exit(out.stdout + out.stderr)

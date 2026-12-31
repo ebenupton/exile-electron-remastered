@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 cd "$(dirname "$0")/.."
-BEEBASM=${BEEBASM:-tools/beebasm}; B=build/sp
+BEEBASM=${BEEBASM:-$(sh tools/beebasm-path.sh)}; B=build/sp
 export BG8=${BG8:-1}            # (section 50: the background colour 8: the plotter's and the particles' background tests flipped)
 mkdir -p $B
 python3 hot/sprites/mkorig.py        # (the original's sprite sheet and tables, from game/orig.6502)

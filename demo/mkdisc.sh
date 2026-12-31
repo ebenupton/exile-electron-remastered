@@ -6,7 +6,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 OUT=${1:-build/exile-electron-demo.ssd}; B=build/min/e; W=build/demo
-BEEBASM=${BEEBASM:-$PWD/tools/beebasm}; export BEEBASM
+BEEBASM=$(sh tools/beebasm-path.sh); case $BEEBASM in /*) ;; */*) BEEBASM=$PWD/$BEEBASM ;; esac; export BEEBASM
 [ -f $B/exile-min.ssd ] || { echo "demo/mkdisc.sh: build the game first (./build.sh)"; exit 1; }
 mkdir -p $W
 python3 demo/mkdemo.py playthrough/run.keys.bin playthrough/run.loops.bin 0 $W/final --syms $B/symbols.txt \

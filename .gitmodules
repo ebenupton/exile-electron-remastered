@@ -1,0 +1,4 @@
+[submodule "third_party/beebasm"]
+	path = third_party/beebasm
+	url = https://github.com/stardot/beebasm.git
+	shallow = true

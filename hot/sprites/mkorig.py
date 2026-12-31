@@ -2,14 +2,14 @@
 """mkorig.py: the original game assembled from its own source (game/orig.6502, Tom Seddon's disassembly of Superior
 Software's Exile, untouched) into build/orig/: B.MAIN (the main image, &0100-&60FF), B.INTRO and symbols.txt.
 The sprite bank's builder takes the original's sprite sheet and tables from there (hot/sprites/spdata.py).
-Usage: python3 hot/sprites/mkorig.py    (BEEBASM: the assembler, default build/tools/beebasm, else tools/beebasm, else beebasm)"""
+Usage: python3 hot/sprites/mkorig.py    (BEEBASM: the assembler; build.sh sets it: tools/beebasm-path.sh)"""
 import os, shutil, subprocess, sys
 R = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 def assembler():
-    for c in (os.environ.get('BEEBASM'), os.path.join(R, 'build', 'tools', 'beebasm'), os.path.join(R, 'tools', 'beebasm'), shutil.which('beebasm')):
+    for c in (os.environ.get('BEEBASM'), os.path.join(R, 'build', 'tools', 'beebasm'), shutil.which('beebasm')):
         if c and os.path.isfile(os.path.join(R, c) if not os.path.isabs(c) else c):
             return os.path.join(R, c) if not os.path.isabs(c) else c
-    sys.exit('mkorig.py: no beebasm (build it first: make tools)')
+    sys.exit('mkorig.py: no beebasm (run ./build.sh, or set BEEBASM)')
 O = os.path.join(R, 'build', 'orig'); os.makedirs(O, exist_ok=True)
 A = [assembler(), '-i', os.path.join(R, 'game', 'orig.6502'), '-D', 'SRAM=0']
 subprocess.run(A + ['-v'], cwd=O, check=True, stdout=open(os.path.join(O, 'listing.txt'), 'w'), stderr=subprocess.STDOUT)

@@ -15,7 +15,8 @@ s = re.sub(r'(?m)^KP_TB   = &\w+', 'KP_TB   = &B000', sp).replace('INCLUDE "hot/
 assert 'ASSERT P% <= KP_TB\nCLEAR KP_TB, IPC\n' in s; s = s.replace('ASSERT P% <= KP_TB\nCLEAR KP_TB, IPC\n', 'CLEAR &8400, IPC\n')
 open(f'{T}/part.6502', 'w').write(text(names));   # (the slots' one-page rule is a constraint below, not an assertion at the trial address)
 open(f'{T}/sp.6502', 'w').write(s)
-r = subprocess.run([f'{R}/tools/beebasm', '-D', 'BG8=' + os.environ.get('BG8', '1'), '-i', 'build/sp/try/sp.6502', '-d'], cwd=R, capture_output=True, text=True); assert r.returncode == 0, (r.stderr + r.stdout)[-400:]
+ASM = subprocess.run(['sh', os.path.join(R, 'tools', 'beebasm-path.sh')], capture_output=True, text=True, check=True).stdout.strip()
+r = subprocess.run([ASM, '-D', 'BG8=' + os.environ.get('BG8', '1'), '-i', 'build/sp/try/sp.6502', '-d'], cwd=R, capture_output=True, text=True); assert r.returncode == 0, (r.stderr + r.stdout)[-400:]
 sym = [l for l in r.stdout.split('\n') if l.startswith('[{')][0]
 v = ','.join(f"'{m.group(1)}':{int(m.group(2), 16)}L" for m in re.finditer(r'^(\w+) = &(\w+)', open(f'{R}/build/sp/vars.6502').read(), re.M))
 open(f'{T}/symbols.txt', 'w').write(sym.rstrip()[:-2] + ',' + v + '}]\n')
