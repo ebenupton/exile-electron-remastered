@@ -7,7 +7,7 @@ The list of checks, with what each proves, is check/README.md. Needs: python3 >=
 """
 import os, subprocess, sys, time
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-E = 'build/tools/elkx'
+E = 'emu/build/elkx'   # (the harness emulator: make emu)
 # (name, tier, what it proves, command)
 CHECKS = [
     ('discs', 'quick', 'the build makes both discs byte for byte (md5 against the committed discs)',

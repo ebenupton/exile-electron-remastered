@@ -97,8 +97,17 @@ submodule; fetch it shallow, then build:
 
 The build makes `build/tools/beebasm` from the submodule with BeebAsm's own makefile (`tools/build-beebasm.sh`, a few
 seconds, once) and every script runs it through `tools/beebasm-path.sh`. `BEEBASM=path` chooses another assembler;
-with no submodule checked out, `beebasm` on PATH is used. The gates also need instruments that are not in this
-repository: the reference traces and the previous build's emulators.
+with no submodule checked out, `beebasm` on PATH is used.
+
+The tests and proofs run on elkx, Clock Signal's Electron driven over stdin, built from source in `emu/` (cmake, a C++20
+compiler and zlib; about a minute). Its core is the submodule `third_party/CLK`:
+
+    git submodule update --init --depth 1 third_party/CLK
+    sh emu/build.sh                  # or: make emu
+
+That writes `emu/build/elkx`, `emu/build/elkx-tn` (the timing-neutral emulator) and `emu/build/roms`; `emu/README.md`
+has the details. The gates also need instruments that are not in this repository: the reference traces and the
+previous build's emulators.
 
 ## Known limits
 
@@ -119,9 +128,10 @@ repository: the reference traces and the previous build's emulators.
 - **Exile** (1988) by Peter Irvin and Jeremy Smith, published by Superior Software. The game's code, data, map, sprites,
   loading screen, Supervisor and font are theirs. This repository contains them, in the disassembly and in the disc images.
 - **The disassembly** (`game/orig.6502`) is by Tom Seddon.
-- **Clock Signal** (Thomas Harte) is the Electron emulator behind the tests and the web page.
+- **Clock Signal** (Thomas Harte) is the Electron emulator behind the tests and the web page, under the MIT licence:
+  the submodule `third_party/CLK` is the fork https://github.com/ebenupton/CLK (branch elk-headless) at commit 32e9aa9.
 - **BeebAsm** is the assembler, built from its source: the submodule `third_party/beebasm` is
   https://github.com/stardot/beebasm at commit ca2cc5f (version 1.11 and two later fixes). BeebAsm is free software under
   the GNU General Public License v3.
-- The Acorn MOS, BASIC and the ACP 1770 DFS ROMs are Acorn's and ACP's. They are used by the web page.
+- The Acorn MOS, BASIC and the ACP 1770 DFS ROMs are Acorn's and ACP's. They are used by the web page and, copied at build time, by the harness emulator.
 - The Electron port, the engine and the playthrough: Eben Upton, with Claude.

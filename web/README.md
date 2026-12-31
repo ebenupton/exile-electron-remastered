@@ -42,7 +42,7 @@ Sound starts at the first click or key press, because browsers allow audio only 
 | `elkdemo.mjs` | the emulator's C API wrapped, the disc boot, the reader's state (also used by the node tools and `../video`) |
 | `audio-worklet.js` | the sound queue (an AudioWorklet; `main.js` falls back to a ScriptProcessor) |
 | `elkweb.mjs`, `elkweb.wasm` | the emulator (`build-wasm.sh`); `elkweb-source.txt` names the core's commit |
-| `roms/os.rom`, `basic.rom`, `dfs.rom` | MOS 1.00, BASIC II, ACP 1770 DFS 2.20 (the same files as autoplay/pin7/roms-disc) |
+| `roms/os.rom`, `basic.rom`, `dfs.rom` | MOS 1.00, BASIC II, ACP 1770 DFS 2.20 (the same files as the playthrough's emulator used; `emu/` copies them into `emu/build/roms` at build time) |
 | `disc/demo.ssd`, `disc/exile-electron.ssd` | the two discs |
 
 The machine matches the ElkSD128's layout: the Plus 3's 1770 controller, the DFS in slot 7, and sideways RAM in slots 0-6.
@@ -52,8 +52,9 @@ The demo disc needs six banks. Its boot finds 4 5 6 0 1 2: playfield, sprites, g
 
     web/build-wasm.sh
 
-This compiles `src/elkweb.cpp` and Clock Signal from `~/elkgame/emu/clk` (commit 32e9aa9f9, the tree
-`~/elkgame/build-emu/libclkcore.a` was built from, which autoplay/pin7/elkx links). It applies `src/clk-patch` (a task queue
+This compiles `src/elkweb.cpp` and Clock Signal from the submodule `third_party/CLK` (commit 32e9aa9f9, the core
+`emu/build/elkx`, the harness emulator, is built from; fetched shallow if it is empty). Built so, `site/elkweb.wasm` and
+`site/elkweb.mjs` are byte-identical to the committed ones. It applies `src/clk-patch` (a task queue
 without threads, and a 32-bit overflow fix in disc writing), and uses the emsdk in port/web/tools/emsdk read only. The
 compiler's cache is copied once to `.build/emcache`, so everything written stays in `web/.build`.
 
