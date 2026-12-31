@@ -1,20 +1,43 @@
-// elkx: an Acorn Electron (Clock Signal's core, from elkgame's emulator) driven over stdin, for
-// the Electron build of Exile.  One command a line; each command that answers prints one line
-// starting "@".  Built by gate/elkemu/build.sh against ~/elkgame/build-emu/libclkcore.a.
+// elkx: an Acorn Electron (Clock Signal's core, third_party/CLK) driven over stdin, for the Electron build of
+// Exile: the harness emulator every test and proof of the port runs on.  One command a line; each command that
+// answers prints one line starting "@".  Built by emu/CMakeLists.txt (emu/README.md).
+//
+// This is the one source of the emulator.  It is, byte for byte apart from these comments, the playthrough's
+// emulator (autoplay/pin7/elkx.cpp): the gate's emulator (formerly gate/elkemu/elkx.cpp), with the commands
+// gate/h/mkelkx.sh added (rput, snapr, key, hits, hitlog, pokeat, espan, espanlog; lspan with sixteen marks)
+// and those the playthrough's tools added (fork, exit, kmat, tlog, cnt, cntget, now).
+//
+// Usage: elkx [ROMDIR]  (default "roms": os.rom, basic.rom and, for a disc machine, DFS-1770-2.20.rom;
+// the build writes emu/build/roms).  Environment:
+//   ELKDISC=SSD             a machine with a disc: Plus 3 hardware, the DFS in slot ELKFS (default 7), sideways
+//                           RAM only in ELKRAM's slots (hex digits, default "0123456")
+//   ELKTIMLATE, ELKTIMLOG   (diagnostics on stderr from the timing check)
 //
 //   boot SECS               run SECS seconds of emulated time
+//   shiftbreak              hold SHIFT through the next reset (SHIFT+BREAK: the disc boots)
+//   break                   BREAK pressed for 200 slices, then let go
+//   quit                    "@ok", and end
 //   type TEXT               type through the OS ("\n" = RETURN)
 //   ram HEXADDR FILE        load FILE into main RAM
 //   rom SLOT HEXOFS FILE    load FILE into sideways RAM slot SLOT at offset HEXOFS (0-&3FFF)
+//   romput SLOT HEXADDR HEX bytes into sideways RAM slot SLOT, at once
 //   bp HEXPC SLOT           the breakpoint: an opcode fetch at HEXPC (with sideways slot SLOT paged,
 //                           when HEXPC is in &8000-&BFFF; SLOT 99: any)
+//   wild LO HI SLOT         a second breakpoint: any opcode fetch in LO-HI
 //   put HEXADDR HEX         bytes to write into main RAM at the next breakpoint, before its snapshot
+//   rput SLOT HEXADDR HEX   bytes to write into sideways RAM slot SLOT at the next breakpoint
 //   run MAXFIELDS           run to the breakpoint: "@hit FIELDS" (main RAM snapshotted there), or
 //                           "@timeout"
 //   snap HEXADDR HEXLEN     the snapshot's bytes: "@m HEX"
+//   snapr HEXADDR HEXLEN    the breakpoint's paged slot as it was at the hit: "@m HEX"
 //   mem HEXADDR HEXLEN      main RAM now: "@m HEX"
 //   romm SLOT HEXADDR HEXLEN   sideways RAM now: "@m HEX"
 //   fields N                run N fields: "@ok"
+//   key HEX 0|1             a key of the Electron's matrix (Electron::Key: column * 16 + bit) held or let go
+//   kmat HEX28              the keyboard matrix's fourteen columns (column 0 first; a key's bits as the game
+//                           reads them), at once
+//   fork BASE / exit        a copy of the whole machine (fork(2)), driven through the FIFOs BASE.in and
+//                           BASE.out: "@ok PID"; exit ends a copy
 //   lockr                   the marker read before the lock read (&FE00, line 0): "@lr MINH MAXH FIELDS OFFLINE0 TMIN TMAX", since the
 //                           last; TMIN, TMAX: where in its line the field before's last &FE07 write (line 0's mode) fell
 //   leak [Y0 Y1]            the leak byte, &7E07, since the last: "@lk shown N stores M checked K": &FE07 writes in the fetches of
@@ -24,13 +47,37 @@
 //   timing                  the raster positions of the window's palette line and exit writes over
 //                           the fields since the last "timing": "@t ..."
 //   screen FILE             the last field's picture as a PPM (1024 x 313, colours 0-7)
-//   regs                    "@r PC A X Y S P SLOT FIELDS"
+//   io                      the last field's &FExx accesses: "@io V/HRrr=vv ..."
+//   regs                    "@r PC A X Y S P SLOT FIELDS V H"
+//   trace N                 the last N (up to 4096) instructions: "@tr PC SLOT A X Y S" lines
+//   irqlog                  the last 16 interrupt entries: "@il ..." lines
+//   irqpos TH               where the interrupt was entered against display end: "@ip ... | late ..."
+//   ww LO HI [PCLO PCHI [STOP]] / wwlog    a watch on main-RAM stores into [LO, HI): the last 64, "@w ..." lines
+//   span TOP EXIT SLOT DECL TAG / span2 TOP SLOT DECL TAG / spanlog   the time between arrivals at a
+//                           scheduler's loop top, against the declared cost it keeps in sideways RAM: "@s ..."
+//   lspan A B [MARK...] / lspanlog    the time from PC A to PC B, by which of up to sixteen marked PCs came
+//                           between: "@l path M: LEN xN"
+//   espan S:E ... [m MARK ...] / espanlog   spans from each start PC to its end PC, in 2 MHz cycles: "@e ..."
+//   hits SPC... / hitlog    how often each PC is reached (SPC: hex, slot * &10000 + PC; below &8000 any slot): "@h ..."
+//   cnt PC... / cntget      counts of opcode fetches at the PCs since the last cntget: "@c n n ..."
+//   tlog FILE PC... / tlog -   every opcode fetch at one of the PCs: "pc time v h mode slot" lines to FILE
+//                           (time: 1/16 us, continuous)
+//   now                     "@n TIME V H MODE": the continuous time (1/16 us), the raster and the mode
+//   pokeat HEXPC SLOT HEXADDR HEX   at every opcode fetch of HEXPC, the bytes are written to main memory at HEXADDR
+//   plog FILE SLOT PC A:N,... / plogend   at PC in SLOT, a line of the slot's bytes at the ranges, to FILE
+//   pmark NAME PC SLOT / prof 0|1   a profile of time by marked routine: "@p NAME=TIME/COUNT ..."
+//   pcprof [1|FILE]         a profile of time and executions by (slot, PC): on, or written to FILE
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
 #include <iostream>
 #include <map>
 #include <sstream>
+#include <unistd.h>
+#include <csignal>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 #include "machine.hpp"
 
 namespace {
@@ -82,6 +129,7 @@ int main(int argc, char **argv) {
 	int bp_pc = -1, bp_slot = 99; bool hit = false; int wild_lo = -1, wild_hi = -1, wild_slot = 99;
 	std::vector<std::pair<uint16_t, std::vector<uint8_t>>> puts;
 	static uint8_t snap[0x8000];
+	static uint8_t snaprom[0x4000]; struct RP { int slot; unsigned addr; std::vector<uint8_t> d; }; static std::vector<RP> rputs;
 	struct PM { std::string name; int pc, slot; }; static std::vector<PM> pmarks; static bool prof_on = false; static long prof_last = 0;
 	static std::vector<std::pair<std::string, int>> pstack = {{"game", 0x1ff}}; static std::map<std::string, long> ptime, pcount;
 	static uint64_t *pcprof = nullptr; static size_t prof_prev = 0;	// per (slot, PC): time (1/16 us), executions
@@ -93,14 +141,29 @@ int main(int argc, char **argv) {
 	// cost the program keeps in sideways RAM: "tag declared actual" counted (spanlog)
 	static int sp_top2 = -1, sp_slot2 = -1; static int sp_top = -1, sp_exit = -1, sp_slot = 0, sp_d1 = 0, sp_t1 = 0, sp_d2 = 0, sp_t2 = 0; static long sp_last = -1; static std::map<std::string, long> sp_log;
 	// lspan: the time from one PC to another (any slot), counted by which of up to four marked PCs came between
-	static int ls_a = -1, ls_b = -1, ls_m[6] = {-1, -1, -1, -1, -1, -1}; static long ls_t0 = -1; static int ls_seen = 0; static std::map<std::string, long> ls_log;
+	static int ls_a = -1, ls_b = -1, ls_m[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; static long ls_t0 = -1; static int ls_seen = 0; static std::map<std::string, long> ls_log;
 	// plog: at a PC in a slot, append the given sideways-RAM bytes (of that slot) to a file, a line a hit
 	static FILE *pl_f = nullptr; static int pl_pc = -1, pl_slot = -1; static std::vector<std::pair<int,int>> pl_r;
+	static long *hitc = nullptr; static std::vector<int> hit_pcs;
+	struct PKA { int pc, slot; unsigned addr; std::vector<uint8_t> d; }; static std::vector<PKA> pokeats;
+	static std::vector<std::pair<int,int>> es_p; static std::vector<int> es_m; static long es_t0 = -1; static int es_k = -1, es_seen = 0; static std::map<std::string, long> es_log;
+	static FILE *tl_f = nullptr; static std::vector<int> tl_pcs; static std::vector<int> cn_pcs; static std::vector<long> cn_n; static long t_acc = 0; static int t_f = -1, t_v = 0;
+	auto tnow = [&]() { if(int(m.video_.fields_completed) != t_f) { if(t_f >= 0) t_acc += 1024L * (t_v + 1); t_f = int(m.video_.fields_completed); } t_v = int(m.video_.v_count_); return t_acc + long(m.video_.v_count_) * 1024 + m.video_.h_count_; };
 	m.opcode_hook = [&](uint16_t pc, uint8_t slot, uint8_t sp) {
+		{ const long tn = tnow(); const int key = pc < 0x8000 ? pc : ((slot & 15) << 16) | pc;
+		  for(size_t q = 0; q < cn_pcs.size(); q++) if(cn_pcs[q] == key) cn_n[q]++;
+		  if(tl_f) for(int q : tl_pcs) if(q == key) { std::fprintf(tl_f, "%x %ld %d %d %d %d\n", key, tn, int(m.video_.v_count_), int(m.video_.h_count_), int(m.video_.mode_), int(slot)); break; } }
+		if(!es_p.empty()) { static long es_acc = 0; static int es_f = -1, es_v = 0; if(int(m.video_.fields_completed) != es_f) { if(es_f >= 0) es_acc += 1024L * (es_v + 1); es_f = int(m.video_.fields_completed); } es_v = int(m.video_.v_count_);
+			const long enow = es_acc + long(m.video_.v_count_) * 1024 + m.video_.h_count_;   // (continuous across fields: a field is as many lines as it was seen to have)
+			if(es_k >= 0 && int(pc) == es_p[es_k].second) { char k[64]; std::snprintf(k, sizeof k, "span %d marks %x: %ld", es_k, es_seen, (enow - es_t0) / 8); es_log[k]++; es_k = -1; }
+			if(es_k >= 0) { for(size_t q = 0; q < es_m.size(); q++) if(int(pc) == es_m[q]) es_seen |= 1 << q; }
+			for(size_t q = 0; q < es_p.size(); q++) if(int(pc) == es_p[q].first) { es_k = int(q); es_t0 = enow; es_seen = 0; } }
+		for(auto &q : pokeats) if(q.pc == int(pc) && (pc < 0x8000 || q.slot == slot)) for(size_t k = 0; k < q.d.size(); k++) m.ram_[(q.addr + k) & 0x7fff] = q.d[k];
+		if(hitc) { long &hq = hitc[pc < 0x8000 ? pc : ((slot & 15) << 16) | pc]; if(hq >= 0) hq++; }
 		if(pl_f && int(pc) == pl_pc && slot == pl_slot) { for(auto &q : pl_r) { for(int k = 0; k < q.second; k++) std::fprintf(pl_f, "%02x", m.roms_[slot][(q.first + k) & 0x3fff]); std::fputc(' ', pl_f); } std::fputc('\n', pl_f); }
 		if(ls_a >= 0) { const long lnow = long(m.video_.fields_completed) * 400000L + long(m.video_.v_count_) * 1024 + m.video_.h_count_;
 			if(int(pc) == ls_a) { ls_t0 = lnow; ls_seen = 0; }
-			else if(ls_t0 >= 0) { for(int q = 0; q < 6; q++) if(int(pc) == ls_m[q]) ls_seen |= 1 << q;
+			else if(ls_t0 >= 0) { for(int q = 0; q < 16; q++) if(int(pc) == ls_m[q]) ls_seen |= 1 << q;
 				if(int(pc) == ls_b) { char k[48]; std::snprintf(k, sizeof k, "path %x: %ld", ls_seen, (lnow - ls_t0) / 8); ls_log[k]++; ls_t0 = -1; } } }
 		if(sp_top >= 0 && (((slot == sp_slot || pc < 0x8000) && int(pc) == sp_top) || ((pc < 0x8000 || slot == (sp_slot2 < 0 ? sp_slot : sp_slot2)) && (int(pc) == sp_top2 || int(pc) == sp_exit)))) {
 			const long now = long(m.video_.fields_completed) * 400000L + long(m.video_.v_count_) * 1024 + m.video_.h_count_;
@@ -126,7 +189,10 @@ int main(int argc, char **argv) {
 		if(pc >= 0x8000 && pc < 0xC000 && bp_slot != 99 && slot != bp_slot) return;
 		for(auto &p : puts) for(size_t k = 0; k < p.second.size(); k++) m.ram_[(p.first + k) & 0x7fff] = p.second[k];
 		puts.clear();
+		for(auto &p : rputs) for(size_t k = 0; k < p.d.size(); k++) m.roms_[p.slot][(p.addr + k) & 0x3fff] = p.d[k];
+		rputs.clear();
 		std::memcpy(snap, m.ram_, 0x8000);
+		std::memcpy(snaprom, m.roms_[slot & 15], 0x4000);
 		hit = true;
 	};
 	// store watch: main-RAM stores into [ww_lo, ww_hi) from code at or above &8000 or in the given
@@ -216,6 +282,25 @@ int main(int argc, char **argv) {
 			for(size_t k = 0; k < rs.size();) { size_t c = rs.find(':', k), e = rs.find(',', k); if(e == std::string::npos) e = rs.size(); pl_r.push_back({int(std::stoul(rs.substr(k, c - k), nullptr, 16)), int(std::stoul(rs.substr(c + 1, e - c - 1), nullptr, 16))}); k = e + 1; }
 			if(pl_f) std::fclose(pl_f); pl_f = std::fopen(f.c_str(), "w"); std::printf("@ok\n"); }
 		else if(cmd == "plogend") { if(pl_f) std::fclose(pl_f); pl_f = nullptr; std::printf("@ok\n"); }
+		else if(cmd == "rput") { int sl; std::string a, h; in >> sl >> a >> h; RP p; p.slot = sl; p.addr = std::stoul(a, nullptr, 16); for(size_t k = 0; k + 1 < h.size(); k += 2) p.d.push_back(uint8_t(std::stoul(h.substr(k, 2), nullptr, 16))); rputs.push_back(p); std::printf("@ok\n"); }
+		else if(cmd == "snapr") { std::string a, l; in >> a >> l; unsigned ad = std::stoul(a, nullptr, 16) & 0x3fff, n = std::stoul(l, nullptr, 16); std::printf("@m %s\n", hexs(&snaprom[ad], std::min(n, 0x4000 - ad)).c_str()); }
+		else if(cmd == "key") { std::string k; int on; in >> k >> on; m.set_key_state(uint16_t(std::stoul(k, nullptr, 16)), on != 0); std::printf("@ok\n"); }
+		else if(cmd == "hits") { if(!hitc) { hitc = new long[16 * 65536]; } for(int k = 0; k < 16 * 65536; k++) hitc[k] = -1; hit_pcs.clear(); std::string z; while(in >> z) { int a = int(std::stoul(z, nullptr, 16)); if((a & 0xffff) < 0x8000) a &= 0xffff; hitc[a] = 0; hit_pcs.push_back(a); } std::printf("@ok\n"); }
+		else if(cmd == "hitlog") { std::string o; for(int a : hit_pcs) { char b[40]; std::snprintf(b, sizeof b, " %x:%ld", a, hitc[a]); o += b; } std::printf("@h%s\n", o.c_str()); }
+		else if(cmd == "pokeat") { std::string a, b2, hx; int sl; in >> a >> sl >> b2 >> hx; PKA q; q.pc = int(std::stoul(a, nullptr, 16)); q.slot = sl; q.addr = std::stoul(b2, nullptr, 16); for(size_t k = 0; k + 1 < hx.size(); k += 2) q.d.push_back(uint8_t(std::stoul(hx.substr(k, 2), nullptr, 16))); pokeats.push_back(q); std::printf("@ok\n"); }
+		else if(cmd == "espan") { es_p.clear(); es_m.clear(); es_log.clear(); es_k = -1; std::string z; bool mk = false; while(in >> z) { if(z == "m") { mk = true; continue; } if(mk) es_m.push_back(int(std::stoul(z, nullptr, 16))); else { size_t c1 = z.find(':'); es_p.push_back({int(std::stoul(z.substr(0, c1), nullptr, 16)), int(std::stoul(z.substr(c1 + 1), nullptr, 16))}); } } std::printf("@ok\n"); }
+		else if(cmd == "espanlog") { for(auto &e : es_log) std::printf("@e %s x%ld\n", e.first.c_str(), e.second); std::printf("@ok %zu\n", es_log.size()); }
+		else if(cmd == "fork") { std::string p; in >> p; mkfifo((p + ".in").c_str(), 0600); mkfifo((p + ".out").c_str(), 0600); std::fflush(stdout); if(tl_f) std::fflush(tl_f);
+			std::signal(SIGCHLD, SIG_IGN);
+			pid_t pid = ::fork();
+			if(pid == 0) { tl_f = nullptr; if(!std::freopen((p + ".in").c_str(), "r", stdin)) _exit(3); if(!std::freopen((p + ".out").c_str(), "w", stdout)) _exit(4); std::setvbuf(stdout, NULL, _IOLBF, 0); }
+			else std::printf("@ok %d\n", int(pid)); }
+		else if(cmd == "exit") { std::fflush(stdout); _exit(0); }
+		else if(cmd == "kmat") { std::string hx; in >> hx; for(int k = 0; k < 14 && size_t(2 * k + 1) < hx.size(); k++) m.key_states_[k] = uint8_t(std::stoul(hx.substr(2 * k, 2), nullptr, 16)) & 15; std::printf("@ok\n"); }
+		else if(cmd == "tlog") { std::string f; in >> f; if(tl_f) std::fclose(tl_f); tl_f = nullptr; tl_pcs.clear(); if(f != "-") { tl_f = std::fopen(f.c_str(), "w"); std::string z; while(in >> z) tl_pcs.push_back(int(std::stoul(z, nullptr, 16))); } std::printf("@ok\n"); }
+		else if(cmd == "cnt") { cn_pcs.clear(); cn_n.clear(); std::string z; while(in >> z) { cn_pcs.push_back(int(std::stoul(z, nullptr, 16))); cn_n.push_back(0); } std::printf("@ok\n"); }
+		else if(cmd == "cntget") { std::string o; for(auto &q : cn_n) { o += " " + std::to_string(q); q = 0; } std::printf("@c%s\n", o.c_str()); }
+		else if(cmd == "now") { std::printf("@n %ld %d %d %d\n", tnow(), int(m.video_.v_count_), int(m.video_.h_count_), int(m.video_.mode_)); }
 		else if(cmd == "romm") { int sl; std::string a, l; in >> sl >> a >> l; unsigned ad = std::stoul(a, nullptr, 16) & 0x3fff, n = std::stoul(l, nullptr, 16); std::printf("@m %s\n", hexs(&m.roms_[sl][ad], std::min(n, 0x4000 - ad)).c_str()); }
 		else if(cmd == "fields") { int n; in >> n; const int f0 = m.video_.fields_completed; while(m.video_.fields_completed - f0 < n) run_slice(); std::printf("@ok\n"); }
 		else if(cmd == "lockr") { std::printf("@lr %d %d %ld %ld %d %d\n", lr_min, lr_max, lr_n, lr_off, tm_min, tm_max); lr_min = tm_min = 1 << 30; lr_max = tm_max = -1; lr_n = lr_off = 0; }   // the marker read before the lock read: its least and greatest h on line 0, fields, fields with it on another line
@@ -238,7 +323,7 @@ int main(int argc, char **argv) {
 		else if(cmd == "span") { std::string a, b2, d, t; in >> a >> b2 >> sp_slot >> d >> t; sp_top = int(std::stoul(a, nullptr, 16)); sp_exit = int(std::stoul(b2, nullptr, 16)); sp_d1 = sp_d2 = int(std::stoul(d, nullptr, 16)); sp_t1 = sp_t2 = int(std::stoul(t, nullptr, 16)); sp_log.clear(); sp_last = -1; std::printf("@ok\n"); }
 		else if(cmd == "span2") { std::string a, d, t; in >> a >> sp_slot2 >> d >> t; sp_top2 = int(std::stoul(a, nullptr, 16)); sp_d2 = int(std::stoul(d, nullptr, 16)); sp_t2 = int(std::stoul(t, nullptr, 16)); std::printf("@ok\n"); }
 		else if(cmd == "romput") { int sl; std::string x, hx; in >> sl >> x >> hx; unsigned ad = std::stoul(x, nullptr, 16) & 0x3fff; for(size_t k = 0; k + 1 < hx.size(); k += 2) m.roms_[sl][(ad + k / 2) & 0x3fff] = uint8_t(std::stoul(hx.substr(k, 2), nullptr, 16)); std::printf("@ok\n"); }   // (sideways RAM, at once)
-		else if(cmd == "lspan") { std::string x, y; in >> x >> y; ls_a = int(std::stoul(x, nullptr, 16)); ls_b = int(std::stoul(y, nullptr, 16)); for(int q = 0; q < 6; q++) { std::string z; if(!(in >> z)) break; ls_m[q] = int(std::stoul(z, nullptr, 16)); } ls_log.clear(); std::printf("@ok\n"); }
+		else if(cmd == "lspan") { std::string x, y; in >> x >> y; ls_a = int(std::stoul(x, nullptr, 16)); ls_b = int(std::stoul(y, nullptr, 16)); for(int q = 0; q < 16; q++) { std::string z; if(!(in >> z)) break; ls_m[q] = int(std::stoul(z, nullptr, 16)); } ls_log.clear(); std::printf("@ok\n"); }
 		else if(cmd == "lspanlog") { for(auto &e : ls_log) std::printf("@l %s x%ld\n", e.first.c_str(), e.second); std::printf("@ok %zu\n", ls_log.size()); }
 		else if(cmd == "spanlog") { for(auto &e : sp_log) std::printf("@s %s x%ld\n", e.first.c_str(), e.second); std::printf("@ok %zu\n", sp_log.size()); }
 		else if(cmd == "pmark") { std::string n, a; int sl; in >> n >> a >> sl; pmarks.push_back({n, int(std::stoul(a, nullptr, 16)), sl}); std::printf("@ok\n"); }
