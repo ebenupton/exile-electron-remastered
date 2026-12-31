@@ -4,11 +4,17 @@ Exile, Superior Software's 1988 game for the BBC Micro, running on an Acorn Elec
 original game's logic, byte for byte where it matters, with a hardware-scrolled playfield and sprites drawn in the
 display's interrupt, so the picture is smooth and does not flicker.
 
-![The man in a flooded cavern, with the water line across the picture](docs/img/flooded.png)
+<p align="center">
+  <img src="docs/img/flooded.png" width="640" height="512" alt="The man at the surface of a flooded cavern, the water line across the window">
+  <br><em>A flooded cavern, 97 minutes into the playthrough (loop 106,220): the cyan line is the water's surface.</em>
+</p>
+<p align="center">
+  <img src="docs/img/play.gif" width="640" height="512" alt="Four seconds of play near the start of the game">
+  <br><em>Four seconds of play, two minutes in (from loop 2,400).</em>
+</p>
 
-![A few seconds of play](docs/img/play.gif)
-
-The pictures show the Electron's whole screen. The game's window is the middle 128 lines.
+Both pictures are the Electron's whole screen from the playthrough, each screen line drawn twice; the game's window is the
+middle 128 lines.
 
 ## The discs
 
