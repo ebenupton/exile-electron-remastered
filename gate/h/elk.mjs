@@ -13,7 +13,7 @@ export const HBANK = 4, CBANK = 5, EBANK = 6;
 export class ELK {
   static async create(opts = {}) {
     const e = new ELK(); e.P = elkSyms();
-    e.p = spawn(process.env.ELKX || `${ROOT}/gate/elkemu/elkx`, ["/Users/ebenupton/elkgame/roms"], { stdio: ["pipe", "pipe", "inherit"] }); procs.add(e.p);
+    e.p = spawn(process.env.ELKX || new URL("../../emu/build/elkx", import.meta.url).pathname, [new URL("../../emu/build/roms", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"] }); procs.add(e.p);
     e.waiters = []; e.lines = [];
     readline.createInterface({ input: e.p.stdout }).on("line", (l) => { if (!l.startsWith("@")) return; if (l.startsWith("@err")) console.error("elkx:", l); const w = e.waiters.shift(); if (w) w(l); else e.lines.push(l); });
     if (SPR) { e.S = symf(`${ROOT}/build/sp/symbols.txt`); await e.cmd("boot 2.5"); const d = Buffer.from(fs.readFileSync(`${ROOT}/build/sp/DRIVER`)); const pk = (n, v) => { d[e.P[n] - 0x1c00] = v; };   // (the two banks and the driver: SPR=1)

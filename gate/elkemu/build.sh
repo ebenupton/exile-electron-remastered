@@ -1,8 +1,7 @@
 #!/bin/sh
-# build.sh: elkx (the Electron harness for Exile) against elkgame's Clock Signal core
-# (make -C ~/elkgame emu first: build-emu/libclkcore.a).
+# build.sh: the harness emulator, built from emu/ (emu/README.md: Clock Signal's core from the submodule third_party/CLK)
+# -> emu/build/elkx, copied to gate/elkemu/elkx for the scripts that run it from here.
 set -e
-cd "$(dirname "$0")"
-E=$HOME/elkgame
-c++ -O3 -DNDEBUG -arch arm64 -std=c++20 -DCLK_HEADLESS -Wno-everything -I$E/emu -I$E/emu/clk elkx.cpp -o elkx \
-  $E/build-emu/libclkcore.a -lz -framework Accelerate
+cd "$(dirname "$0")/../.."
+sh emu/build.sh
+cp emu/build/elkx gate/elkemu/elkx
